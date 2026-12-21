@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
@@ -107,6 +108,9 @@ final class TicketHeaders {
   }
 
   Path location(TicketMetadata ticket) {
+    if (ticket.type() == TicketType.YOLO) {
+      return files.privateTickets().resolve(ticket.id().value());
+    }
     return ticket.completed()
         .map(date -> locations.archive(ticket.id(), YearMonth.from(date)))
         .orElseGet(() -> locations.active(ticket.id()));

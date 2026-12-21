@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "planned",
+      "operations": "Export the requested table.",
+      "resources": "Documents and the specified website.",
+      "effects": "Create one spreadsheet.",
+      "verification": "Read back its rows."
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "operations",
+        "resources",
+        "effects",
+        "verification"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "planned"
+        },
+        "operations": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 16000
+        },
+        "resources": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 16000
+        },
+        "effects": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 16000
+        },
+        "verification": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 16000
+        }
+      }
+    }
+  ]
+}

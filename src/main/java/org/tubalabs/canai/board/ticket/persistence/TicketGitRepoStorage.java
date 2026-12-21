@@ -183,6 +183,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     blockerMessages = new BlockerMessages(new ChildRecords<>(board, documents.blockerMessages()));
     batches = new PromotionBatches(board, origins);
     dependencies = new TicketDependencies(board,
+        live == null ? board.files() : live.board.files(),
         new ChildRecords<>(board, documents.dependencies()), batches);
     core = new FileTickets(board, ids, batches,
         new ChildRecords<>(board, documents.ticketTransitions()));
@@ -267,6 +268,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketService tickets() {
     return core;
+  }
+
+  public void allowYoloWhen(IoSupplier<Boolean> enabled) {
+    board.yoloEnabled = enabled;
   }
 
   public void onTestingChange(Consumer<TicketId> listener) {
@@ -550,25 +555,39 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketDbo decideMaintenance(TicketDbo next, UUID round, MaintenanceEventDbo.Phase phase,
       String answer) {
+    return decidePlan(next, round, Optional.of(phase), answer);
+  }
+
+  public TicketDbo decideYolo(TicketDbo next, UUID round, String answer) {
+    return decidePlan(next, round, Optional.empty(), answer);
+  }
+
+  private TicketDbo decidePlan(TicketDbo next, UUID round,
+      Optional<MaintenanceEventDbo.Phase> phase, String answer) {
     return board.at(next.id(), directory -> {
       final TicketInputDbo review = input.current(next.id())
-          .filter(item -> item.maintenanceReview() && item.id().equals(round)
+          .filter(item -> (phase.isPresent() ? item.maintenanceReview() : item.yoloReview())
+              && item.id().equals(round)
               && item.ticketVersion() == next.version() && !item.readyToResume())
           .orElseThrow(() -> new TicketOptimisticLockingException("Plan review changed."));
       final TicketInputQuestionDbo question = inputQuestions.list(next.id(), round).getFirst();
-      return saveMaintenance(next, review.originatingExchange().orElseThrow(), phase, answer,
-          (saved, write) -> {
-            final TicketInputDbo resumed = review.toBuilder().ticketVersion(saved.version())
-                .state(TicketInputDbo.State.RESUMED).resumedAt(Optional.of(board.now())).build();
-            final TicketWrite.Staged header =
-                write.child(documents.interviewRounds().folder(), round);
-            documents.interviewRounds().stage(header, resumed, Optional.of(review));
-            final Path folder = directory.resolve(documents.interviewRounds().folder())
-                .resolve(round.toString()).resolve(documents.interviewQuestions().folder())
-                .resolve(question.id().toString());
-            documents.interviewQuestions().stage(write.at(folder),
-                question.toBuilder().answer(Optional.of(answer)).build(), Optional.of(question));
-          });
+      final FileTickets.InitialChildren decision = (saved, write) -> {
+        final TicketInputDbo resumed = review.toBuilder().ticketVersion(saved.version())
+            .state(TicketInputDbo.State.RESUMED).resumedAt(Optional.of(board.now())).build();
+        final TicketWrite.Staged header =
+            write.child(documents.interviewRounds().folder(), round);
+        documents.interviewRounds().stage(header, resumed, Optional.of(review));
+        final Path folder = directory.resolve(documents.interviewRounds().folder())
+            .resolve(round.toString()).resolve(documents.interviewQuestions().folder())
+            .resolve(question.id().toString());
+        documents.interviewQuestions().stage(write.at(folder),
+            question.toBuilder().answer(Optional.of(answer)).build(), Optional.of(question));
+      };
+      if (phase.isEmpty()) {
+        return core.saveWithChildren(next, decision);
+      }
+      return saveMaintenance(next, review.originatingExchange().orElseThrow(), phase.orElseThrow(),
+          answer, decision);
     });
   }
 
@@ -585,6 +604,28 @@ public final class TicketGitRepoStorage implements ProblemProvider {
           plan, saved.version(), saved.responseVersion(), board.now(), phase, detail);
       maintenanceEvents.stage(write, event, Optional.empty());
       related.stage(saved, write);
+    });
+  }
+
+  public Path yoloWorkspace(TicketId id) {
+    return board.at(id, directory -> {
+      if (!directory.startsWith(board.files().privateTickets())) {
+        throw new IllegalArgumentException("Expected a private YOLO ticket.");
+      }
+      final Path workspace = board.files().local().resolve("runs").resolve(id.value())
+          .resolve("workspace");
+      board.files().createDirectories(workspace);
+      return workspace;
+    });
+  }
+
+  void acceptYolo(TicketId id) {
+    board.at(id, directory -> {
+      if (leases.current(id).isPresent()) {
+        throw new TicketOptimisticLockingException("Wait for the worker to finish.");
+      }
+      board.writes().accept(id, dependencies.list(id));
+      return null;
     });
   }
 

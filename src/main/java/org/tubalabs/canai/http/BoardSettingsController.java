@@ -1,5 +1,6 @@
 package org.tubalabs.canai.http;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.Optional;
@@ -87,7 +88,10 @@ class BoardSettingsController {
       @ModelAttribute("settingsForm") BoardSettingsForm form,
       BindingResult binding,
       @RequestParam(name = "settingsToken", defaultValue = "") String token,
-      HttpSession session,
+      @RequestParam(defaultValue = "false") boolean yoloSettings,
+      @RequestParam(defaultValue = "false") boolean yoloEnabled,
+      @RequestParam(defaultValue = "false") boolean yoloPlanning,
+      HttpServletRequest request, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reopen Board settings.");
     final BoardBaseDbo board = findBoard(id);
@@ -95,7 +99,13 @@ class BoardSettingsController {
       return settingsPage(board, session, HttpStatus.BAD_REQUEST);
     }
     try {
+      if (yoloSettings && !LocalRequest.direct(request)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Change YOLO settings locally.");
+      }
       settings.saveBoardSettings(board, form.toSettings(true));
+      if (yoloSettings) {
+        settings.saveYolo(board, yoloEnabled, yoloPlanning);
+      }
     } catch (final IllegalArgumentException e) {
       return settingsPage(board, session, HttpStatus.BAD_REQUEST)
           .addObject("settingsError", e.getMessage());
@@ -117,6 +127,7 @@ class BoardSettingsController {
       throws IOException {
     final ModelAndView page = new ModelAndView("board/settings", status)
         .addObject("board", board)
+        .addObject("yolo", settings.yolo(board))
         .addObject("cacheForm", settings.cacheLifetimes(board))
         .addObject("cacheDefaults", CacheLifetimesDbo.DEFAULTS)
         .addObject("mcpCatalog", tools.catalog(board))

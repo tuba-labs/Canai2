@@ -29,7 +29,10 @@
   <p th:replace="~{fragments/tickets :: registered}"></p>
   <p th:replace="~{fragments/tickets :: actionError}"></p>
   <p class="ticket-notice" role="status" th:if="${ticketSaved}">Ticket saved.</p>
-  <th:block th:if="${feedback != null && feedback.current != null}">
+  <th:block th:if="${editorTicket != null && editorTicket.type.name() == 'YOLO'}">
+    <section th:replace="~{fragments/yolo :: task}"></section>
+  </th:block>
+  <th:block th:if="${feedback != null && feedback.current != null && !feedback.current.header.yoloReview()}">
     <th:block th:if="${planDigest != null}">
       <section th:replace="~{fragments/maintenance :: review}"></section>
     </th:block>
@@ -361,7 +364,7 @@
              th:attr="data-board-engines=${board.id},open=${suggestion != null ? 'open' : null}">
       <summary>Technicals</summary>
       <fieldset class="ticket-editor-fields" th:disabled="${writeProtected == true}">
-      <div class="settings-row" data-implementation-only th:hidden="${form.ticketType == 'MAINTENANCE'}"
+      <div class="settings-row" data-implementation-only th:hidden="${form.ticketType != 'IMPLEMENTATION'}"
            th:with="invalid=${#fields.hasErrors('branchSuffix')}">
         <label class="settings-label" for="ticket-branch-name">Branch name</label>
         <div class="settings-control ticket-wide-control">
@@ -399,11 +402,11 @@
     <div class="settings-actions ticket-registration-actions" th:unless="${writeProtected}">
       <div>
         <div class="ticket-registration-options">
-          <label class="settings-toggle">
+          <label class="settings-toggle" data-ticket-ready th:hidden="${form.ticketType == 'YOLO'}">
             <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
             Mark ready
           </label>
-          <label class="settings-toggle" data-implementation-only th:hidden="${form.ticketType == 'MAINTENANCE'}">
+          <label class="settings-toggle" data-implementation-only th:hidden="${form.ticketType != 'IMPLEMENTATION'}">
             <input type="checkbox" name="skipDesign" value="true"
                    th:checked="${form.skipDesign == 'true'}">
             Skip design

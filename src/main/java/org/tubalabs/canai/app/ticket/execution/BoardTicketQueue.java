@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
@@ -111,6 +112,9 @@ class BoardTicketQueue {
       TicketMetadata ticket, Instant now, Instant cutoff, Set<String> available)
       throws IOException {
     final TicketId id = ticket.id();
+    if (ticket.type() == TicketType.YOLO && !settings.yolo(board).enabled()) {
+      return Optional.empty();
+    }
     final Optional<TicketLeaseDbo> lease = store.leases().current(id);
     if (TicketWorkEligibility.hasActiveLease(lease, now, cutoff)) {
       return Optional.empty();

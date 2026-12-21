@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
@@ -70,6 +71,7 @@ final class FileTicketCancellations implements TicketCancellationService {
       final TicketDbo ticket = tickets.find(id).orElseThrow();
       if (ticket.version() != version || ticket.responseVersion() > 0
           || ticket.releaseCandidate().isPresent() || ticket.maintenance().isPresent()
+          || ticket.type() == TicketType.YOLO
           || blockers.apply(id).filter(current -> current.reference().equals(blocker)).isEmpty()) {
         throw changed();
       }

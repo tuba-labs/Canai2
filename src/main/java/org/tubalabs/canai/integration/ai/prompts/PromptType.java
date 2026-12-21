@@ -6,6 +6,8 @@ public enum PromptType {
   INVESTIGATION,
   INVESTIGATION_TO_TICKETS,
   DESIGN,
+  YOLO_PLAN,
+  YOLO_EXECUTE,
   MAINTENANCE_PLAN,
   MAINTENANCE_EXECUTE,
   MAINTENANCE_VERIFY,
@@ -24,11 +26,15 @@ public enum PromptType {
 
   boolean supportsBlockingQuestions() {
     return switch (this) {
-      case DESIGN, MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY,
+      case DESIGN, YOLO_PLAN, YOLO_EXECUTE, MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY,
           IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
           REVERT, REVERT_RESUME, RELEASE_CANDIDATE -> true;
       default -> false;
     };
+  }
+
+  public boolean yolo() {
+    return this == YOLO_PLAN || this == YOLO_EXECUTE;
   }
 
   public boolean maintenance() {
@@ -36,7 +42,7 @@ public enum PromptType {
   }
 
   public boolean reportsProgress() {
-    return maintenance() || this == DESIGN || usesResourceLeases();
+    return yolo() || maintenance() || this == DESIGN || usesResourceLeases();
   }
 
   public boolean usesResourceLeases() {

@@ -68,6 +68,20 @@ class BoardSettingsStore {
     yaml.save(blogFile(board), settings);
   }
 
+  YoloSettingsDbo yolo(BoardBaseDbo board) throws IOException {
+    return yaml.load(yoloFile(board), YoloSettingsDbo.class)
+        .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()))
+        .orElseGet(() -> new YoloSettingsDbo(board.gitPath(), false, true));
+  }
+
+  void saveYolo(BoardBaseDbo board, YoloSettingsDbo value) throws IOException {
+    yaml.save(yoloFile(board), value);
+  }
+
+  private Path yoloFile(BoardBaseDbo board) throws IOException {
+    return boards.checkoutDirectory(board).resolveSibling("yolo-settings.yml");
+  }
+
   private Path blogFile(BoardBaseDbo board) throws IOException {
     return boards.checkoutDirectory(board).resolveSibling("blog-settings.yml");
   }

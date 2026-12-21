@@ -198,6 +198,10 @@ class TicketRegistrationController {
     }
     model.addAttribute("reselectAttachments", !children.uploads().isEmpty());
     model.addAttribute("draftAttachments", children.uploads());
+    if ("YOLO".equals(form.ticketType()) && editing == null
+        && (!page.yoloEnabled(board) || suggestion.isPresent())) {
+      binding.rejectValue("ticketType", "disabled");
+    }
     final Optional<TicketDraft> draft = form.draft(binding, harnesses, choices.design(),
         choices.implementation(), savedBranchSuffix, false);
     if (!form.categoryIds().isEmpty() && choices.categories().isEmpty()) {

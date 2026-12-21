@@ -10,6 +10,7 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.ticket.execution.TicketStepHistory.SavedReply;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
@@ -32,7 +33,7 @@ class TicketStepAttempts {
 
   Optional<Result> obtain(TicketExecution execution, TicketDbo ticket, Invocation invocation)
       throws IOException {
-    final Optional<SavedReply> previous = invocation.type().maintenance()
+    final Optional<SavedReply> previous = invocation.type().maintenance() || invocation.type().yolo()
         ? Optional.empty() : TicketStepHistory.reusableReply(execution, ticket);
     final TicketSubState stage = ticket.ticketSubState().orElseThrow();
     if (previous.isPresent()) {
@@ -66,10 +67,13 @@ class TicketStepAttempts {
       throws IOException {
     final RenderedPrompt rendered = prompts.forBoard(execution.board()).render(invocation.type(),
         new PromptInput.Saved(execution.id(), invocation.work()));
-    return invocation.type().maintenance()
-        ? new RenderedPrompt(rendered.type(), RepairEvidence.safe(rendered.text()),
-            rendered.contract(), rendered.knowledgeRevisions(), rendered.contextRevision())
-        : rendered;
+    if (!invocation.type().maintenance() && !invocation.type().yolo()) {
+      return rendered;
+    }
+    final String text = invocation.type().yolo()
+        ? EvidenceText.withoutCredentials(rendered.text()) : RepairEvidence.safe(rendered.text());
+    return new RenderedPrompt(rendered.type(), text, rendered.contract(),
+        rendered.knowledgeRevisions(), rendered.contextRevision());
   }
 
   private static Optional<Result> validated(TicketExecution execution,
@@ -85,7 +89,11 @@ class TicketStepAttempts {
       if (Thread.currentThread().isInterrupted()) {
         throw e;
       }
-      log.warn("Harness run {} failed for {}", request.id(), execution.id(), e);
+      if (request.type().yolo()) {
+        log.warn("Private YOLO run {} failed for {}", request.id(), execution.id());
+      } else {
+        log.warn("Harness run {} failed for {}", request.id(), execution.id(), e);
+      }
     }
     return Optional.empty();
   }

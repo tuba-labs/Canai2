@@ -35,6 +35,8 @@ record RunningTickets(List<TicketMetadata> tickets, Map<TicketId, String> queued
       return decision.automatic() ? "Waiting for checkout refresh" : "Waiting for prerequisite";
     }
     return switch (ticket.ticketSubState().map(TicketSubState::name).orElse("")) {
+      case "YOLO_PLAN" -> "Waiting for read-only planning";
+      case "YOLO_EXECUTE" -> "Waiting for YOLO execution";
       case "MAINTENANCE_PLAN" -> "Waiting for maintenance plan";
       case "MAINTENANCE_EXECUTE" -> "Waiting to perform maintenance";
       case "MAINTENANCE_VERIFY" -> "Waiting for verification";

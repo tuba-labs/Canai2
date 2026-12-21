@@ -50,6 +50,7 @@ final class TicketScan {
     files.requireDirectory(files.root().getParent());
     if (active) {
       enumerate(files.activeTickets());
+      enumerate(files.privateTickets());
       pointers = TicketPointers.load(files);
     }
     if (archive) {

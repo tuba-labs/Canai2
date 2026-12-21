@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="task" class="ticket-feedback-section"
+         th:with="enabled=${yolo != null && yolo.enabled}">
+  <h2>YOLO · unrestricted Codex access</h2>
+  <p>Codex can change personal files, run installed programs and act on untrusted web content
+    with your account privileges. A plan provides oversight but cannot enforce limits.</p>
+  <p class="settings-note" th:unless="${enabled}">YOLO is disabled. Queued tasks are paused.</p>
+  <th:block th:if="${editorTicket.status.name() == 'TODO'}">
+    <p th:if="${priorExecution}">Prior actions may have taken effect. Inspect results and AI history
+      before authorizing another attempt. Describe any remaining work in the ticket.</p>
+    <form method="post" th:if="${enabled}"
+          th:action="@{/r/{id}/tickets/{key}/yolo/ready(id=${board.id},key=${editorTicket.id.value})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${editorVersion}">
+      <input type="hidden" name="planning" th:value="${yolo.planningRequired}">
+      <p class="settings-note">Save edits before marking Ready. This action uses the saved ticket.</p>
+      <button class="primary-action" type="submit"
+              th:text="${yolo.planningRequired ? 'Ready for read-only planning' : 'Ready · authorize unrestricted execution'}"></button>
+    </form>
+  </th:block>
+  <form id="ticket-input" method="post" th:if="${yoloDigest != null}"
+        th:action="@{/r/{id}/tickets/{key}/yolo/review(id=${board.id},key=${editorTicket.id.value})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${editorVersion}">
+    <input type="hidden" name="round" th:value="${feedback.current.header.id}">
+    <input type="hidden" name="digest" th:value="${yoloDigest}">
+    <h3>Review plan</h3>
+    <pre class="maintenance-detail" th:text="${feedback.current.questions.getFirst().question}"></pre>
+    <label class="ticket-feedback-form-field">Feedback for changes or rejection
+      <textarea name="feedback" rows="2"></textarea>
+    </label>
+    <div class="ticket-feedback-actions">
+      <button type="submit" class="primary-action" name="decision" value="APPROVE"
+              th:disabled="${!enabled}">Approve unrestricted execution</button>
+      <button type="submit" class="secondary-action" name="decision" value="REQUEST_CHANGES"
+              th:disabled="${!enabled}">Request changes</button>
+      <button type="submit" class="secondary-action" name="decision" value="REJECT">Reject</button>
+    </div>
+  </form>
+</section>
+<div th:fragment="acceptance" class="ticket-feedback-item">
+  <p>Pass all goals to approve. Approval permanently deletes the local ticket, attachments and
+    execution history. Only dependency IDs remain. Outputs saved elsewhere are kept.</p>
+  <form method="post" th:if="${failedTest || canAcceptYolo}"
+        th:action="${failedTest} ? @{/r/{id}/tickets/{key}/failed-test/fix(id=${board.id},key=${editorTicket.id.value})}
+                    : @{/r/{id}/tickets/{key}/yolo/accept(id=${board.id},key=${editorTicket.id.value})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${editorVersion}">
+    <input type="hidden" name="responseVersion" th:value="${editorTicket.responseVersion}">
+    <button type="submit" class="primary-action"
+            th:text="${failedTest ? 'Return to To do for rework' : 'Approve and delete ticket'}"></button>
+  </form>
+</div>
+</body>
+</html>

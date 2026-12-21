@@ -30,6 +30,8 @@ public interface TicketInputService {
     }
   }
 
+  TicketInputDbo reviewYolo(TicketId ticket, long version, String text, UUID plan);
+
   TicketInputDbo reviewMaintenance(TicketId ticket, long version, String text, UUID plan,
       Scope scope);
 

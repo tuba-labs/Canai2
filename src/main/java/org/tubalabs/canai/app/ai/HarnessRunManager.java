@@ -83,6 +83,23 @@ public class HarnessRunManager {
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
       TicketPromptRequestDbo exchange, Duration timeout) {
+    if (request.access() == Access.YOLO && exchange.type() != PromptType.YOLO_EXECUTE) {
+      throw new AgentException("Unrestricted access requires a YOLO execution exchange.");
+    }
+    if (exchange.type().yolo()) {
+      synchronized (settings) {
+        try {
+          final Access expected = exchange.type() == PromptType.YOLO_EXECUTE
+              ? Access.YOLO : Access.READ_ONLY;
+          if (request.access() != expected || !settings.yolo(board).enabled()) {
+            throw new AgentException("YOLO access is unavailable.");
+          }
+          return startRun(harness, request);
+        } catch (final IOException failure) {
+          throw new AgentException("Could not check local YOLO settings.", failure);
+        }
+      }
+    }
     if (request.access() == Access.WORKSPACE_WRITE && exchange.type().usesResourceLeases()) {
       return launch(harness, request, access ->
           access.connectWrite(board, exchange.contextRevision(), exchange.id(), timeout));
@@ -130,6 +147,9 @@ public class HarnessRunManager {
   }
 
   private HarnessRun admitted(HarnessRequest request, Supplier<HarnessRun> launch) {
+    if (request.access() == Access.YOLO) {
+      throw new AgentException("YOLO requires an authorized ticket worker.");
+    }
     if (request.access() != Access.READ_ONLY) {
       return launch.get();
     }

@@ -29,6 +29,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 @Accessors(fluent = true)
 @Slf4j
 final class TicketBoard implements TicketRecordStore {
+  IoSupplier<Boolean> yoloEnabled = () -> false;
   Consumer<TicketId> testingListener = ignored -> {};
   Consumer<TicketWorkflowChange> workflowListener = ignored -> {};
   volatile UUID testingRevision = UUID.randomUUID();
@@ -155,7 +156,7 @@ final class TicketBoard implements TicketRecordStore {
       } catch (final IOException e) {
         final Path pending = writes.pending(id);
         try {
-          if (files.occupied(pending)) {
+          if (writes.unfinished(id)) {
             problems.invalid(pending, "Unfinished write. Inspect the staged files.", e);
           }
         } catch (final IOException inspectionFailure) {
@@ -169,7 +170,7 @@ final class TicketBoard implements TicketRecordStore {
   void checkPending(TicketId id) {
     final Path pending = writes.pending(id);
     problems.read(pending, () -> {
-      if (files.directory(pending)) {
+      if (writes.unfinished(id)) {
         throw new IOException("Unfinished write. Inspect the ticket's staging directory.");
       }
       return true;

@@ -76,6 +76,8 @@ public final class ResponseContract {
         case CATEGORY -> PromptReply.Category.class;
         case INVESTIGATION -> PromptReply.Answer.class;
         case INVESTIGATION_TO_TICKETS -> PromptReply.Proposals.class;
+        case YOLO_PLAN -> PromptReply.YoloPlan.class;
+        case YOLO_EXECUTE -> PromptReply.YoloResult.class;
         case MAINTENANCE_PLAN -> PromptReply.MaintenancePlan.class;
         case MAINTENANCE_EXECUTE -> PromptReply.MaintenanceExecution.class;
         case MAINTENANCE_VERIFY -> PromptReply.MaintenanceVerification.class;

@@ -179,6 +179,70 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void yoloNeedsExplicitLocalReadyAndLocalAcceptance(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("local", "Local", true);
+    final BoardBaseDbo board = boards.find("local").orElseThrow();
+    final String path = "/r/local/tickets";
+    final MvcResult initial = mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("value=\"YOLO\"")))).andReturn();
+    mvc.perform(submit(initial, board.id()).param("priority", "HIGH").param("ticketType", "YOLO")
+        .param("title", "Spreadsheet")).andExpect(status().isBadRequest());
+    settings.saveYolo(board, true, true);
+    final MvcResult form = mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("unrestricted Codex access"))).andReturn();
+    final MvcResult saved = mvc.perform(submit(form, board.id()).param("priority", "HIGH")
+        .param("ticketType", "YOLO").param("ready", "true").param("skipDesign", "true")
+        .param("branchSuffix", "ignore").param("goals", "Opened").param("title", "Spreadsheet"))
+        .andExpect(redirectedUrl("/r/local/")).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    assertThat(ticket.type()).isEqualTo(TicketType.YOLO);
+    assertThat(ticket.ready()).isFalse();
+    assertThat(ticket.skipDesign()).isFalse();
+    assertThat(ticket.branchName()).isEmpty();
+    final String detail = path + "/" + id;
+    final MvcResult editor = mvc.perform(get(detail)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Ready for read-only planning"))).andReturn();
+    final MockHttpServletRequestBuilder ready = withToken(post(detail + "/yolo/ready"), editor)
+        .param("version", "1").param("planning", "true");
+    mvc.perform(ready).andExpect(status().isForbidden());
+    mvc.perform(localRequest(ready)).andExpect(redirectedUrl(detail));
+    final TicketDbo running = store.tickets().find(id).orElseThrow();
+    assertThat(running.ticketSubState()).contains(TicketStatus.RUNNING.substate().YOLO_PLAN);
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.YOLO_PLAN,
+        running.suggestedDesignEngine(), "Plan", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true,
+        "Plan", request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    store.input().reviewYolo(id, running.version(), "Open spreadsheet", request.id());
+    mvc.perform(get(detail)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Approve unrestricted execution")))
+        .andExpect(content().string(containsString("Request changes")))
+        .andExpect(content().string(containsString("Reject</button>")));
+    final TicketDbo test = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
+        .toBuilder().status(TicketStatus.TEST).ticketSubState(Optional.empty()).build());
+    final UUID goal = store.goals().list(id, false).getFirst().id();
+    store.testResponses().record(id, goal, 1, "Reviewer", TestResult.PASSED, "OK");
+    final MvcResult accept = mvc.perform(get(detail)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Approve and delete ticket"))).andReturn();
+    final MockHttpServletRequestBuilder approval = withToken(post(detail + "/yolo/accept"), accept)
+        .param("version", Long.toString(test.version())).param("responseVersion", "1");
+    mvc.perform(approval).andExpect(status().isForbidden());
+    mvc.perform(localRequest(approval)).andExpect(redirectedUrl("/r/local/"));
+    assertThat(store.tickets().find(id)).isEmpty();
+  }
+
+  private static MockHttpServletRequestBuilder localRequest(MockHttpServletRequestBuilder request) {
+    return request.header("Host", "localhost:8080").header("Origin", "http://localhost:8080")
+        .with(incoming -> {
+          incoming.setLocalPort(8080);
+          return incoming;
+        });
+  }
+
+  @Test
   void maintenanceEditorPreservesScopeAndShowsApprovalActions(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired MaintenanceOperations operations, @TempDir Path local) throws Exception {

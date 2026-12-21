@@ -160,3 +160,14 @@ function enhanceMcp(form) {
 
 const mcpForm = document.getElementById("mcp-form");
 if (mcpForm) enhanceMcp(mcpForm);
+
+const yoloEnabled = document.getElementById("yolo-enabled");
+if (yoloEnabled) {
+  const planning = document.getElementById("yolo-planning");
+  const changed = () => {
+    planning.disabled = !yoloEnabled.checked;
+    document.getElementById("yolo-change").disabled = false;
+  };
+  yoloEnabled.addEventListener("change", changed);
+  planning.addEventListener("change", changed);
+}

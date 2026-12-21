@@ -48,7 +48,9 @@ final class TicketDependencyFields {
             continue;
           }
           reasons.put(link, snapshot.reason(id));
-          titles.put(link, store.metadata(id).title());
+          if (store.dependencies().acceptedParents(id).isEmpty()) {
+            titles.put(link, store.metadata(id).title());
+          }
         } catch (final IllegalArgumentException invalid) {
           reasons.put(link, "Choose a full ticket ID on this board.");
         } catch (final NoSuchElementException | TicketStorageException missing) {

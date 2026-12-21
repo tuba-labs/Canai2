@@ -2,12 +2,14 @@ package org.tubalabs.canai.board.ticket.evidence;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo.AuthorType;
@@ -21,7 +23,13 @@ public final class TicketQueries {
   private final TicketGitRepoStorage store;
 
   private <T> T read(TicketId id, Function<TicketMetadata, T> view) {
-    return store.readConsistently(id, () -> view.apply(store.metadata(id)));
+    return store.readConsistently(id, () -> {
+      final TicketMetadata ticket = store.metadata(id);
+      if (ticket.type() == TicketType.YOLO) {
+        throw new NoSuchElementException("Unknown ticket");
+      }
+      return view.apply(ticket);
+    });
   }
 
   public Details ticket(TicketId id) {
@@ -53,7 +61,7 @@ public final class TicketQueries {
   }
 
   public TicketHistory history(TicketId id) {
-    return new HistoryReader(store).read(id);
+    return read(id, ticket -> new HistoryReader(store).read(id));
   }
 
   public record Details(TicketSummary summary, String description, List<Goal> goals,

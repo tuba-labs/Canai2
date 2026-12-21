@@ -28,6 +28,8 @@ final class PublishedFiles extends TicketFiles {
     final int index;
     if (path.startsWith(active)) {
       index = active.getNameCount();
+    } else if (path.startsWith(privateTickets())) {
+      index = privateTickets().getNameCount();
     } else if (path.startsWith(archive)) {
       index = archive.getNameCount() + 1;
     } else {

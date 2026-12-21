@@ -101,7 +101,8 @@ record TicketRegistrationForm(
       }
     }
     final Optional<Maintenance> maintenance = maintenance(binding);
-    if (maintenance.isEmpty() && !branchSuffix.equals(savedBranchSuffix)
+    final boolean yolo = "YOLO".equals(ticketType);
+    if (!yolo && maintenance.isEmpty() && !branchSuffix.equals(savedBranchSuffix)
         && !TicketBranchName.validInput(branchSuffix)) {
       binding.rejectValue("branchSuffix", "invalid");
     }
@@ -116,7 +117,10 @@ record TicketRegistrationForm(
         .choice("designEngine", harnesses, binding);
     final Optional<EngineChoice> implementation = withDefault(implementationEngine,
         defaultImplementation).choice("implementationEngine", harnesses, binding);
-    return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder()
+    if (yolo && implementation.filter(engine -> !"codex".equals(engine.harness())).isPresent()) {
+      binding.rejectValue("implementationEngine", "codex");
+    }
+    return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder().yolo(yolo)
         .title(title).text(description).priority(selected.orElseThrow())
         .maintenance(maintenance).branchSuffix(maintenance.isPresent() ? "" : branchSuffix)
         .ready(markReady).skipDesign(maintenance.isEmpty() && skip).designEngine(design.orElseThrow())
@@ -124,7 +128,7 @@ record TicketRegistrationForm(
   }
 
   private Optional<Maintenance> maintenance(BindingResult binding) {
-    if ("IMPLEMENTATION".equals(ticketType)) {
+    if ("IMPLEMENTATION".equals(ticketType) || "YOLO".equals(ticketType)) {
       return Optional.empty();
     }
     try {

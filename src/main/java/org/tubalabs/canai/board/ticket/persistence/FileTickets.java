@@ -66,11 +66,14 @@ final class FileTickets implements TicketService, TicketHistoryService {
     while (true) {
       final TicketId id = candidate;
       final Optional<TicketDbo> created = board.locked(id, () -> {
-        if (board.locations.occupied(id) || board.files().occupied(board.writes().pending(id))) {
+        if (board.locations.occupied(id) || board.writes().unfinished(id)) {
           return Optional.empty();
         }
+        if (draft.yolo() && !board.yoloEnabled.get()) {
+          throw new IllegalArgumentException("YOLO tickets are disabled for this board.");
+        }
         final TicketDbo ticket = draft.allocate(id, now);
-        final Path directory = board.locations.active(id);
+        final Path directory = board.headers.location(ticket.metadata());
         try (final TicketWrite write = board.writes().begin(id, directory)) {
           write.yaml("ticket.yml", ticket.metadata());
           write.text("description.md", ticket.text());
@@ -224,6 +227,9 @@ final class FileTickets implements TicketService, TicketHistoryService {
 
   private TicketDbo save(Path directory, TicketDbo input, TicketMetadata current,
       InitialChildren children, Optional<FailedRun> failedRun) throws IOException {
+    if (input.type() == TicketType.YOLO && input.status() == TicketStatus.DONE) {
+      throw new IllegalArgumentException("Approve YOLO results from Test to delete the ticket.");
+    }
     if (current.status() == TicketStatus.TODO) {
       batches.requireComplete(input.id());
     }

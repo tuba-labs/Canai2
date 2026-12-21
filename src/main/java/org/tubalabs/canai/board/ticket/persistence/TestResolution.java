@@ -42,6 +42,17 @@ public enum TestResolution {
               ? ManualTestReadiness.PASSED : ManualTestReadiness.FAILED)) {
         throw new TicketOptimisticLockingException("The test results changed.");
       }
+      if (ticket.type() == TicketType.YOLO) {
+        if (this == ACCEPT) {
+          store.acceptYolo(id);
+          return ticket;
+        }
+        if (this == FIX) {
+          return store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.TODO)
+              .ticketSubState(Optional.empty()).ready(false).build());
+        }
+        throw new IllegalArgumentException("YOLO actions cannot be reverted by Git.");
+      }
       if (ticket.maintenance().isPresent()) {
         if (this == FIX) {
           return store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.RUNNING)

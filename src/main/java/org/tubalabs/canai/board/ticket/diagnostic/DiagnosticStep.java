@@ -9,6 +9,9 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 @Accessors(fluent = true)
 @RequiredArgsConstructor
 enum DiagnosticStep {
+  YOLO("YOLO planning is read-only. Execution has unrestricted account access.",
+      "return to local authorization before further execution.",
+      "Partial effects are possible. Inspect the computer and history before retrying."),
   MAINTENANCE("Canai inspects and verifies maintenance with read-only agents.",
       "retry the read-only step. A consumed approval requires a new plan.",
       "Review the recorded operations before approving any further changes."),
@@ -41,6 +44,7 @@ enum DiagnosticStep {
       return RELEASE;
     }
     return switch (ticket.ticketSubState().orElseThrow().name()) {
+      case "YOLO_PLAN", "YOLO_EXECUTE" -> YOLO;
       case "MAINTENANCE_PLAN", "MAINTENANCE_EXECUTE", "MAINTENANCE_VERIFY" -> MAINTENANCE;
       case "DESIGNING" -> DESIGN;
       case "IMPLEMENTING" -> IMPLEMENTATION;

@@ -1895,6 +1895,8 @@ details.dependency-review { margin-block: .6rem; }
   background: var(--paper);
   font: .9rem/1.5 "IBM Plex Mono", Consolas, monospace;
 }
+.ticket-registration [data-ticket-ready][hidden],
+.ticket-registration [data-yolo-only][hidden],
 .ticket-registration [data-maintenance-only][hidden],
 .ticket-registration [data-implementation-only][hidden],
 .ticket-registration [data-maintenance-file][hidden] { display: none; }

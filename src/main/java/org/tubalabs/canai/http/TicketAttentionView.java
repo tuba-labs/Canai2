@@ -45,6 +45,10 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
       final boolean ready = ticket.ready();
       final String preview = answered == 0 && questions.size() == 1
           ? questions.getFirst().question() : "";
+      if (store.input().current(ticket.id()).filter(item -> item.yoloReview()).isPresent()) {
+        return new TicketAttentionView("YOLO", "Approval required", "waiting",
+            "ticket-input", "Review plan", false, Optional.empty(), Optional.empty(), "");
+      }
       if (ticket.maintenance().isPresent() && store.input().current(ticket.id())
           .filter(item -> item.maintenanceReview()).isPresent()) {
         return new TicketAttentionView("Maintenance", "Approval required", "waiting",

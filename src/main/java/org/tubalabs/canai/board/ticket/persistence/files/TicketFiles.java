@@ -34,6 +34,24 @@ public class TicketFiles extends RepositoryFiles {
     return checkout.resolve(CanaiDirectory.NAME);
   }
 
+  /** Registration-private storage. Never inside either Git checkout. */
+  public Path local() {
+    return checkout.resolveSibling("." + checkout.getFileName() + "-yolo");
+  }
+
+  @Override
+  protected Path storageRoot(Path path) {
+    return path.startsWith(local()) ? local() : checkout;
+  }
+
+  public Path privateTickets() {
+    return local().resolve("tickets");
+  }
+
+  public Path acceptance(TicketId id) {
+    return local().resolve("accepted").resolve(id.value());
+  }
+
   public Path activeTickets() {
     return root().resolve("tickets");
   }
@@ -45,6 +63,9 @@ public class TicketFiles extends RepositoryFiles {
   Path requireTicketPath(TicketId id, Path path) throws IOException {
     if (!path.equals(path.normalize())) {
       throw new IOException("Unnormalized ticket path: " + path);
+    }
+    if (path.startsWith(privateTickets().resolve(id.value()))) {
+      return privateTickets().resolve(id.value());
     }
     if (path.startsWith(activeTickets().resolve(id.value()))) {
       return activeTickets().resolve(id.value());

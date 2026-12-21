@@ -55,7 +55,10 @@ public final class FileTicketDeletion {
       if (ticket.type() == TicketType.RELEASE_CANDIDATE) {
         releases.clearDraftPointer(id);
       }
-      board.writes().deleteTicket(id, () -> {
+      if (ticket.type() == TicketType.YOLO) {
+        board.writes().clearRuns(id);
+      }
+      board.writes().deleteTicket(id, directory, () -> {
         board.locations.deleted(id);
         board.headers.invalidate(id);
       });

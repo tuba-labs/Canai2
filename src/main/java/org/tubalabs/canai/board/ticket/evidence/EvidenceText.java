@@ -16,13 +16,19 @@ public final class EvidenceText {
           + "|\\b(?:github_pat_|gh[pousr]_|sk-|xox[baprs]-|AIza)[\\w.-]{6,}"
           + "|(?:AKIA|ASIA)[A-Z0-9]{16}"
           + "|\\beyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+"
-          + "|\\$\\{attachment:[\\da-f-]{36}}"
+          + ")");
+  private static final Pattern ATTACHMENT = Pattern.compile(
+      "(?i)(?:\\$\\{attachment:[\\da-f-]{36}}"
           + "|(?<!\\S)(?:\\S*?[/\\\\])?attachments[/\\\\]\\S+)");
 
   private EvidenceText() {
   }
 
   public static String safe(String value) {
+    return ATTACHMENT.matcher(withoutCredentials(value)).replaceAll("[redacted]");
+  }
+
+  public static String withoutCredentials(String value) {
     final String text = PRIVATE_KEY.matcher(value).replaceAll("[redacted]");
     return CREDENTIAL.matcher(text).replaceAll("[redacted]");
   }
