@@ -24,7 +24,8 @@ final class DiagnosticEvidence {
       lines.add(diagnostic.origin() + " · " + code);
     }
     diagnostic.contract().filter(value -> value.matches(
-        "(implementation-v[1-9]|merge-v[12]|(design|cancel|revert|release-candidate)-v1)"))
+        "(implementation-v([1-9]|10)|micro-implementation-v[12]|merge-v[12]"
+            + "|(design|cancel|revert|release-candidate)-v1)"))
         .ifPresent(value -> lines.add("Response format · " + value));
     if (diagnostic.observed().matches("JSON parsing failed at line \\d{1,9}, column \\d{1,9}\\."
         + "|Harness exited with status -?\\d{1,10}\\.|The harness timed out after \\d{1,12} ms\\."

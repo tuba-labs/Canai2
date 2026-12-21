@@ -50,6 +50,10 @@ public enum PromptType {
     return yolo() || maintenance() || this == DESIGN || usesResourceLeases();
   }
 
+  public boolean integratesTesting() {
+    return this == IMPLEMENTATION || this == IMPLEMENTATION_RESUME || this == MICRO_IMPLEMENTATION;
+  }
+
   public boolean usesResourceLeases() {
     return switch (this) {
       case MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME,

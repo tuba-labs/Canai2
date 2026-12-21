@@ -119,12 +119,33 @@ class BoardMcpDrainTest {
   }
 
   @Test
+  void testingRequiresALiveImplementation(@Autowired MockMvc mvc, @Autowired BoardMcpAccess access)
+      throws Exception {
+    try (final McpConnection writer = access.connectWrite(board, Optional.empty(),
+        UUID.randomUUID(), Duration.ofMinutes(1), true).orElseThrow();
+         final McpConnection other = access.connectWrite(board, Optional.empty(), UUID.randomUUID(),
+             Duration.ofMinutes(1)).orElseThrow()) {
+      mvc.perform(request("tools/list", "{}").header("Authorization", "Bearer " + writer.token()))
+          .andExpect(jsonPath("$.result.tools", hasSize(14)))
+          .andExpect(jsonPath("$.result.tools[*].name", hasItems("refresh_testing",
+              "publish_testing")));
+      assertThat(call(mvc, other.token(), "refresh_testing", Map.of()).toString())
+          .contains("NOT_AUTHORIZED");
+      assertThat(call(mvc, writer.token(), "refresh_testing", Map.of()).toString())
+          .contains("RUN_CLOSED");
+      assertThat(call(mvc, writer.token(), "publish_testing", Map.of("source", "a".repeat(40),
+          "target", "b".repeat(40), "reviewedFiles", List.of(), "branch", "main"))
+          .path("isError").asBoolean()).isTrue();
+    }
+  }
+
+  @Test
   void measuresOnlyAuthenticatedInvocationsAndShowsTheSameDefinitionsInSettings(
       @Autowired MockMvc mvc, @Autowired BoardMcpAccess access) throws Exception {
     final JsonNode before = catalog(mvc);
-    assertThat(before.path("totalTools").asInt()).isEqualTo(12);
+    assertThat(before.path("totalTools").asInt()).isEqualTo(14);
     assertThat(before.path("trackingStarted").asText()).isNotBlank();
-    assertThat(before.path("tools")).hasSize(12);
+    assertThat(before.path("tools")).hasSize(14);
     final String external = access.issue(board.id());
     try (final McpConnection reader = access.connect(board, Optional.empty()).orElseThrow()) {
       mvc.perform(request("initialize", """
@@ -147,7 +168,8 @@ class BoardMcpDrainTest {
           .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
       assertThat(page).contains("id=\"codex-mcp\"", "Install MCP configuration", "Tool catalog",
           "href=\"" + SETTINGS + "/mcp/tools\"",
-          "12 registered tools", "Tracking started", "Eligible managed runs only", "Unused",
+          "14 registered tools", "Tracking started", "Eligible managed runs only", "Unused",
+          "Implementation runs only",
           "First invocation", "Last success", "Last 7 days", "Last 30 days", "Managed agents",
           "Independent clients", "required", "optional", "integer");
       final JsonNode after = catalog(mvc);
@@ -159,7 +181,8 @@ class BoardMcpDrainTest {
         final String name = tool.path("name").asText();
         assertThat(page).contains(name, tool.path("description").asText());
         assertThat(tool.path("eligibleManagedOnly").asBoolean())
-            .isEqualTo(List.of(ACQUIRE, RELEASE).contains(name));
+            .isEqualTo(List.of(ACQUIRE, RELEASE, "refresh_testing", "publish_testing")
+                .contains(name));
       }
       assertUsage(after);
       try (final Stream<Path> files = Files.walk(runtime.resolve("mcp-usage"))) {
@@ -291,7 +314,7 @@ class BoardMcpDrainTest {
         .orElseThrow();
   }
 
-  private static JsonNode call(MockMvc mvc, String token, String name, Map<String, String> args)
+  private static JsonNode call(MockMvc mvc, String token, String name, Map<String, ?> args)
       throws Exception {
     final String params = JSON.writeValueAsString(Map.of("name", name, "arguments", args));
     final byte[] response = mvc.perform(request("tools/call", params)

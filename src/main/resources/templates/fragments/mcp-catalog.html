@@ -44,7 +44,9 @@
       <p th:text="${tool.description}"></p>
       <dl>
         <dt>Availability</dt>
-        <dd th:text="${tool.eligibleManagedOnly ? 'Managed runs with resource lease access'
+        <dd th:if="${tool.implementationOnly}">Implementation runs only</dd>
+        <dd th:unless="${tool.implementationOnly}"
+            th:text="${tool.eligibleManagedOnly ? 'Managed runs with resource lease access'
                                                 : 'All authenticated board clients'}"></dd>
         <dt>Parameters</dt>
         <dd>

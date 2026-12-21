@@ -1,0 +1,145 @@
+package org.tubalabs.canai.app.ticket.execution;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.board.ticket.TicketBranchName;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.git.GitFailure;
+import org.tubalabs.canai.integration.git.GitOperationException;
+import org.tubalabs.canai.integration.git.GitTicketWorkspace;
+import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
+import org.tubalabs.canai.integration.git.MergeRefs;
+
+/** Bound to one live execution. No Git paths, branch names or destinations come from the caller. */
+record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
+                      DependencyGate dependencies, GitTicketWorkspace git, Path directory,
+                      PromptType type, AttemptDiagnostics attempt, BoardBranches branches) {
+  TicketExecution execution() {
+    return plan.execution();
+  }
+
+  private TicketDbo current() throws IOException {
+    final TicketExecution run = execution();
+    final TicketDbo ticket = run.owned(run::ticket);
+    final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
+    if (ticket.status() != TicketStatus.RUNNING || ticket.releaseCandidate().isPresent()
+        || attempt.stage() != (type == PromptType.MICRO_IMPLEMENTATION
+            ? steps.MICRO_IMPLEMENTATION : steps.IMPLEMENTING)
+        || !ticket.type().implementation()
+        || ticket.ticketSubState().filter(attempt.stage()::equals).isEmpty()
+        || run.store().promptResponses().find(run.id(), attempt.exchange()).isPresent()
+        || !settings.loadBranches(run.board()).equals(branches)) {
+      throw GitFailure.BRANCHES_CHANGED.failure();
+    }
+    return ticket;
+  }
+
+  static Optional<TicketMergeDbo> active(TicketExecution execution) {
+    final int iteration = execution.ticket().responseVersion() + 1;
+    return execution.store().merges().find(execution.id(), TicketMergeDbo.key(execution.id()))
+        .filter(saved -> saved.publicationIteration().filter(value -> value == iteration)
+            .isPresent());
+  }
+
+  String refresh() throws IOException {
+    final TicketDbo ticket = current();
+    final String testing = TicketMergePlan.testingBranch(branches, ticket);
+    final String branch = TicketBranchName.forTicket(ticket.metadata());
+    final Optional<TicketMergeDbo> saved = active(execution());
+    saved.flatMap(TicketMergeDbo::inputs)
+        .ifPresent(refs -> TicketMergePlan.checkBranches(branches, ticket, refs));
+    final String target = plan.git().fetch(plan.board(), plan.boards().remote(execution().board()),
+        testing);
+    final Optional<String> published = saved.flatMap(TicketMergeDbo::verified)
+        .filter(head -> head.equals(target) || plan.git().includes(plan.board(), target, head));
+    if (published.isPresent()) {
+      return "PUBLISHED " + published.orElseThrow();
+    }
+    final Checkout checkout = git.open(plan.board(), directory, branch, target, false);
+    final Optional<String> pending = git.pending(directory);
+    final Checkout pinned = new Checkout(directory, branch, attempt.source().orElseThrow(),
+        checkout.base(), pending);
+    final String source = git.publish(plan.board(), pinned, "Implement " + ticket.id().value());
+    final MergeRefs refs = new MergeRefs(branch, source, testing, target, Optional.empty());
+    TicketMergePlan.checkBranches(branches, ticket, refs);
+    final Checkout updated = new Checkout(directory, branch, source, checkout.base());
+    if (!plan.git().includes(plan.board(), source, target)) {
+      final Checkout merge = git.rework(plan.board(), updated, refs, target);
+      return "INTEGRATING source=" + source + " target=" + merge.reworkTarget().orElseThrow();
+    }
+    git.requireReviewed(updated);
+    if (saved.flatMap(TicketMergeDbo::inputs).filter(refs::equals).isEmpty()) {
+      save(ticket, refs);
+    }
+    return "READY source=" + source + " target=" + target;
+  }
+
+  private void save(TicketDbo ticket, MergeRefs refs) {
+    final UUID key = TicketMergeDbo.key(ticket.id());
+    final TicketMergeDbo checkpoint = new TicketMergeDbo(ticket.id(), key, refs.source(),
+        Optional.of(refs), Optional.empty()).toBuilder()
+        .publicationIteration(Optional.of(ticket.responseVersion() + 1)).build();
+    execution().owned(() -> execution().store().merges().find(ticket.id(), key).isPresent()
+        ? execution().store().merges().edit(ticket.id(), key, previous -> checkpoint)
+        : execution().store().merges().create(ticket.id(), () -> checkpoint));
+  }
+
+  String publish(String source, String target, List<String> reviewed) throws IOException {
+    final TicketDbo ticket = current();
+    final TicketMergeDbo saved = active(execution())
+        .orElseThrow(GitFailure.CHECKPOINT_MISSING::failure);
+    final MergeRefs refs = saved.inputs().filter(input -> input.source().equals(source)
+        && input.target().equals(target)).orElseThrow(GitFailure.CHECKPOINT_CHANGED::failure);
+    TicketMergePlan.checkBranches(branches, ticket, refs);
+    final Checkout checkout = git.open(plan.board(), directory, refs.sourceBranch(), target, false);
+    if (!source.equals(checkout.head())) {
+      throw GitFailure.SOURCE_CHANGED.failure();
+    }
+    git.requireReviewed(checkout);
+    if (type == PromptType.MICRO_IMPLEMENTATION && (reviewed.isEmpty()
+        || !git.changedFiles(plan.board(), target, source).stream().sorted().toList()
+        .equals(reviewed.stream().sorted().toList()))) {
+      return "REVIEW_REQUIRED Check the complete ticket diff against target or escalate.";
+    }
+    final String head = saved.verified().orElseGet(() -> verify(saved, refs));
+    synchronized (execution().store().dependencies()) {
+      if (!dependencies.allows(execution())) {
+        return "BLOCKED Check prerequisite commits before retrying.";
+      }
+      synchronized (execution().store().releases()) {
+        current();
+        try {
+          plan.publish(branches, refs, head, List.of(), false);
+        } catch (final GitOperationException e) {
+          if (e.confirmedTargetChange(target, head)) {
+            return "ADVANCED Refresh testing, integrate and verify again.";
+          }
+          throw e;
+        } catch (final TicketMergePlan.MicroTargetChanged advanced) {
+          return "ADVANCED Refresh testing, integrate and verify again.";
+        }
+      }
+    }
+    return "PUBLISHED " + head;
+  }
+
+  private String verify(TicketMergeDbo saved, MergeRefs refs) {
+    final String head = plan.git().integrated(plan.board(), refs);
+    execution().owned(() -> execution().store().merges().edit(saved.ticketId(), saved.id(),
+        previous -> {
+          if (!previous.equals(saved)) {
+            throw GitFailure.CHECKPOINT_CHANGED.failure();
+          }
+          return saved.toBuilder().verified(Optional.of(head)).build();
+        }));
+    return head;
+  }
+}

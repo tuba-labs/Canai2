@@ -19,7 +19,7 @@
           <input type="text" th:field="*{testingBranch}" placeholder="test"
                  aria-describedby="testing-branch-help" autocapitalize="none" spellcheck="false">
           <p class="settings-note" id="testing-branch-help">
-            New tickets start from the latest commit here. Canai pushes verified merges back
+            New tickets start here. Implementation workers integrate and publish verified changes
             to this branch for manual testing.
           </p>
         </div>
@@ -260,7 +260,7 @@
       <div th:replace="~{fragments/engine-choice :: engine(
           'Implementation', 'Implementation harness', 'implementationEngine',
           ${defaults?.implementationEngine}, ${boardOverrides}, 'app',
-          'Start with a mid-tier model when the plan and tests are clear. Step up for difficult bugs or broad refactors.')}">
+          'Implements the ticket, resolves conflicts and publishes to testing before Manual test.')}">
       </div>
       <div th:replace="~{fragments/engine-choice :: engine(
           'Investigation', 'Investigation harness', 'investigationEngine',
@@ -268,8 +268,8 @@
           'New investigations suggest this model and effort. You can change both before the first message.')}">
       </div>
       <div th:replace="~{fragments/engine-choice :: engine(
-          'Merge', 'Merge harness', 'mergeEngine', ${defaults?.mergeEngine}, ${boardOverrides}, 'app',
-          'Reviews merges and reverts and resolves conflicts.')}">
+          'Revert', 'Revert harness', 'mergeEngine', ${defaults?.mergeEngine}, ${boardOverrides}, 'app',
+          'Handles reverts and recovers older tickets already in the merge stage.')}">
       </div>
       <div th:replace="~{fragments/engine-choice :: engine(
           'Withdraw ticket', 'Withdraw ticket harness', 'withdrawTicketEngine',

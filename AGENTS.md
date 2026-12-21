@@ -224,10 +224,18 @@ Choose checks by the behavior changed. Combine the relevant checks for mixed cha
   covering the final content from checks run before later edits. Identify those
   edits and any reruns. Canai links the summary to the published ticket revision.
 
-### Merge into testing
+### Testing integration during implementation
 
-- On every attempt, reassess `operation.implementationVerification` separately
-  from merge progress. Check the published source revision, testing target,
+- When the implementation prompt provides Canai testing tools, use `refresh_testing` to
+  checkpoint edits and incorporate testing in the isolated checkout. Resolve conflicts and
+  correct integration failures in affected code, tests or fixtures while preserving coverage.
+  Repeat after edits. Use `publish_testing` with the verified READY revisions. On ADVANCED,
+  repeat integration and reassess the checks below. On uncertain publication reconcile with
+  `refresh_testing`. Report only the confirmed testing commit. Keep Micro verification cosmetic.
+- Legacy merge recovery uses the pinned inputs and permissions of its own prompt.
+
+- On every attempt, reassess earlier checks and any saved
+  `operation.implementationVerification` separately from merge progress. Check the published source revision, testing target,
   edits after each check and conflict resolutions. Compare the testing target
   with the merge base to identify intervening changes.
 - For a clean merge with unchanged testing inputs, reuse successful implementation

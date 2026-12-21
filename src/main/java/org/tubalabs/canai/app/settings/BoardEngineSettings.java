@@ -53,7 +53,7 @@ class BoardEngineSettings {
     validate("design", settings.suggestedDesignEngine(), required);
     validate("implementation", settings.suggestedImplementationEngine(), required);
     validate("investigation", settings.suggestedInvestigationEngine(), required);
-    validate("merge", settings.suggestedMergeEngine(), required);
+    validate("revert", settings.suggestedMergeEngine(), false);
     validate("ticket withdrawal", settings.suggestedWithdrawTicketEngine(), required);
     final Optional<EngineChoice> classifier = settings.suggestedClassificationEngine();
     validate("ticket categorization", classifier, required && classifier.isPresent());

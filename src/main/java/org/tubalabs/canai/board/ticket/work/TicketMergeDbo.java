@@ -14,12 +14,13 @@ public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
                              Optional<MergeRefs> inputs, Optional<String> verified,
                              Optional<UUID> reworkExchange, Optional<UUID> knowledgeExchange,
                              Optional<UUID> reportExchange, Optional<TicketId> replacement,
-                             Optional<ImplementationRevision> implementation)
+                             Optional<ImplementationRevision> implementation,
+                             Optional<Integer> publicationIteration)
     implements TicketChild {
   public TicketMergeDbo(TicketId ticketId, UUID id, String source, Optional<MergeRefs> inputs,
       Optional<String> verified) {
     this(ticketId, id, source, inputs, verified, Optional.empty(), Optional.empty(),
-        Optional.empty(), Optional.empty(), Optional.empty());
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
   }
 
   public TicketMergeDbo {
@@ -27,6 +28,7 @@ public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
     knowledgeExchange = knowledgeExchange == null ? Optional.empty() : knowledgeExchange;
     reportExchange = reportExchange == null ? Optional.empty() : reportExchange;
     replacement = replacement == null ? Optional.empty() : replacement;
+    publicationIteration = publicationIteration == null ? Optional.empty() : publicationIteration;
     implementation = implementation == null ? Optional.empty() : implementation;
     if (!MergeRefs.validCommit(source) || inputs.filter(refs -> !source.equals(refs.source()))
         .isPresent() || verified.filter(sha -> inputs.isEmpty() || !MergeRefs.validCommit(sha))

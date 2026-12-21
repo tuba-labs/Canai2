@@ -15,7 +15,9 @@ final class GitMergeCli implements GitMerges {
   @Override
   public String fetch(Path board, GitRemote remote, String branch) {
     try {
-      return new GitPublication(board, remote).fetch(branch);
+      synchronized (GitTestingCheckout.lock(board)) {
+        return new GitPublication(board, remote).fetch(branch);
+      }
     } catch (final GitCheckoutException e) {
       throw GitFailure.TESTING_FETCH_FAILED.causedBy(e);
     }
@@ -122,6 +124,20 @@ final class GitMergeCli implements GitMerges {
       throw new GitCheckoutException("Missing release tag.");
     }
     new MergeVerification(board, refs).check(refs.source());
+  }
+
+  @Override
+  public String integrated(Path board, MergeRefs refs) {
+    if (refs.tag().isPresent() || !includes(board, refs.source(), refs.target())) {
+      throw GitFailure.REWORK_INPUT_CHANGED.failure();
+    }
+    final String tree = run(board, "rev-parse", refs.source() + "^{tree}")
+        .require("Read the reviewed ticket tree");
+    final String head = run(board, "commit-tree", tree, "-p", refs.target(), "-p", refs.source(),
+        "-m", "Merge " + refs.sourceBranch() + " into " + refs.targetBranch())
+        .require("Commit the integrated ticket");
+    new MergeVerification(board, refs).check(head);
+    return head;
   }
 
   @Override

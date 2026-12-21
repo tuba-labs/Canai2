@@ -204,6 +204,29 @@ final class GitTicketCli implements GitTicketWorkspace {
   }
 
   @Override
+  public Optional<String> pending(Path directory) {
+    final Optional<String> pending = ref(directory, "MERGE_HEAD");
+    if (pending.isPresent()) {
+      final String head = ref(directory, "HEAD").orElseThrow();
+      if (!pending.equals(ref(directory, "refs/canai/rework/" + head))) {
+        throw GitFailure.REWORK_INPUT_CHANGED.failure();
+      }
+    }
+    return pending;
+  }
+
+  @Override
+  public void requireReviewed(Checkout checkout) {
+    final Path directory = checkout.directory();
+    if (!checkout.head().equals(verifyBranch(directory, checkout.branch()))
+        || pending(directory).isPresent()
+        || !LocalGitCommand.run(directory, "status", "--porcelain")
+        .require("Inspect the reviewed checkout").isEmpty()) {
+      throw GitFailure.DIRTY_RESULT.failure();
+    }
+  }
+
+  @Override
   public String publish(Path board, Checkout checkout, String commitMessage) {
     final Path directory = checkout.directory();
     final String head = verifyBranch(directory, checkout.branch());
@@ -216,12 +239,16 @@ final class GitTicketCli implements GitTicketWorkspace {
         .require("Inspect board files in the ticket checkout").isEmpty()) {
       throw GitFailure.PROTECTED_DATA_CHANGED.failure();
     }
-    if (!LocalGitCommand.run(directory, "status", "--porcelain")
+    final Optional<String> pending = pending(directory);
+    if (pending.isPresent() && !pending.equals(checkout.reworkTarget())) {
+      throw GitFailure.REWORK_INPUT_CHANGED.failure();
+    }
+    if (pending.isPresent() || !LocalGitCommand.run(directory, "status", "--porcelain")
         .require("Inspect the implementation checkout").isEmpty()) {
       LocalGitCommand.run(directory, "add", "--all").require("Stage the ticket changes");
       checkout.reworkTarget().ifPresent(target -> checkResolution(directory, "--cached", target));
       final Result staged = LocalGitCommand.run(directory, "diff", "--cached", "--quiet");
-      if (staged.exit() == 1) {
+      if (staged.exit() == 1 || pending.isPresent() && staged.ok()) {
         LocalGitCommand.run(directory, "commit", "-m", commitMessage)
             .require("Checkpoint the ticket changes");
       } else {
@@ -237,6 +264,8 @@ final class GitTicketCli implements GitTicketWorkspace {
     if (saved.equals(checkout.base())) {
       throw GitFailure.NO_TICKET_COMMIT.failure();
     }
+    LocalGitCommand.run(directory, "diff", "--quiet", checkout.base(), saved, "--", reserved)
+        .require("Protect board data in the staged result");
     final String branchRef = "refs/heads/" + checkout.branch();
     LocalGitCommand.run(directory, "merge-base", "--is-ancestor", checkout.head(), branchRef)
         .require("Verify the ticket checkout retained its saved checkpoint");

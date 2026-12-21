@@ -22,6 +22,9 @@ public interface GitMerges {
     RETAINED, OUTDATED, MISSING, UNAVAILABLE, FAILED, INVALID
   }
 
+  /** Build the testing commit from a reviewed ticket that already contains testing. */
+  String integrated(Path board, MergeRefs refs);
+
   void open(Path board, Path workspace, MergeRefs refs);
 
   boolean hasConflicts(Path workspace);

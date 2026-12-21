@@ -51,7 +51,8 @@ class PromptContractsTest {
   void microRequiresBrowserEvidenceAndReviewedFiles() {
     final ResponseContract micro = contract(ReplyKind.MICRO_IMPLEMENTATION);
     final String valid = """
-        {"outcome":"cosmetic","summary":"New icon.","reviewedFiles":["icon.svg"],
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"cosmetic","summary":"New icon.","reviewedFiles":["icon.svg"],
          "browserVerification":"Chrome showed the star. Keyboard activation worked."}
         """;
     assertThat(micro.validate(valid)).isInstanceOf(PromptReply.MicroImplementation.class);
@@ -153,14 +154,15 @@ class PromptContractsTest {
   void resultShapesAreSpecificToTheOperation() {
     final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
     final String implementation = """
-        {"outcome":"implemented","summary":"Verified layout",
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Verified layout",
          "report":{"excitement":"AVERAGE",
            "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[]}""";
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v9");
+    assertThat(current.version()).isEqualTo("implementation-v10");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
@@ -206,7 +208,8 @@ class PromptContractsTest {
   void validatesPublicContentAndPortableImageNames() {
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
     final String template = """
-        {"outcome":"implemented","summary":"Checked","proposedProductKnowledge":[],"lessons":[],
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Checked","proposedProductKnowledge":[],"lessons":[],
          "report":{"excitement":"EXCITING","paragraphs":[%s],"images":[%s]}}""";
     final String image = """
         {"file":"filters.png","alt":"Selected board categories"}""";
@@ -245,7 +248,8 @@ class PromptContractsTest {
          "summary":"Verify keyboard focus","content":"Inspect document.activeElement.",
          "category":"Testing"}""";
     final String reply = """
-        {"outcome":"implemented","summary":"Verified",
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Verified",
          "report":{"excitement":"UNEXCITING",
            "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
          "proposedProductKnowledge":[%s],"lessons":[%s]}""";

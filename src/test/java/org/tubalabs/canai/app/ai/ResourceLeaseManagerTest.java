@@ -2,7 +2,10 @@ package org.tubalabs.canai.app.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -19,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Occupancy;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -43,6 +47,24 @@ class ResourceLeaseManagerTest {
     when(clock.instant()).thenReturn(NOW);
     when(settings.loadScheduling()).thenReturn(BoardSettingsDbo.builder()
         .writeParallelism(Optional.of(3)).maxResourceLeases(Optional.of(1)).build());
+  }
+
+  @Test
+  void locallyHostedImplementationCanReleaseAndReacquireOnTheService() throws Exception {
+    final AgentClient client = mock(AgentClient.class);
+    when(client.resources(eq("acquire"), anyString())).thenReturn(second.toString(),
+        third.toString());
+    final ResourceLeaseManager local = new ResourceLeaseManager(settings, Optional.of(client));
+    try (final Run run = local.open("board", first, TIMEOUT, Instant.now().plus(TIMEOUT))) {
+      assertThat(run.acquire()).contains(second);
+      assertThat(run.release(third)).isFalse();
+      assertThat(run.release(second)).isTrue();
+      assertThat(run.release(second)).isTrue();
+      verify(client).resources("close", first.toString());
+      assertThat(run.acquire()).contains(third);
+      assertThat(run.release(second)).isFalse();
+      assertThat(run.release(third)).isTrue();
+    }
   }
 
   @Test

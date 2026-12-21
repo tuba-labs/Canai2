@@ -18,8 +18,8 @@ enum DiagnosticStep {
   DESIGN("Canai asks the AI for a design before implementation.",
       "request a new design reply.",
       "The ticket is saved. Canai has not accepted a design from this attempt."),
-  IMPLEMENTATION("Canai prepares changes on a separate ticket branch before merging.",
-      "run implementation again on the ticket branch.",
+  IMPLEMENTATION("Implementation integrates and publishes verified changes to testing.",
+      "resume the ticket checkout and check for prior publication.",
       "The ticket is saved. Any work in the checkout still needs verification."),
   MERGE("Canai verifies the merge of the ticket branch into testing before publishing it"
       + " for manual testing. A push must leave newer testing changes intact.",

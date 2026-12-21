@@ -10,6 +10,8 @@ public interface AgentBoardMBean {
 
   String read(String request);
 
+  String integrate(String request);
+
   boolean report(String observation);
 
   record Request(BoardBaseDbo board, Optional<String> revision, String tool,

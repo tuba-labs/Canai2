@@ -119,7 +119,8 @@ public sealed interface PromptReply {
   }
 
   record MicroImplementation(String outcome, String summary, List<String> reviewedFiles,
-                             String browserVerification) implements PromptReply {
+                             String browserVerification, Optional<String> testingCommit)
+      implements PromptReply {
     public MicroImplementation {
       reviewedFiles = List.copyOf(reviewedFiles);
     }
@@ -136,7 +137,8 @@ public sealed interface PromptReply {
                         List<KnowledgeChange> proposedProductKnowledge,
                         List<KnowledgeChange> lessons, List<MemoryProposal> proposedMemories,
                         List<String> proposedTestableGoals,
-                        Optional<ImplementationReport> report) implements PromptReply {
+                        Optional<ImplementationReport> report, Optional<String> testingCommit)
+      implements PromptReply {
     public Implementation {
       if (proposedProductKnowledge != null && summary.isBlank()) {
         throw new IllegalArgumentException("An implementation summary is required.");

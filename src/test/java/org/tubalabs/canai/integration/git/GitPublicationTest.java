@@ -86,6 +86,8 @@ class GitPublicationTest {
         .thenReturn(BEFORE + REF, OTHER + REF, BEFORE + REF, BEFORE + REF);
     when(remote.run(any(), any(), eq("Publish verified changes")))
         .thenThrow(new GitCheckoutException("raw output"));
+    when(remote.run(any(), any(), eq("Fetch test")))
+        .thenThrow(new GitCheckoutException("unavailable history"));
     assertFailure(GitFailure.TARGET_CHANGED_DURING_PUSH, BEFORE, OTHER);
     assertFailure(GitFailure.PUSH_FAILED, VERIFIED, BEFORE);
   }
@@ -97,6 +99,8 @@ class GitPublicationTest {
         .thenReturn(BEFORE + REF)
         .thenThrow(new GitCheckoutException("remote unavailable"))
         .thenReturn(BEFORE + REF, OTHER + REF);
+    when(remote.run(any(), any(), eq("Fetch test")))
+        .thenThrow(new GitCheckoutException("unavailable history"));
     assertFailure(GitFailure.REMOTE_READ_FAILED, BEFORE, null);
     assertFailure(GitFailure.PUBLICATION_UNCONFIRMED, VERIFIED, null);
     assertFailure(GitFailure.PUBLICATION_UNCONFIRMED, VERIFIED, OTHER);

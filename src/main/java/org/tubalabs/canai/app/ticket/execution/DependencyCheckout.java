@@ -58,9 +58,7 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git,
     if (!decision.stale()) {
       return new Decision(reason, State.MANUAL);
     }
-    if (merge.flatMap(TicketMergeDbo::verified).isPresent()
-        && ticket.ticketSubState().filter(step -> step == STEPS.MERGING
-            || step == STEPS.MICRO_IMPLEMENTATION).isPresent()) {
+    if (merge.flatMap(TicketMergeDbo::verified).isPresent() && integrating(ticket, merge)) {
       return new Decision(reason + " Check the verified merge and publication before retrying.",
           State.MANUAL);
     }
@@ -72,8 +70,7 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git,
         .map(TicketMergeDbo::source);
     final List<Pin> pins = new ArrayList<>(workspace.pins(repo, directory,
         TicketBranchName.forTicket(ticket), rework));
-    if (ticket.ticketSubState().filter(step -> step == STEPS.MERGING
-        || step == STEPS.MICRO_IMPLEMENTATION).isPresent()) {
+    if (integrating(ticket, merge)) {
       merge.ifPresent(item -> {
         pins.add(new Pin(repo, item.source()));
         item.inputs().ifPresent(refs -> pins.add(Pin.testing(repo, refs.target())));
@@ -81,6 +78,13 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git,
       });
     }
     return pins;
+  }
+
+  private static boolean integrating(TicketMetadata ticket, Optional<TicketMergeDbo> merge) {
+    return ticket.ticketSubState().filter(step -> step == STEPS.MERGING
+        || step == STEPS.MICRO_IMPLEMENTATION || step == STEPS.IMPLEMENTING
+        && merge.flatMap(TicketMergeDbo::publicationIteration)
+        .filter(iteration -> iteration == ticket.responseVersion() + 1).isPresent()).isPresent();
   }
 
   private Decision recovery(TicketMetadata ticket, Source source, CheckoutRecoveryHistory history,

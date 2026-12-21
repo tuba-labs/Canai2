@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -23,13 +24,14 @@ class TicketMicroImplementation {
   private final TicketStepHistory history;
   private final TicketStageHooks hooks;
   private final TicketSource sources;
+  private final TestingHandoff handoff;
 
   Optional<MicroMerge> run(TicketExecution execution, Path board, Checkout checkout)
       throws IOException {
     final TicketDbo ticket = execution.ticket();
     final Optional<TicketMergeDbo> saved = execution.store().merges().find(ticket.id(),
         TicketMergeDbo.key(ticket.id()));
-    if (saved.isPresent()) {
+    if (saved.isPresent() && saved.get().publicationIteration().isEmpty()) {
       // Once the source is checkpointed, never replace it or re-run the cosmetic change.
       final TicketMergeDbo merge = saved.orElseThrow();
       if (execution.store().currentRetry(ticket.id()).isPresent()
@@ -41,7 +43,8 @@ class TicketMicroImplementation {
       return Optional.of(new MicroMerge(merge, checkout.base()));
     }
     final long entry = TicketStepHistory.transition(execution).ticketVersion();
-    final PromptWork context = PromptWork.builder().progress(history.progress(execution, ticket))
+    final PromptWork context = PromptWork.builder()
+        .progress(history.implementationProgress(execution, ticket))
         .boardCheckout(Optional.of(execution.store().checkout().toString()))
         .sourceRef(Optional.of(checkout.head())).build();
     hooks.run(execution, TicketHook.BEGIN_IMPLEMENTATION, entry, checkout.directory(), context);
@@ -57,10 +60,16 @@ class TicketMicroImplementation {
       MicroMerge.escalate(execution);
       return Optional.empty();
     }
-    if (!(result.reply() instanceof PromptReply.MicroImplementation)) {
+    if (!(result.reply() instanceof PromptReply.MicroImplementation work)) {
       TicketStepOutcome.park(execution, result);
       return Optional.empty();
     }
+    if (work.testingCommit().isPresent()) {
+      handoff.complete(execution, board, checkout, result, work.testingCommit().orElseThrow(),
+          Optional.empty(), List.of());
+      return Optional.empty();
+    }
+    // Recover an implementation reply recorded before in-turn publication.
     final Optional<String> source = sources.publish(execution, board, checkout, result);
     if (source.isEmpty()) {
       return Optional.empty();

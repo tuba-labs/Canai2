@@ -75,6 +75,17 @@ class TicketStepHistory {
         ticket.created(), ticket.status(), ticket.ticketSubState(), Optional.empty());
   }
 
+  Optional<String> implementationProgress(TicketExecution execution, TicketDbo ticket) {
+    final Optional<String> previous = progress(execution, ticket);
+    return TestingSession.active(execution).map(saved -> {
+      final String state = saved.verified().map(head -> "Publication attempted for " + head
+          + ". Reconcile with refresh_testing before editing. If PUBLISHED, finish the report.")
+          .orElse("Resume combined verification from the ticket checkout.");
+      return state + " Saved source " + saved.source() + "."
+          + previous.map(text -> "\n" + text).orElse("");
+    }).or(() -> previous);
+  }
+
   Optional<String> progress(TicketExecution execution, TicketDbo ticket) {
     return attempts(execution, ticket, false)
         .filter(exchange -> exchange.response().filter(

@@ -70,13 +70,13 @@ class TicketTimeLogTest extends TicketRepositoryFixture {
         .status(TicketStatus.TEST).ticketSubState(Optional.empty()).build());
     at(900);
     final TicketElapsed counted = measure(id);
-    assertThat(counted.workerMs()).isEqualTo(15000);
-    assertThat(counted.mergeMs()).isEqualTo(20000);
+    assertThat(counted.workerMs()).isEqualTo(35000);
+    assertThat(counted.mergeMs()).isZero();
     assertThat(counted.workflowMs()).isEqualTo(45000);
     assertThat(counted.totalMs()).isEqualTo(80000);
     assertThat(store.timeLog().history(id)).extracting(TicketTimeDbo::phase)
         .containsExactly(Phase.READY, Phase.WORKING, Phase.NEEDS_INPUT, Phase.QUEUED,
-            Phase.WORKING, Phase.MERGE_QUEUE, Phase.WORKING, Phase.MANUAL_TEST);
+            Phase.WORKING, Phase.QUEUED, Phase.WORKING, Phase.MANUAL_TEST);
   }
 
   @Test

@@ -41,7 +41,9 @@ record WorkflowSummary(String wall, String initial, String worker, String lock, 
     final List<Stage> stages = groups.entrySet().stream()
         .map(entry -> Stage.from(entry.getKey(), entry.getValue())).toList();
     return new WorkflowSummary(wall, ready ? duration(initial) : "Unavailable",
-        duration(time.workerMs() - initial), duration(time.mergeMs()), duration(merging),
+        duration(time.workerMs() - initial),
+        time.mergeMs() > 0 ? duration(time.mergeMs()) : null,
+        merging > 0 ? duration(merging) : null,
         duration(time.resourceMs()), duration(sum(periods, Phase.NEEDS_INPUT)),
         duration(sum(periods, Phase.PAUSED)), stages);
   }

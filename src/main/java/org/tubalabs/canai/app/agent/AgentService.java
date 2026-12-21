@@ -19,6 +19,11 @@ final class AgentService implements AgentServiceMBean {
   private String owner;
 
   @Override
+  public boolean testingTools() {
+    return true;
+  }
+
+  @Override
   public String runtime() {
     return directory.toString();
   }

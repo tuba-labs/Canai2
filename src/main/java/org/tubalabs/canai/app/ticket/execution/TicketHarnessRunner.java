@@ -48,6 +48,7 @@ public class TicketHarnessRunner {
   private final TicketProgress progress;
   private final HarnessRunManager runs;
   private final TicketSessionStore sessions;
+  private final TestingOperations testing;
 
   public PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Consumer<TicketPromptResponseDbo> record, Consumer<HarnessProgress> updates)
@@ -67,7 +68,7 @@ public class TicketHarnessRunner {
     final int iteration = implementation ? execution.ticket().responseVersion() + 1 : 0;
     final Optional<TicketAgentTurn> managed = TicketAgentTurn.managed(execution, request, attempt);
     Optional<String> video = Optional.empty();
-    try {
+    try (final TestingOperations.Binding ignored = testing.bind(execution, request, attempt)) {
       final PromptReply reply = run(execution.board(), prompt, request, access, workspace,
           (response, failure, intervals) -> {
             execution.record(response, failure.map(reason -> reason.diagnostic(attempt)), intervals);

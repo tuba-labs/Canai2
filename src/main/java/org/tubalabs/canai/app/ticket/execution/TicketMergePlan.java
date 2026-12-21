@@ -152,13 +152,15 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
         ? boards.workflowRemote(execution.board()) : boards.publicationRemote(execution.board());
   }
 
-  private static String testingBranch(BoardBranches branches, TicketDbo ticket) {
+  static String testingBranch(BoardBranches branches, TicketDbo ticket) {
     return branches.testingBranch()
         .filter(name -> !name.equals(TicketBranchName.forTicket(ticket.metadata())))
+        .filter(name -> branches.deploymentBranch()
+            .filter(TicketBranchName.forTicket(ticket.metadata())::equals).isEmpty())
         .orElseThrow(GitFailure.TEST_BRANCH_INVALID::failure);
   }
 
-  private static void checkBranches(BoardBranches branches, TicketDbo ticket, MergeRefs refs) {
+  static void checkBranches(BoardBranches branches, TicketDbo ticket, MergeRefs refs) {
     if (!refs.targetBranch().equals(testingBranch(branches, ticket))
         || !refs.sourceBranch().equals(TicketBranchName.forTicket(ticket.metadata()))
         || refs.tag().isPresent()) {

@@ -83,7 +83,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final PromptType micro = PromptType.MICRO_IMPLEMENTATION;
     final PromptInput.Saved input = new PromptInput.Saved(create().id());
     final String bundled = prompts.render(micro, input).text();
-    assertThat(bundled).contains("micro-implementation-v1", "reviewedFiles", "browserVerification",
+    assertThat(bundled).contains("micro-implementation-v2", "reviewedFiles", "browserVerification",
         "escalate", "needs_input", "failed").doesNotContain("Public development report",
         "proposedProductKnowledge", "CANAI_REPORT_DIR");
     assertThat(catalog.definition(micro).filename()).isEqualTo("micro-implementation.md");
@@ -361,7 +361,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final String resume = prompts.render(PromptType.IMPLEMENTATION_RESUME,
         new PromptInput.Saved(ticket.id())).text();
     assertThat(List.of(first, resume)).allSatisfy(text -> assertThat(text)
-        .contains("implementation-v9", "proposedProductKnowledge", "lessons", "human review",
+        .contains("implementation-v10", "proposedProductKnowledge", "lessons", "human review",
             "report.excitement", "UNEXCITING", "AVERAGE", "EXCITING", "bug fixes",
             "exactly one `category`", "list_categories",
             "each check or command, its result and scope", "remaining verification gaps",

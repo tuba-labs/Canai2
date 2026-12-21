@@ -96,15 +96,15 @@
   <dl class="time-facts">
     <div><dt>Initial Ready wait in To do</dt><dd th:text="${flow.initial}"></dd></div>
     <div><dt>Worker queue after Ready</dt><dd th:text="${flow.worker}"></dd></div>
-    <div><dt>Merge queue · lock wait</dt><dd th:text="${flow.lock}"></dd></div>
-    <div><dt>Merge execution</dt><dd th:text="${flow.merging}"></dd></div>
+    <div th:if="${flow.lock != null}"><dt>Merge queue (historical)</dt><dd th:text="${flow.lock}"></dd></div>
+    <div th:if="${flow.merging != null}"><dt>Merge execution</dt><dd th:text="${flow.merging}"></dd></div>
     <div><dt>Resource waits</dt><dd th:text="${flow.resource}"></dd></div>
     <div><dt>Human input</dt><dd th:text="${flow.input}"></dd></div>
     <div><dt>Paused</dt><dd th:text="${flow.paused}"></dd></div>
   </dl>
   <p class="settings-note">Elapsed time includes interruptions. Active time includes queues and
     resource waits, and stops for human input, pauses and Manual test. Stage time includes setup
-    and other workflow steps. Merge execution starts after the lock is acquired.</p>
+    and other workflow steps. Implementation includes integration and publication to testing.</p>
   <p class="settings-note" th:if="${ticketTime.partial}">Tracking started partway through this ticket.</p>
   <p class="settings-note" th:if="${ticketTime.asOf != null}"
      th:text="|In progress as of ${ticketTime.asOf}. Refresh for updated times.|"></p>

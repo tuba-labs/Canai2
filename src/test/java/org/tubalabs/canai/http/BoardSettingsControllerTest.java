@@ -651,7 +651,7 @@ class BoardSettingsControllerTest {
             .param("investigationEngine.harness", "codex")
             .param("mergeEngine.harness", "unknown"))
         .andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("Choose a registered harness for merge.")));
+        .andExpect(content().string(containsString("Choose a registered harness for revert.")));
     mvc.perform(submit(page, APP_SAVE)
             .param("designEngine.harness", "codex")
             .param("implementationEngine.harness", "codex")

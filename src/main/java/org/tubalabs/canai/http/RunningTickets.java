@@ -43,7 +43,7 @@ record RunningTickets(List<TicketMetadata> tickets, Map<TicketId, String> queued
       case "DESIGNING" -> "Waiting for design";
       case "MICRO_IMPLEMENTATION" -> "Waiting for Micro implementation";
       case "IMPLEMENTING" -> "Waiting for implementation";
-      case "MERGING" -> "Waiting for merge";
+      case "MERGING" -> "Merge recovery";
       case "REVERTING" -> "Waiting for revert";
       case "CANCELING" -> "Waiting for cleanup";
       default -> "Waiting for worker";

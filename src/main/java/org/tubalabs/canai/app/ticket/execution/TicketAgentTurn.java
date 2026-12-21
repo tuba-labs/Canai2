@@ -22,6 +22,8 @@ record TicketAgentTurn(TicketExecution execution, TicketPromptRequestDbo request
       case DESIGN, IMPLEMENTATION, IMPLEMENTATION_RESUME, MICRO_IMPLEMENTATION,
           MERGE, MERGE_RESUME, REVERT, REVERT_RESUME, MAINTENANCE_PLAN, MAINTENANCE_VERIFY,
           YOLO_PLAN, YOLO_EXECUTE -> execution.service()
+              .filter(client -> !request.type().integratesTesting()
+                  || execution.lease().agent().isPresent() || client.testingTools())
               .map(client -> new TicketAgentTurn(execution, request, attempt, client));
       // Maintenance execution consumes a process-local permit. Repair holds build state.
       default -> Optional.empty();

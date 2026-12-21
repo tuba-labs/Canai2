@@ -17,7 +17,7 @@ descriptions:
   ticket.releaseCandidate.targetBranch: The branch that receives the selected revision. Implementation tickets yield null.
   ticket.releaseCandidate.tagName: The tag for the resulting target commit. The source tag adds -source.
   ticket.branchName: The implementation branch name, including the canai/ prefix. Release candidates yield null.
-  testingBranch: New tickets start from this branch. Verified merges return here for manual testing.
+  testingBranch: New tickets start from this branch. Implementation publishes verified changes here for manual testing.
   deploymentBranch: Starting a release advances this branch to the captured testing commit.
   ticket.createdAgo: Time since the ticket was registered. A new draft yields null.
   ticket.lastEditedAgo: Time since the last recorded ticket activity. A new draft yields null.
@@ -62,11 +62,11 @@ descriptions:
   operation.conflicts: The conflicts reported for the operation.
   operation.reason: The reason supplied for the operation.
   operation.boardCheckout: The local board checkout containing the ticket and its attachments.
-  operation.implementationVerification: The implementation exchange, published source revision and verification summary for a testing merge, when available.
+  operation.implementationVerification: The implementation exchange, published source revision and verification summary for legacy merge recovery, when available.
 
 example:
   dreamEvidence: Review the new testing commit and the listed completed tickets.
-  blocker: The testing branch changed before publication. Retry prepares a new merge.
+  blocker: The testing branch changed before publication. Resume implementation to reconcile publication.
   repository: {testingBranch: test, currentCommit: abc123, previousCommit: def456}
   attachments: [{id: 123, name: notes.md}]
   message: How does the board refresh?
@@ -83,7 +83,7 @@ example:
   ticket.lastEditedAgo: 10 minutes
   ticket.priority: HIGH
   ticket.status: RUNNING
-  ticket.ticketSubState: MERGING
+  ticket.ticketSubState: IMPLEMENTING
   ticket.designEngine: { harness: codex, model: example-model, effort: HIGH }
   ticket.implementationEngine: { harness: codex, model: example-model, effort: MEDIUM }
   ticket.categories: [Interface]
@@ -136,7 +136,7 @@ example:
       testedAt: '2026-12-02T09:15:00Z'
       comment: The filter survived a restart.
   operation:
-    progress: The filter ticket is ready to merge into the testing branch.
+    progress: The filter changes are ready for combined verification.
     sourceRef: a5b462c0123456789abcdef0123456789abcdef0
     targetRef: b6c573d123456789abcdef0123456789abcdef01
     mergedCommits: [a5b462c]

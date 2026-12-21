@@ -17,11 +17,13 @@ public final class PromptContracts {
 
   private final List<ResponseContract> previousImplementations;
   private final ResponseContract mergeV1;
+  private final ResponseContract microV1;
 
   public PromptContracts() throws IOException {
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
     previousImplementations = List.of(
+        previousImplementation("implementation-v9", questions, failure),
         previousImplementation("implementation-v8", questions, failure),
         previousImplementation("implementation-v7", questions, failure),
         previousImplementation("implementation-v6", questions, failure),
@@ -30,6 +32,9 @@ public final class PromptContracts {
         previousImplementation("implementation-v3", questions, failure),
         previousImplementation("implementation-v2", questions, failure),
         previousImplementation("implementation-v1", questions, failure));
+    microV1 = new ResponseContract(ReplyKind.MICRO_IMPLEMENTATION, "micro-implementation-v1",
+        ReplySchema.read("micro-implementation-v1")
+            .withWorkflowOutcomes(questions, failure).json());
     mergeV1 = new ResponseContract(ReplyKind.MERGE, "merge-v1",
         ReplySchema.read("merge-v1").withWorkflowOutcomes(questions, failure).json());
     for (final ReplyKind kind : ReplyKind.values()) {
@@ -85,6 +90,9 @@ public final class PromptContracts {
         }
       }
     }
+    if (kind == ReplyKind.MICRO_IMPLEMENTATION && matches(prompt, microV1)) {
+      return microV1;
+    }
     if (kind == ReplyKind.MERGE && matches(prompt, mergeV1)) {
       return mergeV1;
     }
@@ -119,8 +127,8 @@ public final class PromptContracts {
 
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
-      case REWRITE, MERGE -> "-v2";
-      case IMPLEMENTATION -> "-v9";
+      case REWRITE, MERGE, MICRO_IMPLEMENTATION -> "-v2";
+      case IMPLEMENTATION -> "-v10";
       default -> "-v1";
     };
     return kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + suffix;

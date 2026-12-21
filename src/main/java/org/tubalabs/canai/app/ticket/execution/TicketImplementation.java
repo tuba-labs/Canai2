@@ -32,6 +32,7 @@ class TicketImplementation {
   private final TicketStepHistory history;
   private final TicketStageHooks hooks;
   private final TicketSource sources;
+  private final TestingHandoff handoff;
   private final TicketKnowledge knowledge;
   private final TicketRunFiles files;
 
@@ -49,7 +50,7 @@ class TicketImplementation {
         || ticket.responseVersion() > 0 || TicketStepHistory.hasAttempts(execution, ticket);
     final PromptType type = resuming ? PromptType.IMPLEMENTATION_RESUME : PromptType.IMPLEMENTATION;
     final PromptWork context = PromptWork.builder()
-        .progress(history.progress(execution, ticket).or(() -> escalation))
+        .progress(history.implementationProgress(execution, ticket).or(() -> escalation))
         .targetRef(checkout.reworkTarget())
         .reason(review.map(DependencyReviewDbo::correction)
             .or(() -> rework.flatMap(id ->
@@ -90,6 +91,12 @@ class TicketImplementation {
           conflict.getMessage());
       return;
     }
+    if (work.testingCommit().isPresent()) {
+      handoff.complete(execution, board, checkout, result, work.testingCommit().orElseThrow(),
+          staged, images);
+      return;
+    }
+    // Recover an implementation reply recorded before in-turn publication.
     final Optional<String> source = sources.publish(execution, board, checkout, result);
     if (source.isEmpty()) {
       return;

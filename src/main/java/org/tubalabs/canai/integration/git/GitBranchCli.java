@@ -23,6 +23,8 @@ final class GitBranchCli implements GitBranchSync {
     if (testingHead.isEmpty() || deploymentHead.isEmpty()) {
       return new Heads(testingHead, deploymentHead);
     }
-    return new Heads(Optional.of(git.fetch(testing)), deploymentHead);
+    synchronized (GitTestingCheckout.lock(board)) {
+      return new Heads(Optional.of(git.fetch(testing)), deploymentHead);
+    }
   }
 }

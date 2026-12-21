@@ -17,6 +17,7 @@ public final class SavedImplementation {
         .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
     final String text = "## Final reply (" + version + ")\n" + schema.json() + "\nTicket";
     return new RenderedPrompt(PromptType.IMPLEMENTATION, text,
-        new PromptContracts().forSavedWorkflow(ReplyKind.IMPLEMENTATION, text));
+        new PromptContracts().forSavedWorkflow(version.startsWith("micro-")
+            ? ReplyKind.MICRO_IMPLEMENTATION : ReplyKind.IMPLEMENTATION, text));
   }
 }

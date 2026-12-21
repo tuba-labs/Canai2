@@ -52,7 +52,12 @@ public class BoardMcpAccess {
 
   public Optional<McpConnection> connectWrite(BoardBaseDbo board, Optional<String> revision,
       UUID exchange, Duration timeout) {
-    return connect(board, revision, Optional.of(new ManagedWrite(exchange, timeout)));
+    return connectWrite(board, revision, exchange, timeout, false);
+  }
+
+  public Optional<McpConnection> connectWrite(BoardBaseDbo board, Optional<String> revision,
+      UUID exchange, Duration timeout, boolean testing) {
+    return connect(board, revision, Optional.of(new ManagedWrite(exchange, timeout, testing)));
   }
 
   private Optional<McpConnection> connect(BoardBaseDbo board, Optional<String> revision,
@@ -67,7 +72,8 @@ public class BoardMcpAccess {
     final Instant expires = now.plusSeconds(7200);
     final Optional<Run> run = write.map(attempt ->
         leases.open(board.id(), attempt.exchange(), attempt.timeout(), expires));
-    tokens.put(token, new Scope(board, revision, expires, Origin.MANAGED, run));
+    tokens.put(token, new Scope(board, revision, expires, Origin.MANAGED, run,
+        write.filter(ManagedWrite::testing).map(ManagedWrite::exchange)));
     return Optional.of(new McpConnection(url, token, write.map(ManagedWrite::timeout),
         () -> run.map(Run::waits).orElseGet(List::of), () -> {
           run.ifPresent(Run::close);
@@ -117,7 +123,7 @@ public class BoardMcpAccess {
     external.importGrants(encoded);
   }
 
-  private record ManagedWrite(UUID exchange, Duration timeout) {
+  private record ManagedWrite(UUID exchange, Duration timeout, boolean testing) {
   }
 
   public enum Origin {
@@ -125,6 +131,10 @@ public class BoardMcpAccess {
   }
 
   public record Scope(BoardBaseDbo board, Optional<String> revision, Instant expires,
-                      Origin origin, Optional<Run> run) {
+                      Origin origin, Optional<Run> run, Optional<UUID> implementation) {
+    public Scope(BoardBaseDbo board, Optional<String> revision, Instant expires,
+        Origin origin, Optional<Run> run) {
+      this(board, revision, expires, origin, run, Optional.empty());
+    }
   }
 }

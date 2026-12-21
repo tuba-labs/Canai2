@@ -181,7 +181,8 @@ class ReportDeliveryTest {
           input.responseVersion() + 1, Optional.of(change));
     }
     final String reply = """
-        {"outcome":"implemented","summary":"private summary","lessons":[],
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"private summary","lessons":[],
         "proposedProductKnowledge":[],"report":{"excitement":"%s",
         "paragraphs":["%s","Choose <script> & save."],
         %s"images":[{"file":"filters.png","alt":"Filter menu"}]}}

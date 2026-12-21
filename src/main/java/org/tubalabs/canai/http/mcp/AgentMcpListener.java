@@ -38,7 +38,7 @@ public final class AgentMcpListener extends HttpServlet implements AutoCloseable
     final boolean write = submission.access() == Access.WORKSPACE_WRITE
         && submission.request().type().usesResourceLeases();
     return (write ? access.connectWrite(submission.board(), submission.request().contextRevision(),
-        submission.id(), submission.timeout())
+        submission.id(), submission.timeout(), submission.request().type().integratesTesting())
         : access.connect(submission.board(), submission.request().contextRevision())).orElseThrow();
   }
 

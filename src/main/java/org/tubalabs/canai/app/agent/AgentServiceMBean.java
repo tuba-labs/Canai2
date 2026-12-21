@@ -6,6 +6,8 @@ public interface AgentServiceMBean {
 
   String runtime();
 
+  boolean testingTools();
+
   void bind(String owner, long pid, int capacity);
 
   void unbind(String owner);

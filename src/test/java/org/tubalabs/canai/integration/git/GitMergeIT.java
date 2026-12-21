@@ -2,6 +2,11 @@ package org.tubalabs.canai.integration.git;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -54,6 +59,43 @@ class GitMergeIT {
     git(board, "switch", "main");
     refs = new MergeRefs("canai/ticket", source, "test", merges.fetch(board, remote, "test"),
         Optional.empty());
+  }
+
+  @Test
+  void combinesTestingAndTicketBeforePublicationAndReconcilesLostAcknowledgement()
+      throws IOException {
+    final GitTicketWorkspace tickets = new GitTicketCli();
+    final Checkout ticket = tickets.open(board, workspace, refs.sourceBranch(),
+        refs.target(), false);
+    Files.writeString(board.resolve("feature.txt"), "other\n");
+    Files.writeString(board.resolve("other.txt"), "keep\n");
+    git(board, "add", ".");
+    git(board, "commit", "-m", "Other implementation");
+    git(board, "push", server.toString(), "HEAD:refs/heads/test");
+    final String target = merges.fetch(board, remote, "test");
+    final Checkout conflict = tickets.rework(board, ticket, refs, target);
+    assertThat(tickets.pending(workspace)).contains(target);
+    Files.writeString(workspace.resolve("feature.txt"), "combined\n");
+    Files.writeString(workspace.resolve("fixture.txt"), "combined expectation\n");
+    final String source = tickets.publish(board, conflict, "Combine and update fixture");
+    final MergeRefs combined = new MergeRefs(ticket.branch(), source, "test", target,
+        Optional.empty());
+    final String result = merges.integrated(board, combined);
+    final GitRemote uncertain = spy(remote);
+    doAnswer(call -> {
+      call.callRealMethod();
+      throw new GitCheckoutException("lost acknowledgement");
+    }).when(uncertain).run(any(), any(), eq("Publish verified changes"));
+    merges.publish(board, uncertain, combined, result);
+    merges.publish(board, uncertain, combined, result);
+    verify(uncertain).run(any(), any(), eq("Publish verified changes"));
+    assertThat(git(server, "rev-parse", "test")).isEqualTo(result);
+    assertThat(git(server, "show", "-s", "--format=%P", result)).isEqualTo(target + " " + source);
+    assertThat(git(server, "show", "test:other.txt")).isEqualTo("keep");
+    assertThat(git(server, "show", "test:feature.txt")).isEqualTo("combined");
+    assertThat(git(server, "show", "test:fixture.txt")).isEqualTo("combined expectation");
+    assertThat(git(server, "rev-parse", "main")).isEqualTo(refs.target());
+    assertThat(git(server, "tag")).isEmpty();
   }
 
   @Test

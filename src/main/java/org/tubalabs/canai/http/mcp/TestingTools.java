@@ -1,0 +1,67 @@
+package org.tubalabs.canai.http.mcp;
+
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import io.modelcontextprotocol.spec.McpSchema.Tool;
+import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.BiFunction;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.ticket.execution.TestingOperations;
+
+@Component
+record TestingTools(TestingOperations operations) implements BoardToolSet {
+  record Call(BoardBaseDbo board, UUID exchange, Optional<String> source,
+              Optional<String> target, List<String> reviewedFiles) {
+    Optional<String> execute(TestingOperations operations) {
+      return operations.invoke(board, exchange, source, target, reviewedFiles);
+    }
+  }
+
+  @Override
+  public List<BoardTool> tools(BoardBaseDbo board) {
+    return definitions((call, expiry) -> call.execute(operations).orElse("RUN_CLOSED"));
+  }
+
+  static List<BoardTool> definitions(BiFunction<Call, Instant, String> execute) {
+    final Map<String, String> commit = Map.of("type", "string",
+        "pattern", "^[0-9a-f]{40}([0-9a-f]{24})?$");
+    return List.of(
+        tool("refresh_testing", "Commit reviewed edits and integrate testing into this ticket.",
+            Map.of(), execute),
+        tool("publish_testing", "Publish the READY source against its exact target. "
+            + "Use [] for reviewedFiles except for Micro.",
+            Map.of("source", commit, "target", commit, "reviewedFiles",
+                Map.of("type", "array", "items", Map.of("type", "string"))), execute));
+  }
+
+  private static BoardTool tool(String name, String help, Map<String, Object> fields,
+      BiFunction<Call, Instant, String> execute) {
+    final Tool tool = Tool.builder(name, Map.<String, Object>of("type", "object",
+        "properties", fields, "additionalProperties", false, "required",
+        List.copyOf(fields.keySet())))
+        .description(help).annotations(ToolAnnotations.builder().readOnlyHint(false)
+            .destructiveHint(false).idempotentHint(true).openWorldHint(true).build()).build();
+    return new BoardTool(tool, BoardTool.Access.IMPLEMENTATION, (context, request) -> {
+      final String result = BoardTool.implementation(context).map(scope -> {
+        final Map<String, Object> args = request.arguments() == null
+            ? Map.of() : request.arguments();
+        if (!args.keySet().equals(fields.keySet())) {
+          return "INVALID_INPUT";
+        }
+        final List<String> reviewed = args.get("reviewedFiles") instanceof List<?> list
+            ? list.stream().map(String.class::cast).toList() : List.of();
+        return execute.apply(new Call(scope.board(), scope.implementation().orElseThrow(),
+            Optional.ofNullable((String) args.get("source")),
+            Optional.ofNullable((String) args.get("target")), reviewed), scope.expires());
+      }).orElse("NOT_AUTHORIZED");
+      return CallToolResult.builder().addTextContent(result).isError(result.startsWith("BLOCKED")
+          || result.equals("NOT_AUTHORIZED") || result.equals("INVALID_INPUT")
+          || result.equals("RUN_CLOSED") || result.equals("UNAVAILABLE")).build();
+    });
+  }
+}
