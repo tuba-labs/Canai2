@@ -76,16 +76,60 @@
       <div th:replace="~{fragments/board-settings :: editor(
           @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true, 'appearance')}"></div>
     </section>
+    <section class="settings-pane" id="jobs" data-settings-panel="jobs" aria-label="Jobs">
+      <div class="settings-group">
+        <h2>Knowledge</h2>
+        <div class="settings-row">
+          <span class="settings-label" th:text="${knowledgeDisabled == true ? 'Disabled' : 'Enabled'}"></span>
+          <form class="settings-control" method="post"
+                th:action="@{/r/{id}/settings/jobs/knowledge(id=${board.id})}">
+            <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+            <button class="secondary-action" name="enabled" th:value="${knowledgeDisabled}"
+                    th:text="${knowledgeDisabled == true ? 'Enable Knowledge' : 'Disable Knowledge'}"></button>
+            <p class="settings-note" data-search-description>When off, repository documentation governs product
+              requirements. Entries and history stay available. Category instructions and skills stay active.
+              Enabling Knowledge starts compatibility review and may use AI allowance.</p>
+          </form>
+        </div>
+      </div>
+      <div class="settings-group">
+        <h2>Board jobs</h2>
+        <p class="settings-note">Run now requests fresh results. Reload to see completed runs.
+          Recent checks are kept for this session of Canai.</p>
+        <div class="settings-row" th:each="row : ${jobs}">
+          <div class="settings-label">
+            <strong th:text="${row.job.label}"></strong>
+            <p class="settings-note" th:text="${row.schedule}"></p>
+            <strong th:if="${row.job.ai}">Uses AI allowance</strong>
+          </div>
+          <div class="settings-control">
+            <form class="work-actions" method="post" th:action="@{/r/{id}/settings/jobs/run(id=${board.id})}">
+              <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+              <input type="hidden" name="job" th:value="${row.job.name()}">
+              <button class="secondary-action" th:disabled="${row.blocked}"
+                      th:attr="aria-label=|Run ${row.job.label} now|">Run now</button>
+              <strong th:text="${row.status}"></strong>
+              <a th:href="|/r/${board.id}/${row.job.link}|">Results</a>
+            </form>
+            <p class="settings-note" th:if="${row.runs.empty}">No previous result</p>
+            <p class="settings-note" th:unless="${row.runs.empty}"
+               th:text="|${row.runs[0].at} · ${row.runs[0].message}|"></p>
+            <details>
+              <summary>History</summary>
+              <p class="settings-note" th:each="run : ${row.runs}"
+                 th:text="|${run.at} · ${run.status} · ${run.message}|"></p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
     <section class="settings-pane" id="dreaming" data-settings-panel="dreaming" aria-label="Dreaming">
       <div class="settings-group">
         <h2>Review board knowledge</h2>
         <div class="settings-row">
           <span class="settings-label">On demand</span>
           <div class="settings-control">
-            <form method="post" th:action="@{/r/{id}/dreams/run(id=${board.id})}">
-              <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-              <button class="secondary-action" type="submit">Run Dreaming now</button>
-            </form>
+            <a href="#jobs">Run Dreaming now in Jobs</a>
             <p class="settings-note" data-search-description>Queue a read-only ticket using the saved investigation engine,
               even when scheduling is off. Runs use your agent allowance. An active review opens again.</p>
           </div>

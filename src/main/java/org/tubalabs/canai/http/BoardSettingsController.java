@@ -42,6 +42,7 @@ class BoardSettingsController {
   private final HarnessRegistry harnesses;
   private final BoardTools tools;
   private final YoloAccess access;
+  private final JobRows jobRows;
 
   @GetMapping
   ModelAndView settings(@PathVariable("id") String id, HttpSession session) throws IOException {
@@ -231,6 +232,9 @@ class BoardSettingsController {
         .addObject("harnesses", harnesses.all())
         .addObject("modelsByHarness", harnesses.modelsByHarness());
     try {
+      final boolean disabled = settings.knowledgeDisabled(board);
+      page.addObject("knowledgeDisabled", disabled)
+          .addObject("jobs", jobRows.list(board, disabled));
       page.addObject("appDefaults",
           BoardSettingsForm.from(Optional.of(settings.loadAppDefaults())));
     } catch (final IOException e) {

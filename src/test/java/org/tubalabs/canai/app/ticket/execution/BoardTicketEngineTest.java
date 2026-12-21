@@ -279,7 +279,7 @@ class BoardTicketEngineTest {
     settings = createSettings(runtime, boards, harnesses);
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
         .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
-    memories = new BoardMemoryManager(boards);
+    memories = new BoardMemoryManager(boards, Optional.of(settings));
     tickets = new BoardTicketManager(boards, memories, new IdGenerator(), settings,
         new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
         ignored -> {});
@@ -498,6 +498,26 @@ class BoardTicketEngineTest {
     run(next(""));
     assertThat(store.merges().find(id, TicketMergeDbo.key(id))).isEmpty();
     verify(merges, never()).publish(any(), any(), any(), any());
+  }
+
+  @Test
+  void ignoresKnowledgeFromAnImplementationWhenDisabled() throws IOException {
+    currentContracts();
+    settings.knowledgeEnabled(board, false);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.prompt()).doesNotContain("get_product_knowledge", "get_lesson");
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(refresh(exchange)).startsWith("READY");
+      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(IMPLEMENT, HEAD));
+    });
+    run(next(""));
+    assertThat(reopened().tested(id, 1).orElseThrow().knowledgeExchange()).isEmpty();
+    assertThat(memories.current(board).snapshot().lessons()).isEmpty();
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
   }
 
   @ParameterizedTest

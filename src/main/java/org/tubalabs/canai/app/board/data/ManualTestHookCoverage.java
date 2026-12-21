@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.board.data;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -14,6 +15,9 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.deployment.DeploymentLauncher;
+import org.tubalabs.canai.app.jobs.BoardJob;
+import org.tubalabs.canai.app.jobs.JobHistory;
+import org.tubalabs.canai.app.jobs.JobHistory.History;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -39,6 +43,7 @@ public class ManualTestHookCoverage {
   private final GitMerges git;
   private final DeploymentLauncher launcher;
   private final BoardHookSettings hooks;
+  private final JobHistory history;
   private final Map<String, Snapshot> published = new ConcurrentHashMap<>();
 
   @EventListener(OwnershipAcquired.class)
@@ -67,6 +72,17 @@ public class ManualTestHookCoverage {
   }
 
   public void verifyForDisplay(BoardBaseDbo board, TicketGitRepoStorage store) {
+    final History runs = history.forJob(board, BoardJob.COVERAGE);
+    if (runs.start(Instant.now(), 0)) {
+      verify(board, store, runs, false);
+    }
+  }
+
+  public void verifyNow(BoardBaseDbo board, TicketGitRepoStorage store, History runs) {
+    verify(board, store, runs, true);
+  }
+
+  private void verify(BoardBaseDbo board, TicketGitRepoStorage store, History runs, boolean fresh) {
     try {
       final Optional<String> branch = settings.loadBranches(board).testingBranch();
       final boolean managed = launcher.manages(board);
@@ -75,11 +91,18 @@ public class ManualTestHookCoverage {
           : evidence(board, branch.orElseThrow(), managed, scheduled);
       if (latest.isEmpty()) {
         published.remove(board.id());
+        runs.finish(Instant.now(), "Warning", "No deployment evidence.");
         return;
       }
-      published.put(board.id(), check(board, store.display(), latest.orElseThrow(),
-          managed || scheduled));
-    } catch (final IOException e) {
+      final Snapshot result = check(board, store.display(), latest.orElseThrow(),
+          managed || scheduled, fresh);
+      published.put(board.id(), result);
+      final Map<TicketMergeDbo, Boolean> results = result.display().results();
+      final long covered = results.values().stream().filter(Boolean::booleanValue).count();
+      runs.finish(Instant.now(), covered == results.size() ? "Successful" : "Warning",
+          covered + " of " + results.size() + " tested revisions covered");
+    } catch (final IOException | RuntimeException e) {
+      runs.finish(Instant.now(), "Failed", "Cannot verify coverage.");
       published.remove(board.id());
       log.warn("Could not read manual test hook evidence for {}", board.id(), e);
     }
@@ -99,11 +122,11 @@ public class ManualTestHookCoverage {
   }
 
   private Snapshot check(BoardBaseDbo board, TicketGitRepoStorage view,
-      ManualTestHookSuccessDbo success, boolean deployed) throws IOException {
+      ManualTestHookSuccessDbo success, boolean deployed, boolean fresh) throws IOException {
     final Path source = boards.sourceCheckoutDirectory(board);
     final Snapshot previous = published.get(board.id());
     final Map<TicketMergeDbo, Boolean> cached =
-        previous != null && previous.success().equals(success)
+        !fresh && previous != null && previous.success().equals(success)
             ? previous.display().results() : Map.of();
     final Map<TicketMergeDbo, Boolean> results = new HashMap<>();
     for (final TicketMetadata ticket : view.tickets().listActive()) {

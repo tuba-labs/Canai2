@@ -26,6 +26,9 @@ class TicketKnowledge {
 
   Optional<UUID> validate(TicketExecution execution, UUID exchange, PromptReply.Implementation work)
       throws IOException {
+    if (memories.disabled(execution.board())) {
+      return Optional.empty();
+    }
     final KnowledgeBatch batch = batch(execution, exchange, work);
     if (batch.isEmpty()) {
       return Optional.empty();
@@ -36,7 +39,7 @@ class TicketKnowledge {
 
   Optional<KnowledgeBatch> staged(TicketExecution execution, TicketMergeDbo merge)
       throws IOException {
-    if (merge.knowledgeExchange().isEmpty()) {
+    if (memories.disabled(execution.board()) || merge.knowledgeExchange().isEmpty()) {
       return Optional.empty();
     }
     final UUID exchange = merge.knowledgeExchange().orElseThrow();
@@ -56,7 +59,7 @@ class TicketKnowledge {
 
   TicketDbo beginManualTest(TicketExecution execution, TicketDbo ticket,
       Optional<KnowledgeBatch> batch) throws IOException {
-    if (batch.isEmpty()) {
+    if (batch.isEmpty() || memories.disabled(execution.board())) {
       return execution.store().beginManualTest(ticket);
     }
     return memories.suggestionsForBoard(execution.board()).beginManualTest(execution.store(),

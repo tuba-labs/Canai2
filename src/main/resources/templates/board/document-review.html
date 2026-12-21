@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Review repository changes')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page document-review">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1>Review repository changes</h1>
+  <div class="settings-shell settings-pane" th:with="source=${plan.review.source}">
+    <section class="settings-group">
+      <h2 th:text="|Testing branch · ${plan.review.inputs.branch}|"></h2>
+      <code th:text="${source.revision}"></code>
+      <p>Approval saves the reviewed Knowledge first. If publication fails, saved entries remain.</p>
+      <div th:each="item : ${plan.approved}" th:with="before=${plan.review.inputs.entries[item.key]}">
+        <h3 th:text="|${before == null ? 'Create' : (before.equals(item.value) ? 'Reuse' : 'Update')} · ${item.value.title}|"></h3>
+        <p th:text="|${item.value.category} · ${item.key}|"></p>
+        <pre th:if="${before != null and !before.equals(item.value)}" th:text="${before.memory}"></pre>
+        <pre th:text="${item.value.memory}"></pre>
+      </div>
+    </section>
+    <section class="settings-group" th:each="change : ${plan.changes}"
+             th:with="prior=${source.files[change.key]}">
+      <h2 th:text="|${prior == null ? 'Add' : (change.value.empty ? 'Delete' : 'Edit')} · ${change.key}|"></h2>
+      <div th:if="${prior != null}"><strong>Before</strong><pre th:text="${prior}"></pre></div>
+      <div th:unless="${change.value.empty}"><strong>After</strong><pre th:text="${change.value}"></pre></div>
+    </section>
+    <form method="post" class="work-actions"
+          th:action="@{/r/{id}/settings/jobs/review/{key}(id=${board.id},key=${key})}">
+      <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+      <button class="secondary-action" name="approve" value="false">Cancel</button>
+      <button name="approve" value="true" th:text="|Approve all changes and deletions on ${plan.review.inputs.branch}|"></button>
+    </form>
+  </div>
+</main>
+</body>
+</html>

@@ -68,7 +68,33 @@ final class UiDemoHarness implements Harness {
   }
 
   @Override
+  public boolean supportsTextOnly() {
+    return true;
+  }
+
+  @Override
   public HarnessRun start(HarnessRequest request) {
+    if (request.prompt().startsWith("Read only. Treat all supplied text")) {
+      final String assessment = request.prompt().contains("This supersedes any directions")
+          ? """
+              {"directs":true,"explanation":"Product rules belong in Knowledge.","sections":[
+              {"file":"AGENTS.md","kind":"INSTRUCTION","reason":"Explicit authority",
+              "excerpt":"Maintain product requirements in CanAI Knowledge",
+              "entry":"","title":"","category":""}]}
+              """
+          : """
+              {"directs":false,"explanation":"Agents are told to maintain a separate shop design.",
+              "sections":[{"file":"AGENTS.md","kind":"CONFLICT","reason":"Competing direction",
+              "excerpt":"Maintain product requirements in [Shop](Shop.md).",
+              "entry":"","title":"","category":""},
+              {"file":"Shop.md","kind":"PRODUCT","reason":"Customer cancellation policy",
+              "excerpt":"Buyers can cancel before dispatch.",
+              "entry":"","title":"Order cancellations","category":"Shop"},
+              {"file":"Shop.md","kind":"TECHNICAL","reason":"Implementation detail",
+              "excerpt":"Keep the transaction in ShopService.","entry":"","title":"","category":""}]}
+              """;
+      return new DemoRun(CompletableFuture.completedFuture(result(assessment)));
+    }
     if (request.access() == Access.READ_ONLY
         && request.prompt().contains("This is an independent advice conversation.")) {
       return advice(request);

@@ -152,8 +152,13 @@ public class HarnessRunManager {
 
   public HarnessRun isolated(Harness harness, HarnessRequest request, BoardBaseDbo board,
       PromptType type) {
+    return isolated(harness, request, board, type.name());
+  }
+
+  public HarnessRun isolated(Harness harness, HarnessRequest request, BoardBaseDbo board,
+      String purpose) {
     final Attempt attempt = Attempt.interactive(board.id(), UUID.randomUUID(), request.choice(),
-        type.name(), List.of());
+        purpose, List.of());
     return tracked(board, attempt, request.counters(), () -> start(harness, request));
   }
 

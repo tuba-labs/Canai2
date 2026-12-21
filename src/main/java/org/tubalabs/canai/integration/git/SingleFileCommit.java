@@ -6,21 +6,37 @@ import static org.tubalabs.canai.integration.git.LocalGitCommand.withIndex;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 /** Build a direct child of the reviewed revision without using the checkout's index or filters. */
 record SingleFileCommit(Path checkout, String parent) {
   String create(String path, String mode, String content, String message) {
+    return create(Map.of(path, new FileEdit(mode, content)), message);
+  }
+
+  record FileEdit(String mode, String content) {
+  }
+
+  String create(Map<String, FileEdit> edits, String message) {
     try {
       final Path temp = Files.createTempDirectory("canai-index-");
       final Path file = temp.resolve("content");
       final Path index = temp.resolve("index");
       try {
-        Files.writeString(file, content);
-        final String blob = run(checkout, "hash-object", "-w", "--no-filters", file.toString())
-            .require("Write reviewed file");
         withIndex(checkout, index, "read-tree", parent).require("Read testing tree");
-        withIndex(checkout, index, "update-index", "--add", "--cacheinfo", mode, blob, path)
-            .require("Stage reviewed file");
+        for (final Map.Entry<String, FileEdit> entry : edits.entrySet()) {
+          final FileEdit edit = entry.getValue();
+          if (edit.content() == null) {
+            withIndex(checkout, index, "update-index", "--force-remove", "--", entry.getKey())
+                .require("Remove reviewed file");
+            continue;
+          }
+          Files.writeString(file, edit.content());
+          final String blob = run(checkout, "hash-object", "-w", "--no-filters", file.toString())
+              .require("Write reviewed file");
+          withIndex(checkout, index, "update-index", "--add", "--cacheinfo", edit.mode(), blob,
+              entry.getKey()).require("Stage reviewed file");
+        }
         final String tree = withIndex(checkout, index, "write-tree").require("Write updated tree");
         return run(checkout, "-c", "user.name=Canai", "-c", "user.email=canai@localhost",
             "commit-tree", tree, "-p", parent, "-m", message)

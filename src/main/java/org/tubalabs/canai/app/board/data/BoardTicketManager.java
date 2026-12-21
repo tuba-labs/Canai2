@@ -70,7 +70,9 @@ public class BoardTicketManager {
     opened.timeLog().onChange(event -> events.publishEvent(new QueueChange(board.id(), opened,
         event)));
     opened.onWorkflowChange(change -> alerts.ticket(board, opened, change));
-    memories.suggestionsForBoard(board).recover(opened);
+    if (!memories.disabled(board)) {
+      memories.suggestionsForBoard(board).recover(opened);
+    }
     stores.put(checkout, opened);
     this.opened.put(board, opened);
     return opened;

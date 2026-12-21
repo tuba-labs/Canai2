@@ -11,6 +11,7 @@ import static org.mockito.Mockito.spy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -53,6 +54,20 @@ class GitSkillsIT {
         "test:refs/heads/canai-board");
     remote = new GitRemote(server.toString(), Optional.empty(), Optional.empty());
     target = new Target(checkout, remote, "test");
+  }
+
+  @Test
+  void publishesOnlyReviewedDocumentsAndRejectsAStaleRevision() {
+    final GitDocuments documents = new GitDocumentsCli();
+    final GitDocuments.Snapshot before = documents.read(target);
+    final String commit = documents.publish(target, before,
+        Map.of("AGENTS.md", "Updated", ".codex/skills/personal/SKILL.md", ""), () -> remote);
+    assertThat(git(server, "rev-parse", "test")).isEqualTo(commit);
+    assertThat(git(server, "rev-parse", "deploy")).isEqualTo(before.revision());
+    assertThat(documents.read(target).files()).containsExactlyEntriesOf(
+        Map.of("AGENTS.md", "Updated"));
+    assertThatThrownBy(() -> documents.publish(target, before, Map.of("AGENTS.md", "Stale"),
+        () -> remote)).isInstanceOf(GitOperationException.class);
   }
 
   @Test

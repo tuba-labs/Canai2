@@ -1847,6 +1847,16 @@ details.dependency-review { margin-block: .6rem; }
 .knowledge-page h2 { margin-bottom: .5rem; }
 .knowledge-editor .settings-control { width: 100%; }
 .knowledge-value { padding-block: .37rem; overflow-wrap: anywhere; }
+#compatibility pre, .document-review pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: .75rem;
+  background: var(--paper);
+}
+
+#compatibility form, .document-review .work-actions { margin-block: 1rem; }
+#jobs .settings-label, #jobs .settings-control { min-width: 0; overflow-wrap: anywhere; }
+#jobs summary { cursor: pointer; }
 .knowledge-page pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .skill-toolbar { justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
 .knowledge-list small { display: block; font-weight: 400; color: var(--muted); }

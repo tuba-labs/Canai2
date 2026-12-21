@@ -41,7 +41,7 @@ public class InstructionSuggestions {
   }
 
   private List<Advice> selected(BoardBaseDbo board, Map<UUID, UUID> revisions) throws IOException {
-    if (revisions.isEmpty()) {
+    if (revisions.isEmpty() || knowledge.disabled(board)) {
       return List.of();
     }
     final LessonService lessons = knowledge.lessonsForBoard(board);

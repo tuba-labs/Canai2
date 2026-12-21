@@ -38,7 +38,8 @@ class ManualTestHookCoverageTest extends TicketRepositoryFixture {
   private final DeploymentLauncher launcher = mock(DeploymentLauncher.class);
   private final BoardHookSettings hooks = mock(BoardHookSettings.class);
   private final ManualTestHookCoverage coverage =
-      new ManualTestHookCoverage(boards, settings, successes, git, launcher, hooks);
+      new ManualTestHookCoverage(boards, settings, successes, git, launcher, hooks,
+          new org.tubalabs.canai.app.jobs.JobHistory());
 
   @Test
   void managedReceiptCoversMultipleMergesButNotLaterTicketsOrQueuedHooks() throws IOException {

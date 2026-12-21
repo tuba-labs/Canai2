@@ -33,6 +33,12 @@ import org.tubalabs.canai.tools.ProgressReporter;
 class UiDemoConfiguration {
   @Bean
   @Primary
+  DemoDocuments demoDocuments() {
+    return new DemoDocuments();
+  }
+
+  @Bean
+  @Primary
   HarnessRegistry uiDemoHarness() {
     return new HarnessRegistry(List.of(new UiDemoHarness()));
   }
@@ -81,6 +87,7 @@ class UiDemoConfiguration {
     return args -> {
       final BoardBaseDbo board = boards.connect("UI Demo", "https://example.invalid/ui-demo.git");
       settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+          .suggestedDesignEngine(Optional.of(UiDemoHarness.ENGINE))
           .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("preview")).build());
       readiness.refresh(board);
       final BoardBaseDbo denied = boards.connect("UI Demo - Access denied",
