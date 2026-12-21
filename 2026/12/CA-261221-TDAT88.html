@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Restore automatic devlog updates while preserving the existing remotely customized website</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T09:27:36.333582400Z">21 Dec 2026 · 09:27 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Restore automatic devlog updates while preserving the existing remotely customized website</h1>
     <div class="meta">
@@ -86,6 +87,55 @@
           <li>
             <span>The documented recovery procedure explains how to verify successful public deployment and maintain remote website customizations across future publishing updates.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:01.486636500Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The investigation identifies the last successful website update and explains the failure using remote revision history, publishing records and available GitHub Actions evidence, explicitly addressing whether remote changes were retrieved.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The existing remotely customized homepage, screenshot tour, navigation, styling, assets and privacy page remain intact after recovery.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A website customization committed remotely after the publisher&#39;s previous synchronization survives the next blog update.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Concurrent remote website changes are preserved or cause a safe retry without overwriting those changes.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The public devlog contains all articles from the latest confirmed canai-blog revision, including those published during the interruption.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The homepage displays the newest article using its existing custom preview layout, with a working link.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Legacy flat article URLs and new year/month article URLs both work, including associated screenshots and details pages.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A subsequent blog publication or correction automatically reaches the public website without manual synchronization or homepage replacement.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Repeated build requests for the same blog revision introduce no duplicate articles and preserve unrelated website content.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The documented recovery procedure explains how to verify successful public deployment and maintain remote website customizations across future publishing updates.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
