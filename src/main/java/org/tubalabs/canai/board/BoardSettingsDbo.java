@@ -25,12 +25,14 @@ public record BoardSettingsDbo(
     Optional<RunningPlacement> runningPlacement,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean markReadyByDefault,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean skipDesignByDefault,
+    Boolean aiTestsByDefault,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean publishBlog,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeBlogDetails,
     Optional<Integer> recoveryTimeoutSeconds,
     Optional<CacheLifetimesDbo> cacheSeconds,
     Optional<Integer> hookTimeoutSeconds) {
   public BoardSettingsDbo {
+    aiTestsByDefault = Objects.requireNonNullElse(aiTestsByDefault, true);
     writeParallelism = Objects.requireNonNullElse(writeParallelism, Optional.empty());
     readOnlyParallelism = Objects.requireNonNullElse(readOnlyParallelism, Optional.empty());
     maxResourceLeases = Objects.requireNonNullElse(maxResourceLeases, Optional.empty());

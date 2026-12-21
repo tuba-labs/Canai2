@@ -121,6 +121,7 @@ class BoardSettingsResolver {
         .runningPlacement(overrides.runningPlacement())
         .markReadyByDefault(overrides.markReadyByDefault())
         .skipDesignByDefault(overrides.skipDesignByDefault())
+        .aiTestsByDefault(overrides.aiTestsByDefault())
         .publishBlog(overrides.publishBlog())
         .includeBlogDetails(overrides.includeBlogDetails())
         .build();

@@ -38,7 +38,7 @@ record TicketSuggestionSource(UUID investigation, UUID turn, Integer proposal, S
       List<TicketId> links) throws IOException {
     final Selection selection = new Selection(proposal, draft.title(), draft.text(),
         children.goalTexts(), categories, children.retained(), review.numbers(), draft.ready(),
-        draft.skipDesign());
+        draft.skipDesign(), draft.aiTests());
     final List<Review> batch = new ArrayList<>(review.required());
     batch.add(new Registration(selection, draft, links, children.uploads(), pending));
     return review.room().promote(review.revision(), turn, batch, user).getLast();

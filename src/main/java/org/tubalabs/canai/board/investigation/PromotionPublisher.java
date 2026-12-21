@@ -117,7 +117,7 @@ final class PromotionPublisher {
     final TicketDraft draft = item.editor().map(Registration::draft).orElseGet(() ->
         TicketDraft.builder().title(edit.title()).text(edit.text())
             .priority(InvestigationPromotion.PRIORITY).branchSuffix("")
-            .skipDesign(edit.skipDesign())
+            .skipDesign(edit.skipDesign()).aiTests(edit.aiTests())
             .designEngine(proposal.designEngine().toChoice())
             .implementationEngine(proposal.implementationEngine().toChoice()).build());
     final TicketDraft fields = draft.toBuilder().ready(false)

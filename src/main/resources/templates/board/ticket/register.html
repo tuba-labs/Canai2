@@ -44,6 +44,9 @@
     <th:block th:if="${feedback.invalidReply != null && !feedback.invalidReply.archived}">
       <section th:replace="~{fragments/ticket-feedback :: invalidReply(${feedback.invalidReply})}"></section>
     </th:block>
+    <th:block th:if="${feedback.aiFailure()}">
+      <section th:replace="~{fragments/ai-tests :: failed}"></section>
+    </th:block>
     <section th:replace="~{fragments/repair :: history(${feedback.repair})}"></section>
     <section th:replace="~{fragments/ticket-feedback :: executionError}"></section>
     <section th:replace="~{fragments/ticket-feedback :: cancellation}"></section>
@@ -57,6 +60,9 @@
       <p class="settings-note">Refresh preserves the previous checkout and starts a new attempt
         with the current testing changes.</p>
       <form th:replace="~{fragments/tickets :: refresh(${editorTicket}, ${dependencyDecision})}"></form>
+    </th:block>
+    <th:block th:if="${dependencyDecision.needsInput() && editorTicket.status.name() == 'RUNNING' && feedback?.attention == null}">
+      <details th:replace="~{fragments/ticket-feedback :: advice(${dependencyDecision.adviceReference(editorTicket.version)}, null)}"></details>
     </th:block>
   </div>
   <th:block th:if="${dependencyReviews != null && !dependencyReviews.isEmpty()}">
@@ -411,12 +417,19 @@
                    th:checked="${form.skipDesign == 'true'}">
             Skip design
           </label>
+          <label class="settings-toggle" data-implementation-only th:hidden="${form.ticketType != 'IMPLEMENTATION'}">
+            <input type="checkbox" name="aiTests" value="true" th:checked="${form.aiTests == 'true'}">
+            AI tests
+          </label>
         </div>
         <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('ready')}">
           Choose whether to mark the ticket ready.
         </p>
         <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('skipDesign')}">
           Choose whether to skip design.
+        </p>
+        <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('aiTests')}">
+          Choose whether to verify goals with AI.
         </p>
       </div>
       <div class="ticket-registration-buttons">
@@ -463,10 +476,10 @@
 <script type="module" th:src="@{/ticket-maintenance.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-branch.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-categories.js}" th:unless="${writeProtected}"></script>
-<script type="module" th:src="@{/ticket-goals.js}" th:unless="${writeProtected}"></script>
+<script type="module" th:src="@{/ticket-goals.js}" th:if="${writeProtected != true || (feedback != null && feedback.aiFailure())}"></script>
 <script type="module" th:src="@{/ticket-attachments.js}"></script>
 <script type="module" th:src="@{/ticket-progress.js}" th:if="${editorTicket != null}"></script>
-<script type="module" th:src="@{/ticket-advice.js}" th:if="${feedback?.attention != null}"></script>
+<script type="module" th:src="@{/ticket-advice.js}" th:if="${feedback?.attention != null || dependencyDecision?.needsInput() == true}"></script>
 <script type="module" th:src="@{/ticket-engines.js}"></script>
 <script type="module" th:src="@{/ticket-rewrite.js}" th:unless="${writeProtected}"></script>
 </body>

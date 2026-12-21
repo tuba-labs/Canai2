@@ -25,6 +25,7 @@ public record TicketMetadata(
     @NonNull EngineChoice suggestedImplementationEngine,
     boolean ready,
     boolean skipDesign,
+    boolean aiTests,
     @NonNull OffsetDateTime created,
     @NonNull Optional<OffsetDateTime> completed,
     int responseVersion,
@@ -36,6 +37,7 @@ public record TicketMetadata(
   public TicketMetadata {
     branchName = TicketBranchName.validate(id, branchName);
     type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
+    aiTests = type == TicketType.IMPLEMENTATION && aiTests;
     maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
     releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
     TicketFields.release(type, releaseCandidate, branchName);
@@ -50,7 +52,8 @@ public record TicketMetadata(
 
   public TicketDbo withDescription(String text) {
     return new TicketDbo(id, version, title, text, priority, status, ticketSubState,
-        suggestedDesignEngine, suggestedImplementationEngine, ready, skipDesign, created,
+        suggestedDesignEngine, suggestedImplementationEngine, ready, skipDesign, aiTests,
+        created,
         completed, responseVersion, branchName, type, releaseCandidate, maintenance);
   }
 }

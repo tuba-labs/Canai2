@@ -76,6 +76,33 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void usesTheTicketChoiceForGoalChecksEvenWithOldOverrides() throws IOException {
+    final TicketDbo ticket = create();
+    final PromptInput.Saved input = new PromptInput.Saved(ticket.id(), PromptWork.builder()
+        .sourceRef(Optional.of("a".repeat(40))).build());
+    final UUID goal = store.goals().add(ticket.id(), 0, "Tester", "Open ${ticket}").id();
+    final List<PromptType> types = List.of(PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME);
+    for (final PromptType type : types) {
+      assertThat(prompts.render(type, input).text()).contains("implementation-v9",
+          "acquire_resource_lease", "verification").doesNotContain("goalResults", "## AI tests");
+    }
+    store.tickets().saveTicket(ticket.toBuilder().aiTests(true).build());
+    for (final PromptType type : types) {
+      appTemplates.save(type, "Prior override");
+      final String app = prompts.render(type, input).text();
+      prompts.templates().save(type, "Board override");
+      final String board = prompts.render(type, input).text();
+      assertThat(app).contains("Prior override");
+      assertThat(board).contains("Board override").doesNotContain("Prior override");
+      assertThat(List.of(app, board)).allSatisfy(text -> assertThat(text)
+          .containsOnlyOnce("## AI tests").contains("implementation-v10", "goalResults",
+              goal.toString(), "Open ${ticket}", "UNABLE_TO_TEST", "acquire_resource_lease"));
+    }
+    assertThat(prompts.render(PromptType.DESIGN, input).text()).doesNotContain("## AI tests");
+  }
+
+  @Test
   void addsLeaseInstructionsOnlyToManagedWriteStepsAcrossAllTemplateScopes() throws IOException {
     final List<PromptType> writes = List.of(PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE, PromptType.MERGE_RESUME,

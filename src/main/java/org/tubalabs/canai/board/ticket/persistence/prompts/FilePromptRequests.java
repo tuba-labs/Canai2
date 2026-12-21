@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -176,8 +177,17 @@ public final class FilePromptRequests implements TicketPromptService {
       return Optional.empty();
     }
     final TicketSubState step = metadata.ticketSubState().orElseThrow();
-    return history(metadata.id(), dir).reversed().stream()
-        .filter(exchange -> matchesStep(exchange.request().type(), step)).findFirst();
+    return stepHistory(history(metadata.id(), dir), step).findFirst();
+  }
+
+  /** A reviewed merge can be queued after its transition, even on a fixed clock. */
+  public static Stream<TicketPromptExchange> stepHistory(List<TicketPromptExchange> history,
+      TicketSubState step) {
+    final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
+    return history.reversed().stream()
+        .takeWhile(exchange -> step != steps.MERGING
+            || !matchesStep(exchange.request().type(), steps.IMPLEMENTING))
+        .filter(exchange -> matchesStep(exchange.request().type(), step));
   }
 
   public static boolean matchesStep(PromptType type, TicketSubState step) {

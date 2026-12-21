@@ -20,6 +20,9 @@
               th:text="${yolo.planningRequired ? 'Ready for read-only planning' : 'Ready · authorize unrestricted execution'}"></button>
     </form>
   </th:block>
+  <th:block th:if="${yoloDigest != null}">
+    <details th:replace="~{fragments/ticket-feedback :: advice(${feedback.current.header.id}, ${feedback.current.questions.getFirst().id})}"></details>
+  </th:block>
   <form id="ticket-input" method="post" th:if="${yoloDigest != null}"
         th:action="@{/r/{id}/tickets/{key}/yolo/review(id=${board.id},key=${editorTicket.id.value})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">

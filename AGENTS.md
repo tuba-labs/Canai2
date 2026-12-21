@@ -165,6 +165,10 @@ Recover divergent board history manually, preserving both histories. Never force
   contracts at boundaries such as Git, agent CLIs, and remote services.
   Reuse the contracts the project already provides.
 - Let Spring discover beans and inject them as lists where applicable. See Janitor.
+- Offer Ask AI for every Needs input decision, independently of the AI tests setting.
+  Include the current evidence, attempted repairs and available recovery options.
+  Advice is read-only. Only a human can change requirements, submit a decision,
+  approve tests or resume work.
 - Keep controllers and MVC types in `http`. The repository runtime assembles
   board services. Keep board services independent of repository wiring.
 - Use code for workflow invariants and schema validation. Use the agent's

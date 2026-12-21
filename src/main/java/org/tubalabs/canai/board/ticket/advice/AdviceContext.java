@@ -49,6 +49,9 @@ public record AdviceContext(String evidence, Optional<TicketPromptExchange> orig
       if (topic.question().isPresent()) {
         throw changed();
       }
+      if (blocker.kind() == TicketBlocker.Kind.AI_TESTS) {
+        return new AdviceContext(facts.aiTests(), Optional.empty());
+      }
       final TicketExplanation explanation = diagnostics.explain(ticket, blocker).orElseThrow();
       final Optional<TicketWorkFailureDbo> failure = store.prompts()
           .workFailure(ticket.id(), topic.reference());

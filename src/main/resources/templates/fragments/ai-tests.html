@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="failed" id="ai-tests-failed" data-tone="error"
+         class="settings-shell settings-pane ticket-feedback-section ticket-attention-panel"
+         th:with="reviewed=${feedback.reviewed()}, revision=${reviewed.getFirst().implementation}">
+  <h2>AI tests failed</h2>
+  <p>Work saved. Merge paused for review.</p>
+  <p class="settings-note">Implementation revision <code th:text="${revision.source}"></code></p>
+  <article class="ticket-feedback-item" th:each="test : ${reviewed}" th:if="${test.verdict.name() == 'FAILED'}">
+    <strong th:text="${test.testedGoalText}"></strong>
+    <p class="ai-evidence" th:text="${test.comment}"></p>
+  </article>
+  <details th:replace="~{fragments/ticket-feedback :: advice(${revision.exchange}, null)}"></details>
+  <details class="ai-decision">
+    <summary>Revise and resend</summary>
+    <p>Change the description or goals, or add instructions. The agent will keep the existing work,
+      review the design and retest every goal. Clear a goal to retire it.</p>
+    <form method="post" th:action="@{/r/{id}/tickets/{key}/ai-tests/revise(id=${board.id},key=${editorTicket.id.value})}">
+      <th:block th:replace="~{fragments/ai-tests :: reviewed}"></th:block>
+      <label class="ticket-feedback-form-field">Description
+        <textarea name="description" rows="5" required th:text="${editorTicket.text}"></textarea>
+      </label>
+      <div class="ticket-feedback-form-field" data-ticket-goals>
+        <strong>Testable goals</strong>
+        <div th:each="item : ${feedback.goals}" class="ticket-goal-input" data-goal-row>
+          <input type="hidden" name="goalIds" th:value="${item.goal.id}">
+          <textarea name="goals" rows="2" aria-label="Testable goal" th:text="${item.goal.text}"></textarea>
+          <button type="button" class="secondary-action" data-remove-goal hidden>Remove</button>
+        </div>
+        <template data-goal-template>
+          <div class="ticket-goal-input" data-goal-row>
+            <input type="hidden" name="goalIds" value="">
+            <textarea name="goals" rows="2" aria-label="Testable goal"></textarea>
+            <button type="button" class="secondary-action" data-remove-goal>Remove</button>
+          </div>
+        </template>
+        <button type="button" class="secondary-action" data-add-goal hidden>Add goal</button>
+      </div>
+      <label class="ticket-feedback-form-field">Additional implementation instructions
+        <textarea rows="3" name="comment"></textarea>
+      </label>
+      <button type="submit" class="primary-action">Revise and resend</button>
+    </form>
+  </details>
+  <details class="ai-decision">
+    <summary>Merge for manual testing</summary>
+    <form method="post" th:action="@{/r/{id}/tickets/{key}/ai-tests/merge(id=${board.id},key=${editorTicket.id.value})}">
+      <th:block th:replace="~{fragments/ai-tests :: reviewed}"></th:block>
+      <label class="ticket-feedback-form-field">Decision comment (optional)
+        <textarea rows="2" name="comment"></textarea>
+      </label>
+      <label class="settings-toggle">
+        <input type="checkbox" name="confirmed" value="true" required>
+        Continue with this revision despite failed AI tests. Merge checks and human testing still apply.
+      </label>
+      <button type="submit" class="secondary-action">Merge for manual testing</button>
+    </form>
+  </details>
+  <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
+</section>
+
+<th:block th:fragment="reviewed">
+  <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+  <input type="hidden" name="version" th:value="${editorVersion}">
+  <input type="hidden" name="childrenRevision" th:value="${childrenRevision}">
+  <input type="hidden" name="exchange" th:value="${revision.exchange}">
+  <input type="hidden" name="source" th:value="${revision.source}">
+</th:block>
+
+<details th:fragment="history" th:if="${!feedback.evidence.isEmpty()}" class="ticket-feedback-section">
+  <summary>AI test history</summary>
+  <article th:each="review : ${feedback.decisions}" class="ticket-feedback-item">
+    <strong th:text="${review.decision.name() == 'REVISE' ? 'Revise and resend' :
+        (review.decision.name() == 'MERGE' ? 'Merge for manual testing' : 'Cancel ticket')}"></strong>
+    <span th:text="|${review.user} · ${review.created}|"></span>
+    <p class="settings-note" th:text="|Revision ${review.source} · Exchange ${review.id}|"></p>
+    <p class="ai-evidence" th:text="${review.comment}"></p>
+  </article>
+  <article th:each="test : ${feedback.evidence}" class="ticket-feedback-item">
+    <strong th:text="|${test.verdict.label()} · ${test.testedGoalText}|"></strong>
+    <p class="settings-note" th:text="|Revision ${test.implementation.source} · Exchange ${test.implementation.exchange}|"></p>
+    <p class="ai-evidence" th:text="${test.comment}"></p>
+    <p class="settings-note" th:if="${test.invalidatedAt.isPresent()}"
+       th:text="|Evidence superseded at merge ${test.invalidatedAt.get()}|"></p>
+  </article>
+</details>
+</body>
+</html>

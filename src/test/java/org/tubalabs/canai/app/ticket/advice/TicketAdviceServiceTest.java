@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -21,15 +22,21 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.board.investigation.AdviceStore;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.advice.AdviceTopic;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
+import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.ForkUnavailableException;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
@@ -39,6 +46,30 @@ import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 
 class TicketAdviceServiceTest extends AdviceFixture {
+  @Test
+  void failedGoalAdviceKeepsTheDecisionAndRequirementsUntouched() throws IOException {
+    final TicketDbo ticket = running().toBuilder().aiTests(true).ready(false).build();
+    final TicketId id = ticket.id();
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    final ImplementationRevision revision = new ImplementationRevision(UUID.randomUUID(), BASE);
+    final TicketMergeDbo checkpoint = new TicketMergeDbo(id, TicketMergeDbo.key(id),
+        BASE, Optional.empty(), Optional.empty()).toBuilder()
+        .implementation(Optional.of(revision)).build();
+    final AiTestDbo failure = new AiTestDbo(id, UUID.randomUUID(), goal, "Verify region",
+        revision, ticket.created(), AiTestDbo.Verdict.FAILED,
+        "Reset cache and retried. Wrong region.", Optional.empty());
+    final TicketDbo paused = store.beginIntegration(ticket, checkpoint, List.of(), List.of(failure));
+    ask(new AdviceTopic(id, revision.exchange(), Optional.empty()));
+    final HarnessRequest request = sent.getFirst();
+    assertThat(request.access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(request.prompt()).contains("Verify region", "Reset cache and retried", BASE,
+        "Revise and resend", "Merge for manual testing", "Cancel ticket");
+    assertThat(store.tickets().find(id)).contains(paused);
+    assertThat(store.aiTests().decisions(id)).isEmpty();
+    assertThat(store.aiTests().current(paused.metadata())).containsExactly(failure);
+    assertThat(store.blocker(id).orElseThrow().reference()).isEqualTo(revision.exchange());
+  }
+
   @Test
   void managedAdviceUsesOnlyShortLivedReadAccessOutsideThePrompt() throws IOException {
     final AtomicBoolean revoked = new AtomicBoolean();
@@ -82,7 +113,8 @@ class TicketAdviceServiceTest extends AdviceFixture {
     assertThat(Files.readString(saved.resolve("response.txt"))).isEqualTo(ANSWER);
 
     open();
-    advice = new TicketAdviceService(tickets, settings, origins, admission, runner);
+    advice = new TicketAdviceService(tickets, settings, origins, admission, runner,
+        mock(DependencyGate.class));
     assertThat(advice.history(board, topic)).contains(first);
     final Conversation second = advice.ask(board, topic, Optional.of(first.revision()),
         "Why? Bearer secret-value", updates::add);

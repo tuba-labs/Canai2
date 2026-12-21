@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
 import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
+import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
@@ -75,6 +76,10 @@ class TicketIntegration {
 
   private void integrate(TicketExecution execution, Path board, TicketDbo ticket)
       throws IOException {
+    if (execution.store().blocker(ticket.id())
+        .filter(item -> item.kind() == TicketBlocker.Kind.AI_TESTS).isPresent()) {
+      return;
+    }
     final BoardSettingsDbo config = settings.loadTicketDefaults(execution.board());
     final EngineChoice engine = config.suggestedMergeEngine()
         .orElse(ticket.suggestedImplementationEngine());
@@ -164,7 +169,12 @@ class TicketIntegration {
           if (!publish(plan, refs, head, reverts, result)) {
             return;
           }
-          saved = execution.owned(() -> finish(execution, reverts.isEmpty(), staged));
+          saved = execution.owned(() -> {
+            final PromptReply.GitChange change = (PromptReply.GitChange) result.reply();
+            execution.store().aiTests().invalidate(execution.ticket().metadata(),
+                change.invalidatedGoals(), head);
+            return finish(execution, reverts.isEmpty(), staged);
+          });
         }
       }
     } catch (final KnowledgeConflict conflict) {

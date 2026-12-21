@@ -37,6 +37,11 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
 
   private static TicketAttentionView describe(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketBlocker blocker) {
+    if (blocker.kind() == TicketBlocker.Kind.AI_TESTS) {
+      return new TicketAttentionView("Implementation", "AI tests failed", "error",
+          "ai-tests-failed", "Review failures", false, Optional.of(blocker.reference()),
+          Optional.empty(), "");
+    }
     if (blocker.kind() == TicketBlocker.Kind.INTERVIEW) {
       final List<TicketInputQuestionDbo> questions =
           store.inputQuestions().list(ticket.id(), blocker.reference());

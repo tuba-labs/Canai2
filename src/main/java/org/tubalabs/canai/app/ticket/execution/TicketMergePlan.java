@@ -54,7 +54,8 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
 
   Path workspace(Path root, MergeRefs refs, boolean revert) {
     // A corrected source must never reuse the failed merge directory for the same target.
-    final Path attempt = checkpoint().reworkExchange()
+    final TicketMergeDbo merge = checkpoint();
+    final Path attempt = merge.reworkExchange()
         .map(id -> root.resolve("rework-" + id))
         .orElseGet(() -> execution.store().refreshes().history(execution.id()).reversed().stream()
             .filter(item -> item.outcome() == Outcome.RESTARTED).findFirst()
@@ -62,6 +63,11 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
     final Path directory = execution.store().reviews().history(execution.id()).reversed().stream()
         .filter(item -> item.choice() == DependencyReviewDbo.Choice.CORRECT).findFirst()
         .map(item -> attempt.resolve("correction-" + item.id())).orElse(attempt);
+    if (!revert && merge.implementation().isPresent()
+        && !execution.store().aiTests().decisions(execution.id()).isEmpty()) {
+      return directory.resolve("review-" + merge.implementation().orElseThrow().exchange())
+          .resolve("merge-" + refs.target());
+    }
     return directory.resolve((revert ? "revert-" : "merge-") + refs.target());
   }
 

@@ -92,7 +92,8 @@ class BoardTicketWorkflow {
         return;
       }
       implementation.run(execution, board, checkout.orElseThrow());
-      if (execution.ticket().ticketSubState().filter(step -> step == STEPS.MERGING).isPresent()) {
+      if (execution.ticket().ready() && execution.ticket().ticketSubState()
+          .filter(step -> step == STEPS.MERGING).isPresent()) {
         integration.run(execution, board);
       }
     }

@@ -71,6 +71,7 @@ function suggestion(card, draft, files, url, register, number, titles) {
   card.querySelector("dialog").remove();
   const ready = actions.querySelector("[name=ready]");
   const skipDesign = actions.querySelector("[name=skipDesign]");
+  const aiTests = actions.querySelector("[name=aiTests]");
   const edit = actions.querySelector("[data-review]");
   const title = element("a", open.textContent);
   title.target = edit.target;
@@ -97,7 +98,8 @@ function suggestion(card, draft, files, url, register, number, titles) {
   const read = () => ({
     number, title: draft.title, text: draft.text, goals: draft.proposedTestableGoals,
     categories: draft.categories, attachmentIds: draft.attachmentIds,
-    ready: ready.checked, skipDesign: skipDesign.checked, dependsOn: selected()
+    ready: ready.checked, skipDesign: skipDesign.checked, aiTests: aiTests.checked,
+    dependsOn: selected()
   });
   const submit = actions.querySelector("[data-register]");
   const hint = actions.querySelector(".chat-info");
@@ -112,6 +114,7 @@ function suggestion(card, draft, files, url, register, number, titles) {
     url.searchParams.set("revision", revision);
     url.searchParams.set("ready", ready.checked);
     url.searchParams.set("skipDesign", skipDesign.checked);
+    url.searchParams.set("aiTests", aiTests.checked);
     url.searchParams.set("reviewed", true);
     url.searchParams.delete("prerequisites");
     for (const n of selected()) url.searchParams.append("prerequisites", n);
@@ -162,8 +165,8 @@ export function review(turn, files, board, post, source) {
   function options() {
     const choices = new Map();
     for (const [number, row] of rows) {
-      const { ready, skipDesign, dependsOn } = row.read();
-      choices.set(number, { number, ready, skipDesign, dependsOn });
+      const { ready, skipDesign, aiTests, dependsOn } = row.read();
+      choices.set(number, { number, ready, skipDesign, aiTests, dependsOn });
     }
     return choices;
   }

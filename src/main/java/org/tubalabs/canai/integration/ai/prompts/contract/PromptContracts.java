@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /** Builds self-contained contracts. Dynamic choices belong to a single rendered request. */
@@ -44,6 +45,10 @@ public final class PromptContracts {
     }
   }
 
+  public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
+    return GoalContract.build(kind, schemas.get(kind).json().deepCopy(), goals);
+  }
+
   public ResponseContract forFact(int maximum) {
     final ObjectNode schema = schemas.get(ReplyKind.FACT).json().deepCopy();
     schema.withObject("/properties/fact").put("maxLength", maximum);
@@ -78,6 +83,13 @@ public final class PromptContracts {
 
   /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
+    if (GoalContract.present(prompt, kind)) {
+      final ResponseContract contract = forGoals(kind, GoalContract.goals(prompt, kind));
+      if (!matches(prompt, contract)) {
+        throw new IllegalArgumentException("Saved goal contract has changed.");
+      }
+      return contract;
+    }
     if (kind == ReplyKind.IMPLEMENTATION) {
       for (final ResponseContract previous : previousImplementations) {
         if (matches(prompt, previous)) {

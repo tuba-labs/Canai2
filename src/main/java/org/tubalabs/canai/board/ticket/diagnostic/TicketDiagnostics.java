@@ -19,7 +19,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
 /** Read alongside the current blocker under the ticket lock. No Git or AI calls. */
 public record TicketDiagnostics(TicketGitRepoStorage store) {
   public Optional<TicketExplanation> explain(TicketMetadata ticket, TicketBlocker blocker) {
-    if (blocker.kind() == TicketBlocker.Kind.INTERVIEW) {
+    if (blocker.kind() == TicketBlocker.Kind.INTERVIEW
+        || blocker.kind() == TicketBlocker.Kind.AI_TESTS) {
       return Optional.empty();
     }
     final DiagnosticStep step = DiagnosticStep.from(ticket);

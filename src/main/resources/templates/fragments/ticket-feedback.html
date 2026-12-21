@@ -18,6 +18,7 @@
     </div>
   </section>
   <section th:replace="~{fragments/ticket-feedback :: testGoals}"></section>
+  <details th:replace="~{fragments/ai-tests :: history}"></details>
   <section id="memory-proposals" class="settings-group"
            th:if="${productCounts != null or knowledgeError != null}">
     <h2 th:if="${productCounts != null}"
@@ -284,6 +285,9 @@
     <input type="hidden" name="blocker" th:value="${feedback.attention.cancelReference.orElseThrow()}">
     <p th:if="${editorTicket.maintenance.isEmpty()}">Cleanup removes unpublished ticket work and leaves the testing and deployment branches intact.</p>
     <p th:if="${editorTicket.maintenance.isPresent()}">Archive the maintenance ticket. Any effects of prior attempts will remain.</p>
+    <label th:if="${feedback.aiFailure()}" class="ticket-feedback-form-field">Decision comment (optional)
+      <textarea rows="2" name="comment"></textarea>
+    </label>
     <button type="submit" class="secondary-action">Cancel ticket</button>
   </form>
 </details>
@@ -332,11 +336,21 @@
     <div th:id="|goal-text-${item.goal.id}|">
       <div th:replace="~{fragments/markdown :: viewer(${item.goal.text})}"></div>
     </div>
-    <p class="settings-note" th:text="|Result · ${item.verdict()}|"></p>
+    <div class="goal-review" th:if="${editorTicket.type.name() == 'IMPLEMENTATION'}">
+      <strong>AI</strong>
+      <div>
+        <span class="ai-verdict" th:attr="data-verdict=${item.ai?.verdict}"
+              th:text="${!editorTicket.aiTests ? 'Disabled' : (item.ai == null ? 'Not tested' : item.ai.verdict.label())}"></span>
+        <p class="ai-evidence" th:if="${item.ai != null}" th:text="${item.ai.comment}"></p>
+      </div>
+    </div>
+    <div class="goal-review"><strong>Human</strong><span th:text="|Result · ${item.verdict()}|"></span></div>
     <th:block th:if="${!testing && item.result != null}">
       <div th:replace="~{fragments/markdown :: viewer(${item.result.comment})}"></div>
     </th:block>
-    <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.testFiles(item.goal.id, iteration)})}"></ul>
+    <th:block th:if="${item.result != null}">
+      <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.testFiles(item.goal.id, iteration)})}"></ul>
+    </th:block>
     <form th:if="${testing}" method="post" enctype="multipart/form-data" data-attachment-form="test result"
           th:action="@{/r/{id}/tickets/{key}/goals/{goalId}/verdict(id=${board.id},
             key=${editorTicket.id.value},goalId=${item.goal.id})}">

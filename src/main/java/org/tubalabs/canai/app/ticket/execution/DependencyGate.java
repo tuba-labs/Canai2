@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -140,6 +141,11 @@ public final class DependencyGate {
 
     public boolean allowed() {
       return state == State.ALLOWED;
+    }
+
+    public UUID adviceReference(long version) {
+      return UUID.nameUUIDFromBytes(("dependency/" + version + "/" + this)
+          .getBytes(StandardCharsets.UTF_8));
     }
 
     public boolean needsInput() {

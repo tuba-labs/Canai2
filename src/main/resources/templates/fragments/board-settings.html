@@ -126,6 +126,21 @@
           </p>
         </div>
       </div>
+      <div class="settings-row">
+        <label class="settings-label" for="aiTestsByDefault">AI tests</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="aiTestsByDefault" th:field="*{aiTestsByDefault}"
+                   aria-describedby="ai-tests-help">
+          </div>
+          <p class="settings-note" id="ai-tests-help">
+            Verify each goal during implementation on new tickets. Human acceptance is still required.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('aiTestsByDefault')}">
+            Choose whether to verify goals with AI for new tickets.
+          </p>
+        </div>
+      </div>
     </section>
     <section class="settings-group" aria-labelledby="yolo-title" th:if="${boardOverrides}">
       <h2 id="yolo-title">YOLO tickets</h2>
