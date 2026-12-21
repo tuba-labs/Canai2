@@ -23,7 +23,7 @@ public final class PromptVariables {
       case TICKET_CLASSIFICATION -> List.of("classificationScope", "allCategories");
       case ADVICE -> List.of("blocker", "message");
       case REPAIR -> List.of("blocker");
-      case DREAMING -> List.of("dreamEvidence");
+      case DREAMING -> List.of("dreamEvidence", "maxFactCharacters");
       case FACT_REWRITE -> List.of("entryText", "maxFactCharacters");
       case INVESTIGATION, INVESTIGATION_INTERVIEW ->
           List.of("repository", "attachments", "message");
@@ -56,7 +56,7 @@ public final class PromptVariables {
   private static List<String> ticketVariables() {
     final List<String> names = new ArrayList<>(List.of("ticket", "fullTicket", "ticketCategories",
         "allCategories", "categoryInstructions", "comments", "productKnowledge", "lessons",
-        "designDocument", "interview", "testResults", "operation"));
+        "maxFactCharacters", "designDocument", "interview", "testResults", "operation"));
     names.addAll(BRANCH_VARIABLES);
     for (final String root : List.of("ticket.", "fullTicket.")) {
       final List<String> fields = root.equals("ticket.") ? TICKET_FIELDS : FULL_TICKET_FIELDS;

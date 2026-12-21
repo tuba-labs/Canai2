@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.Optional;
 import lombok.Builder;
 import lombok.NonNull;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -29,12 +30,14 @@ public record TicketDbo(
     String branchName,
     TicketType type,
     Optional<ReleaseCandidate> releaseCandidate,
-    Optional<Maintenance> maintenance) {
+    Optional<Maintenance> maintenance,
+    Optional<CardColor> color) {
 
   public TicketDbo {
     branchName = TicketBranchName.validate(id, branchName);
     type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
     aiTests = type == TicketType.IMPLEMENTATION && aiTests;
+    color = Objects.requireNonNullElse(color, Optional.empty());
     maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
     releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
     TicketFields.release(type, releaseCandidate, branchName);
@@ -50,13 +53,14 @@ public record TicketDbo(
       int responseVersion, String branchName) {
     this(id, version, title, text, priority, status, ticketSubState, suggestedDesignEngine,
         suggestedImplementationEngine, ready, false, false, created, completed, responseVersion,
-        branchName, TicketType.IMPLEMENTATION, Optional.empty(), Optional.empty());
+        branchName, TicketType.IMPLEMENTATION, Optional.empty(), Optional.empty(),
+        Optional.empty());
   }
 
   public TicketMetadata metadata() {
     return new TicketMetadata(id, version, title, priority, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine, ready, skipDesign, aiTests,
         created,
-        completed, responseVersion, branchName, type, releaseCandidate, maintenance);
+        completed, responseVersion, branchName, type, releaseCandidate, maintenance, color);
   }
 }

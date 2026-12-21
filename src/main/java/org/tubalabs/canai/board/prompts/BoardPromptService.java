@@ -108,7 +108,8 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Advice requires a specific blocker and message.");
     }
     if (kind == ReplyKind.DREAMING && input instanceof PromptInput.Dream dream) {
-      return assemble(template, Map.of("dreamEvidence", dream.evidence()),
+      return assemble(template, Map.of("dreamEvidence", dream.evidence(),
+          "maxFactCharacters", Integer.toString(settings.get().factLimit())),
           contracts.forRequest(kind, List.of(), List.of()));
     }
     if (kind == ReplyKind.DREAMING || input instanceof PromptInput.Dream) {

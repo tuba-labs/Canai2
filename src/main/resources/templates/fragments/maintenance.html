@@ -7,13 +7,27 @@
     <div class="settings-control ticket-wide-control">
       <select id="ticket-type" name="ticketType" th:disabled="${editorTicket != null || suggestion != null}"
               th:attr="aria-describedby=${form.ticketType == 'YOLO' && editorTicket == null ? 'yolo-warning' : null}">
-        <option th:if="${form.ticketType == 'DREAMING'}" value="DREAMING" selected>Dreaming</option>
+        <button type="button"><selectedcontent></selectedcontent></button>
+        <option th:if="${form.ticketType == 'DREAMING'}" value="DREAMING" selected>
+          <span>Dreaming</span>
+          <svg th:replace="~{fragments/tickets :: typeIcon('DREAMING')}"></svg>
+        </option>
         <option value="IMPLEMENTATION">Implementation</option>
-        <option th:if="${recoveryDraft == null}" value="MICRO_IMPLEMENTATION" th:selected="${form.ticketType == 'MICRO_IMPLEMENTATION'}">Micro implementation</option>
+        <option th:if="${recoveryDraft == null}" value="MICRO_IMPLEMENTATION"
+                th:selected="${form.ticketType == 'MICRO_IMPLEMENTATION'}">
+          <span>Micro implementation</span>
+          <svg th:replace="~{fragments/tickets :: typeIcon('MICRO_IMPLEMENTATION')}"></svg>
+        </option>
         <option value="YOLO" th:if="${(yolo != null && yolo.enabled && suggestion == null && recoveryDraft == null) || form.ticketType == 'YOLO'}"
                 th:disabled="${canManageYolo != true && editorTicket == null}"
-                th:selected="${form.ticketType == 'YOLO'}">YOLO · unrestricted Codex access</option>
-        <option value="MAINTENANCE" th:selected="${maintenance}">Maintenance</option>
+                th:selected="${form.ticketType == 'YOLO'}">
+          <span>YOLO · unrestricted Codex access</span>
+          <svg th:replace="~{fragments/tickets :: typeIcon('YOLO')}"></svg>
+        </option>
+        <option value="MAINTENANCE" th:selected="${maintenance}">
+          <span>Maintenance</span>
+          <svg th:replace="~{fragments/tickets :: typeIcon('MAINTENANCE')}"></svg>
+        </option>
       </select>
       <div id="yolo-warning" class="yolo-warning" data-yolo-only role="alert" th:if="${editorTicket == null}"
            th:hidden="${form.ticketType != 'YOLO'}">

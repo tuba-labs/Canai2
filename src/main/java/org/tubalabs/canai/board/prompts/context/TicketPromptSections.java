@@ -64,6 +64,7 @@ final class TicketPromptSections {
           ? YAML.valueToTree(store.design().getDesignDocument(id)) : NODES.nullNode();
       case "testResults" -> history == null ? NODES.arrayNode() : history.testResults(goals());
       case "productKnowledge", "lessons" -> knowledge().get(name);
+      case "maxFactCharacters" -> NODES.numberNode(factLimit);
       case "allCategories" -> YAML.valueToTree(memories.get().listCategories());
       default -> throw new IllegalArgumentException("Unknown ticket prompt section " + name);
     };

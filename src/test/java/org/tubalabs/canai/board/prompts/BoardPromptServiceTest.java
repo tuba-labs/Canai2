@@ -61,10 +61,26 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void productProposalsPreferFactsWithinTheCurrentBoardLimit() throws IOException {
+    final PromptInput.Saved ticket = new PromptInput.Saved(create().id());
+    final PromptInput.Dream dream = new PromptInput.Dream("Pinned evidence");
+    settings = settings.toBuilder().maxFactCharacters(Optional.of(137)).build();
+    final List<RenderedPrompt> proposals = List.of(
+        prompts.render(PromptType.IMPLEMENTATION, ticket),
+        prompts.render(PromptType.IMPLEMENTATION_RESUME, ticket),
+        prompts.render(PromptType.DREAMING, dream));
+    assertThat(proposals).allSatisfy(prompt -> assertThat(prompt.text())
+        .contains("standalone fact in `content`", "137 Unicode code points",
+            "shorthand only when unambiguous", "longer reference only if")
+        .doesNotContain("${maxFactCharacters}"));
+  }
+
+  @Test
   void factRewritesUseTheSelectedTemplateAndValidateTheCapturedUnicodeLimit() throws IOException {
     final PromptType type = PromptType.FACT_REWRITE;
-    appTemplates.save(type, "App limit ${maxFactCharacters}\n${entryText}");
     final PromptInput.Fact input = new PromptInput.Fact("Keep ${entryText} literal", 2);
+    assertThat(prompts.render(type, input).text()).contains("shorthand only when unambiguous");
+    appTemplates.save(type, "App limit ${maxFactCharacters}\n${entryText}");
     final RenderedPrompt first = prompts.render(type, input);
     assertThat(first.text()).endsWith("App limit 2\nKeep ${entryText} literal");
     prompts.templates().save(type, "Board limit ${maxFactCharacters}\n${entryText}");
