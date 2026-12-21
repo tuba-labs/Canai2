@@ -1,0 +1,9 @@
+ticketId: "CA-261221-CSEM7U"
+id: "cce97d40-7391-3cbf-9313-02fcf6d20a9f"
+source: "9a4e97a4f8eb4576e9ee746795b9b9636940f78a"
+inputs:
+  sourceBranch: "canai/CA-261221-CSEM7U"
+  source: "9a4e97a4f8eb4576e9ee746795b9b9636940f78a"
+  targetBranch: "test"
+  target: "709fde763f688f498f09a438fe0f2d3167bd46aa"
+publicationIteration: 1
