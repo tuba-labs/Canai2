@@ -199,7 +199,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
       final String branchName = draft.branchSuffix().equals(TicketBranchName.suffix(previous))
           ? previous.branchName() : TicketBranchName.fromSuffix(id, draft.branchSuffix());
       final TicketDbo input = previous.toBuilder().version(version)
-          .title(draft.title()).priority(draft.priority()).ready(draft.ready())
+          .title(draft.title()).priority(draft.priority()).ready(draft.ready()).color(draft.color())
           .maintenance(draft.maintenance()).skipDesign(draft.skipDesign())
           .aiTests(draft.aiTests()).branchName(branchName)
           .suggestedDesignEngine(draft.designEngine())

@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 
 /** Serializes catalog writes. Review writers take the review monitor before this monitor. */
@@ -117,7 +118,8 @@ final class RepositoryMemoryService implements MemoryService {
       return;
     }
     final MemoryCache updated = cache.toBuilder().memories(entries)
-        .savedCategories(staged.loadCategories()).instructions(staged.instructions().load()).build();
+        .savedCategories(staged.loadCategories()).instructions(staged.instructions().load())
+        .colors(staged.colors().load()).build();
     files = staged;
     publish(updated);
   }
@@ -270,6 +272,31 @@ final class RepositoryMemoryService implements MemoryService {
           new CategoryInstructionsDbo(name, "")));
     }
     return List.copyOf(result.values());
+  }
+
+  @Override
+  public Map<String, CardColor> categoryColors() {
+    return cache.colors();
+  }
+
+  @Override
+  public synchronized void saveCategoryColor(String category, Optional<CardColor> color,
+      Optional<CardColor> expected) throws IOException {
+    requireWritable();
+    final String key = MemoryCategoryName.key(category);
+    if (!listCategories().contains(category)
+        || !expected.equals(Optional.ofNullable(cache.colors().get(key)))) {
+      throw new MemoryReviewConflict("Category or color changed. Reload before saving.");
+    }
+    final Map<String, CardColor> colors = new HashMap<>(cache.colors());
+    if (color.isPresent()) {
+      files.colors().save(new CategoryColorDbo(category, color.get()));
+      colors.put(key, color.get());
+    } else {
+      files.colors().clear(key);
+      colors.remove(key);
+    }
+    publish(cache.toBuilder().colors(colors).build());
   }
 
   @Override

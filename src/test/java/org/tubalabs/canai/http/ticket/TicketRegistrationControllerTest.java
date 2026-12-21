@@ -81,8 +81,10 @@ import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.hooks.TicketHook;
+import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -1469,6 +1471,44 @@ class TicketRegistrationControllerTest {
     assertThat(poll.getResponse().getContentAsString())
         .containsSubsequence("Older ticket", "data-reuse-card=\"" + second.id() + "\"");
     assertThat(store.metadata(first.id()).version()).isEqualTo(first.version());
+  }
+
+  @Test
+  void ticketColorOverridesLiveCategoryDefaultsUntilCleared(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("colors", "Colors", true);
+    final BoardBaseDbo board = boards.find("colors").orElseThrow();
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createCategory("Design");
+    catalog.saveCategoryColor("Design", Optional.of(CardColor.BLUE), Optional.empty());
+    final String path = "/r/colors/";
+    final MvcResult form = mvc.perform(get(path + "tickets/new")).andReturn();
+    mvc.perform(submit(form, "colors").param("title", "Map").param("priority", "HIGH")
+        .param("color", "invalid")).andExpect(status().isBadRequest());
+    final MvcResult saved = mvc.perform(submit(form, "colors").param("title", "Map filters")
+        .param("priority", "HIGH").param("color", "PURPLE").param("categoryIds", "Design"))
+        .andExpect(redirectedUrl(path)).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final String detail = path + "tickets/" + id.value();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    assertThat(store.metadata(id).color()).contains(CardColor.PURPLE);
+    mvc.perform(get(path))
+        .andExpect(content().string(containsString("data-card-color=\"PURPLE\"")));
+    final MvcResult editor = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
+    mvc.perform(edit(post(detail + "/edit"), editor, store.metadata(id).version())
+        .param("color", "").param("categoryIds", "Design")).andExpect(redirectedUrl(detail));
+    assertThat(store.metadata(id).color()).isEmpty();
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult initial = mvc.perform(get(path).session(session))
+        .andExpect(content().string(containsString("data-card-color=\"BLUE\""))).andReturn();
+    catalog.saveCategoryColor("Design", Optional.of(CardColor.TEAL), Optional.of(CardColor.BLUE));
+    final Object base = initial.getModelAndView().getModel().get("boardRevision");
+    mvc.perform(get(path).session(session).header("X-Canai-Board-Revision", base))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-card-color=\"TEAL\"")));
+    store.categories().remove(id, "Design");
+    mvc.perform(get(path)).andExpect(content().string(not(containsString("data-card-color="))));
   }
 
   @Test

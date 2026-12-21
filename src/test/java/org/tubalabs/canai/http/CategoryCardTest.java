@@ -5,8 +5,10 @@ import static org.mockito.Mockito.mock;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.categories.CategoryReview;
 import org.tubalabs.canai.board.memories.CategoryConsolidation;
 import org.tubalabs.canai.board.memories.MemoryService;
@@ -16,6 +18,24 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 
 class CategoryCardTest extends TicketRepositoryFixture {
+  @Test
+  void automaticColorSkipsUncoloredLinksAndBreaksTimestampTiesByName() {
+    final TicketId id = create().id();
+    store.categories().add(id, "Analysis", "Editor");
+    store.categories().add(id, "Testing", "Editor");
+    store.categories().add(id, "design", "Editor");
+    final BoardCardCache cards = new BoardCardCache(mock(ModelPricingService.class));
+    final BoardCard card = cards.active(store).getFirst();
+    final Map<String, CardColor> colors = Map.of(
+        "DESIGN", CardColor.BLUE, "TESTING", CardColor.PINK);
+    assertThat(card.color(colors)).contains(CardColor.BLUE);
+    final TicketMemoryCategoryDbo testing = card.categories().stream()
+        .filter(link -> link.categoryId().equals("Testing")).findFirst().orElseThrow();
+    final TicketMemoryCategoryDbo design = card.categories().stream()
+        .filter(link -> link.categoryId().equals("design")).findFirst().orElseThrow();
+    assertThat(design.timestamp()).isEqualTo(testing.timestamp());
+  }
+
   @Test
   void updatesCardsOnAliasChangeAndKeepsPinnedDisplaysStable() throws IOException {
     final MemoryService catalog = MemoryService.products(checkout);

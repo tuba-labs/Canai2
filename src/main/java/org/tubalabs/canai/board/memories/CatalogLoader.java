@@ -25,8 +25,8 @@ record CatalogLoader(MemoryFiles products, MemorySuggestionFiles suggestions) {
         .forEach(item -> entries.remove(products.path(item.memoryId()), item));
     final CategoryAliases aliases = products.instructions().merges().load();
     final MemoryCache replacement = new MemoryCache(entries, products.loadCategories(),
-        products.instructions().load(), knowledge.lessons(publications), reviews, publications,
-        aliases);
+        products.instructions().load(), products.colors().load(), knowledge.lessons(publications),
+        reviews, publications, aliases);
     for (final KnowledgePublicationDbo publication : recovered) {
       knowledge.publish(publication);
     }
