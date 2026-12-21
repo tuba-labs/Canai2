@@ -1,0 +1,9 @@
+ticketId: "CA-261221-RBJKFF"
+id: "e58059c2-a3a6-37d3-bdd8-08320df30ba3"
+source: "5b1bd05e36c18bf4d79d0079ce1e755649900531"
+inputs:
+  sourceBranch: "canai/CA-261221-RBJKFF"
+  source: "5b1bd05e36c18bf4d79d0079ce1e755649900531"
+  targetBranch: "test"
+  target: "760f0fb0d8404683c81c4959d2e1700380d0bef5"
+publicationIteration: 1

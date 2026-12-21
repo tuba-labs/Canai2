@@ -1,0 +1,1 @@
+Historical records without preparation timing remain readable and are excluded from aggregates for unavailable measurements.

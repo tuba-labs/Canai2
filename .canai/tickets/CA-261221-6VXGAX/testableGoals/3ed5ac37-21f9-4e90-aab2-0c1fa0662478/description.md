@@ -1,0 +1,1 @@
+A newly claimed implementation ticket records preparation time beginning before the initial Git refresh, with worker queue time reported separately.
