@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Fix To do bulk actions showing “Check your entries and try again.”</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T03:38:29.322466400Z">21 Dec 2026 · 03:38 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Fix To do bulk actions showing “Check your entries and try again.”</h1>
     <div class="meta">
@@ -70,6 +71,39 @@
           <li>
             <span>Existing stale-ticket checks, deletion safeguards and server-provided error messages remain effective.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:05.747589200Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Selecting multiple eligible To do tickets and choosing Ready marks the selected tickets ready without displaying the generic error. Unselected tickets remain unchanged.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Choosing Unready clears readiness on the selected eligible tickets without changing unselected tickets or displaying the generic error.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Choosing Delete displays the existing confirmation. Cancelling leaves all tickets intact, and confirming removes only the selected eligible tickets.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Browser regression tests verify that each bulk action submits to the intended To do endpoint with the chosen action and selected ticket IDs and versions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Forms with button-specific formaction overrides continue to submit to the overridden destination, and forms with missing or empty action attributes continue to submit to the current page.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing stale-ticket checks, deletion safeguards and server-provided error messages remain effective.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
