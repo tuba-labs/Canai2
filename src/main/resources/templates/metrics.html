@@ -86,6 +86,25 @@
       <p id="metrics-hint" class="settings-note">Point, tap or use the arrow keys to inspect a sample.
         Press End to follow the latest reading. Samples update every 5 seconds and clear on restart.</p>
     </section>
+    <section class="settings-group" aria-labelledby="clients-heading">
+      <div class="metrics-heading">
+        <h2 id="clients-heading">Recent clients</h2>
+        <span>Last 6 hours · Local time</span>
+      </div>
+      <table class="metrics-clients" aria-labelledby="clients-heading">
+        <thead>
+        <tr>
+          <th scope="col">IP address</th>
+          <th scope="col">First active</th>
+          <th scope="col">Last active</th>
+        </tr>
+        </thead>
+        <tbody id="client-activity"></tbody>
+      </table>
+      <p class="settings-note">Each request updates the last active time, including automatic
+        refreshes. Canai keeps up to 1,024 addresses and removes them after 6 hours of inactivity
+        or on restart.</p>
+    </section>
   </div>
 </main>
 <script type="module" th:src="@{/metrics.js}"></script>
