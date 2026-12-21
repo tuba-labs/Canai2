@@ -1,0 +1,1 @@
+Automated tests establish that displayed permission information agrees with execution and tool authorization rules, including resumed activities.

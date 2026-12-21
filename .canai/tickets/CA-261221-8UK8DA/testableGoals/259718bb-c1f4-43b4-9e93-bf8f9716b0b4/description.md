@@ -1,0 +1,1 @@
+Ticket classification shows its isolated text-only restrictions. Investigation, Design and Advice show their read-only restrictions and explain the limits of read-only access.

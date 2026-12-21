@@ -1,0 +1,1 @@
+Viewing permissions leaves agent access, prompts, saved settings and authorization behavior unchanged and exposes no credentials or sensitive runtime values.
