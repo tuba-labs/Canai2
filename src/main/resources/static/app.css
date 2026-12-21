@@ -18,7 +18,7 @@
   /* Compact rem-based controls and spacing. Media queries use the same 75% scale. */
   font: calc(15px * .75)/1.5 Inter, "Segoe UI", sans-serif;
   color: var(--ink);
-  background: var(--board-background, var(--paper));
+  background: var(--paper);
 }
 
 :root[data-theme="dark"] {
@@ -37,6 +37,83 @@
   --divider: #32413d;
   --backdrop: #040909a6;
   --shadow: #0005;
+}
+
+/* Home Base uses the app colors above. Samples share the board's light and dark pairs. */
+:is(:root, .theme-sample)[data-palette="HAPPY"] {
+  --paper: light-dark(#ffe395, #251c0c);
+  --lane: light-dark(#fff2ca, #342910);
+  --surface: light-dark(#fffcf1, #423519);
+  --green: light-dark(#764000, #ffd162);
+  --ink: light-dark(#39260c, #fff2cf);
+}
+:is(:root, .theme-sample)[data-palette="MYSTERIOUS"] {
+  --paper: light-dark(#d9c7f7, #1e152c);
+  --lane: light-dark(#eee5fc, #2b203d);
+  --surface: light-dark(#fcf9ff, #392b4f);
+  --green: light-dark(#582686, #dcb4ff);
+  --ink: light-dark(#302040, #f6eaff);
+}
+:is(:root, .theme-sample)[data-palette="DOUBLE_HORSE"] {
+  --paper: light-dark(#e5c5a1, #291913);
+  --lane: light-dark(#f4e6d4, #38251b);
+  --surface: light-dark(#fff9f1, #483026);
+  --green: light-dark(#742039, #ffb9a0);
+  --ink: light-dark(#3c251e, #ffeadc);
+}
+:is(:root, .theme-sample)[data-palette="MONKEYWRENCH"] {
+  --paper: light-dark(#bfcbd6, #151d26);
+  --lane: light-dark(#e2e9ef, #212e3a);
+  --surface: light-dark(#f7fafc, #2b3a49);
+  --green: light-dark(#893600, #ffc183);
+  --ink: light-dark(#192c3f, #e6f2ff);
+}
+:is(:root, .theme-sample)[data-palette="INCOGNITO"] {
+  --paper: light-dark(#c7c7cb, #101012);
+  --lane: light-dark(#e6e6e9, #1e1e22);
+  --surface: light-dark(#fafafa, #2c2c31);
+  --green: light-dark(#33333c, #dedee7);
+  --ink: light-dark(#202025, #f4f4f8);
+}
+:is(:root, .theme-sample)[data-palette="HIGH_TIDE"] {
+  --paper: light-dark(#9fdfd7, #072323);
+  --lane: light-dark(#d8f4f0, #0e3334);
+  --surface: light-dark(#f3fffd, #144243);
+  --green: light-dark(#005451, #72efda);
+  --ink: light-dark(#103634, #e1fffa);
+}
+:is(:root, .theme-sample)[data-palette="BUBBLEGUM"] {
+  --paper: light-dark(#f8c3da, #2c1323);
+  --lane: light-dark(#fce4ef, #3b1e30);
+  --surface: light-dark(#fff9fc, #4b293d);
+  --green: light-dark(#81134c, #ffaed6);
+  --ink: light-dark(#42192e, #ffe8f4);
+}
+:is(:root, .theme-sample)[data-palette="PAPER_PLANE"] {
+  --paper: light-dark(#b6d9ff, #0d1c36);
+  --lane: light-dark(#e0efff, #152c4b);
+  --surface: light-dark(#f9fcff, #213959);
+  --green: light-dark(#123e9e, #a9cfff);
+  --ink: light-dark(#162c4e, #e6f2ff);
+}
+:is(:root, .theme-sample)[data-palette="FIREFLY"] {
+  --paper: light-dark(#d2e899, #192009);
+  --lane: light-dark(#eaf4cc, #263114);
+  --surface: light-dark(#fbfeef, #333f1d);
+  --green: light-dark(#3b5100, #c3ec6d);
+  --ink: light-dark(#28340c, #f3ffcd);
+}
+
+:root[data-palette] {
+  --muted: color-mix(in srgb, var(--ink) 82%, var(--surface));
+}
+:root[data-palette]:not([data-palette="HOME_BASE"]) {
+  --line: color-mix(in srgb, var(--ink) 23%, var(--surface));
+  --divider: color-mix(in srgb, var(--ink) 15%, var(--surface));
+  --control-line: color-mix(in srgb, var(--ink) 42%, var(--surface));
+  --selected: color-mix(in srgb, var(--green) 16%, var(--surface));
+  --focus-ring: var(--green);
+  --primary-hover: color-mix(in srgb, var(--green) 70%, var(--ink));
 }
 
 * { box-sizing: border-box; }
@@ -324,11 +401,6 @@ h1 {
   margin-bottom: .75rem;
 }
 .board-filter label { font-weight: 650; }
-.custom-background .board-filter {
-  padding: .4rem .65rem;
-  background: var(--paper);
-  border-radius: 6px;
-}
 .board-filter .settings-control { flex: 1 1 16rem; max-width: 32rem; }
 #filter-hint { color: var(--muted); font-size: .93rem; }
 #filter-status { color: var(--green); font-weight: 600; }
@@ -383,7 +455,7 @@ h1 {
 }
 
 .primary-action { color: var(--surface); background: var(--green); }
-.primary-action:hover { background: light-dark(#183e32, #a8edcf); }
+.primary-action:hover { background: var(--primary-hover, light-dark(#183e32, #a8edcf)); }
 .secondary-action, #deploy-now { border-color: var(--control-line); background: var(--surface); }
 .secondary-action:hover, #deploy-now:hover:enabled { background: var(--selected); }
 
@@ -1389,9 +1461,38 @@ details.dependency-review { margin-block: .6rem; }
 .settings-control { width: min(100%, 24rem); min-width: 0; }
 .appearance-input { display: flex; gap: .65rem; align-items: center; }
 .appearance-input input[type="file"] { min-width: 0; font: inherit; }
-.appearance-input input[type="color"] { cursor: pointer; }
 .appearance-input img { flex: none; object-fit: contain; }
 #appearance label input { vertical-align: middle; margin-inline-start: 0; }
+#appearance .settings-control { width: min(100%, 32rem); }
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .4rem;
+}
+.theme-options label {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .45rem .55rem;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.theme-options input { margin: 0; accent-color: var(--green); }
+.theme-options label:hover { background: var(--lane); }
+.theme-options label:has(:checked) {
+  border-color: var(--green);
+  background: var(--selected);
+  font-weight: 600;
+}
+.theme-options label:has(:focus-visible) { outline: 2px solid var(--green); outline-offset: 1px; }
+.theme-sample {
+  width: 3rem;
+  height: 1.35rem;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
+  background: linear-gradient(to right, var(--paper) 40%, var(--lane) 40% 70%, var(--green) 70%);
+}
 .youtube-settings .settings-control > textarea { width: 100%; resize: vertical; }
 .youtube-settings { max-inline-size: 52rem; margin-inline: auto; }
 .youtube-settings .settings-control { width: 100%; overflow-wrap: anywhere; }
@@ -2539,6 +2640,9 @@ details.dependency-review { margin-block: .6rem; }
 [data-card-color="PURPLE"] { --card-color: #9c6be3; }
 .ticket-card[data-card-color] {
   background: color-mix(in srgb, var(--card-color) 21%, var(--surface));
+}
+:root[data-palette][data-theme="dark"] .ticket-card[data-card-color] {
+  --error: #ffc3bb;
 }
 :is(.ticket-card, .ticket-attention-panel)[data-tone="error"] {
   border: 2px solid light-dark(#cc302d, #ff7169);
