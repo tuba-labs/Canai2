@@ -135,9 +135,9 @@ public class InvestigationRunner {
       case CHAT -> text;
       case COMPACT -> throw new IllegalArgumentException("Compaction has no prompt.");
       case SINGLE -> "Create exactly one ticket with dependsOn set to [].\n" + text;
-      case BREAKDOWN -> "Suggest a breakdown into tickets. List prerequisites first. "
-          + "Use dependsOn for direct, earlier one-based proposal numbers only. "
-          + "Use [] for independent work. Never encode links in prose.\n" + text;
+      case BREAKDOWN -> "Draft tickets, prerequisites first.\n"
+          + "- List direct prerequisites in dependsOn by earlier proposal number (1-based).\n"
+          + "- Use [] for independent work. Never encode links in prose.\n" + text;
     };
   }
 }
