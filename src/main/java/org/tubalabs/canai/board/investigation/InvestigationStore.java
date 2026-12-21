@@ -99,24 +99,22 @@ public final class InvestigationStore {
       cards.add(cached == null ? summarize(header(id)) : cached);
     }
     return cards.stream().sorted(Comparator
-        .comparing((Card card) -> !card.item().archived() && card.answers().isEmpty())
-        .thenComparing(Card::activity, Comparator.reverseOrder())
+        .comparing(Card::activity, Comparator.reverseOrder())
         .thenComparing(card -> card.item().id())).toList();
   }
 
   private Card summarize(InvestigationDbo item) throws IOException {
     final List<TurnDbo> turns = messages.list(item.id());
     final List<UUID> answers = new ArrayList<>();
-    Instant archiveActivity = item.modified();
-    Instant lastAnswer = item.created();
+    Instant activity = item.modified();
     Optional<ExchangeDbo> latest = Optional.empty();
     Optional<ExchangeDbo> message = Optional.empty();
     Optional<TurnDbo> review = Optional.empty();
     for (final TurnDbo turn : turns) {
       final ExchangeDbo exchange = exchanges.latest(turn);
       final Instant last = exchange.completed().orElse(exchange.started());
-      if (last.isAfter(archiveActivity)) {
-        archiveActivity = last;
+      if (last.isAfter(activity)) {
+        activity = last;
       }
       latest = Optional.of(exchange);
       if (turn.kind() != Kind.COMPACT) {
@@ -125,12 +123,17 @@ public final class InvestigationStore {
       }
       if (turn.kind() == Kind.CHAT && exchange.status() == Status.COMPLETED) {
         answers.add(turn.id());
-        lastAnswer = exchange.completed().orElse(lastAnswer);
       }
     }
-    final Instant activity = item.archived() ? archiveActivity : lastAnswer;
-    final String revision = Conversation.revision(item, message, latest,
-        review.isPresent() ? receipts.list(review.get()) : List.of(),
+    final List<PromotionDbo> promotions = review.isPresent()
+        ? receipts.list(review.get()) : List.of();
+    for (final PromotionDbo promotion : promotions) {
+      final Instant published = promotion.publishedAt().orElse(activity);
+      if (published.isAfter(activity)) {
+        activity = published;
+      }
+    }
+    final String revision = Conversation.revision(item, message, latest, promotions,
         review.isPresent() && attempts.hasPending(review.get()));
     final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision);
     if (latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
@@ -151,6 +154,22 @@ public final class InvestigationStore {
       List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine)
       throws IOException {
     attempts.requireIdle(chat);
+    validate(chat, kind, text, uploads, initialEngine);
+    final TurnDbo turn = messages.append(chat, kind, text, uploads, initialEngine);
+    invalidate(chat.header().id());
+    return turn;
+  }
+
+  public void start(InvestigationDbo item, String text, List<TicketAttachmentUpload> uploads,
+      Optional<EngineChoice> initialEngine) throws IOException {
+    final Conversation chat = new Conversation(item, List.of());
+    validate(chat, Kind.CHAT, text, uploads, initialEngine);
+    messages.create(chat, text, uploads, initialEngine);
+    invalidate(item.id());
+  }
+
+  private static void validate(Conversation chat, Kind kind, String text,
+      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine) {
     if (initialEngine.isPresent() && (!chat.turns().isEmpty() || kind != Kind.CHAT)) {
       throw new InvestigationConflict("Choose model and effort only before the first message.");
     }
@@ -170,9 +189,6 @@ public final class InvestigationStore {
         || !ids.containsAll(TicketAttachmentReferences.in(text))) {
       throw new IllegalArgumentException("Check the attachment references.");
     }
-    final TurnDbo turn = messages.append(chat, kind, text, uploads, initialEngine);
-    invalidate(chat.header().id());
-    return turn;
   }
 
   public TurnDbo retry(Conversation chat) throws IOException {

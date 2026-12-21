@@ -77,9 +77,8 @@ class InvestigationController {
   }
 
   @PostMapping
-  String create(@ModelAttribute("board") BoardBaseDbo board) throws IOException {
-    final InvestigationDbo chat = investigations.create(board, "New investigation");
-    return "redirect:/r/{id}/investigations/" + chat.id();
+  String create() {
+    return "redirect:/r/{id}/investigations/" + UUID.randomUUID() + "?draft=true";
   }
 
   @GetMapping("/archive")
@@ -146,10 +145,13 @@ class InvestigationController {
 
   @GetMapping("/{key}")
   ModelAndView chat(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
-      HttpSession session) throws IOException {
-    final Conversation chat = investigations.room(board, key).read();
+      @RequestParam(defaultValue = "false") boolean draft, HttpSession session) throws IOException {
+    final boolean unsaved = draft && !investigations.exists(board, key);
+    final Conversation chat = unsaved ? new Conversation(InvestigationDbo.draft(key), List.of())
+        : investigations.room(board, key).read();
     final BoardSettingsDbo defaults = ticketDefaults(board);
     return new ModelAndView("board/investigation")
+        .addObject("draft", unsaved)
         .addObject("chat", chat.header())
         .addObject("answerCount", chat.turns().stream()
             .filter(turn -> !turn.answer().isEmpty()).count())

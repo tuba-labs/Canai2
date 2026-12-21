@@ -1189,6 +1189,35 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void movesAnOlderTicketFirstOnCommentOnlyPoll(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("recent", "Recent activity", true);
+    final BoardBaseDbo board = boards.find("recent").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketDbo first = manualTicket(at(store, 0), "Older ticket");
+    final TicketGitRepoStorage later = new TicketGitRepoStorage(store.checkout(),
+        date -> new TicketId("CA-261220-DEF567"),
+        Clock.fixed(first.created().toInstant().plusSeconds(10), ZoneOffset.UTC),
+        store::ticketDefaults);
+    final TicketDbo second = manualTicket(later, "Newer ticket");
+    all.refresh(board);
+    final MockHttpSession session = new MockHttpSession();
+    final String path = "/r/recent/";
+    final MvcResult initial = mvc.perform(get(path).session(session))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(initial.getResponse().getContentAsString())
+        .containsSubsequence("Newer ticket", "Older ticket");
+    at(store, 20).comments().add(first.id(), "Tester", "Follow up");
+    all.refresh(board);
+    final Object revision = initial.getModelAndView().getModel().get("boardRevision");
+    final MvcResult poll = mvc.perform(get(path).session(session)
+        .header("X-Canai-Board-Revision", revision)).andExpect(status().isOk()).andReturn();
+    assertThat(poll.getResponse().getContentAsString())
+        .containsSubsequence("Older ticket", "data-reuse-card=\"" + second.id() + "\"");
+    assertThat(store.metadata(first.id()).version()).isEqualTo(first.version());
+  }
+
+  @Test
   void pollsOnlyChangedCardsIncludingGoalResponsesAndRemovals(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("changes", "Changes", true);

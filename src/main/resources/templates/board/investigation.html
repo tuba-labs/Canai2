@@ -4,7 +4,7 @@
 <body>
 <header th:replace="~{layout :: nav('live')}"></header>
 <main class="investigation"
-      th:attr="data-token=${ticketToken},data-board=${board.id},
+      th:attr="data-token=${ticketToken},data-board=${board.id},data-draft=${draft},
                data-investigation=${chat.id},data-answer-count=${answerCount}">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <header class="chat-heading">
@@ -12,7 +12,7 @@
       <h1 id="chat-title" th:text="${chat.title}"></h1>
       <div class="chat-info">Read-only <span id="revision"></span></div>
     </div>
-    <div class="chat-actions">
+    <div class="chat-actions" id="chat-actions" th:hidden="${draft}">
       <button id="suggest" class="primary-action" disabled>Create tickets</button>
       <details id="chat-menu">
         <summary class="secondary-action">Manage</summary>

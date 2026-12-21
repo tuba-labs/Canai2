@@ -119,6 +119,21 @@ public final class InvestigationRoom {
   private Conversation prepare(String revision, Kind kind, String text,
       List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine, boolean retry)
       throws IOException {
+    if (!retry && kind == Kind.CHAT && "new".equals(revision)) {
+      store.start(titled(InvestigationDbo.draft(id), text), text, uploads, initialEngine);
+    } else {
+      continueChat(revision, kind, text, uploads, initialEngine, retry);
+    }
+    final Conversation current = store.read(id);
+    attempt = current.turns().getLast().attempt().id();
+    preview = new AnswerPreview();
+    publish(kind == Kind.COMPACT ? "Preparing to compact context…" : "Updating testing branch…");
+    return current;
+  }
+
+  private void continueChat(String revision, Kind kind, String text,
+      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine, boolean retry)
+      throws IOException {
     final Conversation chat = check(revision);
     if (chat.header().archived()) {
       throw new InvestigationConflict("Reopen this investigation to continue.");
@@ -131,21 +146,25 @@ public final class InvestigationRoom {
     } else {
       store.begin(chat, kind, text, uploads, initialEngine);
     }
-    if (chat.turns().isEmpty() && chat.header().title().equals("New investigation")
-        && !text.isBlank()) {
-      final String line = text.strip().lines().findFirst().orElseThrow()
-          .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ").strip();
-      if (!line.isBlank()) {
-        store.save(chat.header().toBuilder()
-            .title(line.substring(0, line.offsetByCodePoints(0,
-                Math.min(80, line.codePointCount(0, line.length()))))).build());
+    if (chat.turns().isEmpty()) {
+      final InvestigationDbo titled = titled(chat.header(), text);
+      if (!titled.equals(chat.header())) {
+        store.save(titled);
       }
     }
-    final Conversation current = store.read(id);
-    attempt = current.turns().getLast().attempt().id();
-    preview = new AnswerPreview();
-    publish(kind == Kind.COMPACT ? "Preparing to compact context…" : "Updating testing branch…");
-    return current;
+  }
+
+  private static InvestigationDbo titled(InvestigationDbo item, String text) {
+    if (!item.title().equals("New investigation") || text.isBlank()) {
+      return item;
+    }
+    final String line = text.strip().lines().findFirst().orElseThrow()
+        .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ").strip();
+    if (line.isBlank()) {
+      return item;
+    }
+    final int length = Math.min(80, line.codePointCount(0, line.length()));
+    return item.toBuilder().title(line.substring(0, line.offsetByCodePoints(0, length))).build();
   }
 
   private void execute(Conversation current) {

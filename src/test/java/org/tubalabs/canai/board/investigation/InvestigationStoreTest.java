@@ -1,8 +1,10 @@
 package org.tubalabs.canai.board.investigation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -14,6 +16,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 
 class InvestigationStoreTest {
   private InvestigationStore store;
@@ -36,7 +40,7 @@ class InvestigationStoreTest {
   }
 
   @Test
-  void ordersByLatestChatAnswerAndMovesOnlyWhenTheNextAnswerArrives() throws IOException {
+  void ordersByLatestActionButCountsOnlyCompletedChatAnswers() throws IOException {
     final InvestigationDbo first = investigation("First", 1);
     final InvestigationDbo second = investigation("Second", 2);
     final TurnDbo answer = turn(first, 1, Kind.CHAT, Status.COMPLETED, 3);
@@ -50,23 +54,57 @@ class InvestigationStoreTest {
     final TurnDbo pending = turn(renamed, 5, Kind.CHAT, Status.RUNNING, 9);
 
     final List<Card> cards = store.list();
-    assertThat(cards).extracting(Card::item).containsExactly(second, renamed);
-    assertThat(cards.getLast().activity()).isEqualTo(Instant.ofEpochSecond(3));
-    assertThat(cards.getLast().answers()).containsExactly(answer.id());
+    assertThat(cards).extracting(Card::item).containsExactly(renamed, second);
+    assertThat(cards.getFirst().activity()).isEqualTo(Instant.ofEpochSecond(9));
+    assertThat(cards.getFirst().answers()).containsExactly(answer.id());
 
+    store.save(second.toBuilder().modified(Instant.ofEpochSecond(10)).build());
+    assertThat(store.list().getFirst().item().id()).isEqualTo(second.id());
     store.exchanges().finish(pending, Status.COMPLETED, Optional.empty(), Optional.empty());
-    assertThat(store.list()).extracting(Card::item).containsExactly(renamed, second);
+    assertThat(store.list().getFirst().item()).isEqualTo(renamed);
   }
 
   @Test
-  void listsUnansweredInvestigationsAfterRepliesNewestCreatedFirst() throws IOException {
+  void includesUnansweredAndLegacyEmptyInvestigationsInActivityOrder() throws IOException {
     final InvestigationDbo answered = investigation("Answered", 1);
     turn(answered, 1, Kind.CHAT, Status.COMPLETED, 2);
     final InvestigationDbo waiting = investigation("Waiting", 3);
     final InvestigationDbo empty = investigation("Empty", 4);
     turn(waiting, 1, Kind.CHAT, Status.RUNNING, 5);
 
-    assertThat(store.list()).extracting(Card::item).containsExactly(answered, empty, waiting);
+    assertThat(store.list()).extracting(Card::item).containsExactly(waiting, empty, answered);
+  }
+
+  @Test
+  void usesPublishedTicketTimeWhenAvailable() throws IOException {
+    final InvestigationDbo first = investigation("Planning", 1);
+    final TurnDbo proposals = turn(first, 1, Kind.BREAKDOWN, Status.COMPLETED, 2);
+    final PromotionDbo receipt = new PromotionDbo(proposals.id(), UUID.randomUUID(), 1,
+        new TicketId("CA-261220-ABC234"), true);
+    store.receipts.save(proposals, receipt);
+    assertThat(store.list().getFirst().activity()).isEqualTo(Instant.ofEpochSecond(2));
+    store.receipts.save(proposals, receipt.toBuilder()
+        .publishedAt(Optional.of(Instant.ofEpochSecond(5))).build());
+    store.invalidate(first.id());
+    assertThat(store.list().getFirst().activity()).isEqualTo(Instant.ofEpochSecond(5));
+  }
+
+  @Test
+  void failedUploadLeavesNoInvestigationAndCanBeRetriedWithJustAFile() throws IOException {
+    final InvestigationDbo draft = InvestigationDbo.draft(UUID.randomUUID());
+    final TicketAttachmentUpload broken = new TicketAttachmentUpload("notes", "text/plain",
+        () -> {
+          throw new IOException("Upload interrupted");
+        });
+    assertThatThrownBy(() -> store.start(draft, "", List.of(broken), Optional.empty()))
+        .isInstanceOf(IOException.class).hasMessage("Upload interrupted");
+    assertThat(files.home(draft.id())).doesNotExist();
+    assertThat(store.list()).isEmpty();
+    final TicketAttachmentUpload upload = new TicketAttachmentUpload("notes", "text/plain",
+        InputStream::nullInputStream);
+    store.start(draft, "", List.of(upload), Optional.empty());
+    assertThat(store.read(draft.id()).file(upload.id()).name()).isEqualTo("notes");
+    assertThat(store.list().getFirst().turns()).isOne();
   }
 
   @Test

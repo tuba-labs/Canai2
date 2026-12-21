@@ -57,13 +57,7 @@ final class InvestigationMessages {
     files.createDirectories(parent);
     final Path staging = Files.createTempDirectory(parent, ".message-");
     try {
-      files.save(staging.resolve("metadata.yml"), turn);
-      files.writeText(staging.resolve("message.md"), text);
-      attachments.stage(staging, turn.id(), uploads);
-      final ExchangeDbo exchange = ExchangeDbo.begin(turn.id(), 1).toBuilder()
-          .beforeContext(kind == Kind.COMPACT ? chat.context() : Optional.empty()).build();
-      files.save(staging.resolve("attempts").resolve(exchange.id().toString())
-          .resolve("metadata.yml"), exchange);
+      stage(staging, turn, text, uploads, chat);
       Files.move(staging, files.turn(turn));
       return turn;
     } finally {
@@ -71,6 +65,39 @@ final class InvestigationMessages {
         files.discard(staging);
       }
     }
+  }
+
+  void create(Conversation chat, String text, List<TicketAttachmentUpload> uploads,
+      Optional<EngineChoice> initialEngine) throws IOException {
+    final InvestigationDbo item = chat.header();
+    final Path destination = files.home(item.id());
+    if (files.occupied(destination)) {
+      throw new InvestigationConflict("This investigation already exists. Reload to continue.");
+    }
+    files.prepareIgnoredDirectory(files.root);
+    final Path staging = Files.createTempDirectory(files.root, ".investigation-");
+    try {
+      final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), 1, Kind.CHAT,
+          item.created(), initialEngine);
+      files.save(staging.resolve("investigation.yml"), item);
+      stage(staging.resolve("messages").resolve(turn.id().toString()), turn, text, uploads, chat);
+      Files.move(staging, destination);
+    } finally {
+      if (files.directory(staging)) {
+        files.discard(staging);
+      }
+    }
+  }
+
+  private void stage(Path staging, TurnDbo turn, String text, List<TicketAttachmentUpload> uploads,
+      Conversation chat) throws IOException {
+    files.save(staging.resolve("metadata.yml"), turn);
+    files.writeText(staging.resolve("message.md"), text);
+    attachments.stage(staging, turn.id(), uploads);
+    final ExchangeDbo exchange = ExchangeDbo.begin(turn.id(), 1).toBuilder()
+        .beforeContext(turn.kind() == Kind.COMPACT ? chat.context() : Optional.empty()).build();
+    files.save(staging.resolve("attempts").resolve(exchange.id().toString())
+        .resolve("metadata.yml"), exchange);
   }
 
   Turn read(TurnDbo message) throws IOException {
