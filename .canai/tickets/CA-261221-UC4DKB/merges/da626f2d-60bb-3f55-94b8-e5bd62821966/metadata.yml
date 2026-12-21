@@ -6,4 +6,10 @@ inputs:
   source: "4891c67cac3227b2e5dfb8204828e9bf74c50fa0"
   targetBranch: "test"
   target: "376ae2fc8d1818edcac3fb03e8c58cb70a4a162a"
+verified: "a2eb8ed41cc38a51ce5a19473018b03a87f774e8"
+knowledgeExchange: "32a5de20-dfe4-4195-87ba-e2c5dcd30c6a"
+reportExchange: "32a5de20-dfe4-4195-87ba-e2c5dcd30c6a"
+implementation:
+  exchange: "32a5de20-dfe4-4195-87ba-e2c5dcd30c6a"
+  source: "4891c67cac3227b2e5dfb8204828e9bf74c50fa0"
 publicationIteration: 1

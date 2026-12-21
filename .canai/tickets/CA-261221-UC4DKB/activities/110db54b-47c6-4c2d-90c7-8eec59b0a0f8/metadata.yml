@@ -1,0 +1,10 @@
+ticketId: "CA-261221-UC4DKB"
+id: "110db54b-47c6-4c2d-90c7-8eec59b0a0f8"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "32a5de20-dfe4-4195-87ba-e2c5dcd30c6a"
+interval:
+  startMs: 640088
+  endMs: 813611
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
