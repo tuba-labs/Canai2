@@ -1,0 +1,14 @@
+entryId: "93cebf05-056d-375a-afef-f879f7bca13c"
+summary: "Check creation receipts when a remote branch appears at the requested commit."
+content: "An empty expected ref protects Git branch creation against overwriting a\
+  \ concurrent branch. A branch appearing at the identical commit can still produce\
+  \ an up-to-date success. Inspect porcelain creation receipts and verify remote heads.\
+  \ Exercise identical-commit and fast-forward collisions separately in a local Git\
+  \ fixture."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261221-L4VP9D"
+  exchange: "587ed079-6c38-4a12-93e3-b6a0533b61da"
+  source: "f82a9b0a4828401eecc582877dc1f2a7f15f20cd"
+revision: "587ed079-6c38-4a12-93e3-b6a0533b61da"

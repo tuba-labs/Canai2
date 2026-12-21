@@ -1,0 +1,23 @@
+id: "CA-261221-MXLJGQ"
+version: 2
+title: "Use icon for sound on / sound of / sound unavailable"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "MICRO_IMPLEMENTATION"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: false
+created: "2026-12-21T19:06:09.3726865Z"
+responseVersion: 0
+branchName: ""
+type: "MICRO_IMPLEMENTATION"

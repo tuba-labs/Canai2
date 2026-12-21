@@ -1,0 +1,1 @@
+With automatic registration enabled, a synthetic order containing 1,000 distinct tickets can be processed across multiple batches without individual registration or a review interface containing every possible dependency combination.

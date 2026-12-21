@@ -1,0 +1,16 @@
+id: "66176c89-ba5f-313d-958c-b53eecb984fe"
+sequence: 56
+ticket: "CA-261221-3EVHEM"
+proposal: !<create>
+  filename: "d18d2876-1d70-3842-b6a2-dcaa6622e14c.md"
+  categories:
+  - "workflow"
+  content: "Automatic investigation orders require one plan approval. Mark ready defaults\
+    \ to off. The maximum includes prerequisites across all batches, and stopping\
+    \ preserves registered tickets."
+origin:
+  ticketId: "CA-261221-3EVHEM"
+  exchange: "fc20ad7d-3ae6-4eba-bd74-6a16b6127112"
+  source: "da3524da149f5be358198e8e38e860b38f6c2bd5"
+summary: "Require one plan approval for automatic investigation ticket creation."
+entryId: "61947741-ea47-3d58-a4f4-4b7cdc323871"

@@ -1,0 +1,10 @@
+ticketId: "CA-261221-L4VP9D"
+id: "04b6e3e5-5ba2-4dca-8d25-a8ffbbc1229f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "587ed079-6c38-4a12-93e3-b6a0533b61da"
+interval:
+  startMs: 372781
+  endMs: 836337
+  activity: "CODING"
+  source: "REPORTED"

@@ -1,0 +1,2 @@
+Exercised MCP dispatch, board authorization, tool discovery, duplicate submission and revocation in InvestigationControllerTest and BoardMcpDrainTest.
+Observed: Only the approved batch could submit and inspect its order. Ordinary chat, independent clients, unrelated implementation runs, another board and closed sessions were denied. YOLO could not start creation.

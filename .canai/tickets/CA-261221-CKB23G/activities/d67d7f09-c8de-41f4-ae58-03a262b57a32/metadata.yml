@@ -1,0 +1,10 @@
+ticketId: "CA-261221-CKB23G"
+id: "d67d7f09-c8de-41f4-ae58-03a262b57a32"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "8cbd5607-6bc4-4a83-9f20-a7b2a0e07eed"
+interval:
+  startMs: 473443
+  endMs: 531046
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

@@ -1,0 +1,2 @@
+Checked a pending fixture in Chrome, InvestigationControllerTest and the discovery review workflow.
+Observed: Evidence and review state were visible. Start investigation opened an unsent draft without deciding. Accept and Reject updated review state.

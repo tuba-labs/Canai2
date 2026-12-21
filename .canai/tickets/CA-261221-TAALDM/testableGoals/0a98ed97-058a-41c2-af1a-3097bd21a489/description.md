@@ -1,0 +1,1 @@
+The Dashboard displays historical CPU and memory trends with average and observed peak values, absolute units and percentages of available capacity.

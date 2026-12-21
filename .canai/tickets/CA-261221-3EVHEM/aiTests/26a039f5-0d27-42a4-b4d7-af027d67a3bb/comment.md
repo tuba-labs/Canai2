@@ -1,0 +1,2 @@
+Checked order persistence through the interview, all 1,000 stored records, prerequisite inclusion and recovery after reopening storage.
+Observed: The selected design and implementation engines, skip-design flag and AI test choice survived batching and recovery. Included prerequisites used the same settings.

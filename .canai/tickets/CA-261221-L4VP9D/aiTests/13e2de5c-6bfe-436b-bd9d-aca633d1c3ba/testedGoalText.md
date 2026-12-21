@@ -1,0 +1,1 @@
+A new board with no completed tickets or knowledge can produce repository-backed discovery findings from the testing revision. Each discovery type can be exercised with suitable repository evidence and category prerequisites.

@@ -1,0 +1,8 @@
+ticketId: "CA-261221-AXTC6R"
+id: "64fbe39f-72ec-4c41-bf07-7269dcad6f7d"
+goalId: "427eec9a-91e0-4831-8880-ab37ab85338d"
+implementation:
+  exchange: "d3fae872-9064-4bd8-9f37-6210b7dc4ca7"
+  source: "5ea575a48cc4a647312bd0079f81cccb38e6a040"
+created: "2026-12-21T18:59:00.4736227Z"
+verdict: "PASSED"

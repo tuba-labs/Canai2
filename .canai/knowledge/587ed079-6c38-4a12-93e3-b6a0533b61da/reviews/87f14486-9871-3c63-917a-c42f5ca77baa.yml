@@ -1,0 +1,16 @@
+id: "87f14486-9871-3c63-917a-c42f5ca77baa"
+sequence: 59
+ticket: "CA-261221-L4VP9D"
+proposal: !<create>
+  filename: "ddf69a8c-8d67-3349-8984-13e2c199f8f6.md"
+  categories:
+  - "workflow"
+  content: "Deep Dream proposes additions from the testing revision. Every finding\
+    \ requires human review. On empty boards, selecting another discovery type also\
+    \ selects Categories. Scheduled Dreaming stays independent."
+origin:
+  ticketId: "CA-261221-L4VP9D"
+  exchange: "587ed079-6c38-4a12-93e3-b6a0533b61da"
+  source: "f82a9b0a4828401eecc582877dc1f2a7f15f20cd"
+summary: "Keep initial repository discovery under human review."
+entryId: "94fcee0c-503e-34d9-bcaf-145368c82915"

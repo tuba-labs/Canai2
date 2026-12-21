@@ -1,0 +1,2 @@
+Exercised an empty board with deterministic replies for all four kinds. Tested pinned file lookup separately with real local Git and checked instruction-only scope.
+Observed: Discovery rendered the testing commit and source, documentation and test instructions. It rejected missing citations and unselected kinds, recorded four pending findings and applied each after category approval.

@@ -1,0 +1,2 @@
+Checked the generated-ticket link in Chrome and compared normal and order-filtered board responses with MockMvc.
+Observed: The link carried the operation ID. The filtered board showed the generated ticket and excluded an unrelated ticket visible on the full board.

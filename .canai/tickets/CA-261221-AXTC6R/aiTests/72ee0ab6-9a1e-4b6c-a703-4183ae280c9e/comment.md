@@ -1,0 +1,2 @@
+Measured Chrome colors for seven ticket tints, ready, waiting, error, warning and workflow indicators across ten palettes in both modes. Ran ticket color override coverage.
+Observed: Ticket fills remained distinct and the five workflow markers kept their colors. Sampled text contrast reached at least 4.59 to 1 and the error border at least 4.14 to 1.

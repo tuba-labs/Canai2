@@ -1,0 +1,2 @@
+Used arrow keys and Tab in Chrome at 980 and 360 pixels. Checked focus, form data and overflow.
+Observed: All ten choices were keyboard selectable with visible focus. Tab reached the image field and board controls showed focus. Both layouts fit without horizontal overflow.

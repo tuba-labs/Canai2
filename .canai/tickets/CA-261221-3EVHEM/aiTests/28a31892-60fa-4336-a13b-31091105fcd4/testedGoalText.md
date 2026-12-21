@@ -1,0 +1,1 @@
+Automatic registration defaults to unready tickets. Explicitly selecting Mark ready makes completed, correctly linked tickets eligible for the existing scheduler while respecting their prerequisites.

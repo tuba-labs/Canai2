@@ -1,0 +1,15 @@
+ticketId: "CA-261221-AXTC6R"
+id: "06b331c5-4adc-3608-91fc-2272f5f8b54a"
+source: "5ea575a48cc4a647312bd0079f81cccb38e6a040"
+inputs:
+  sourceBranch: "canai/CA-261221-AXTC6R"
+  source: "5ea575a48cc4a647312bd0079f81cccb38e6a040"
+  targetBranch: "test"
+  target: "86448bf5af9cec73cb9b976d444ab6d28588b77c"
+verified: "28c5748d2ee04196824f9c60beeca3b1abcbce4f"
+knowledgeExchange: "d3fae872-9064-4bd8-9f37-6210b7dc4ca7"
+reportExchange: "d3fae872-9064-4bd8-9f37-6210b7dc4ca7"
+implementation:
+  exchange: "d3fae872-9064-4bd8-9f37-6210b7dc4ca7"
+  source: "5ea575a48cc4a647312bd0079f81cccb38e6a040"
+publicationIteration: 1

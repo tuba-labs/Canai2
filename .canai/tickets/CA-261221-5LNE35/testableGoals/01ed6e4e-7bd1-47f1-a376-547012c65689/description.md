@@ -1,0 +1,1 @@
+All remaining board toolbar controls retain their existing functionality and relative order.

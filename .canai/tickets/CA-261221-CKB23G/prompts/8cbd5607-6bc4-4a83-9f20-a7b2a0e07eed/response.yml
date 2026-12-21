@@ -1,0 +1,20 @@
+ticketId: "CA-261221-CKB23G"
+id: "8cbd5607-6bc4-4a83-9f20-a7b2a0e07eed"
+successfullyCalled: true
+timestamp: "2026-12-21T19:14:22.2387788Z"
+tokenUse:
+  inputTokens: 8698148
+  cachedInputTokens: 8580193
+  outputTokens: 19248
+sessionId: "01a299f8-e15e-7e83-b6c4-afc7365da029"
+timing:
+  elapsedMs: 907860
+  testMs: 176617
+  commandMs: 100929
+  modelMs: 551405
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "5.14563720"

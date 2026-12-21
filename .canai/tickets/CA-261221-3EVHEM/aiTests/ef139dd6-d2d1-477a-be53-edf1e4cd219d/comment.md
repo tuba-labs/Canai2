@@ -1,0 +1,2 @@
+Ran dependency validation, cross-batch lookup and interrupted allocation scenarios in CreationLedgerTest.
+Observed: Later tickets linked to the allocated ID even when it differed from the draft. Cyclic, missing, self, duplicate and invalid references were rejected before registration.

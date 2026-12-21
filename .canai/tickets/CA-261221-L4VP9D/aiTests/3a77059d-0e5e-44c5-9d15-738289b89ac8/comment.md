@@ -1,0 +1,2 @@
+Checked the rendered discovery step at 360 and 1160 pixels and counted finish controls in MockMvc.
+Observed: Four explained checkboxes and one Finish wizard button were visible without horizontal overflow.

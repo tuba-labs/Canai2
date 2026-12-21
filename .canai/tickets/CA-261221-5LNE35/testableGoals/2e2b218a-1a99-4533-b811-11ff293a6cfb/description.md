@@ -1,0 +1,1 @@
+The board toolbar no longer displays the AI preparation button, regardless of whether preparation measurements exist.

@@ -1,10 +1,9 @@
 id: "CA-261221-3EVHEM"
-version: 5
+version: 7
 title: "Automatically create large ticket breakdowns from investigations with configurable\
   \ execution options"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -17,6 +16,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-21T17:21:35.7788332Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

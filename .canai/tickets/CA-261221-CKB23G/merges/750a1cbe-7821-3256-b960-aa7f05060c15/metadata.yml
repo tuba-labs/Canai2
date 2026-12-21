@@ -1,0 +1,15 @@
+ticketId: "CA-261221-CKB23G"
+id: "750a1cbe-7821-3256-b960-aa7f05060c15"
+source: "2a40f80b174962e0939745a9343779c328490e98"
+inputs:
+  sourceBranch: "canai/CA-261221-CKB23G"
+  source: "2a40f80b174962e0939745a9343779c328490e98"
+  targetBranch: "test"
+  target: "28c5748d2ee04196824f9c60beeca3b1abcbce4f"
+verified: "c32493edd6292cdc73f7469eec0e0850305f4311"
+knowledgeExchange: "8cbd5607-6bc4-4a83-9f20-a7b2a0e07eed"
+reportExchange: "8cbd5607-6bc4-4a83-9f20-a7b2a0e07eed"
+implementation:
+  exchange: "8cbd5607-6bc4-4a83-9f20-a7b2a0e07eed"
+  source: "2a40f80b174962e0939745a9343779c328490e98"
+publicationIteration: 1

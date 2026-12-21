@@ -1,0 +1,2 @@
+Checked the confirmation page and pre-confirmation calls. Ran GitRemoteIT with a temporary main-only origin.
+Observed: The preview showed main and its full commit without creating refs. Confirmed test and rc pointed to that commit and main stayed unchanged.

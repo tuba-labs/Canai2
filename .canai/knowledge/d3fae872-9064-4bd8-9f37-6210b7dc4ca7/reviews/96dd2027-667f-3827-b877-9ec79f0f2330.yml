@@ -1,0 +1,16 @@
+id: "96dd2027-667f-3827-b877-9ec79f0f2330"
+sequence: 57
+ticket: "CA-261221-AXTC6R"
+proposal: !<create>
+  filename: "7f60864d-c58d-362a-9f8b-acbef3105221.md"
+  categories:
+  - "Board layout"
+  content: "Each board’s main view uses its saved palette in the browser’s light or\
+    \ dark mode. Home Base replaces legacy custom backgrounds. Theme changes preserve\
+    \ tab images."
+origin:
+  ticketId: "CA-261221-AXTC6R"
+  exchange: "d3fae872-9064-4bd8-9f37-6210b7dc4ca7"
+  source: "5ea575a48cc4a647312bd0079f81cccb38e6a040"
+summary: "Keep board themes independent of browser brightness and tab images"
+entryId: "50f3e02a-2825-3e50-a236-d4513176284f"

@@ -1,0 +1,1 @@
+A storage measurement using representative serialized summaries documents the expected retained disk consumption for continuous operation under the agreed retention policy.

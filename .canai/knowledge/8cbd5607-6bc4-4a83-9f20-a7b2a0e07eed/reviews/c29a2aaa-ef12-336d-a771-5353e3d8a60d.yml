@@ -1,0 +1,16 @@
+id: "c29a2aaa-ef12-336d-a771-5353e3d8a60d"
+sequence: 58
+ticket: "CA-261221-CKB23G"
+proposal: !<create>
+  filename: "971aebe0-06c9-37d5-a3e9-c0232f6a070e.md"
+  categories:
+  - "Board layout"
+  content: "Board bulk changes show live processed counts and a completion summary\
+    \ with skipped or failed items. Statistics shows loading progress until its report\
+    \ opens."
+origin:
+  ticketId: "CA-261221-CKB23G"
+  exchange: "8cbd5607-6bc4-4a83-9f20-a7b2a0e07eed"
+  source: "2a40f80b174962e0939745a9343779c328490e98"
+summary: "Show progress for every board bulk action"
+entryId: "161716c6-afda-3fb5-ab85-92f8f1fd1394"

@@ -1,0 +1,2 @@
+Exercised multipart upload, replacement, theme change and removal in MockMvc and checked live previews in Chrome.
+Observed: Both uploads kept High Tide. Changing to Mysterious retained the image bytes. Removal kept Mysterious. Preview and removal controls updated independently.

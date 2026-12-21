@@ -1,0 +1,1 @@
+Branch configuration lists available remote branches, suggests `test` and `rc` for an unconfigured board and explains the purpose of each branch.

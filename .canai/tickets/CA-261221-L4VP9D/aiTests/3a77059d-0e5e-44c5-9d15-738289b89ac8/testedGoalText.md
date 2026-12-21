@@ -1,0 +1,1 @@
+The final step displays separate, explained checkboxes for Categories, Product knowledge, Category instructions and Lessons, together with a single Finish wizard button.

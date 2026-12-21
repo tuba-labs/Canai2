@@ -1,0 +1,2 @@
+Simulated denied reads and writes and a concurrent branch in MockMvc. Tested occupied refs with local Git and Retry in Chrome.
+Observed: Access and collision messages allowed review and retry without recloning. Existing refs survived same-commit and fast-forward collisions.

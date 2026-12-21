@@ -1,0 +1,2 @@
+Reopened setup in Chrome and compared saved settings, catalog revision, branch writes and schedule in the rerun test.
+Observed: Saved branches were preselected. Finishing unchanged preserved knowledge, settings and schedule without another creation or discovery run.

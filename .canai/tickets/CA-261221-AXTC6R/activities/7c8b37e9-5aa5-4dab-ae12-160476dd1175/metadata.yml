@@ -1,0 +1,10 @@
+ticketId: "CA-261221-AXTC6R"
+id: "7c8b37e9-5aa5-4dab-ae12-160476dd1175"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "d3fae872-9064-4bd8-9f37-6210b7dc4ca7"
+interval:
+  startMs: 247162
+  endMs: 333279
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

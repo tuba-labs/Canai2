@@ -1,0 +1,1 @@
+Aggregated averages account for valid sample counts and preserve observed peaks. For example, combining CPU readings of 20% and 40% in one interval with 90% in another produces an average of 50% and a peak of 90%.

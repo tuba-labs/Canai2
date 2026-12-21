@@ -1,0 +1,2 @@
+Exercised oversized, stale and recovered batches against a two-ticket maximum and checked the limit display in Chrome.
+Observed: Excess submissions were rejected. Recovery stopped at two tickets and the limit message explained how to order the remaining work.

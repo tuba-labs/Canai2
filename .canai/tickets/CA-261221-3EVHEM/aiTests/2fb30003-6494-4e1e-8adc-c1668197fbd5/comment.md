@@ -1,0 +1,2 @@
+Reopened repositories after allocation before receipt and again with a pending dependent batch, then ran recovery twice.
+Observed: Recovery reused the allocated ticket, preserved its edited title and readiness, linked one dependent and created no duplicates.
