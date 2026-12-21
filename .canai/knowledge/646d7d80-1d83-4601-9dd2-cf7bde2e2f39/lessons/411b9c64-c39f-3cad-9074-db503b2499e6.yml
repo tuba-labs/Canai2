@@ -1,0 +1,15 @@
+entryId: "411b9c64-c39f-3cad-9074-db503b2499e6"
+summary: "Keep ticket access checks independent of board synchronization locks."
+content: "An interceptor that performs an ordinary ticket repository lookup can block\
+  \ display requests during a board synchronization checkpoint, even when the controller\
+  \ uses the published display snapshot. For private ticket access, check the published\
+  \ location and the authoritative private directory without taking the checkpoint\
+  \ lock. Exercise board polling and ticket display while synchronization locks are\
+  \ held, alongside authorization tests for cached and live private records."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261221-5J5TMW"
+  exchange: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"
+  source: "6afeb3494d07d2c632f5121b48e38b77bbc23f57"
+revision: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"

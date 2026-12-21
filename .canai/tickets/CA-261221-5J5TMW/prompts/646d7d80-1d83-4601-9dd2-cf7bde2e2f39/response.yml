@@ -1,0 +1,20 @@
+ticketId: "CA-261221-5J5TMW"
+id: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"
+successfullyCalled: true
+timestamp: "2026-12-21T15:58:53.5774458Z"
+tokenUse:
+  inputTokens: 25499179
+  cachedInputTokens: 25177971
+  outputTokens: 55449
+sessionId: "01a29929-c6e3-75e3-abcb-71193156b0e4"
+timing:
+  elapsedMs: 2751972
+  testMs: 1552615
+  commandMs: 70218
+  modelMs: 1034502
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "14.85881240"

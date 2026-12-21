@@ -1,0 +1,2 @@
+Ran the remote request suite with test doubles, workflow scenarios with a fake harness and a headless Chrome session against an isolated server with workers disabled.
+Observed: Authorized and denied requests, both planning modes, acceptance, warning visibility and remote settings passed without executing destructive commands.

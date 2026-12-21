@@ -1,0 +1,10 @@
+ticketId: "CA-261221-5J5TMW"
+id: "a5147d4c-f43d-462d-99fe-58900c881f3f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"
+interval:
+  startMs: 2330908
+  endMs: 2349310
+  activity: "CODING"
+  source: "REPORTED"

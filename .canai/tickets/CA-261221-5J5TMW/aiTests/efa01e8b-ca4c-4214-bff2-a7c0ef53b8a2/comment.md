@@ -1,0 +1,2 @@
+Used Chrome through a loopback client-certificate relay to the real HTTPS listener. Restarted the isolated server and exercised listener handover.
+Observed: The operator enabled YOLO and turned planning off. Both values survived reload, restart and handover. Planning could be restored and YOLO disabled.

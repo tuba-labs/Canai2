@@ -1,0 +1,10 @@
+ticketId: "CA-261221-5J5TMW"
+id: "7bbac38b-2ee3-47d2-8b91-d8e5ca82a61f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"
+interval:
+  startMs: 283353
+  endMs: 376050
+  activity: "PLANNING"
+  source: "REPORTED"

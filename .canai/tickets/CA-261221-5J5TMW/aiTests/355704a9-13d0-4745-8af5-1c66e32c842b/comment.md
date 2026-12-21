@@ -1,0 +1,2 @@
+Exercised remote Ready with planning off in RemoteYoloTest and ran direct execution, retry and handover scenarios with a fake harness in BoardTicketEngineTest.
+Observed: Explicit Ready queued execution. The harness received unrestricted access once. A failed attempt required fresh consent and a handover invalidated unused authority.

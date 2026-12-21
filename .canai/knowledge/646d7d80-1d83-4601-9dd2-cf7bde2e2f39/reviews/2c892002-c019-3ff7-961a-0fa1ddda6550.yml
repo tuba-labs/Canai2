@@ -1,0 +1,21 @@
+id: "2c892002-c019-3ff7-961a-0fa1ddda6550"
+sequence: 47
+ticket: "CA-261221-5J5TMW"
+proposal: !<create>
+  filename: "dc10599c-d063-36d5-bb0e-2222165813ad.md"
+  categories:
+  - "workflow"
+  content: "Remote YOLO management is disabled by default. Require a valid HTTPS client\
+    \ certificate with a server-issued grant for the specific board, alongside normal\
+    \ session validation. Recheck grants on each request. Direct local management\
+    \ remains available. Registration and editing never authorize execution. With\
+    \ planning enabled, require human approval of the read-only plan. Otherwise, explicit\
+    \ Ready authorizes one attempt. Explain unrestricted server privileges prominently\
+    \ before registration, including possible permanent deletion of all server data\
+    \ and server restart. Keep maintenance approvals and MCP local-only."
+origin:
+  ticketId: "CA-261221-5J5TMW"
+  exchange: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"
+  source: "6afeb3494d07d2c632f5121b48e38b77bbc23f57"
+summary: "Require separate board authorization for remote YOLO management."
+entryId: "61288758-aca2-310e-8723-0f34d246f80a"

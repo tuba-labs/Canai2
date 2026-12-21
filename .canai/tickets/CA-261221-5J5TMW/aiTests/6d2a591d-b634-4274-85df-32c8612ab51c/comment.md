@@ -1,0 +1,2 @@
+Switched between YOLO, Maintenance and Implementation in Chrome, then submitted invalid YOLO forms through JavaScript and native form submission.
+Observed: Other types hid the warning. Both validation paths kept YOLO selected and the warning visible.
