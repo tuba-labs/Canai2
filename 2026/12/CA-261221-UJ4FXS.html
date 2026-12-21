@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Fix GitHub workflow publication permissions and retry verified merges without another AI invocation</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T03:26:38.499668300Z">21 Dec 2026 · 03:26 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Fix GitHub workflow publication permissions and retry verified merges without another AI invocation</h1>
     <div class="meta">
@@ -87,6 +88,67 @@
           <li>
             <span>Existing competing-update retry limits, dependency checks, release approval requirements and revert protections remain effective.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:09.095828300Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Publishing a verified merge that adds, modifies, renames or removes a GitHub Actions workflow requests repository-scoped Contents and Workflows write permissions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Ordinary publications continue to request only Contents write permission, and existing read-only and SSH operations retain their behavior.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An installation missing the required Workflows permission produces an actionable diagnostic identifying the permission and the required corrective action.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Recognized Git rejection causes produce distinct, understandable diagnostics while unknown failures retain an accurate generic explanation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Malicious or sensitive Git error output cannot expose credentials, authentication headers, private paths or environment data in ticket history, shared diagnostics or logs.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A failed push leaves the verified merge checkpoint intact and clearly identifies publication as the outstanding operation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Retrying publication with unchanged, valid merge inputs publishes the exact saved commit without another AI invocation or merge commit.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Retrying after the remote testing branch already contains the verified merge completes the handoff without another push or AI invocation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An independently advanced testing branch triggers the existing merge and verification workflow against the updated target without overwriting newer changes.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A missing, altered or invalid verified checkpoint cannot be published through the direct retry path.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Repeated publication failures preserve earlier diagnostics and remain recoverable after reopening the board.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Successful recovery advances the ticket to TEST exactly once, preserves knowledge publication and executes the normal manual testing handoff without duplication.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing competing-update retry limits, dependency checks, release approval requirements and revert protections remain effective.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
