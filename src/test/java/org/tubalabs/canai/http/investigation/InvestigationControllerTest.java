@@ -32,6 +32,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -77,9 +78,13 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.dream.DreamReviewDbo;
+import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
+import org.tubalabs.canai.app.dream.DreamRunDbo;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.app.report.BlogLocation;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -95,6 +100,7 @@ import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
@@ -105,6 +111,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
@@ -203,6 +210,55 @@ class InvestigationControllerTest {
     final UUID key = investigations.create(board, "Questions").id();
     room = investigations.room(board, key);
     path = "/r/" + id + "/investigations/" + key;
+  }
+
+  @Test
+  void dreamReviewOpensAnUnsentDraftWithoutDeciding(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired InvestigationManager manager) throws Exception {
+    final UUID run = UUID.randomUUID();
+    final UUID review = UUID.randomUUID();
+    final Path folder = BlogLocation.directory(boards.sourceCheckoutDirectory(board), board)
+        .resolve("dreaming").resolve(run.toString());
+    Files.createDirectories(folder.resolve("reviews"));
+    Files.write(folder.resolve("run.yml"), TicketYaml.bytes(new DreamRunDbo(run, Instant.now(),
+        FIRST, "", NEXT, "", NEXT, "Testing branch", "Checked filters", false)));
+    Files.writeString(folder.resolve("complete"), run.toString());
+    final DreamFinding finding = new DreamFinding(DreamFinding.Action.UPDATE,
+        DreamFinding.Kind.PRODUCT, Optional.of(UUID.randomUUID()), Optional.empty(),
+        "Preserve board filters", "Workflow", "Keep filters on refresh.", "src/Board.java",
+        "Selection resets </textarea>", "Avoid losing selections.");
+    final DreamReviewDbo item = new DreamReviewDbo(run, review, finding, State.PENDING,
+        Optional.empty(), "Keep filters", FIRST, "", "");
+    final Path file = folder.resolve("reviews").resolve(review + ".yml");
+    Files.write(file, TicketYaml.bytes(item));
+    final String home = "/r/" + board.id() + "/";
+    final String history = home + "dreams";
+    final String action = history + "/" + run + "/" + review;
+    assertThat(body(mvc.perform(get(history)).andReturn()))
+        .containsSubsequence(action, "Accept", "Reject", "Start investigation");
+    mvc.perform(post(action).param("choice", "INVESTIGATE")).andExpect(status().isForbidden());
+    mvc.perform(post(history + "/" + run + "/" + UUID.randomUUID()).session(session)
+        .param("settingsToken", token).param("choice", "INVESTIGATE"))
+        .andExpect(status().isNotFound());
+    final String draft = mvc.perform(post(action).session(session)
+        .param("settingsToken", token).param("choice", "INVESTIGATE"))
+        .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+    assertThat(draft).startsWith(home + "investigations/").endsWith("?draft=true");
+    final String page = body(mvc.perform(get(draft).session(session))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(page).contains("data-draft=\"true\"", "data-yolo=\"false\"")
+        .containsSubsequence("id=\"chat-message\"", finding.summary(), FIRST, NEXT,
+            finding.reason(), finding.citation(), "Selection resets &lt;/textarea&gt;",
+            item.previous(), finding.content(), "</textarea>");
+    assertThat(Files.readAllBytes(file)).isEqualTo(TicketYaml.bytes(item));
+    assertThat(manager.list(board)).hasSize(1);
+    assertThat(pending).isEmpty();
+    mvc.perform(post(action).session(session).param("settingsToken", token)
+        .param("choice", "REJECT")).andExpect(redirectedUrl(history + "#review-" + review));
+    assertThat(body(mvc.perform(get(history)).andReturn())).contains("Rejected")
+        .doesNotContain("Start investigation");
+    mvc.perform(post(action).session(session).param("settingsToken", token)
+        .param("choice", "INVESTIGATE")).andExpect(status().isConflict());
   }
 
   private static final String LOCAL = "localhost:80";
