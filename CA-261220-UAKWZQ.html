@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Bundle Trixnity and Vodozemac with Canai for encrypted Matrix support on the JVM</title>
@@ -12,10 +12,11 @@
 <nav><a href="index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-20T16:31:43.204790200Z">20 Dec 2026 · 16:31 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Bundle Trixnity and Vodozemac with Canai for encrypted Matrix support on the JVM</h1>
     <div class="meta">
@@ -30,7 +31,7 @@
       
       
       <h3>Testing · Iteration 1</h3>
-      <details class="update" open="open">
+      <details class="update">
         <summary class="meta">
           <time datetime="2026-12-20T16:31:34.062975Z">20 Dec 2026 · 16:31 UTC</time>
           <strong class="TESTING">In testing</strong>
@@ -59,6 +60,39 @@
           <li>
             <span>Architecture and build verification pass without regressions to existing non-Matrix functionality.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:22.560343100Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The Java 21 Maven build resolves a consistent Trixnity, Kotlin, coroutine and Vodozemac dependency set and produces a runnable Canai application.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The packaged application initializes the Trixnity encryption driver and creates a temporary encryption session on clean Windows x64 and Linux x64 environments without separately installed Matrix or Node.js tooling.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A verification report identifies the native libraries actually packaged, the tested OS and CPU combinations and any unsupported or unverified combinations, including macOS and ARM.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Encryption initialization requires no runtime package downloads, agent invocation or external installation process.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Missing or incompatible native support produces an actionable, credential-free diagnostic without preventing unrelated Canai features from starting.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Architecture and build verification pass without regressions to existing non-Matrix functionality.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
