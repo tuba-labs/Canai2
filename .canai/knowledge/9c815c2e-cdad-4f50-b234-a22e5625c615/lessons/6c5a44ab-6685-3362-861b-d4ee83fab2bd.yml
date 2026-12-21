@@ -1,0 +1,21 @@
+entryId: "6c5a44ab-6685-3362-861b-d4ee83fab2bd"
+summary: "Protect restart-aware form submissions from named control collisions and\
+  \ reserved token fields."
+content: "Named controls can shadow HTMLFormElement properties. Multiple submit buttons\
+  \ named action make form.action a RadioNodeList. Read the destination with form.getAttribute(\"\
+  action\") || location.href, giving an explicit submitter formaction precedence.\
+  \ Keep FormData(form, submitter) so the chosen action remains in the server contract.\
+  \ Avoid other control names that shadow properties used by the handler. The restart\
+  \ handler replaces fields named ticketToken, settingsToken, connectionToken or token\
+  \ with the current session token. Use a provider-specific name such as botToken\
+  \ for private credentials. MockMvc bypasses these browser behaviors. Exercise native\
+  \ submissions in a real browser against a loopback fixture, asserting the actual\
+  \ POST URL, repeated selected values, chosen submitter and synthetic credentials.\
+  \ Check redirects and persisted state separately."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261221-TDRPB4"
+  exchange: "9c815c2e-cdad-4f50-b234-a22e5625c615"
+  source: "85037a4f63002248aa3319a403c7e77ba697151f"
+revision: "9c815c2e-cdad-4f50-b234-a22e5625c615"

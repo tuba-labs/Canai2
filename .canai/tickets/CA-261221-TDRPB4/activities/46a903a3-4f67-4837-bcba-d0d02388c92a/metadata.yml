@@ -1,0 +1,10 @@
+ticketId: "CA-261221-TDRPB4"
+id: "46a903a3-4f67-4837-bcba-d0d02388c92a"
+iteration: 1
+stage: "MERGE"
+exchange: "614e5ffb-2cbf-477f-acde-a6d7c36bee2d"
+interval:
+  startMs: 0
+  endMs: 5375
+  activity: "OTHER"
+  source: "UNREPORTED"
