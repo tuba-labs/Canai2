@@ -1,5 +1,5 @@
 // Time, grip angle, grip joint, then two cubic curves from the joint to the tip.
-// The loop travels down the lash until the tip reaches the card centre (0, 0).
+// The loop travels down the lash until the tip reaches the impact point (0, 0).
 const poses = [
   [0,   .2,  310, -50,  110, -90,  235, -230, 325, -170, 410, -115, 290, -60, 220, -115],
   [150, 1.1, 300, -130, 230, -265, 100, -210, 165, -110, 220, -25,  375, -95, 325, -165],
@@ -69,9 +69,9 @@ function drawImpact(ctx, time) {
   ctx.fill(new Path2D("M-24 -10L-3 -6L0 -21L5 -5L20 5L4 4L1 21L-4 6L-17 12L-8 0Z"));
 }
 
-function aim(canvas, bounds) {
-  const x = bounds.left + bounds.width / 2;
-  const y = bounds.top + bounds.height / 2;
+function aim(canvas, bounds, offset) {
+  const x = bounds.left + (offset?.x ?? bounds.width / 2);
+  const y = bounds.top + (offset?.y ?? bounds.height / 2);
   const right = innerWidth - x;
   const below = innerHeight - y;
   const scale = Math.min(1, Math.max(right, x) / 440, Math.max(below, y) / 260);
@@ -80,8 +80,13 @@ function aim(canvas, bounds) {
   canvas.style.transform = `translate(${x - 60}px, ${y - 260}px) scale(${sx}, ${sy})`;
 }
 
-export function strike(bubble) {
+export function strike(bubble, event) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // Keep the hit relative to the card during scrolling. Keyboard clicks use the centre.
+  const initial = event?.detail ? bubble.parentElement.getBoundingClientRect() : null;
+  const offset = initial
+    ? { x: event.clientX - initial.left, y: event.clientY - initial.top }
+    : null;
   const canvas = document.createElement("canvas");
   canvas.className = "whip-strike";
   canvas.setAttribute("aria-hidden", "true");
@@ -99,7 +104,7 @@ export function strike(bubble) {
       canvas.remove();
       return;
     }
-    aim(canvas, bounds);
+    aim(canvas, bounds, offset);
     ctx.setTransform(2, 0, 0, 2, 120, 520);
     ctx.clearRect(-60, -260, 500, 320);
     ctx.globalAlpha = Math.min(1, time / 65, (720 - time) / 180);

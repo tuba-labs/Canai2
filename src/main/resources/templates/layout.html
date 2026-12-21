@@ -28,8 +28,16 @@
     </nav>
     <nav class="main-nav" aria-label="Main navigation">
       <th:block th:if="${active == 'live' && board != null}">
-        <button type="button" id="sound-settings" aria-haspopup="dialog"
-                aria-controls="sounds" hidden>Sounds off</button>
+        <button class="nav-icon" type="button" id="sound-settings" aria-haspopup="dialog"
+                aria-controls="sounds" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+            <path class="sound-waves" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+            <path class="sound-muted" d="m16 9 6 6m0-6-6 6"/>
+            <path class="sound-warning" d="M19 6v7m0 4v.25"/>
+          </svg>
+        </button>
         <dialog th:replace="~{fragments/sounds :: settings}"></dialog>
       </th:block>
       <span class="app-controls">
