@@ -1,4 +1,5 @@
-import { frozen, mutate } from "./restart.js";
+import { restarting, observeRestart, mutate } from "./restart.js";
+import { connectionDiagnostics } from "./connection-diagnostics.js";
 import { setupTestApproval } from "./test-approval.js";
 import { setupRunningToggle } from "./board-layout.js";
 import { updateProgressTitles } from "./board-progress.js";
@@ -20,8 +21,9 @@ const warning = document.getElementById("board-poll-warning");
 const warningMessage = warning.textContent.trim();
 const relativeTime = new Intl.RelativeTimeFormat("en");
 const interval = 5000;
+const diagnostics = connectionDiagnostics("Board refresh");
 let lastRead = board.querySelector(".lanes") ? Date.now() : null;
-let pending = false;
+let pending;
 
 function readAge() {
   const seconds = Math.max(0, Math.floor((Date.now() - lastRead) / 1000));
@@ -40,6 +42,7 @@ function updateWarning() {
 }
 
 function successfulRead() {
+  diagnostics.recovered();
   lastRead = Date.now();
   // Elapsed time changes even when the server returns an unchanged board.
   updateProgressTitles(board, lastRead);
@@ -62,12 +65,12 @@ function restoreCards(next) {
   }
 }
 
-async function updateBoard(html) {
+async function updateBoard(html, current) {
   const page = new DOMParser().parseFromString(html, "text/html");
   const instance = page.getElementById("restart-notice")?.dataset.instance;
-  const currentInstance = () => !frozen() &&
+  const currentInstance = () => current() &&
     instance === document.getElementById("restart-notice").dataset.instance;
-  if (!currentInstance()) return;
+  if (!currentInstance()) throw new Error("Board instance changed");
   const next = page.querySelector("main[data-board-id]");
   const regions = ["#board-overview", ".board-running", ".lanes"];
   if (next?.dataset.boardId !== board.dataset.boardId ||
@@ -78,7 +81,7 @@ async function updateBoard(html) {
   }
 
   restoreCards(next);
-  if (!await applyTicketFilter(next, currentInstance)) return;
+  if (!await applyTicketFilter(next, currentInstance) || !currentInstance()) return;
   applyRunningVisibility(next);
   const focused = document.activeElement.id;
   for (const details of board.querySelectorAll("details[open]")) {
@@ -102,32 +105,53 @@ async function updateBoard(html) {
 }
 
 async function refresh() {
-  if (pending || frozen()) {
+  if (pending || restarting()) {
     updateWarning();
     return;
   }
-  pending = true;
+  const start = Date.now();
+  const request = new AbortController();
+  pending = request;
+  const timeout = setTimeout(() => request.abort(new DOMException("Board timeout", "TimeoutError")),
+    interval - 500);
+  const current = () => pending === request && !restarting();
+  let response;
   try {
     const revision = board.dataset.boardRevision;
-    const response = await fetch(window.location.pathname, {
+    response = await fetch(window.location.pathname, {
       cache: "no-store",
       headers: revision ? { "X-Canai-Board-Revision": revision } : {},
       redirect: "error",
-      signal: AbortSignal.timeout(interval - 500)
+      signal: request.signal
     });
+    if (!current()) return;
+    observeRestart(response);
+    if (!current()) return;
     if (!response.ok) throw new Error("Board refresh failed");
     if (response.status === 204) {
-      if (!frozen()) successfulRead();
+      successfulRead();
     } else {
-      await updateBoard(await response.text());
+      await updateBoard(await response.text(), current);
     }
-  } catch {
+  } catch (failure) {
+    if (!current()) return;
+    diagnostics.failed(start, response?.status, failure.name === "TimeoutError" ? "timeout" : "failed");
     warning.hidden = lastRead !== null && Date.now() - lastRead < 30000;
   } finally {
-    pending = false;
+    clearTimeout(timeout);
+    if (pending === request) pending = null;
     updateWarning();
   }
 }
 
-window.addEventListener("canai-connected", refresh);
+function cancelRead() {
+  pending?.abort();
+  pending = null;
+}
+
+window.addEventListener("canai-restarting", cancelRead);
+window.addEventListener("canai-connected", () => {
+  cancelRead();
+  refresh();
+});
 window.setInterval(refresh, interval);

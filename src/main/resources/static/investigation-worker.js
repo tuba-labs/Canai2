@@ -61,7 +61,7 @@ self.onconnect = ({ ports: [port] }) => {
       if (!source) schedule();
       return;
     }
-    key = data;
+    key = data.key ?? data;
     let topic = topics.get(key);
     if (!topic) {
       // Keep the subscription URL within HTTP request header limits.
@@ -74,6 +74,14 @@ self.onconnect = ({ ports: [port] }) => {
       schedule();
     }
     topic.ports.add(port);
+    if (data.fresh) {
+      // A recovery read can be ahead of both the cache and in-flight stream messages.
+      topic.snapshot = null;
+      source?.close();
+      source = null;
+      schedule();
+      return;
+    }
     // Late joiners get the latest complete transcript, progress and preview together.
     if (topic.snapshot) port.postMessage({ type: "conversation", data: topic.snapshot });
     if (topic.interrupted) port.postMessage({ type: "offline" });
