@@ -1,0 +1,16 @@
+ticketId: "CA-261221-AXTC6R"
+id: "d3fae872-9064-4bd8-9f37-6210b7dc4ca7"
+timing:
+  started: "2026-12-21T18:58:50.185039400Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CLASSIFICATION: 3679
+    LAUNCH: 13
+    INVOCATION: 10430
+    PROMPT: 262
+    SCHEDULING: 0
+    FIRST_INVOCATION: 6279
+    FETCH: 1852
+    CHECKOUT: 353
+    WORKSPACE: 3584

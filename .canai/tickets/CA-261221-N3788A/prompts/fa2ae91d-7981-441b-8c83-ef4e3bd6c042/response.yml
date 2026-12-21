@@ -1,0 +1,20 @@
+ticketId: "CA-261221-N3788A"
+id: "fa2ae91d-7981-441b-8c83-ef4e3bd6c042"
+successfullyCalled: true
+timestamp: "2026-12-21T18:56:40.617786Z"
+tokenUse:
+  inputTokens: 5452107
+  cachedInputTokens: 5364514
+  outputTokens: 15667
+sessionId: "01a299ea-82e7-7362-bc46-4b3637b32ac4"
+timing:
+  elapsedMs: 787997
+  testMs: 148850
+  commandMs: 116023
+  modelMs: 456899
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "3.47322960"

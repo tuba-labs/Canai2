@@ -1,0 +1,13 @@
+ticketId: "CA-261221-CKB23G"
+id: "e7e39b04-c0e8-4e0c-bcc2-d1da7befa436"
+timing:
+  started: "2026-12-21T18:58:50.277137500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 21764
+    LAUNCH: 13
+    STARTUP: 1733
+    PROMPT: 69
+    INVOCATION: 20031
+    FIRST_INVOCATION: 20031

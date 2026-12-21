@@ -1,0 +1,23 @@
+id: "CA-261221-AXTC6R"
+version: 3
+title: "Replace custom board backgrounds with ten named color themes"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-21T18:52:04.078035Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

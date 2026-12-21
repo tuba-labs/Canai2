@@ -1,0 +1,10 @@
+ticketId: "CA-261221-CKB23G"
+id: "8cbd5607-6bc4-4a83-9f20-a7b2a0e07eed"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-21T18:59:14.101691Z"
+contextRevision: "f87ed90f0f241fda7ded16ade5a7b59b37567a31"

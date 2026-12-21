@@ -1,0 +1,10 @@
+ticketId: "CA-261221-N3788A"
+id: "ba3b84a1-effa-42d6-8b62-1e7a699d2d65"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "fa2ae91d-7981-441b-8c83-ef4e3bd6c042"
+interval:
+  startMs: 366209
+  endMs: 377898
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

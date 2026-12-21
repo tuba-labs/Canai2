@@ -1,0 +1,1 @@
+All mass actions should use a progress in board

@@ -1,0 +1,16 @@
+id: "29fa5629-7fb3-37d0-87df-f95f326601cc"
+sequence: 55
+ticket: "CA-261221-DF2EA8"
+proposal: !<create>
+  filename: "c4b5653d-f7b8-3d2e-a473-19023d5d2000.md"
+  categories:
+  - "workflow"
+  content: "First publication notifications wait for an active YouTube upload and\
+    \ include its link in the first message. Article publication and unrelated ticket\
+    \ notifications proceed independently."
+origin:
+  ticketId: "CA-261221-DF2EA8"
+  exchange: "3f5bae54-e4da-4118-9dc4-d3d84aea27c7"
+  source: "c6ccbb8f5a9a9b3c03e905874f3098de8b8defaa"
+summary: "Include the YouTube demo in the first publication message."
+entryId: "f175ed34-5c18-3a3c-bd88-cbaf4cbff23c"
