@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Allow authenticated remote management of YOLO tickets and warn about unrestricted server access during creation</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T15:58:57.944713300Z">21 Dec 2026 · 15:58 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Allow authenticated remote management of YOLO tickets and warn about unrestricted server access during creation</h1>
     <div class="meta">
@@ -84,6 +85,59 @@
           <li>
             <span>Automated tests cover authorized and unauthorized remote requests, both planning modes and acceptance using test doubles. Browser verification covers the warning and remote settings workflow without performing destructive server operations.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:54.416010200Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>An authorized user on another computer can enable and disable YOLO and change the planning requirement. Saved settings survive refreshes and server restarts.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Selecting YOLO during ticket creation immediately displays a prominent warning before submission that explicitly mentions unrestricted server access, permanent deletion of all server data and restarting the server, subject to account privileges.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The warning disappears when another ticket type is selected and remains visible when a YOLO registration form is redisplayed after validation errors.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Remote registration creates a To do ticket without authorizing execution, regardless of ordinary Mark ready or Skip design defaults.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With planning enabled, an authorized remote user can initiate read-only planning, request changes, reject a plan or approve one execution attempt. Unrestricted execution cannot begin before approval.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With planning disabled, explicitly marking a YOLO ticket Ready remotely authorizes one execution attempt on the Canai server.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Unauthorized remote requests cannot change YOLO settings or authorize execution. Invalid session tokens remain rejected, and the browser distinguishes authorization failures from session errors.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Disabling YOLO prevents queued execution from starting while preserving existing ticket history and the current behaviour of already running processes.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Remote human acceptance in Test deletes the host&#39;s YOLO ticket, attachments and execution history while preserving dependency evidence and separately saved outputs. YOLO records remain excluded from synchronization and public reporting.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Board settings, ticket creation, ticket details and Agent permissions consistently explain remote operation, server-side execution and unrestricted access. Existing local operation and unrelated access restrictions continue to work.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Automated tests cover authorized and unauthorized remote requests, both planning modes and acceptance using test doubles. Browser verification covers the warning and remote settings workflow without performing destructive server operations.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
