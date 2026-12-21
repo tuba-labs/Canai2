@@ -33,6 +33,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.YoloSettingsDbo;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
@@ -119,6 +120,11 @@ class ManagedLeaseTest {
     for (final PromptType type : PromptType.values()) {
       for (final Access mode : new Access[]{Access.READ_ONLY, Access.WORKSPACE_WRITE}) {
         if (type == PromptType.TICKET_CLASSIFICATION) {
+          assertThatThrownBy(() -> start(type, mode)).isInstanceOf(AgentException.class);
+          continue;
+        }
+        if (type.yolo()) {
+          when(settings.yolo(board)).thenReturn(new YoloSettingsDbo("git", false, true));
           assertThatThrownBy(() -> start(type, mode)).isInstanceOf(AgentException.class);
           continue;
         }

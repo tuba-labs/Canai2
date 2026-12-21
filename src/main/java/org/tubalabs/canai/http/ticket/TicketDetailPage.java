@@ -28,6 +28,7 @@ import org.tubalabs.canai.board.investigation.LegacyDependencies;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
@@ -53,6 +54,7 @@ import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.TicketAttentionView;
 import org.tubalabs.canai.http.TicketRepairView;
 import org.tubalabs.canai.http.knowledge.ReviewPage;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @Component
 @RequiredArgsConstructor
@@ -94,6 +96,17 @@ class TicketDetailPage {
             }
           }
         });
+    if (ticket.type() == TicketType.YOLO && snapshot.feedback() != null) {
+      final Round round = snapshot.feedback().current();
+      if (round != null && round.header().yoloReview()) {
+        view.addObject("yoloDigest",
+            MaintenanceApproval.digest(round.questions().getFirst().question()));
+      }
+      view.addObject("canAcceptYolo", !snapshot.feedback().goals().isEmpty()
+          && snapshot.feedback().goals().stream().allMatch(TestGoal::passed));
+      view.addObject("priorExecution", snapshot.history().stream()
+          .anyMatch(exchange -> exchange.request().type() == PromptType.YOLO_EXECUTE));
+    }
     if (ticket.maintenance().isPresent() && snapshot.feedback() != null) {
       final Round round = snapshot.feedback().current();
       if (round != null && round.header().maintenanceReview()) {
@@ -107,7 +120,7 @@ class TicketDetailPage {
           && snapshot.feedback().goals().stream().allMatch(TestGoal::passed));
     }
     if (ticket.status() == TicketStatus.TEST) {
-      if (ticket.maintenance().isEmpty()) {
+      if (ticket.type() == TicketType.IMPLEMENTATION) {
         reviews.ticketReviews(view, board, key);
       }
       view.addObject("failedTest", snapshot.feedback() != null

@@ -7,6 +7,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.evidence.TicketSummary.Closure;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
@@ -47,6 +48,9 @@ public final class TicketSearch {
 
   private Optional<TicketSummary> match(TicketId id, TicketFilter filter) {
     final TicketMetadata ticket = store.metadata(id);
+    if (ticket.type() == TicketType.YOLO) {
+      return Optional.empty();
+    }
     if (filter.status().isPresent() && filter.status().get() != ticket.status()) {
       return Optional.empty();
     }

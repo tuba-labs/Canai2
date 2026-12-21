@@ -24,6 +24,7 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.ImplementationVerification;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -175,19 +176,24 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final TicketDbo maintenance = store.tickets().createTicket(new TicketDraft("Audit", "",
         TicketPriority.MEDIUM, true, ENGINE, ENGINE).toBuilder()
         .maintenance(Optional.of(new Maintenance(Maintenance.Scope.READ_ONLY, ""))).build());
+    store.allowYoloWhen(() -> true);
+    final TicketDbo yolo = store.tickets().createTicket(new TicketDraft("Local task", "",
+        TicketPriority.HIGH, false, ENGINE, new EngineChoice("codex", null, null))
+        .toBuilder().yolo(true).build());
     final List<PromptType> types = prompts.templates().list();
     assertThat(types).containsExactlyInAnyOrder(
         PromptType.ADVICE, PromptType.REPAIR, PromptType.INVESTIGATION,
         PromptType.INVESTIGATION_TO_TICKETS,
         PromptType.TICKET_CLASSIFICATION,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
-        PromptType.FACT_REWRITE,
+        PromptType.FACT_REWRITE, PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
         PromptType.MAINTENANCE_PLAN, PromptType.MAINTENANCE_EXECUTE, PromptType.MAINTENANCE_VERIFY,
         PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME,
         PromptType.MERGE, PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME,
         PromptType.CANCEL, PromptType.RELEASE_CANDIDATE);
     for (final PromptType type : types) {
       final PromptInput input = switch (type) {
+        case YOLO_PLAN, YOLO_EXECUTE -> new PromptInput.Saved(yolo.id());
         case REPAIR -> new PromptInput.Repair(ticket.id().value());
         case ADVICE -> new PromptInput.Advice(ticket.id().value(), "Which option?");
         case INVESTIGATION, INVESTIGATION_TO_TICKETS -> new PromptInput.Investigation(
@@ -212,6 +218,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case CATEGORY_CHECK -> "proposedCategory: Board";
         case FACT_REWRITE -> "Keep the queue visible.";
         case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY -> maintenance.id().value();
+        case YOLO_PLAN, YOLO_EXECUTE -> yolo.id().value();
         case RELEASE_CANDIDATE -> fields.commitId();
         default -> ticket.id().value();
       };
@@ -263,6 +270,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     }
     assertThatThrownBy(() -> prompts.render(PromptType.RELEASE_CANDIDATE, saved))
         .isInstanceOf(IllegalArgumentException.class);
+    assertThat(store.prompts().history(yolo.id())).isEmpty();
+    store.deletion().delete(yolo.id(), yolo.version(), ignored -> {});
     assertThat(store.prompts().history(maintenance.id())).isEmpty();
     assertThat(store.prompts().history(release.id())).isEmpty();
     assertThat(store.prompts().history(ticket.id())).isEmpty();

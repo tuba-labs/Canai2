@@ -38,6 +38,10 @@ class TicketRegistrationPage {
   private final HarnessRegistry harnesses;
   private final TicketDependencyFields dependencies;
 
+  boolean yoloEnabled(BoardBaseDbo board) throws IOException {
+    return settings.yolo(board).enabled();
+  }
+
   Choices choices(BoardBaseDbo board) {
     return new Choices(defaults(board), categories(board));
   }
@@ -66,6 +70,11 @@ class TicketRegistrationPage {
   private ModelAndView render(BoardBaseDbo board, HttpSession session, TicketRegistrationForm form,
       Choices choices, HttpStatus status, TicketMetadata owner, TicketGitRepoStorage store) {
     final ModelAndView view = new ModelAndView("board/ticket/register", status);
+    try {
+      view.addObject("yolo", settings.yolo(board));
+    } catch (final IOException error) {
+      log.warn("YOLO settings unavailable for {}", board.id(), error);
+    }
     return dependencies.render(view, board, form.dependsOn(), owner, store)
         .addObject("board", board)
         .addObject("form", form)

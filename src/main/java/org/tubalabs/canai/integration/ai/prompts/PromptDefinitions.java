@@ -48,6 +48,16 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition yoloPlanPrompt() {
+    return new PromptDefinition(PromptType.YOLO_PLAN, ReplyKind.YOLO_PLAN);
+  }
+
+  @Bean
+  PromptDefinition yoloExecutePrompt() {
+    return new PromptDefinition(PromptType.YOLO_EXECUTE, ReplyKind.YOLO_EXECUTE);
+  }
+
+  @Bean
   PromptDefinition maintenancePlanPrompt() {
     return new PromptDefinition(PromptType.MAINTENANCE_PLAN, ReplyKind.MAINTENANCE_PLAN);
   }

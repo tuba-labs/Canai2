@@ -39,11 +39,16 @@ public class RepositoryFiles {
     return checkout.relativize(file).toString().replace('\\', '/');
   }
 
+  protected Path storageRoot(Path path) {
+    return checkout;
+  }
+
   private Optional<BasicFileAttributes> attributes(Path path) throws IOException {
-    if (!path.startsWith(checkout) || !path.equals(path.normalize())) {
+    final Path root = storageRoot(path);
+    if (!path.startsWith(root) || !path.equals(path.normalize())) {
       throw new IOException("Path outside repository storage: " + path);
     }
-    if (!path.equals(checkout) && !directory(path.getParent())) {
+    if (!path.equals(root) && !directory(path.getParent())) {
       return Optional.empty();
     }
     try {

@@ -114,6 +114,18 @@ public class BoardSettingsManager {
     }
   }
 
+  public YoloSettingsDbo yolo(BoardBaseDbo board) throws IOException {
+    return store.yolo(board);
+  }
+
+  public synchronized void saveYolo(BoardBaseDbo board, boolean enabled, boolean planning) throws IOException {
+    synchronized (branchLock(board)) {
+      final YoloSettingsDbo current = yolo(board);
+      store.saveYolo(board, current.toBuilder().enabled(enabled)
+          .planningRequired(!enabled ? current.planningRequired() : planning).build());
+    }
+  }
+
   public BlogSettingsDbo blog(BoardBaseDbo board) throws IOException {
     return store.readBlog(board).orElseGet(() ->
         new BlogSettingsDbo(board.gitPath(), false, false, true, Optional.empty()));

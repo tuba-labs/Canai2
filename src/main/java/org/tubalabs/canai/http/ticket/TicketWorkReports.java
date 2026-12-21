@@ -31,6 +31,9 @@ class TicketWorkReports {
     for (final TicketPromptExchange exchange : history.reversed()) {
       final TicketPromptExchange.Request request = exchange.request();
       switch (request.type()) {
+        case YOLO_EXECUTE -> {
+          return report(store, request, "YOLO execution").stream().toList();
+        }
         case REVERT, REVERT_RESUME -> {
           return report(store, request, "Revert").stream().toList();
         }
@@ -59,6 +62,8 @@ class TicketWorkReports {
       }
       try {
         return switch (prompts.validateSaved(request, response.message())) {
+          case PromptReply.YoloResult work -> Optional.of(new Report(label,
+              work.summary() + "\n\nVerification\n" + work.verification()));
           case PromptReply.Implementation work -> Optional.of(new Report(label, work.summary()));
           case PromptReply.GitChange git -> Optional.of(new Report(label, git.summary()));
           default -> Optional.empty();

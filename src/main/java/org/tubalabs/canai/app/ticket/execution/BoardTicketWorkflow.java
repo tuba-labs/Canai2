@@ -10,6 +10,7 @@ import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
@@ -24,6 +25,7 @@ class BoardTicketWorkflow {
 
   private final BoardBaseService boards;
   private final TicketMaintenance maintenance;
+  private final TicketYolo yolo;
   private final TicketDesign design;
   private final TicketImplementation implementation;
   private final BoardTicketCancellation cancellation;
@@ -72,7 +74,9 @@ class BoardTicketWorkflow {
       checkout = coding ? workspaces.open(execution, board, ticket, source.orElseThrow(),
           expected.status() == TicketStatus.TODO) : Optional.empty();
     }
-    if (ticket.maintenance().isPresent()) {
+    if (ticket.type() == TicketType.YOLO) {
+      yolo.run(execution, ticket);
+    } else if (ticket.maintenance().isPresent()) {
       maintenance.run(execution, board, ticket);
     } else if (ticket.ticketSubState().filter(step -> step == STEPS.CANCELING).isPresent()) {
       cancellation.process(execution, board);

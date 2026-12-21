@@ -192,6 +192,24 @@ class ReportDeliveryTest {
   }
 
   @Test
+  void yoloAcceptanceProducesNoPublicArtifactsOrAnnouncements() throws IOException {
+    store.allowYoloWhen(() -> true);
+    final EngineChoice codex = new EngineChoice("codex", null, null);
+    final TicketDraft task = new TicketDraft("Local task", "Private instructions",
+        TicketPriority.MEDIUM, false, codex, codex).toBuilder().yolo(true).build();
+    final TicketDbo local = store.tickets().createTicket(task);
+    final UUID check = store.goals().add(local.id(), 0, "tester", "Read spreadsheet").id();
+    final TicketDbo testing = store.tickets().saveTicket(local.toBuilder()
+        .status(TicketStatus.TEST).build());
+    store.testResponses().record(local.id(), check, 1, "tester", TestResult.PASSED, "Opened");
+    TestResolution.ACCEPT.queue(store, local.id(), testing.version(), 1);
+    delivery.deliver(BOARD);
+    assertThat(new ReportJournal(store.checkout(), BOARD).pending()).isEmpty();
+    assertThat(posts).isEmpty();
+    assertThat(events).isEmpty();
+  }
+
+  @Test
   void initializesBeforeTestingAndRetriesOnlyTheBuildAfterPublication() throws IOException {
     final BoardBaseService boards = mock(BoardBaseService.class);
     when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());

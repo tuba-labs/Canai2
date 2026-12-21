@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.ticket.persistence;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -14,6 +15,7 @@ import org.tubalabs.canai.board.ticket.TicketDependencyDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 
@@ -21,12 +23,25 @@ import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class TicketDependencies {
   private final TicketBoard board;
+  private final TicketFiles files;
   private final ChildRecords<TicketDependencyDbo> links;
   private final PromotionBatches batches;
 
   public List<TicketId> list(TicketId owner) {
     return links.requireAll(owner).stream().map(TicketDependencyDbo::prerequisite)
         .sorted(Comparator.comparing(TicketId::value)).toList();
+  }
+
+  public Optional<List<TicketId>> acceptedParents(TicketId id) {
+    final Path receipt = files.acceptance(id);
+    return board.read(receipt, () -> {
+      if (!files.directory(receipt) || files.occupied(files.privateTickets().resolve(id.value()))
+          || files.occupied(board.writes().privateWork().resolve(id.value()))) {
+        return Optional.empty();
+      }
+      return Optional.of(files.entries(receipt).stream()
+          .map(path -> new TicketId(path.getFileName().toString())).toList());
+    });
   }
 
   void reportInvalid(TicketId id, IllegalArgumentException error) {
@@ -66,6 +81,15 @@ public final class TicketDependencies {
           + String.join(" → ", path.stream().map(TicketId::value).toList()) + " → " + target);
     }
     if (!visited.add(target)) {
+      return;
+    }
+    final Optional<List<TicketId>> accepted = acceptedParents(target);
+    if (accepted.isPresent()) {
+      path.add(target);
+      for (final TicketId next : accepted.orElseThrow()) {
+        check(next, path, visited, batch);
+      }
+      path.removeLast();
       return;
     }
     if (board.locations.find(target).isEmpty()) {

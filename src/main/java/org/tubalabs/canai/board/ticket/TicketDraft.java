@@ -23,9 +23,18 @@ public record TicketDraft(
     Optional<TicketId> candidateId,
     Optional<ReleaseCandidate> releaseCandidate,
     Optional<Instant> releaseTagSuggestedAt,
-    Optional<Maintenance> maintenance) {
+    Optional<Maintenance> maintenance,
+    boolean yolo) {
 
   public TicketDraft {
+    if (yolo) {
+      ready = false;
+      skipDesign = false;
+      branchSuffix = "";
+      if (!"codex".equals(implementationEngine.harness())) {
+        throw new IllegalArgumentException("Choose Codex for YOLO execution.");
+      }
+    }
     candidateId = Objects.requireNonNullElse(candidateId, Optional.empty());
     maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
     releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
@@ -36,7 +45,7 @@ public record TicketDraft(
       EngineChoice designEngine, EngineChoice implementationEngine, String branchSuffix,
       Optional<TicketId> candidateId) {
     this(title, text, priority, ready, false, designEngine, implementationEngine, branchSuffix,
-        candidateId, Optional.empty(), Optional.empty(), Optional.empty());
+        candidateId, Optional.empty(), Optional.empty(), Optional.empty(), false);
   }
 
   public TicketDraft(String title, String text, TicketPriority priority, boolean ready,
@@ -57,10 +66,13 @@ public record TicketDraft(
         ? Optional.of(openedAt) : Optional.empty();
     return new TicketDraft(release.title(), "", TicketPriority.MEDIUM, false, false, design,
         implementation, "", Optional.of(candidateId), Optional.of(release), suggestedAt,
-        Optional.empty());
+        Optional.empty(), false);
   }
 
   public TicketType type() {
+    if (yolo) {
+      return TicketType.YOLO;
+    }
     if (maintenance.isPresent()) {
       return TicketType.MAINTENANCE;
     }

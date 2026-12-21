@@ -28,9 +28,11 @@ import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval.Decision;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval.Review;
+import org.tubalabs.canai.app.ticket.execution.YoloApproval;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
@@ -51,6 +53,52 @@ class TicketFeedbackController {
   private final BoardTicketManager tickets;
   private final StartupChecks startup;
   private final MaintenanceApproval approvals;
+  private final YoloApproval yolo;
+
+  @PostMapping("/yolo/ready")
+  String readyYolo(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam boolean planning,
+      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    requireLocal(request, session, ticketToken);
+    final BoardBaseDbo board = boards.find(id).orElseThrow();
+    return change(id, ticketId, "", "YOLO ticket queued.", redirect,
+        (store, key) -> yolo.ready(board, store, key, version, planning));
+  }
+
+  @PostMapping("/yolo/review")
+  String reviewYolo(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam UUID round, @RequestParam String digest,
+      @RequestParam Decision decision, @RequestParam(defaultValue = "") String feedback,
+      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    requireLocal(request, session, ticketToken);
+    final BoardBaseDbo board = boards.find(id).orElseThrow();
+    return change(id, ticketId, "", "YOLO decision saved.", redirect,
+        (store, key) -> yolo.decide(board, store, key, version, round, digest, decision, feedback));
+  }
+
+  @PostMapping("/yolo/accept")
+  String acceptYolo(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam int responseVersion,
+      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    requireLocal(request, session, ticketToken);
+    return change(id, ticketId, "", "YOLO ticket accepted and deleted.", redirect,
+        (store, key) -> {
+          if (store.metadata(key).type() != TicketType.YOLO) {
+            throw new IllegalArgumentException("Expected a YOLO ticket.");
+          }
+          TestResolution.ACCEPT.queue(store, key, version, responseVersion);
+        }, true);
+  }
+
+  private static void requireLocal(HttpServletRequest request, HttpSession session, String token) {
+    FormToken.require(session, token, "Reopen this YOLO ticket.");
+    if (!LocalRequest.direct(request)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Open Canai on the local machine.");
+    }
+  }
 
   @PostMapping("/maintenance/review")
   String review(@PathVariable String id, @PathVariable String ticketId,
@@ -80,7 +128,12 @@ class TicketFeedbackController {
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, ticketToken, "Review the current maintenance results.");
     return change(id, ticketId, "", "Maintenance accepted and archived.", redirect,
-        (store, key) -> TestResolution.ACCEPT.queue(store, key, version, responseVersion));
+        (store, key) -> {
+          if (store.metadata(key).maintenance().isEmpty()) {
+            throw new IllegalArgumentException("Expected a maintenance ticket.");
+          }
+          TestResolution.ACCEPT.queue(store, key, version, responseVersion);
+        });
   }
 
   @PostMapping("/input/{roundId}/questions/{questionId}")
@@ -231,6 +284,12 @@ class TicketFeedbackController {
   private String change(String id, String ticketId, String anchor, String message,
       RedirectAttributes redirect, BiConsumer<TicketGitRepoStorage, TicketId> operation)
       throws IOException {
+    return change(id, ticketId, anchor, message, redirect, operation, false);
+  }
+
+  private String change(String id, String ticketId, String anchor, String message,
+      RedirectAttributes redirect, BiConsumer<TicketGitRepoStorage, TicketId> operation,
+      boolean deleted) throws IOException {
     if (!startup.ready()) {
       return "redirect:/setup";
     }
@@ -239,7 +298,7 @@ class TicketFeedbackController {
       operation.accept(tickets.forBoard(boards.find(id).orElseThrow(
           () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"))), key);
       redirect.addFlashAttribute("ticketFeedbackSaved", message);
-      return "redirect:/r/{id}/tickets/{ticketId}" + anchor;
+      return deleted ? "redirect:/r/{id}/" : "redirect:/r/{id}/tickets/{ticketId}" + anchor;
     } catch (final NoSuchElementException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket or item", e);
     } catch (final TicketOptimisticLockingException e) {

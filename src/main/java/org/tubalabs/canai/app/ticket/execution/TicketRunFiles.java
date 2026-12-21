@@ -23,9 +23,13 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 record TicketRunFiles(CanaiRuntimeDirectory runtime) {
   HarnessRequest prepare(BoardBaseDbo board, TicketPromptRequestDbo request, Path workspace,
       HarnessRequest.Access access, Consumer<HarnessProgress> updates) {
-    final Path directory = directory(board, request);
+    final Path directory = request.type().yolo()
+        ? workspace.resolveSibling(request.id().toString()) : directory(board, request);
     final HarnessRequest invocation = new HarnessRequest(request.requestedEngine(),
         request.message(), workspace, directory, access, updates);
+    if (request.type() == PromptType.YOLO_PLAN) {
+      return invocation.toBuilder().operation(HarnessRequest.Operation.YOLO_PLAN).build();
+    }
     if (request.type() != PromptType.IMPLEMENTATION
         && request.type() != PromptType.IMPLEMENTATION_RESUME) {
       return invocation;

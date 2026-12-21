@@ -26,7 +26,12 @@ public final class FileTicketLeases {
   FileTicketLeases(TicketBoard board) {
     this.board = board;
     observed = new ConcurrentHashMap<>();
-    board.rows(board.files().root().resolve(".ticket-leases"), path -> {
+    load(board.files().root());
+    load(board.files().local());
+  }
+
+  private void load(Path root) {
+    board.rows(root.resolve(".ticket-leases"), path -> {
       final String name = path.getFileName().toString();
       if (name.endsWith(".yml")) {
         read(new TicketId(name.substring(0, name.length() - 4)));
@@ -150,6 +155,9 @@ public final class FileTicketLeases {
   }
 
   private Path file(TicketId id) {
-    return board.files().root().resolve(".ticket-leases").resolve(id.value() + ".yml");
+    final Path root = board.locations.find(id)
+        .filter(directory -> directory.startsWith(board.files().privateTickets()))
+        .map(directory -> board.files().local()).orElse(board.files().root());
+    return root.resolve(".ticket-leases").resolve(id.value() + ".yml");
   }
 }

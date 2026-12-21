@@ -275,6 +275,9 @@ public final class DependencyGate {
     public String reason(TicketId target) {
       try {
         verify(target, new HashSet<>());
+        if (store.dependencies().acceptedParents(target).isPresent()) {
+          return "YOLO accepted locally";
+        }
         return store.metadata(target).type() == TicketType.MAINTENANCE
             ? "Maintenance accepted" : "Verified on testing";
       } catch (final Waiting wait) {
@@ -309,6 +312,17 @@ public final class DependencyGate {
     private void verifyChange(TicketId target, Set<TicketId> path) {
       final Map<TicketId, TicketMergeDbo> closure = new LinkedHashMap<>();
       try {
+        final Optional<List<TicketId>> accepted = store.dependencies().acceptedParents(target);
+        if (accepted.isPresent()) {
+          for (final TicketId parent : accepted.orElseThrow()) {
+            closure.putAll(verify(parent, path));
+          }
+          verified.put(target, closure);
+          return;
+        }
+        if (store.metadata(target).type() == TicketType.YOLO) {
+          throw new Waiting(target, "waiting for local YOLO acceptance.", false);
+        }
         if (store.metadata(target).type() == TicketType.MAINTENANCE) {
           new DependencyEvidence(store).requireAccepted(target);
         } else {

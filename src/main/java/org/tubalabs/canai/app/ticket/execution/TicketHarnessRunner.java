@@ -50,6 +50,9 @@ public class TicketHarnessRunner {
   public PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Consumer<TicketPromptResponseDbo> record, Consumer<HarnessProgress> updates)
       throws IOException {
+    if (request.type().yolo() || access == Access.YOLO) {
+      throw new AgentException("YOLO requires a ticket worker.");
+    }
     return run(board, prompt, request, access, boards.checkoutDirectory(board),
         (response, failure, intervals) -> record.accept(response), (process, timeout) -> {},
         updates);
@@ -101,9 +104,13 @@ public class TicketHarnessRunner {
   private PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Path workspace, Recorder record,
       BiConsumer<ProcessHandle, Duration> track, Consumer<HarnessProgress> updates) {
-    if ((request.type() == PromptType.REPAIR || request.type().maintenance())
+    if ((access == Access.YOLO) != (request.type() == PromptType.YOLO_EXECUTE)) {
+      throw new AgentException("Unrestricted access requires a YOLO execution request.");
+    }
+    if ((request.type() == PromptType.YOLO_PLAN || request.type() == PromptType.REPAIR
+        || request.type().maintenance())
         && access != Access.READ_ONLY) {
-      throw new AgentException("Repairs and maintenance require a read-only harness.");
+      throw new AgentException("This step requires a read-only harness.");
     }
     final Completion completion = invoke(board, request, access, record, track,
         () -> files.prepare(board, request, workspace, access, updates));
@@ -111,9 +118,12 @@ public class TicketHarnessRunner {
     final Optional<RunMeasurement> measurement = completion.measurement();
     final String message = prompt.type() == PromptType.REPAIR
         ? repairResponse(prompt, result.response())
-        : prompt.type().maintenance() ? maintenanceResponse(prompt, result.response())
+        : prompt.type().maintenance() || prompt.type().yolo()
+            ? privateResponse(prompt, result.response())
         : result.response();
-    sessions.record(board.id(), request, result);
+    if (!prompt.type().yolo()) {
+      sessions.record(board.id(), request, result);
+    }
     record.accept(new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
         message, OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
         result.threadId().map(UUID::toString), measurement.map(RunMeasurement::timing)),
@@ -169,15 +179,15 @@ public class TicketHarnessRunner {
     return new Completion(result, measurement);
   }
 
-  private static String maintenanceResponse(RenderedPrompt prompt, String message) {
+  private static String privateResponse(RenderedPrompt prompt, String message) {
     try {
       final PromptReply reply = prompt.validateReply(message);
       if (reply.toString().equals(RepairEvidence.safe(reply.toString()))) {
         return message;
       }
-      return "Sensitive maintenance response withheld.";
+      return "Sensitive response withheld.";
     } catch (final InvalidPromptReplyException invalid) {
-      return "Invalid maintenance response withheld.";
+      return "Invalid response withheld.";
     }
   }
 

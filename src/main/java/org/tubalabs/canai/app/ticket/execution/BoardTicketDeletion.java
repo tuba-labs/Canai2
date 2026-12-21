@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.persistence.FileTicketDeletion.Confirmation;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -41,7 +42,7 @@ public class BoardTicketDeletion {
   }
 
   private Optional<String> branchBlocker(BoardBaseDbo board, TicketMetadata ticket) {
-    if (ticket.maintenance().isPresent()) {
+    if (ticket.maintenance().isPresent() || ticket.type() == TicketType.YOLO) {
       return Optional.empty();
     }
     final Set<String> shared = ticket.releaseCandidate()

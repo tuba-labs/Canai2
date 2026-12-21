@@ -76,6 +76,22 @@ class CodexCliTest {
   }
 
   @Test
+  void onlyYoloUsesUnrestrictedEphemeralExecution(@TempDir Path directory) {
+    final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),
+        FixtureCodex.javaExecutable().toString());
+    final HarnessRequest request = new HarnessRequest(new EngineChoice("codex", null, null),
+        "fixture", directory, directory, HarnessRequest.Access.YOLO);
+    final ProcessBuilder process = cli.process(request, directory.resolve("reply"), List.of());
+    assertThat(process.command()).containsSubsequence("exec",
+        "--dangerously-bypass-approvals-and-sandbox", "--ephemeral", "--json")
+        .doesNotContain("--sandbox", "--approve-for-me", "--add-dir");
+    assertThat(process.environment()).doesNotContainKeys("CANAI_REPORT_DIR", McpConnection.TOKEN_ENV);
+    assertThatThrownBy(() -> request.toBuilder()
+        .thread(Optional.of(new HarnessThread(UUID.randomUUID(), false))).build())
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   void passesTheEngineChoiceAndRunsReadOnly(@TempDir Path directory) throws Exception {
     final Path workspace = Files.createDirectory(directory.resolve("workspace"));
     final HarnessRequest request = new HarnessRequest(

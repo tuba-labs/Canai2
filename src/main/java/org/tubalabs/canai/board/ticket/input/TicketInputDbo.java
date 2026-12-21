@@ -29,7 +29,8 @@ public record TicketInputDbo(
     Optional<UUID> originatingExchange,
     Optional<String> sourceRevision,
     Optional<String> targetRevision,
-    Optional<Scope> maintenanceScope) implements TicketChild {
+    Optional<Scope> maintenanceScope,
+    Optional<Review> review) implements TicketChild {
   public TicketInputDbo {
     if (sequence < 1 || ticketVersion < 1 || questionCount < 1) {
       throw new IllegalArgumentException("Invalid interview round.");
@@ -39,6 +40,11 @@ public record TicketInputDbo(
     resumedAt = Objects.requireNonNullElse(resumedAt, Optional.empty());
     originatingExchange = Objects.requireNonNullElse(originatingExchange, Optional.empty());
     sourceRevision = Objects.requireNonNullElse(sourceRevision, Optional.empty());
+    review = Objects.requireNonNullElse(review, Optional.empty());
+    if (review.isPresent() && (questionCount != 1 || originatingExchange.isEmpty()
+        || step.filter(TicketStatus.RUNNING.substate().YOLO_PLAN::equals).isEmpty())) {
+      throw new IllegalArgumentException("Invalid YOLO plan review.");
+    }
     maintenanceScope = Objects.requireNonNullElse(maintenanceScope, Optional.empty());
     targetRevision = Objects.requireNonNullElse(targetRevision, Optional.empty());
   }
@@ -47,7 +53,15 @@ public record TicketInputDbo(
       Optional<TicketSubState> step, int questionCount, State state) {
     this(ticketId, id, sequence, ticketVersion, step, questionCount, state,
         Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-        Optional.empty());
+        Optional.empty(), Optional.empty());
+  }
+
+  public boolean yoloReview() {
+    return review.isPresent();
+  }
+
+  public enum Review {
+    YOLO
   }
 
   public boolean maintenanceReview() {

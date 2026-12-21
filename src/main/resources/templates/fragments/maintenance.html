@@ -7,8 +7,14 @@
     <div class="settings-control ticket-wide-control">
       <select id="ticket-type" name="ticketType" th:disabled="${editorTicket != null || suggestion != null}">
         <option value="IMPLEMENTATION">Implementation</option>
+        <option value="YOLO" th:if="${(yolo != null && yolo.enabled && suggestion == null) || (editorTicket != null && editorTicket.type.name() == 'YOLO')}"
+                th:selected="${form.ticketType == 'YOLO'}">YOLO · unrestricted Codex access</option>
         <option value="MAINTENANCE" th:selected="${maintenance}">Maintenance</option>
       </select>
+      <p class="settings-note" data-yolo-only th:hidden="${form.ticketType != 'YOLO'}">
+        Codex can change personal files and run programs with your account privileges.
+        Use Codex for execution. Save first, then mark Ready locally. Approval in Test
+        deletes this local ticket and its history.</p>
       <input type="hidden" th:if="${editorTicket != null}" name="ticketType" th:value="${editorTicket.type.name()}">
       <p class="settings-note field-error" th:if="${#fields.hasErrors('ticketType')}">Choose a ticket type.</p>
     </div>

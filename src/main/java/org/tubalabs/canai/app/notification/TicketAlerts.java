@@ -32,7 +32,7 @@ record TicketAlerts(TicketGitRepoStorage store, TicketWorkflowChange change) {
       case Interview interview -> store.input().current(ticket.id())
           .filter(round -> parked && interview.round().equals(round.id()))
           .map(round -> alert(Event.NEEDS_INPUT, round.id().toString(),
-              round.maintenanceReview()
+              round.yoloReview() ? "YOLO approval required" : round.maintenanceReview()
                   ? "Maintenance approval required" : "Needs human input"));
       case Failure failure -> parked ? failure(failure.exchange()) : Optional.empty();
     };

@@ -21,6 +21,13 @@ public record HarnessRequest(
     @NonNull Optional<McpConnection> mcp,
     @NonNull Operation operation) {
   public HarnessRequest {
+    if (operation == Operation.YOLO_PLAN && (access != Access.READ_ONLY || thread.isPresent())) {
+      throw new IllegalArgumentException("YOLO planning requires a fresh read-only invocation.");
+    }
+    if (access == Access.YOLO && (!"codex".equals(choice.harness())
+        || operation != Operation.PROMPT || thread.isPresent() || mcp.isPresent())) {
+      throw new IllegalArgumentException("YOLO requires a new standalone Codex invocation.");
+    }
     if (operation == Operation.IMPLEMENTATION && (access != Access.WORKSPACE_WRITE
         || runDirectory.toAbsolutePath().normalize().startsWith(workspace.toAbsolutePath()
             .normalize()))) {
@@ -91,11 +98,11 @@ public record HarnessRequest(
   }
 
   public enum Operation {
-    PROMPT, IMPLEMENTATION, COMPACT, TEXT_ONLY
+    PROMPT, IMPLEMENTATION, COMPACT, TEXT_ONLY, YOLO_PLAN
   }
 
   public enum Access {
-    READ_ONLY, WORKSPACE_WRITE, REPOSITORY_CLEANUP
+    READ_ONLY, WORKSPACE_WRITE, REPOSITORY_CLEANUP, YOLO
   }
 
   /** Ordered, provisional text. A different message ID starts a new candidate response. */

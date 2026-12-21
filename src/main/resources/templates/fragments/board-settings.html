@@ -127,6 +127,37 @@
         </div>
       </div>
     </section>
+    <section class="settings-group" aria-labelledby="yolo-title" th:if="${boardOverrides}">
+      <h2 id="yolo-title">YOLO tickets</h2>
+      <input type="hidden" name="yoloSettings" value="true" disabled id="yolo-change">
+      <div class="settings-row">
+        <label class="settings-label" for="yolo-enabled">Enable YOLO tickets</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="yolo-enabled" name="yoloEnabled" value="true"
+                 th:checked="${yolo.enabled}" aria-describedby="yolo-risk">
+          </div>
+          <p class="settings-note" id="yolo-risk">Codex runs without a sandbox or routine permission prompts.
+            It can read or delete personal files, use installed programs and act on untrusted web content
+            with all the privileges of this account. Disabling pauses queued work. Running processes continue.</p>
+          <p class="settings-note">These settings and tickets stay on this machine. Approval in Test
+            deletes the ticket, attachments and exchanges. Only local dependency IDs remain.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="yolo-planning">Require YOLO tickets to be planned first</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="yolo-planning" name="yoloPlanning" value="true"
+                 th:checked="${yolo.planningRequired}" th:disabled="${!yolo.enabled}"
+                 aria-describedby="yolo-planning-help">
+          </div>
+          <p class="settings-note" id="yolo-planning-help">Review a read-only plan before approving execution.
+            Approval cannot technically constrain an unrestricted process. With planning off, marking
+            a ticket Ready locally authorizes execution immediately.</p>
+        </div>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="knowledge-title" th:if="${boardOverrides}">
       <h2 id="knowledge-title">Product knowledge</h2>
       <div class="settings-row" th:with="maximum=${T(org.tubalabs.canai.board.memories.MemoryDbo).DEFAULT_MAX_FACT_CHARACTERS}">

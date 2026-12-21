@@ -156,6 +156,9 @@ public final class BoardPromptService implements PromptGeneratorService {
     final TicketPromptContext context = new TicketPromptContext(input, store, memories,
         clock.instant(), variables, boardBranches, Optional.of(version.snapshot()),
         board.factLimit());
+    if (template.type().yolo() && context.type() != TicketType.YOLO) {
+      throw new IllegalArgumentException("YOLO prompts require a local YOLO ticket.");
+    }
     if (template.type().maintenance() && context.type() != TicketType.MAINTENANCE) {
       throw new IllegalArgumentException("Maintenance prompts require a Maintenance ticket.");
     }

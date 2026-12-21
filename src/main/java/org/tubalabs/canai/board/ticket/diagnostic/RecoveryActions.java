@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -17,7 +18,8 @@ public record RecoveryActions(boolean retryQueued, boolean rework, boolean archi
     final boolean queued = invalid ? store.currentRetry(ticket.id()).isPresent() : ticket.ready();
     final boolean rework = !invalid
         && new MergeRework(store).available(ticket, blocker.reference());
-    final boolean cancel = ticket.responseVersion() == 0 && ticket.releaseCandidate().isEmpty();
+    final boolean cancel = ticket.type() != TicketType.YOLO
+        && ticket.responseVersion() == 0 && ticket.releaseCandidate().isEmpty();
     final boolean draft = invalid
         && ticket.ticketSubState().orElseThrow() == TicketStatus.RUNNING.substate().MERGING;
     return new RecoveryActions(queued, rework, invalid && cancel,

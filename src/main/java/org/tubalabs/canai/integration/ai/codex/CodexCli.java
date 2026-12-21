@@ -39,7 +39,9 @@ class CodexCli {
   ProcessBuilder process(HarnessRequest request, Path response, List<String> telemetry) {
     final List<String> arguments = new ArrayList<>(List.of("exec"));
     // Non-interactive exec rejects approvals routed to a human.
-    if (request.access() == Access.WORKSPACE_WRITE) {
+    if (request.access() == Access.YOLO) {
+      arguments.addAll(List.of("--dangerously-bypass-approvals-and-sandbox", "--ephemeral"));
+    } else if (request.access() == Access.WORKSPACE_WRITE) {
       arguments.add("--approve-for-me");
       request.reportDirectory().ifPresent(path ->
           arguments.addAll(List.of("--add-dir", path.toAbsolutePath().toString())));
@@ -47,6 +49,9 @@ class CodexCli {
       arguments.addAll(CodexTextOnly.options(request.runDirectory()));
     } else {
       arguments.addAll(List.of("--sandbox", "read-only"));
+      if (request.operation() == HarnessRequest.Operation.YOLO_PLAN) {
+        arguments.add("--ephemeral");
+      }
     }
     arguments.addAll(List.of("--skip-git-repo-check", "--json",
         "--output-last-message", response.toString()));

@@ -36,6 +36,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -102,9 +103,11 @@ import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
+import org.tubalabs.canai.board.ticket.evidence.TicketQueries;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
@@ -140,6 +143,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
@@ -215,6 +219,7 @@ class BoardTicketEngineTest {
   private BoardTicketQueue queue;
   private BoardTicketWorkflow workflow;
   private MaintenanceApproval approvals;
+  private YoloApproval yolo;
   private MaintenanceOperations operations;
   private DependencyGate dependencies;
   private final RestartAdmission admission = new RestartAdmission();
@@ -248,6 +253,8 @@ class BoardTicketEngineTest {
     final PromptCatalog catalog = new PromptCatalog(List.of(
         new PromptDefinition(PromptType.CANCEL, ReplyKind.CANCEL),
         new PromptDefinition(PromptType.REPAIR, ReplyKind.REPAIR),
+        new PromptDefinition(PromptType.YOLO_PLAN, ReplyKind.YOLO_PLAN),
+        new PromptDefinition(PromptType.YOLO_EXECUTE, ReplyKind.YOLO_EXECUTE),
         new PromptDefinition(PromptType.MAINTENANCE_PLAN, ReplyKind.MAINTENANCE_PLAN),
         new PromptDefinition(PromptType.MAINTENANCE_EXECUTE, ReplyKind.MAINTENANCE_EXECUTE),
         new PromptDefinition(PromptType.MAINTENANCE_VERIFY, ReplyKind.MAINTENANCE_VERIFY),
@@ -292,8 +299,9 @@ class BoardTicketEngineTest {
     dependencies = new DependencyGate(boards, readiness, merges, git, runtime, settings);
     operations = spy(new MaintenanceOperations(runtime, null));
     approvals = new MaintenanceApproval(prompts, operations);
+    yolo = new YoloApproval(settings, prompts);
     workflow = new BoardTicketWorkflow(boards, new TicketMaintenance(attempts, operations, approvals),
-        new TicketDesign(attempts, history, hooks),
+        new TicketYolo(attempts, yolo, history), new TicketDesign(attempts, history, hooks),
         new TicketImplementation(attempts, history, hooks, git, knowledge, dependencies, files),
         cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history,
@@ -305,6 +313,234 @@ class BoardTicketEngineTest {
             new BuildRepair(hooks, new ResourceLeaseManager(settings), progress)));
     queue = new BoardTicketQueue(boards, tickets, settings, cleanup, harnesses, readiness,
         dependencies);
+  }
+
+  private static final String YOLO_PLAN = """
+      {"outcome":"planned","operations":"Check npm, read the table and launch the viewer",
+       "resources":"Documents and fixture website","effects":"Save a spreadsheet",
+       "verification":"Read back rows and check launch argument"}
+      """;
+  private static final String YOLO_DONE = """
+      {"outcome":"completed","summary":"Saved and opened the spreadsheet.",
+       "verification":"Checked both rows and the viewer argument."}
+      """;
+
+  @Test
+  void yoloPlansExecutesAndDeletesOnLocalAcceptance(@TempDir Path local) throws IOException {
+    assertThat(settings.yolo(board).enabled()).isFalse();
+    assertThat(settings.yolo(board).planningRequired()).isTrue();
+    settings.saveYolo(board, true, true);
+    assertThat(settings.yolo(secondBoard()).enabled()).isFalse();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = computerTask(store);
+    final Path attachment = store.checkout().resolve(
+        store.attachments().repositoryPaths(id).getFirst()).normalize();
+    assertThat(attachment).hasContent("one");
+    assertThat(attachment.startsWith(store.checkout())).isFalse();
+    assertThatThrownBy(() -> new TicketQueries(store).ticket(id))
+        .isInstanceOf(java.util.NoSuchElementException.class);
+    final TicketId waiting = dependent(store, "Next", false, id);
+    assertThat(eligible()).isEmpty();
+    assertThat(store.metadata(id).branchName()).isEmpty();
+    assertThat(store.metadata(id).skipDesign()).isFalse();
+    assertThat(store.display().description(id)).contains("npm");
+    assertThat(store.checkout().resolve(".canai/tickets").resolve(id.value())).doesNotExist();
+    final List<HarnessRequest> sent = new ArrayList<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      sent.add(request);
+      return completed(YOLO_PLAN);
+    });
+    yolo.ready(board, store, id, 1, true);
+    run(next(""));
+    assertThat(eligible()).isEmpty();
+    final TicketInputDbo first = store.input().current(id).orElseThrow();
+    assertThatThrownBy(() -> store.input().answer(id, first.ticketVersion(), first.id(), "yes"))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    decideYolo(store, id, MaintenanceApproval.Decision.REQUEST_CHANGES, "Use both rows");
+    run(next(""));
+    assertThat(sent.getLast().prompt()).contains("Use both rows", "attachments/")
+        .doesNotContain("sensitive-example");
+    assertThat(sent).extracting(HarnessRequest::access).containsOnly(Access.READ_ONLY);
+    decideYolo(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    final Path sheet = local.resolve("Documents/table.csv");
+    final List<String> launches = new ArrayList<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      sent.add(request);
+      assertThat(request.access()).isEqualTo(Access.YOLO);
+      assertThat(request.reportDirectory()).isEmpty();
+      assertThat(request.prompt()).contains("Check npm", "fixture website");
+      final Map<String, String> programs = Map.of("npm", "10", "viewer", "viewer.exe");
+      assertThat(programs).containsKey("npm");
+      final Map<String, String> website = Map.of("https://example.test", "Name,Value\nA,1\nB,2");
+      Files.createDirectories(sheet.getParent());
+      Files.writeString(sheet, website.get("https://example.test"));
+      launches.add(programs.get("viewer") + " " + sheet);
+      final HarnessRun result = mock(HarnessRun.class);
+      final TokenUsage usage = new TokenUsage(500, OptionalLong.of(10), 100);
+      when(result.completion()).thenReturn(CompletableFuture.completedFuture(
+          new HarnessResult(YOLO_DONE, Optional.of(ENGINE), Optional.of(usage))));
+      return result;
+    });
+    run(next(""));
+    assertThat(sheet).hasContent("Name,Value\nA,1\nB,2");
+    assertThat(launches).containsExactly("viewer.exe " + sheet);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.prompts().history(id)).hasSize(3);
+    assertThat(store.prompts().history(id).getLast().response().orElseThrow().tokenUse())
+        .contains(new TokenUsage(500, OptionalLong.of(10), 100));
+    assertThat(store.timeLog().history(id)).isNotEmpty();
+    assertThat(store.tested(id, 1)).isEmpty();
+    assertThat(eligible()).isEmpty();
+    final UUID goal = store.goals().list(id, false).getFirst().id();
+    store.testResponses().record(id, goal, 1, "Tester", TestResult.PASSED, "Opened");
+    TestResolution.ACCEPT.queue(store, id, store.metadata(id).version(), 1);
+    assertThat(store.tickets().find(id)).isEmpty();
+    assertThat(reopened().tickets().find(id)).isEmpty();
+    assertThat(sent.getLast().workspace()).doesNotExist();
+    assertThat(attachment).doesNotExist();
+    assertThat(store.display().tickets().find(id)).isEmpty();
+    assertThat(sheet).exists();
+    assertThat(eligible()).containsExactly(waiting);
+    verify(git, never()).open(any(), any(), any(), any(), anyBoolean());
+    verify(git, never()).publish(any(), any(), any());
+    verify(merges, never()).verify(any(), any(), any(), any());
+  }
+
+  @Test
+  void yoloDirectAuthorizationIsLocalSingleUseAndReworkRespectsPolicy() throws IOException {
+    settings.saveYolo(board, true, false);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = computerTask(store);
+    yolo.ready(board, store, id, 1, false);
+    final TicketWorkCandidate queued = next("");
+    settings.saveYolo(board, false, true);
+    assertThat(eligible()).isEmpty();
+    assertThat(settings.yolo(board).planningRequired()).isFalse();
+    settings.saveYolo(board, true, false);
+    when(harness.start(any())).thenReturn(completed(YOLO_DONE), completed(YOLO_PLAN));
+    run(queued);
+    verify(harness).start(argThat(request -> request.access() == Access.YOLO));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    final UUID goal = store.goals().list(id, false).getFirst().id();
+    store.testResponses().record(id, goal, 1, "Tester", TestResult.FAILED, "Missing row");
+    TestResolution.FIX.queue(store, id, store.metadata(id).version(), 1);
+    assertThat(eligible()).isEmpty();
+    settings.saveYolo(board, true, true);
+    final long version = store.metadata(id).version();
+    assertThatThrownBy(() -> yolo.ready(board, store, id, version, false))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    yolo.ready(board, store, id, version, true);
+    run(next(""));
+    verify(harness).start(argThat(request -> request.access() == Access.READ_ONLY
+        && request.prompt().contains("Checked both rows and the viewer argument.")));
+    decideYolo(store, id, MaintenanceApproval.Decision.REJECT, "Stop");
+    assertThat(eligible()).isEmpty();
+    verify(harness, times(1)).start(argThat(request -> request.access() == Access.YOLO));
+  }
+
+  @Test
+  void yoloRetryAfterProviderFailureRequiresNewConsent() throws IOException {
+    settings.saveYolo(board, true, false);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = computerTask(store);
+    final HarnessRun failed = mock(HarnessRun.class);
+    when(failed.completion()).thenReturn(CompletableFuture.failedFuture(
+        new AgentExitException(17, "YOLO_RAW_OUTPUT password=sensitive-example")));
+    when(harness.start(any())).thenReturn(failed, completed(YOLO_DONE));
+    yolo.ready(board, store, id, 1, false);
+    run(next(""));
+    final UUID failure = store.blocker(id).orElseThrow().reference();
+    assertThat(store.promptResponses().find(id, failure).orElseThrow().message())
+        .contains("17").doesNotContain("YOLO_RAW_OUTPUT", "sensitive-example");
+    store.retryExecution(id, store.metadata(id).version(), failure);
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TODO);
+    verify(harness).start(any());
+    yolo.ready(board, store, id, store.metadata(id).version(), false);
+    run(next(""));
+    verify(harness).start(argThat(request -> request.prompt().contains("Check for partial effects")));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  @Test
+  void yoloQueuedPermissionExpiresOnRuntimeHandover() throws IOException {
+    settings.saveYolo(board, true, false);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = computerTask(store);
+    yolo.ready(board, store, id, 1, false);
+    yolo.clear();
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TODO);
+    assertThat(store.metadata(id).ready()).isFalse();
+    verify(harness, never()).start(any());
+  }
+
+  @Test
+  void yoloRecoveredAttemptCannotRepeatAfterAnInterruption() throws IOException {
+    settings.saveYolo(board, true, false);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = computerTask(store);
+    yolo.ready(board, store, id, 1, false);
+    final TicketWorkCandidate queued = next("");
+    final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.YOLO_EXECUTE,
+        new PromptInput.Saved(id));
+    final TicketPromptRequestDbo started = store.startWork(id, queued.ticket().version(),
+        ENGINE, prompt);
+    final TicketGitRepoStorage recovered = reopened();
+    run(new TicketWorkCandidate(board, recovered, recovered.metadata(id), Tier.RECOVERY,
+        queued.cutoff(), Instant.MAX));
+    assertThat(recovered.metadata(id).status()).isEqualTo(TicketStatus.TODO);
+    assertThat(recovered.metadata(id).ready()).isFalse();
+    assertThat(recovered.prompts().find(id, started.id())).isPresent();
+    assertThat(recovered.promptResponses().find(id, started.id())).isEmpty();
+    assertThat(eligible()).isEmpty();
+    verify(harness, never()).start(any());
+  }
+
+  @Test
+  void yoloCopiedReadyStateIsIneligibleEvenOnAnEnabledBoard() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    assertThatThrownBy(() -> computerTask(store)).isInstanceOf(IllegalArgumentException.class);
+    settings.saveYolo(board, true, false);
+    final TicketId id = computerTask(store);
+    yolo.ready(board, store, id, 1, false);
+    final BoardBaseDbo other = secondBoard();
+    final TicketGitRepoStorage copy = tickets.forBoard(other);
+    final Path source = store.checkout().resolveSibling(".board-yolo/tickets").resolve(id.value());
+    final Path imported = Files.createDirectories(copy.checkout().resolve(".canai/tickets")
+        .resolve(id.value()));
+    for (final String name : List.of("ticket.yml", "description.md")) {
+      Files.copy(source.resolve(name), imported.resolve(name));
+    }
+    copy.refresh();
+    assertThat(settings.yolo(other).enabled()).isFalse();
+    settings.saveYolo(other, true, false);
+    assertThat(copy.tickets().listActive()).isEmpty();
+    assertThat(copy.display().tickets().listActive()).isEmpty();
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false))
+        .extracting(TicketWorkCandidate::board).containsExactly(board);
+  }
+
+  private static TicketId computerTask(TicketGitRepoStorage store) {
+    final TicketDraft draft = new TicketDraft("Computer task",
+        "Check npm, read https://example.test, create a spreadsheet and open it in viewer"
+            + "\npassword: sensitive-example",
+        TicketPriority.HIGH, true, ENGINE, ENGINE).toBuilder().skipDesign(true).yolo(true).build();
+    final TicketAttachmentUpload upload = new TicketAttachmentUpload("rows.txt", "text/plain",
+        () -> new ByteArrayInputStream("one".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    return store.register(draft, List.of(), List.of("Check spreadsheet"), List.of(upload),
+        "Tester").id();
+  }
+
+  private void decideYolo(TicketGitRepoStorage store, TicketId id,
+      MaintenanceApproval.Decision decision, String feedback) {
+    final TicketInputDbo review = store.input().current(id).orElseThrow();
+    assertThat(review.yoloReview()).isTrue();
+    final String plan = store.inputQuestions().list(id, review.id()).getFirst().question();
+    yolo.decide(board, store, id, review.ticketVersion(), review.id(),
+        MaintenanceApproval.digest(plan), decision, feedback);
   }
 
   private static final String PLAN = """

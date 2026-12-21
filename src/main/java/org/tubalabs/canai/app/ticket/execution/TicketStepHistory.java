@@ -80,9 +80,22 @@ class TicketStepHistory {
             .stream()).filter(value -> !value.isBlank()).findFirst();
   }
 
+  Optional<String> previousExecution(TicketExecution execution) {
+    return execution.store().prompts().history(execution.id()).reversed().stream()
+        .filter(exchange -> exchange.request().type() == PromptType.YOLO_EXECUTE)
+        .findFirst().map(exchange -> execution.store().promptResponses()
+            .find(execution.id(), exchange.request().id())
+            .filter(response -> response.successfullyCalled())
+            .flatMap(response -> progress(PromptType.YOLO_EXECUTE, response.message()))
+            .filter(value -> !value.isBlank())
+            .orElse("Previous execution interrupted or unconfirmed. Check for partial effects."));
+  }
+
   private Optional<String> progress(PromptType type, String text) {
     try {
       return switch (prompts.validateSaved(type, text)) {
+        case PromptReply.YoloResult result ->
+            Optional.of(result.summary() + "\n" + result.verification());
         case PromptReply.Questions questions -> Optional.of(questions.progress());
         case PromptReply.Failure failure -> Optional.of(failure.progress());
         default -> Optional.empty();

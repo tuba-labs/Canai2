@@ -23,6 +23,17 @@ public sealed interface PromptReply {
     }
   }
 
+  record YoloPlan(String outcome, String operations, String resources, String effects,
+                  String verification) implements PromptReply {
+    public String review() {
+      return "Operations\n" + operations + "\n\nAffected resources\n" + resources
+          + "\n\nExpected effects\n" + effects + "\n\nVerification\n" + verification;
+    }
+  }
+
+  record YoloResult(String outcome, String summary, String verification) implements PromptReply {
+  }
+
   record MaintenancePlan(String outcome, String operation, String inspection,
                          String effects, String verification) implements PromptReply {
   }

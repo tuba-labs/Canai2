@@ -79,19 +79,26 @@ public final class FileTicketInput implements TicketInputService {
   @Override
   public TicketInputDbo request(TicketId ticket, long version, List<String> questions,
       Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target) {
-    return request(ticket, version, questions, originatingExchange, source, target, Optional.empty());
+    return request(ticket, version, questions, originatingExchange, source, target,
+        Optional.empty(), Optional.empty());
+  }
+
+  @Override
+  public TicketInputDbo reviewYolo(TicketId ticket, long version, String text, UUID plan) {
+    return request(ticket, version, List.of(text), Optional.of(plan), Optional.empty(),
+        Optional.empty(), Optional.empty(), Optional.of(TicketInputDbo.Review.YOLO));
   }
 
   @Override
   public TicketInputDbo reviewMaintenance(TicketId ticket, long version, String text, UUID plan,
       Scope scope) {
     return request(ticket, version, List.of(text), Optional.of(plan), Optional.empty(),
-        Optional.empty(), Optional.of(scope));
+        Optional.empty(), Optional.of(scope), Optional.empty());
   }
 
   private TicketInputDbo request(TicketId ticket, long version, List<String> questions,
       Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target,
-      Optional<Scope> maintenanceScope) {
+      Optional<Scope> maintenanceScope, Optional<TicketInputDbo.Review> review) {
     final List<String> texts = List.copyOf(questions);
     return board.at(ticket, path -> {
       final TicketMetadata metadata = running(path, version);
@@ -109,7 +116,7 @@ public final class FileTicketInput implements TicketInputService {
           TicketInputDbo.roundId(ticket, sequence, exchange)).orElseGet(UUID::randomUUID);
       final TicketInputDbo round = new TicketInputDbo(ticket, id, sequence, version,
           metadata.ticketSubState(), texts.size(), State.AWAITING_ANSWERS, Optional.of(board.now()),
-          Optional.empty(), originatingExchange, source, target, maintenanceScope);
+          Optional.empty(), originatingExchange, source, target, maintenanceScope, review);
       if (originatingExchange.isPresent() && origins.interview(round).isEmpty()) {
         throw conflict();
       }
@@ -216,6 +223,7 @@ public final class FileTicketInput implements TicketInputService {
   private Stored requireCurrent(Path path, long version, UUID round) {
     final TicketMetadata metadata = running(path, version);
     return latest(path).filter(stored -> !stored.round().maintenanceReview()
+        && !stored.round().yoloReview()
         && pending(metadata, stored.round())
         && stored.round().id().equals(round))
         .orElseThrow(FileTicketInput::conflict);
