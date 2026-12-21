@@ -1,0 +1,10 @@
+ticketId: "CA-261221-DF2EA8"
+id: "87ea9800-60a6-475c-887b-e09400222d21"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "4040b44a-abf5-40d6-9538-d2b3d94f4278"
+interval:
+  startMs: 0
+  endMs: 5209
+  activity: "OTHER"
+  source: "UNREPORTED"

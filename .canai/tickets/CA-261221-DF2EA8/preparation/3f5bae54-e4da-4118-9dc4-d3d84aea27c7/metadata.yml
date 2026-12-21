@@ -1,0 +1,16 @@
+ticketId: "CA-261221-DF2EA8"
+id: "3f5bae54-e4da-4118-9dc4-d3d84aea27c7"
+timing:
+  started: "2026-12-21T18:35:39.814107Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    LAUNCH: 15
+    CLASSIFICATION: 3175
+    FIRST_INVOCATION: 2918
+    FETCH: 2412
+    INVOCATION: 6525
+    CHECKOUT: 319
+    SCHEDULING: 0
+    WORKSPACE: 186
+    PROMPT: 183
