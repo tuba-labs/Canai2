@@ -1,0 +1,10 @@
+ticketId: "CA-261222-TWNNZ7"
+id: "98b194d4-6287-4efd-a2de-738b5a25ec47"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "f0b1abbd-391a-4734-9031-01b3c34840df"
+interval:
+  startMs: 1009782
+  endMs: 1011315
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

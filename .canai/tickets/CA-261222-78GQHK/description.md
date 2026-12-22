@@ -1,0 +1,1 @@
+Install codebase-memory-mcp 0.13.0 with CBM Lens for the Canai server account. Use the official DeusData/codebase-memory-mcp release, verify its checksum and executable version. Leave agent settings and indexing unchanged.

@@ -1,0 +1,25 @@
+id: "CA-261222-78GQHK"
+version: 2
+title: "Install Codebase Memory"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: false
+aiTests: false
+created: "2026-12-22T12:44:14.0938496Z"
+responseVersion: 0
+branchName: ""
+type: "MAINTENANCE"
+maintenance:
+  scope: "CODEBASE_MEMORY"
+  resource: ""
