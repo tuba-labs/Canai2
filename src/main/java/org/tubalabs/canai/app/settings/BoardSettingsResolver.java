@@ -10,7 +10,8 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 @RequiredArgsConstructor
 class BoardSettingsResolver {
   static final int MIN_PARALLELISM = 1;
-  static final int MAX_PARALLELISM = 10;
+  static final int MAX_PARALLELISM = 50;
+  static final int MAX_RESOURCE_LEASES = 10;
   static final int DEFAULT_WRITE_PARALLELISM = 1;
   static final int DEFAULT_READ_ONLY_PARALLELISM = 5;
   static final int DEFAULT_MAX_RESOURCE_LEASES = 1;
@@ -54,19 +55,20 @@ class BoardSettingsResolver {
   }
 
   private static void validateScheduling(BoardSettingsDbo settings) {
-    settings.writeParallelism().ifPresent(value -> requireParallelism(value, "Write parallelism"));
+    settings.writeParallelism().ifPresent(value ->
+        requireLimit(value, "Write parallelism", MAX_PARALLELISM));
     settings.readOnlyParallelism().ifPresent(value ->
-        requireParallelism(value, "Read-only parallelism"));
+        requireLimit(value, "Read-only parallelism", MAX_PARALLELISM));
     settings.maxResourceLeases().ifPresent(value ->
-        requireParallelism(value, "Maximum resource leases"));
+        requireLimit(value, "Maximum resource leases", MAX_RESOURCE_LEASES));
     settings.recoveryTimeoutSeconds().ifPresent(value -> requirePositive(value, "Recovery timeout"));
     settings.hookTimeoutSeconds().ifPresent(value -> requirePositive(value, "Hook timeout"));
   }
 
-  private static void requireParallelism(int value, String label) {
-    if (value < MIN_PARALLELISM || value > MAX_PARALLELISM) {
+  private static void requireLimit(int value, String label, int maximum) {
+    if (value < MIN_PARALLELISM || value > maximum) {
       throw new IllegalArgumentException(
-          label + " must be between " + MIN_PARALLELISM + " and " + MAX_PARALLELISM + ".");
+          label + " must be between " + MIN_PARALLELISM + " and " + maximum + ".");
     }
   }
 

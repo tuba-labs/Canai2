@@ -168,19 +168,21 @@
     </section>
     <section class="settings-group" aria-label="Scheduling" th:if="${part == 'app'}">
       <th:block
-                th:with="writeDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_WRITE_PARALLELISM},
+                th:with="workerMax=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_PARALLELISM},
+                         leaseMax=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_RESOURCE_LEASES},
+                         writeDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_WRITE_PARALLELISM},
                          readDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_READ_ONLY_PARALLELISM},
                          leaseDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_MAX_RESOURCE_LEASES}">
         <div th:replace="~{fragments/board-settings :: parallelism(
-            'writeParallelism', 'Write parallelism', ${writeDefault},
+            'writeParallelism', 'Write parallelism', ${writeDefault}, ${workerMax},
             'Limits concurrent ticket work across all boards, including read-only design runs.')}">
         </div>
         <div th:replace="~{fragments/board-settings :: parallelism(
-            'readOnlyParallelism', 'Read-only parallelism', ${readDefault},
+            'readOnlyParallelism', 'Read-only parallelism', ${readDefault}, ${workerMax},
             'Limits concurrent AI rewrites, investigations and pricing suggestions across all boards.')}">
         </div>
         <div th:replace="~{fragments/board-settings :: parallelism(
-            'maxResourceLeases', 'Maximum resource leases', ${leaseDefault},
+            'maxResourceLeases', 'Maximum resource leases', ${leaseDefault}, ${leaseMax},
             'Limits simultaneous builds, test suites and application launches across all boards. Workers can keep doing lightweight work without a lease.')}">
         </div>
       </th:block>
@@ -289,10 +291,9 @@
   </form>
 </div>
 
-<div class="settings-row" th:fragment="parallelism(field, label, defaultValue, help)"
+<div class="settings-row" th:fragment="parallelism(field, label, defaultValue, maximum, help)"
      th:with="invalid=${#fields.hasErrors(field)},
-              minimum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MIN_PARALLELISM},
-              maximum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_PARALLELISM}">
+              minimum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MIN_PARALLELISM}">
   <label class="settings-label" th:for="${field}" th:text="${label}"></label>
   <div class="settings-control" data-parallelism-slider>
     <div class="parallelism-slider">

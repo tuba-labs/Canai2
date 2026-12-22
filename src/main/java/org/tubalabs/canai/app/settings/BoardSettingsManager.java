@@ -23,6 +23,7 @@ import org.tubalabs.canai.integration.github.GitHubRepository;
 public class BoardSettingsManager {
   public static final int MIN_PARALLELISM = BoardSettingsResolver.MIN_PARALLELISM;
   public static final int MAX_PARALLELISM = BoardSettingsResolver.MAX_PARALLELISM;
+  public static final int MAX_RESOURCE_LEASES = BoardSettingsResolver.MAX_RESOURCE_LEASES;
   public static final int DEFAULT_WRITE_PARALLELISM =
       BoardSettingsResolver.DEFAULT_WRITE_PARALLELISM;
   public static final int DEFAULT_READ_ONLY_PARALLELISM =
