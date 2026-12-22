@@ -18,6 +18,7 @@ import org.tubalabs.canai.app.dream.DreamMaintenance;
 import org.tubalabs.canai.app.jobs.JobHistory.History;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.restart.RestartPendingException;
 import org.tubalabs.canai.app.settings.BoardMcpStatus;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
@@ -65,6 +66,8 @@ public class BoardJobs {
         try (reservation) {
           try {
             execute(board, job, manual, runs);
+          } catch (final RestartPendingException restart) {
+            runs.defer();
           } catch (final IOException | RuntimeException e) {
             runs.finish(Instant.now(), "Failed", "Check configuration and retry.");
             log.warn("Job {} failed on {} ({})", job, board.id(), e.getClass().getSimpleName());
