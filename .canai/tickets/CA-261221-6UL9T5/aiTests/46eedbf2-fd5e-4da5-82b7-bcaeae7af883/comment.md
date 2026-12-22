@@ -1,0 +1,2 @@
+Counted harness starts across repeated scheduled checks and an unrelated commit adding ordinary Markdown.
+Observed: Unchanged monitored inputs reused the assessment without another invocation and advanced the displayed revision.

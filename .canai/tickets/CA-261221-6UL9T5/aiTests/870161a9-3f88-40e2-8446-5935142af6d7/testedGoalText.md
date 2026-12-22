@@ -1,0 +1,1 @@
+Scheduled and manual compatibility assessments perform no detailed migration analysis. Selecting Migrate to CanAI Knowledge explicitly starts that analysis and presents selectable findings, while Update AGENTS.md remains independently available.

@@ -1,0 +1,2 @@
+Compared scheduled and manual prompts, then opened both resolution paths in Chrome.
+Observed: Compatibility omitted migration analysis. Update AGENTS.md opened independently. The additional AI notice preceded migration and section selection.

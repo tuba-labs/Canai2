@@ -1,0 +1,16 @@
+id: "e2345986-3cef-37ca-88ec-ffbb27b35ce8"
+sequence: 69
+ticket: "CA-261221-6UL9T5"
+proposal: !<create>
+  filename: "05a74d41-a856-3b04-920e-e1c452d960d6.md"
+  categories:
+  - "workflow"
+  content: "Compatibility checks inspect testing read-only. Run now refreshes discovery.\
+    \ Detailed migration uses additional AI only on request and requires approval\
+    \ before publication."
+origin:
+  ticketId: "CA-261221-6UL9T5"
+  exchange: "da231ac2-deff-41d3-89f5-0462dc9fb9d4"
+  source: "bf2353efd1b90b0fbd30d1f6efd50904043d2280"
+summary: "Keep compatibility discovery separate from migration."
+entryId: "75f05198-ab96-3b3e-a36a-fbebcd88b9cf"

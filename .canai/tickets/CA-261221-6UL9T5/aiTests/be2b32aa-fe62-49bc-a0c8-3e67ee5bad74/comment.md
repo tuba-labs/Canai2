@@ -1,0 +1,2 @@
+Changed monitored directories on manual discovery and overlapped a blocked scheduled job with manual and automatic requests.
+Observed: Manual discovery replaced the watch list. Only one review ran during overlap. Scheduled restart cancellation left the job due.

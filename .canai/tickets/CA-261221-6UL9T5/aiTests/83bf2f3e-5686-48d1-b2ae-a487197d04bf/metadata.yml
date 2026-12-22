@@ -1,0 +1,8 @@
+ticketId: "CA-261221-6UL9T5"
+id: "83bf2f3e-5686-48d1-b2ae-a487197d04bf"
+goalId: "3feecc0a-209b-4214-9f58-1e0456293350"
+implementation:
+  exchange: "da231ac2-deff-41d3-89f5-0462dc9fb9d4"
+  source: "bf2353efd1b90b0fbd30d1f6efd50904043d2280"
+created: "2026-12-22T01:01:57.4384911Z"
+verdict: "PASSED"

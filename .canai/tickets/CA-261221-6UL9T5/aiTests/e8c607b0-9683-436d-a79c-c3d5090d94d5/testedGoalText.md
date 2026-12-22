@@ -1,0 +1,1 @@
+A Troggdog-style repository containing more than 1,048,576 characters of Markdown completes compatibility assessment and displays the expected Competing sources of truth warning without embedding the complete document collection in the prompt.

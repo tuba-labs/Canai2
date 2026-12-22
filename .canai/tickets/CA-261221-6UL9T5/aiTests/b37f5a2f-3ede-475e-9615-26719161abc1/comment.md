@@ -1,0 +1,2 @@
+Cancelled and approved previews in Chrome and exercised stale inputs, failed preservation and duplicate prevention in publication fixtures.
+Observed: Cancellation retained the warning. Stale inputs and failed preservation blocked publication. Approved changes reused existing Knowledge and preserved unselected text.
