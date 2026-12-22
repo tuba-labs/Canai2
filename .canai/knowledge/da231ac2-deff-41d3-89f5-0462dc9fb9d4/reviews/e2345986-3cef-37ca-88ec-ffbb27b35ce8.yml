@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Compatibility checks inspect testing read-only. Run now refreshes discovery.\
     \ Detailed migration uses additional AI only on request and requires approval\
     \ before publication."
+publication:
+  revision: ""
+  result:
+    memoryId: "05a74d41-a856-3b04-920e-e1c452d960d6.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Keep compatibility discovery separate from migration."
+    memory: "Compatibility checks inspect testing read-only. Run now refreshes discovery.\
+      \ Detailed migration uses additional AI only on request and requires approval\
+      \ before publication."
+    entryId: "75f05198-ab96-3b3e-a36a-fbebcd88b9cf"
+    title: "Keep compatibility discovery separate from migration."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-22T12:11:23.546439500Z"
 origin:
   ticketId: "CA-261221-6UL9T5"
   exchange: "da231ac2-deff-41d3-89f5-0462dc9fb9d4"
