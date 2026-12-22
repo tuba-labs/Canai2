@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.net.URI;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,15 +49,16 @@ class YouTubeController {
     try {
       page.addObject("youtube", settings.view(board));
       final Optional<ClientView> client = settings.client(board);
-      final String callback = client.map(value -> value.redirectUri().toString())
+      final URI callback = client.map(ClientView::redirectUri)
           .orElseGet(() -> ServletUriComponentsBuilder.fromContextPath(request)
-              .path("/r/{id}/settings/youtube/callback").buildAndExpand(id).toUriString());
-      client.map(ClientView::redirectUri)
-          .filter(uri -> "localhost".equalsIgnoreCase(uri.getHost())
-              || "127.0.0.1".equals(uri.getHost()) || "[::1]".equals(uri.getHost()))
-          .ifPresent(uri -> page.addObject("localSignInOrigin",
-              uri.getScheme() + "://" + uri.getRawAuthority()));
-      return page.addObject("callback", callback).addObject("client", client.orElse(null));
+              .path("/r/{id}/settings/youtube/callback").buildAndExpand(id).toUri());
+      final String host = callback.getHost();
+      final boolean local = "localhost".equalsIgnoreCase(host)
+          || "127.0.0.1".equals(host) || "[::1]".equals(host);
+      return page.addObject("client", client.orElse(null))
+          .addObject("callback", callback.toString())
+          .addObject("callbackOrigin", callback.getScheme() + "://" + callback.getRawAuthority())
+          .addObject("localCallback", local);
     } catch (final IOException | RuntimeException e) {
       return page.addObject("error", "Check local blog and YouTube settings.");
     }
