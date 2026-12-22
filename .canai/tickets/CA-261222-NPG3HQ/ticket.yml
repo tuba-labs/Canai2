@@ -1,10 +1,9 @@
 id: "CA-261222-NPG3HQ"
-version: 2
+version: 4
 title: "Investigations should be able to ask the user for permission to save a lesson\
   \ or knowledge"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -19,6 +18,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-22T17:10:23.6324444Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

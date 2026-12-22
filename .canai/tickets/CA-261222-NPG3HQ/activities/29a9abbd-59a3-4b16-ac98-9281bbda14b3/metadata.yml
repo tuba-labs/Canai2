@@ -1,0 +1,10 @@
+ticketId: "CA-261222-NPG3HQ"
+id: "29a9abbd-59a3-4b16-ac98-9281bbda14b3"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "6bc3285f-e40d-4d64-bae1-8ff19da8bd40"
+interval:
+  startMs: 1430111
+  endMs: 1449588
+  activity: "CODING"
+  source: "REPORTED"
