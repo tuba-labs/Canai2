@@ -1,0 +1,13 @@
+ticketId: "CA-261222-DALJHC"
+id: "db1d117b-f9a4-468c-8a5e-bcee66769b12"
+timing:
+  started: "2026-12-22T12:53:19.695454500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 6801
+    LAUNCH: 23
+    PROMPT: 195
+    FIRST_INVOCATION: 6801
+    MODEL_REQUEST: 9018
+    STARTUP: 2217

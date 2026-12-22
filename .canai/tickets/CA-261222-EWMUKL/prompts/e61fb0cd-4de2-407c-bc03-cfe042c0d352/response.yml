@@ -1,0 +1,18 @@
+ticketId: "CA-261222-EWMUKL"
+id: "e61fb0cd-4de2-407c-bc03-cfe042c0d352"
+successfullyCalled: true
+timestamp: "2026-12-22T12:53:39.7312968Z"
+tokenUse:
+  inputTokens: 4505
+  cachedInputTokens: 3072
+  outputTokens: 8
+timing:
+  elapsedMs: 3042
+  testMs: 0
+  commandMs: 0
+  modelMs: 933
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00017802"

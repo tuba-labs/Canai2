@@ -1,0 +1,13 @@
+ticketId: "CA-261222-EWMUKL"
+id: "e61fb0cd-4de2-407c-bc03-cfe042c0d352"
+timing:
+  started: "2026-12-22T12:53:19.729965500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 16856
+    LAUNCH: 25
+    PROMPT: 115
+    FIRST_INVOCATION: 16856
+    MODEL_REQUEST: 18780
+    STARTUP: 1924
