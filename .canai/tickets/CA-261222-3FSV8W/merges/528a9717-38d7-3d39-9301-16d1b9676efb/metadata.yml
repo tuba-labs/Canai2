@@ -1,0 +1,9 @@
+ticketId: "CA-261222-3FSV8W"
+id: "528a9717-38d7-3d39-9301-16d1b9676efb"
+source: "0c91e99c00cc82d859b779987f645d19b2bbd717"
+inputs:
+  sourceBranch: "canai/CA-261222-3FSV8W"
+  source: "0c91e99c00cc82d859b779987f645d19b2bbd717"
+  targetBranch: "test"
+  target: "1dd943640ebadc807b114df5ac4d0cce2694e713"
+publicationIteration: 1
