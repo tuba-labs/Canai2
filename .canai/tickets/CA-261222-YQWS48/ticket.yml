@@ -1,0 +1,22 @@
+id: "CA-261222-YQWS48"
+version: 1
+title: "In ticket statistics filter table"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+aiTests: true
+created: "2026-12-22T22:19:46.6604674Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
