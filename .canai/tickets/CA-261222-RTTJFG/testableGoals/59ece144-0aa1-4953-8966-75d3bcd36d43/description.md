@@ -1,0 +1,1 @@
+An existing post gains the credit on its next normal update. Subsequent updates retain exactly one credit.

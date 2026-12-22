@@ -1,0 +1,1 @@
+The “Canai” link in the credit points to exactly https://www.tubalabs.org/Canai2/ regardless of the project's publishing destination or article URL.
