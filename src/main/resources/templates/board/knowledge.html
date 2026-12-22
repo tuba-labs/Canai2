@@ -34,7 +34,7 @@
           Removing Product knowledge always requires your approval.
         </p>
         <nav class="knowledge-sections" aria-label="Product knowledge">
-          <a th:href="@{/r/{id}/knowledge(id=${board.id})}"
+          <a th:href="@{/r/{id}/knowledge/entries(id=${board.id})}"
              th:attr="aria-current=${tab == 'entries' ? 'page' : null}">Entries</a>
           <a th:href="@{/r/{id}/knowledge/proposals(id=${board.id})}"
              th:attr="aria-current=${tab == 'proposals' ? 'page' : null}"

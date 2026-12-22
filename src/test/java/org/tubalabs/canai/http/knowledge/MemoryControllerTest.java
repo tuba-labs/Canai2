@@ -246,7 +246,7 @@ class MemoryControllerTest {
 
     mvc.perform(get("/r/team/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("href=\"" + KNOWLEDGE + "\"")));
-    mvc.perform(get(KNOWLEDGE)).andExpect(status().isOk())
+    mvc.perform(get(KNOWLEDGE + "/entries")).andExpect(status().isOk())
         .andExpect(content().string(containsString("✓ Fact")));
     final MvcResult review = mvc.perform(get(KNOWLEDGE + "/proposals")).andExpect(status().isOk())
         .andExpect(content().string(containsString("value=\"REPLACE\" selected=\"selected\"")))
@@ -682,6 +682,37 @@ class MemoryControllerTest {
         .andExpect(redirectedUrl(path + "?category=UI"));
     assertThat(catalog.categoryInstructions(List.of("UI")).getFirst().markdown()).isEmpty();
     mvc.perform(get(path).param("category", "Unknown")).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void opensPendingProposalsUnlessEntriesWereRequested(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "landing");
+    final MemoryDbo entry = knowledge.forBoard(board)
+        .createProduct("Dialogs", List.of("UI"), "Restore focus.");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final UUID proposal = reviews.submit(new MemoryProposal.Create("menus.md", List.of("UI"),
+        "Close on Escape."), Optional.empty());
+    final String path = "/r/landing/knowledge";
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(model().attribute("tab", "proposals"))
+        .andExpect(content().string(containsString("Proposed (1)")))
+        .andExpect(content().string(containsString(path + "/proposals/" + proposal + "/accept")))
+        .andExpect(content().string(containsString("href=\"" + path + "/entries\"")));
+    mvc.perform(get(path + "/entries")).andExpect(status().isOk())
+        .andExpect(model().attribute("selected", entry));
+    mvc.perform(get(path).param("entry", entry.entryId().toString())).andExpect(status().isOk())
+        .andExpect(model().attribute("selected", entry));
+    mvc.perform(get(path).param("category", "UI")).andExpect(status().isOk())
+        .andExpect(model().attribute("selected", entry))
+        .andExpect(content().string(containsString("href=\"" + path + "/entries\">Clear filters")));
+    mvc.perform(get(path).param("text", "focus")).andExpect(status().isOk())
+        .andExpect(model().attribute("selected", entry));
+    reviews.reject(proposal);
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(model().attribute("tab", "entries"))
+        .andExpect(model().attribute("selected", entry));
   }
 
   @Test

@@ -37,6 +37,10 @@ class KnowledgePage {
   }
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, String tab) {
+    return view(board, session, tab, false);
+  }
+
+  ModelAndView view(BoardBaseDbo board, HttpSession session, String tab, boolean preferProposals) {
     final ModelAndView page = new ModelAndView("board/knowledge")
         .addObject("board", board).addObject("token", FormToken.forSession(session))
         .addObject("tab", tab);
@@ -56,8 +60,8 @@ class KnowledgePage {
       try {
         final Queue queue = knowledge.suggestionsForBoard(board).queue();
         page.addObject("pendingCount", queue.size());
-        if (tab.equals("proposals")) {
-          page.addObject("review", queue.next().orElse(null))
+        if (tab.equals("proposals") || (preferProposals && queue.next().isPresent())) {
+          page.addObject("tab", "proposals").addObject("review", queue.next().orElse(null))
               .addObject("linkedTickets", links(board,
                   queue.next().stream().flatMap(item -> item.suggestion().ticket().stream())));
         }
