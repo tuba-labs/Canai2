@@ -1544,6 +1544,36 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void otherRequiresTheMatchingCommentAndForwardsItToTheInterview(@Autowired MockMvc mvc)
+      throws Exception {
+    question(mvc, "Add export");
+    interview(mvc, "SINGLE", "Export rows").complete("""
+        {"answer":"Choose a format.","questions":[
+         {"question":"Format?","type":"CHOICE","options":["CSV","JSON"]},
+         {"question":"Include headers?","type":"BOOLEAN"}]}
+        """, thread);
+    final String revision = finished().revision();
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.interview.fields[0].other").value("Other"));
+    mvc.perform(local("messages", revision).param("interview", "REPLY")
+        .param("answer", "Other", "Yes")).andExpect(status().isBadRequest());
+    mvc.perform(local("messages", revision).param("interview", "REPLY")
+        .param("answer", "Other", "Yes").param("comment", " ", "Use short labels"))
+        .andExpect(status().isBadRequest());
+    assertThat(pending).isEmpty();
+    mvc.perform(local("messages", revision).param("interview", "REPLY")
+        .param("answer", "Other", "Yes").param("comment", "Tab separated", ""))
+        .andExpect(status().isAccepted());
+    final Pending reply = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(reply.request().prompt()).containsSubsequence("1. Other", "Comment: Tab separated",
+        "2. Yes");
+    reply.complete("""
+        {"answer":"Tab separated with headers.","questions":["Which rows?"]}
+        """, thread);
+    finished();
+  }
+
+  @Test
   void endingInterviewRestoresChatWithoutDrafting(@Autowired MockMvc mvc) throws Exception {
     question(mvc, "Add export");
     interview(mvc, "SINGLE", "Use CSV").complete("""

@@ -57,15 +57,16 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
     }
     final StringBuilder text = new StringBuilder();
     for (int i = 0; i < answers.size(); i++) {
+      final String comment = comments.isEmpty() ? "" : comments.get(i);
       if (!InputQuestion.NO_ANSWER.equals(answers.get(i))) {
-        questions.get(i).validate(answers.get(i));
+        questions.get(i).validate(answers.get(i), comment);
       }
       final String number = (i + 1) + ". ";
       final String indent = " ".repeat(number.length());
       text.append(number).append(answers.get(i).strip().replace("\n", "\n" + indent)).append("\n");
-      if (!comments.isEmpty() && !comments.get(i).isBlank()) {
+      if (!comment.isBlank()) {
         text.append(indent).append("Comment: ")
-            .append(comments.get(i).strip().replace("\n", "\n" + indent)).append("\n");
+            .append(comment.strip().replace("\n", "\n" + indent)).append("\n");
       }
     }
     return text.toString().stripTrailing();

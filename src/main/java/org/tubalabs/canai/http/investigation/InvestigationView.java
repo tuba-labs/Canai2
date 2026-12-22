@@ -87,7 +87,7 @@ class InvestigationView {
               item.order().orElse(null), item.round(), item.questions().stream()
                   .map(q -> markdown.render(links.labelFiles(q.question()), links::resolve))
                   .toList(), item.questions().stream()
-                      .map(q -> new AnswerField(q.type(), q.options())).toList());
+                      .map(AnswerField::new).toList());
         }).orElse(null));
   }
 
@@ -134,7 +134,10 @@ class InvestigationView {
                    List<String> questionsHtml, List<AnswerField> fields) {
   }
 
-  record AnswerField(InputQuestion.Type type, List<String> options) {
+  record AnswerField(InputQuestion.Type type, List<String> options, String other) {
+    AnswerField(InputQuestion question) {
+      this(question.type(), question.options(), question.otherAnswer().orElse(null));
+    }
   }
 
   record Attempt(int number, PreparationView preparation) {

@@ -1,4 +1,4 @@
-import { answerField } from "./answer-field.js";
+import { answerField, requireComment } from "./answer-field.js";
 
 export function interviewComposer(composer, updateActions, post) {
   const byId = id => document.getElementById(id);
@@ -6,7 +6,7 @@ export function interviewComposer(composer, updateActions, post) {
   const source = byId("interview-answer");
   const comment = byId("interview-comment");
   const details = comment.closest("details");
-  let answer = source;
+  let answer;
   let insertionField = source;
   source.onfocus = () => { insertionField = source; };
   comment.onfocus = () => { insertionField = comment; };
@@ -30,11 +30,12 @@ export function interviewComposer(composer, updateActions, post) {
       }));
       index = 0;
       current = null;
-      answer.closest(".answer-field")?.replaceWith(source);
+      answer?.group.replaceWith(source);
       source.value = "";
       comment.value = "";
+      requireComment(comment, false);
       source.disabled = true;
-      answer = source;
+      answer = null;
     }
     interview = next;
     if (!next) return;
@@ -66,16 +67,19 @@ export function interviewComposer(composer, updateActions, post) {
       insertionField = source;
       comment.value = step.comment;
       details.open = Boolean(step.comment);
-      comment.oninput = () => { step.comment = comment.value; };
-      answer.closest(".answer-field")?.replaceWith(source);
-      answer = answerField(source, step.field, step.text);
-      answer.oninput = () => {
-        step.text = answer.value;
+      comment.oninput = () => {
+        step.comment = comment.value;
+        requireComment(comment, comment.required);
         updateActions();
       };
+      answer?.group.replaceWith(source);
+      answer = answerField(source, step.field, step.text, comment, value => {
+        step.text = value;
+        updateActions();
+      });
     }
     skip.checked = step.skip;
-    disableAnswer(step.skip);
+    answer.disable(step.skip);
     send.textContent = index + 1 < steps.length ? "Next" : "Send answers";
   }
 
@@ -87,15 +91,9 @@ export function interviewComposer(composer, updateActions, post) {
   }
 
   previous.onclick = () => move(-1);
-  function disableAnswer(disabled) {
-    for (const control of answer.parentElement.children) {
-      control.inert = disabled;
-    }
-    answer.disabled = disabled;
-  }
   skip.onchange = () => {
     steps[index].skip = skip.checked;
-    disableAnswer(skip.checked);
+    answer.disable(skip.checked);
     updateActions();
     if (!skip.checked) answer.focus();
   };
@@ -112,11 +110,16 @@ export function interviewComposer(composer, updateActions, post) {
     if (!interview) return;
     area.inert = locked;
     send.hidden ||= !steps.length;
-    send.disabled ||= !steps.length || !(skip.checked || answer.value.trim());
+    send.disabled ||= !steps.length || missingAnswer(steps[index]);
+  }
+
+  function missingAnswer(step) {
+    return !step.skip && (!step.text.trim()
+      || (step.text === step.field.other && !step.comment.trim()));
   }
 
   function submit(form) {
-    if (!skip.checked && !answer.reportValidity()) return false;
+    if (!skip.checked && (!answer.field.reportValidity() || !comment.reportValidity())) return false;
     if (index + 1 < steps.length) {
       move(1);
       return false;
@@ -136,7 +139,7 @@ export function interviewComposer(composer, updateActions, post) {
       step.text = step.text.replaceAll(token, "");
       step.comment = step.comment.replaceAll(token, "");
     }
-    const missing = steps.findIndex(step => !step.skip && !step.text.trim());
+    const missing = steps.findIndex(missingAnswer);
     if (missing >= 0 && missing < index) index = missing;
     current = null;
     display();
@@ -144,7 +147,7 @@ export function interviewComposer(composer, updateActions, post) {
   }
 
   function attachmentField() {
-    if (details.open && (insertionField === comment || answer !== source || skip.checked)) {
+    if (details.open && (insertionField === comment || answer?.field !== source || skip.checked)) {
       return comment;
     }
     return source;
