@@ -1,0 +1,13 @@
+ticketId: "CA-261222-FEBHBH"
+id: "fbb1fa22-2733-4bfa-b8bc-c9482a423656"
+timing:
+  started: "2026-12-22T19:57:03.500107900Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 23
+    INVOCATION: 23930
+    PROMPT: 127
+    FIRST_INVOCATION: 23930
+    STARTUP: 2049
+    MODEL_REQUEST: 25979

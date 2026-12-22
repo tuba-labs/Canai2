@@ -1,0 +1,16 @@
+ticketId: "CA-261222-RTTJFG"
+id: "9cc30027-a36c-44e6-a9a6-f0add6e442d2"
+timing:
+  started: "2026-12-22T19:57:03.397928700Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    SCHEDULING: 0
+    CHECKOUT: 573
+    FIRST_INVOCATION: 39714
+    WORKSPACE: 5567
+    FETCH: 1924
+    LAUNCH: 13
+    PROMPT: 425
+    CLASSIFICATION: 4100
+    INVOCATION: 44802

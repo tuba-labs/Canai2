@@ -1,0 +1,18 @@
+ticketId: "CA-261222-FEBHBH"
+id: "fbb1fa22-2733-4bfa-b8bc-c9482a423656"
+successfullyCalled: true
+timestamp: "2026-12-22T19:57:30.8724757Z"
+tokenUse:
+  inputTokens: 4500
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 3320
+  testMs: 0
+  commandMs: 0
+  modelMs: 740
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00045400"
