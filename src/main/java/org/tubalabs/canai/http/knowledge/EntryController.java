@@ -34,7 +34,13 @@ class EntryController {
   private final EntryPage entries;
   private final BoardMemoryManager knowledge;
 
-  @GetMapping
+  @GetMapping(params = {"!entry", "!category", "!text"})
+  ModelAndView open(@PathVariable("id") String id, HttpSession session,
+      @ModelAttribute KnowledgeFilter filter) throws IOException {
+    return entries.open(page.board(id), session, filter);
+  }
+
+  @GetMapping({"", "/entries"})
   ModelAndView entries(@PathVariable("id") String id, HttpSession session,
       @RequestParam(name = "entry", defaultValue = "") String entry,
       @ModelAttribute KnowledgeFilter filter) throws IOException {
