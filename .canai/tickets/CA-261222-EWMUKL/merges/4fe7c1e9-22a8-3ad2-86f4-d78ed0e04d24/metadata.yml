@@ -1,0 +1,9 @@
+ticketId: "CA-261222-EWMUKL"
+id: "4fe7c1e9-22a8-3ad2-86f4-d78ed0e04d24"
+source: "fa95ff6edebe2915e3936127e8fee8802e022a82"
+inputs:
+  sourceBranch: "canai/CA-261222-EWMUKL"
+  source: "fa95ff6edebe2915e3936127e8fee8802e022a82"
+  targetBranch: "test"
+  target: "896058b3bf7d4d5f8cc1cd28e9917a64e779ffbe"
+publicationIteration: 1
