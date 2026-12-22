@@ -1522,6 +1522,8 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Running: 0 · Queued: 0")))
         .andReturn().getResponse().getContentAsString();
     final String releaseLink = "href=\"/r/snapshot/tickets/" + id + "\"";
+    mvc.perform(get("/r/snapshot/tickets/" + id)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("id=\"investigate-" + id + "\"")));
     assertThat(boardHtml).containsOnlyOnce(releaseLink)
         .doesNotContain("href=\"/r/snapshot/tickets/release-candidate/new\"")
         .containsPattern("<section class=\"active-release\"[^>]*>\\s*<div>\\s*"

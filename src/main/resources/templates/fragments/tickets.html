@@ -113,12 +113,17 @@
       <path d="M3 5h18M3 12h18M3 19h18"/>
     </svg>
   </summary>
-  <form class="ticket-options" method="post" th:action="@{/r/{id}/investigations(id=${board.id})}">
-    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-    <button type="submit" th:id="|investigate-${ticket.id.value}|" name="ticket"
-            th:value="${ticket.id.value}">Investigate this ticket</button>
-  </form>
+  <form th:replace="~{fragments/tickets :: investigate(${ticket}, true)}"></form>
 </details>
+<form th:fragment="investigate(ticket, menu)" method="post"
+      th:if="${menu || ticket.status.name() == 'RUNNING'}"
+      th:class="${menu ? 'ticket-options' : 'ticket-investigation'}"
+      th:action="@{/r/{id}/investigations(id=${board.id})}">
+  <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+  <button type="submit" th:class="${menu ? null : 'secondary-action'}"
+          th:id="|investigate-${ticket.id.value}|" name="ticket"
+          th:value="${ticket.id.value}">Investigate this ticket</button>
+</form>
 <ul class="ticket-list" th:fragment="ticketList(tickets, stage)" th:unless="${#lists.isEmpty(tickets)}">
   <th:block th:each="ticket : ${tickets}" th:with="reuse=${reuseCards.contains(ticket.id)}">
   <li th:if="${reuse}" th:attr="data-reuse-card=${ticket.id.value}"></li>
