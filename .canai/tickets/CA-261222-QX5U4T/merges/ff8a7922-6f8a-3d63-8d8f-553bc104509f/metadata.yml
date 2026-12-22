@@ -1,0 +1,9 @@
+ticketId: "CA-261222-QX5U4T"
+id: "ff8a7922-6f8a-3d63-8d8f-553bc104509f"
+source: "d1b629587a21ae8180fe4ef5d3ac186fee7e9fd0"
+inputs:
+  sourceBranch: "canai/CA-261222-QX5U4T"
+  source: "d1b629587a21ae8180fe4ef5d3ac186fee7e9fd0"
+  targetBranch: "test"
+  target: "b640f9ab05f1d3f273b8cd3af1d54c4e529689c3"
+publicationIteration: 1
