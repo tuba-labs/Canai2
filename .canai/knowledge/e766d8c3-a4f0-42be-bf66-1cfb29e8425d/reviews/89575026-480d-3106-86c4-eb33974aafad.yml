@@ -8,6 +8,23 @@ proposal: !<update>
   content: "RC approval is the sole release sign-off. Failed or incomplete tests warn\
     \ without blocking approval. Preserve their recorded outcomes. Technical publication\
     \ safeguards remain mandatory."
+publication:
+  revision: "46f09b7598ff855150d32b82f47bc8209b594091cbaa17f1ef4781f5795e1b99"
+  result:
+    memoryId: "e8792f1f-6952-3a43-8c00-09ef4d3f2917.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Use RC approval as the sole human release sign-off."
+    memory: "Releases happen through accepting release candidates\n\nRC approval is\
+      \ the sole release sign-off. Failed or incomplete tests warn without blocking\
+      \ approval. Preserve their recorded outcomes. Technical publication safeguards\
+      \ remain mandatory."
+    entryId: "7ba20550-024e-3107-8207-8ec555e0eca9"
+    title: "Separate release readiness from manual test warnings."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-22T16:37:26.585550Z"
 origin:
   ticketId: "CA-261222-TWNNZ7"
   exchange: "e766d8c3-a4f0-42be-bf66-1cfb29e8425d"
