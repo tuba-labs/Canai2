@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
@@ -90,12 +92,16 @@ final class GitPagesBranch implements PagesBranch {
 
   private static void stage(Path directory, Map<String, byte[]> files) throws IOException {
     final RepositoryFiles storage = new RepositoryFiles(directory);
+    final Set<String> publishedFindings = publishedFindings(directory, files.keySet());
     final List<String> arguments = new ArrayList<>(List.of("-c", "core.autocrlf=false",
         "add", "-f", "--"));
     for (final Map.Entry<String, byte[]> file : files.entrySet()) {
       final String name = file.getKey();
       if (!asset(name)) {
         throw new IOException("Unexpected blog asset.");
+      }
+      if (publishedFindings.contains(name)) {
+        continue;
       }
       final Path path = directory.resolve(name);
       storage.createDirectories(path.getParent());
@@ -106,6 +112,15 @@ final class GitPagesBranch implements PagesBranch {
       arguments.add(name);
     }
     run(directory, arguments.toArray(String[]::new)).require("Stage generated blog files");
+  }
+
+  // Index renders include every accepted finding. Keep the original page for each immutable post.
+  private static Set<String> publishedFindings(Path directory, Set<String> names) {
+    if (names.stream().noneMatch(name -> name.startsWith("dream-"))) {
+      return Set.of();
+    }
+    return run(directory, "ls-files", "--", "dream-*.html").require("List published findings")
+        .lines().collect(Collectors.toSet());
   }
 
   private static boolean asset(String name) {

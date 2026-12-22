@@ -105,13 +105,15 @@ class GitPagesBranchIT {
         Map.of("index.html", first, article, first, finding, first));
     assertThat(pages.published(site, remote, Target.STANDALONE, "Initial")).isTrue();
     Files.writeString(site.resolve("unrelated.txt"), "private");
+    final byte[] updated = "Updated".getBytes(StandardCharsets.UTF_8);
     pages.publish(site, remote, Target.STANDALONE, "Updated",
-        Map.of(article, "Updated".getBytes(StandardCharsets.UTF_8)));
+        Map.of(article, updated, finding, updated));
     assertThat(pages.published(site, remote, Target.STANDALONE, "Initial")).isFalse();
     assertThat(pages.published(site, remote, Target.STANDALONE, "Updated")).isTrue();
     assertThat(run(repository, "ls-tree", "-r", "--name-only", "gh-pages").output().lines())
         .containsExactly(article, finding, "index.html");
     assertThat(run(repository, "show", "gh-pages:" + article).output()).isEqualTo("Updated");
+    assertThat(run(repository, "show", "gh-pages:" + finding).output()).isEqualTo("First");
     assertThat(run(repository, "rev-list", "--count", "gh-pages").output()).isEqualTo("2");
     assertThatThrownBy(() -> pages.publish(root.resolve("other"), remote, Target.STANDALONE,
         "Unsafe", Map.of("index.html", first))).isInstanceOf(GitCheckoutException.class);
@@ -121,7 +123,8 @@ class GitPagesBranchIT {
     assertThat(run(repository, "show", "canai-blog:" + article).output()).isEqualTo("Updated");
     final String monthly = "2026/12/CA-261220-ABCD23.html";
     pages.publish(site, remote, Target.INTEGRATED, "Next",
-        Map.of(monthly, first, "articles.json", first));
+        Map.of(monthly, first, "articles.json", first, finding, updated));
+    assertThat(run(repository, "show", "canai-blog:" + finding).output()).isEqualTo("First");
     assertThat(run(repository, "show", "canai-blog:" + monthly).output()).isEqualTo("First");
     assertThat(run(repository, "show", "canai-blog:" + article).output()).isEqualTo("Updated");
     assertThat(run(repository, "cat-file", "-e", "gh-pages:" + monthly).ok()).isFalse();

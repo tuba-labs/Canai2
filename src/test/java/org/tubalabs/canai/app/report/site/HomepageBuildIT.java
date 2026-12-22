@@ -69,7 +69,8 @@ class HomepageBuildIT {
         Kind.LESSON);
     write(blog, renderer.index(catalog, List.of(accepted, automatic)));
     build(root, "second");
-    assertThat(root.resolve("second/index.html")).content().doesNotContain("A public finding");
+    assertThat(root.resolve("second/index.html")).content()
+        .doesNotContain("A public finding", "Created with");
     assertThat(root.resolve("second/devblog/index.html")).content().contains(accepted.path(),
         "dream-" + automatic.id());
     assertThat(root.resolve("second/devblog/" + accepted.path())).content()
@@ -80,6 +81,7 @@ class HomepageBuildIT {
         .contains("About Summit", "Trail guide", "devblog/" + article, "4 Dec 2026", "…")
         .containsOnlyOnce("Fixed").doesNotContain("<script>", "Fourth", "x".repeat(160));
     assertThat(root.resolve("second/devblog/" + article)).content()
+        .containsOnlyOnce("Created with <a href=\"https://www.tubalabs.org/Canai2/\">Canai</a>")
         .contains("../../../trail-guide.html", "../../blog.css", "../../index.html");
     assertThat(root.resolve("second/style.css")).content().isEqualTo("/* owner styling */");
     assertThat(root.resolve("second/devblog/private.txt")).doesNotExist();
