@@ -1,0 +1,1 @@
+{"outcome":"escalate","reason":"Exporting an HTML report with interactive drilldowns introduces new functionality beyond Micro’s cosmetic scope. Standard implementation should preserve the existing checked-ticket selection and statistics calculations, add the export and drilldowns, and verify both. The checkout is clean. No edits, tests or publication occurred."}
