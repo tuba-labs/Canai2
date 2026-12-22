@@ -1,0 +1,9 @@
+ticketId: "CA-261222-DALJHC"
+id: "c8949226-826c-3426-8b7e-09daad386fea"
+source: "cc38fd38e0db86b839ed3668b853628772b6c0f7"
+inputs:
+  sourceBranch: "canai/CA-261222-DALJHC"
+  source: "cc38fd38e0db86b839ed3668b853628772b6c0f7"
+  targetBranch: "test"
+  target: "1822e04f6046e6262156ee3f704dac0f414fa2b3"
+publicationIteration: 1
