@@ -1,0 +1,9 @@
+ticketId: "CA-261222-RRLPAY"
+id: "a58809ed-db01-3aae-a576-64dd7a7152ac"
+source: "e39f2843f2ec7ead47718df9c6940cac4a3fcafd"
+inputs:
+  sourceBranch: "canai/CA-261222-RRLPAY"
+  source: "e39f2843f2ec7ead47718df9c6940cac4a3fcafd"
+  targetBranch: "test"
+  target: "6e457897996c0e2921f6da27e26843f35bfb589a"
+publicationIteration: 1
