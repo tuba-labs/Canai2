@@ -1,0 +1,13 @@
+ticketId: "CA-261222-DMUFR6"
+id: "0f00edfa-6c00-47fb-bd22-e465299ba212"
+timing:
+  started: "2026-12-22T00:57:21.524214300Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 1839
+    FIRST_INVOCATION: 13357
+    LAUNCH: 27
+    INVOCATION: 13357
+    PROMPT: 181
+    MODEL_REQUEST: 15196
