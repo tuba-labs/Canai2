@@ -8,6 +8,22 @@ proposal: !<update>
   content: "Board users can manage local YOLO investigations remotely. Each approved\
     \ plan or send with planning off authorizes one attempt. Never replay interrupted\
     \ work or create tickets from these conversations."
+publication:
+  revision: "5fc55d83aa01fc0e895ceb255df05e9fe042a801c4456a8fed211c5c382a8288"
+  result:
+    memoryId: "e07c7f77-67a9-3f19-a594-13d061a306ef.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Keep YOLO investigations local and authorize each attempt separately."
+    memory: "Board users can manage local YOLO investigations remotely. Each approved\
+      \ plan or send with planning off authorizes one attempt. Never replay interrupted\
+      \ work or create tickets from these conversations."
+    entryId: "09206ee0-dd18-3673-9009-9598e9e60e09"
+    title: "Keep YOLO investigations private and authorize each attempt separately."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-22T16:39:22.422887400Z"
 origin:
   ticketId: "CA-261222-G2XKXD"
   exchange: "a46b6e27-1610-4b94-ae88-ce762e89ad23"
