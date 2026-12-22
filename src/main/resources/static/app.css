@@ -1415,17 +1415,18 @@ details.dependency-review { margin-block: .6rem; }
   border-top: 1px solid var(--line);
 }
 .live-activity {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: .4rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: .6rem;
   margin-bottom: .25rem;
   color: var(--green);
   font-size: .9rem;
   font-variant-numeric: tabular-nums;
-}
-.live-activity span:last-child:not([data-activity-start-ms]) {
-  grid-column: 1 / -1;
   overflow-wrap: anywhere;
+}
+.live-activity .activity-status {
+  flex-basis: 100%;
   color: var(--muted);
 }
 .ticket-card-progress .resource-wait {
