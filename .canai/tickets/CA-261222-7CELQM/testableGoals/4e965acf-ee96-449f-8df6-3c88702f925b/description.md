@@ -1,0 +1,1 @@
+Stopping, retrying and completing investigations continue to work correctly. Interim replies and progress cannot be mistaken for a completed answer or bypass existing workflow and authorization restrictions.

@@ -1,0 +1,1 @@
+If delivery is rejected, unsupported or unconfirmed, the interface explains the outcome and preserves the draft and attachments for review without silently replaying the submission.

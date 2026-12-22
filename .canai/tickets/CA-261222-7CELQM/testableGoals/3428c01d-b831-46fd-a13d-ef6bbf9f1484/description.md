@@ -1,0 +1,1 @@
+User contributions, attachments, interim AI replies and the validated final answer remain distinguishable and correctly ordered after reconnection. Subsequent discussion and ticket drafting retain the relevant contributions.

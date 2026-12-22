@@ -1,0 +1,1 @@
+An unrelated question receives a brief deferral without starting separate research, additional AI requests or another investigation. The original investigation continues.
