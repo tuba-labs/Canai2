@@ -1,3 +1,5 @@
+import { withProgress } from "./request-progress.js";
+
 function message(author, text, html) {
   const row = document.createElement("article");
   row.className = author === "You" ? "chat-user" : "chat-answer";
@@ -105,10 +107,10 @@ export function bindAdvice(panel, mutate) {
   }
 
   for (const button of buttons) button.onclick = () => refresh(button);
-  reload.onclick = () => refresh();
+  reload.onclick = () => withProgress(refresh());
   panel.ontoggle = () => {
     clearTimeout(timer);
-    if (panel.open) return refresh();
+    if (panel.open) return withProgress(refresh());
   };
-  if (panel.open) refresh();
+  if (panel.open) withProgress(refresh());
 }

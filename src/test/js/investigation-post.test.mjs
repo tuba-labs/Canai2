@@ -9,7 +9,7 @@ test("only a user submission can post, including after availability and session 
   const fields = { strong: {}, span: {} };
   const notice = { dataset: state, querySelector: key => fields[key] };
   globalThis.document = Object.assign(new EventTarget(), {
-    getElementById: () => notice, querySelector: () => page,
+    getElementById: id => id === "restart-notice" ? notice : null, querySelector: () => page,
     querySelectorAll: key => key === ".investigation" ? [page] : []
   });
   globalThis.window = new EventTarget();

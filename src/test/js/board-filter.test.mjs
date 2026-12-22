@@ -30,10 +30,10 @@ function view(cards) {
   };
   const status = {};
   const bar = { querySelector: name => name === "input" ? input : status };
-  const board = {
-    querySelector: name => name === ".board-filter" ? bar : true,
+  const board = Object.assign(new EventTarget(), {
+    querySelector: name => name === ".board-filter" ? bar : name === ".lanes",
     querySelectorAll: name => name === ".ticket-list > *" ? cards : []
-  };
+  });
   const apply = setupTicketFilter(board, () => {});
   return { input, status, apply, filter(value) { input.value = value; return input.input(); } };
 }
@@ -74,7 +74,7 @@ test("filters investigations by title alongside tickets and clears invalid expre
   assert.deepEqual(cards.map(item => item.hidden), [true, false]);
   await filter("[");
   assert.ok(cards.every(item => !item.hidden));
-  assert.match(status.textContent, /Showing all items/);
+  assert.equal(status.textContent, "Invalid regular expression. Search ignored.");
 });
 
 test("only ID matches include dependents, independent of display order", async () => {

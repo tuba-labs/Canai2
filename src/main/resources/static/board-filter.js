@@ -1,3 +1,5 @@
+import { withProgress } from "./request-progress.js";
+
 function searchData(card) {
   const id = card.dataset.boardCard;
   if (!id) return { fields: [card.querySelector("strong").textContent] };
@@ -90,11 +92,11 @@ export function setupTicketFilter(board, restoreSelection) {
     return true;
   }
 
-  input.addEventListener("input", () => apply(board));
+  input.addEventListener("input", () => withProgress(apply(board)));
   board.addEventListener("click", event => {
     if (!event.target.closest("#candidate-filter")) return;
     filter = nextFilter[filter];
-    apply(board);
+    withProgress(apply(board));
   });
   apply(board);
   return apply;

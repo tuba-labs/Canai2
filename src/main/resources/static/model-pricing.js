@@ -44,7 +44,8 @@ function setupPricing(form) {
     try {
       if (preview) {
         for (const field of [input, cached, output]) body.delete(field.name);
-        const response = await mutate(form.dataset.suggest, { method: "POST", body }, true);
+        const response = await mutate(form.dataset.suggest,
+          { method: "POST", body, localProgress: true }, true);
         const result = await readOperation(response, update);
         showRates(result.rates);
         source.href = result.source;

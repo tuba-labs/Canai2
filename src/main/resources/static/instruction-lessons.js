@@ -1,3 +1,5 @@
+import { beginRequest } from "./request-progress.js";
+
 export function lessonPicker(panel) {
   const picker = panel.querySelector("#instruction-lessons");
   const search = picker.querySelector("input");
@@ -37,6 +39,7 @@ export function lessonPicker(panel) {
     if (loaded || !picker.open) return;
     loaded = true;
     status.textContent = "Loading Lessons…";
+    const finish = beginRequest();
     try {
       const response = await fetch(panel.dataset.url + "/lessons",
         { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000) });
@@ -48,6 +51,8 @@ export function lessonPicker(panel) {
     } catch {
       loaded = false;
       status.textContent = "Lessons unavailable. Reopen this list to retry or continue without them.";
+    } finally {
+      finish();
     }
   }
 

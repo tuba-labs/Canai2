@@ -6,6 +6,7 @@ test("announcement warnings use saved publishing consent and keep destination ed
   const publishBlog = { name: "publishBlog", defaultChecked: false, checked: false };
   const includeBlogDetails = { name: "includeBlogDetails", defaultChecked: false, checked: false };
   const publicUrl = { value: "", defaultValue: "" };
+  const field = value => ({ value, closest: () => ({}) });
   const delivery = { querySelector: () => ({}) };
   const button = Object.assign(new EventTarget(), { disabled: true });
   const dialog = Object.assign(new EventTarget(), { querySelector: () => new EventTarget() });
@@ -14,14 +15,26 @@ test("announcement warnings use saved publishing consent and keep destination ed
     dataset: {},
     querySelector: selector => ({
       "#homepage-create": button, "#homepage-review": button, "#homepage-confirm": dialog,
-      "#homepage-enable": {}, "#homepage-status": notice
+      "#homepage-enable": {}, "#homepage-save": {}, "#homepage-status": notice
     })[selector]
   });
   const form = Object.assign(new EventTarget(), {
-    elements: { publishBlog, includeBlogDetails, publicUrl }, dataset: {},
+    elements: { publishBlog, includeBlogDetails, publicUrl, repositoryUrl: field(""),
+      blogDestination: field("SEPARATE"), homepageLink: field("DEFAULT"), otherUrl: field("") },
+    dataset: {},
     querySelector: selector => selector === "#blog-delivery" ? delivery : status,
     querySelectorAll: () => [publishBlog, includeBlogDetails]
   });
+  const FormData = globalThis.FormData;
+  globalThis.FormData = class extends FormData {
+    constructor(source) {
+      super();
+      for (const [name, field] of Object.entries(source.elements)) {
+        if (!field.disabled && field.checked !== false) this.set(name, field.value ?? "true");
+      }
+    }
+  };
+  t.after(() => { globalThis.FormData = FormData; });
   const saved = {};
   const warning = {};
   const draft = { checked: false };
@@ -35,7 +48,7 @@ test("announcement warnings use saved publishing consent and keep destination ed
   });
   globalThis.document = {
     querySelector: selector => ({
-      "#publishing": form, "#homepage": homepage, "#saved-announcements": saved,
+      "#publishing": form, "#homepage": homepage, "#homepage-download": {}, "#saved-announcements": saved,
       "#announcement-choices": choices, "#announcement-warning": warning, "#announcement-levels": levels
     })[selector]
   };

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
+     data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
+<main>
+  <form method="post" action="/save" data-save-in-place>
+    <button type="submit">Save</button>
+  </form>
+  <dialog><button>Close</button></dialog>
+  <output></output>
+</main>
+<script type="module">
+  const result = document.querySelector("output");
+  function check(condition, message) {
+    result.textContent = message;
+    if (!condition) throw new Error(message);
+  }
+
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const bar = () => document.querySelector(".request-progress");
+  const form = document.querySelector("form");
+  const dialog = document.querySelector("dialog");
+  const calls = [];
+  let session;
+  let status;
+  const save = Promise.withResolvers();
+  const edit = Promise.withResolvers();
+  const report = Promise.withResolvers();
+  window.BroadcastChannel = undefined;
+  // Virtual time can jump forward while Chrome schedules a cross-tab lock.
+  Object.defineProperty(navigator, "locks", {value: undefined});
+  window.fetch = async (url, options) => {
+    if (url === "/status" || url === "/session") {
+      await (url === "/session" ? session : status)?.promise;
+      return Response.json({status: {phase: "NORMAL", instance: "fixture"}, heading: "", detail: ""},
+        {headers: {"X-Canai-Token": "renewed"}});
+    }
+    calls.push(options.method + " " + url);
+    if (url === "/save") return save.promise;
+    if (url === "/edit") return edit.promise;
+    if (url === "/report") return {
+      ok: true,
+      headers: new Headers({"Content-Disposition": 'attachment; filename="statistics.html"'}),
+      blob: () => report.promise
+    };
+    if (url === "/stream") await wait(300);
+    return new Response(null, {status: 204});
+  };
+
+  const { mutate } = await import("/restart.js");
+  let inserted = 0;
+  const count = new MutationObserver(records => {
+    for (const record of records) inserted += record.addedNodes.length;
+  });
+  count.observe(document.body, {childList: true});
+  await mutate("/quick", {method: "POST"});
+  check(!inserted, "Fast write touched the page");
+  await mutate("/stream", {method: "POST", localProgress: true});
+  check(!inserted, "Duplicated dedicated progress");
+  status = Promise.withResolvers();
+  window.dispatchEvent(new Event("online"));
+  await wait(300);
+  check(!inserted, "Background status poll touched the page");
+  status.resolve();
+
+  session = Promise.withResolvers();
+  form.requestSubmit();
+  check(form.inert && !bar(), "Form did not start immediately");
+  await wait(300);
+  const active = bar();
+  check(active?.role === "progressbar" && active.ariaLabel && !active.hasAttribute("aria-valuenow"),
+    "Missing indeterminate progress during session check");
+  const style = getComputedStyle(active);
+  check(style.position === "fixed" && style.pointerEvents === "none" &&
+    active.getBoundingClientRect().width === document.documentElement.clientWidth,
+    "Progress should span the screen without blocking controls");
+  session.resolve();
+  const update = mutate("/edit", {method: "PUT"}).catch(error => error.name);
+  await wait(50);
+  check(calls.join() === "POST /quick,POST /stream,POST /save,PUT /edit", "Unexpected requests");
+  save.resolve(new Response('<p role="alert">Review your changes.</p>', {status: 409}));
+  await wait(50);
+  check(!form.inert && form.querySelector("[data-submit-error]") && active === bar() && inserted === 1,
+    "Form error interrupted another request");
+  edit.reject(new DOMException("Cancelled", "AbortError"));
+  check(await update === "AbortError" && !bar(), "Abort left progress behind");
+
+  dialog.showModal();
+  await mutate("/stream", {method: "POST"});
+  check(inserted === 2 && !bar() && document.activeElement === dialog.querySelector("button"),
+    "Modal focus or cleanup failed");
+  dialog.close();
+
+  form.setAttribute("action", "/report");
+  form.dataset.download = "";
+  const exported = Promise.withResolvers();
+  let reportBytes;
+  URL.createObjectURL = blob => {
+    reportBytes = blob.size;
+    return "blob:fixture";
+  };
+  HTMLAnchorElement.prototype.click = function () { exported.resolve(this); };
+  form.requestSubmit();
+  await wait(300);
+  check(form.inert && bar(), "Export stopped before the report arrived");
+  report.resolve(new Blob(["Report"]));
+  const link = await exported.promise;
+  await wait(0);
+  check(link.download === "statistics.html" && link.href === "blob:fixture" && reportBytes === 6 &&
+    !form.inert && !bar() && !form.querySelector("[data-submit-error]"), "Incorrect report handoff");
+  result.textContent = "Passed";
+</script>
+</html>

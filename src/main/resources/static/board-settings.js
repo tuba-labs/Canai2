@@ -1,3 +1,5 @@
+import { withProgress } from "./request-progress.js";
+
 function enhanceModelPickers() {
   const catalog = document.getElementById("harness-model-options");
   if (!catalog) {
@@ -146,11 +148,11 @@ function enhanceMcp(form) {
   }
 
   testing.addEventListener("input", update);
-  check.addEventListener("click", () => request(false));
+  check.addEventListener("click", () => withProgress(request(false)));
   form.addEventListener("submit", event => {
     event.preventDefault();
     update();
-    if (!install.disabled) request(true);
+    if (!install.disabled) withProgress(request(true));
   });
   request(false, true);
 }

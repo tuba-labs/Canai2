@@ -1,3 +1,5 @@
+import { withProgress } from "./request-progress.js";
+
 const nav = document.querySelector(".board-settings-nav");
 const tabs = [...nav.querySelectorAll("[data-tab]")];
 const panels = [...document.querySelectorAll("[data-settings-panel]")];
@@ -97,7 +99,7 @@ async function loadTabs() {
 
 function filter() {
   if (input.value.trim() && !loading && loaded.size < tabs.length) {
-    loading = loadTabs().finally(() => { loading = null; render(); });
+    loading = withProgress(loadTabs()).finally(() => { loading = null; render(); });
   }
   render();
 }

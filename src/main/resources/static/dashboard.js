@@ -2,6 +2,7 @@ import { charts, ranking } from "./dashboard-charts.js";
 import { dimensions, filters, pretty } from "./dashboard-filters.js";
 import { exportCsv } from "./dashboard-csv.js";
 import { resources } from "./dashboard-resources.js";
+import { beginRequest } from "./request-progress.js";
 
 const byId = id => document.getElementById(id);
 const form = byId("selection");
@@ -147,6 +148,7 @@ async function inspect() {
   params.set("to", Math.min(+selected + hour, snapshot.to));
   const controller = new AbortController();
   inspection = controller;
+  const finish = beginRequest();
   try {
     const response = await fetch(url + "/executions?" + params, {signal: controller.signal, cache: "no-store"});
     if (!response.ok) throw Error();
@@ -178,6 +180,8 @@ async function inspect() {
     }
   } catch (error) {
     if (error.name !== "AbortError") status.textContent = "Execution details unavailable.";
+  } finally {
+    finish();
   }
 }
 
@@ -241,6 +245,7 @@ async function refresh() {
   byId("snapshot").textContent = "";
   byId("coverage").textContent = "";
   byId("status").textContent = "Loading usage…";
+  const finish = beginRequest();
   try {
     const response = await fetch(url + "/snapshot?" + params, {signal: controller.signal, cache: "no-store"});
     if (response.status === 400) throw new RangeError();
@@ -254,6 +259,8 @@ async function refresh() {
     if (controller.signal.aborted) return;
     byId("status").textContent = error instanceof RangeError
         ? "Select a valid UTC range of up to one year." : "Usage unavailable. Press Refresh to retry.";
+  } finally {
+    finish();
   }
 }
 
