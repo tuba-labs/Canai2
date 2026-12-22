@@ -12,6 +12,33 @@ proposal: !<update>
     \ Maintenance history remains readable. Keep YOLO work outside synchronized board\
     \ history, development reports, screenshots, videos and blog announcements. Settings\
     \ and execution authorization remain local to the board registration."
+publication:
+  revision: "df0387267bfe1d9b537ffe56a57d13d8e3d9428de49730068cf98cc51e8b77ff"
+  result:
+    memoryId: "db2c55ef-ded5-32f4-8b60-19600f4b53e9.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Archive completed maintenance and YOLO tickets locally without\
+      \ publishing their logs."
+    memory: "YOLO tickets, attachments and execution exchanges remain outside synchronized\
+      \ board history. Human approval from Test deletes the local ticket and its execution\
+      \ files. Preserve only local ticket and prerequisite identifiers needed to satisfy\
+      \ dependencies. Keep requested outputs saved elsewhere. Never publish YOLO work\
+      \ through development reports, screenshots, video or blog announcements. Settings\
+      \ and execution authorization remain local to the board registration.\n\nMove\
+      \ completed maintenance and YOLO tickets to the local canai-logs branch, which\
+      \ Canai never pushes. Preserve ticket records, attachments and execution exchanges.\
+      \ Keep YOLO run files and separately saved outputs. Human approval removes YOLO\
+      \ tickets from the board while retaining local dependency receipts. Maintenance\
+      \ history remains readable. Keep YOLO work outside synchronized board history,\
+      \ development reports, screenshots, videos and blog announcements. Settings\
+      \ and execution authorization remain local to the board registration."
+    entryId: "e19d0e48-8155-368e-8563-2185d5d9a78a"
+    title: "Keep YOLO ticket history local and delete it on human acceptance."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-22T16:38:09.034695300Z"
 origin:
   ticketId: "CA-261222-EWMUKL"
   exchange: "0dde4e24-8aeb-4680-9419-6616992e43d4"

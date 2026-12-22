@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Concurrent edits do not block valid AI rewrites by stable entry ID. Product\
     \ knowledge stays under human review. The last published Lesson rewrite becomes\
     \ current."
+publication:
+  revision: ""
+  result:
+    memoryId: "f3cfc88b-6d1c-39cc-bff5-2aa7c134cec8.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Allow concurrent knowledge rewrites without blocking ticket handoff."
+    memory: "Concurrent edits do not block valid AI rewrites by stable entry ID. Product\
+      \ knowledge stays under human review. The last published Lesson rewrite becomes\
+      \ current."
+    entryId: "b708700d-ba3c-361c-86a5-2ce773fc7c79"
+    title: "Allow concurrent knowledge rewrites without blocking ticket handoff."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-22T16:37:50.628030900Z"
 origin:
   ticketId: "CA-261222-DALJHC"
   exchange: "a0ff8228-ad9c-4a9e-9d65-1e99fa663ac1"
