@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.EnumSet;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -11,6 +12,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.ticket.health.HealthCheck;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Component
@@ -71,6 +73,21 @@ class BoardSettingsStore {
 
   void saveYolo(BoardBaseDbo board, YoloSettingsDbo value) throws IOException {
     yaml.save(yoloFile(board), value);
+  }
+
+  HealthSettingsDbo health(BoardBaseDbo board) throws IOException {
+    return yaml.load(healthFile(board), HealthSettingsDbo.class)
+        .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()))
+        .orElseGet(() -> new HealthSettingsDbo(board.gitPath(), false, "02:00", "05:00",
+            12, EnumSet.allOf(HealthCheck.class)));
+  }
+
+  void saveHealth(BoardBaseDbo board, HealthSettingsDbo value) throws IOException {
+    yaml.save(healthFile(board), value);
+  }
+
+  private Path healthFile(BoardBaseDbo board) throws IOException {
+    return boards.sourceCheckoutDirectory(board).resolveSibling("code-health.yml");
   }
 
   DreamSettingsDbo dreaming(BoardBaseDbo board) throws IOException {

@@ -123,13 +123,15 @@ class BoardTicketQueue {
           .filter(TicketWorkEligibility::canInspect)
           .filter(ticket -> !active.test(new Key(board.id(), ticket.id())))
           .toList();
-      final boolean skipDreams = waiting.stream().anyMatch(t -> t.type() == TicketType.DREAMING)
+      final boolean skipDreams = waiting.stream().anyMatch(t -> t.ticketSubState()
+          .filter(step -> step == STEPS.DREAMING || step == STEPS.CODE_HEALTH).isPresent())
           && settings.knowledgeDisabled(board);
       final boolean checkBranches = waiting.stream().anyMatch(TicketWorkEligibility::needsWorkspace);
       final boolean availableBranches = !checkBranches || readiness.canAttempt(board, now);
       final DependencyGate.Snapshot snapshot = dependencies.snapshot(board, store);
       return waiting.stream()
-          .filter(ticket -> !skipDreams || ticket.type() != TicketType.DREAMING)
+          .filter(ticket -> !skipDreams || ticket.ticketSubState()
+              .filter(step -> step == STEPS.DREAMING || step == STEPS.CODE_HEALTH).isEmpty())
           .flatMap(ticket -> inspect(board, store, ticket, now, cutoff, available).stream())
           .filter(candidate -> candidate.repair() || (availableBranches
               || !TicketWorkEligibility.needsWorkspace(candidate.ticket()))
@@ -208,6 +210,9 @@ class BoardTicketQueue {
       TicketMetadata ticket, Set<String> available) throws IOException {
     final TicketId id = ticket.id();
     final TicketSubState step = ticket.ticketSubState().orElse(null);
+    if (ticket.health().filter(state -> state.paused()).isPresent()) {
+      return Optional.empty();
+    }
     if (step == STEPS.CANCELING) {
       if (cleanup.engine(board).isEmpty()) {
         return Optional.empty();

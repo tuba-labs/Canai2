@@ -5,7 +5,6 @@ import java.util.StringJoiner;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.data.TicketUsage;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
-import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo.Verdict;
@@ -19,7 +18,7 @@ record ManualTestCard(String cost, String tooltip, ManualTestResults goals, long
     final List<AiTestDbo> tests = store.aiTests().current(ticket);
     final long passed = tests.stream().filter(test -> test.verdict() == Verdict.PASSED).count();
     final long failed = tests.stream().filter(test -> test.verdict() == Verdict.FAILED).count();
-    final long missing = ticket.type() == TicketType.IMPLEMENTATION
+    final long missing = ticket.type().standardImplementation()
         ? goals.total() - passed - failed : 0;
     final TicketUsage usage = TicketUsage.summarize(
         estimator.estimateRuns(store.prompts().history(ticket.id())));

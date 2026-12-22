@@ -221,6 +221,7 @@ public class HarnessRunManager {
               exchange.type().integratesTesting()));
     }
     if (exchange.type() == PromptType.DESIGN || exchange.type() == PromptType.REPAIR
+        || exchange.type() == PromptType.CODE_HEALTH
         || exchange.type() == PromptType.DREAMING || exchange.type().maintenance()) {
       // The ticket worker already holds a write slot. Both operations have read-only access.
       return launch(harness, request, access -> access.connect(board, exchange.contextRevision()));

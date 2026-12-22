@@ -36,7 +36,8 @@ final class GitDreamEvidence implements DreamEvidence {
     }
     // A review's own archive must never generate the next review.
     final LocalGitCommand.Result dreams = run(board, "grep", "-l", "-E",
-        "^type: [[:punct:]]?DREAMING[[:punct:]]?$", head, "--", ARCHIVE + "*/*/ticket.yml");
+        "^type: [[:punct:]]?(DREAMING|CODE_HEALTH)[[:punct:]]?$", head, "--",
+        ARCHIVE + "*/*/ticket.yml");
     if (dreams.exit() != 1) {
       dreams.require("Identify archived Dreaming tickets");
     }

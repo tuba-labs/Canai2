@@ -28,7 +28,8 @@ record ReleaseMembership(TicketBoard board, TicketGitRepoStorage store) {
 
   private Optional<ReleaseMemberDbo> member(TicketId release, TicketMetadata ticket,
       Predicate<String> included) {
-    if (!ticket.type().implementation()) {
+    if (!ticket.type().implementation() || ticket.health().filter(state -> state.noChanges())
+        .isPresent()) {
       return Optional.empty();
     }
     final TicketId id = ticket.id();

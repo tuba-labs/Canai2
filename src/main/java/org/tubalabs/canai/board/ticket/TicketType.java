@@ -6,9 +6,14 @@ public enum TicketType {
   MAINTENANCE,
   YOLO,
   DREAMING,
+  CODE_HEALTH,
   RELEASE_CANDIDATE;
 
   public boolean implementation() {
-    return this == IMPLEMENTATION || this == MICRO_IMPLEMENTATION;
+    return standardImplementation() || this == MICRO_IMPLEMENTATION;
+  }
+
+  public boolean standardImplementation() {
+    return this == IMPLEMENTATION || this == CODE_HEALTH;
   }
 }

@@ -25,7 +25,8 @@ public record ReportCapture(BoardBaseDbo board, BoardSettingsManager settings,
                             TicketGitRepoStorage store) {
   public boolean record(TicketId id) {
     final TicketMetadata ticket = store.metadata(id);
-    if (!ticket.type().implementation() || ticket.responseVersion() == 0) {
+    if (ticket.health().isPresent() || !ticket.type().implementation()
+        || ticket.responseVersion() == 0) {
       return false;
     }
     final Optional<UUID> exchange = store.tested(id, ticket.responseVersion())

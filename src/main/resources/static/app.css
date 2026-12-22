@@ -1540,6 +1540,9 @@ details.dependency-review { margin-block: .6rem; }
 #settings-results ul { columns: 2 20rem; padding-inline-start: 1.25rem; }
 #settings-results li { break-inside: avoid; margin-bottom: .3rem; }
 .settings-unit { margin-inline-start: .25rem; color: var(--muted); }
+.health-checks { display: grid; gap: .45rem; width: min(100%, 38rem); }
+.health-checks label { display: flex; gap: .55rem; align-items: baseline; }
+.health-checks input { flex: none; margin: 0; }
 #caching .settings-control { width: min(100%, 34rem); }
 #caching input[type="number"] { display: inline-block; width: min(10rem, 65%); }
 #caching .settings-group > .settings-note { margin-bottom: .5rem; }

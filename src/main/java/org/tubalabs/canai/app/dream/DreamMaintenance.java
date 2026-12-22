@@ -152,10 +152,11 @@ public final class DreamMaintenance {
 
   private boolean busy(BoardBaseDbo board) throws IOException {
     return Thread.currentThread().isInterrupted() || tickets.forBoard(board).tickets().listActive()
-        .stream().anyMatch(ticket -> ticket.status() == TicketStatus.RUNNING);
+        .stream().anyMatch(ticket -> ticket.status() == TicketStatus.RUNNING
+            && ticket.health().filter(state -> state.investigating() && !ticket.ready()).isEmpty());
   }
 
-  static ZonedDateTime windowStart(DreamSettingsDbo policy, ZonedDateTime now) {
+  public static ZonedDateTime windowStart(DreamSettingsDbo policy, ZonedDateTime now) {
     final LocalTime start = LocalTime.parse(policy.start());
     final LocalDate date = now.toLocalTime().isBefore(start)
         ? now.toLocalDate().minusDays(1) : now.toLocalDate();

@@ -24,7 +24,7 @@ public final class PromptVariables {
       case TICKET_CLASSIFICATION -> List.of("classificationScope", "allCategories");
       case ADVICE -> List.of("blocker", "message");
       case REPAIR -> List.of("blocker");
-      case DREAMING, DREAM_UPDATE -> List.of("dreamEvidence", "maxFactCharacters");
+      case CODE_HEALTH, DREAMING, DREAM_UPDATE -> List.of("dreamEvidence", "maxFactCharacters");
       case FACT_REWRITE -> List.of("entryText", "maxFactCharacters");
       case INVESTIGATION, INVESTIGATION_INTERVIEW ->
           List.of("repository", "attachments", "message");

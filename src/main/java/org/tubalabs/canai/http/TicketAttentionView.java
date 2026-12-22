@@ -116,6 +116,7 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
 
   private static String type(TicketMetadata ticket, String fallback) {
     return switch (ticket.ticketSubState().map(TicketSubState::name).orElse("")) {
+      case "CODE_HEALTH" -> "Code health";
       case "MAINTENANCE_PLAN" -> "Maintenance plan";
       case "MAINTENANCE_EXECUTE" -> "Maintenance execution";
       case "MAINTENANCE_VERIFY" -> "Maintenance verification";

@@ -21,7 +21,8 @@ public record RecoveryActions(boolean retryQueued, boolean rework, boolean archi
         && ticket.responseVersion() == 0 && ticket.releaseCandidate().isEmpty();
     final boolean draft = !queued && !store.recoveries().linked(ticket.id(), blocker.reference());
     return new RecoveryActions(queued, rework, invalid && cancel,
-        cancel && ticket.maintenance().isEmpty() && ticket.type() != TicketType.DREAMING, draft);
+        cancel && ticket.maintenance().isEmpty() && ticket.type() != TicketType.DREAMING
+            && ticket.health().filter(state -> state.investigating()).isEmpty(), draft);
   }
 
   static RecoveryActions cleanup(boolean linked) {

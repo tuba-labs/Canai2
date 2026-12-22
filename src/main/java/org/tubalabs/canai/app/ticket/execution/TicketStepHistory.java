@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRequests;
@@ -32,6 +33,10 @@ class TicketStepHistory {
   }
 
   static Optional<SavedReply> reusableReply(TicketExecution execution, TicketDbo ticket) {
+    if (ticket.ready() && ticket.ticketSubState()
+        .filter(TicketStatus.RUNNING.substate().CODE_HEALTH::equals).isPresent()) {
+      return Optional.empty();
+    }
     final Optional<TicketPromptExchange> latest = latest(execution, ticket);
     if (execution.store().currentRetry(ticket.id()).isPresent() || latest
         .flatMap(TicketPromptExchange::response)

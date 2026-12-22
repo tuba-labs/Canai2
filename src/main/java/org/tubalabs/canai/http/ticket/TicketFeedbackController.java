@@ -115,6 +115,21 @@ class TicketFeedbackController {
         (store, key) -> approvals.decide(store, key, source, review));
   }
 
+  @PostMapping("/health/accept")
+  String acceptHealth(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam int responseVersion,
+      @RequestParam(defaultValue = "") String ticketToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, ticketToken, "Review the current Code health results.");
+    return change(id, ticketId, "", "Code health accepted and archived.", redirect,
+        (store, key) -> {
+          if (store.metadata(key).health().filter(state -> state.noChanges()).isEmpty()) {
+            throw new IllegalArgumentException("Expected Code health without source changes.");
+          }
+          TestResolution.ACCEPT.queue(store, key, version, responseVersion);
+        });
+  }
+
   @PostMapping("/maintenance/accept")
   String accept(@PathVariable String id, @PathVariable String ticketId,
       @RequestParam long version, @RequestParam int responseVersion,

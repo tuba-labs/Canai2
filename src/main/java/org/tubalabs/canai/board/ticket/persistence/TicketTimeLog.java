@@ -66,6 +66,8 @@ public final class TicketTimeLog {
       phase = Phase.MANUAL_TEST;
     } else if (ticket.status() == TicketStatus.DONE) {
       phase = Phase.DONE;
+    } else if (ticket.health().filter(state -> state.paused()).isPresent()) {
+      phase = Phase.PAUSED;
     } else if (ticket.ready()) {
       phase = Phase.QUEUED;
     } else {

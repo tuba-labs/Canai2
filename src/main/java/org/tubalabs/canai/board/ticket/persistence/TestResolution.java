@@ -42,6 +42,9 @@ public enum TestResolution {
               ? ManualTestReadiness.PASSED : ManualTestReadiness.FAILED)) {
         throw new TicketOptimisticLockingException("The test results changed.");
       }
+      if (this == ACCEPT && ticket.health().filter(state -> state.noChanges()).isPresent()) {
+        return store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.DONE).build());
+      }
       if (ticket.type() == TicketType.YOLO) {
         if (this == ACCEPT) {
           store.acceptYolo(ticket);

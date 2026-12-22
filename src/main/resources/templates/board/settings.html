@@ -7,7 +7,7 @@
   <a th:replace="~{layout :: boardBackLink}"></a>
   <div th:replace="~{fragments/board-settings-nav :: navigation(
       ${appearanceError != null ? 'appearance' :
-        (dreamError != null or dreamSaved == true ? 'dreaming' :
+        (dreamError != null or dreamSaved == true or healthError != null or healthSaved == true ? 'dreaming' :
         (cacheError != null or cachingSaved == true ? 'caching' : (editedTab ?: savedTab ?: 'general')))})}"></div>
   <p th:replace="~{layout :: promptUpdates}"></p>
   <div class="settings-shell">
@@ -232,6 +232,7 @@
           <button class="primary-action" type="submit">Save Dreaming settings</button>
         </div>
       </form>
+      <section th:replace="~{fragments/code-health :: settings}"></section>
     </section>
     <section class="settings-pane" data-settings-panel="board-defaults" id="board-defaults" aria-label="Board defaults">
       <div th:replace="~{fragments/board-settings :: editor(

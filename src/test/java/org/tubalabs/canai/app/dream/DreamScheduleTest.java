@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.health.HealthReviews;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.DreamSettingsDbo;
 
@@ -35,7 +36,8 @@ class DreamScheduleTest {
     final BoardBaseService boards = mock(BoardBaseService.class);
     final DreamMaintenance maintenance = mock(DreamMaintenance.class);
     final RestartAdmission admission = new RestartAdmission();
-    final DreamWorker worker = new DreamWorker(boards, admission, maintenance);
+    final DreamWorker worker = new DreamWorker(boards, admission, maintenance,
+        mock(HealthReviews.class));
     final CountDownLatch started = new CountDownLatch(1);
     final CountDownLatch stopping = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);

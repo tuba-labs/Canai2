@@ -36,6 +36,11 @@
     Dreaming reviews board knowledge with the investigation engine.
     <a th:href="@{/r/{id}/dreams(id=${board.id})}">Review dreams</a>
   </p>
+  <p class="ticket-notice" th:if="${editorTicket != null && editorTicket.health.isPresent()}">
+    <span th:text="${editorTicket.health.get().progress()}"></span>
+    <a th:if="${editorTicket.health.get().paused()}" th:href="@{/r/{id}/settings(id=${board.id})} + '#dreaming'">
+      Continue in Dreaming settings</a>
+  </p>
   <p th:replace="~{fragments/tickets :: registered}"></p>
   <p th:replace="~{fragments/tickets :: actionError}"></p>
   <p class="ticket-notice" role="status" th:if="${ticketSaved}">Ticket saved.</p>
@@ -422,7 +427,8 @@
       </p>
       <th:block th:if="${form.ticketType != 'DREAMING'}">
       <div th:replace="~{fragments/engine-choice :: engine(
-           'Design', 'Design', 'designEngine', null, false, 'board', null)}"></div>
+           ${form.ticketType == 'CODE_HEALTH' ? 'Investigation' : 'Design'},
+           'Design', 'designEngine', null, false, 'board', null)}"></div>
       <div th:replace="~{fragments/engine-choice :: engine(
            'Implementation', 'Implementation', 'implementationEngine', null, false, 'board', null)}"></div>
       </th:block>

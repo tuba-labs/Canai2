@@ -45,6 +45,8 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationService;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentService;
 import org.tubalabs.canai.board.ticket.design.TicketRunningDesignService;
+import org.tubalabs.canai.board.ticket.health.CodeHealthDbo;
+import org.tubalabs.canai.board.ticket.health.HealthBatchDbo;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
 import org.tubalabs.canai.board.ticket.history.TicketActivityDbo;
 import org.tubalabs.canai.board.ticket.history.TicketPreparationDbo;
@@ -128,6 +130,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final TicketHistoryService history;
   private final ChildRecords<TicketActivityDbo> activities;
   private final ChildRecords<TicketPreparationDbo> preparations;
+  private final ChildRecords<HealthBatchDbo> healthBatches;
   private final ChildRecords<ManualHookDbo> manualHooks;
   private final ChildRecords<TicketOriginDbo> origins;
   @Getter(AccessLevel.NONE)
@@ -208,6 +211,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     history = core;
     activities = new ChildRecords<>(board, documents.ticketActivities());
     preparations = new ChildRecords<>(board, documents.preparations());
+    healthBatches = new ChildRecords<>(board, documents.healthBatches());
     manualHooks = new ChildRecords<>(board, documents.manualHooks());
     maintenanceEvents = new ChildRecords<>(board, documents.maintenanceEvents());
     merges = new ChildRecords<>(board, documents.merges());
@@ -451,7 +455,18 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       final TicketPromptRequestDbo request = new TicketPromptRequestDbo(id, UUID.randomUUID(),
           prompt.type(), prompt.text(), engine, nextWorkTime(id), prompt.contextRevision());
       try (final TicketWrite write = board.writes().begin(id, dir)) {
-        board.stageReadiness(write, dir, false);
+        if (prompt.type() == PromptType.CODE_HEALTH) {
+          final CodeHealthDbo state = ticket.health().orElseThrow();
+          if (state.phase() != CodeHealthDbo.Phase.REVIEW
+              || state.consumed() >= state.allowance()) {
+            throw new TicketOptimisticLockingException("Review budget is exhausted.");
+          }
+          final CodeHealthDbo charged = state.toBuilder().consumed(state.consumed() + 1).build();
+          write.yaml("ticket.yml", ticket.toBuilder().health(Optional.of(charged))
+              .ready(false).version(Math.incrementExact(version)).build());
+        } else {
+          board.stageReadiness(write, dir, false);
+        }
         prompts.stageInitial(write, id, List.of(new TicketPromptAttempt(request, Optional.empty())));
         if (prompt.suppliedKnowledge().isPresent() || !prompt.knowledgeRevisions().isEmpty()) {
           knowledgeContexts.stage(write, new TicketKnowledgeContextDbo(id, request.id(),
@@ -782,6 +797,17 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       }
       core.acceptYolo(ticket, dependencies.list(id));
       return null;
+    });
+  }
+
+  public TicketDbo acceptHealthBatch(TicketDbo next, UUID exchange) {
+    final HealthBatchDbo batch = new HealthBatchDbo(next.id(), exchange,
+        next.health().orElseThrow().completed());
+    return core.saveWithChildren(next, (ticket, write) -> {
+      healthBatches.stage(write, batch, Optional.empty());
+      if (ticket.health().orElseThrow().paused()) {
+        timeLog().stage(write, ticket.id(), ticket.version(), board.now(), Phase.PAUSED);
+      }
     });
   }
 

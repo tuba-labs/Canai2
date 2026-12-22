@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="settings" class="settings-editor" aria-labelledby="health-title">
+  <section class="settings-group">
+    <h2 id="health-title">Code health</h2>
+    <p class="board-form-error" role="alert" th:if="${healthError}" th:text="${healthError}"></p>
+    <p class="settings-saved" role="status" th:if="${healthSaved}">Code health settings saved.</p>
+    <div class="settings-row">
+      <span class="settings-label">Repository review</span>
+      <div class="settings-control">
+        <a th:if="${healthTicket != null}"
+           th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${healthTicket.id.value})}">Open review</a>
+        <p class="settings-note" th:if="${healthTicket != null}"
+           th:text="${healthTicket.health.get().progress()}"></p>
+        <form method="post" th:if="${healthTicket == null or healthTicket.health.get().paused()}"
+              th:action="@{/r/{id}/settings/health/run(id=${board.id})}">
+          <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+          <input type="hidden" name="resume" th:if="${healthTicket != null}" th:value="${healthTicket.version}">
+          <button class="secondary-action" type="submit" th:disabled="${knowledgeDisabled}"
+                  th:text="${healthTicket == null ? 'Run Code health now' : 'Continue review'}"></button>
+        </form>
+        <p class="settings-note" th:if="${knowledgeDisabled}">Enable Knowledge to resume reviews.</p>
+        <p class="settings-note" data-search-description>Reviews use saved checks and one testing revision.
+          Only your selected fixes go to implementation. Dreaming auto-approval never applies.</p>
+      </div>
+    </div>
+  </section>
+  <form method="post" class="settings-editor" th:action="@{/r/{id}/settings/health(id=${board.id})}">
+    <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+    <div class="settings-row">
+      <label class="settings-label" for="health-enabled">Schedule Code health</label>
+      <div class="settings-control">
+        <input id="health-enabled" type="checkbox" name="enabled" th:checked="${health.enabled}">
+        <p class="settings-note" data-search-description>Start or continue one review per daily window
+          during idle time, independently of Dreaming.</p>
+      </div>
+    </div>
+    <div class="settings-row">
+      <label class="settings-label" for="health-start">Daily start</label>
+      <div class="settings-control">
+        <input id="health-start" type="time" name="start" th:value="${health.start}" required>
+        <p class="settings-note" th:text="|Server time · ${zone}|"></p>
+      </div>
+    </div>
+    <div class="settings-row">
+      <label class="settings-label" for="health-end">End</label>
+      <div class="settings-control">
+        <input id="health-end" type="time" name="end" th:value="${health.end}" required>
+        <p class="settings-note">An earlier end continues into the next day.</p>
+      </div>
+    </div>
+    <div class="settings-row">
+      <label class="settings-label" for="health-budget">Investigation runs</label>
+      <div class="settings-control">
+        <input id="health-budget" type="number" name="budget" min="1" required th:value="${health.budget}">
+        <p class="settings-note" data-search-description>Each AI invocation costs one run, including discovery
+          and retries. Allow 3 for one component with up to 6 checks, or 34 for two components with all checks.
+          Each group of 6 checks needs one run per component plus a cross-component review.</p>
+        <p class="settings-note">At the limit, use Continue review or wait for the next enabled window
+          to add this budget. Completed batches stay saved. Fixes and verification have no investigation limit.</p>
+      </div>
+    </div>
+    <section class="settings-group" aria-labelledby="health-checks">
+      <h2 id="health-checks">Checks for new reviews</h2>
+      <div class="settings-row" role="group" th:each="group : ${healthGroups}" th:aria-label="${group.key}">
+        <span class="settings-label" th:text="${group.key}"></span>
+        <div class="settings-control health-checks">
+          <label th:each="check : ${group.value}">
+            <input type="checkbox" name="checks" th:value="${check.name()}"
+                   th:checked="${health.checks.contains(check)}">
+            <span th:text="${check.label()}"></span>
+          </label>
+        </div>
+      </div>
+    </section>
+    <div class="settings-actions">
+      <button class="primary-action" type="submit">Save Code health settings</button>
+    </div>
+  </form>
+</section>
+</body>
+</html>

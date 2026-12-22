@@ -339,6 +339,23 @@ class BoardSettingsControllerTest {
         "/r/night/settings/prompts?type=DREAMING");
     mvc.perform(get(path + "/prompts").param("type", "DREAMING")).andExpect(status().isOk())
         .andExpect(content().string(containsString("dreamEvidence")));
+    final String health = path + "/health";
+    final String html = page.getResponse().getContentAsString();
+    assertThat(html).contains("Run Code health now", "Power of Ten", "SQL and query quality",
+        "Change history", "Security", "Investigation runs", "Continue review");
+    assertThat(html.split("name=\"checks\"")).hasSize(62);
+    mvc.perform(post(health + "/run")).andExpect(status().isForbidden());
+    mvc.perform(submit(page, health).param("start", "22:00").param("end", "04:00")
+        .param("budget", "2")).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Select at least one Code health check.")))
+        .andExpect(content().string(containsString("data-active-tab=\"dreaming\"")));
+    mvc.perform(submit(page, health).param("start", "22:00").param("end", "04:00")
+        .param("budget", "2").param("enabled", "true").param("checks", "SQL", "AUTH"))
+        .andExpect(redirectedUrl(path + "#dreaming"));
+    assertThat(settings.health(board).checks()).extracting(Enum::name)
+        .containsExactlyInAnyOrder("SQL", "AUTH");
+    assertThat(settings.health(board).budget()).isEqualTo(2);
+    assertThat(settings.health(board.toBuilder().gitPath("other").build()).enabled()).isFalse();
     final String run = "/r/night/dreams/run";
     mvc.perform(post(run)).andExpect(status().isForbidden());
     assertThat(settings.dreaming(board).autoApprove()).isFalse();

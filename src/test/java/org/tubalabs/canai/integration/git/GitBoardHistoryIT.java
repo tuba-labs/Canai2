@@ -71,6 +71,9 @@ class GitBoardHistoryIT {
     Files.writeString(root.resolve(next).resolve("ticket.yml"), "next");
     Files.writeString(root.resolve(next).resolve("feedback.md"), "feedback");
     final Path dream = root.resolve(".canai/tickets_done/2026-12/CA-261219-ABC236");
+    final Path health = root.resolve(".canai/tickets_done/2026-12/CA-261219-ABC237");
+    Files.createDirectories(health);
+    Files.writeString(health.resolve("ticket.yml"), "type: CODE_HEALTH\n");
     Files.createDirectories(dream);
     Files.writeString(dream.resolve("ticket.yml"), "type: \"DREAMING\"\n");
     commit(root);

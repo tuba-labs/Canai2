@@ -360,6 +360,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.TICKET_CLASSIFICATION, PromptType.CATEGORY_DISCOVERY,
         PromptType.INSTRUCTION_DRAFT, PromptType.DREAM_UPDATE,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
+        PromptType.CODE_HEALTH,
         PromptType.DREAMING, PromptType.FACT_REWRITE, PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
         PromptType.MAINTENANCE_PLAN, PromptType.MAINTENANCE_EXECUTE, PromptType.MAINTENANCE_VERIFY,
         PromptType.MICRO_IMPLEMENTATION, PromptType.IMPLEMENTATION,
@@ -377,7 +378,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case TICKET_CLASSIFICATION ->
             new PromptInput.Classification(ticket.id(), false, List.of("Board"));
         case CATEGORY_CHECK -> new PromptInput.Category("Board");
-        case DREAMING, DREAM_UPDATE -> new PromptInput.Dream("Pinned archive range");
+        case CODE_HEALTH, DREAMING, DREAM_UPDATE -> new PromptInput.Dream("Pinned archive range");
         case CATEGORY_DISCOVERY -> new PromptInput.Discovery("[{\"category\":\"Board\"}]");
         case INSTRUCTION_DRAFT -> new PromptInput.Instructions("{\"name\":\"Toolbar\"}");
         case FACT_REWRITE -> new PromptInput.Fact("Keep the queue visible.", 30);
@@ -395,7 +396,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case INVESTIGATION, INVESTIGATION_INTERVIEW, INVESTIGATION_TO_TICKETS -> "Review the board";
         case TICKET_CLASSIFICATION -> ticket.title();
         case CATEGORY_CHECK -> "proposedCategory: Board";
-        case DREAMING, DREAM_UPDATE -> "Pinned archive range";
+        case CODE_HEALTH, DREAMING, DREAM_UPDATE -> "Pinned archive range";
         case CATEGORY_DISCOVERY -> "[{\"category\":\"Board\"}]";
         case INSTRUCTION_DRAFT -> "{\"name\":\"Toolbar\"}";
         case FACT_REWRITE -> "Keep the queue visible.";
@@ -458,6 +459,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_INTERVIEW
           && type != PromptType.INVESTIGATION_TO_TICKETS
           && type != PromptType.ADVICE && type != PromptType.CANCEL && type != PromptType.REPAIR
+          && type != PromptType.CODE_HEALTH
           && type != PromptType.FACT_REWRITE && type != PromptType.DREAMING) {
         assertThat(rendered.validateReply("""
             {"outcome":"needs_input","questions":["A?","B?"],"progress":"Checkpoint"}

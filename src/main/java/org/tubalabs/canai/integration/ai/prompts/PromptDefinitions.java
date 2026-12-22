@@ -7,6 +7,11 @@ import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 @Configuration(proxyBeanMethods = false)
 class PromptDefinitions {
   @Bean
+  PromptDefinition codeHealthPrompt() {
+    return new PromptDefinition(PromptType.CODE_HEALTH, ReplyKind.CODE_HEALTH);
+  }
+
+  @Bean
   PromptDefinition ticketRewritePrompt() {
     return new PromptDefinition(PromptType.TICKET_REWRITE, ReplyKind.REWRITE);
   }

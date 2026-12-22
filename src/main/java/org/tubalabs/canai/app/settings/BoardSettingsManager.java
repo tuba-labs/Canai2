@@ -156,6 +156,16 @@ public class BoardSettingsManager {
         .showWhip(source.showWhip()).build();
   }
 
+  public HealthSettingsDbo health(BoardBaseDbo board) throws IOException {
+    return store.health(board);
+  }
+
+  public void saveHealth(BoardBaseDbo board, HealthSettingsDbo value) throws IOException {
+    synchronized (branchLock(board)) {
+      store.saveHealth(board, value);
+    }
+  }
+
   public DreamSettingsDbo dreaming(BoardBaseDbo board) throws IOException {
     return store.dreaming(board);
   }
