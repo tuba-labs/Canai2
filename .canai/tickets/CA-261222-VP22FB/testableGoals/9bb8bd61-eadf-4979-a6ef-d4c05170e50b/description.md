@@ -1,0 +1,1 @@
+Publishing to a separate repository leaves application checkout, testing, ticket storage and board history synchronization operating against their original repositories.

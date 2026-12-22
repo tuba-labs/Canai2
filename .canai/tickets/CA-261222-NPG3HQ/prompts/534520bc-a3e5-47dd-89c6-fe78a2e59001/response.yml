@@ -1,0 +1,18 @@
+ticketId: "CA-261222-NPG3HQ"
+id: "534520bc-a3e5-47dd-89c6-fe78a2e59001"
+successfullyCalled: true
+timestamp: "2026-12-22T17:10:36.8162288Z"
+tokenUse:
+  inputTokens: 4594
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 3019
+  testMs: 0
+  commandMs: 0
+  modelMs: 986
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00046340"

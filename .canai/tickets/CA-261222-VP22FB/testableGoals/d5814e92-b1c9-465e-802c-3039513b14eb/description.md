@@ -1,0 +1,1 @@
+Selecting Separate repository reveals an existing GitHub repository URL field. Saving a valid destination persists the selection across reloads and restarts. Invalid, inaccessible or already assigned destinations produce actionable errors without replacing the saved configuration.

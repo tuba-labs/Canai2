@@ -1,0 +1,9 @@
+ticketId: "CA-261222-NPG3HQ"
+id: "534520bc-a3e5-47dd-89c6-fe78a2e59001"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-22T17:10:33.6022555Z"

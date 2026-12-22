@@ -1,0 +1,1 @@
+Development blog documentation explains the destination toggle, repository access requirements, one-board restriction, homepage link choices and the exclusion of previously published tickets after switching.
