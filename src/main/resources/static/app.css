@@ -2009,7 +2009,8 @@ details.dependency-review { margin-block: .6rem; }
 }
 #dreaming input[type=checkbox] { width: 1.1rem; margin: 0; accent-color: var(--green); }
 .knowledge-page details summary { cursor: pointer; font-weight: 600; }
-.lesson-delete summary, .lesson-delete button { color: var(--error); }
+.lesson-delete summary, .lesson-delete button, .knowledge-page .category-delete { color: var(--error); }
+.knowledge-review .settings-control > button { margin-top: .55rem; }
 .lesson-delete form { margin-top: .6rem; }
 .lesson-delete button { margin-top: .5rem; }
 .knowledge-editor + .settings-group { border-top: 1px solid var(--line); }

@@ -110,6 +110,10 @@ public final class LessonService {
     final LessonCache lessons = current.lessons();
     edits.save(entry, lessons.base(entry.entryId()), deleted);
     catalog.publish(current.toBuilder().lessons(lessons.edited(entry, deleted)).build());
+    invalidateOthers(catalog, root);
+  }
+
+  static void invalidateOthers(RepositoryMemoryService catalog, Path root) {
     OPEN.forEach((service, path) -> {
       if (catalog != service.catalog && root.equals(path)) {
         service.stale.set(true);

@@ -17,6 +17,18 @@ record CatalogLoader(MemoryFiles products, MemorySuggestionFiles suggestions) {
         .sorted(Comparator.comparingLong(KnowledgePublicationDbo::order)
             .thenComparing(item -> item.origin().exchange().toString())).toList();
     final ReviewCache reviews = suggestions.load(publications);
+    MemoryCache replacement = read(knowledge, publications, reviews);
+    if (products.removals().recover(replacement)) {
+      replacement = read(knowledge, publications, reviews);
+    }
+    for (final KnowledgePublicationDbo publication : recovered) {
+      knowledge.publish(publication);
+    }
+    return replacement;
+  }
+
+  private MemoryCache read(KnowledgeFiles knowledge, List<KnowledgePublicationDbo> publications,
+      ReviewCache reviews) throws IOException {
     final Map<Path, MemoryDbo> entries = products.load();
     // An interrupted acceptance may have written its product before the decision receipt.
     reviews.pending().stream().flatMap(item -> item.publication().stream())
@@ -24,12 +36,8 @@ record CatalogLoader(MemoryFiles products, MemorySuggestionFiles suggestions) {
         .map(Publication::result)
         .forEach(item -> entries.remove(products.path(item.memoryId()), item));
     final CategoryAliases aliases = products.instructions().merges().load();
-    final MemoryCache replacement = new MemoryCache(entries, products.loadCategories(),
+    return new MemoryCache(entries, products.loadCategories(),
         products.instructions().load(), products.colors().load(), knowledge.lessons(publications),
         reviews, publications, aliases);
-    for (final KnowledgePublicationDbo publication : recovered) {
-      knowledge.publish(publication);
-    }
-    return replacement;
   }
 }
