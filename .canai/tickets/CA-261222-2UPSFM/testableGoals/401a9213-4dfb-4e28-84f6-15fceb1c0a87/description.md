@@ -1,0 +1,1 @@
+The bulk action shows live progress followed by accurate queued, skipped and failed counts, identifying unsuccessful tickets and explaining their outcomes.

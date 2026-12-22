@@ -1,0 +1,1 @@
+Clicking Retry failed opens a single confirmation listing all eligible visible tickets by ID and title. Canceling leaves every ticket unchanged.

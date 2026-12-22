@@ -1,0 +1,16 @@
+ticketId: "CA-261222-2UPSFM"
+id: "3405d6ce-e329-4b38-b82e-da4a417f1b09"
+timing:
+  started: "2026-12-22T22:52:41.078471700Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    FETCH: 1724
+    PROMPT: 255
+    CLASSIFICATION: 2914
+    LAUNCH: 13
+    WORKSPACE: 3452
+    SCHEDULING: 0
+    INVOCATION: 9247
+    FIRST_INVOCATION: 5565
+    CHECKOUT: 550

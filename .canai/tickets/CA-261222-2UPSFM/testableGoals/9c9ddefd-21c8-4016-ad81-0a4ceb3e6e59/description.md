@@ -1,0 +1,1 @@
+A Needs input column containing eligible execution failures, invalid AI replies, merge failures and publication failures displays a Retry failed button with the correct eligible count.

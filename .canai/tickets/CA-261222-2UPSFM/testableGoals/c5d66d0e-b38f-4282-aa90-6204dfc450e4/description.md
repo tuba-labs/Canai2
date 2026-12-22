@@ -1,0 +1,1 @@
+If a ticket changes, becomes ineligible or is already retried between confirmation and processing, it is skipped without preventing other eligible tickets from being queued. Newly eligible tickets are never added to the confirmed batch.
