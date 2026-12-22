@@ -1,0 +1,1 @@
+With planning disabled, explicitly marking a YOLO ticket Ready or sending a YOLO investigation message authorizes exactly one execution attempt. Interrupted or consumed authorizations cannot be replayed.

@@ -1,0 +1,1 @@
+A user accessing Canai through the ordinary remote board URL can approve an existing maintenance plan without opening Canai on the server or presenting a client certificate.

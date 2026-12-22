@@ -1,0 +1,1 @@
+A remote user without a client certificate or operator grant can enable and disable YOLO and change the planning requirement in Board settings. Saved values survive refreshes and server restarts.
