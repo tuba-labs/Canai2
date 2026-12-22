@@ -222,9 +222,20 @@ try {
         Assert-Serving $original
         $stream.WriteByte($byte)
     }
-    if ($reader.ReadLine() -notmatch ' 200 ' -or !$reader.ReadToEnd().Contains('done')) {
-        throw 'Admitted write was interrupted.'
+    if ($reader.ReadLine() -notmatch ' 200 ') { throw 'Admitted write was rejected.' }
+    # A complete HTTP response can precede socket shutdown during handover.
+    $length = $null
+    while ($header = $reader.ReadLine()) {
+        if ($header -match '^Content-Length:\s*(\d+)$') { $length = [int]$Matches[1] }
     }
+    if ($null -ne $length) {
+        $body = [char[]]::new($length)
+        if ($reader.ReadBlock($body, 0, $length) -ne $length) { throw 'Incomplete preview.' }
+        $preview = -join $body
+    } else {
+        $preview = $reader.ReadToEnd()
+    }
+    if (!$preview.Contains('done')) { throw 'Admitted write was interrupted.' }
     $client.Dispose()
 
     Wait-For 'both hook requests to share the restart' {
@@ -391,6 +402,7 @@ function Set-Route(`$proxy, `$config) {
     }
     if ((Get-Process -Id $proxyId,$current.id,$agent,$child -ErrorAction SilentlyContinue)) { throw 'Stop leaked processes.' }
 } catch {
+    if ($probeFolder) { Get-Content "$probeFolder\probe.err" -Tail 20 -ErrorAction SilentlyContinue | Out-Host }
     Get-ChildItem -LiteralPath $state -Recurse -File | Where-Object Extension -In '.err','.log' | ForEach-Object {
         Write-Host $_.FullName
         Get-Content -LiteralPath $_.FullName -Tail 20 | Out-Host
