@@ -119,6 +119,10 @@
     </section>
   </th:block>
 </main>
-<footer><a th:href="|${root}index.html|">All updates</a><a href="#">Back to top ↑</a></footer>
+<footer>
+  <a th:href="|${root}index.html|">All updates</a>
+  <small th:if="${view == 'article' or view == 'finding'}">Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
 </body>
 </html>
