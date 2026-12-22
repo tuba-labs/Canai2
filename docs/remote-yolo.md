@@ -16,8 +16,14 @@ OAuth and per-user permissions are separate pre-launch work.
 
 Open the ticket from the board and review the operation and target. Request
 changes, reject the plan or approve one attempt. Deletion and administrator
-access each require explicit confirmation when applicable. Approval expires
-after an hour or a server restart.
+access each require explicit confirmation when applicable. Pending approval
+survives restarts on the same server until one hour after approval. Canai
+consumes it when the attempt starts. Sharing board history grants no approval.
+
+For Codebase Memory, **Retry** at the verification step checks the existing
+executable against the pinned release. Canai keeps the archive locally and
+downloads it again if necessary, including for older installations. The
+verification step leaves the installed executable in place.
 
 ## Use YOLO
 

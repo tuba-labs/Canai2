@@ -25,7 +25,7 @@ record TicketAgentTurn(TicketExecution execution, TicketPromptRequestDbo request
               .filter(client -> !request.type().integratesTesting()
                   || execution.lease().agent().isPresent() || client.testingTools())
               .map(client -> new TicketAgentTurn(execution, request, attempt, client));
-      // Maintenance execution consumes a process-local permit. Repair holds build state.
+      // Maintenance execution has already spent its single-use permit. Repair holds build state.
       default -> Optional.empty();
     };
   }
