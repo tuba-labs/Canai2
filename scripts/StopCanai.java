@@ -5,6 +5,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import javax.management.MBeanServerConnection;
 import javax.management.ObjectName;
+import javax.management.ReflectionException;
 import javax.management.remote.JMXConnector;
 import javax.management.remote.JMXConnectorFactory;
 import javax.management.remote.JMXServiceURL;
@@ -31,6 +32,19 @@ class StopCanai {
         }
         if (!server.isRegistered(agent)) {
           throw new IllegalStateException("Incompatible agent service.");
+        }
+        if ("agent-check".equals(args[1])) {
+          try {
+            if (Boolean.TRUE.equals(server.invoke(agent, "testingTools", null, null))) {
+              return;
+            }
+          } catch (ReflectionException missing) {
+            if (!(missing.getCause() instanceof NoSuchMethodException)) {
+              throw missing;
+            }
+          }
+          System.out.println("Agent outdated. Use Upgrade agent in App settings.");
+          System.exit(3);
         }
         if ("agent-stop".equals(args[1])) {
           try {

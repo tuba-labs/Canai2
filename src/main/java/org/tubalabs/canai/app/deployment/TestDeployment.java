@@ -44,12 +44,20 @@ public class TestDeployment {
     }
   }
 
+  synchronized boolean busy() {
+    return last.filter(status -> !status.available()).isPresent();
+  }
+
+  synchronized Optional<Permit> reserveUpgrade() {
+    return busy() ? Optional.empty() : admission.reserveUpgrade();
+  }
+
   public synchronized Status request(String id) {
     if (launcher.board().filter(id::equals).isEmpty()) {
       return UNAVAILABLE;
     }
     final Optional<Permit> permit = admission.background();
-    if (permit.isEmpty() || last.filter(status -> !status.available()).isPresent()) {
+    if (permit.isEmpty() || busy()) {
       permit.ifPresent(Permit::close);
       return BUSY;
     }
@@ -76,7 +84,7 @@ public class TestDeployment {
   private synchronized void finished(Integer exit, Throwable failure) {
     // A successful replacement reports its own confirmed revision from running.json.
     last = Optional.of(failure != null ? FAILED : switch (exit) {
-      case 0 -> new Status(true, "Already up to date.");
+      case 0 -> new Status(true, "Application is up to date.");
       case 2 -> new Status(true, "Another deployment was already underway.");
       default -> FAILED;
     });

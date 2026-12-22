@@ -8,6 +8,17 @@ import org.springframework.stereotype.Component;
 @Component
 final class GitDeploymentCli implements GitDeployment {
   @Override
+  public String origin(Path source) {
+    return run(source, "config", "--local", "--get", "remote.origin.url")
+        .require("Check deployment origin");
+  }
+
+  @Override
+  public String branch(Path source) {
+    return run(source, "symbolic-ref", "--short", "HEAD").require("Check deployment branch");
+  }
+
+  @Override
   public boolean hasMerge(Path source, String previous, String tip) {
     requireCommit(previous);
     requireCommit(tip);

@@ -2,6 +2,7 @@ param(
     [ValidateSet('install', 'queue', 'check', 'deploy', 'stop', 'upgrade-agent')][string]$Action = 'queue',
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$')][string]$BoardId,
     [string]$Owner,
+    [string]$ExpectedOrigin,
     [string]$Source = '',
     [string]$Branch = 'test',
     [ValidateRange(1, 65535)][int]$Port = 8081,
@@ -60,6 +61,9 @@ function Get-OriginDigest {
 }
 
 function Assert-Origin {
+    if ($ExpectedOrigin -and $ExpectedOrigin -ne (Get-OriginDigest)) {
+        throw 'The upgrade origin changed. Review the testing checkout.'
+    }
     if ($managed -and $managed.origin -cne (Get-OriginDigest)) {
         throw 'The testing origin changed. Review the registration and reinstall the launcher.'
     }
@@ -201,7 +205,7 @@ function Deploy {
         throw 'Deployment request no longer belongs to the running installation.'
     }
     $proxy = Get-Managed $proxyReceipt 'caddy'
-    # Most checks end here without attaching to either JVM or touching the working tree.
+    # Check the retained service even if no application build is needed.
     # Leave interrupted handovers to the normal reconciliation path below.
     if ($Action -eq 'check' -and $proxy -and !(Test-Path -LiteralPath $pending) -and
         !(Test-Path -LiteralPath $retiring)) {
@@ -210,6 +214,7 @@ function Deploy {
         $tip = Invoke-Git ls-remote --refs --exit-code origin $ref
         if ($tip -ceq "$($old.info.commit)`t$ref") {
             Assert-Route $Port $old 'NORMAL'
+            Assert-RunningAgent $old
             Write-Host "Canai is current at $($old.info.commit)."
             return
         }
@@ -240,13 +245,13 @@ function Deploy {
             $proxy = Get-Managed $proxyReceipt 'caddy'
         }
         $commit = Update-Checkout
-        if ($Action -eq 'check' -and $old.info.commit -ceq $commit) {
-            Write-Host "Canai is current at $commit."
-            return
-        }
-        if ($QueuedAtTicks -and $old -and $old.info.commit -ceq $commit -and
-            [long]$old.info.completed -ge $QueuedAtTicks) {
-            Write-Host "An overlapping deployment already started Canai at $commit."
+        if (($Action -eq 'check' -or $QueuedAtTicks) -and $old -and $old.info.commit -ceq $commit) {
+            Assert-RunningAgent $old
+            if ($QueuedAtTicks -and [long]$old.info.completed -ge $QueuedAtTicks) {
+                Write-Host "An overlapping deployment already started Canai at $commit."
+            } else {
+                Write-Host "Canai is current at $commit."
+            }
             return
         }
         $app = Start-Standby (Build-Release $commit)
@@ -267,6 +272,81 @@ function Deploy {
     } catch {
         $failure = $_
         if ($preparing) { Restore-Deployment $old $app $proxy }
+        throw $failure
+    } finally {
+        Disconnect-App $old
+        Disconnect-App $app
+    }
+}
+
+function Write-Upgrade($phase, $app) {
+    Write-Receipt (Join-Path $state 'upgrade.json') ([pscustomobject]@{
+        phase=$phase; instance=$app.info.instance; commit=$app.info.commit; agent=$app.info.agent
+    })
+}
+
+function Assert-UpgradeOwner($old) {
+    $proxy = Get-Managed $proxyReceipt 'caddy'
+    $agent = Get-Managed $agentReceipt
+    if (!$old -or !$proxy -or !$agent -or !$ExpectedOrigin -or
+        $old.info.instance -cne $Owner -or $old.info.publicPort -ne $Port -or $proxy.port -ne $Port -or
+        $old.info.agent -ne $agent.Process.Id -or $agent.info.protocol -ne 1 -or
+        $old.info.board -cne $managed.board -or
+        ($old.info.branch -and $old.info.branch -cne $Branch) -or
+        ($old.info.origin -and $old.info.origin -ne $ExpectedOrigin) -or
+        (Test-Path -LiteralPath $pending) -or (Test-Path -LiteralPath $retiring)) {
+        throw 'Stale or incomplete upgrade binding. Reconcile the installed deployment first.'
+    }
+    Assert-Origin
+    if ((Invoke-Git symbolic-ref --short HEAD) -cne $Branch) { throw 'Testing branch changed.' }
+    $null = Invoke-Git merge-base --is-ancestor $old.info.commit HEAD
+    if ((Invoke-Control $old 'status') -cne "ACTIVE $Owner") { throw 'Expected the active owner.' }
+    Assert-Route $Port $old 'NORMAL'
+    $null = Get-ProxyConfiguration $proxy
+    Install-Caddy
+}
+
+function Upgrade-Agent {
+    $old = Get-Managed $receipt
+    $app = $null
+    $preparing = $false
+    try {
+        if ($Owner) { Assert-UpgradeOwner $old }
+        Write-Upgrade 'draining' $old
+        if ($old -and $old.info.agent) {
+            $preparing = $true
+            Invoke-Control $old 'prepareStop'
+        }
+        # Build after the full drain. Keep the old route recoverable through fetch and build.
+        Write-Upgrade 'building' $old
+        $commit = Update-Checkout
+        do {
+            $release = Build-Release $commit
+            Assert-StandbySupport $release.Jar
+            $commit = Update-Checkout
+        } while ($commit -cne $release.Commit)
+        $preparing = $false
+        Disconnect-App $old
+        Stop-Deployment
+        $app = Start-Standby $release
+        Switch-Deployment $null $app $null
+        $running = Get-Managed $receipt
+        $agent = Get-Managed $agentReceipt
+        if (!$running -or !$agent -or $running.info.instance -cne $app.info.instance -or
+            $running.info.commit -cne $commit -or $running.info.jar -ne $release.Jar -or
+            $agent.info.jar -ne $release.Jar -or
+            (Invoke-Control $app 'status') -cne "ACTIVE $($app.info.instance)") {
+            throw 'Could not verify the replacement release. Inspect the running receipts.'
+        }
+        Assert-Route $Port $app 'NORMAL'
+        Assert-RunningAgent $app
+        Write-Upgrade 'verified' $app
+        Write-Host "Verified Canai and agent at $commit."
+    } catch {
+        $failure = $_
+        try {
+            if ($preparing) { Restore-Deployment $old $null (Get-Managed $proxyReceipt 'caddy') }
+        } finally { Write-Upgrade 'failed' $old }
         throw $failure
     } finally {
         Disconnect-App $old
@@ -340,13 +420,14 @@ try {
         catch [IO.IOException] {
             # An active deployment can be waiting for a long-running ticket.
             if (($_.Exception.GetBaseException().HResult -band 0xffff) -ne 32) { throw }
-            if ($Action -eq 'check') { exit 2 }
+            if ($Action -in 'check','upgrade-agent') { exit 2 }
             Start-Sleep -Seconds 1
         }
     }
     try {
-        if ($Action -in 'stop','upgrade-agent') { Stop-Deployment }
-        if ($Action -ne 'stop') { Deploy }
+        if ($Action -eq 'stop') { Stop-Deployment }
+        elseif ($Action -eq 'upgrade-agent') { Upgrade-Agent }
+        else { Deploy }
     } finally { $lock.Dispose() }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)

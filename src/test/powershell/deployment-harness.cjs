@@ -31,6 +31,8 @@ async function execute() {
   assert.match(read.content[0].text, /REVISION_UNAVAILABLE/);
   const release = await call(endpoint, "release_resource_lease", { leaseId });
   assert.equal(release.structuredContent.released, true);
+  console.log(JSON.stringify({ type: "turn.completed",
+    usage: { input_tokens: 9, cached_input_tokens: 4, output_tokens: 2 } }));
   writeFileSync(process.argv[process.argv.indexOf("--output-last-message") + 1], String(process.pid));
 }
 

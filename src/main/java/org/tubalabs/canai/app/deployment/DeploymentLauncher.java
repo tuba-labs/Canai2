@@ -76,15 +76,25 @@ public class DeploymentLauncher {
     return Files.isRegularFile(script()) && Files.isRegularFile(state.resolve("managed.json"));
   }
 
+  boolean installedAt(Path directory) throws IOException {
+    return installed() && Files.isSameFile(directory, state);
+  }
+
   CompletableFuture<Integer> start() throws IOException {
-    final String job = "deploy-" + UUID.randomUUID();
+    return launch(state, "deploy", List.of("-File", script().toString(), "-Action", "check",
+        "-Owner", admission.status().instance().toString()));
+  }
+
+  static CompletableFuture<Integer> launch(Path state, String operation, List<String> arguments)
+      throws IOException {
+    final String job = operation + "-" + UUID.randomUUID();
     final Path shell = Path.of(System.getenv("SystemRoot"),
         "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     final ProcessBuilder command = new ProcessBuilder(shell.toString(), "-NoProfile",
-        "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script().toString(),
-        "-Action", "check", "-Owner", admission.status().instance().toString())
+        "-NonInteractive", "-ExecutionPolicy", "Bypass")
         .redirectOutput(state.resolve(job + ".log").toFile())
         .redirectError(state.resolve(job + ".err").toFile());
+    command.command().addAll(arguments);
     command.environment().put("GIT_TERMINAL_PROMPT", "0");
     command.environment().put("GCM_INTERACTIVE", "Never");
     return command.start().onExit().thenApply(Process::exitValue);
@@ -94,7 +104,7 @@ public class DeploymentLauncher {
     return state.resolve("restart-test.ps1");
   }
 
-  private static String digest(String url) {
+  static String digest(String url) {
     try {
       return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
           .digest(url.getBytes(StandardCharsets.UTF_8)));

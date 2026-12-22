@@ -94,6 +94,11 @@ async function observe() {
   await evaluate(`document.documentElement.dataset.theme === "dark" ||
     document.querySelector("#theme-toggle").click()`);
   assert.equal(await evaluate("document.documentElement.dataset.theme"), "dark");
+  if (directory.endsWith("round-upgrade")) {
+    await checkUpgrade();
+    writeFileSync(path("probes-ready"), "verified");
+    return;
+  }
   if (directory.endsWith("round-controls")) {
     await checkDeploymentControls({ command, evaluate, directory });
     writeFileSync(path("probes-ready"), "checked");
@@ -132,10 +137,9 @@ async function observe() {
     input.value = "unsaved editor value";
     window.addEventListener("canai-status", event => {
       const notice = document.getElementById("restart-notice");
-      if (event.detail.handover && notice.offsetHeight > 0 &&
-          notice.innerText.includes("Eligible Codex runs continue through handover") &&
-          notice.innerText.includes("Queued work resumes on the replacement")) {
+      if (event.detail.handover) {
         window.sawHandover = true;
+        if (!notice.hidden || notice.offsetHeight || notice.textContent.trim()) window.noisy = true;
       }
     });
     window.addEventListener("canai-connected", () => {
@@ -159,6 +163,43 @@ async function observe() {
   } finally {
     done = true;
   }
+}
+
+async function checkUpgrade() {
+  const button = 'document.querySelector("#upgrade-agent")';
+  const status = 'document.querySelector("#agent-status").innerText';
+  const progress = 'document.querySelector("#upgrade-progress").innerText';
+  assert.equal(await evaluate(status), "Agent outdated");
+  assert.ok(await evaluate(`${button}.offsetWidth && !${button}.disabled`), await evaluate(progress));
+  await command("Emulation.setDeviceMetricsOverride",
+    { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+  await command("Emulation.setDeviceMetricsOverride",
+    { width: 1360, height: 900, deviceScaleFactor: 1, mobile: false });
+  if (process.env.CANAI_REPORT_DIR &&
+      !existsSync(join(process.env.CANAI_REPORT_DIR, "upgrade-agent.png"))) {
+    assert.equal(await evaluate("getComputedStyle(document.documentElement).colorScheme"), "dark");
+    const clip = await evaluate(`(() => {
+      const box = document.querySelector("#agent-service").getBoundingClientRect();
+      return {x: box.x - 10, y: box.y - 10, width: box.width + 20, height: box.height + 20, scale: 2};
+    })()`);
+    const data = await command("Page.captureScreenshot", { clip, captureBeyondViewport: true });
+    writeFileSync(join(process.env.CANAI_REPORT_DIR, "upgrade-agent.png"), Buffer.from(data, "base64"));
+  }
+  await evaluate(`window.confirm = text => { window.warning = text; return false; };
+    ${button}.focus(); ${button}.click();`);
+  assert.match(await evaluate("window.warning"), /both Canai and the agent.*temporarily unavailable across all boards/);
+  assert.ok(await evaluate(`document.activeElement === ${button} && !${button}.disabled`));
+  await evaluate(`window.confirm = () => true; ${button}.click(); ${button}.click()`);
+  const deadline = Date.now() + 95000;
+  while (!await evaluate(`${progress}.includes("Upgrade verified")`)) {
+    const message = await evaluate(progress);
+    if (Date.now() > deadline || /Check the launcher files/.test(message)) {
+      throw new Error("Upgrade did not complete: " + message);
+    }
+    await delay(250);
+  }
+  assert.equal(await evaluate(status), "Agent compatible");
 }
 
 async function sampleRoute(original) {
@@ -185,6 +226,7 @@ async function sampleRoute(original) {
       if (event?.id === current && await evaluate("window.snapshots >= 2")) {
         assert.ok(event.renewed && event.preserved);
         if (directory.endsWith("round-1")) assert.ok(await evaluate("window.sawHandover"));
+        assert.ok(!await evaluate("window.noisy"));
         assert.equal(await evaluate("window.attempts"), 1);
         return { reads, routingErrors: 0, switchProbeGapMs: gap,
           browserRecoveryMs: Math.max(0, event.at - switched) };

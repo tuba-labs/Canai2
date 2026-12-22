@@ -9,6 +9,16 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Status;
 
 record RestartNotice(Status status, String heading, String detail) {
   static RestartNotice from(Status status) {
+    if (status.handover()) {
+      return status.paused()
+          ? new RestartNotice(status, "Ticket work paused", reason(status))
+          : new RestartNotice(status, "", "");
+    }
+    if (status.upgrading() && status.phase() != Phase.RESTARTING) {
+      return new RestartNotice(status, "Agent upgrade",
+          "New ticket starts are paused across all boards. "
+              + (status.paused() ? reason(status) : "See App settings for progress."));
+    }
     return switch (status.phase()) {
       case NORMAL -> status.acceptingWork() ? new RestartNotice(status, "", "") : waiting(status);
       case TICKETS -> waiting(status);
@@ -20,11 +30,6 @@ record RestartNotice(Status status, String heading, String detail) {
   }
 
   private static RestartNotice waiting(Status status) {
-    if (status.handover()) {
-      return new RestartNotice(status, "Restart pending",
-          "Eligible Codex runs continue through handover. Canai waits for local changes and "
-              + "interactive work. " + restrictions(status));
-    }
     final String heading = status.paused() && status.phase() == Phase.NORMAL && !status.aiPaused()
         ? "Ticket work paused" : "Restart pending";
     final String waiting = status.workers() == 0 ? ""
@@ -40,9 +45,6 @@ record RestartNotice(Status status, String heading, String detail) {
   private static String reason(Status status) {
     if (!status.reason().isBlank()) {
       return status.reason();
-    }
-    if (status.handover() && status.resumesOnStart()) {
-      return "Queued work resumes on the replacement.";
     }
     return status.resumesOnStart() ? "New tickets will start after restart."
         : "Resume work in App settings to start new tickets.";

@@ -65,6 +65,7 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.deployment.AgentUpgrade;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
 import org.tubalabs.canai.app.notification.settings.BotConnections;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
@@ -137,6 +138,30 @@ class BoardSettingsControllerTest {
 
   @TempDir
   static Path runtime;
+
+  @MockitoSpyBean
+  AgentUpgrade upgrade;
+
+  @Test
+  void upgradeRequiresTheSettingsSessionAndReviewedOwner(@Autowired MockMvc mvc) throws Exception {
+    final MockHttpSession session = new MockHttpSession();
+    final UUID owner = UUID.randomUUID();
+    final String url = "/settings/agent";
+    final AgentUpgrade.Status outdated = new AgentUpgrade.Status("Agent outdated", "", true, false);
+    doReturn(outdated).when(upgrade).status();
+    mvc.perform(get("/settings").session(session))
+        .andExpect(content().string(containsString("Agent outdated")))
+        .andExpect(content().string(containsString("Upgrade agent")));
+    mvc.perform(post(url).session(session).param("owner", owner.toString()))
+        .andExpect(status().isForbidden());
+    verify(upgrade, never()).request(any());
+    doReturn(new AgentUpgrade.Status("Agent outdated", "Requested", false, true))
+        .when(upgrade).request(owner);
+    mvc.perform(post(url).session(session).param("owner", owner.toString())
+        .param("settingsToken", FormToken.forSession(session)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.pending").value(true));
+    verify(upgrade).request(owner);
+  }
 
   @MockitoBean
   GitInvestigation source;

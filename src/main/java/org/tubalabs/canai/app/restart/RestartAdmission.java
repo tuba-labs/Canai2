@@ -19,6 +19,7 @@ public final class RestartAdmission {
   private Gate gate = Gate.OPEN;
   private WorkSettingsDbo work = WorkSettingsDbo.DEFAULT;
   private boolean detach;
+  private boolean upgrade;
   private boolean prepared;
   private int workers;
   private int background;
@@ -102,8 +103,17 @@ public final class RestartAdmission {
     return gate == Gate.RETIRED;
   }
 
+  /** Close worker admission before returning from the request, without changing saved pauses. */
+  public synchronized Optional<Permit> reserveUpgrade() {
+    if (gate != Gate.OPEN || upgrade) {
+      return Optional.empty();
+    }
+    upgrade = true;
+    return Optional.of(new Permit(() -> upgrade = false));
+  }
+
   public synchronized Optional<Permit> background() {
-    if (gate != Gate.OPEN) {
+    if (gate != Gate.OPEN || upgrade) {
       return Optional.empty();
     }
     background++;
@@ -136,7 +146,7 @@ public final class RestartAdmission {
   }
 
   public synchronized boolean acceptingWork() {
-    return gate == Gate.OPEN && !work.paused();
+    return gate == Gate.OPEN && !upgrade && !work.paused();
   }
 
   public synchronized Optional<Permit> worker() {
@@ -148,7 +158,7 @@ public final class RestartAdmission {
   }
 
   public synchronized Optional<Permit> recovery() {
-    if (gate != Gate.OPEN) {
+    if (gate != Gate.OPEN || upgrade) {
       return Optional.empty();
     }
     workers++;
@@ -177,7 +187,7 @@ public final class RestartAdmission {
     final Phase phase = phase();
     return new Status(instance, phase, workers, Map.copyOf(operations),
         acceptingWork(), aiPaused(phase), work.paused(), work.paused() ? work.reason() : "",
-        !work.paused() || work.enableOnStart(), detaching());
+        !work.paused() || work.enableOnStart(), detaching(), upgrade);
   }
 
   // Close admission after ticket work ends, then let already accepted requests finish.
@@ -254,6 +264,6 @@ public final class RestartAdmission {
   public record Status(UUID instance, Phase phase, int workers,
                        Map<Operation, Integer> operations, boolean acceptingWork,
                        boolean aiPaused, boolean paused, String reason, boolean resumesOnStart,
-                       boolean handover) {
+                       boolean handover, boolean upgrading) {
   }
 }

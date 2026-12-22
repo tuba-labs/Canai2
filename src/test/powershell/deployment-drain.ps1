@@ -109,7 +109,10 @@ Get-ChildItem 'target/caddy_*_windows_*.zip' | Copy-Item -Destination $state
 Invoke-Launcher install
 $launcher = Join-Path $state 'restart-test.ps1'
 try {
+    $legacy = Join-Path $Directory 'legacy'
+    [IO.File]::WriteAllText($legacy, 'old interface')
     Invoke-Launcher deploy
+    [IO.File]::Delete($legacy)
     $original = Get-Record $receipt
     $proxyId = (Get-Record $proxy).id
     Assert-Serving $original
@@ -119,6 +122,38 @@ try {
     $origin = Invoke-Git $checkout config --get remote.origin.url
     [IO.File]::WriteAllLines((Join-Path $board.FullName 'settings.yml'), @('id: fixture','name: Fixture',"gitPath: $origin"))
     [IO.File]::WriteAllLines((Join-Path $registration '.canai/board-settings.yml'), @('testingBranch: test', 'deploymentBranch: main'))
+    # Old hook launchers stored neither a board binding nor branch and origin in running.json.
+    $legacyReceipt = $original | Select-Object -Property * -ExcludeProperty branch,origin
+    [IO.File]::WriteAllText($receipt, ($legacyReceipt | ConvertTo-Json))
+    $before = @(Get-ChildItem (Join-Path $state 'releases')).Count
+    Invoke-Launcher queue
+    Wait-For 'unchanged hook compatibility check' {
+        Get-ChildItem -LiteralPath $state -Filter 'deploy-*.log' | Select-String 'Agent outdated'
+    }
+    if (@(Get-ChildItem (Join-Path $state 'releases')).Count -ne $before) { throw 'Rebuilt for hook.' }
+    $outdated = $original
+    $failedBuild = Join-Path $Directory 'fail-build'
+    [IO.File]::WriteAllText($failedBuild, 'fail')
+    $session = Invoke-WebRequest "$url/restart/session" -SessionVariable web -UseBasicParsing
+    $form = @{owner=$original.instance; settingsToken=$session.Headers['X-Canai-Token']}
+    $attempt = Invoke-RestMethod "$url/settings/agent" -WebSession $web -Method Post -Body $form
+    if (!$attempt.pending) { throw "Could not submit upgrade: $($attempt.message)" }
+    Wait-For 'upgrade failure with restored admission' {
+        $view = Invoke-RestMethod "$url/settings/agent"
+        $view.available -and $view.message.Contains('Upgrade failed') -and
+            (Invoke-RestMethod "$url/restart/status").status.acceptingWork
+    }
+    Assert-Serving $original
+    [IO.File]::Delete($failedBuild)
+    Start-Probes upgrade
+    Complete-Probes
+    $original = Get-Record $receipt
+    $proxyId = (Get-Record $proxy).id
+    Assert-Serving $original
+    if ($original.commit -cne $outdated.commit -or $original.agent -eq $outdated.agent -or
+        $original.id -eq $outdated.id -or (Test-Path (Join-Path $state 'managed.json'))) {
+        throw 'Same-revision hook upgrade failed.'
+    }
     $credential = & "$env:JAVA_HOME\bin\java.exe" --add-modules jdk.attach -jar $env:CANAI_FIXTURE_JAR issue $original.id
     if ($LASTEXITCODE) { throw 'JMX issue failed.' }
     Assert-Mcp
@@ -159,6 +194,7 @@ try {
     if ($reader.ReadLine() -notmatch ' 100 ') { throw 'Jetty did not accept the held write.' }
     while ($reader.ReadLine()) { }
 
+    Invoke-Git $publisher commit --allow-empty -m 'Begin ordinary handover'
     [IO.File]::WriteAllText($warming, 'wait')
     Invoke-Launcher queue
     Wait-For 'listening candidate' {
@@ -286,10 +322,69 @@ function Set-Route(`$proxy, `$config) {
         throw 'Rollback interrupted the harness.'
     }
     [IO.File]::WriteAllText((Join-Path $Directory 'finish'), 'finish')
-    Wait-For 'original harness response' { Test-Path -LiteralPath (Join-Path $Directory 'collected') }
+    Wait-For 'original harness response' {
+        if (Test-Path -LiteralPath (Join-Path $Directory 'collected')) { return $true }
+        if (Select-String -LiteralPath (Join-Path (Split-Path $current.jar) 'app-errors.log') -Pattern 'DeploymentAgentProbe') {
+            throw 'The replacement could not collect the harness response.'
+        }
+        return $false
+    }
     if ([IO.File]::ReadAllText((Join-Path $Directory 'collected')) -ne "$($current.id) $child") {
         throw 'Wrong owner or harness result.'
     }
+    [IO.File]::WriteAllText($config, $originalScript)
+    Invoke-Launcher stop
+    $hold = Join-Path $Directory 'hold-work'
+    [IO.File]::WriteAllText($hold, 'hold')
+    [IO.File]::WriteAllText($legacy, 'old interface')
+    Invoke-Launcher deploy
+    [IO.File]::Delete($legacy)
+    $current = Get-Record $receipt
+    $agent = $current.agent
+    $proxyId = (Get-Record $proxy).id
+    $before = @(Get-ChildItem (Join-Path $state 'releases')).Count
+    $session = Invoke-WebRequest "$url/restart/session" -SessionVariable web -UseBasicParsing
+    $token = $session.Headers['X-Canai-Token']
+    $check = Invoke-RestMethod "$url/r/fixture/deploy" -WebSession $web -Method Post -Body @{ticketToken=$token}
+    if (!$check.message.Contains('requested')) { throw "Deploy now was not admitted: $($check.message)" }
+    Wait-For 'Deploy now without agent replacement' {
+        (Invoke-RestMethod "$url/settings/agent").available
+    }
+    Assert-Serving $current
+    if ((Invoke-RestMethod "$url/settings/agent").label -ne 'Agent outdated' -or
+        @(Get-ChildItem (Join-Path $state 'releases')).Count -ne $before) {
+        throw 'Unchanged managed deployment did not preserve the outdated agent.'
+    }
+    $form = @{owner=$current.instance; settingsToken=$token}
+    foreach ($attempt in 1,2) {
+        $upgrade = Invoke-RestMethod "$url/settings/agent" -WebSession $web -Method Post -Body $form
+        if (!$upgrade.pending) { throw "Managed upgrade rejected: $($upgrade.message)" }
+    }
+    $result = Join-Path $state 'upgrade.json'
+    Wait-For 'full upgrade drain' { (Get-Record $result).phase -eq 'draining' }
+    $status = (Invoke-RestMethod "$url/restart/status").status
+    if ($status.acceptingWork -or $status.handover -or $status.workers -ne 1 -or
+        $status.operations.INVESTIGATION -ne 1) { throw 'Upgrade failed to retain admitted work.' }
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $launcher -Action check -Owner $current.instance
+    if ($LASTEXITCODE -ne 2) { throw 'Competing check was not skipped.' }
+    Invoke-Git $publisher commit --allow-empty -m 'Published during upgrade drain'
+    $latest = Invoke-Git $publisher rev-parse HEAD
+    [IO.File]::Delete($hold)
+    Wait-For 'verified managed upgrade' {
+        $phase = (Get-Record $result).phase
+        if ($phase -eq 'failed') { throw 'Managed upgrade failed.' }
+        $phase -eq 'verified'
+    }
+    $current = Get-Record $receipt
+    $proxyId = (Get-Record $proxy).id
+    Assert-Serving $current
+    if ($current.commit -cne $latest -or $current.agent -eq $agent -or
+        $current.jar -ne (Get-Record (Join-Path $state 'agent.json')).jar -or
+        !(Test-Path (Join-Path $Directory 'completed-work')) -or
+        !(Invoke-RestMethod "$url/restart/status").status.acceptingWork) {
+        throw 'Managed upgrade missed work, release, service or admission.'
+    }
+    $agent = $current.agent
     Invoke-Launcher stop
     foreach ($file in $receipt, $proxy, $pending, (Join-Path $state 'agent.json')) {
         if (Test-Path -LiteralPath $file) { throw "Stale receipt $file." }
@@ -303,6 +398,7 @@ function Set-Route(`$proxy, `$config) {
     throw
 } finally {
     [IO.File]::Delete($warming)
+    [IO.File]::Delete((Join-Path $Directory 'hold-work'))
     [IO.File]::WriteAllText((Join-Path $Directory 'finish'), 'finish')
     if ($client) { $client.Dispose() }
     if ($monitor -and !$monitor.HasExited) {
