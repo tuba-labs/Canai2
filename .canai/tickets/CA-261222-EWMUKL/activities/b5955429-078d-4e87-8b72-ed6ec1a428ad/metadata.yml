@@ -1,0 +1,10 @@
+ticketId: "CA-261222-EWMUKL"
+id: "b5955429-078d-4e87-8b72-ed6ec1a428ad"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "0dde4e24-8aeb-4680-9419-6616992e43d4"
+interval:
+  startMs: 2769203
+  endMs: 2770353
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
