@@ -1,9 +1,9 @@
 id: "CA-261222-CBYFZ6"
-version: 4
+version: 6
 title: "Knowledge and lesson entires should have filter"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "MICRO_IMPLEMENTATION"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

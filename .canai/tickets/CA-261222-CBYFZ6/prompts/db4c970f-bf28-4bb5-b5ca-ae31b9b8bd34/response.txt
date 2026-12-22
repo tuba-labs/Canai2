@@ -1,0 +1,1 @@
+{"outcome":"escalate","reason":"Filtering changes list behavior and requires standard implementation. Product knowledge currently has no filter. Lessons already supports category filtering, which should be preserved. The requested filter criteria are unspecified. No edits, tests or publication performed."}

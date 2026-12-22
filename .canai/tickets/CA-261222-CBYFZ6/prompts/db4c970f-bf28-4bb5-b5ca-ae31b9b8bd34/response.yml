@@ -1,0 +1,20 @@
+ticketId: "CA-261222-CBYFZ6"
+id: "db4c970f-bf28-4bb5-b5ca-ae31b9b8bd34"
+successfullyCalled: true
+timestamp: "2026-12-22T00:41:47.2562305Z"
+tokenUse:
+  inputTokens: 64091
+  cachedInputTokens: 46693
+  outputTokens: 335
+sessionId: "01a29b32-3784-7130-9a75-b957acd8b8d5"
+timing:
+  elapsedMs: 18363
+  testMs: 0
+  commandMs: 1164
+  modelMs: 12370
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.17126120"

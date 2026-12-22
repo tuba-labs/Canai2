@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Investigating a ticket opens an unsaved draft with a ticket link. Capture\
     \ the ticket context on first send, keep it outside the visible message and reuse\
     \ that snapshot on retry."
+publication:
+  revision: ""
+  result:
+    memoryId: "98ebf1f2-1320-38d6-bc27-fbe01f464e25.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Keep linked investigation context separate from chat messages."
+    memory: "Investigating a ticket opens an unsaved draft with a ticket link. Capture\
+      \ the ticket context on first send, keep it outside the visible message and\
+      \ reuse that snapshot on retry."
+    entryId: "23ab1030-2d2f-3c6c-959d-3dc9f5993feb"
+    title: "Keep linked investigation context separate from chat messages."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-22T00:42:22.185503100Z"
 origin:
   ticketId: "CA-261221-R3U7DJ"
   exchange: "3e548c43-a2d8-4477-863d-638841b7ae62"

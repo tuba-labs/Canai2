@@ -1,0 +1,10 @@
+ticketId: "CA-261222-CBYFZ6"
+id: "52a00a1d-72cd-4c8b-bd54-a031b9f706db"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "db4c970f-bf28-4bb5-b5ca-ae31b9b8bd34"
+interval:
+  startMs: 0
+  endMs: 4974
+  activity: "OTHER"
+  source: "UNREPORTED"
