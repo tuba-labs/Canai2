@@ -1,0 +1,1 @@
+After upgrading, an eligible managed Codex implementation remains active across a subsequent ordinary application deployment. The replacement collects its result exactly once without repeating the prompt or losing timing and usage information.

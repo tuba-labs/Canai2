@@ -1,0 +1,1 @@
+Compatibility discovery uses the configured design engine with read-only access to the pinned testing revision and approved Knowledge tools. Changes to the working tree during inspection do not alter the reviewed evidence.

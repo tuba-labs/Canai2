@@ -1,0 +1,1 @@
+Automatic checks follow the configured Background status checks interval without notification subscriptions. Disabled Knowledge suppresses compatibility and migration analysis. Read-only discovery leaves repository content, Knowledge and ticket readiness unchanged.

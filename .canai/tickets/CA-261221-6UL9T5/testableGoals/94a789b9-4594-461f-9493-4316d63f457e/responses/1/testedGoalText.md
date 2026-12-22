@@ -1,0 +1,1 @@
+Repeated scheduled checks reuse unchanged results without another AI invocation. Unrelated commits and new ordinary files outside monitored locations preserve reuse.

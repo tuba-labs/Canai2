@@ -1,0 +1,1 @@
+An outdated agent can be upgraded successfully without a new testing commit. The outdated status clears after the replacement agent's required capabilities are confirmed.

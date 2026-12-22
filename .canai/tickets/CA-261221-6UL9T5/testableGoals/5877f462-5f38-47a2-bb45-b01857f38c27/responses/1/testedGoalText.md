@@ -1,0 +1,1 @@
+Cancellation, stale repository or Knowledge inputs, and failed Knowledge preservation prevent unsafe publication or source removal. Approved migration preserves technical and unapproved content and avoids duplicate Knowledge.
