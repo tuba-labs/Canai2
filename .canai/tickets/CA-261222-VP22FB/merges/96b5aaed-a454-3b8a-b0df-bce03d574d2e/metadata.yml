@@ -1,0 +1,9 @@
+ticketId: "CA-261222-VP22FB"
+id: "96b5aaed-a454-3b8a-b0df-bce03d574d2e"
+source: "3ff059ac6fc05536f9acb6d4b83902ee61cde405"
+inputs:
+  sourceBranch: "canai/CA-261222-VP22FB"
+  source: "3ff059ac6fc05536f9acb6d4b83902ee61cde405"
+  targetBranch: "test"
+  target: "a338f2a9d6c267cee94201a9d76f5ccecfcb2582"
+publicationIteration: 1
