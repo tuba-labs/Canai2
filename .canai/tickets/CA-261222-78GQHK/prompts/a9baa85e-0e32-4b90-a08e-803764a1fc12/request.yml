@@ -1,0 +1,10 @@
+ticketId: "CA-261222-78GQHK"
+id: "a9baa85e-0e32-4b90-a08e-803764a1fc12"
+type: "MAINTENANCE_PLAN"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+timestamp: "2026-12-22T19:53:29.6433554Z"
+contextRevision: "7a1024b4bb4c46268d26671eea9d6cebe4f83321"

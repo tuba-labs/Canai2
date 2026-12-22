@@ -1,0 +1,10 @@
+ticketId: "CA-261222-5W2Q4G"
+id: "9e957df4-ab83-4a23-a88f-5dbadbb62148"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a5819093-0ded-4b2c-bdb1-eb2d66f9dea3"
+interval:
+  startMs: 426035
+  endMs: 491603
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

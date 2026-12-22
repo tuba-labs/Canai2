@@ -1,0 +1,13 @@
+entryId: "2496d4a9-4d74-3a7c-a974-76c5c0187eae"
+summary: "Separate browser virtual-time checks from real download verification."
+content: "Chrome virtual time can stall while a response body waits for a timer-driven\
+  \ stream. Use a controlled response-body promise to test progress lifetime, then\
+  \ verify actual downloaded bytes and filename separately in a real-time browser\
+  \ session."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261222-5W2Q4G"
+  exchange: "a5819093-0ded-4b2c-bdb1-eb2d66f9dea3"
+  source: "c4dd65e2879c20fc0d300f91d5995bc7ca8599f9"
+revision: "a5819093-0ded-4b2c-bdb1-eb2d66f9dea3"
