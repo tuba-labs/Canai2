@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.CreationBatch;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
+import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
@@ -23,6 +24,7 @@ import org.tubalabs.canai.board.prompts.context.TicketPromptContext;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -59,6 +61,21 @@ public final class BoardPromptService implements PromptGeneratorService {
     final TicketDraft identified = draft.candidateId().isPresent() ? draft : draft.toBuilder()
         .candidateId(Optional.of(tickets.get().tickets().newDraftId())).build();
     return new PromptInput.Draft(identified, categories, goals);
+  }
+
+  public InvestigationTicket investigationTicket(TicketId id) throws IOException {
+    final TicketGitRepoStorage store = tickets.get();
+    final BoardSettingsDbo board = settings.get();
+    final KnowledgeVersion version = board.knowledgeDisabled()
+        ? KnowledgeVersion.disabled() : knowledge.get();
+    return store.readSnapshot(id, () -> {
+      final List<String> fields = List.of("fullTicket");
+      final TicketPromptContext context = new TicketPromptContext(new PromptInput.Saved(id),
+          store, memories, clock.instant(), fields, BoardBranches.unset(),
+          Optional.of(version.snapshot()), board.factLimit());
+      return new InvestigationTicket(id, context.type() == TicketType.YOLO,
+          EvidenceText.withoutCredentials(context.values(fields).get("fullTicket")));
+    });
   }
 
   InvestigationGuidance guidance(List<String> selection, boolean tools) throws IOException {

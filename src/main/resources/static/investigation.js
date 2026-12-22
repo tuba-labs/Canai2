@@ -401,6 +401,8 @@ function show(next) {
   const latest = chat.history.at(-1);
   if (latest) {
     byId("investigation-engine")?.remove();
+    composer.elements.ticket?.remove();
+    byId("ticket-hint")?.remove();
     mode.display(chat.yolo);
   }
   const resuming = Boolean(lastMessage?.pending?.length);

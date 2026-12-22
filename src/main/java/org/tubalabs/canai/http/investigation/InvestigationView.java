@@ -74,7 +74,8 @@ class InvestigationView {
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
         chat.header().yolo(), chat.plan().map(t -> MaintenanceApproval.digest(t.answer()))
-            .orElse(""), chat.lastAnswer().isPresent() && chat.interview().isEmpty(),
+            .orElse(""), !chat.header().privateChat() && chat.lastAnswer().isPresent()
+            && chat.interview().isEmpty(),
         runner.canCompact(chat), history,
         progress(report, preview),
         preview(preview), chat.header().yolo() ? List.of()

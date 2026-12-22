@@ -114,11 +114,11 @@ class BoardController {
     } else if (overview.chats().isPresent()) {
       final boolean authorized = access.allowed(request, board);
       final List<Card> chats = overview.chats().get().stream()
-          .filter(chat -> authorized || !chat.item().yolo()).toList();
+          .filter(chat -> authorized || !chat.item().privateChat()).toList();
       final Map<UUID, HarnessProgress> activity = new HashMap<>();
       for (final Card chat : chats) {
         final UUID key = chat.item().id();
-        investigations.progress(board, key, chat.item().yolo())
+        investigations.progress(board, key, chat.item().privateChat())
             .ifPresent(value -> activity.put(key, value));
       }
       model.addAttribute("investigations", chats);

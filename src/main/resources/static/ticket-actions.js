@@ -1,4 +1,4 @@
-const openMenu = ".ticket-priority-menu[open], .selection-menu[open]";
+const openMenu = ".ticket-menu[open], .ticket-priority-menu[open], .selection-menu[open]";
 
 const deletion = document.getElementById("delete-ticket");
 if (deletion?.showModal) {

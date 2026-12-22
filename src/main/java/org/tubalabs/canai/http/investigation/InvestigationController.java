@@ -53,8 +53,10 @@ import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationMessage;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
+import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.http.BoardBatchResponse;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.investigation.InvestigationBatch.Action;
@@ -93,8 +95,10 @@ class InvestigationController {
   }
 
   @PostMapping
-  String create() {
-    return "redirect:/r/{id}/investigations/" + UUID.randomUUID() + "?draft=true";
+  String create(@ModelAttribute("board") BoardBaseDbo board, @RequestParam Optional<String> ticket)
+      throws IOException {
+    final String link = ticket.isEmpty() ? "" : "&ticket=" + access.source(board, ticket.get());
+    return "redirect:/r/{id}/investigations/" + UUID.randomUUID() + "?draft=true" + link;
   }
 
   @GetMapping("/archive")
@@ -102,7 +106,7 @@ class InvestigationController {
     final boolean authorized = access.allowed(board);
     return new ModelAndView("board/investigation-archive")
         .addObject("archive", investigations.list(board).stream()
-            .filter(entry -> entry.item().archived() && (authorized || !entry.item().yolo()))
+            .filter(entry -> entry.item().archived() && (authorized || !entry.item().privateChat()))
             .toList());
   }
 
@@ -124,15 +128,19 @@ class InvestigationController {
 
   @GetMapping("/{key}")
   ModelAndView chat(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
-      @RequestParam(defaultValue = "false") boolean draft, HttpSession session) throws IOException {
+      @RequestParam(defaultValue = "false") boolean draft, @RequestParam Optional<String> ticket,
+      HttpSession session) throws IOException {
     final boolean unsaved = draft && !access.exists(board, key);
     final Conversation chat = unsaved ? new Conversation(InvestigationDbo.draft(key), List.of())
         : access.room(board, key).read();
+    final TicketId source = unsaved && ticket.isPresent() ? access.source(board, ticket.get())
+        : chat.header().sourceTicket().orElse(null);
     final BoardSettingsDbo defaults = ticketDefaults(board);
     final YoloSettingsDbo policy = yoloPolicy(board);
     return new ModelAndView("board/investigation")
         .addObject("yolo", policy)
         .addObject("draft", unsaved)
+        .addObject("sourceTicket", source)
         .addObject("chat", chat.header())
         .addObject("categories", chat.header().yolo() ? List.of() : categories(board))
         .addObject("answerCount", chat.turns().stream()
@@ -196,6 +204,7 @@ class InvestigationController {
       @RequestParam Optional<InterviewStep> interview,
       @RequestParam MultiValueMap<String, String> fields,
       @RequestParam(defaultValue = "") String text,
+      @RequestParam Optional<String> ticket,
       @RequestParam(defaultValue = "false") boolean yolo,
       @RequestParam(required = false) Boolean planning,
       @RequestParam(required = false) List<String> categories,
@@ -211,6 +220,10 @@ class InvestigationController {
             .orElseThrow(() -> new IllegalArgumentException(
                 "Choose an investigation engine in settings."))
             .select(model, effort));
+    if (ticket.isPresent()
+        && (yolo || !"new".equals(revision) || kind != Kind.CHAT || interview.isPresent())) {
+      throw new IllegalArgumentException("Link a ticket only on the first read-only message.");
+    }
     if (yolo) {
       final BooleanSupplier authorized = access.require(board);
       if (kind != Kind.CHAT || interview.isPresent() || planning == null) {
@@ -234,10 +247,15 @@ class InvestigationController {
           TicketRegistrationChildren.uploads(attachments, attachmentIds), expertise);
       return;
     }
-    access.room(board, key).send(revision, new InvestigationMessage(kind, text,
+    final Optional<InvestigationTicket> source = ticket.isPresent()
+        ? Optional.of(access.snapshot(board, ticket.get())) : Optional.empty();
+    final InvestigationRoom room = source.filter(InvestigationTicket::privateTicket).isPresent()
+        ? investigations.room(board, key, true) : access.room(board, key);
+    room.send(revision, new InvestigationMessage(kind, text,
         TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, expertise,
         interview, order.selection(harnesses,
-            kind == Kind.SINGLE || interview.filter(InterviewStep.SINGLE::equals).isPresent())));
+            kind == Kind.SINGLE || interview.filter(InterviewStep.SINGLE::equals).isPresent()),
+        source));
   }
 
   @PostMapping("/{key}/review")

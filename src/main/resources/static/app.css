@@ -1275,7 +1275,11 @@ details.dependency-review { margin-block: .6rem; }
 }
 .ticket-blockers ul { margin: .2rem 0; padding-left: 1.1rem; }
 .ticket-blockers li + li { margin-top: .25rem; }
-.selection-menu, .ticket-priority-menu { position: relative; flex: none; }
+.active-release .ticket-menu { float: left; margin-inline-end: .45rem; }
+.ticket-menu .lane-icon { width: 1.8rem; height: 1.8rem; list-style: none; }
+.ticket-menu .lane-icon svg { width: 1.2rem; height: 1.2rem; }
+.ticket-menu .ticket-options { inset-inline: 0 auto; width: max-content; max-width: 12rem; }
+.ticket-menu, .selection-menu, .ticket-priority-menu { position: relative; flex: none; }
 .lane-selection {
   display: flex;
   gap: inherit;
@@ -1283,8 +1287,8 @@ details.dependency-review { margin-block: .6rem; }
 }
 [data-select-all]:not([data-all-selected]) .select-none,
 [data-all-selected] .select-all { display: none; }
-.selection-menu summary::-webkit-details-marker { display: none; }
-.selection-menu[open] summary { background: var(--selected); }
+:is(.ticket-menu, .selection-menu) summary::-webkit-details-marker { display: none; }
+:is(.ticket-menu, .selection-menu)[open] summary { background: var(--selected); }
 .selection-menu p { padding: .35rem; color: var(--muted); font-size: .88rem; }
 #todo-actions button[value="DELETE"]:enabled,
 #investigation-actions button[value="TRASH"]:enabled { color: var(--error); }
