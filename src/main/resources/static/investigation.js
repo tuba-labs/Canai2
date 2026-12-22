@@ -9,6 +9,7 @@ import { contextFooter, latestContext } from "./investigation-context.js";
 import { element, button, review, diagrams } from "./investigation-review.js";
 import { forgetReplies, watchReplies } from "./investigation-visibility.js";
 import { attachmentId } from "./ticket-attachments.js";
+import { onFilePaste } from "./attachment-paste.js";
 import { conversationNotifications } from "./notification-events.js";
 import { setupSounds } from "./notification-sounds.js";
 
@@ -181,12 +182,7 @@ composer.ondrop = event => {
   composer.classList.remove("drag");
   pick(event.dataTransfer.files);
 };
-text.onpaste = event => {
-  if (event.clipboardData.files.length) {
-    event.preventDefault();
-    pick(event.clipboardData.files);
-  }
-};
+onFilePaste(composer, pick);
 text.onkeydown = event => {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
@@ -194,8 +190,6 @@ text.onkeydown = event => {
   }
 };
 if (interview) {
-  interview.answer.onpaste = text.onpaste;
-  interview.comment.onpaste = text.onpaste;
   interview.answer.onkeydown = text.onkeydown;
 }
 composer.onsubmit = async event => {
