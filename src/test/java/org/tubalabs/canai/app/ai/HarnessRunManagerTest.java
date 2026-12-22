@@ -23,6 +23,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -82,8 +84,13 @@ class HarnessRunManagerTest {
     verify(failed).run();
   }
 
-  @Test
-  void sharesCapacityAcrossHarnessesUntilCancelledProcessesStop() throws Exception {
+  @ParameterizedTest
+  @ValueSource(ints = {1, 50})
+  void sharesCapacityAcrossHarnessesUntilCancelledProcessesStop(int capacity) throws Exception {
+    limit(capacity);
+    for (int index = 1; index < capacity; index++) {
+      runs.start(first, read);
+    }
     runs.start(first, read).cancel();
     try (final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
       final Future<HarnessRun> queued = executor.submit(() -> runs.start(second, read));

@@ -3259,13 +3259,14 @@ class BoardTicketEngineTest {
     assertThat(next("").ticket().id()).isEqualTo(waiting.id());
   }
 
-  @Test
-  void reportsOnlyLiveWorkersAsImplementationSlotsChangeHands() throws Exception {
+  @ParameterizedTest
+  @ValueSource(ints = {3, 11})
+  void reportsOnlyLiveWorkersAsImplementationSlotsChangeHands(int capacity) throws Exception {
     settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
         .writeParallelism(Optional.of(1)).build());
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final List<TicketId> ids = new ArrayList<>();
-    for (int index = 0; index < 5; index++) {
+    for (int index = 0; index < capacity + 2; index++) {
       final TicketDbo design = store.tickets().saveTicket(create(store, TicketPriority.HIGH)
           .toBuilder().status(TicketStatus.RUNNING)
           .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
@@ -3301,13 +3302,13 @@ class BoardTicketEngineTest {
       engine.poll();
       assertThat(engine.activeTickets(board.id())).containsExactly(second);
       settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
-          .writeParallelism(Optional.of(3)).build());
+          .writeParallelism(Optional.of(capacity)).build());
       engine.poll();
-      assertThat(engine.activeTickets(board.id())).hasSize(3).isSubsetOf(ids);
+      assertThat(engine.activeTickets(board.id())).hasSize(capacity).isSubsetOf(ids);
       settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
           .writeParallelism(Optional.of(1)).build());
       engine.poll();
-      assertThat(engine.activeTickets(board.id())).hasSize(3);
+      assertThat(engine.activeTickets(board.id())).hasSize(capacity);
     } finally {
       finishFirst.countDown();
       finishOthers.countDown();
