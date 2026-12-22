@@ -1,0 +1,9 @@
+ticketId: "CA-261222-GUP5GK"
+id: "05f195cb-68f2-3c75-8652-ae30345ae606"
+source: "706bbd1b9e1730717338d145d09720257421d39c"
+inputs:
+  sourceBranch: "canai/CA-261222-GUP5GK"
+  source: "706bbd1b9e1730717338d145d09720257421d39c"
+  targetBranch: "test"
+  target: "81b0770771e000a072ba19f995658ba63d1a9743"
+publicationIteration: 1
