@@ -1,0 +1,10 @@
+ticketId: "CA-261222-8AZ7TQ"
+id: "f3a7748a-67d4-463f-bd2a-1faceeee1dbf"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "1d214973-3f3c-4f43-bb3a-58a6f7c9b744"
+interval:
+  startMs: 0
+  endMs: 5407
+  activity: "OTHER"
+  source: "UNREPORTED"
