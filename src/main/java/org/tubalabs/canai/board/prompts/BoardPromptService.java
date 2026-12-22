@@ -115,13 +115,29 @@ public final class BoardPromptService implements PromptGeneratorService {
         + fields.get("allCategories") + "\n" + input.message();
   }
 
-  RenderedPrompt investigationFollowUp(PromptInput.Investigation input, boolean afterInterview)
-      throws IOException {
-    final ResponseContract contract = contracts.forRequest(ReplyKind.INVESTIGATION, List.of(),
-        List.of());
+  private static final String REQUEST = """
+      Write answer first. Only for a durable finding worth retaining, optionally include one
+      saveRequest after answer. Use PRODUCT for a confirmed product rule or LESSON for reusable
+      engineering advice. Supply a short summary, one category and complete standalone content.
+      Avoid duplicates and private data. Never write or claim it was saved. The user decides.
+      """;
+
+  RenderedPrompt discussion(PromptInput.Investigation input, boolean privateChat,
+      boolean resume, boolean afterInterview) throws IOException {
+    final boolean disabled = settings.get().knowledgeDisabled();
+    final boolean requests = !disabled && !privateChat;
+    final ResponseContract contract = contracts.discussion(requests);
+    final String instruction = requests ? REQUEST : "";
+    if (!resume) {
+      final PromptTemplate original = templates.get(PromptType.INVESTIGATION);
+      final PromptTemplate template = disabled ? withoutKnowledge(original) : original;
+      final RenderedPrompt base = assemble(template, InvestigationContext.fields(input, List.of()),
+          contract);
+      return new RenderedPrompt(base.type(), instruction + base.text(), contract);
+    }
     final String reset = afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
         + replyFormat(contract) + "\n\n" : "";
-    final String text = (settings.get().knowledgeDisabled() ? DISABLED : "")
+    final String text = (disabled ? DISABLED : instruction)
         + catalog.investigationProgress() + "\n\n" + reset
         + InvestigationContext.followUp(input);
     return new RenderedPrompt(PromptType.INVESTIGATION, text, contract);

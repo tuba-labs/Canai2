@@ -42,7 +42,8 @@ final class RepositoryMemoryService implements MemoryService {
         suggestions = new MemorySuggestionFiles(board);
         refresh();
       }
-      reviews = new RepositoryMemorySuggestionService(suggestions, this);
+      reviews = new RepositoryMemorySuggestionService(suggestions, this,
+          new LessonService(files.root(), this));
     }
     return reviews;
   }
