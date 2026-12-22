@@ -1849,11 +1849,11 @@ class TicketRegistrationControllerTest {
     registerBoard("statistics", "Workshop", true);
     final BoardBaseDbo board = boards.find("statistics").orElseThrow();
     final TicketGitRepoStorage store = all.forBoard(board);
-    final TicketId first = pricedTest(store, 1, "Remember export folder");
-    final TicketId second = pricedTest(store, 2, "Keep headings in CSV files");
-    final TicketId third = pricedTest(store, 3, "Preview before printing");
-    final TicketId fourth = pricedTest(store, 4, "Export filtered results");
-    pricedTest(store, 5, "Excluded ticket");
+    final TicketId first = pricedTest(store, -2, 1, "Remember export folder");
+    final TicketId second = pricedTest(store, -2, 2, "Keep headings in CSV files");
+    final TicketId third = pricedTest(store, -3, 3, "Preview before printing");
+    final TicketId fourth = pricedTest(store, -1, 4, "Export filtered results");
+    pricedTest(store, 0, 5, "Excluded ticket");
     all.refresh(board);
     store.categories().add(first, "Exports", "Tester");
     store.categories().add(second, "Exports", "Tester");
@@ -1892,7 +1892,9 @@ class TicketRegistrationControllerTest {
             "attachment; filename=\"manual-test-statistics.html\""))
         .andExpect(content().contentTypeCompatibleWith("text/html"))
         .andReturn().getResponse().getContentAsString();
-    assertThat(report).containsSubsequence("Workshop", "Selected tickets", ">4<", "$10.02",
+    assertThat(report).containsSubsequence("Workshop", "Generated", "Manual test statistics",
+        "From", "datetime=\"2026-12-17\"", "to", "datetime=\"2026-12-19\"", "UTC",
+        "Selected tickets", ">4<", "$10.02",
         "10,016,000", "10m 0s", "Most expensive", "href=\"#" + fourth + "\"", "Cheapest",
         "Tickets by category", "Exports", ">3<", "Uncategorized", "10,000,000",
         "Usage by ticket", "<details", "id=\"" + first + "\"", "Remember export folder",
@@ -1904,11 +1906,12 @@ class TicketRegistrationControllerTest {
     assertThat(store.metadata(first).status()).isEqualTo(TicketStatus.TEST);
   }
 
-  private static TicketId pricedTest(TicketGitRepoStorage store, int minutes, String title)
-      throws IOException {
+  private static TicketId pricedTest(TicketGitRepoStorage store, int dayOffset, int minutes,
+      String title) throws IOException {
     final TicketId id = new TicketId("CA-261220-ABC23" + (minutes + 1));
     final EngineChoice engine = new EngineChoice("codex", null, null);
-    final TicketGitRepoStorage start = at(store, 0);
+    final int startSeconds = dayOffset * 86400;
+    final TicketGitRepoStorage start = at(store, startSeconds);
     final TicketDbo ready = start.tickets().createTicket(new TicketDraft(title, "",
         TicketPriority.MEDIUM, true, engine, engine, "", Optional.of(id)));
     final TicketPromptRequestDbo request = start.prompts().create(id, PromptType.IMPLEMENTATION,
@@ -1921,7 +1924,7 @@ class TicketRegistrationControllerTest {
         Optional.empty(), Optional.of(new RunTiming(minutes * 60000L, 15000, 0,
             OptionalLong.empty(), OptionalLong.empty())),
         Optional.of(new PromptPricing(rates, usage))));
-    at(store, minutes * 60).tickets().saveTicket(ready.toBuilder().ready(false)
+    at(store, startSeconds + minutes * 60).tickets().saveTicket(ready.toBuilder().ready(false)
         .status(TicketStatus.TEST).build());
     return id;
   }
@@ -1932,7 +1935,7 @@ class TicketRegistrationControllerTest {
     registerBoard("partial", "Partial", true);
     final BoardBaseDbo board = boards.find("partial").orElseThrow();
     final TicketGitRepoStorage store = all.forBoard(board);
-    final TicketId partial = pricedTest(store, 1, "Partial estimate");
+    final TicketId partial = pricedTest(store, 0, 1, "Partial estimate");
     all.refresh(board);
     store.prompts().create(partial, PromptType.DESIGN, new EngineChoice("codex", null, null),
         "No response", Optional.empty());
