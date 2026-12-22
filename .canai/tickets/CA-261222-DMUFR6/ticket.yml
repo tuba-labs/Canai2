@@ -1,0 +1,24 @@
+id: "CA-261222-DMUFR6"
+version: 2
+title: "Allow create ticket without interview from investigations, have the ai decide\
+  \ if it needs it then not the user."
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-22T00:57:17.6214646Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
