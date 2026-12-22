@@ -520,6 +520,60 @@ class MemoryControllerTest {
   }
 
   @Test
+  void reviewsMovesAndDeletesWholeCategories(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = register(boards, "removal");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final LessonService lessons = knowledge.lessonsForBoard(board);
+    final String path = "/r/removal/knowledge/category-removal";
+    final String editor = "/r/removal/knowledge/categories";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    catalog.createCategory("Other");
+    catalog.createProduct("Rule", List.of("UI"), "Body");
+    lessons.create("Advice", "Details", List.of("UI"), Optional.empty());
+    mvc.perform(get(editor).param("category", "UI"))
+        .andExpect(content().string(containsString(path + "?category=UI")));
+    final MvcResult page = mvc.perform(get(path).param("category", "UI")).andExpect(status().isOk())
+        .andExpect(model().attribute("destinations", List.of("Other"))).andReturn();
+    assertThat(page.getResponse().getContentAsString())
+        .contains("Product knowledge (1)", "Lessons (1)", "Rule", "Advice", "Move all entries");
+    final String revision = page.getModelAndView().getModel().get("revision").toString();
+    mvc.perform(post(path + "/delete").session(session).param("token", "bad")
+        .param("category", "UI").param("revision", revision).param("confirm", "true"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(path + "/delete").session(session).param("token", token)
+        .param("category", "UI").param("revision", revision)).andExpect(status().isBadRequest());
+    mvc.perform(post(path + "/move").session(session).param("token", token)
+        .param("category", "UI").param("revision", revision).param("destination", " ui "))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post(path + "/move").session(session).param("token", token)
+        .param("category", "UI").param("revision", revision).param("destination", " New "))
+        .andExpect(redirectedUrl(editor + "?category=New"));
+    assertThat(catalog.getMemoriesByCategory(List.of("New"))).hasSize(1);
+    assertThat(lessons.byCategory("New")).hasSize(1);
+    mvc.perform(post(path + "/delete").session(session).param("token", token)
+        .param("category", "New").param("revision", revision).param("confirm", "true"))
+        .andExpect(status().isConflict());
+    final String current = mvc.perform(get(path).param("category", "New")).andReturn()
+        .getModelAndView().getModel().get("revision").toString();
+    settings.knowledgeEnabled(board, false);
+    assertThat(mvc.perform(get(editor)).andReturn().getResponse().getContentAsString())
+        .doesNotContain(path);
+    mvc.perform(post(path + "/delete").session(session).param("token", token)
+        .param("category", "New").param("revision", current).param("confirm", "true"))
+        .andExpect(status().isConflict());
+    settings.knowledgeEnabled(board, true);
+    mvc.perform(post(path + "/delete").session(session).param("token", token)
+        .param("category", "New").param("revision", current).param("confirm", "true"))
+        .andExpect(redirectedUrl(editor));
+    assertThat(catalog.listCategories()).containsExactly("Other");
+    assertThat(catalog.getMemories()).isEmpty();
+    assertThat(lessons.list()).isEmpty();
+  }
+
+  @Test
   void editsAndClearsOptionalCategoryInstructions(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {

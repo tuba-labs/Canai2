@@ -165,6 +165,11 @@ final class MemoryFiles {
     physical.put(file, target);
   }
 
+  CategoryRemovalFiles removals() throws IOException {
+    return new CategoryRemovalFiles(new RepositoryFiles(root),
+        directory.resolve(".categories/removal.yml"), this);
+  }
+
   CategoryColorFiles colors() throws IOException {
     return new CategoryColorFiles(new RepositoryFiles(root), directory.resolve(".categories"));
   }
