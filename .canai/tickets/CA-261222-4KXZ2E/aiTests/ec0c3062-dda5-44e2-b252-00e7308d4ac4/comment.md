@@ -1,0 +1,2 @@
+Checked the active panel in Chrome and ran the snapshot archival scenario with a later merge.
+Observed: Accept release candidate was available. The captured ticket archived with its failed result and comment intact. The later ticket stayed in Manual test.

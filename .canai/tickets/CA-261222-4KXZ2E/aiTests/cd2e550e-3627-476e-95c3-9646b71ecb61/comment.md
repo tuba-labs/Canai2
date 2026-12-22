@@ -1,0 +1,2 @@
+Checked MockMvc poll responses and Chrome rendering before capture, after capture and after a later merge.
+Observed: Only the captured Manual test card showed In release candidate. Its badge survived card reuse while the new card was unbadged.

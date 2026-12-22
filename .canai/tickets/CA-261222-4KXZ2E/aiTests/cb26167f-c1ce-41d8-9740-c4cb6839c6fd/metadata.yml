@@ -1,0 +1,8 @@
+ticketId: "CA-261222-4KXZ2E"
+id: "cb26167f-c1ce-41d8-9740-c4cb6839c6fd"
+goalId: "7e31a762-b8a1-4935-b586-41622c33b924"
+implementation:
+  exchange: "f9bd6128-5e31-471e-b4a2-47d9740e48ab"
+  source: "949f44147db34a91cc55317c551456ac421612d9"
+created: "2026-12-22T01:12:38.63287Z"
+verdict: "PASSED"

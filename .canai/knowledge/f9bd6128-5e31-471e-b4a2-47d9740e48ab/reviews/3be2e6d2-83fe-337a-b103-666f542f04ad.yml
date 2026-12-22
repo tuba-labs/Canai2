@@ -1,0 +1,16 @@
+id: "3be2e6d2-83fe-337a-b103-666f542f04ad"
+sequence: 71
+ticket: "CA-261222-4KXZ2E"
+proposal: !<update>
+  filename: "e8792f1f-6952-3a43-8c00-09ef4d3f2917.md"
+  addCategories: []
+  removeCategories: []
+  content: "Accept release candidate is the sole release sign-off. Failed or incomplete\
+    \ manual tests warn without blocking. No goals or all passed need no warning.\
+    \ Preserve recorded results."
+origin:
+  ticketId: "CA-261222-4KXZ2E"
+  exchange: "f9bd6128-5e31-471e-b4a2-47d9740e48ab"
+  source: "949f44147db34a91cc55317c551456ac421612d9"
+summary: "Make candidate acceptance the sole release sign-off."
+entryId: "7ba20550-024e-3107-8207-8ec555e0eca9"

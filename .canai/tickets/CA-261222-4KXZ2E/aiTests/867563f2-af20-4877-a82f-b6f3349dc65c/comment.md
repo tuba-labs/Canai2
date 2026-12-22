@@ -1,0 +1,2 @@
+Ran release lifecycle tests with unready members and a legacy ready flag cleared after acceptance.
+Observed: Start, failed preparation retry, acceptance, tagging and archival completed without per-ticket approval.

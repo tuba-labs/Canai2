@@ -1,0 +1,10 @@
+ticketId: "CA-261222-4KXZ2E"
+id: "a63edc5e-8b36-474c-b18a-955933e84b75"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "f9bd6128-5e31-471e-b4a2-47d9740e48ab"
+interval:
+  startMs: 644834
+  endMs: 646423
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

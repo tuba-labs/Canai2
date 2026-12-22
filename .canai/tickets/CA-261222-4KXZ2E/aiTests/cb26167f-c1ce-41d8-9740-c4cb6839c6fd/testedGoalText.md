@@ -1,0 +1,1 @@
+Abandoning a release candidate leaves its included tickets in Manual test and removes their active candidate badges.

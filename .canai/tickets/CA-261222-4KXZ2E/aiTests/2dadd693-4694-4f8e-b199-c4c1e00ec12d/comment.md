@@ -1,0 +1,2 @@
+Exercised the top-right button by keyboard and click in Chrome at desktop and mobile widths.
+Observed: All, RC, Non-RC and All displayed both tickets, only the member, only the later ticket and both again. The To do count stayed unchanged.

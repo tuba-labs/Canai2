@@ -1,0 +1,1 @@
+A release candidate can be started, retried, accepted and tagged without marking any included ticket ready, regardless of previously stored readiness values.

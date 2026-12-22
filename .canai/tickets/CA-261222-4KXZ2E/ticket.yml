@@ -1,10 +1,9 @@
 id: "CA-261222-4KXZ2E"
-version: 3
+version: 5
 title: "Make release candidate acceptance the sole release sign-off and show candidate\
   \ membership in Manual test"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -19,6 +18,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-22T01:12:11.1433882Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,20 @@
+ticketId: "CA-261222-4KXZ2E"
+id: "f9bd6128-5e31-471e-b4a2-47d9740e48ab"
+successfullyCalled: true
+timestamp: "2026-12-22T01:58:43.5131356Z"
+tokenUse:
+  inputTokens: 25688095
+  cachedInputTokens: 25497250
+  outputTokens: 30726
+sessionId: "01a29b4e-c160-7d10-9277-6d553500fd73"
+timing:
+  elapsedMs: 2764318
+  testMs: 1806206
+  commandMs: 78222
+  modelMs: 737751
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "12.95470000"

@@ -1,0 +1,2 @@
+Ran all four manual result cases through pending review, active review and release, plus controller warning checks.
+Observed: Missing goals and passed goals produced no warnings. Failed and incomplete tests warned at both stages and allowed release.

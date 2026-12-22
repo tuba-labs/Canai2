@@ -1,0 +1,1 @@
+Only Manual test cards included in the active candidate display the In release candidate badge. Cards merged into testing afterwards remain unbadged.
