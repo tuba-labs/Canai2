@@ -1,0 +1,1 @@
+Changing manual test results after building a candidate updates the warnings shown before acceptance. Accepting the release preserves the recorded results in ticket history.

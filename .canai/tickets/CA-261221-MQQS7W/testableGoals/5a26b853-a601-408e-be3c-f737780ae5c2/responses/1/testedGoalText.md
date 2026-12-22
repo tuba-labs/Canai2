@@ -1,0 +1,1 @@
+A ticket without Ready for history blocks both building and accepting a release, regardless of whether its goals are absent, passed, incomplete or failed.

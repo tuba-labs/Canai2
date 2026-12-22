@@ -1,0 +1,1 @@
+Manual branch checks do not start tickets, MCP checks do not install configuration, and hook coverage checks do not execute hooks. Existing readiness retries, workflow verification and Dreaming schedules retain their independent behaviour.

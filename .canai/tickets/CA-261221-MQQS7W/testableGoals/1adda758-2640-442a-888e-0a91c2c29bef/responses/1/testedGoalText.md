@@ -1,0 +1,1 @@
+A ticket marked Ready for history with all manual tests passed can be released without a manual testing warning.

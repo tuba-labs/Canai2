@@ -1,0 +1,1 @@
+Existing Knowledge entries, Lessons and review history survive disabling and are available for inspection and reactivation. Re-enabling Knowledge restores its use and compatibility checking. Disabling only scheduled Dreaming continues to allow ordinary Knowledge use and on-demand Dreaming.
