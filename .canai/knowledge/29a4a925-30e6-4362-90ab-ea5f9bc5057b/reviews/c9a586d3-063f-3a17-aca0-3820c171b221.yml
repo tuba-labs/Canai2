@@ -1,0 +1,16 @@
+id: "c9a586d3-063f-3a17-aca0-3820c171b221"
+sequence: 68
+ticket: "CA-261222-DMUFR6"
+proposal: !<update>
+  filename: "23ea5a42-6d1d-3ec1-ab24-fe6f3530d8d1.md"
+  addCategories: []
+  removeCategories: []
+  content: "Draft automatically when requirements are clear. Ask only about material\
+    \ unresolved decisions. During interviews, require an answer or skip for each\
+    \ question and disable chat and Create tickets."
+origin:
+  ticketId: "CA-261222-DMUFR6"
+  exchange: "29a4a925-30e6-4362-90ab-ea5f9bc5057b"
+  source: "6690a2eecc149370905b668b3fe9b4bcec82e987"
+summary: "Let AI decide whether investigation ticket creation needs clarification."
+entryId: "ea4fa2ab-d7d7-34d0-ae77-a781e496d513"

@@ -1,0 +1,10 @@
+ticketId: "CA-261222-DMUFR6"
+id: "45ff4bc9-d6ca-4b00-841b-53072a166159"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "29a4a925-30e6-4362-90ab-ea5f9bc5057b"
+interval:
+  startMs: 213111
+  endMs: 483953
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
