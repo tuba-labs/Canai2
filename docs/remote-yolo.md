@@ -1,11 +1,16 @@
 # Manage YOLO from another computer
 
-Anyone with board access can authorize unrestricted commands with the Canai
-server account’s privileges, including permanent deletion of all server data
-or a server restart. Limit access to trusted people and use a dedicated,
-least-privileged server account. This applies to every board URL. Existing
-operator grant files no longer restrict access. A separately configured
-client-authenticated HTTPS listener still requires its own credentials.
+**Anyone who can reach the board can approve maintenance, enable YOLO and
+authorize unrestricted commands with the Canai server account’s privileges.**
+Those commands can permanently delete all server data or restart the server
+if the account has sufficient rights. Limit board access to trusted people
+and use a dedicated, least-privileged server account.
+
+This applies to every board URL, including HTTPS proxies that forward to HTTP.
+Board actions use the normal forms and require no separate login, client
+certificate, operator grant, server visit or special proxy configuration.
+An optional client-authenticated listener still protects only its own endpoint.
+OAuth and per-user permissions are separate pre-launch work.
 
 ## Review maintenance
 

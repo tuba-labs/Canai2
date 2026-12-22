@@ -3,7 +3,9 @@ package org.tubalabs.canai.http.ticket.statistics;
 import static org.tubalabs.canai.http.ticket.TimingBreakdown.duration;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -24,7 +26,7 @@ import org.tubalabs.canai.integration.ai.TokenCharges;
 
 record ManualTestStatistics(List<Row> tickets, Totals total, List<Row> highest, List<Row> lowest,
                             Map<String, Integer> categories, long uncategorized, long unranked,
-                            OffsetDateTime asOf) {
+                            OffsetDateTime asOf, Period period) {
   static ManualTestStatistics from(List<SelectedTest> checks, TicketGitRepoStorage store,
       TicketCostEstimator estimator) {
     final OffsetDateTime asOf = store.timeLog().now();
@@ -43,7 +45,23 @@ record ManualTestStatistics(List<Row> tickets, Totals total, List<Row> highest, 
         priced.stream().sorted(cost.reversed()).limit(3).toList(),
         priced.stream().sorted(cost).limit(3).toList(),
         categories(selection), uncategorized, rows.size() - priced.size(),
-        asOf.truncatedTo(ChronoUnit.SECONDS));
+        asOf.truncatedTo(ChronoUnit.SECONDS), Period.from(selection));
+  }
+
+  record Period(LocalDate firstCreated, Optional<LocalDate> lastManualTest) {
+    static Period from(List<Snapshot> selection) {
+      final LocalDate first = selection.stream().map(Snapshot::created)
+          .min(OffsetDateTime::compareTo).map(Period::utcDate).orElseThrow();
+      if (selection.stream().anyMatch(item -> item.manualTest().isEmpty())) {
+        return new Period(first, Optional.empty());
+      }
+      return new Period(first, selection.stream().map(item -> item.manualTest().orElseThrow())
+          .max(OffsetDateTime::compareTo).map(Period::utcDate));
+    }
+
+    private static LocalDate utcDate(OffsetDateTime timestamp) {
+      return timestamp.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate();
+    }
   }
 
   private static Map<String, Integer> categories(List<Snapshot> selection) {

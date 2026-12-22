@@ -1,6 +1,5 @@
 package org.tubalabs.canai.http.ticket;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
@@ -22,7 +21,6 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.http.BoardBatchResponse;
-import org.tubalabs.canai.http.BoardOperationAccess;
 import org.tubalabs.canai.http.FormToken;
 
 @Controller
@@ -32,13 +30,12 @@ class ManualTestApprovalController {
   private final BoardTicketManager tickets;
   private final StartupChecks startup;
   private final BoardBatchResponse batches;
-  private final BoardOperationAccess access;
 
   @PostMapping("/r/{id}/tickets/approve-all")
   String approve(@PathVariable String id, @RequestParam(required = false) List<String> selected,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       @RequestParam(defaultValue = "false") boolean approveAllGoals,
-      @RequestHeader HttpHeaders headers, HttpServletRequest request, HttpServletResponse response,
+      @RequestHeader HttpHeaders headers, HttpServletResponse response,
       Principal user, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the board before approving tests.");
     if (!startup.ready()) {
@@ -53,9 +50,6 @@ class ManualTestApprovalController {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final ManualTestApprovalBatch batch = new ManualTestApprovalBatch(id,
         store.testResponses(), tester, selected, approveAllGoals);
-    if (batch.tickets().stream().anyMatch(store::isYolo)) {
-      access.require(request, board);
-    }
     return batches.send(headers, response, redirect, batch::run);
   }
 }

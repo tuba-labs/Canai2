@@ -11,7 +11,7 @@ import org.tubalabs.canai.app.investigation.InvestigationRoom.Signal;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 
 @Slf4j
-record InvestigationFeed(BoardBaseDbo board, InvestigationRoom room, BooleanSupplier authorized) {
+record InvestigationFeed(BoardBaseDbo board, InvestigationRoom room) {
   private record Update(String key, Object data) {
   }
 
@@ -46,10 +46,6 @@ record InvestigationFeed(BoardBaseDbo board, InvestigationRoom room, BooleanSupp
         return;
       }
       if (!connected.getAsBoolean()) {
-        return;
-      }
-      if (!authorized.getAsBoolean()) {
-        unavailable(emitter, key);
         return;
       }
       if (update.version() == seen) {

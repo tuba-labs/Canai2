@@ -19,7 +19,6 @@
           <svg th:replace="~{fragments/tickets :: typeIcon('MICRO_IMPLEMENTATION')}"></svg>
         </option>
         <option value="YOLO" th:if="${(yolo != null && yolo.enabled && suggestion == null && recoveryDraft == null) || form.ticketType == 'YOLO'}"
-                th:disabled="${canManageYolo != true && editorTicket == null}"
                 th:selected="${form.ticketType == 'YOLO'}">
           <span>YOLO · unrestricted Codex access</span>
           <svg th:replace="~{fragments/tickets :: typeIcon('YOLO')}"></svg>
