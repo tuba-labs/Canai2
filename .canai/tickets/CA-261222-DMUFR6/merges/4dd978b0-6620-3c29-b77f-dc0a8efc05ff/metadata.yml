@@ -1,0 +1,9 @@
+ticketId: "CA-261222-DMUFR6"
+id: "4dd978b0-6620-3c29-b77f-dc0a8efc05ff"
+source: "62b921dc273c260dfee3a36d13f0610e51dbf9f0"
+inputs:
+  sourceBranch: "canai/CA-261222-DMUFR6"
+  source: "62b921dc273c260dfee3a36d13f0610e51dbf9f0"
+  targetBranch: "test"
+  target: "341941b63de848e867211a8577f17578b90bf7b3"
+publicationIteration: 1
