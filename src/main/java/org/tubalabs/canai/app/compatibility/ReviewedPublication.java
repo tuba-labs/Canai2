@@ -32,7 +32,9 @@ public class ReviewedPublication {
     final Result review = plan.review();
     synchronized (settings.branchLock(board)) {
       final Target target = check(board, review);
-      if (!git.read(target).equals(review.source())) {
+      if (!git.tree(target).revision().equals(review.source().revision())
+          || settings.loadTicketDefaults(board).suggestedDesignEngine()
+              .filter(review.inputs().engine()::equals).isEmpty()) {
         throw stale();
       }
       final MemoryService products = memories.forBoard(board);

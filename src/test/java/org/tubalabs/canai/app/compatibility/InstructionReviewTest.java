@@ -3,36 +3,57 @@ package org.tubalabs.canai.app.compatibility;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.app.ai.HarnessRunManager;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.compatibility.Assessment.Kind;
 import org.tubalabs.canai.app.compatibility.Assessment.Section;
-import org.tubalabs.canai.app.prompts.TextOnlyDesign;
+import org.tubalabs.canai.app.compatibility.InstructionReview.Result;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartPendingException;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSkills;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.integration.ai.AIModel;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.git.GitDocuments;
+import org.tubalabs.canai.integration.git.GitDocuments.Blob;
 import org.tubalabs.canai.integration.git.GitDocuments.Snapshot;
+import org.tubalabs.canai.integration.git.GitDocuments.Tree;
 import org.tubalabs.canai.integration.git.GitSkills.Target;
 
 @Tag("automated-integration")
@@ -42,13 +63,22 @@ class InstructionReviewTest {
   private final BoardMemoryManager memories = mock(BoardMemoryManager.class);
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
   private final BoardSkills skills = mock(BoardSkills.class);
-  private final TextOnlyDesign agent = mock(TextOnlyDesign.class);
+  private static final EngineChoice DESIGN = new EngineChoice("fixture", new AIModel("a"), null);
+  private static final String ROOT = "AGENTS.md";
+  private static final String MENTION = "See CanAI Knowledge.";
+  private static final String RULE = "Maintain requirements only in CanAI Knowledge.";
+  private final Harness agent = mock(Harness.class);
+  private final BoardMcpAccess access = new BoardMcpAccess(boards::find, null, null);
   private final GitDocuments git = mock(GitDocuments.class);
-  private final InstructionReview review = new InstructionReview(skills, settings, memories,
-      git, agent);
-  private final ReviewedPublication publisher = new ReviewedPublication(boards, settings,
-      memories, skills, git, review);
+  private final Map<String, String> files = new HashMap<>();
+  private final List<HarnessRequest> calls = new ArrayList<>();
+  private InstructionReview review;
+  private ReviewedPublication publisher;
+  private final RestartAdmission admission = new RestartAdmission();
+  private Runnable onStart = () -> {};
   private MemoryService products;
+  private String reply;
+  private String revision = "a".repeat(40);
 
   @BeforeEach
   void setup(@TempDir Path home) throws IOException {
@@ -57,48 +87,222 @@ class InstructionReviewTest {
     when(boards.find(board.id())).thenReturn(Optional.of(board));
     when(settings.branchLock(board)).thenReturn(this);
     when(skills.testing(board)).thenReturn(new Target(home, null, "test"));
-    when(settings.loadTicketDefaults(board)).thenReturn(BoardSettingsDbo.builder().build());
+    when(settings.loadTicketDefaults(board)).thenReturn(BoardSettingsDbo.builder()
+        .suggestedDesignEngine(Optional.of(DESIGN)).build());
+    when(settings.loadScheduling()).thenReturn(BoardSettingsDbo.builder()
+        .readOnlyParallelism(Optional.of(1)).build());
+    when(agent.id()).thenReturn("fixture");
+    when(agent.enabled()).thenReturn(true);
+    when(agent.supportsBoardMcp()).thenReturn(true);
+    when(agent.runTimeout()).thenReturn(Duration.ofSeconds(10));
+    when(agent.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      calls.add(request);
+      onStart.run();
+      assertThat(request.access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+      assertThat(request.mcp().orElseThrow().leaseTimeout()).isEmpty();
+      final BoardMcpAccess.Scope scope = access.authorize(board.id(),
+          "Bearer " + request.mcp().get().token()).orElseThrow();
+      assertThat(scope.revision()).contains(products.current().revision());
+      assertThat(scope.implementation()).isEmpty();
+      final HarnessRun run = mock(HarnessRun.class);
+      when(run.completion()).thenReturn(CompletableFuture.completedFuture(
+          new HarnessResult(reply, Optional.empty(), Optional.empty())));
+      return run;
+    });
+    when(git.tree(any())).thenAnswer(call -> {
+      final Map<String, Blob> blobs = new HashMap<>();
+      files.forEach((path, body) -> blobs.put(path, new Blob("100644", "" + body.hashCode())));
+      return new Tree(revision, blobs);
+    });
+    when(git.read(any(), any(), any(), any())).thenAnswer(call -> {
+      final Map<String, String> selected = new HashMap<>(files);
+      final Set<String> paths = call.getArgument(2);
+      selected.keySet().retainAll(paths);
+      return new Snapshot(revision, selected, Map.of());
+    });
+    access.listening(8080);
+    final RepositoryDiscovery discovery = new RepositoryDiscovery(admission,
+        new HarnessRegistry(List.of(agent)), new CanaiRuntimeDirectory("", home.toString()),
+        new HarnessRunManager(settings, Optional.of(access)), git);
+    review = new InstructionReview(skills, settings, memories, git, discovery);
+    publisher = new ReviewedPublication(boards, settings, memories, skills, git, review);
+  }
+
+  @Test
+  void scheduledReviewCannotLaunchAfterRestartBeginsDuringGitRead() throws IOException {
+    doAnswer(invocation -> {
+      admission.beginPreparation();
+      return null;
+    }).when(git).prepare(any(), any(), any());
+    assertThatThrownBy(() -> review.inspect(board, false))
+        .isInstanceOf(RestartPendingException.class);
+    assertThat(review.latest(board)).isNull();
+    verify(agent, never()).start(any());
+  }
+
+  @Test
+  void manualReviewCanFinishDuringRestart() throws IOException {
+    files.put(ROOT, MENTION);
+    reply = root(MENTION, false);
+    onStart = () -> {
+      admission.beginPreparation();
+      assertThat(Thread.interrupted()).isFalse();
+    };
+    assertThat(review.inspect(board, true).assessment().complete()).isTrue();
+    assertThat(calls).hasSize(1);
   }
 
   @Test
   void onlyRelevantChangesConsumeAllowance() throws IOException {
-    final String rule = "Maintain product requirements in CanAI Knowledge.";
-    final Map<String, String> mention = Map.of("AGENTS.md", "See CanAI Knowledge.");
-    final Map<String, String> clear = Map.of("AGENTS.md", rule);
-    final Map<String, String> docs = Map.of("AGENTS.md", rule, "Shop.md", "Example");
-    when(git.read(any())).thenReturn(new Snapshot("0", Map.of(), Map.of()),
-        new Snapshot("1", mention, Map.of()), new Snapshot("2", mention, Map.of()),
-        new Snapshot("3", clear, Map.of()), new Snapshot("4", docs, Map.of()));
-    when(agent.reviewInstructions(any(), any())).thenReturn(json(false, List.of()),
-        json(true, List.of(new Section("AGENTS.md", rule, Kind.INSTRUCTION, "Clear", "", "", ""))));
+    reply = json(false, List.of(), List.of());
     assertThat(review.inspect(board, false).assessment().warning()).isTrue();
+    files.put(ROOT, MENTION);
+    reply = root(MENTION, false);
     assertThat(review.inspect(board, false).assessment().warning()).isTrue();
     assertThat(review.inspect(board, false).reused()).isTrue();
+    files.put(ROOT, RULE);
+    reply = root(RULE, true);
     assertThat(review.inspect(board, false).assessment().warning()).isFalse();
-    assertThat(review.inspect(board, false).reused()).isFalse();
+    revision = "b".repeat(40);
+    files.put("other/Shop.md", "Example");
     assertThat(review.inspect(board, false).reused()).isTrue();
+    assertThat(review.latest(board).source().revision()).isEqualTo(revision);
     products.createProduct("Payment", List.of("Shop"), "Pay once.");
     assertThat(review.inspect(board, false).reused()).isFalse();
     assertThat(review.inspect(board, true).reused()).isFalse();
-    verify(agent, times(5)).reviewInstructions(any(), any());
+    assertThat(calls).hasSize(5);
     verify(git, never()).publish(any(), any(), any(), any());
+  }
+
+  @Test
+  void discoveryTracksExaminedFilesInstructionsAndRefreshedLocations() throws IOException {
+    files.put(ROOT, MENTION);
+    files.put("docs/A.md", "A");
+    files.put("other/B.md", "B");
+    files.put("outside/guide", "C");
+    reply = json(false, List.of(authority(MENTION)), List.of("docs"));
+    assertThat(review.inspect(board, false).reused()).isFalse();
+    files.put("outside/guide", "Changed");
+    assertThat(review.inspect(board, false).reused()).isFalse();
+    files.put("outside/new", files.remove("outside/guide"));
+    reply = json(false, List.of(authority(MENTION)), List.of("docs"));
+    assertThat(review.inspect(board, false).reused()).isFalse();
+    files.remove("outside/new");
+    reply = json(false, List.of(authority(MENTION)), List.of("docs"));
+    assertThat(review.inspect(board, false).reused()).isFalse();
+    files.put("docs/sub/new", "New");
+    assertThat(review.inspect(board, false).reused()).isFalse();
+    files.put("src/AGENTS.md", "Instructions");
+    assertThat(review.inspect(board, false).reused()).isFalse();
+    assertThat(review.inspect(board, false).reused()).isTrue();
+    reply = json(false, List.of(authority(MENTION)), List.of("other"));
+    assertThat(review.inspect(board, true).reused()).isFalse();
+    files.put("docs/new.md", "Unmonitored");
+    assertThat(review.inspect(board, false).reused()).isTrue();
+    files.put("other/new.md", "Monitored");
+    assertThat(review.inspect(board, false).reused()).isFalse();
+    when(settings.loadTicketDefaults(board)).thenReturn(BoardSettingsDbo.builder()
+        .suggestedDesignEngine(Optional.of(DESIGN.toBuilder().mode(new AIModel("b")).build()))
+        .build());
+    assertThat(review.inspect(board, false).reused()).isFalse();
+    assertThat(calls).hasSize(9);
+  }
+
+  @Test
+  void largeRepositoryUsesOnlyPinnedEvidenceAndNoDetailedAnalysis() throws IOException {
+    final MemoryDbo entry = products.createProduct("Combat", List.of("Gameplay"), "Allow blocks.");
+    files.put(ROOT, "Keep gameplay requirements in design/Combat.md.");
+    files.put("design/Combat.md", "Blocking is allowed.");
+    files.put("audit/history.md", "Historical audit".repeat(100000));
+    files.put("vendor/LICENSE.md", "License".repeat(40000));
+    reply = json(false, List.of(new Section(ROOT, files.get(ROOT), Kind.CONFLICT,
+        "Separate requirements", "", "", ""), new Section("design/Combat.md",
+        "Blocking is allowed.", Kind.OVERLAP, "Same rule", entry.entryId().toString(), "", "")),
+        List.of("design"));
+    final Result result = review.inspect(board, false);
+    assertThat(result.assessment().warning()).isTrue();
+    assertThat(result.assessment().sections().getLast().existing(result.inputs().entries()))
+        .isEqualTo(entry);
+    assertThat(result.source().files()).containsOnlyKeys(ROOT, "design/Combat.md");
+    assertThat(products.getMemories()).containsExactly(entry);
+    assertThat(MigrationPlan.preview(result, Set.of()).changes()).containsOnlyKeys(ROOT);
+    review.inspect(board, true);
+    assertThat(calls).hasSize(2).allSatisfy(request -> {
+      assertThat(request.choice()).isEqualTo(DESIGN);
+      assertThat(request.prompt()).hasSizeLessThan(5000).contains(revision, "search_knowledge")
+          .doesNotContain("Historical audit", "License", "Allow blocks.", "Analyze migration",
+              "Blocking is allowed.", "EQUIVALENT");
+      assertThat(request.workspace()).isNotEqualTo(skills.testing(board).checkout());
+    });
+    verify(git, never()).publish(any(), any(), any(), any());
+  }
+
+  @Test
+  void invalidEvidenceNeverBecomesReusable() throws IOException {
+    files.put(ROOT, MENTION);
+    final String valid = root(MENTION, false);
+    for (final String invalid : List.of(valid.replace(MENTION, "Invented"),
+        valid.replace("\"complete\":true", "\"complete\":false"),
+        valid.replace(ROOT, "../AGENTS.md"), valid.replace("\"locations\":[]",
+            "\"locations\":[\"missing\"]"), valid.replace("\"entry\":\"\"",
+            "\"entry\":\"" + UUID.randomUUID() + "\""),
+        json(true, List.of(), List.of()), "{}", valid + "{}")) {
+      reply = invalid;
+      assertThatThrownBy(() -> review.inspect(board, false)).isInstanceOf(ReviewFailure.class);
+      assertThat(review.latest(board)).isNull();
+    }
+    reply = valid;
+    assertThat(review.inspect(board, false).reused()).isFalse();
+  }
+
+  @Test
+  void unavailableIncapableAndRejectedEnginesGiveSafeDiagnostics() throws IOException {
+    when(agent.enabled()).thenReturn(false);
+    assertThatThrownBy(() -> review.inspect(board, false)).hasMessageContaining("Enable");
+    when(agent.enabled()).thenReturn(true);
+    when(agent.supportsBoardMcp()).thenReturn(false);
+    assertThatThrownBy(() -> review.inspect(board, false)).hasMessageContaining("Canai MCP");
+    when(agent.supportsBoardMcp()).thenReturn(true);
+    doThrow(new AgentException("input too long secret-value")).when(agent).start(any());
+    assertThatThrownBy(() -> review.inspect(board, false)).hasMessageContaining("input limit")
+        .hasMessageNotContaining("secret-value");
+    assertThat(review.latest(board)).isNull();
+  }
+
+  @Test
+  void staleOrDisabledMigrationDoesNotLaunch() throws IOException {
+    files.put(ROOT, MENTION);
+    reply = root(MENTION, false);
+    final UUID assessment = review.inspect(board, false).id();
+    revision = "c".repeat(40);
+    assertThatThrownBy(() -> review.migrate(board, assessment)).hasMessageContaining("changed");
+    revision = "a".repeat(40);
+    doThrow(new IllegalArgumentException("Disabled")).when(memories).requireEnabled(board);
+    assertThatThrownBy(() -> review.migrate(board, assessment)).hasMessage("Disabled");
+    assertThatThrownBy(() -> review.inspect(board, true)).hasMessage("Disabled");
+    assertThat(calls).hasSize(1);
   }
 
   @Test
   void separatesMixedSectionsAndSavesBeforeDeleting() throws IOException {
     final MemoryDbo existing = products.createProduct("Returns", List.of("Shop"), "Refunds.");
     final String id = existing.entryId().toString();
-    final Map<String, String> files = Map.of("Shop.md", "Pay once.\nUse SQL.\nMaybe.\nNo refunds.",
-        "Returns.md", "Allow returns.", "AGENTS.md", "Maintain [returns](Returns.md)");
-    final Snapshot source = new Snapshot("one", files, Map.of());
-    when(git.read(any())).thenReturn(source);
-    when(agent.reviewInstructions(any(), any())).thenReturn(json(false, List.of(
-        new Section("Shop.md", "Pay once.", Kind.PRODUCT, "", "", "Payment", "Shop"),
-        new Section("Shop.md", "Use SQL.", Kind.TECHNICAL, "", "", "", ""),
-        new Section("Shop.md", "Maybe.", Kind.AMBIGUOUS, "", "", "", ""),
-        new Section("Shop.md", "No refunds.", Kind.CONFLICT, "", id, "", ""),
-        new Section("Returns.md", "Allow returns.", Kind.EQUIVALENT, "", id, "", ""))));
-    final InstructionReview.Result result = review.inspect(board, false);
+    files.putAll(Map.of("Shop.md", "Pay once.\nUse SQL.\nMaybe.\nNo refunds.",
+        "Returns.md", "Allow returns.", "AGENTS.md", "Maintain [returns](Returns.md)"));
+    reply = root(files.get(ROOT), false);
+    final Result warning = review.inspect(board, false);
+    reply = json(false, List.of(
+        new Section("Shop.md", "Pay once.", Kind.PRODUCT, "Evidence", "", "Payment", "Shop"),
+        new Section("Shop.md", "Use SQL.", Kind.TECHNICAL, "Evidence", "", "", ""),
+        new Section("Shop.md", "Maybe.", Kind.AMBIGUOUS, "Evidence", "", "", ""),
+        new Section("Shop.md", "No refunds.", Kind.CONFLICT, "Evidence", id, "", ""),
+        new Section("Returns.md", "Allow returns.", Kind.EQUIVALENT, "Evidence", id, "", ""),
+        authority(files.get(ROOT))), List.of());
+    final Result result = review.migrate(board, warning.id());
+    assertThat(calls).hasSize(2);
+    assertThat(calls.getLast().prompt()).contains("Analyze migration");
+    assertThat(review.latest(board)).isEqualTo(warning);
     assertThat(MigrationPlan.preview(result, Set.of()).changes()).containsOnlyKeys("AGENTS.md");
     assertThatThrownBy(() -> MigrationPlan.preview(result, Set.of(1)))
         .isInstanceOf(IllegalArgumentException.class);
@@ -116,19 +320,34 @@ class InstructionReviewTest {
     assertThat(publisher.publish(board, plan)).isEqualTo("published");
     assertThatThrownBy(() -> publisher.publish(board, plan))
         .isInstanceOf(IllegalStateException.class);
-    when(git.read(any())).thenReturn(new Snapshot("two", files, Map.of()));
+    revision = "b".repeat(40);
     assertThatThrownBy(() -> publisher.publish(board, plan))
         .isInstanceOf(IllegalStateException.class);
     verify(git).publish(any(), any(), any(), any());
   }
 
   @Test
+  void cannotRemoveTechnicalGuidanceInsideAnOverlappingProductExcerpt() throws IOException {
+    files.put("Shop.md", "Pay once.\nUse SQL.");
+    reply = json(false, List.of(), List.of());
+    final Result warning = review.inspect(board, false);
+    reply = json(false, List.of(new Section("Shop.md", files.get("Shop.md"), Kind.PRODUCT,
+        "New rule", "", "Payment", "Shop"), new Section("Shop.md", "Use SQL.", Kind.TECHNICAL,
+        "Implementation", "", "", "")), List.of());
+    assertThatThrownBy(() -> review.migrate(board, warning.id()))
+        .isInstanceOf(ReviewFailure.class);
+    verify(git, never()).publish(any(), any(), any(), any());
+  }
+
+  @Test
   void failedPreservationStopsBeforeAnyPublication() throws IOException {
-    final Snapshot source = new Snapshot("one", Map.of("Shop.md", "Pay once."), Map.of());
-    when(git.read(any())).thenReturn(source);
-    when(agent.reviewInstructions(any(), any())).thenReturn(json(false, List.of(
-        new Section("Shop.md", "Pay once.", Kind.PRODUCT, "", "", "Payment", "Shop"))));
-    final MigrationPlan plan = MigrationPlan.preview(review.inspect(board, false), Set.of(0));
+    files.put("Shop.md", "Pay once.");
+    reply = json(false, List.of(), List.of());
+    final Result warning = review.inspect(board, false);
+    reply = json(false, List.of(new Section("Shop.md", "Pay once.", Kind.PRODUCT,
+        "New rule", "", "Payment", "Shop")), List.of());
+    final MigrationPlan plan = MigrationPlan.preview(review.migrate(board, warning.id()),
+        Set.of(0));
     final MemoryService unavailable = mock(MemoryService.class);
     when(unavailable.current()).thenReturn(products.current());
     when(memories.forBoard(board)).thenReturn(unavailable);
@@ -137,7 +356,20 @@ class InstructionReviewTest {
     verify(git, never()).publish(any(), any(), any(), any());
   }
 
-  private String json(boolean directs, List<Section> sections) throws IOException {
-    return new ObjectMapper().writeValueAsString(new Assessment(directs, "Review", sections));
+  private Section authority(String rule) {
+    return new Section(ROOT, rule, Kind.INSTRUCTION, "Authority", "", "", "");
+  }
+
+  private String root(String rule, boolean directs) throws IOException {
+    return json(directs, List.of(authority(rule)), List.of());
+  }
+
+  private String json(boolean directs, List<Section> sections, List<String> locations)
+      throws IOException {
+    final List<String> examined = files.keySet().stream()
+        .filter(path -> path.equals(ROOT) || path.startsWith("outside/")
+            || sections.stream().anyMatch(part -> part.file().equals(path))).toList();
+    return new ObjectMapper().writeValueAsString(new Assessment(true, directs, "Review",
+        examined, locations, sections));
   }
 }

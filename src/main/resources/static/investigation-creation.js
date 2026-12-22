@@ -1,29 +1,26 @@
 import { element, button } from "./investigation-review.js";
 
 export function setupOrder(dialog) {
-  const { automatic, maximum, ready, kind } = dialog.querySelector("form").elements;
+  const { automatic, maximum, ready, interview } = dialog.querySelector("form").elements;
   const engines = dialog.querySelector("details");
   if (engines.querySelector("select:invalid")) engines.open = true;
   engines.addEventListener("invalid", () => { engines.open = true; }, true);
   function update() {
     const auto = automatic.checked;
-    maximum.disabled = !auto || kind.value === "SINGLE";
+    const single = interview.value === "SINGLE";
+    maximum.disabled = !auto || single;
     document.getElementById("ticket-maximum").hidden = maximum.disabled;
     document.getElementById("registration-hint").textContent = auto
       ? "Approve one plan, then create tickets in the background. You can pause or stop between batches."
       : "Review and edit suggestions before registration.";
-    const skip = auto ? "Plan now" : "Draft now";
-    dialog.querySelector("[value=draft]").textContent = skip;
-    dialog.querySelector("form > p").textContent =
-      "Suggest tickets checks requirements first. Answer or skip each question to "
-      + (auto ? "get a plan for approval. " : "get drafts for review. ")
-      + skip + " skips the interview.";
+    dialog.querySelector("[value=suggest]").textContent =
+      auto ? "Prepare plan" : single ? "Prepare draft" : "Prepare drafts";
   }
   automatic.onchange = () => {
     ready.checked = !automatic.checked && ready.defaultChecked;
     update();
   };
-  for (const radio of kind) radio.onchange = update;
+  for (const radio of interview) radio.onchange = update;
   update();
 }
 

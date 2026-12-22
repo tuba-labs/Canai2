@@ -420,7 +420,7 @@ try {
         catch [IO.IOException] {
             # An active deployment can be waiting for a long-running ticket.
             if (($_.Exception.GetBaseException().HResult -band 0xffff) -ne 32) { throw }
-            if ($Action -in 'check','upgrade-agent') { exit 2 }
+            if ($Action -eq 'check' -or ($Action -eq 'upgrade-agent' -and $Owner)) { exit 2 }
             Start-Sleep -Seconds 1
         }
     }

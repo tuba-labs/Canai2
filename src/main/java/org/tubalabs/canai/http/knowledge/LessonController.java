@@ -22,7 +22,6 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.LessonService;
-import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.http.FormToken;
 
@@ -37,7 +36,7 @@ class LessonController {
 
   @GetMapping
   ModelAndView browse(@PathVariable("id") String id, HttpSession session,
-      @RequestParam(name = "category", defaultValue = "") String filter,
+      @ModelAttribute KnowledgeFilter filter,
       @RequestParam(name = "lesson", defaultValue = "") String lesson) throws IOException {
     return lessons.view(page.board(id), session, filter, lesson);
   }
@@ -46,7 +45,7 @@ class LessonController {
   ModelAndView change(@PathVariable("id") String id, @PathVariable("lesson") UUID lesson,
       @PathVariable("action") String action, HttpSession session, RedirectAttributes redirect,
       @RequestParam("token") String token, @RequestParam("revision") UUID revision,
-      @RequestParam(name = "category", defaultValue = "") String filter,
+      @ModelAttribute KnowledgeFilter filter,
       @RequestParam(name = "confirm", defaultValue = "false") boolean confirm,
       @ModelAttribute KnowledgeForm form) throws IOException {
     FormToken.require(session, token, "Reopen Lessons.");
@@ -80,15 +79,15 @@ class LessonController {
       return KnowledgePage.error(view, HttpStatus.INTERNAL_SERVER_ERROR,
           "Could not save changes to the lesson.");
     }
-    if (deleting && !filter.isEmpty()) {
-      redirect.addAttribute("category", filter);
+    if (deleting) {
+      filter.redirect(redirect);
     }
     redirect.addFlashAttribute("knowledgeNotice", deleting ? "Lesson deleted." : "Lesson saved.");
     return new ModelAndView("redirect:/r/{id}/knowledge/lessons");
   }
 
   private void apply(BoardBaseDbo board, UUID lesson, UUID revision, KnowledgeForm form,
-      boolean deleting, String filter, RedirectAttributes redirect) throws IOException {
+      boolean deleting, KnowledgeFilter filter, RedirectAttributes redirect) throws IOException {
     final MemoryService catalog = knowledge.forBoard(board);
     final LessonService service = knowledge.lessonsForBoard(board);
     synchronized (catalog) {
@@ -96,13 +95,12 @@ class LessonController {
       if (deleting) {
         service.delete(lesson);
       } else {
-        final List<String> names = form.validate(false, catalog.listCategories());
+        final List<String> categories = catalog.listCategories();
+        final List<String> names = form.validate(false, categories);
         final LessonDbo saved = service.update(lesson, form.summary().strip(), form.body(), names);
         redirect.addAttribute("lesson", lesson);
-        final String selected = catalog.aliases().canonical(filter);
-        if (!selected.isEmpty() && LessonPage.matches(saved, MemoryCategoryName.key(selected))) {
-          redirect.addAttribute("category", selected);
-        }
+        filter.resolve(catalog.aliases(), categories).afterSave(redirect, saved.categories(),
+            saved.summary(), saved.content());
       }
     }
   }

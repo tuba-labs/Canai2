@@ -7,19 +7,48 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.compatibility.Assessment;
 import org.tubalabs.canai.app.compatibility.InstructionReview;
+import org.tubalabs.canai.app.compatibility.InstructionReview.Result;
 import org.tubalabs.canai.app.jobs.JobHistory.History;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 
 class BoardJobsTest {
+  @Test
+  void scheduledReuseRetainsWarningAndRespectsBoardInterval() throws Exception {
+    final BoardBaseDbo board = new BoardBaseDbo("shop", "Shop", "git", null);
+    final BoardSettingsManager settings = mock(BoardSettingsManager.class);
+    final InstructionReview review = mock(InstructionReview.class);
+    final JobHistory log = new JobHistory();
+    final BoardJobs jobs = new BoardJobs(log, new RestartAdmission(), review, settings,
+        null, null, null, null, null, null, null);
+    final History history = log.forJob(board, BoardJob.COMPATIBILITY);
+    final Instant earlier = Instant.now().minusSeconds(100);
+    history.start(earlier, 0);
+    history.finish(earlier, "Warning", "Earlier finding");
+    when(settings.cacheLifetimes(board)).thenReturn(
+        CacheLifetimesDbo.builder().backgroundStatus(200).build(),
+        CacheLifetimesDbo.builder().backgroundStatus(50).build());
+    when(review.inspect(board, false)).thenReturn(Result.builder().reused(true)
+        .assessment(new Assessment(true, false, "Unclear", List.of(), List.of(), List.of()))
+        .build());
+    jobs.start(board, BoardJob.COMPATIBILITY, false);
+    verify(review, never()).inspect(board, false);
+    jobs.start(board, BoardJob.COMPATIBILITY, false);
+    await().until(() -> !history.running());
+    assertThat(history.list().getFirst().status()).isEqualTo("Warning");
+    assertThat(history.list().getFirst().message()).isEqualTo("Reused assessment. Unclear");
+  }
+
   @Test
   void scheduleSharesAdmissionWithManualRequestsWithoutNotifications() throws Exception {
     final BoardBaseDbo board = new BoardBaseDbo("shop", "Shop", "git", null);

@@ -2,25 +2,12 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <section th:fragment="library">
-  <form class="knowledge-filter" method="get" th:action="@{/r/{id}/knowledge/lessons(id=${board.id})}">
-    <label class="settings-label" for="lesson-filter">Category</label>
-    <div class="settings-control">
-      <select id="lesson-filter" name="category">
-        <option value="">All categories</option>
-        <option th:if="${!category.isEmpty() and !catalog.contains(category)}"
-                th:value="${category}" th:text="${category}" selected></option>
-        <option th:each="name : ${catalog}" th:value="${name}" th:selected="${name == category}"
-                th:text="${name}"></option>
-      </select>
-    </div>
-    <button class="secondary-action" type="submit">Filter</button>
-  </form>
   <p class="settings-note" role="status" th:if="${lessons.isEmpty() and knowledgeError == null}"
-     th:text="${empty ? 'No lessons recorded yet.' : 'No lessons match this category.'}"></p>
+     th:text="${empty ? 'No lessons recorded yet.' : 'No lessons match these filters.'}"></p>
   <div class="knowledge-library" th:unless="${lessons.isEmpty()}">
     <nav class="knowledge-list" aria-label="Lessons">
       <a th:each="item : ${lessons}"
-         th:href="@{/r/{id}/knowledge/lessons(id=${board.id},category=${category},lesson=${item.entryId()})}"
+         th:href="@{/r/{id}/knowledge/lessons(id=${board.id},category=${category},lesson=${item.entryId()},text=${text})}"
          th:attr="aria-current=${item == selected ? 'page' : null}" th:text="${item.summary()}"></a>
     </nav>
     <div th:if="${selected != null}">
@@ -50,7 +37,7 @@
         <form method="post"
               th:action="@{/r/{id}/knowledge/lessons/{key}/delete(id=${board.id},key=${selected.entryId()})}">
           <input type="hidden" name="token" th:value="${token}">
-          <input type="hidden" name="category" th:value="${category}">
+          <th:block th:replace="~{fragments/knowledge :: currentFilter}"></th:block>
           <input type="hidden" name="revision" th:value="${selected.revision()}">
           <label class="settings-toggle">
             <input type="checkbox" name="confirm" value="true" required

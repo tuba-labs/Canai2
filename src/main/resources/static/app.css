@@ -403,6 +403,7 @@ h1 {
   overflow-wrap: anywhere;
 }
 .active-release h2 { margin: 0 0 .15rem; font-size: 1.05rem; }
+.active-release progress { margin-block: .25rem; }
 .active-release code { font-size: .86rem; }
 .active-release .ticket-feedback-actions { margin: 0; }
 .board-toolbar { justify-content: flex-start; }
@@ -1378,7 +1379,7 @@ details.dependency-review { margin-block: .6rem; }
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.ticket-card-progress progress, #chat-progress:not([hidden]) {
+.active-release progress, .ticket-card-progress progress, #chat-progress:not([hidden]) {
   display: block;
   width: 100%;
   height: .8rem;
@@ -1842,8 +1843,23 @@ details.dependency-review { margin-block: .6rem; }
   font-size: .93rem;
 }
 .knowledge-sections .secondary-action { margin-inline-start: auto; color: var(--green); }
-.knowledge-filter { gap: .55rem; }
-.knowledge-filter .settings-control { flex: 0 1 20rem; }
+.knowledge-filter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 22rem) auto minmax(0, 18rem) auto;
+  justify-content: start;
+  gap: .55rem;
+}
+.knowledge-filter .settings-actions {
+  align-items: center;
+  justify-content: start;
+  border: 0;
+  padding: 0;
+}
+@media (max-width: 54rem) {
+  .knowledge-filter { grid-template-columns: auto minmax(0, 1fr); }
+  .knowledge-filter .settings-control { width: 100%; }
+  .knowledge-filter .settings-actions { grid-column: 2; }
+}
 .knowledge-library {
   display: grid;
   grid-template-columns: minmax(0, 25%) minmax(0, 1fr);
@@ -1877,6 +1893,14 @@ details.dependency-review { margin-block: .6rem; }
 }
 
 #compatibility form, .document-review .work-actions { margin-block: 1rem; }
+#compatibility { overflow-wrap: anywhere; }
+#compatibility .settings-row + .settings-row { border-top: 1px solid var(--line); }
+#compatibility pre { margin-top: 0; }
+#compatibility form:not([inert]) .migration-progress { display: none; }
+#compatibility .migration-progress { margin-inline-start: .5rem; }
+@media (max-width: 42rem) {
+  #compatibility .settings-row { grid-template-columns: minmax(0, 1fr); }
+}
 #jobs .settings-label, #jobs .settings-control { min-width: 0; overflow-wrap: anywhere; }
 #jobs summary { cursor: pointer; }
 #jobs .settings-control, #compatibility .settings-control { width: min(100%, 52rem); }
@@ -3072,7 +3096,6 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
     border-inline-end: 0;
     border-bottom: 1px solid var(--line);
   }
-  .knowledge-filter .settings-control { flex: 1 1 9rem; }
   .knowledge-sections .secondary-action { margin-inline-start: 0; }
   .knowledge-page .settings-row { row-gap: .15rem; }
   .knowledge-page .settings-label { padding-block: .1rem; }

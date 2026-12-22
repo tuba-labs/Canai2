@@ -43,14 +43,15 @@ export function interviewComposer(composer, updateActions, post) {
     const result = automatic ? "a plan for approval" : next.mode === "SINGLE"
       ? "a draft for review" : "drafts for review";
     draft.hidden = !next.ready;
-    draft.textContent = automatic ? "Plan now" : "Draft now";
+    draft.textContent = automatic ? "Resume planning" : "Resume drafting";
+    end.textContent = steps.length ? "End interview" : "Cancel request";
     byId("interview-step").hidden = !steps.length;
     byId("interview-help").textContent = output + " · " + (next.ready
-      ? "Drafting didn’t start. Continue now or end the interview."
+      ? "Requirements checked. Resume to get " + result + "."
       : steps.length ? "Finish to get " + result + "."
-      : busy ? "Checking requirements…" : "Retry the request or end the interview.");
+      : busy ? "Checking requirements…" : "Retry or cancel the request.");
     if (steps.length) display();
-    else byId("interview-title").textContent = "Requirements interview";
+    else byId("interview-title").textContent = "Ticket requirements";
   }
 
   function display() {
@@ -99,9 +100,10 @@ export function interviewComposer(composer, updateActions, post) {
     if (!skip.checked) answer.focus();
   };
   end.onclick = () => {
-    if (confirm("End this interview without drafting tickets? Unsent answers will be discarded.")) {
-      post("end-interview");
-    }
+    const message = steps.length
+      ? "End this interview without drafting tickets? Unsent answers will be discarded."
+      : "Cancel this ticket request?";
+    if (confirm(message)) post("end-interview");
   };
 
   function controls(locked) {

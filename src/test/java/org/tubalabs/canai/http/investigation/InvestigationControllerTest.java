@@ -505,7 +505,7 @@ class InvestigationControllerTest {
     assertThat(archive).contains("yolo-badge", "Check local example");
     assertThat(body(mvc.perform(get(path).header("Host", LOCAL)).andReturn()))
         .contains("yolo-investigation")
-        .doesNotContain("Create tickets", "Draft now", "id=\"yolo-mode\"");
+        .doesNotContain("Create tickets", "id=\"draft-now\"", "id=\"yolo-mode\"");
     room.change(room.read().revision(), done.header().title(), false);
     settings.saveYolo(board, false, false);
     mvc.perform(task(room.read().revision(), false, "again")).andExpect(status().isConflict());
@@ -1065,6 +1065,9 @@ class InvestigationControllerTest {
   void showsSuggestionCardsWithBoardRegistrationDefaults(@Autowired MockMvc mvc) throws Exception {
     final String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString(StandardCharsets.UTF_8);
+    assertThat(html).contains("name=\"interview\" value=\"SINGLE\"",
+        "name=\"interview\" value=\"BREAKDOWN\"", "value=\"suggest\"")
+        .doesNotContain("value=\"draft\"", "name=\"kind\"");
     assertThat(html).contains("name=\"aiTests\" checked=\"checked\"");
     assertThat(html).contains("id=\"ticket-proposal\"", "class=\"ticket-card\"",
         "aria-haspopup=\"dialog\"", "data-priority=\"MEDIUM\"", "<code></code>",
@@ -1316,7 +1319,9 @@ class InvestigationControllerTest {
     pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread);
     finished();
     final Pending check = interview(mvc, "SINGLE", "");
-    assertThat(check.request().prompt()).contains("One ticket", "report.csv", "currentCommit");
+    assertThat(check.request().prompt()).contains("One ticket", "report.csv", "currentCommit",
+        "If the requested work is clear, return \"questions\": []",
+        "Ask only when an unresolved user decision materially changes");
     check.complete("""
         {"answer":"Export visible rows as CSV.","questions":[]}
         """, thread);
