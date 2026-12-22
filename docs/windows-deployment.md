@@ -103,6 +103,10 @@ before admitting competing work. Queued tickets and later workflow steps resume
 under normal priorities, worker limits and the app-wide pause. Saved restart
 preferences from earlier versions are ignored.
 
+When a restart begins, Canai cancels the AI step of scheduled repository instruction
+reviews and waits for those processes to exit. The checks remain due after the
+restart or a rollback. Reviews you start manually can finish.
+
 New submissions wait for the replacement. Canai does not wait for answers, manual tests
 or recovery of blocked work. Blog publishing and notification delivery, including
 **Send test**, continue until the final handover.
@@ -147,7 +151,8 @@ lock. Standalone application starts retain in-process execution.
 
 Use `-Action stop` to finish admitted workers and interactive operations, shut down
 the application and drain the agent JVM. Use `-Action upgrade-agent` to perform that
-full stop followed by deployment. This maintenance operation causes downtime.
+full stop followed by deployment. The command waits for any earlier deployment to
+finish before stopping the board. This maintenance operation causes downtime.
 Use it for an intentional harness adapter update, including changes to the executable
 environment, and after installing a launcher for a new protocol. A protocol or runtime
 mismatch blocks activation. Do not delete a receipt or run an older application against

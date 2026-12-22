@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -26,6 +27,8 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.compatibility.Assessment.Kind;
 import org.tubalabs.canai.app.compatibility.Assessment.Section;
 import org.tubalabs.canai.app.prompts.TextOnlyDesign;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartPendingException;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSkills;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -44,8 +47,9 @@ class InstructionReviewTest {
   private final BoardSkills skills = mock(BoardSkills.class);
   private final TextOnlyDesign agent = mock(TextOnlyDesign.class);
   private final GitDocuments git = mock(GitDocuments.class);
+  private final RestartAdmission admission = new RestartAdmission();
   private final InstructionReview review = new InstructionReview(skills, settings, memories,
-      git, agent);
+      git, agent, admission);
   private final ReviewedPublication publisher = new ReviewedPublication(boards, settings,
       memories, skills, git, review);
   private MemoryService products;
@@ -58,6 +62,29 @@ class InstructionReviewTest {
     when(settings.branchLock(board)).thenReturn(this);
     when(skills.testing(board)).thenReturn(new Target(home, null, "test"));
     when(settings.loadTicketDefaults(board)).thenReturn(BoardSettingsDbo.builder().build());
+  }
+
+  @Test
+  void scheduledReviewCannotLaunchAfterRestartBeginsDuringGitRead() {
+    when(git.read(any())).thenAnswer(invocation -> {
+      admission.beginPreparation();
+      return new Snapshot("1", Map.of("Shop.md", "Example"), Map.of());
+    });
+    assertThatThrownBy(() -> review.inspect(board, false))
+        .isInstanceOf(RestartPendingException.class);
+    assertThat(review.latest(board)).isNull();
+    verifyNoInteractions(agent);
+  }
+
+  @Test
+  void manualReviewCanFinishDuringRestart() throws IOException {
+    when(git.read(any())).thenReturn(new Snapshot("1", Map.of("AGENTS.md", "Example"), Map.of()));
+    when(agent.reviewInstructions(any(), any())).thenAnswer(invocation -> {
+      admission.beginPreparation();
+      assertThat(Thread.interrupted()).isFalse();
+      return json(false, List.of());
+    });
+    assertThat(review.inspect(board, true).complete()).isTrue();
   }
 
   @Test

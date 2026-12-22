@@ -51,6 +51,11 @@ public final class JobHistory {
       return start != null;
     }
 
+    /** A restart interrupted this check. Leave its last completed run and due time intact. */
+    synchronized void defer() {
+      start = null;
+    }
+
     public synchronized List<Run> list() {
       return List.copyOf(runs);
     }

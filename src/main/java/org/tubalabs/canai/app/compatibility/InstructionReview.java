@@ -14,6 +14,9 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.prompts.TextOnlyDesign;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.restart.RestartPendingException;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSkills;
 import org.tubalabs.canai.board.memories.MemoryDbo;
@@ -49,6 +52,7 @@ public class InstructionReview {
   private final BoardMemoryManager memories;
   private final GitDocuments git;
   private final TextOnlyDesign agent;
+  private final RestartAdmission admission;
   private final Map<String, Result> results = new ConcurrentHashMap<>();
 
   @EventListener(OwnershipAcquired.class)
@@ -87,8 +91,13 @@ public class InstructionReview {
         && previous.inputs().equals(inputs);
     final Assessment assessment;
     try {
-      assessment = reuse ? previous.assessment() : assess(inputs);
+      assessment = reuse ? previous.assessment() : assess(inputs, fresh);
+    } catch (final RestartPendingException restart) {
+      throw restart;
     } catch (final IOException | RuntimeException failure) {
+      if (!fresh && Thread.currentThread().isInterrupted()) {
+        throw new RestartPendingException(failure);
+      }
       if (source.files().getOrDefault("AGENTS.md", "").isBlank()) {
         results.put(board.id(), new Result(UUID.randomUUID(), inputs, source,
             new Assessment(false, "Missing or empty AGENTS.md. Document analysis incomplete.",
@@ -102,7 +111,7 @@ public class InstructionReview {
     return result;
   }
 
-  private Assessment assess(Inputs inputs) throws IOException {
+  private Assessment assess(Inputs inputs, boolean fresh) throws IOException {
     final Map<String, String> files = new TreeMap<>();
     inputs.files().forEach((path, text) -> files.put(path, text.replace("\r\n", "\n")));
     if (files.isEmpty()) {
@@ -110,7 +119,15 @@ public class InstructionReview {
     }
     final String prompt = RULES + new ObjectMapper().writeValueAsString(Map.of(
         "documents", files, "approved", inputs.entries()));
-    return Assessment.parse(agent.reviewInstructions(inputs.board(), prompt), files,
-        inputs.entries());
+    final String reply;
+    if (fresh) {
+      reply = agent.reviewInstructions(inputs.board(), prompt);
+    } else {
+      // Only the scheduled, read-only AI call can yield. Let Git and manual reviews finish.
+      try (final Permit ignored = admission.interruptibleBackground()) {
+        reply = agent.reviewInstructions(inputs.board(), prompt);
+      }
+    }
+    return Assessment.parse(reply, files, inputs.entries());
   }
 }
