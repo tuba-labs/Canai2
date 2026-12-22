@@ -49,7 +49,7 @@
         <details th:replace="~{fragments/tickets :: ticketMenu(${activeRelease})}"></details>
         <h2><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${activeRelease.id.value})}"
                th:text="${activeRelease.title}"></a></h2>
-        <p th:switch="${phase}">
+        <p id="release-phase" th:switch="${phase}">
           <strong th:case="'PREPARING_RELEASE'"
                   th:text="${releaseRunning ? 'Preparing deployment' : 'Waiting for deployment preparation'}"></strong>
           <strong th:case="'PREPARATION_FAILED'">Preparation failed</strong>
@@ -59,6 +59,9 @@
           <strong th:case="'RELEASING'"
                   th:text="${releaseRunning ? 'Tagging release' : 'Waiting for release tagging'}"></strong>
         </p>
+        <progress th:if="${releaseRunning && (phase == 'PREPARING_RELEASE'
+                      || phase == 'RELEASING' || phase == 'ARCHIVING')}"
+                  aria-labelledby="release-phase"></progress>
         <p class="settings-note">
           <code th:text="${release.sourceBranch}"></code> &rarr; <code th:text="${release.targetBranch}"></code>
           &middot; <code th:text="${release.commitId}"></code>
