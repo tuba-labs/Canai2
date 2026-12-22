@@ -1,0 +1,2 @@
+CategoryRemovalTest moved products and lessons to existing and new destinations while a ticket snapshot held the index read lock.
+Observed: Both moves removed the source and retained entry IDs after reopening. The existing destination kept its green color and instructions.

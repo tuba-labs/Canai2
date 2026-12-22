@@ -1,0 +1,14 @@
+entryId: "41409e1a-d124-3fe4-b4f5-bfa96f4a51af"
+summary: "Recheck catalog readiness under the synchronization lock before checkpointing."
+content: "A catalog write can fail after board synchronization checks refreshRequired\
+  \ but before it acquires the catalog monitor. Recheck readiness inside that monitor\
+  \ before recording board history. Test by queuing synchronization behind the monitor,\
+  \ failing a catalog refresh, and verifying that no checkpoint occurs until recovery\
+  \ succeeds."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261222-4SURGJ"
+  exchange: "216e6e5c-4bd0-4527-9e83-00669abd5584"
+  source: "0d8d6ab31048e0f971c9902b2960bd3b520361d6"
+revision: "216e6e5c-4bd0-4527-9e83-00669abd5584"

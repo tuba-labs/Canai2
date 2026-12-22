@@ -1,0 +1,2 @@
+CategoryRemovalTest reopened a partially applied move twice and exercised interrupted deletions with newly added and renamed products.
+Observed: Recovery completed the remaining move once. Conflicting additions and edits stopped deletion, and disk reads confirmed the products were preserved.

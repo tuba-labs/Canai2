@@ -1,0 +1,1 @@
+Ticket links remain intact after removal, and unresolved links appear in Problems.

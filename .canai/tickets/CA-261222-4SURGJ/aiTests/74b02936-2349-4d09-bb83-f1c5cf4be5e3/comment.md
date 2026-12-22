@@ -1,0 +1,2 @@
+CategoryRemovalTest compared ticket links and unresolved Problems before and after deletion and checked a merged category link after a move.
+Observed: The original product and category links survived deletion with matching Problem IDs. The retired category link remained unresolved after the move.

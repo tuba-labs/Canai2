@@ -1,0 +1,10 @@
+ticketId: "CA-261222-4SURGJ"
+id: "81a43dc5-097f-40e6-bd97-7cae7359f177"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "216e6e5c-4bd0-4527-9e83-00669abd5584"
+interval:
+  startMs: 465671
+  endMs: 467119
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

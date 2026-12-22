@@ -1,0 +1,2 @@
+CategoryRemovalTest held an unrelated ticket snapshot open while another thread deleted an empty category.
+Observed: Deletion succeeded on the first call before the read lock was released. Only the other category remained after reopening.

@@ -1,0 +1,2 @@
+CategoryRemovalTest changed instructions and added a product through a second catalog after review. MemoryControllerTest submitted a stale revision.
+Observed: Deletion and move were rejected. Both products remained in the original category and the stale request returned HTTP 409.

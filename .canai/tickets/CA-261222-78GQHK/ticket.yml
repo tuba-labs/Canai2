@@ -1,8 +1,9 @@
 id: "CA-261222-78GQHK"
-version: 2
+version: 3
 title: "Install Codebase Memory"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "MAINTENANCE_PLAN"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: false
 aiTests: false
 created: "2026-12-22T12:44:14.0938496Z"

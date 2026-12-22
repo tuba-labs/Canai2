@@ -1,0 +1,8 @@
+ticketId: "CA-261222-4SURGJ"
+id: "a3cbf5bc-2774-40ce-9818-0d00639e024f"
+goalId: "5bf21f78-5bba-4ebd-b8f3-b97bbd1659b8"
+implementation:
+  exchange: "216e6e5c-4bd0-4527-9e83-00669abd5584"
+  source: "0d8d6ab31048e0f971c9902b2960bd3b520361d6"
+created: "2026-12-22T12:40:01.0911501Z"
+verdict: "PASSED"
