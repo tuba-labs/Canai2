@@ -1,0 +1,10 @@
+ticketId: "CA-261222-SY2BWA"
+id: "12f2ca48-2cde-4fdf-941b-02aba7451979"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "2f7912bf-3ebf-499e-ac56-b00989051617"
+interval:
+  startMs: 160488
+  endMs: 161427
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
