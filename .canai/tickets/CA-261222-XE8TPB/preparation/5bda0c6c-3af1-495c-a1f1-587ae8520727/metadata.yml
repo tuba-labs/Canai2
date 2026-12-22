@@ -1,0 +1,15 @@
+ticketId: "CA-261222-XE8TPB"
+id: "5bda0c6c-3af1-495c-a1f1-587ae8520727"
+timing:
+  started: "2026-12-22T16:39:58.374735500Z"
+  operation: "MICRO_IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    SCHEDULING: 0
+    FETCH: 1973
+    CHECKOUT: 565
+    LAUNCH: 14
+    WORKSPACE: 4666
+    PROMPT: 227
+    FIRST_INVOCATION: 7978
+    INVOCATION: 7978
