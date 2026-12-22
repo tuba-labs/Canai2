@@ -403,9 +403,9 @@ class TicketRegistrationControllerTest {
     final String action = detail + "/maintenance/review";
     final MockHttpServletRequestBuilder submit = withToken(post(action), review)
         .header("Host", "board.test").header("Origin", "http://board.test")
-        .with(request -> {
-          request.setRemoteAddr("192.0.2.10");
-          return request;
+        .with(incoming -> {
+          incoming.setRemoteAddr("192.0.2.10");
+          return incoming;
         }).param("decision", decision).param("digest", digest)
         .param("version", Long.toString(running.version())).param("round", round.id().toString());
     if (decision.equals("APPROVE")) {
