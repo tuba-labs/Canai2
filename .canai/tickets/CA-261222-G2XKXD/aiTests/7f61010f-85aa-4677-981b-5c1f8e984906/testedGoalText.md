@@ -1,0 +1,1 @@
+Disabling YOLO prevents queued ticket execution and new investigation attempts while preserving existing history and the current behaviour of running processes.

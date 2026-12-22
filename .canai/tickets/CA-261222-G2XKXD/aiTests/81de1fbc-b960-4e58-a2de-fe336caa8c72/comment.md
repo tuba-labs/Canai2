@@ -1,0 +1,2 @@
+RemoteYoloTest and Chrome with a fresh profile against two successive test server processes.
+Observed: Enabled YOLO, changed planning, refreshed and restarted. Enabled with planning off persisted. Disabling also survived reload without operator credentials.

@@ -1,0 +1,2 @@
+Checked defaults and registration in Chrome, RemoteYoloTest and BoardTicketEngineTest.
+Observed: YOLO started disabled with planning required. Saving settings, registration and edits left execution unauthorized until explicit Ready.

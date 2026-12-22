@@ -1,0 +1,1 @@
+Ordinary tickets and read-only investigations retain their existing execution restrictions. YOLO data retains its existing storage, synchronization and public reporting exclusions.

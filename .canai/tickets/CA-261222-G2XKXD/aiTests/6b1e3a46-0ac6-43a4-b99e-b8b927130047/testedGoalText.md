@@ -1,0 +1,1 @@
+A remote board user can start YOLO investigations, reopen existing investigations, access history and attachments, receive live updates, send messages and review plans without separate operator authorization.

@@ -1,0 +1,2 @@
+Ran engine disablement and investigation history tests plus browser disablement.
+Observed: Queued work paused, new messages and approvals were blocked, history stayed readable and a started task finished.

@@ -1,0 +1,2 @@
+Ran maintenance engine, operation and remote confirmation tests.
+Observed: Changed targets, stale plans and missing deletion or administrator consent were rejected. Permits expired at one hour and failed after restart or reuse.

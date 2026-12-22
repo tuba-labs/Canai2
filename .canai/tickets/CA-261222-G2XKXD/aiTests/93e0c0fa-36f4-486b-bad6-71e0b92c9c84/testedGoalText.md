@@ -1,0 +1,1 @@
+Board-specific YOLO prompts can be managed remotely. Application-wide YOLO prompt changes and MCP access retain their existing restrictions.

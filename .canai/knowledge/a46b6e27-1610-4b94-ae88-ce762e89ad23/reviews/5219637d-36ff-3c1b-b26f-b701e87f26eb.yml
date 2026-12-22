@@ -1,0 +1,16 @@
+id: "5219637d-36ff-3c1b-b26f-b701e87f26eb"
+sequence: 78
+ticket: "CA-261222-G2XKXD"
+proposal: !<update>
+  filename: "e07c7f77-67a9-3f19-a594-13d061a306ef.md"
+  addCategories: []
+  removeCategories: []
+  content: "Board users can manage local YOLO investigations remotely. Each approved\
+    \ plan or send with planning off authorizes one attempt. Never replay interrupted\
+    \ work or create tickets from these conversations."
+origin:
+  ticketId: "CA-261222-G2XKXD"
+  exchange: "a46b6e27-1610-4b94-ae88-ce762e89ad23"
+  source: "61cc0cefc13a9efa3e070bcba750e974f6a7db8d"
+summary: "Keep YOLO investigations local and authorize each attempt separately."
+entryId: "09206ee0-dd18-3673-9009-9598e9e60e09"

@@ -1,0 +1,1 @@
+Affected views and error messages no longer instruct board users to visit the server or obtain client certificates. Warnings about unrestricted server privileges remain prominent before YOLO execution is authorized.

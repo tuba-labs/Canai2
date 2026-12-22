@@ -1,0 +1,1 @@
+Automated tests cover ordinary remote access, both planning modes, maintenance approval safeguards and retained access restrictions. Browser verification confirms the settings, ticket and investigation workflows without performing destructive server operations.

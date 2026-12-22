@@ -1,0 +1,10 @@
+ticketId: "CA-261222-G2XKXD"
+id: "e384a69e-4f0a-41b8-97a3-8cf50c2eff7b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a46b6e27-1610-4b94-ae88-ce762e89ad23"
+interval:
+  startMs: 603202
+  endMs: 614687
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
