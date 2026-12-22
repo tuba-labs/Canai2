@@ -1,0 +1,1 @@
+{"entry":"9e7addd4-f3e6-3bb5-be5c-32aec9874922","summary":"Define the date range for exported Manual test statistics","content":"Manual test HTML reports span the earliest selected ticket creation through the latest handoff to Manual test, in UTC. Show the generation time separately.","recorded":"2026-12-22T21:03:52.753065200Z"}

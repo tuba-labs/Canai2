@@ -1,0 +1,13 @@
+ticketId: "CA-261222-RRLPAY"
+id: "b04ccbc9-7880-4423-8315-c0d3477b68cb"
+timing:
+  started: "2026-12-22T21:03:26.675298Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 16552
+    LAUNCH: 27
+    STARTUP: 3037
+    PROMPT: 336
+    INVOCATION: 16552
+    MODEL_REQUEST: 19589
