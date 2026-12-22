@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -30,9 +29,11 @@ import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Review;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.InvestigationTicket;
+import org.tubalabs.canai.board.investigation.KnowledgeDecisionDbo;
 import org.tubalabs.canai.board.investigation.RequirementsInterview;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.memories.InvestigationKnowledge;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
@@ -147,8 +148,7 @@ public final class InvestigationRoom {
   }
 
   public synchronized void administer(String revision, boolean planning, String text,
-      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine,
-      BooleanSupplier authorized) throws IOException {
+      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine) throws IOException {
     requireYolo();
     yolo.check(board, planning);
     final Optional<EngineChoice> choice;
@@ -167,7 +167,7 @@ public final class InvestigationRoom {
     }
     start(Operation.INVESTIGATION, revision, new InvestigationMessage(
         planning ? Kind.PLAN : Kind.EXECUTE, text, uploads, choice, Optional.empty()),
-        Optional.empty(), authorized);
+        Optional.empty());
   }
 
   public enum Decision {
@@ -175,7 +175,7 @@ public final class InvestigationRoom {
   }
 
   public synchronized void review(String revision, String digest, Decision decision,
-      String feedback, BooleanSupplier authorized) throws IOException {
+      String feedback) throws IOException {
     requireYolo();
     final Conversation chat = check(revision);
     final String plan = chat.plan().orElseThrow(() ->
@@ -199,8 +199,7 @@ public final class InvestigationRoom {
     start(Operation.INVESTIGATION, revision, new InvestigationMessage(
         approve ? Kind.EXECUTE : Kind.PLAN,
         approve ? "Approved this plan for one attempt." : feedback, List.of(),
-        Optional.empty(), Optional.empty()), approve ? Optional.of(plan) : Optional.empty(),
-        authorized);
+        Optional.empty(), Optional.empty()), approve ? Optional.of(plan) : Optional.empty());
   }
 
   private void requireYolo() {
@@ -211,11 +210,11 @@ public final class InvestigationRoom {
 
   private void start(Operation operation, String revision, InvestigationMessage message)
       throws IOException {
-    start(operation, revision, message, Optional.empty(), () -> false);
+    start(operation, revision, message, Optional.empty());
   }
 
   private synchronized void start(Operation operation, String revision,
-      InvestigationMessage message, Optional<String> approved, BooleanSupplier authorized)
+      InvestigationMessage message, Optional<String> approved)
       throws IOException {
     final String text = message.text();
     if (message.kind().yolo() && !store.local()) {
@@ -232,7 +231,7 @@ public final class InvestigationRoom {
         current = prepare(revision, message, operation == Operation.RETRY);
       }
       final Optional<YoloInvestigation.Attempt> authorization = message.kind().yolo()
-          ? Optional.of(new YoloInvestigation.Attempt(attempt, approved, authorized))
+          ? Optional.of(new YoloInvestigation.Attempt(attempt, approved))
           : Optional.empty();
       worker = Thread.ofVirtual().start(() -> {
         try (permit) {
@@ -416,6 +415,14 @@ public final class InvestigationRoom {
     final Conversation chat = check(revision);
     store.requireIdle(chat);
     save(chat.header().toBuilder().title(title.strip()).archived(archived).build());
+  }
+
+  public synchronized void decide(String revision, KnowledgeDecisionDbo decision,
+      InvestigationKnowledge catalog) throws IOException {
+    final Conversation chat = check(revision);
+    store.requireIdle(chat);
+    store.decide(chat, decision, catalog);
+    save(chat.header());
   }
 
   public synchronized void archive(String revision) throws IOException {

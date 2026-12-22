@@ -42,7 +42,6 @@ class PromptSettingsController {
   private final PromptContracts contracts;
   private final PromptPlaceholderHelp placeholderHelp;
   private final AgentPermissions permissions;
-  private final BoardOperationAccess access;
 
   @GetMapping("/permissions")
   ModelAndView permissions(@PathVariable(required = false) String id,
@@ -67,12 +66,8 @@ class PromptSettingsController {
     FormToken.require(session, settingsToken, "Reopen prompt settings.");
     final Scope scope = scope(id);
     requireRegistered(type);
-    if (type.yolo()) {
-      if (scope.board() != null) {
-        access.require(request, scope.board());
-      } else if (!LocalRequest.direct(request)) {
-        throw new ActionForbidden("Change application-wide YOLO prompts directly on the server.");
-      }
+    if (type.yolo() && scope.board() == null && !LocalRequest.direct(request)) {
+      throw new ActionForbidden("Change application-wide YOLO prompts directly on the server.");
     }
     try {
       templates(scope).apply(type, revision, choice, text);
@@ -104,7 +99,8 @@ class PromptSettingsController {
         .addObject("placeholders", placeholderHelp.forType(type))
         .addObject("sharedInstructions", catalog.instructions(type,
             scope.board() == null || settings.boardOverrides(scope.board()).showWhip()))
-        .addObject("answerPreview", contracts.preview(catalog.definition(type).reply()))
+        .addObject("answerPreview", type == PromptType.INVESTIGATION
+            ? contracts.discussionPreview() : contracts.preview(catalog.definition(type).reply()))
         .addObject("updates", updates)
         .addObject("review", review)
         .addObject("hasOverride", review.overrideText().isPresent())

@@ -1,6 +1,5 @@
 package org.tubalabs.canai.http;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.InputStream;
@@ -42,7 +41,6 @@ class BoardSettingsController {
   private final BoardAppearanceService appearance;
   private final HarnessRegistry harnesses;
   private final BoardTools tools;
-  private final BoardOperationAccess access;
   private final JobRows jobRows;
   private final CodebaseMemory codebase;
 
@@ -165,13 +163,10 @@ class BoardSettingsController {
       @RequestParam(defaultValue = "false") boolean yoloSettings,
       @RequestParam(defaultValue = "false") boolean yoloEnabled,
       @RequestParam(defaultValue = "false") boolean yoloPlanning,
-      HttpServletRequest request, HttpSession session,
+      HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reopen Board settings.");
     final BoardBaseDbo board = findBoard(id);
-    if (yoloSettings) {
-      access.require(request, board);
-    }
     if (section == Section.LAYOUT && !binding.hasErrors() && form.runningPlacement() == null) {
       binding.rejectValue("runningPlacement", "required");
     }

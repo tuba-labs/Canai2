@@ -18,7 +18,9 @@
       font-variant-numeric: tabular-nums;
     }
     body { max-width: 76rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); overflow-wrap: anywhere; }
-    h1 { font-size: clamp(1.6rem, 4vw, 2rem); margin: .2rem 0 1rem; }
+    h1 { font-size: clamp(1.6rem, 4vw, 2rem); margin: .2rem 0; }
+    .period { margin-bottom: 1rem; }
+    .period time { color: var(--ink); font-weight: 600; white-space: nowrap; }
     h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
     p, code, dt, .metrics { color: var(--muted); font-size: .9rem; }
     p { margin: .35rem 0; }
@@ -63,11 +65,19 @@
 </head>
 <body>
 <main th:with="total=${report.total}, offline=true">
-  <p id="overview"><strong th:text="${board.name}"></strong> ·
+  <p id="overview"><strong th:text="${board.name}"></strong> · Generated
     <time th:datetime="${report.asOf}"
           th:text="${#temporals.format(report.asOf, 'd MMM yyyy · HH:mm:ss z', 'UTC')}"></time>
   </p>
   <h1>Manual test statistics</h1>
+  <p class="period" th:with="start=${report.period.firstCreated},
+                             end=${report.period.lastManualTest.orElse(null)}">
+    From <time th:datetime="${start}" th:text="${#temporals.format(start, 'd MMM yyyy')}"></time>
+    <span th:if="${end != null}">to
+      <time th:datetime="${end}" th:text="${#temporals.format(end, 'd MMM yyyy')}"></time>
+    </span> UTC · First ticket creation to latest handoff for manual testing
+    <span th:if="${end == null}">(end date unavailable)</span>
+  </p>
   <th:block th:replace="~{board/statistics :: overview}"></th:block>
   <details th:unless="${total.usage.rows.isEmpty()}" th:with="usage=${total.usage}">
     <summary>Token counts and costs for all selected tickets</summary>

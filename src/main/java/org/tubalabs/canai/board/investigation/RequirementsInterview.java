@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.investigation;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
@@ -28,8 +29,18 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
   }
 
   public static List<Turn> rounds(InvestigationDbo header, List<Turn> turns) {
+    return activeTurns(header, turns, Turn::message).stream()
+        .filter(turn -> turn.message().interview().isPresent()).toList();
+  }
+
+  static boolean ongoing(InvestigationDbo header, List<TurnDbo> turns) {
+    return !activeTurns(header, turns, Function.identity()).isEmpty();
+  }
+
+  private static <T> List<T> activeTurns(InvestigationDbo header, List<T> turns,
+      Function<T, TurnDbo> messageOf) {
     for (int i = turns.size() - 1; i >= 0; i--) {
-      final TurnDbo message = turns.get(i).message();
+      final TurnDbo message = messageOf.apply(turns.get(i));
       if (message.kind() == Kind.COMPACT) {
         continue;
       }
@@ -38,8 +49,7 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
         break;
       }
       if (message.interview().orElseThrow().startsInterview()) {
-        return turns.subList(i, turns.size()).stream()
-            .filter(turn -> turn.message().interview().isPresent()).toList();
+        return turns.subList(i, turns.size());
       }
     }
     return List.of();

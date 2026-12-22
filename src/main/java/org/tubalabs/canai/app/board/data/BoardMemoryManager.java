@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.CategoryAliases;
+import org.tubalabs.canai.board.memories.InvestigationKnowledge;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
@@ -108,6 +109,12 @@ public class BoardMemoryManager {
 
   public KnowledgeVersion revision(BoardBaseDbo board, String revision) throws IOException {
     return KnowledgeVersion.read(boards.boardCheckoutDirectory(board), revision);
+  }
+
+  public InvestigationKnowledge investigation(BoardBaseDbo board) throws IOException {
+    requireEnabled(board);
+    final Catalog catalog = catalog(board);
+    return new InvestigationKnowledge(catalog.products(), catalog.lessons(), catalog.reviews());
   }
 
   public LessonService lessonsForBoard(BoardBaseDbo board) throws IOException {

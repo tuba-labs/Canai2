@@ -576,6 +576,11 @@ h1 {
   box-shadow: inset 4px 0 light-dark(#288779, #5dccbc);
 }
 .investigation-card:hover { border-color: var(--focus-ring); }
+.investigation-card:has(> .ongoing-interview) {
+  --interview-accent: light-dark(#995218, #ffb970);
+  border: 2px solid var(--interview-accent);
+}
+.investigation-card .ongoing-interview { color: var(--interview-accent); font-weight: 600; }
 .investigation-card span, .chat-info, #typing { color: var(--muted); font-size: .86rem; }
 .investigation-card b { color: var(--green); font-size: .85rem; }
 .investigation {
@@ -948,6 +953,31 @@ textarea#interview-answer, .interview-comment textarea {
   gap: .75rem;
 }
 .investigation dialog .chat-actions { justify-content: end; }
+.save-request { display: block; margin-top: .55rem; font-size: .95rem; }
+.save-request::before { content: "▸"; display: inline-block; margin-right: .5rem; }
+.save-request[aria-expanded=true]::before { transform: rotate(90deg); }
+.investigation dialog.save-review {
+  width: min(41rem, 94vw);
+  max-height: 90dvh;
+  overflow-wrap: anywhere;
+}
+.save-review[open], .save-review section { display: grid; gap: .85rem; grid-template-columns: minmax(0, 1fr); }
+.save-review h2 { font-size: 1.25rem; }
+.save-review h3 { font-size: 1.05rem; }
+.save-review :is(h2, h3, p, pre) { margin: 0; }
+.save-review pre {
+  white-space: pre-wrap;
+  background: var(--paper);
+  border-radius: .4rem;
+  padding: .85rem;
+  font: inherit;
+  max-height: 30dvh;
+  overflow: auto;
+}
+.save-review select { display: block; margin-block: .5rem; width: 100%; }
+.save-review [role=alert]:empty { display: none; }
+.save-review .chat-actions { border-top: 1px solid var(--line); padding-top: .9rem; }
+.save-review .chat-actions > :first-child { margin-right: auto; }
 .investigation dialog textarea, .proposal-details input[type=text] {
   display: block;
   width: 100%;

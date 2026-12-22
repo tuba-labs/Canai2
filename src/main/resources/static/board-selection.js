@@ -79,11 +79,17 @@ function selectionPreview(checked, describe) {
 function confirmTrash(checked) {
   const count = checked.length;
   const noun = count === 1 ? "investigation" : "investigations";
-  const preview = selectionPreview(checked, box =>
-    box.closest(".investigation-choice")?.querySelector("strong")?.textContent.trim()
-      || box.value.split(":")[0]);
-  return confirm(`Delete ${count} selected ${noun}, including all messages and files? `
-    + "Created tickets will remain.\n\n" + preview);
+  const title = box => box.closest(".investigation-choice")?.querySelector("strong")?.textContent.trim()
+    || box.value.split(":")[0];
+  if (!confirm(`Delete ${count} selected ${noun}, including all messages and files? `
+      + "Created tickets will remain.\n\n" + selectionPreview(checked, title))) return false;
+  const ongoing = checked.filter(box =>
+    box.closest(".investigation-choice")?.querySelector(".ongoing-interview"));
+  if (!ongoing.length) return true;
+  const warning = ongoing.length === 1 ? "One interview is in progress."
+    : `${ongoing.length} interviews are in progress.`;
+  return confirm(warning + " You won't be able to resume after deletion. Delete anyway?\n\n"
+    + selectionPreview(ongoing, title));
 }
 
 function confirmDeletion(checked) {

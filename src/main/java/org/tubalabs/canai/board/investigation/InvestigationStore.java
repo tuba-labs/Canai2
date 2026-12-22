@@ -20,6 +20,8 @@ import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.memories.InvestigationKnowledge;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
@@ -97,6 +99,19 @@ public final class InvestigationStore {
     files.prepareIgnoredDirectory(files.root);
     save(item);
     return item;
+  }
+
+  public void decide(Conversation chat, KnowledgeDecisionDbo decision,
+      InvestigationKnowledge catalog) throws IOException {
+    final Turn turn = chat.request(decision.exchange());
+    final KnowledgeRequest request = turn.saveRequest().orElseThrow();
+    switch (decision.action()) {
+      case REJECT -> { }
+      case PROPOSE -> catalog.reviews().propose(decision.exchange(), request);
+      case APPROVE, OVERWRITE -> catalog.save(decision.exchange(), request, decision.target(),
+          decision.expected());
+    }
+    files.save(files.attempt(turn.message(), turn.attempt()).resolve("knowledge.yml"), decision);
   }
 
   public void save(InvestigationDbo item) throws IOException {
@@ -180,7 +195,8 @@ public final class InvestigationStore {
     }
     final String revision = Conversation.revision(item, message, latest, promotions,
         review.isPresent() && attempts.hasPending(review.get()));
-    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision);
+    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision,
+        RequirementsInterview.ongoing(item, turns));
     if (latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
@@ -323,7 +339,7 @@ public final class InvestigationStore {
   }
 
   public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers,
-                     String revision) {
+                     String revision, boolean ongoingInterview) {
     public String when() {
       return DateTimeFormatter.ofPattern("dd MMM HH:mm").withZone(ZoneId.systemDefault())
           .format(activity);

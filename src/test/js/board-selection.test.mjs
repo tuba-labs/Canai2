@@ -53,3 +53,35 @@ test("restored selections retain the refreshed filter counts", () => {
   restore(next.board);
   assert.equal(next.heading.textContent, "Manual test (1/2 of 4)");
 });
+
+test("trash warns about selected interviews even beyond the five-title preview", t => {
+  const { board, boxes } = column("Investigations (7)", 7);
+  setupTicketSelection(board);
+  boxes.forEach((box, index) => {
+    box.matches = () => box.checked;
+    box.checked = index < 6;
+    box.closest = () => ({
+      querySelector: selector => selector === "strong" ? { textContent: "Chat " + index } : index >= 5
+    });
+  });
+  const prompts = [];
+  const original = globalThis.confirm;
+  t.after(() => { globalThis.confirm = original; });
+  globalThis.confirm = message => prompts.push(message) === 1;
+  function submit(value) {
+    let cancelled = false;
+    board.submit({ target: { elements: boxes, closest: () => board }, submitter: { value },
+      preventDefault() { cancelled = true; } });
+    return cancelled;
+  }
+  assert.equal(submit("ARCHIVE"), false);
+  assert.equal(prompts.length, 0);
+  assert.equal(submit("TRASH"), true);
+  assert.equal(prompts.length, 2);
+  assert.doesNotMatch(prompts[0], /Chat 5/);
+  assert.match(prompts[1], /interview is in progress.*\n\nChat 5$/);
+  prompts.length = 0;
+  boxes[5].checked = false;
+  assert.equal(submit("TRASH"), false);
+  assert.equal(prompts.length, 1);
+});

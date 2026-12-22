@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 @RequiredArgsConstructor
@@ -105,6 +106,7 @@ final class InvestigationMessages {
     final List<ExchangeDbo> history = exchanges.history(message);
     final ExchangeDbo current = history.getLast();
     String answer = "";
+    Optional<KnowledgeRequest> request = Optional.empty();
     Optional<PromptReply.Interview> assessment = Optional.empty();
     List<PromptReply.Proposal> drafts = List.of();
     if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT
@@ -115,7 +117,12 @@ final class InvestigationMessages {
         answer = reply.markdown();
         assessment = Optional.of(reply);
       } else if (message.kind().answer() || message.automatic()) {
-        answer = JSON.readValue(raw, PromptReply.Answer.class).answer();
+        final PromptReply.Answer reply = JSON.readValue(raw, PromptReply.Answer.class);
+        answer = reply.answer();
+        if (message.kind() == Kind.CHAT && reply.saveRequest() != null
+            && !files.occupied(files.attempt(message, current).resolve("knowledge.yml"))) {
+          request = Optional.of(reply.saveRequest());
+        }
       } else {
         final List<PromptReply.Proposal> proposals =
             JSON.readValue(raw, PromptReply.Proposals.class).tickets();
@@ -129,6 +136,6 @@ final class InvestigationMessages {
         message.automatic() ? List.of() : attempts.pending(message).stream()
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
-        assessment);
+        assessment, request);
   }
 }

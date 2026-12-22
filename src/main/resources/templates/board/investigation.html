@@ -6,6 +6,7 @@
 <main class="investigation"
       th:attr="data-token=${ticketToken},data-board=${board.id},data-draft=${draft},
                data-investigation=${chat.id},data-answer-count=${answerCount},
+               data-knowledge=${!ticketDefaults.knowledgeDisabled},
                data-yolo=${chat.yolo},data-enabled=${yolo.enabled},data-planning=${yolo.planningRequired}">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <header class="chat-heading">
@@ -35,7 +36,7 @@
         <div>
           <button id="rename">Rename</button>
           <button id="archive" th:text="${chat.archived ? 'Reopen' : 'Archive'}"></button>
-          <button id="trash">Trash</button>
+          <button id="trash" disabled>Trash</button>
         </div>
       </details>
     </div>

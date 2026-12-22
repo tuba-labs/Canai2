@@ -2,6 +2,7 @@ import { interviewComposer } from "./investigation-interview.js";
 import { setupOrder, creationProgress } from "./investigation-creation.js";
 import { investigationMode, planReview } from "./investigation-yolo.js";
 import { investigationPost } from "./investigation-post.js";
+import { knowledgeRequest } from "./investigation-knowledge.js";
 import { restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
 import { investigationExpertise } from "./investigation-expertise.js";
@@ -89,7 +90,7 @@ function updateActions() {
   interview?.controls(locked || busy || resuming || chat.archived);
   byId("stop").hidden = !busy;
   byId("stop").disabled = locked;
-  const controls = "#chat-menu button, #compact-context, [data-retry-message]";
+  const controls = "#chat-menu button, #compact-context, [data-retry-message], .save-request";
   for (const control of page.querySelectorAll(controls)) {
     control.disabled = locked || busy || resuming;
   }
@@ -277,8 +278,12 @@ byId("archive").onclick = async () => {
   if (await post("update", { title: chat.title, archived }) && archived) back();
 };
 byId("trash").onclick = async () => {
-  if (confirm("Delete this investigation, its messages and files? Created tickets will remain.")
-      && await post("trash")) {
+  if (!confirm("Delete this investigation, its messages and files? Created tickets will remain.")) {
+    return;
+  }
+  if (chat.interview && !confirm("An interview is in progress. "
+      + "You won't be able to resume it. Delete anyway?")) return;
+  if (await post("trash")) {
     forgetReplies(page.dataset.board, chatId);
     back();
   }
@@ -448,6 +453,9 @@ function show(next) {
       if (!chat.yolo) {
         answer.append(contextFooter(turn, action));
         preparation(answer, turn);
+        if (turn.saveRequest && !chat.archived && page.dataset.knowledge === "true") {
+          answer.append(knowledgeRequest(turn, post));
+        }
       } else if (turn === latest && chat.planDigest && !chat.archived) {
         answer.append(planReview(page, chat, post));
       }

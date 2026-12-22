@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.ticket.TicketFields;
@@ -91,7 +92,10 @@ public sealed interface PromptReply {
   record Replacement(String path, String before, String after) {
   }
 
-  record Answer(String answer) implements PromptReply {
+  record Answer(String answer, KnowledgeRequest saveRequest) implements PromptReply {
+    public Answer(String answer) {
+      this(answer, null);
+    }
   }
 
   record Interview(String answer, List<InputQuestion> questions) implements PromptReply {
