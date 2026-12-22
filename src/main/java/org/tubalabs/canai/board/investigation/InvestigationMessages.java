@@ -81,6 +81,9 @@ final class InvestigationMessages {
       if (message.ticket().isPresent()) {
         files.writeText(staging.resolve("ticket.md"), message.ticket().get().text());
       }
+      if (message.dream().isPresent()) {
+        files.writeText(staging.resolve("dream.md"), message.dream().get().evidence());
+      }
       stage(staging.resolve("messages").resolve(turn.id().toString()), turn, message, chat);
       Files.move(staging, destination);
     } finally {

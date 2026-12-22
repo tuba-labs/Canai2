@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
+import org.tubalabs.canai.board.investigation.DreamSnapshot;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
@@ -250,6 +251,7 @@ public final class InvestigationRoom {
     if (!retry && (kind == Kind.CHAT || kind.yolo()) && "new".equals(revision)) {
       final InvestigationDbo draft = InvestigationDbo.draft(id).toBuilder()
           .yolo(kind.yolo()).sourceTicket(message.ticket().map(InvestigationTicket::id))
+          .sourceDream(message.dream().map(DreamSnapshot::label))
           .privateTicket(message.ticket().filter(InvestigationTicket::privateTicket).isPresent())
           .build();
       stores.start(titled(draft, message.text()), message);

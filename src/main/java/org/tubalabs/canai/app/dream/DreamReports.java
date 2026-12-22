@@ -64,7 +64,8 @@ public final class DreamReports {
     return reports;
   }
 
-  public String investigation(BoardBaseDbo board, UUID run, UUID review) throws IOException {
+  public DreamInvestigation investigation(BoardBaseDbo board, UUID run, UUID review)
+      throws IOException {
     memories.requireEnabled(board);
     synchronized (lock(board)) {
       final DreamJournal journal = new DreamJournal(directory(board));
@@ -72,7 +73,7 @@ public final class DreamReports {
       if (item.state() != State.PENDING && item.state() != State.REGRESSION) {
         throw new IllegalStateException("This finding is no longer awaiting a decision.");
       }
-      return DreamInvestigation.message(journal.run(run), item);
+      return new DreamInvestigation(journal.run(run), item);
     }
   }
 

@@ -24,7 +24,7 @@ class DreamInvestigationTest {
     final DreamReviewDbo review = new DreamReviewDbo(run.id(), UUID.randomUUID(), finding,
         State.REGRESSION, Optional.empty(), "Retain filters", "revision", "", "");
 
-    assertThat(DreamInvestigation.message(run, review))
+    assertThat(new DreamInvestigation(run, review).snapshot().evidence())
         .contains("approved requirement", finding.summary(), target.toString(), review.previous())
         .doesNotContain("accept this proposal", "Proposed text");
   }
@@ -39,7 +39,8 @@ class DreamInvestigationTest {
     final DreamReviewDbo review = new DreamReviewDbo(run.id(), UUID.randomUUID(), finding,
         State.PENDING, Optional.empty(), "First " + text, "old", "Second " + text, "retained");
 
-    assertThat(DreamInvestigation.message(run, review)).hasSizeLessThanOrEqualTo(100000)
+    assertThat(new DreamInvestigation(run, review).snapshot().evidence())
+        .hasSizeLessThanOrEqualTo(100000)
         .containsSubsequence(target.toString(), "First", "[Excerpt only]", keep.toString(), "Second")
         .doesNotContain("${attachment:");
   }

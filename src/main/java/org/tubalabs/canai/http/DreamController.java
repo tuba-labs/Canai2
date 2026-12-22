@@ -83,8 +83,9 @@ class DreamController {
     try {
       switch (choice) {
         case INVESTIGATE -> {
-          redirect.addFlashAttribute("initialMessage", dreams.investigation(board, run, review));
-          return "redirect:/r/{id}/investigations/" + UUID.randomUUID() + "?draft=true";
+          dreams.investigation(board, run, review);
+          return "redirect:/r/{id}/investigations/" + UUID.randomUUID()
+              + "?draft=true&dreamRun=" + run + "&dreamReview=" + review;
         }
         case UPDATE_KNOWLEDGE -> {
           try (final Permit permit = admission.interactive(Operation.DREAM_UPDATE)) {

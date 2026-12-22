@@ -398,6 +398,9 @@ function show(next) {
     byId("investigation-engine")?.remove();
     composer.elements.ticket?.remove();
     byId("ticket-hint")?.remove();
+    composer.elements.dreamRun?.remove();
+    composer.elements.dreamReview?.remove();
+    byId("dream-hint")?.remove();
     mode.display(chat.yolo);
   }
   const resuming = Boolean(lastMessage?.pending?.length);

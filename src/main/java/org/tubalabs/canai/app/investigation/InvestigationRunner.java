@@ -148,7 +148,8 @@ public class InvestigationRunner {
       final InvestigationPrompt prompt = InvestigationPrompt.render(prompts.forBoard(board),
           input, chat, !store.local() && harness.supportsBoardMcp());
       rendered = thread.isPresent() ? prompt.rendered()
-          : prompt.withTicket(store.ticketContext(chat.header()));
+          : prompt.withSource(chat.header().sourceDream().isPresent()
+              ? "Dreaming finding" : "ticket", store.sourceContext(chat.header()));
       store.exchanges().prepare(turn, branch, commit, choice, rendered.text(), prompt.guidance());
     }
     updates.progress().accept(new HarnessProgress(OptionalInt.empty(),
