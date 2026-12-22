@@ -1,0 +1,18 @@
+ticketId: "CA-261222-SSHKX4"
+id: "5bf11707-bce7-48d1-8213-a4c5d4d53fac"
+successfullyCalled: true
+timestamp: "2026-12-22T11:44:45.894746Z"
+tokenUse:
+  inputTokens: 5424
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 2711
+  testMs: 0
+  commandMs: 0
+  modelMs: 718
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00054640"

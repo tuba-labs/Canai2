@@ -1,0 +1,1 @@
+An authorized agent can use Canai's board MCP tools to find symbols, callers and dependencies from the indexed testing revision. Queries remain isolated to the authorized board and cannot modify the index or source.

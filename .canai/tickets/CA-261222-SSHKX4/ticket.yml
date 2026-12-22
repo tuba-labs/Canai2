@@ -1,0 +1,24 @@
+id: "CA-261222-SSHKX4"
+version: 3
+title: "Integrate Codebase Memory for automatic project indexing, AI assistance and\
+  \ architecture browsing"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-22T11:44:33.8489434Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

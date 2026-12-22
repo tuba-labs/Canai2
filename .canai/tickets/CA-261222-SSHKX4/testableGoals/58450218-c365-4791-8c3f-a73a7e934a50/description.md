@@ -1,0 +1,1 @@
+Board settings provides a Codebase Memory option that defaults to disabled, persists across restarts and can be enabled independently for different boards.

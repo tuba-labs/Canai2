@@ -1,0 +1,1 @@
+A user can open the board's architecture explorer and navigate indexed source relationships and dependencies without gaining access to another board's index.

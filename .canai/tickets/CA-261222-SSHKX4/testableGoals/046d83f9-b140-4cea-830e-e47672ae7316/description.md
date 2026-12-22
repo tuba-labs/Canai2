@@ -1,0 +1,1 @@
+Initial indexing and subsequent automatic refreshes complete without invoking an AI model or consuming AI tokens.
