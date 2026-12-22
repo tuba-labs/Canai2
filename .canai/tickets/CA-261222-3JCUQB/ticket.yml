@@ -1,8 +1,9 @@
 id: "CA-261222-3JCUQB"
-version: 1
+version: 2
 title: "Move YOLO tickets and investigations to agent permissions in board settings"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "MICRO_IMPLEMENTATION"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-22T17:39:02.522034Z"

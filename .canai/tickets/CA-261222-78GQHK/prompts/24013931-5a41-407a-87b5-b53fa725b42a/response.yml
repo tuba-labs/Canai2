@@ -1,0 +1,19 @@
+ticketId: "CA-261222-78GQHK"
+id: "24013931-5a41-407a-87b5-b53fa725b42a"
+successfullyCalled: true
+timestamp: "2026-12-22T17:53:35.8731022Z"
+tokenUse:
+  inputTokens: 295854
+  cachedInputTokens: 271152
+  outputTokens: 2310
+sessionId: "01a29ee1-db4e-79f2-8b49-663e831ba6ea"
+timing:
+  elapsedMs: 84591
+  testMs: 0
+  commandMs: 2867
+  modelMs: 66613
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.39847680"

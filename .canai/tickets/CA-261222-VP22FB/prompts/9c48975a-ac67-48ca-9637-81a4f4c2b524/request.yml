@@ -1,0 +1,9 @@
+ticketId: "CA-261222-VP22FB"
+id: "9c48975a-ac67-48ca-9637-81a4f4c2b524"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-22T17:53:55.3869254Z"

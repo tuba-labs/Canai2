@@ -1,0 +1,11 @@
+ticketId: "CA-261222-VP22FB"
+id: "9c48975a-ac67-48ca-9637-81a4f4c2b524"
+timing:
+  started: "2026-12-22T17:53:42.911765600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    INVOCATION: 12660
+    FIRST_INVOCATION: 12660
+    PROMPT: 427
+    LAUNCH: 34

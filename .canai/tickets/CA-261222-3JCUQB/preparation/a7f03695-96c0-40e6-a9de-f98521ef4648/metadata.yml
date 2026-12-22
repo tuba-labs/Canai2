@@ -1,0 +1,15 @@
+ticketId: "CA-261222-3JCUQB"
+id: "a7f03695-96c0-40e6-a9de-f98521ef4648"
+timing:
+  started: "2026-12-22T17:53:42.959838400Z"
+  operation: "MICRO_IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CHECKOUT: 1271
+    FETCH: 1964
+    PROMPT: 285
+    LAUNCH: 13
+    INVOCATION: 9835
+    FIRST_INVOCATION: 9835
+    WORKSPACE: 5603
+    SCHEDULING: 0
