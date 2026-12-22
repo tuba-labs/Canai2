@@ -1,0 +1,10 @@
+ticketId: "CA-261222-2DEND8"
+id: "55afc00c-b13e-4f91-afda-a2e1f5cfe8c9"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "0af4bd2f-20a2-4d91-afb3-14fa46369858"
+interval:
+  startMs: 111817
+  endMs: 147059
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

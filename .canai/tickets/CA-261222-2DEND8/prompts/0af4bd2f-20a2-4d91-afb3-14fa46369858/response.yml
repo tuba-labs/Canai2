@@ -1,0 +1,20 @@
+ticketId: "CA-261222-2DEND8"
+id: "0af4bd2f-20a2-4d91-afb3-14fa46369858"
+successfullyCalled: true
+timestamp: "2026-12-22T10:36:59.0288089Z"
+tokenUse:
+  inputTokens: 3627003
+  cachedInputTokens: 3551276
+  outputTokens: 10270
+sessionId: "01a29d49-9975-7063-8ef1-db5d42191af6"
+timing:
+  elapsedMs: 643345
+  testMs: 355255
+  commandMs: 52532
+  modelMs: 182891
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "2.43712640"
