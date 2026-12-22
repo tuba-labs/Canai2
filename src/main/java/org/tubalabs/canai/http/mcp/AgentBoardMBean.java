@@ -10,6 +10,7 @@ public interface AgentBoardMBean {
 
   String read(String request);
 
+  /** An empty reply guarantees no Git operation started. Only that reply permits redispatch. */
   String integrate(String request);
 
   boolean report(String observation);
