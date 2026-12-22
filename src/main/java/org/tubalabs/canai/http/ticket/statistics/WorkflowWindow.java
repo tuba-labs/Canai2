@@ -13,6 +13,8 @@ import org.tubalabs.canai.board.ticket.history.WorkStage;
 import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
 
 record WorkflowWindow(long start, int iteration, String label, boolean active, String status) {
+  static final String MANUAL_TESTING = "Manual testing";
+
   static List<WorkflowWindow> from(TicketMetadata ticket, List<TicketTimeDbo> events,
       List<TicketTransitionDbo> changes, WorkflowHistory workflow) {
     final List<WorkflowWindow> windows = new ArrayList<>();
@@ -56,7 +58,7 @@ record WorkflowWindow(long start, int iteration, String label, boolean active, S
               ? "Merge execution" : "Workflow overhead", true, "In progress");
       case NEEDS_INPUT -> new WorkflowWindow(start, iteration, "Human input", false, "Needs input");
       case PAUSED -> new WorkflowWindow(start, iteration, "Paused", false, "Paused");
-      case MANUAL_TEST -> new WorkflowWindow(start, iteration, "Manual testing", false,
+      case MANUAL_TEST -> new WorkflowWindow(start, iteration, MANUAL_TESTING, false,
           "Manual test");
       case DONE -> new WorkflowWindow(start, 0, "Paused", false, "Done");
     };

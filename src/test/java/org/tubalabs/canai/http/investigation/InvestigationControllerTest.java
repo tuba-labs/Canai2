@@ -108,6 +108,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.http.FormToken;
@@ -210,19 +211,34 @@ class InvestigationControllerTest {
     path = "/r/" + id + "/investigations/" + key;
   }
 
-  @Test
-  void linksTicketWithoutCopyingItsTextIntoChat(@Autowired MockMvc mvc,
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void linksTicketWithoutCopyingItsTextIntoChat(boolean running, @Autowired MockMvc mvc,
       @Autowired BoardTicketManager tickets, @Autowired InvestigationManager manager,
       @Autowired BoardSettingsManager settings) throws Exception {
     final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
     settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
         .suggestedInvestigationEngine(Optional.of(engine)).build());
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = store.tickets().createTicket(TicketDraft.builder()
+    final TicketDbo created = store.tickets().createTicket(TicketDraft.builder()
         .title("Keep filters after refresh").text("Preserve the selected region. ${message}")
         .priority(TicketPriority.MEDIUM).branchSuffix("").designEngine(engine)
-        .implementationEngine(engine).build()).id();
+        .implementationEngine(engine).build());
+    final TicketDbo ticket = running ? store.tickets().saveTicket(created.toBuilder()
+        .status(TicketStatus.RUNNING).ready(false)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build())
+        : created;
+    final TicketId id = ticket.id();
     final String home = "/r/" + board.id() + "/";
+    final String detail = body(mvc.perform(get(home + "tickets/" + id).session(session))
+        .andExpect(status().isOk()).andReturn());
+    if (running) {
+      assertThat(detail).containsSubsequence("data-progress-ticket=\"" + id + "\"",
+          "action=\"" + home + "investigations\"", "name=\"ticketToken\"", "name=\"ticket\"",
+          "value=\"" + id + "\"", "Investigate this ticket", "id=\"ticket-editor\"");
+    } else {
+      assertThat(detail).doesNotContain("Investigate this ticket");
+    }
     final String overview = body(mvc.perform(get(home).session(session)).andReturn());
     assertThat(overview).containsSubsequence("id=\"menu-" + id + "\"", "Actions for " + id,
         "action=\"" + home + "investigations\"", "name=\"ticket\"", "value=\"" + id + "\"",
@@ -245,7 +261,7 @@ class InvestigationControllerTest {
     assertThat(manager.exists(board, key)).isFalse();
     store.goals().add(id, 0, "Tester", "Keep region on reload");
     store.comments().add(id, "Tester", "Check the mobile view");
-    final String question = "Where is the filter saved?";
+    final String question = running ? "Why is this still running?" : "Where is the filter saved?";
     mvc.perform(local("messages", "new").param("ticket", id.value()).param("text", question))
         .andExpect(status().isAccepted());
     final Pending first = pending.poll(5, TimeUnit.SECONDS);
@@ -253,6 +269,12 @@ class InvestigationControllerTest {
     assertThat(first.request().prompt()).contains(id.value(), "Keep filters after refresh",
         "Preserve the selected region. ${message}", "Check the mobile view",
         "Keep region on reload", question);
+    if (running) {
+      assertThat(first.request().prompt()).contains("IMPLEMENTING", "workflowTiming",
+          "stepEnteredAt", "recentRecordedPhases", "WORKING");
+    } else {
+      assertThat(first.request().prompt()).doesNotContain("workflowTiming");
+    }
     room = manager.room(board, key);
     final Conversation failed = finished();
     store.comments().add(id, "Tester", "Later amendment");
@@ -268,6 +290,7 @@ class InvestigationControllerTest {
     mvc.perform(local("messages", saved.revision()).param("ticket", id.value()).param("text", "?"))
         .andExpect(status().isBadRequest());
     assertThat(question(mvc, "And on mobile?")).doesNotContain("Preserve the selected region");
+    assertThat(store.tickets().find(id)).contains(ticket);
   }
 
   @Test

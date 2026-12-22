@@ -9,7 +9,7 @@
   <p class="ticket-card-meta ticket-editor-id" th:if="${suggestion != null}">
     <a th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${suggestion.investigation})}">Source investigation</a>
   </p>
-  <p class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
+  <div class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
     <code th:text="${editorTicket.id.value}"></code>
     <a th:if="${sourceInvestigation != null}"
        th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${sourceInvestigation})}">Source investigation</a>
@@ -18,7 +18,8 @@
                    data-progress-url=@{/r/{id}/progress(id=${board.id})}"
           th:text="${feedback.repair.pending() ? '' : feedback.stage}"></span>
     <span th:if="${writeProtected}">Read-only details</span>
-  </p>
+    <form th:replace="~{fragments/tickets :: investigate(${editorTicket}, false)}"></form>
+  </div>
   <p class="ticket-card-meta ticket-merge-result" th:if="${testMerge != null}">
     Merged into <code th:text="${testMerge.inputs.orElseThrow().targetBranch}"></code>
     at <code th:text="${testMerge.verified.orElseThrow()}"></code>
