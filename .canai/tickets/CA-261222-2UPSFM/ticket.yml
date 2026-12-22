@@ -1,9 +1,8 @@
 id: "CA-261222-2UPSFM"
-version: 3
+version: 5
 title: "Retry all eligible failures from the Needs input column"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-22T22:52:38.4773127Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

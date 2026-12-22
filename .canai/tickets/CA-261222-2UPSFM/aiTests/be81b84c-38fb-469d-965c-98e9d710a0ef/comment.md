@@ -1,0 +1,2 @@
+Simulated an interrupted ticket write in MockMvc and delivered a controlled progress stream to Chrome.
+Observed: The server reported one queued, three skipped and one failed. Chrome showed intermediate progress, resisted repeated Escape and displayed the supplied one queued, one skipped and one failed with IDs and reasons.

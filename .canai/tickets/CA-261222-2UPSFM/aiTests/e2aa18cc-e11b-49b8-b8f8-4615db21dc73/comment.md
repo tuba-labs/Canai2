@@ -1,0 +1,2 @@
+Compared the Chrome dialog with all visible eligible cards and counted writes after Cancel.
+Observed: One dialog listed each ID and title with the agent token warning. Cancel closed it with zero POSTs.

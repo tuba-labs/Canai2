@@ -1,0 +1,1 @@
+Confirming queues each eligible listed failure exactly once through its existing individual retry workflow, including merge and publication retries, while respecting normal worker concurrency limits.

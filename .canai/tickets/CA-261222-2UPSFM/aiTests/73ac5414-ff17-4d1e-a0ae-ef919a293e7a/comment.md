@@ -1,0 +1,2 @@
+Changed the filter and served replacement board responses on automatic Chrome polls. Tested an empty request with MockMvc.
+Observed: The count changed from 4 to 0 to 2, then 1 after polling. Zero disabled the button and opened no dialog. Missing selections were rejected.

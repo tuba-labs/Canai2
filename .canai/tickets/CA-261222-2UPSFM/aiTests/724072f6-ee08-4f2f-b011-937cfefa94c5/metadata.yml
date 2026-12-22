@@ -1,0 +1,8 @@
+ticketId: "CA-261222-2UPSFM"
+id: "724072f6-ee08-4f2f-b011-937cfefa94c5"
+goalId: "9c9ddefd-21c8-4016-ad81-0a4ceb3e6e59"
+implementation:
+  exchange: "3405d6ce-e329-4b38-b82e-da4a417f1b09"
+  source: "c8d3fa3f66ed22a28982a3bbe33834830ad67941"
+created: "2026-12-22T22:52:50.1446837Z"
+verdict: "PASSED"

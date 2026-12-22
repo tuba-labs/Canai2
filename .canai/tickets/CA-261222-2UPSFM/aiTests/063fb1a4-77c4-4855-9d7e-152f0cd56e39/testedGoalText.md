@@ -1,0 +1,1 @@
+Tickets requiring answers, approvals, AI test decisions, dependency resolution, specialized cleanup or mandatory recovery confirmation are excluded, as are active and already queued attempts.

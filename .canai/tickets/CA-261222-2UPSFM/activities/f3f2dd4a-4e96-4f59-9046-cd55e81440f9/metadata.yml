@@ -1,0 +1,10 @@
+ticketId: "CA-261222-2UPSFM"
+id: "f3f2dd4a-4e96-4f59-9046-cd55e81440f9"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "3405d6ce-e329-4b38-b82e-da4a417f1b09"
+interval:
+  startMs: 1439332
+  endMs: 1470731
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

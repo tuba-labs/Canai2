@@ -1,0 +1,14 @@
+ticketId: "CA-261222-2UPSFM"
+id: "c0c27c09-b682-39f7-b8cb-9cf8dbd26a1e"
+source: "c8d3fa3f66ed22a28982a3bbe33834830ad67941"
+inputs:
+  sourceBranch: "canai/CA-261222-2UPSFM"
+  source: "c8d3fa3f66ed22a28982a3bbe33834830ad67941"
+  targetBranch: "test"
+  target: "8baf68d8656d0a0c559752309aae561cc927d41b"
+verified: "b640f9ab05f1d3f273b8cd3af1d54c4e529689c3"
+reportExchange: "3405d6ce-e329-4b38-b82e-da4a417f1b09"
+implementation:
+  exchange: "3405d6ce-e329-4b38-b82e-da4a417f1b09"
+  source: "c8d3fa3f66ed22a28982a3bbe33834830ad67941"
+publicationIteration: 1
