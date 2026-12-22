@@ -981,7 +981,12 @@ textarea#interview-answer, .interview-comment textarea {
   gap: .75rem;
 }
 .investigation dialog .chat-actions { justify-content: end; }
-.save-request { display: block; margin-top: .55rem; font-size: .95rem; }
+.save-request {
+  display: block;
+  margin-top: .55rem;
+  color: light-dark(#803d08, #ffc27c);
+  font-weight: 700;
+}
 .save-request::before { content: "▸"; display: inline-block; margin-right: .5rem; }
 .save-request[aria-expanded=true]::before { transform: rotate(90deg); }
 .investigation dialog.save-review {
