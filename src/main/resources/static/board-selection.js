@@ -10,6 +10,10 @@ export function checkedSelection(form) {
   return Array.from(form.elements).filter(box => box.matches(checkbox + ":checked"));
 }
 
+export function visibleFailures(root) {
+  return root.querySelectorAll('[data-stage="NEEDS_INPUT"] [data-retry]:not([hidden])');
+}
+
 export function setupTicketSelection(board) {
   const key = "canai.board.selection." + board.dataset.boardId;
   let selected = new Set();
@@ -32,6 +36,13 @@ export function setupTicketSelection(board) {
 
   function restore(root) {
     if (!root.querySelector(".lanes")) return;
+    const retry = root.querySelector("#retry-failed");
+    if (retry) {
+      const count = visibleFailures(root).length;
+      retry.textContent = `Retry failed (${count})`;
+      retry.disabled = !count;
+      retry.hidden = false;
+    }
     let restored = 0;
     for (const box of root.querySelectorAll(selection)) {
       box.hidden = false;

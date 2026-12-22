@@ -90,7 +90,7 @@
     <input type="hidden" name="version" th:value="${editorVersion}">
     <input type="hidden" name="round" th:value="${round.header.id}">
     <input type="hidden" name="digest" th:value="${planDigest}">
-    <p>Approval covers one attempt on the Canai server and expires after one hour or a server restart.</p>
+    <p>Approval covers one attempt on this server. It survives restarts and expires one hour after approval.</p>
     <label class="settings-toggle" th:if="${reviewScope == 'LOCAL_FILESYSTEM'}">
       <input type="checkbox" name="destructive" value="true" required>
       I authorize permanent deletion of the file shown above.

@@ -12,12 +12,13 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 /** Wait on the agent side, outside the board's write permits, until the exchange reattaches. */
 @RequiredArgsConstructor
 final class ManagedTestingCalls {
-  private static final long HANDOVER_NANOS = Duration.ofMinutes(10).toNanos();
-  private final Supplier<Optional<AgentBoardMBean>> owner;
+  static final Duration HANDOVER = Duration.ofMinutes(10);
+  private static final long HANDOVER_NANOS = HANDOVER.toNanos();
+  private final Supplier<Optional<? extends AgentBoardMBean>> owner;
   private final LongSupplier nanoTime;
   private final Pause pause;
 
-  ManagedTestingCalls(Supplier<Optional<AgentBoardMBean>> owner) {
+  ManagedTestingCalls(Supplier<Optional<? extends AgentBoardMBean>> owner) {
     this(owner, System::nanoTime, Thread::sleep);
   }
 
@@ -32,8 +33,16 @@ final class ManagedTestingCalls {
       if (nanoTime.getAsLong() - start >= HANDOVER_NANOS) {
         break;
       }
-      final Optional<AgentBoardMBean> current = owner.get();
+      final Optional<? extends AgentBoardMBean> current = owner.get();
       if (current.isPresent()) {
+        // The remote readiness check may have outlived the run or the handover budget.
+        if (!run.available()) {
+          return "RUN_CLOSED";
+        }
+        if (Thread.currentThread().isInterrupted()
+            || nanoTime.getAsLong() - start >= HANDOVER_NANOS) {
+          break;
+        }
         try {
           final String result = current.orElseThrow().integrate(request);
           if (!result.isEmpty()) {

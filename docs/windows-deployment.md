@@ -197,21 +197,29 @@ a runtime with outstanding work.
 ### Ownership and connections
 
 * The service and application use the JDK's same-account local Attach connector.
+  Managed processes advertise 127.0.0.1 for Java callbacks by default so a change
+  of network adapter does not change how they reach each other.
   The AgentV1 interface checks the current application instance for submission,
   cancellation and acknowledgement. The AgentBoardV1 callback takes an application
   read permit for live board reads. Protect the local account, runtime files and
   JMX access as administrative capabilities. Keep remote management disabled.
 * The agent JVM owns the private loopback MCP listener. Each invocation receives a
   fresh credential with the original two-hour expiry, board registration, knowledge
-  revision and tool restrictions. A board read during the switch waits up to 45 seconds
-  for the committed or restored application. Lease requests, timeouts and releases use
-  the same service queue throughout. Local repair verification shares that queue.
+  revision and tool restrictions. If the Java connection breaks, the agent reopens
+  it to the same process or waits for the next board to attach. Pending reads keep
+  their original revision. Runs with resource leases can wait up to ten minutes for
+  board reads. Other reads wait up to 45 seconds. Lease requests, timeouts and
+  releases use the same service queue throughout. Local repair verification shares
+  that queue.
 * A managed `refresh_testing` or `publish_testing` call can arrive after its ticket
   worker detaches. The agent waits up to ten minutes for the same exchange to reattach
   on the replacement or restored board. The wait ends if the run closes or its
-  credential expires. An admitted Git operation finishes before the board releases
+  credential expires. The agent checks the connection before dispatch. A failed
+  check keeps the request waiting. An admitted Git operation finishes before the board releases
   ownership. If the reply is lost, use `refresh_testing` to check publication before
-  trying to publish again. This wait runs in the agent JVM and takes effect on agent upgrade.
+  trying to publish again. Reconnection and waiting run in the agent JVM. Use
+  **Upgrade agent** to apply changes to them. An ordinary board deployment keeps
+  the existing agent and its MCP listener.
 * If a Codex implementation returns `failed` and its last tool call was a Canai
   `refresh_testing` or `publish_testing` call that returned `UNAVAILABLE`, the board
   automatically queues one more run in the same checkout. This also applies to Micro
