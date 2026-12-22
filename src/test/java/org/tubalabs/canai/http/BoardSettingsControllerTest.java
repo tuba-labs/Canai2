@@ -1116,6 +1116,26 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void appSettingsFilterCoversAllTabsAndKeepsTheValidationTab(@Autowired MockMvc mvc)
+      throws Exception {
+    final MvcResult page = mvc.perform(get("/settings")).andExpect(status().isOk()).andReturn();
+    final String html = page.getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("for=\"settings-search\"", "id=\"settings-search\"",
+        "id=\"clear-filter\"", "data-active-tab=\"board-defaults\"", "id=\"settings-results\"",
+        "src=\"/settings-nav.js\"", "id=\"work-settings\"");
+    final List<String> tabs = List.of("board-defaults", "harnesses", "runtime", "development-tools");
+    for (final String tab : tabs) {
+      assertThat(html).contains("data-tab=\"" + tab + "\"", "data-settings-panel=\"" + tab + "\"");
+    }
+    mvc.perform(submit(page, CODEX_SAVE).param("codexRunTimeoutSeconds", "0"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-active-tab=\"harnesses\"")))
+        .andExpect(content().string(containsString(
+            "Codex run timeout must be at least one second.")))
+        .andExpect(content().string(containsString("id=\"settings-search\"")));
+  }
+
+  @Test
   void savesAndClearsTheCodexExecutable(
       @Autowired MockMvc mvc, @Autowired CodexCliSettingsService settings) throws Exception {
     final String executable = runtime.resolve("custom codex").toString();

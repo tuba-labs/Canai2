@@ -4,11 +4,7 @@
 <div th:fragment="navigation(active)" class="board-settings-nav"
      th:with="base=@{/r/{id}/settings(id=${board.id})}">
   <h1 th:text="|${board.name} settings|">Board settings</h1>
-  <div class="settings-filter" hidden>
-    <label class="settings-label" for="settings-search">Filter settings</label>
-    <input type="search" id="settings-search" autocomplete="off" placeholder="Search all tabs">
-    <button class="secondary-action" type="button" id="clear-filter" hidden>Clear</button>
-  </div>
+  <div th:replace="~{fragments/settings-filter :: filter}"></div>
   <nav class="settings-tabs" aria-label="Board settings sections" th:data-active-tab="${active}">
     <a data-tab="general" th:href="|${base}#general|">General</a>
     <a data-tab="appearance" th:href="|${base}#appearance|">Appearance</a>
@@ -22,11 +18,7 @@
     <a data-tab="hooks" th:href="|${base}/hooks|">Stage hooks</a>
     <a data-tab="caching" th:href="|${base}#caching|">Caching</a>
   </nav>
-  <section id="settings-results" aria-label="Matching settings" hidden>
-    <p role="status"></p>
-    <ul></ul>
-  </section>
-  <script type="module" th:src="@{/board-settings-nav.js}"></script>
+  <section th:replace="~{fragments/settings-filter :: results}"></section>
 </div>
 </body>
 </html>
