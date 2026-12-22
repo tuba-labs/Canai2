@@ -1,0 +1,2 @@
+Ran 14 text assertions on the whitespace-normalized development blog guide.
+Observed: The guide covers both destinations, existing repository and GitHub App permissions, one board per site, all link choices and permanent exclusion of published tickets.

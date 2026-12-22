@@ -1,0 +1,17 @@
+id: "63a3514d-da98-303b-9d09-91b919d38d2a"
+sequence: 83
+ticket: "CA-261222-VP22FB"
+proposal: !<create>
+  filename: "e64d3045-f00d-37f3-bab1-bcac4d200742.md"
+  categories:
+  - "workflow"
+  content: "Each publishing repository serves one board. Switching permanently retires\
+    \ the old site. Previously published tickets remain excluded from every new site,\
+    \ including corrections and video updates."
+origin:
+  ticketId: "CA-261222-VP22FB"
+  exchange: "ec7d7c33-b7da-4398-93e3-f0feed485c31"
+  source: "3ff059ac6fc05536f9acb6d4b83902ee61cde405"
+summary: "Keep development blog destinations independent after switching."
+entryId: "f7699b80-cab7-3ebb-b3b1-26f2bac7de99"
+lesson: false

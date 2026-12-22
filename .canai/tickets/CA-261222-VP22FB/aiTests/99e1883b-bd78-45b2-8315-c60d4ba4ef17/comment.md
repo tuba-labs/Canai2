@@ -1,0 +1,2 @@
+Ran BlogLocationTest, BlogAnnouncementsTest, ReportDeliveryTest and VideoDeliveryTest with offline services.
+Observed: Article events and video links used the selected Pages host and repository path. The custom HTTPS directory remained effective for announcements and video descriptions.

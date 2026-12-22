@@ -1,0 +1,2 @@
+Compared downloaded ZIP entries with review and installation calls in HomepageTest. Ran GitHubWebsiteTest and settings controller review scenarios.
+Observed: Creation and approved replacement targeted the selected site with identical setup files. Existing files, stale revisions, changed generated content and outdated approvals were protected.

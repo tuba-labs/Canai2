@@ -1,0 +1,2 @@
+Exercised Chrome visibility, form data, validation and reload, MockMvc submissions, GitHub token fixtures and settings service restart.
+Observed: Separate revealed the URL field and persisted across reload and restart. Invalid, read-only, inaccessible and duplicate destinations were rejected with the saved state intact.

@@ -1,0 +1,2 @@
+Ran standalone and integrated delivery and settings scenarios. Reused local Git history and homepage build tests.
+Observed: The new branch contained only fresh content. A standalone switch retained standalone paths, and source publishing and explicit integration continued to work.

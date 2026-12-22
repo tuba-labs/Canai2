@@ -1,0 +1,2 @@
+Recreated delivery services after a lost push acknowledgement in ReportDeliveryTest and reused GitPagesBranchIT with two local remotes.
+Observed: The old push was reconciled before switching. Restart left the old retry and pending build untouched, preserved the original Git refs and requested only the new build.

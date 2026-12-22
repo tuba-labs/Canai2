@@ -1,0 +1,1 @@
+With a separate repository selected, blog initialization, articles, screenshots, indexes, Dreaming posts and website build requests target that repository. No generated blog changes are pushed to the application source repository.

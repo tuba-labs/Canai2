@@ -1,0 +1,15 @@
+entryId: "632c437f-52f5-3681-a64c-7a17fbc275c4"
+summary: "Reconcile uncertain publication before switching blog repositories."
+content: "Serialize destination changes with publication. Resolve outstanding push\
+  \ acknowledgements against the original repository before saving a switch. Keep\
+  \ retry schedules, site checkouts and build acknowledgements destination-specific\
+  \ while retaining board-wide publication receipts for permanent ticket exclusion.\
+  \ Test a lost acknowledgement followed by a switch and restart against two independent\
+  \ Git repositories."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261222-VP22FB"
+  exchange: "ec7d7c33-b7da-4398-93e3-f0feed485c31"
+  source: "3ff059ac6fc05536f9acb6d4b83902ee61cde405"
+revision: "ec7d7c33-b7da-4398-93e3-f0feed485c31"

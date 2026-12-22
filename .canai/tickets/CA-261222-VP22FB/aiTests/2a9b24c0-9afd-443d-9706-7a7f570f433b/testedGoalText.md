@@ -1,0 +1,1 @@
+Homepage creation, replacement review, approved replacement and setup downloads use the selected publishing destination and retain existing overwrite protections.
