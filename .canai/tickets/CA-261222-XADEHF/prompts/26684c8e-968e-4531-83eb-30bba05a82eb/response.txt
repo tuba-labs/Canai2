@@ -1,0 +1,1 @@
+{"outcome":"escalate","reason":"The extra deletion warning changes user interaction and exceeds Micro scope. Standard implementation should preserve the pinned checkout and implement both the ongoing-interview highlight and deletion warning together. The checkout is clean. No edits, tests or publication were performed."}

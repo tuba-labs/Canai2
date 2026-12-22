@@ -1,0 +1,20 @@
+ticketId: "CA-261222-XADEHF"
+id: "26684c8e-968e-4531-83eb-30bba05a82eb"
+successfullyCalled: true
+timestamp: "2026-12-22T16:43:22.5066961Z"
+tokenUse:
+  inputTokens: 40869
+  cachedInputTokens: 26324
+  outputTokens: 199
+sessionId: "01a29ea2-acaa-7342-b01a-a4aaee7302e8"
+timing:
+  elapsedMs: 11891
+  testMs: 0
+  commandMs: 544
+  modelMs: 7211
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.13484960"
