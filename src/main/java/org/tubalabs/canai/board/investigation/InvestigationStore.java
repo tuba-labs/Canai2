@@ -180,7 +180,8 @@ public final class InvestigationStore {
     }
     final String revision = Conversation.revision(item, message, latest, promotions,
         review.isPresent() && attempts.hasPending(review.get()));
-    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision);
+    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision,
+        RequirementsInterview.ongoing(item, turns));
     if (latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
@@ -323,7 +324,7 @@ public final class InvestigationStore {
   }
 
   public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers,
-                     String revision) {
+                     String revision, boolean ongoingInterview) {
     public String when() {
       return DateTimeFormatter.ofPattern("dd MMM HH:mm").withZone(ZoneId.systemDefault())
           .format(activity);
