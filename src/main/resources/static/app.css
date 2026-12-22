@@ -1006,6 +1006,31 @@ textarea#interview-answer, .interview-comment textarea {
 [data-stage="NEEDS_INPUT"] h2::before { background: light-dark(#a76325, #efa764); }
 [data-stage="MANUAL_TEST"] h2::before { background: light-dark(#8c76a8, #bc9bdf); }
 
+.lane-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  margin-bottom: .6rem;
+}
+.lane-heading h2 { margin-bottom: 0; }
+.lane-heading [hidden] { display: none; }
+#candidate-filter {
+  justify-content: center;
+  min-width: 5rem;
+  padding: .2rem .55rem;
+  font-size: .9rem;
+  white-space: nowrap;
+}
+.candidate-badge {
+  padding: .15rem .5rem;
+  border-radius: .35rem;
+  background: var(--selected);
+  color: var(--ink);
+  font-size: .85rem;
+  font-weight: 600;
+}
+
 .lane-toolbar {
   display: flex;
   flex-wrap: wrap;

@@ -123,9 +123,6 @@ public record ReleaseReview(TicketGitRepoStorage store) {
         return Optional.of(new Issue(ticket, "A different revision was tested. Start a new RC."));
       }
     }
-    if (!ticket.ready()) {
-      return Optional.of(new Issue(ticket, "Mark this ticket Ready for history."));
-    }
     return Optional.empty();
   }
 }

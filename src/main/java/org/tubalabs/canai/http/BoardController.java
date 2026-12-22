@@ -218,7 +218,9 @@ class BoardController {
     final Map<String, Estimate> estimates = progress.forBoard(id);
     model.addAttribute("estimates", estimates);
     final TicketMetadata release = creation.isPresent()
-        ? null : showRelease(repository, active, model);
+        ? null : repository.releases().active().orElse(null);
+    final Set<TicketId> included = creation.isPresent()
+        ? Set.of() : showRelease(repository, active, release, model);
     model.addAttribute("releaseRunning", release != null && workers.contains(release.id()));
     final Map<String, List<TicketMetadata>> lanes = active.stream()
         .filter(ticket -> release == null || !ticket.id().equals(release.id()))
@@ -228,7 +230,7 @@ class BoardController {
         lanes.getOrDefault("RUNNING", List.of()), workers, waiting);
     model.addAttribute("runningTickets", running);
     model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
-        waiting, titles, promoting, hookSucceeded, memories.categoryColors(board)));
+        waiting, titles, promoting, hookSucceeded, included, memories.categoryColors(board)));
     model.addAttribute("ticketsByStatus", lanes);
   }
 
@@ -244,19 +246,17 @@ class BoardController {
     }
   }
 
-  private TicketMetadata showRelease(TicketGitRepoStorage store, List<TicketMetadata> active,
-      Model model) {
-    final TicketMetadata release = store.releases().active().orElse(null);
-    final List<ReleaseMemberDbo> members = release == null ? List.of()
-        : store.releases().members(release.id());
+  private Set<TicketId> showRelease(TicketGitRepoStorage store, List<TicketMetadata> active,
+      TicketMetadata release, Model model) {
     model.addAttribute("activeRelease", release);
     final ReleaseReview review = new ReleaseReview(store);
     if (release == null) {
       if (active.stream().anyMatch(ticket -> ticket.type() == TicketType.RELEASE_CANDIDATE)) {
         model.addAttribute("releaseReview", review.pending());
       }
-      return null;
+      return Set.of();
     }
+    final List<ReleaseMemberDbo> members = store.releases().members(release.id());
     model.addAttribute("releaseMessage", store.description(release.id()));
     model.addAttribute("releaseRecovery", store.recoveries().history(release.id()).stream()
         .anyMatch(link -> link.request().version() == release.version()));
@@ -267,6 +267,6 @@ class BoardController {
         .map(member -> store.metadata(member.included())).toList());
     review.active(release, members)
         .ifPresent(result -> model.addAttribute("releaseReview", result));
-    return release;
+    return members.stream().map(ReleaseMemberDbo::included).collect(Collectors.toSet());
   }
 }

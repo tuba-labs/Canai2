@@ -12,13 +12,13 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 @Component
 public class SetReadyAction extends StatusRestrictedAction {
   public SetReadyAction() {
-    super(Set.of(TicketStatus.TODO, TicketStatus.TEST));
+    super(Set.of(TicketStatus.TODO));
   }
 
   @Override
   public boolean isAvailable(TicketMetadata ticket) {
-    return ticket.type() == TicketType.MAINTENANCE ? ticket.status() == TicketStatus.TODO
-        : ticket.type().implementation() && super.isAvailable(ticket);
+    return super.isAvailable(ticket)
+        && (ticket.type().implementation() || ticket.type() == TicketType.MAINTENANCE);
   }
 
   @Override

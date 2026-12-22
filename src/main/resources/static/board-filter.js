@@ -27,15 +27,33 @@ function search(pattern, cards, signal) {
   });
 }
 
-function showMatches(root, cards, matches) {
+const manualLane = '[data-stage="MANUAL_TEST"]';
+const nextFilter = { All: "RC", RC: "Non-RC", "Non-RC": "All" };
+
+function showCandidateFilter(root, filter) {
+  const button = root.querySelector("#candidate-filter");
+  if (!button) return;
+  button.hidden = false;
+  button.textContent = filter;
+  button.title = "Filter Manual test by release candidate · " + filter
+    + " · Show " + nextFilter[filter] + " next";
+  button.setAttribute("aria-label", button.title);
+}
+
+function showMatches(root, cards, matches, filter) {
   cards.forEach((card, index) => {
-    card.hidden = matches ? !matches[index] : false;
+    card.hidden = matches?.[index] === false;
+    if (!card.hidden && filter !== "All" && card.closest(manualLane)) {
+      const included = card.querySelector(".candidate-badge") !== null;
+      card.hidden = included !== (filter === "RC");
+    }
   });
   for (const list of root.querySelectorAll(".ticket-list")) {
     const heading = list.parentElement.querySelector("h2");
     const total = list.children.length;
     const visible = list.querySelectorAll(":scope > :not([hidden])").length;
-    const count = matches ? `${visible} of ${total}` : total;
+    const filtered = matches || (filter !== "All" && list.closest(manualLane));
+    const count = filtered ? `${visible} of ${total}` : total;
     heading.textContent = heading.textContent.replace(/\(.*\)$/, `(${count})`);
   }
 }
@@ -44,6 +62,7 @@ export function setupTicketFilter(board, restoreSelection) {
   const bar = board.querySelector(".board-filter");
   const input = bar.querySelector("input");
   const status = bar.querySelector("#filter-status");
+  let filter = "All";
   let pending;
 
   async function apply(root, current = () => true) {
@@ -62,15 +81,21 @@ export function setupTicketFilter(board, restoreSelection) {
     pending = null;
     const { matches, error } = result;
     input.setAttribute("aria-invalid", String(!!error));
-    const message = error ? error + " Showing all items." : (matches
-      ? `${matches.filter(Boolean).length} of ${cards.length} items` : "");
+    showCandidateFilter(root, filter);
+    showMatches(root, cards, matches, filter);
+    const message = error ? error + " Search ignored." : (matches || filter !== "All"
+      ? `${cards.filter(card => !card.hidden).length} of ${cards.length} items` : "");
     if (status.textContent !== message) status.textContent = message;
-    showMatches(root, cards, matches);
     restoreSelection(root);
     return true;
   }
 
   input.addEventListener("input", () => apply(board));
+  board.addEventListener("click", event => {
+    if (!event.target.closest("#candidate-filter")) return;
+    filter = nextFilter[filter];
+    apply(board);
+  });
   apply(board);
   return apply;
 }

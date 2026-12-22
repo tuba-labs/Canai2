@@ -774,10 +774,7 @@ class BoardTicketEngineTest {
     when(merges.testing(any(), eq(BASE), eq(BASE), eq(HEAD))).thenReturn(Membership.RETAINED);
     assertThat(eligible()).containsExactly(dependent);
     final TicketDbo candidate = release(store);
-    assertThatThrownBy(() -> start(store, candidate)).hasMessageContaining("Ready for history");
     store.testResponses().record(id, goal, 1, "Tester", TestResult.PASSED, "OK");
-    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
-        .ready(true).build());
     start(store, candidate);
     assertThat(store.releases().members(candidate.id())).singleElement()
         .satisfies(member -> assertThat(member.included()).isEqualTo(id));
@@ -2154,7 +2151,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  void passedEvidenceAloneCannotReleaseAndFailedCorrectionsCannotCancel() throws IOException {
+  void aiPassLeavesManualTestsIncompleteAndFailedCorrectionsCannotCancel() throws IOException {
     currentContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = aiTicket(store);
@@ -4460,7 +4457,7 @@ class BoardTicketEngineTest {
 
   @ParameterizedTest
   @EnumSource(ManualTestReadiness.class)
-  void releaseRequiresReadinessAndPreservesManualResults(ManualTestReadiness state)
+  void releaseWarnsWithoutBlockingAndPreservesManualResults(ManualTestReadiness state)
       throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = create(store, TicketPriority.HIGH).id();
@@ -4480,8 +4477,8 @@ class BoardTicketEngineTest {
     };
     assertThat(review.pending().warnings()).extracting(ReleaseReview.Issue::reason)
         .isEqualTo(warnings);
-    assertThatThrownBy(() -> start(store, release)).hasMessageContaining("Ready for history");
-    final TicketDbo ready = store.tickets().saveTicket(testing.toBuilder().ready(true).build());
+    assertThat(testing.ready()).isFalse();
+    assertThat(review.pending().blockers()).isEmpty();
     start(store, release);
     when(merges.verify(any(), any(), any(), any()))
         .thenThrow(new GitCheckoutException("Deployment unavailable")).thenReturn(HEAD);
@@ -4489,10 +4486,6 @@ class BoardTicketEngineTest {
     store.releases().retryPreparation(release.id(), store.metadata(release.id()).version(), "");
     run(next(""));
     final long version = store.metadata(release.id()).version();
-    final TicketDbo paused = store.tickets().saveTicket(ready.toBuilder().ready(false).build());
-    assertThatThrownBy(() -> store.releases().decide(release.id(), version, true, BASE))
-        .hasMessageContaining("Ready for history");
-    store.tickets().saveTicket(paused.toBuilder().ready(true).build());
     final ReleaseReview.Result result = review.active(store.metadata(release.id()),
         store.releases().members(release.id())).orElseThrow();
     assertThat(result.blockers()).isEmpty();
@@ -4505,7 +4498,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  void withdrawnReadinessAfterAcceptancePreventsTagging() throws IOException {
+  void changedLegacyReadinessAfterAcceptanceDoesNotPreventTagging() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = create(store, TicketPriority.HIGH).id();
     final TicketDbo testing = verified(store, id, HEAD);
@@ -4516,10 +4509,26 @@ class BoardTicketEngineTest {
     store.releases().decide(release.id(), store.metadata(release.id()).version(), true, BASE);
     store.tickets().saveTicket(ready.toBuilder().ready(false).build());
     run(next(""));
+    verify(merges).tag(any(), any(), any());
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+  }
+
+  @Test
+  void unfinishedCorrectionAfterAcceptancePreventsTagging() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = create(store, TicketPriority.HIGH).id();
+    final TicketDbo testing = verified(store, id, HEAD);
+    final TicketDbo release = release(store);
+    start(store, release);
+    run(next(""));
+    store.releases().decide(release.id(), store.metadata(release.id()).version(), true, BASE);
+    store.tickets().saveTicket(testing.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    run(next(""));
     verify(merges, never()).tag(any(), any(), any());
     assertThat(store.metadata(release.id()).ticketSubState())
         .contains(TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE);
-    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.RUNNING);
   }
 
   @Test
@@ -4554,11 +4563,7 @@ class BoardTicketEngineTest {
     run(next(""));
     run(next(""));
     final TicketDbo release = release(store);
-    assertThatThrownBy(() -> start(store, release)).hasMessageContaining("Ready for history");
     store.testResponses().record(id, goal, 1, "Tester", TestResult.PASSED, "OK");
-    assertThatThrownBy(() -> start(store, release)).hasMessageContaining("Ready for history");
-    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
-        .ready(true).build());
     start(store, release);
     run(next(""));
     verify(merges).deploy(any(), any(), any());

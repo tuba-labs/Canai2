@@ -139,9 +139,9 @@ Testing updates start collapsed on newly generated articles. Select any
 dated row under **Testing** to show or hide its goals and results.
 Missing responses and responses for outdated goal text
 count as **Not tested**. A failed goal shows **Rejected**. All active goals
-must pass for **Approved**. Ready for history and archival are separate
-updates. A confirmed revert shows **Withdrawn** and the replacement ticket ID
-if supplied when requesting the revert. Canai never creates a replacement.
+must pass for **Approved**. Accepting the release candidate archives the included
+tickets without changing their test results. A confirmed revert shows **Withdrawn** and the
+replacement ticket ID if supplied when requesting the revert. Canai never creates a replacement.
 
 ## Delivery and recovery
 

@@ -70,16 +70,19 @@ to `test` and `deploy` and check the saved branches to see a successful check.
    actual remote revision. Only a confirmed push moves a ticket to **Manual test**.
    If a goal fails, choose **Send back to Codex** to correct the ticket and retest or
    **Revert changes** to reverse its published merges on testing and close the ticket.
-3. Pass every current goal and mark the ticket **Ready for history**. **Start release**
-   captures the current testing commit and included tickets. The board lists blockers,
-   including unfinished corrections to tickets already on testing. New work can continue.
+3. **Start release** captures the current testing commit and included tickets. Unfinished
+   corrections block release. Failed or incomplete manual tests warn at start and acceptance
+   without blocking either action. Tickets with no goals or all goals passed need no warning.
+   In **Manual test**, the **In release candidate** badge identifies captured tickets.
+   Cycle **All → RC → Non-RC** in the column heading to filter them alongside board search.
 4. Canai fast-forwards the deployment branch to the captured revision and runs the optional
    deployment hook in a checkout of that revision. Hook failures appear in **Problems**
    alongside the ticket and runtime log path. Verify the deployed candidate before accepting.
-5. **Accept release** checks the included tickets again, confirms the deployment head,
-   creates `tagName` and `tagName-source` together and archives the included tickets.
-   Later testing commits stay for the next release. **Abandon release** leaves both branches
-   in place. Only one candidate can be open at a time. Production is outside this board.
+5. **Accept release candidate** is the sole release sign-off. Canai checks the included tickets
+   again, confirms the deployment head, creates `tagName` and `tagName-source` together and
+   archives the captured tickets with their test results. Later merges stay in **Manual test**.
+   **Abandon release** leaves both branches in place and keeps the tickets in **Manual test**.
+   Only one candidate can be open at a time. Production is outside this board.
 
 ## Unattended Codex approvals
 

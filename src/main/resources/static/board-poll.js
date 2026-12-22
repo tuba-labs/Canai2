@@ -132,7 +132,8 @@ async function updateBoard(html, current) {
   }
   refreshWhip();
   if (ticketMenu ||
-      ["running-toggle", "toggle-investigations", "whip-toggle", "deploy-now"].includes(focused)) {
+      ["running-toggle", "toggle-investigations", "whip-toggle", "deploy-now", "candidate-filter"]
+        .includes(focused)) {
     document.getElementById(focused)?.focus({ preventScroll: true });
   }
   board.dataset.boardRevision = next.dataset.boardRevision || "";

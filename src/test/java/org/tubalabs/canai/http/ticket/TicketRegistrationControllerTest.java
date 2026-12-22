@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -1254,9 +1255,10 @@ class TicketRegistrationControllerTest {
         .ticketSubState(Optional.empty()).build());
     mvc.perform(get("/r/progress/")).andExpect(status().isOk())
         .andExpect(content().string(not(containsString("<progress"))))
-        .andExpect(content().string(containsString("action=\"" + detail + "/actions/ready\"")))
-        .andExpect(content().string(containsString(">Ready for history</span>")));
+        .andExpect(content().string(not(containsString("/actions/ready"))))
+        .andExpect(content().string(not(containsString("Ready for history"))));
     mvc.perform(get(detail)).andExpect(content().string(not(containsString(marker))))
+        .andExpect(content().string(not(containsString("/actions/ready"))))
         .andExpect(content().string(containsString("Restored &lt;filter&gt;. 6 tests passed.")))
         .andExpect(content().string(containsString("Resolved style conflict.")))
         .andExpect(content().string(containsString("Activity reports unavailable")))
@@ -1641,7 +1643,7 @@ class TicketRegistrationControllerTest {
     final String html = changed.getResponse().getContentAsString();
     assertThat(html).contains("aria-describedby=\"hook-tip-" + first.id() + "\"",
         "aria-describedby=\"hook-tip-" + last.id() + "\"", "The Begin manual test hook",
-        "role=\"tooltip\"", "Ready for history", "Select ticket " + first.id(),
+        "role=\"tooltip\"", "Select ticket " + first.id(),
         "aria-label=\"Hook succeeded\"").doesNotContainPattern(">\\s*Hook succeeded\\s*<");
     final Object current = changed.getModelAndView().getModel().get("boardRevision");
     coverage.verifyForDisplay(board, store);
@@ -1754,7 +1756,7 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void manualCardsCountOnlyCurrentPassesAndPreserveReadyForm(@Autowired MockMvc mvc,
+  void manualCardsCountOnlyCurrentPassesWithoutReadyForm(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("results", "Results", true);
     final TicketGitRepoStorage store = all.forBoard(boards.find("results").orElseThrow());
@@ -1770,8 +1772,8 @@ class TicketRegistrationControllerTest {
     assertThat(html).contains("data-ticket-id=\"" + id + "\"", "data-response-version=\"1\"");
     assertThat(html).containsSubsequence(id + " · Review changes</a>", "manual-cost",
         "No token usage with known rates.", "—",
-        "ticket-priority", "actions/ready", "Ready for history", "</form>", "[0/0]",
-        "type=\"checkbox\"", "Select ticket " + id).doesNotContain("<code>" + id + "</code>");
+        "ticket-priority", "[0/0]", "type=\"checkbox\"", "Select ticket " + id)
+        .doesNotContain("<code>" + id + "</code>", "actions/ready", "Ready for history");
     final UUID first = store.goals().add(id, 0, "Tester", "First").id();
     final UUID last = store.goals().add(id, 1, "Tester", "Last").id();
     store.testResponses().record(id, first, 1, "Tester", TestResult.PASSED, "");
@@ -2318,6 +2320,62 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void refreshesCapturedMembershipWithoutEditingManualTickets(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("membership", "Delivery", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("membership").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final String commit = "ab".repeat(20);
+    final TicketDbo member = manualTicket(store, "Export filtered rows");
+    testedMerge(store, member, commit);
+    store.tickets().createTicket(new TicketDraft("Preview export", "", TicketPriority.MEDIUM,
+        false, engine, engine));
+    final TicketDbo release = store.tickets().createTicket(TicketDraft.release(
+        new ReleaseCandidate(commit, "test", "main", "v1"), store.tickets().newDraftId(),
+        Instant.now(), engine, engine));
+    final String path = "/r/membership/";
+    final String header = "X-Canai-Board-Revision";
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult initial = mvc.perform(get(path).session(session)).andExpect(status().isOk())
+        .andReturn();
+    assertThat(initial.getResponse().getContentAsString()).contains("id=\"candidate-filter\"")
+        .doesNotContain("In release candidate");
+
+    final TicketId id = release.id();
+    store.releases().start(id, release.version(), new MergeRefs("test", commit, "main",
+        "b".repeat(40), Optional.of("v1")), commit::equals);
+    final TicketDbo awaiting = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
+        .toBuilder()
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE))
+        .ready(false).build());
+    final MvcResult started = mvc.perform(get(path).session(session).header(header,
+        initial.getModelAndView().getModel().get("boardRevision"))).andExpect(status().isOk())
+        .andReturn();
+    assertThat(started.getResponse().getContentAsString())
+        .contains("Accept release candidate", "Included tickets (1)",
+            "data-board-card=\"" + member.id() + "\"").containsOnlyOnce("In release candidate");
+    final TicketDbo late = manualTicket(store, "Export column totals");
+    testedMerge(store, late, "cd".repeat(20));
+    final MvcResult updated = mvc.perform(get(path).session(session).header(header,
+        started.getModelAndView().getModel().get("boardRevision"))).andExpect(status().isOk())
+        .andReturn();
+    assertThat(updated.getResponse().getContentAsString())
+        .contains("data-reuse-card=\"" + member.id() + "\"",
+            "data-board-card=\"" + late.id() + "\"")
+        .doesNotContain("In release candidate");
+
+    store.releases().decide(id, awaiting.version(), false, "");
+    final MvcResult abandoned = mvc.perform(get(path).session(session).header(header,
+        updated.getModelAndView().getModel().get("boardRevision"))).andExpect(status().isOk())
+        .andReturn();
+    assertThat(abandoned.getResponse().getContentAsString())
+        .contains("data-board-card=\"" + member.id() + "\"",
+            "data-reuse-card=\"" + late.id() + "\"")
+        .doesNotContain("In release candidate", "Accept release candidate");
+    assertThat(store.tickets().find(member.id())).contains(member);
+  }
+
+  @Test
   void refreshesReleaseWarningsIndependentlyOfBlockers(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings) throws Exception {
@@ -2336,15 +2394,14 @@ class TicketRegistrationControllerTest {
     final String path = root + "tickets/release-candidate";
     final MvcResult page = mvc.perform(get(path + "/new")).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString())
-        .contains("Resolve these tickets", "Ready for history", "Manual test warnings",
-            "Manual testing is incomplete", ticket.title())
-        .containsPattern("<button[^>]*disabled[^>]*>Start release");
+        .contains("Manual test warnings", "Manual testing is incomplete", ticket.title())
+        .doesNotContain("Resolve these tickets", "Ready for history")
+        .doesNotContainPattern("<button[^>]*disabled[^>]*>Start release");
     final MvcResult saved = mvc.perform(releaseSubmit(page, path).param("commitId", head)
         .param("targetBranch", "main").param("tagName", "v1.2"))
         .andExpect(redirectedUrl(root)).andReturn();
     final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
     mvc.perform(get(root)).andExpect(content().string(containsString("Manual test warnings")));
-    final TicketDbo ready = store.tickets().saveTicket(ticket.toBuilder().ready(true).build());
     mvc.perform(get(path + "/review").param("candidate", "")).andExpect(status().isOk())
         .andExpect(content().string(containsString("data-blocked=\"false\"")))
         .andExpect(content().string(containsString("Manual testing is incomplete")));
@@ -2371,13 +2428,14 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Manual testing failed")));
     mvc.perform(get(root + "tickets/" + id))
         .andExpect(content().string(containsString("Manual testing failed")));
-    assertThat(after).contains("Manual testing failed", "Accept release")
+    assertThat(after).contains("Manual testing failed", "Accept release candidate")
         .doesNotContain("Manual testing is incomplete")
-        .doesNotContainPattern("<button[^>]*disabled[^>]*>Accept release");
-    store.tickets().saveTicket(ready.toBuilder().ready(false).build());
+        .doesNotContainPattern("<button[^>]*disabled[^>]*>Accept release candidate");
+    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
     assertThat(mvc.perform(get(root)).andReturn().getResponse().getContentAsString())
-        .contains("Manual testing failed", "Resolve these tickets")
-        .containsPattern("<button[^>]*disabled[^>]*>Accept release");
+        .contains("Work is still running", "Resolve these tickets")
+        .containsPattern("<button[^>]*disabled[^>]*>Accept release candidate");
   }
 
   @Test
@@ -2556,6 +2614,11 @@ class TicketRegistrationControllerTest {
         .andReturn();
     assertThat(unavailable.getFlashMap().get("ticketActionError")).isNotNull();
     assertThat(tickets.find(ticket.id())).contains(running);
+    final TicketDbo testing = tickets.saveTicket(running.toBuilder().status(TicketStatus.TEST)
+        .ticketSubState(Optional.empty()).build());
+    mvc.perform(action(board, path, "ready", testing, "true"))
+        .andExpect(flash().attributeExists("ticketActionError"));
+    assertThat(tickets.find(ticket.id())).contains(testing);
   }
 
   @Test
