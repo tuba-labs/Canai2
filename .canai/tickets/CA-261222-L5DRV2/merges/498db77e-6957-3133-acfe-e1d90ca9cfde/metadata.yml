@@ -1,0 +1,9 @@
+ticketId: "CA-261222-L5DRV2"
+id: "498db77e-6957-3133-acfe-e1d90ca9cfde"
+source: "d1e6e1f88c6750a8f63af95f09ce7c9e1388ff6d"
+inputs:
+  sourceBranch: "canai/CA-261222-L5DRV2"
+  source: "d1e6e1f88c6750a8f63af95f09ce7c9e1388ff6d"
+  targetBranch: "test"
+  target: "7492cb2745eb1ec817085bc5e5efbc05f415155b"
+publicationIteration: 1
