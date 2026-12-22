@@ -3009,7 +3009,7 @@ class BoardTicketEngineTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
-  @Timeout(20)
+  @Timeout(60)
   void queuesDependenciesForTheReplacementWithOneSlot(boolean upgrade) throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId base = create(store, TicketPriority.HIGH).id();
@@ -3036,8 +3036,14 @@ class BoardTicketEngineTest {
       final BoardTicketEngine resumed = new BoardTicketEngine(startup, settings, queue, workflow,
           replacement);
       try {
-        await().until(() -> {
+        await("prerequisite reaches manual test").atMost(Duration.ofSeconds(25)).until(() -> {
           resumed.poll();
+          assertThat(replacement.status().workers()).isLessThanOrEqualTo(1);
+          return store.metadata(base).status() == TicketStatus.TEST;
+        });
+        await("both eligible tickets run").atMost(Duration.ofSeconds(25)).until(() -> {
+          resumed.poll();
+          assertThat(replacement.status().workers()).isLessThanOrEqualTo(1);
           return store.input().current(child).isPresent()
               && store.input().current(independent).isPresent();
         });
