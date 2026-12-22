@@ -1,0 +1,9 @@
+ticketId: "CA-261222-4SURGJ"
+id: "2e1ae840-8b08-3e9c-9a63-d103cb7bf09b"
+source: "0d8d6ab31048e0f971c9902b2960bd3b520361d6"
+inputs:
+  sourceBranch: "canai/CA-261222-4SURGJ"
+  source: "0d8d6ab31048e0f971c9902b2960bd3b520361d6"
+  targetBranch: "test"
+  target: "ac94ecb7c2eaf5a460445e51a78e226a4e63cbcb"
+publicationIteration: 1
