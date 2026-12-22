@@ -1,0 +1,1 @@
+Existing technical release safeguards still reject stale or inconsistent candidate decisions while allowing human approval with test warnings. Full release candidate verification remains in effect.

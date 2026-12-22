@@ -1,0 +1,1 @@
+Human Pass and Fail actions update ticket placement and summary counts. Tickets without goals are visibly identified and can receive explicit ticket-level decisions without creating artificial goals.

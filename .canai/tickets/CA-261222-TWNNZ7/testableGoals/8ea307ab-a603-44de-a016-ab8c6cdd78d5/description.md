@@ -1,0 +1,1 @@
+A consolidated AI run verifies multiple member tickets against the same captured candidate revision without requeuing their implementation or performing additional source merges. A regression introduced by a later included ticket can be detected against an earlier ticket's goal.

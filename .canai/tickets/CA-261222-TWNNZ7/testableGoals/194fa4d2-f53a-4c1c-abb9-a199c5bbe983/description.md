@@ -1,0 +1,1 @@
+The RC summary and decision dialog communicate outstanding failures and incomplete testing. A human can approve despite those warnings without converting the underlying results to passed.

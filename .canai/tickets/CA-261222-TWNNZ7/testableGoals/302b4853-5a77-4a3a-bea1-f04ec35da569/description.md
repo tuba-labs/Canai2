@@ -1,0 +1,1 @@
+An interrupted AI run or failed Git operation can be recovered without losing recorded evidence, duplicating publication, overwriting earlier reports or incorrectly presenting an incomplete release as successful.

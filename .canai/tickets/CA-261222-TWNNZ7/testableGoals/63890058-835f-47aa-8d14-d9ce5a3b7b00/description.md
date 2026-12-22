@@ -1,0 +1,1 @@
+Completing AI testing never automatically approves goals. A separate human bulk action approves only eligible current AI passes and preserves human failures, blocked results and unverified goals.

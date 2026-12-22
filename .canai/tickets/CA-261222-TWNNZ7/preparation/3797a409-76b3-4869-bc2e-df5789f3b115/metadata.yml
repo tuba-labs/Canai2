@@ -1,0 +1,13 @@
+ticketId: "CA-261222-TWNNZ7"
+id: "3797a409-76b3-4869-bc2e-df5789f3b115"
+timing:
+  started: "2026-12-22T11:14:30.045315700Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 2102
+    PROMPT: 307
+    LAUNCH: 25
+    MODEL_REQUEST: 11124
+    INVOCATION: 9022
+    FIRST_INVOCATION: 9022

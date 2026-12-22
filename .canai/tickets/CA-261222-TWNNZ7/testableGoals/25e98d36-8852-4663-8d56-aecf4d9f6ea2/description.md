@@ -1,0 +1,1 @@
+The regular board provides an Open release candidate button while an RC is active. Included tickets are identifiable and cannot be modified through regular board controls, bulk actions, stale forms or direct requests. Unrelated tickets remain operational.
