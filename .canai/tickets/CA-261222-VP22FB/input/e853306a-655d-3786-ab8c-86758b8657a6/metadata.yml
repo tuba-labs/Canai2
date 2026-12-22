@@ -1,10 +1,10 @@
 ticketId: "CA-261222-VP22FB"
 id: "e853306a-655d-3786-ab8c-86758b8657a6"
 sequence: 1
-ticketVersion: 3
+ticketVersion: 4
 step: "IMPLEMENTING"
 questionCount: 1
-state: "AWAITING_ANSWERS"
+state: "ANSWERED"
 requestedAt: "2026-12-22T17:40:58.8080021Z"
 originatingExchange: "414c89ed-145d-4955-8210-6ddcbfdcec45"
 sourceRevision: "04e4a6a080698579cc9158f9e444dcb38d75ae42"

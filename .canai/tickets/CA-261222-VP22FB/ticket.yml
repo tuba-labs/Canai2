@@ -1,5 +1,5 @@
 id: "CA-261222-VP22FB"
-version: 3
+version: 4
 title: "Support publishing the development blog to a separate GitHub repository"
 priority: "MEDIUM"
 status: "RUNNING"
@@ -14,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: false
+ready: true
 skipDesign: true
 aiTests: true
 created: "2026-12-22T17:10:36.2152025Z"
