@@ -1,0 +1,2 @@
+KnowledgeStatisticsTest varied Product titles, filenames, categories, Lesson revisions, summaries and bodies.
+Observed: Metadata edits kept the observations and ratings. New summaries or bodies showed zero supplies and no rating for both kinds.

@@ -1,0 +1,8 @@
+ticketId: "CA-261222-TBDP2K"
+id: "c2b466de-ce20-4444-a108-cd3291fe3cd4"
+goalId: "8079cbd0-9bb7-4dc5-80fe-f027eee71af4"
+implementation:
+  exchange: "c5a8d6be-a32a-467e-8411-1d56bf29df6d"
+  source: "fd78da8542afd273016c0f1942f999f187d538f9"
+created: "2026-12-22T16:47:06.4895375Z"
+verdict: "PASSED"

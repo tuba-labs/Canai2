@@ -1,0 +1,10 @@
+ticketId: "CA-261222-TBDP2K"
+id: "98f55598-32b1-4eb0-ab94-f4c8dd5560b8"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "c5a8d6be-a32a-467e-8411-1d56bf29df6d"
+interval:
+  startMs: 823130
+  endMs: 842622
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

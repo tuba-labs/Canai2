@@ -1,0 +1,2 @@
+DreamMaintenanceTest exercised ordinary review with unused entries. PromptContractsTest checked coverage and bounds.
+Observed: Unused Product knowledge and a Lesson received independent ratings of 5 and 2. Missing or out-of-range ratings were rejected for new reviews.

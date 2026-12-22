@@ -1,0 +1,2 @@
+KnowledgeStatisticsTest exercised ten supplies plus explicit empty, missing and invalid reports.
+Observed: Eight valid reports and four uses yielded 50%. Missing evidence had no percentage and an explicit empty report yielded 0%.

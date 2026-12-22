@@ -1,0 +1,1 @@
+Usage history identifies the relevant ticket, workflow, engine, time and entry version. Recovering or replaying an existing exchange does not duplicate observations, and repeated invocations on the same ticket remain distinguishable from distinct tickets.

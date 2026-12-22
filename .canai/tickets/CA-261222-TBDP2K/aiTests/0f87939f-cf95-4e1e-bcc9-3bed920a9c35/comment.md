@@ -1,0 +1,2 @@
+MemoryControllerTest rendered both catalogs. Isolated dark Chrome checked navigation, comparison, history and scrolling at 1080 and 375 px.
+Observed: Both pages showed current and previous summaries and content, raw counts, AI-reported rates, separate generality, Unrated and Insufficient data. History opened and closed.

@@ -1,0 +1,1 @@
+For an entry supplied ten times with eight valid usage reports and four reported uses, the statistics show ten supplies, four reported uses and a 50% usage rate. Missing reports remain distinguishable from explicit empty reports.

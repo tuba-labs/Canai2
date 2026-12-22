@@ -1,0 +1,1 @@
+When an entry changes during an invocation, the completed usage report is attributed to the version originally supplied. Previous content, summaries, statistics and ratings remain available for comparison.
