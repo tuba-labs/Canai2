@@ -5,13 +5,41 @@ import { updateProgressTitles } from "../../main/resources/static/board-progress
 const start = new Date(2026, 11, 20, 12).getTime();
 const minute = 60_000;
 
-function progress(value, startedAt = start) {
+function progress(value, startedAt = start, activityStart) {
+  const total = { textContent: "" };
+  const activity = activityStart == null ? null : { dataset: { activityStartMs: String(activityStart) } };
   return {
     value,
+    total,
+    activity,
+    parentElement: {
+      querySelector: selector => selector === "[data-step-elapsed]" ? total : activity
+    },
     hasAttribute: name => name === "value" && value !== null,
     dataset: { stepStartMs: String(startedAt) }
   };
 }
+
+test("the step total keeps advancing when the activity changes", () => {
+  const bar = progress(25, start, start + 3 * minute);
+  const other = progress(1, start + minute);
+  const board = { querySelectorAll: () => [bar, other] };
+  updateProgressTitles(board, start + 5 * minute);
+  assert.equal(bar.total.textContent, "Total 5m 0s");
+  assert.equal(bar.activity.textContent, "2m 0s");
+  assert.match(bar.title, /Running for 5m 0s\nCurrent activity 2m 0s\nEstimated total running time 20m/);
+  assert.equal(other.total.textContent, "Total 4m 0s");
+  assert.doesNotMatch(other.title, /Current activity|Expected completion/);
+
+  updateProgressTitles(board, start + 5 * minute + 5000);
+  assert.equal(bar.total.textContent, "Total 5m 5s");
+  assert.equal(bar.activity.textContent, "2m 5s");
+  bar.activity.dataset.activityStartMs = String(start + 6 * minute);
+  updateProgressTitles(board, start + 6 * minute);
+  assert.equal(bar.total.textContent, "Total 6m 0s");
+  assert.equal(bar.activity.textContent, "0s");
+  assert.match(bar.title, /Current activity 0s/);
+});
 
 test("Running extrapolates each step independently on unchanged and updated polls", () => {
   const first = progress(25);
@@ -85,7 +113,10 @@ test("known timing stays visible before the step can be extrapolated", () => {
 test("unusable start times leave only the percentage", () => {
   const bars = [progress(30, 0), progress(40, start + 2 * minute), progress(50, "invalid")];
   updateProgressTitles({ querySelectorAll: () => bars }, start + minute);
-  for (const bar of bars) assert.equal(bar.title, `Estimated ${bar.value}%`);
+  for (const bar of bars) {
+    assert.equal(bar.title, `Estimated ${bar.value}%`);
+    assert.equal(bar.total.textContent, "");
+  }
 });
 
 test("a step started yesterday includes its date and full elapsed hours", () => {

@@ -1247,7 +1247,7 @@ class TicketRegistrationControllerTest {
             "<progress max=\"100\"", "aria-label=\"" + ticket.id() + " Implementing progress\"",
             "</progress>", "</div>", "</li>")
         .doesNotContainPattern("<progress [^>]*(value|title|data-step-start-ms)=")
-        .doesNotContain("ticket-priority-menu", "ticket-card-toolbar", "%");
+        .doesNotContain("ticket-priority-menu", "ticket-card-toolbar", "data-step-elapsed", "%");
     mvc.perform(get(detail)).andExpect(content().string(containsString(marker)))
         .andExpect(content().string(not(containsString("Agent time"))));
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
@@ -1257,6 +1257,7 @@ class TicketRegistrationControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Waiting for resources · Position 2")))
         .andExpect(content().string(containsString("<span>Implementing</span>")))
+        .andExpect(content().string(not(containsString("data-step-elapsed"))))
         .andExpect(content().string(not(containsString("<progress"))));
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
         .andExpect(jsonPath("$['" + ticket.id() + "'].queuePosition").value(2))
@@ -1273,6 +1274,7 @@ class TicketRegistrationControllerTest {
             "data-whip=\"More ink for this view, my lord!\"")
         .contains("<span>Implementing</span>", "title=\"Estimated 55%\"",
             "Coding", "Updating the view", "data-activity-start-ms=\"" + (STEP_START_MS + 10000))
+        .containsOnlyOnce("data-step-elapsed")
         .containsPattern("<progress [^>]*value=\"55\"")
         .containsPattern("<progress [^>]*data-step-start-ms=\"" + STEP_START_MS + "\"")
         .containsOnlyOnce("55%")
@@ -3059,7 +3061,7 @@ class TicketRegistrationControllerTest {
           .containsSubsequence("Work 0", "<span>Implementing</span>", "<progress",
               "Waiting for implementation")
           .containsOnlyOnce("<progress").containsOnlyOnce("ticket-card-progress")
-          .doesNotContain("Estimated 45%");
+          .doesNotContain("Estimated 45%", "data-step-elapsed");
       assertThat(Pattern.compile("Waiting for implementation").matcher(html).results().count())
           .isEqualTo(4);
     }
@@ -3070,6 +3072,7 @@ class TicketRegistrationControllerTest {
         .getResponse().getContentAsString();
     assertThat(next).containsOnlyOnce("Running: 1 · Queued: 3")
         .contains("<h2 id=\"running-title\">Running (4)</h2>")
+        .containsOnlyOnce("data-step-elapsed").doesNotContain("data-activity-start-ms")
         .containsSubsequence("Work 1", "Estimated 45%", "Waiting for implementation");
     when(workers.activeTickets("queue")).thenReturn(Set.of(second.id(), tickets.get(2).id()));
     mvc.perform(get("/r/queue/"))

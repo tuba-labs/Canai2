@@ -1442,17 +1442,18 @@ details.dependency-review { margin-block: .6rem; }
   border-top: 1px solid var(--line);
 }
 .live-activity {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: .4rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: .6rem;
   margin-bottom: .25rem;
   color: var(--green);
   font-size: .9rem;
   font-variant-numeric: tabular-nums;
-}
-.live-activity span:last-child:not([data-activity-start-ms]) {
-  grid-column: 1 / -1;
   overflow-wrap: anywhere;
+}
+.live-activity .activity-status {
+  flex-basis: 100%;
   color: var(--muted);
 }
 .ticket-card-progress .resource-wait {
@@ -1681,6 +1682,8 @@ details.dependency-review { margin-block: .6rem; }
 .youtube-settings { max-inline-size: 52rem; margin-inline: auto; }
 .youtube-settings .settings-control { width: 100%; overflow-wrap: anywhere; }
 .youtube-settings summary { cursor: pointer; }
+.youtube-settings #youtube-setup { margin-top: .45rem; }
+.youtube-settings button[hidden] { display: none; }
 .youtube-settings button:disabled { opacity: .6; cursor: default; }
 .youtube-settings .settings-control button { margin-top: .45rem; }
 @media (max-width: 42rem) {
