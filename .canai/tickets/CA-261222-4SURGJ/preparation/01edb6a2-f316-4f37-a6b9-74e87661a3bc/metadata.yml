@@ -7,5 +7,7 @@ timing:
   milliseconds:
     INVOCATION: 7324
     PROMPT: 221
+    MODEL_REQUEST: 9182
     FIRST_INVOCATION: 7324
     LAUNCH: 26
+    STARTUP: 1858
