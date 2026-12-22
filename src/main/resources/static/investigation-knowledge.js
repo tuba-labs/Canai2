@@ -1,10 +1,20 @@
 import { button, element } from "./investigation-review.js";
 import { beginRequest } from "./request-progress.js";
 
+// The transcript is rebuilt when another reply arrives. Keep an open review with its exchange.
+export function syncKnowledgeReview(page) {
+  const dialog = page.querySelector(".save-review[open]");
+  if (!dialog) return;
+  const request = document.getElementById(dialog.dataset.request);
+  if (request) request.setAttribute("aria-expanded", "true");
+  else dialog.close();
+}
+
 export function knowledgeRequest({ exchange, saveRequest }, post) {
   const lesson = saveRequest.kind === "LESSON";
   const type = lesson ? "a Lesson" : "Product knowledge";
   const line = button("The AI has asked to save " + type, open);
+  line.id = "save-request-" + exchange;
   line.classList.add("save-request");
   line.setAttribute("aria-haspopup", "dialog");
   line.setAttribute("aria-expanded", "false");
@@ -66,10 +76,13 @@ export function knowledgeRequest({ exchange, saveRequest }, post) {
     const hint = element("p",
       "Add to proposed sends this entry to Knowledge → Proposed for later review.", "chat-info");
     dialog.append(header, note, details, replacement, hint, alert, actions);
-    line.after(dialog);
+    dialog.dataset.request = line.id;
+    line.closest(".investigation").append(dialog);
     line.setAttribute("aria-expanded", "true");
     dialog.onclose = () => {
-      line.setAttribute("aria-expanded", "false");
+      const request = document.getElementById(line.id);
+      request?.setAttribute("aria-expanded", "false");
+      if (request && request !== line) request.focus({ preventScroll: true });
       dialog.remove();
     };
     dialog.showModal();
