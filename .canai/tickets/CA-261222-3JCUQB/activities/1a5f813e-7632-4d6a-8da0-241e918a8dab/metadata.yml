@@ -1,0 +1,10 @@
+ticketId: "CA-261222-3JCUQB"
+id: "1a5f813e-7632-4d6a-8da0-241e918a8dab"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "3a0b7c7d-1e33-4a8d-b3d9-8dde5dbe198d"
+interval:
+  startMs: 320156
+  endMs: 327566
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

@@ -1,0 +1,14 @@
+ticketId: "CA-261222-3JCUQB"
+id: "ba55955e-7b9a-3471-afd3-ceaaa050e9d6"
+source: "261e85be79077779605f490f9ed13e9d3093dcf7"
+inputs:
+  sourceBranch: "canai/CA-261222-3JCUQB"
+  source: "261e85be79077779605f490f9ed13e9d3093dcf7"
+  targetBranch: "test"
+  target: "11121d4a4d4f64d6849235712e7a534c5cf70fb3"
+verified: "e70a41dd70b6996802e9809d34a100902e856201"
+reportExchange: "3a0b7c7d-1e33-4a8d-b3d9-8dde5dbe198d"
+implementation:
+  exchange: "3a0b7c7d-1e33-4a8d-b3d9-8dde5dbe198d"
+  source: "261e85be79077779605f490f9ed13e9d3093dcf7"
+publicationIteration: 1
