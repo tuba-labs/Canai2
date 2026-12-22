@@ -8,12 +8,41 @@
   <span th:unless="${linkedTickets.contains(ticket)}" th:text="|${ticket.value} (unavailable)|"></span>
 </th:block>
 
+<form th:fragment="filter" class="knowledge-filter" method="get"
+      th:with="url=${advice} ? @{/r/{id}/knowledge/lessons(id=${board.id})} : @{/r/{id}/knowledge(id=${board.id})}"
+      th:action="${url}">
+  <label class="settings-label" for="knowledge-search">Search</label>
+  <div class="settings-control">
+    <input id="knowledge-search" name="text" type="search" th:value="${text}"
+           th:placeholder="${advice ? 'Summary or advice' : 'Title, summary or entry text'}">
+  </div>
+  <label class="settings-label" for="knowledge-filter-category">Category</label>
+  <div class="settings-control">
+    <select id="knowledge-filter-category" name="category">
+      <option value="">All categories</option>
+      <option th:if="${!category.isEmpty() and !catalog.contains(category)}"
+              th:value="${category}" th:text="${category}" selected></option>
+      <option th:each="name : ${catalog}" th:value="${name}" th:selected="${name == category}"
+              th:text="${name}"></option>
+    </select>
+  </div>
+  <div class="settings-actions">
+    <button class="secondary-action" type="submit">Filter</button>
+    <a th:if="${!text.isEmpty() or !category.isEmpty()}" th:href="${url}">Clear filters</a>
+  </div>
+</form>
+
+<th:block th:fragment="currentFilter">
+  <input type="hidden" name="category" th:value="${category}">
+  <input type="hidden" name="text" th:value="${text}">
+</th:block>
+
 <form th:fragment="editor" method="post" class="settings-editor knowledge-editor"
       th:action="${advice} ? @{/r/{id}/knowledge/lessons/{key}/save(id=${board.id},key=${selected.entryId()})}
                  : (${creating} ? @{/r/{id}/knowledge/new(id=${board.id})} : @{/r/{id}/knowledge(id=${board.id})})">
   <input type="hidden" name="token" th:value="${token}">
   <input type="hidden" th:if="${selected != null}" name="revision" th:value="${selected.revision()}">
-  <input type="hidden" th:if="${advice}" name="category" th:value="${category}">
+  <th:block th:replace="~{fragments/knowledge :: currentFilter}"></th:block>
   <input type="hidden" th:if="${!advice and !creating}" name="entry" th:value="${selected.entryId()}">
   <h2 th:text="${advice ? 'Edit lesson' : (creating ? 'New entry' : 'Edit entry')}"></h2>
   <details class="knowledge-warning" th:if="${stale == true}" open>

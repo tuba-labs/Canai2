@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -22,14 +23,19 @@ class EntryPage {
   private final BoardMemoryManager knowledge;
 
   ModelAndView editor(BoardBaseDbo board, HttpSession session, String entry,
-      boolean creating) {
+      boolean creating, KnowledgeFilter filter) {
     final ModelAndView view = page.view(board, session, "entries").addObject("creating", creating);
     try {
       final MemoryService catalog = knowledge.forBoard(board);
-      final List<MemoryDbo> entries = catalog.getMemories().stream()
+      final List<String> categories = catalog.listCategories();
+      final KnowledgeFilter resolved = filter.resolve(catalog.aliases(), categories);
+      final Set<MemoryDbo> all = catalog.getMemories();
+      final List<MemoryDbo> entries = all.stream().filter(resolved::matches)
           .sorted(Comparator.comparing(MemoryDbo::title, String.CASE_INSENSITIVE_ORDER)
               .thenComparing(MemoryDbo::entryId)).toList();
-      view.addObject("entries", entries).addObject("catalog", catalog.listCategories());
+      resolved.showOn(view);
+      view.addObject("entries", entries).addObject("catalog", categories)
+          .addObject("empty", all.isEmpty());
       if (creating) {
         return view.addObject("draft", new KnowledgeForm("", "", "", ""));
       }
