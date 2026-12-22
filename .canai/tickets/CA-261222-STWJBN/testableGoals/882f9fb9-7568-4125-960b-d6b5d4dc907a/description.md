@@ -1,0 +1,1 @@
+Both an existing Begin manual test hook installation without managed.json and a board-managed installation support agent detection and manual upgrades without requiring migration between deployment modes.

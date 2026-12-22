@@ -1,0 +1,1 @@
+Repeated upgrade requests and competing deployment requests cannot launch concurrent upgrades. Invalid installation details and failed upgrades produce actionable diagnostics without falsely reporting success.
