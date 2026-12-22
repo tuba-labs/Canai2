@@ -3,13 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Run Codex from a local Kanban board. Plan tickets, answer questions, test changes and carry product decisions and engineering lessons into the next ticket.">
-  <title>Canai · A Kanban board for Codex</title>
+  <meta name="description" content="Inside Canai, a local Java and Spring Boot Kanban board for Codex. Follow one change from a repository investigation to a Git merge, test evidence and a working dashboard.">
+  <title>Inside Canai · A Kanban board for Codex</title>
+  <link rel="canonical" href="https://www.tubalabs.org/Canai2/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://www.tubalabs.org/Canai2/">
+  <meta property="og:title" content="Inside Canai · A Kanban board for Codex">
+  <meta property="og:description" content="Follow a dashboard feature from the first question to the Git merge, storage test and running code.">
+  <meta property="og:image" content="https://www.tubalabs.org/Canai2/assets/board.png">
+  <meta property="og:image:alt" content="Canai’s development board with investigations, running tickets and manual testing.">
   <link rel="icon" href="assets/canai.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script src="tour.js" defer></script>
 </head>
-<body>
+<body class="home">
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
@@ -22,33 +29,59 @@
     <div class="wrap bar">
       <a class="brand" href="./"><img src="assets/canai.svg" alt="" width="32" height="32">Canai</a>
       <nav aria-label="Main">
-        <a href="#workflow">Workflow</a>
-        <a href="#knowledge">Knowledge</a>
-        <a href="#integrations">Integrations</a>
+        <a href="#tour">Board</a>
+        <a href="#case-study">Case study</a>
+        <a href="#architecture">Architecture</a>
         <a href="#blog">Dev blog</a>
       </nav>
-      <a class="lab" href="https://tubalabs.org/">Tuba Labs <svg class="external" aria-hidden="true"><use href="#arrow"/></svg></a>
+      <a class="source" href="https://github.com/tuba-labs/Canai2/tree/test">
+        <svg class="github" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56l-.02-2.14c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.16.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.95.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.16 1.18a10.93 10.93 0 0 1 5.75 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.59.23 2.76.11 3.05.74.8 1.18 1.83 1.18 3.09 0 4.42-2.69 5.4-5.26 5.68.42.36.78 1.06.78 2.14l-.01 3.15c0 .31.21.67.79.56A11.5 11.5 0 0 0 12 .8Z"/>
+        </svg>
+        GitHub <svg class="external" aria-hidden="true"><use href="#arrow"/></svg>
+      </a>
     </div>
   </header>
 
   <main id="main">
     <div class="showcase">
       <div class="intro wrap">
-        <h1>A Kanban board for <em>Codex.</em></h1>
-        <p>Plan a ticket, let Codex work on its own branch, then test the result.
-          Canai runs locally and brings what you learned to the next ticket.</p>
-        <div class="actions">
-          <a class="primary" href="https://github.com/tuba-labs/Canai2/tree/test">
-            <svg class="github" aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56l-.02-2.14c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.16.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.95.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.16 1.18a10.93 10.93 0 0 1 5.75 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.59.23 2.76.11 3.05.74.8 1.18 1.83 1.18 3.09 0 4.42-2.69 5.4-5.26 5.68.42.36.78 1.06.78 2.14l-.01 3.15c0 .31.21.67.79.56A11.5 11.5 0 0 0 12 .8Z"/>
-            </svg>
-            View on GitHub
-          </a>
-          <a class="secondary" href="#workflow">How it works <svg class="down" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <div>
+          <h1>Inside <span>Canai</span></h1>
+          <p>Canai is a local Kanban board for Codex. It runs tickets on separate Git branches, schedules builds and records automated checks alongside human test results.</p>
+          <ul class="stack" aria-label="Technology stack">
+            <li>Java 21</li><li>Spring Boot</li><li>Thymeleaf</li><li>Git</li><li>MCP</li>
+          </ul>
         </div>
+        <a class="trace" href="https://github.com/tuba-labs/Canai2/commit/daaaeb3ec91d52bb01c58ae4e6ce8210a435a72e"
+           aria-label="The dashboard branch merged in test twice before returning to test at daaaeb3e. View the merge on GitHub.">
+          <svg viewBox="0 0 440 176" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <path class="trunk" d="M0 56H440"/>
+            <path class="branch" d="M48 56C92 56 64 120 120 120H320C376 120 348 56 392 56"/>
+            <path class="updates" d="M192 56C220 56 204 120 240 120M268 56C296 56 280 120 316 120"/>
+            <g class="anchors">
+              <circle cx="48" cy="56" r="6"/>
+              <circle cx="112" cy="56" r="4"/>
+              <circle cx="152" cy="56" r="4"/>
+              <circle cx="192" cy="56" r="5"/>
+              <circle cx="268" cy="56" r="5"/>
+              <circle cx="392" cy="56" r="6"/>
+            </g>
+            <circle class="merge" cx="392" cy="56" r="13"/>
+            <g class="commits">
+              <circle cx="124" cy="120" r="6"/>
+              <circle cx="240" cy="120" r="6"/>
+              <circle cx="316" cy="120" r="6"/>
+            </g>
+            <text x="48" y="31">eaa292d9</text>
+            <text x="230" y="35" class="ref">test</text>
+            <text x="392" y="31" class="ref">daaaeb3e</text>
+            <text x="216" y="155" class="topic">canai/CA-261221-TAALDM</text>
+          </svg>
+        </a>
       </div>
 
-      <section class="wrap" id="tour" aria-label="Canai in use" aria-roledescription="carousel">
+      <section class="wrap" id="tour" aria-label="Screenshots from Canai’s development board" aria-roledescription="carousel">
         <div class="viewer">
           <div class="toolbar" hidden>
             <div class="choices" role="group" aria-label="Choose a screenshot"></div>
@@ -61,92 +94,149 @@
           </div>
           <div class="shots">
             <a href="assets/board.png" data-slide="Board">
-              <img src="assets/board.png" width="1320" height="755" fetchpriority="high" alt="The Atlas board shows queued work, three running tickets, two waiting for answers and two ready to test.">
+              <img src="assets/board.png" width="1195" height="546" fetchpriority="high" alt="Canai’s own development board, filtered to show the CPU investigation, two running tickets and a maintenance plan waiting for approval.">
+            </a>
+            <a href="assets/investigation.png" data-slide="Investigation" hidden>
+              <img src="assets/investigation.png" width="938" height="436" alt="The investigation finds an existing five-second sampler and estimates the cost of storing every reading for a year.">
             </a>
             <a href="assets/ticket.png" data-slide="Ticket" hidden>
-              <img src="assets/ticket.png" width="1320" height="755" alt="The filter ticket keeps its description, design, history and Codex reports together.">
+              <img src="assets/ticket.png" width="1175" height="491" alt="Ticket CA-261221-TAALDM links the original investigation, the dashboard requirements and the merge into test at daaaeb3e.">
             </a>
-            <a href="assets/test.png" data-slide="Manual test" hidden>
-              <img src="assets/test.png" width="1320" height="755" alt="A tester confirms the priority filter survived a reload and still needs to check that clearing it shows every ticket.">
+            <a href="assets/test.png" data-slide="Test results" hidden>
+              <img src="assets/test.png" width="1175" height="491" alt="The storage limit and weighted averages each have an automated result and a separate human assessment.">
+            </a>
+            <a href="assets/dashboard.png" data-slide="Dashboard" hidden>
+              <img src="assets/dashboard.png" width="1190" height="491" alt="The running dashboard shows 24 hours of machine-wide CPU and memory alongside token usage and tool calls for the Canai board.">
             </a>
             <a href="assets/knowledge.png" data-slide="Knowledge" hidden>
-              <img src="assets/knowledge.png" width="1320" height="755" alt="The reviewer compares the saved filter rule with a proposal to keep filters independent across tabs.">
+              <img src="assets/knowledge.png" width="844" height="178" alt="The accepted product rule says only the selected time period affects machine-wide resource history.">
             </a>
             <a href="assets/lessons.png" data-slide="Lessons" hidden>
-              <img src="assets/lessons.png" width="1320" height="755" alt="A testing lesson explains how to check for an outdated filter response and links back to the ticket that taught it.">
+              <img src="assets/lessons.png" width="619" height="348" alt="A lesson from another ticket explains how to count MCP calls that fail validation before a tool handler runs.">
             </a>
           </div>
         </div>
-        <p class="caption" aria-live="polite" aria-atomic="true"></p>
+        <div class="legend">
+          <span class="figure-number" aria-hidden="true"></span>
+          <p class="caption" aria-live="polite" aria-atomic="true"></p>
+        </div>
       </section>
     </div>
 
-    <section id="workflow" class="wrap section">
-      <p class="label">Workflow</p>
-      <h2>What happens in each column?</h2>
+    <section id="workflow" class="wrap" aria-label="Board columns">
       <ol class="columns">
         <li>
-          <h3>Investigations</h3>
-          <p>Ask Codex to explore the repository in read-only mode. Turn a finding into a ticket when you’re ready.</p>
+          <h2>Investigations</h2>
+          <p>Explore the repository in a read-only chat. Turn a finding into one or more ticket drafts.</p>
         </li>
         <li>
-          <h3>To do</h3>
-          <p>Set the priority, add categories and write testable goals. Mark the ticket ready to queue it.</p>
+          <h2>To do</h2>
+          <p>Set priority, dependencies and testable goals. Mark a ticket ready for the worker queue.</p>
         </li>
         <li>
-          <h3>Running</h3>
-          <p>Codex designs and implements the change on a ticket branch, runs checks and merges it into testing.</p>
+          <h2>Running</h2>
+          <p>Codex works on a ticket branch. The board shows the current step, progress and resource waits.</p>
         </li>
         <li>
-          <h3>Needs input</h3>
-          <p>Answer a design question or resolve a blocker. Work resumes on the same ticket with your answer.</p>
+          <h2>Needs input</h2>
+          <p>A question or approval pauses the ticket. The worker resumes with the recorded answer.</p>
         </li>
         <li>
-          <h3>Manual test</h3>
-          <p>Try each goal on the testing branch. Send a failed check back with feedback, or archive the verified ticket.</p>
+          <h2>Manual test</h2>
+          <p>Check the merged change against each goal. Record a result or send feedback for another pass.</p>
         </li>
       </ol>
     </section>
 
+    <section id="case-study">
+      <div class="wrap section">
+        <p class="label">Case study <span aria-hidden="true">/</span> CA-261221-TAALDM</p>
+        <h2>A year of CPU and memory history in 8.53 MB</h2>
+        <div class="case-grid">
+          <div>
+            <p>How much disk would a year of dashboard history need? Canai already sampled the machine every five seconds. At 128 bytes per record, the investigation estimated 807 MB for raw readings or about 7 MB for summaries.</p>
+            <p>The implementation uses two circular files with 164-byte records, including timestamps and a checksum. Counts and sums preserve the correct average across gaps. Storing peaks separately keeps short CPU spikes visible.</p>
+            <div class="references">
+              <a class="link" href="assets/dashboard.png" data-show="Dashboard">See the dashboard <svg aria-hidden="true"><use href="#expand"/></svg></a>
+              <a class="link" href="devblog/2026/12/CA-261221-TAALDM.html">Read the ticket report <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            </div>
+          </div>
+          <div>
+            <table>
+              <caption>Storage budget at 164 bytes per slot</caption>
+              <thead><tr><th scope="col">Resolution</th><th scope="col">Retention</th><th scope="col">Slots</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">1 minute</th><td>30 days</td><td>43,201</td></tr>
+                <tr><th scope="row">1 hour</th><td>1 year</td><td>8,785</td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row" colspan="2">Total file size</th><td>8,525,704 B</td></tr></tfoot>
+            </table>
+            <p class="note"><a href="https://github.com/tuba-labs/Canai2/blob/daaaeb3ec91d52bb01c58ae4e6ce8210a435a72e/src/test/java/org/tubalabs/canai/app/metrics/history/ResourceStoreTest.java">ResourceStoreTest</a> fills both files and checks the size after 36 wraparounds. The slot counts include boundary slots. File sizes exclude filesystem overhead.</p>
+          </div>
+        </div>
+        <p class="merge-note">Four other tickets reached <code>test</code> during this change. The dashboard branch merged in <code>test</code> twice before it landed in <a href="https://github.com/tuba-labs/Canai2/commit/daaaeb3ec91d52bb01c58ae4e6ce8210a435a72e">commit daaaeb3e</a>.</p>
+      </div>
+    </section>
+
+    <section id="architecture" class="wrap section">
+      <p class="label">Architecture</p>
+      <h2>How the board runs concurrent tickets</h2>
+      <p class="lead">Spring MVC serves the board through Jetty and Thymeleaf. A background scheduler picks up ready tickets and starts local Codex CLI runs. Each run needs a consistent view of the ticket even while other workers merge code or the board restarts.</p>
+      <dl class="systems">
+        <div>
+          <dt>Ticket storage</dt>
+          <dd>The <code>canai-board</code> checkout holds YAML metadata, Markdown and attachments separately from source code. A lock and a write journal protect each ticket. An interrupted write blocks only that ticket during recovery.</dd>
+          <dd><a class="link" href="https://github.com/tuba-labs/Canai2/blob/test/src/main/java/org/tubalabs/canai/board/ticket/persistence/files/TicketTransactions.java">Write journal <svg class="external" aria-hidden="true"><use href="#arrow"/></svg></a></dd>
+        </div>
+        <div>
+          <dt>Agent replies</dt>
+          <dd>Canai records the prompt before launching Codex. It validates the reply against a versioned JSON Schema with the choices available for that run. A retry gets a new exchange ID so the original evidence survives.</dd>
+          <dd><a class="link" href="https://github.com/tuba-labs/Canai2/blob/test/src/main/resources/prompts/contracts/implementation-v10.json">Reply schema <svg class="external" aria-hidden="true"><use href="#arrow"/></svg></a></dd>
+        </div>
+        <div>
+          <dt>Build scheduling</dt>
+          <dd>Three workers can edit three branches at once while sharing a single build slot. Before a heavy command, a worker requests a resource lease through the Model Context Protocol (MCP). The queue grants leases in arrival order.</dd>
+          <dd><a class="link" href="https://github.com/tuba-labs/Canai2/blob/test/docs/resource-leases.md">Lease protocol <svg class="external" aria-hidden="true"><use href="#arrow"/></svg></a></dd>
+        </div>
+        <div>
+          <dt>Restart handover</dt>
+          <dd>In the managed Windows deployment, a separate Java process owns running agents and the lease queue. The outgoing board waits for active Git operations to finish. The replacement can then reattach to the same runs.</dd>
+          <dd><a class="link" href="https://github.com/tuba-labs/Canai2/blob/test/docs/windows-deployment.md#handover-and-recovery">Handover steps <svg class="external" aria-hidden="true"><use href="#arrow"/></svg></a></dd>
+        </div>
+        <div>
+          <dt>Board reads</dt>
+          <dd>Each poll reads an immutable snapshot. An unchanged view returns <code>HTTP 204</code>. In a local test with 300 active and 10,000 archived tickets, the slowest of 128 unchanged polls during archive loading took 6.536 ms at the controller. That excludes network and browser time.</dd>
+          <dd><a class="link" href="https://github.com/tuba-labs/Canai2/blob/test/docs/ticket-display-cache.md#measurements-and-scheduling">Benchmark setup <svg class="external" aria-hidden="true"><use href="#arrow"/></svg></a></dd>
+        </div>
+      </dl>
+    </section>
+
     <section id="knowledge">
       <div class="wrap section">
-        <p class="label">Knowledge &amp; learning</p>
-        <h2>Explain it once. Use it on the next ticket.</h2>
-        <p class="lead">Decisions get buried in old chats. Canai keeps each product rule and lesson in one category. A ticket can span several, so Codex can pick up the relevant context.</p>
+        <p class="label">Knowledge and learning</p>
+        <h2>What the next run can use</h2>
+        <p class="lead">A ticket can span several categories. Each product rule or engineering lesson belongs to one. Canai pins a snapshot of that knowledge for each run, so edits made mid-task take effect on a later invocation.</p>
         <div class="examples">
           <div>
             <h3><svg aria-hidden="true"><use href="#book"/></svg>Product knowledge</h3>
-            <p>You decide how the product should behave. Review, edit or reject suggestions from Codex. Only approved changes become product knowledge.</p>
-            <blockquote>Each board remembers its own filter when you reload it.</blockquote>
-            <a class="link" href="assets/knowledge.png" data-show="Knowledge">See the review <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <p>Approved rules describe expected behaviour. The dashboard ticket established that changing a board filter must leave the machine-wide CPU and memory charts alone. Only the time range applies.</p>
+            <a class="link" href="assets/knowledge.png" data-show="Knowledge">View the accepted rule <svg aria-hidden="true"><use href="#expand"/></svg></a>
           </div>
           <div>
-            <h3><svg aria-hidden="true"><use href="#bulb"/></svg>Lessons</h3>
-            <p>Canai automatically records engineering advice from past tickets. Codex can reuse it on related work. Your instructions and product rules take priority.</p>
-            <blockquote>Change the filter twice. Delay the first response and check that the newer selection wins.</blockquote>
-            <a class="link" href="assets/lessons.png" data-show="Lessons">See the lesson <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <h3><svg aria-hidden="true"><use href="#bulb"/></svg>Engineering lessons</h3>
+            <p>Lessons offer implementation advice. One MCP ticket found that the SDK can reject invalid arguments before a tool handler runs. Counting calls at dispatch captures those failures too.</p>
+            <a class="link" href="assets/lessons.png" data-show="Lessons">View the MCP lesson <svg aria-hidden="true"><use href="#expand"/></svg></a>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="wrap section split" id="integrations">
-      <div>
-        <p class="label">Integrations</p>
-        <h2>What Canai supports</h2>
-      </div>
-      <dl>
-        <div><dt>Development</dt><dd>Run Codex CLI locally on a Git repository. Open the project in IntelliJ IDEA from the board.</dd></div>
-        <div><dt>Notifications</dt><dd>Send updates to Slack, Discord or Matrix when work needs your attention.</dd></div>
-        <div><dt>Publishing</dt><dd>Canai Devblog can upload demo recordings to your connected YouTube channel and link them from your development log on GitHub Pages.</dd></div>
-      </dl>
-    </section>
-
     <section class="wrap section split" id="blog">
       <div>
-        <p class="label">Latest update</p>
-        <h2>From the dev blog</h2>
-        <a class="link" href="devblog/">Read the full blog <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        <p class="label">Development log</p>
+        <h2>Latest blog entry</h2>
+        <p id="integrations">Canai publishes ticket reports to GitHub Pages. GitHub Actions selects the latest entry here. Demo clips can go to YouTube and announcements to Slack, Discord or Matrix.</p>
+        <a class="link" href="devblog/">Read the full dev blog <svg aria-hidden="true"><use href="#arrow"/></svg></a>
       </div>
       <article>
         <!-- latest:start -->
@@ -173,7 +263,7 @@
       <strong></strong>
       <button aria-label="Close screenshot"><svg aria-hidden="true"><use href="#close"/></svg></button>
     </form>
-    <div class="full" tabindex="0"><img alt="" width="1320" height="755"></div>
+    <div class="full" tabindex="0"><img alt=""></div>
   </dialog>
 </body>
 </html>

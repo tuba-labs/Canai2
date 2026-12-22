@@ -14,6 +14,7 @@ function show(index) {
   });
   tour.querySelector('.position').textContent =
     (current + 1) + ' / ' + slides.length + '  ·  ' + slides[current].dataset.slide;
+  tour.querySelector('.figure-number').textContent = `Fig. ${String(current + 1).padStart(2, '0')}`;
   caption.textContent = slides[current].querySelector('img').alt;
 }
 
@@ -21,12 +22,13 @@ function enlarge() {
   const slide = slides[current];
   const image = dialog.querySelector('img');
   dialog.querySelector('strong').textContent = slide.dataset.slide;
+  const original = slide.querySelector('img');
+  image.width = Number(original.getAttribute('width'));
   image.src = slide.href;
-  image.alt = slide.querySelector('img').alt;
+  image.alt = original.alt;
   dialog.showModal();
   const full = dialog.querySelector('.full');
-  const inset = ['Knowledge', 'Lessons'].includes(slide.dataset.slide) ? 200 : 0;
-  full.scrollTo(Math.min(inset, (full.scrollWidth - full.clientWidth) / 2), 0);
+  full.scrollTo(0, 0);
 }
 
 slides.forEach((slide, i) => {
