@@ -22,8 +22,8 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.http.BoardBatchResponse;
+import org.tubalabs.canai.http.BoardOperationAccess;
 import org.tubalabs.canai.http.FormToken;
-import org.tubalabs.canai.http.YoloAccess;
 
 @Controller
 @RequiredArgsConstructor
@@ -32,7 +32,7 @@ class ManualTestApprovalController {
   private final BoardTicketManager tickets;
   private final StartupChecks startup;
   private final BoardBatchResponse batches;
-  private final YoloAccess access;
+  private final BoardOperationAccess access;
 
   @PostMapping("/r/{id}/tickets/approve-all")
   String approve(@PathVariable String id, @RequestParam(required = false) List<String> selected,

@@ -181,10 +181,6 @@ public class BoardSettingsManager {
     return store.yolo(board);
   }
 
-  public boolean yoloOperator(BoardBaseDbo board, String fingerprint) throws IOException {
-    return store.yoloOperator(board, fingerprint);
-  }
-
   public synchronized void saveYolo(BoardBaseDbo board, boolean enabled, boolean planning) throws IOException {
     synchronized (branchLock(board)) {
       final YoloSettingsDbo current = yolo(board);

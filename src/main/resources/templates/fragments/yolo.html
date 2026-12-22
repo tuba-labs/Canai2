@@ -4,9 +4,12 @@
 <section th:fragment="task" class="ticket-feedback-section"
          th:with="enabled=${yolo != null && yolo.enabled}">
   <h2>YOLO · unrestricted Codex access</h2>
-  <p>Authorized users can manage YOLO remotely. Codex runs on the Canai server without a sandbox
-    or routine permission prompts. With sufficient server account privileges it can permanently
-    delete all server data or restart the server.</p>
+  <div class="yolo-warning">
+    <strong>Anyone with board access can authorize unrestricted execution.</strong>
+    <p>Codex runs on the Canai server without a sandbox or routine permission prompts.
+      With sufficient server account privileges it can permanently delete all server data
+      or restart the server.</p>
+  </div>
   <p>Each authorization covers one attempt. A read-only plan provides human oversight
     but cannot enforce limits during execution.</p>
   <p class="settings-note" th:unless="${enabled}">YOLO is disabled. Queued tasks are paused.</p>

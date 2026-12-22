@@ -81,7 +81,7 @@ class TicketMaintenance {
     final Optional<Permit> local = approvals.consume(execution.store(), ticket);
     if (local.isEmpty()) {
       replan(execution, latest(execution).map(MaintenanceEventDbo::planId)
-          .orElseGet(UUID::randomUUID), "Missing, expired or consumed local approval. "
+          .orElseGet(UUID::randomUUID), "Missing, expired or consumed maintenance approval. "
           + "Inspect the previous result before retrying. No operation repeated.");
       return;
     }

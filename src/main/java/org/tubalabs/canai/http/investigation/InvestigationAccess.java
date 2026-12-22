@@ -17,7 +17,7 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
-import org.tubalabs.canai.http.YoloAccess;
+import org.tubalabs.canai.http.BoardOperationAccess;
 
 /** Resolve access on the servlet thread, including before opening long-lived event feeds. */
 @Component
@@ -25,7 +25,7 @@ import org.tubalabs.canai.http.YoloAccess;
 class InvestigationAccess {
   private final InvestigationManager investigations;
   private final HttpServletRequest request;
-  private final YoloAccess access;
+  private final BoardOperationAccess access;
   private final BoardTicketManager tickets;
   private final BoardPromptManager prompts;
 

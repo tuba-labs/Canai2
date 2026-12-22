@@ -50,8 +50,8 @@ import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryDraft;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
+import org.tubalabs.canai.http.BoardOperationAccess;
 import org.tubalabs.canai.http.FormToken;
-import org.tubalabs.canai.http.YoloAccess;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -68,7 +68,7 @@ class TicketRegistrationController {
   private final HarnessRegistry harnesses;
   private final TicketSuggestionPage suggestions;
   private final DependencyGate dependencies;
-  private final YoloAccess access;
+  private final BoardOperationAccess access;
 
   @PostMapping("/{ticketId}/refresh")
   String refresh(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,

@@ -16,9 +16,8 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.http.BoardOperationAccess;
 import org.tubalabs.canai.http.FormToken;
-import org.tubalabs.canai.http.LocalRequest;
-import org.tubalabs.canai.http.YoloAccess;
 
 /** Cover shared ticket routes, including attachments, feedback and the ordinary ticket editor. */
 @Component
@@ -26,7 +25,7 @@ import org.tubalabs.canai.http.YoloAccess;
 final class YoloTicketAccess implements HandlerInterceptor, WebMvcConfigurer {
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
-  private final YoloAccess access;
+  private final BoardOperationAccess access;
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
@@ -37,7 +36,7 @@ final class YoloTicketAccess implements HandlerInterceptor, WebMvcConfigurer {
   public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
       throws IOException {
     final Object path = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
-    if (LocalRequest.direct(request) || !(path instanceof Map<?, ?> variables)) {
+    if (!(path instanceof Map<?, ?> variables)) {
       return true;
     }
     final Object key = variables.containsKey("ticketId")

@@ -52,9 +52,9 @@ import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.AttachmentNames;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
+import org.tubalabs.canai.http.BoardOperationAccess;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.OperationStream;
-import org.tubalabs.canai.http.YoloAccess;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
@@ -72,7 +72,7 @@ class TicketRewriteController {
   private final TicketRegistrationPage page;
   private final HarnessRegistry harnesses;
   private final StartupChecks startup;
-  private final YoloAccess access;
+  private final BoardOperationAccess access;
   private final ObjectMapper json;
   private final RestartAdmission admission;
 

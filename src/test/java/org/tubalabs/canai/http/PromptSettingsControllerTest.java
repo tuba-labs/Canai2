@@ -182,8 +182,9 @@ class PromptSettingsControllerTest {
     assertThat(guide).contains("Studio settings", "href=\"/r/studio/\"",
         "data-active-tab=\"permissions\"", "data-settings-panel=\"permissions\"",
         "Enabled · Planning off", "href=\"/r/studio/settings#yolo-title\"",
-        "client certificate authorized", "server account", "restart the server")
-        .doesNotContain("confidential-repository", "Private template", runtime.toString());
+        "Anyone with board access", "server account", "restart the server")
+        .doesNotContain("client certificate", "confidential-repository", "Private template",
+            runtime.toString());
     assertThat(page(mvc, board + "/permissions", PromptType.DESIGN))
         .contains("outside the repository").doesNotContain("Private template");
     assertThat(local).hasContent(policy);

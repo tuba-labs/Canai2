@@ -65,7 +65,7 @@ final class BoardPollMeasurement {
     controller = new BoardController(boards, manager, memories, startup,
         mock(TicketActionManager.class), overviews, mock(TicketProgress.class),
         mock(DependencyGate.class), hooks, mock(TestDeployment.class), Optional.empty(),
-        cards, chats, mock(YoloAccess.class));
+        cards, chats, mock(BoardOperationAccess.class));
     final ModelAndView page = page();
     poll.prepare(request, new MockHttpServletResponse(), page);
     request.addHeader("X-Canai-Board-Revision", page.getModel().get("boardRevision"));

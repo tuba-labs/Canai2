@@ -92,15 +92,6 @@ class BoardSettingsStore {
     yaml.save(yoloFile(board), value);
   }
 
-  boolean yoloOperator(BoardBaseDbo board, String fingerprint) throws IOException {
-    if (!fingerprint.matches("[0-9a-f]{64}") || board.gitPath() == null) {
-      return false;
-    }
-    final Path grant = yoloFile(board).resolveSibling("yolo-operator-" + fingerprint + ".yml");
-    return yaml.load(grant, YoloOperatorDbo.class)
-        .filter(value -> board.gitPath().equals(value.repository())).isPresent();
-  }
-
   DreamSettingsDbo dreaming(BoardBaseDbo board) throws IOException {
     return yaml.load(dreamFile(board), DreamSettingsDbo.class)
         .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()))

@@ -140,6 +140,6 @@ public class YoloApproval {
   }
 
   private static TicketOptimisticLockingException changed() {
-    return new TicketOptimisticLockingException("Check the ticket and local YOLO policy.");
+    return new TicketOptimisticLockingException("Check the ticket and board’s YOLO settings.");
   }
 }
