@@ -1,0 +1,10 @@
+ticketId: "CA-261222-XADEHF"
+id: "206744f9-ff20-49b5-a1fe-21e895840239"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "1c6d6ca4-4b70-4a0b-bb57-9bd2f230c28b"
+interval:
+  startMs: 724883
+  endMs: 775569
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
