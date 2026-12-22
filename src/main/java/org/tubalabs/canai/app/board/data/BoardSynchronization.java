@@ -84,6 +84,10 @@ class BoardSynchronization {
       final AtomicReference<String> local = new AtomicReference<>();
       synchronized (reviews) {
         synchronized (products) {
+          // A category removal may have failed while we waited for the catalog.
+          if (products.refreshRequired()) {
+            return;
+          }
           if (!store.checkpoint(() -> {
             local.set(history.checkpoint(data, board.gitPath()));
             return true;

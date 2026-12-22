@@ -5,13 +5,11 @@ import java.util.List;
 import java.util.Optional;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
-/** Keep board synchronization and competing catalog edits outside the reviewed operation. */
+/** Board synchronization shares the catalog monitor. Removal leaves ticket links untouched. */
 public final class CategoryRemoval {
-  private final TicketGitRepoStorage tickets;
   private final RepositoryMemoryService catalog;
 
   public CategoryRemoval(TicketGitRepoStorage tickets, MemoryService products) {
-    this.tickets = tickets;
     catalog = RepositoryMemoryService.forCheckout(products, tickets.checkout());
   }
 
@@ -27,21 +25,16 @@ public final class CategoryRemoval {
       throws IOException {
     synchronized (catalog) {
       catalog.requireWritable();
-      if (!tickets.checkpoint(() -> {
-        catalog.refresh();
-        final CategoryContents reviewed = review(name);
-        if (!reviewed.revision().equals(revision)) {
-          throw new MemoryReviewConflict("The category changed. Review its contents again.");
-        }
-        if (reviewed.ambiguous()) {
-          throw new MemoryReviewConflict("Assign each entry to one category before deleting.");
-        }
-        final Optional<String> target = destination.map(input -> target(reviewed, input));
-        catalog.removeCategory(reviewed, target);
-        return true;
-      })) {
-        throw new MemoryReviewConflict("The board is busy. Try again.");
+      catalog.refresh();
+      final CategoryContents reviewed = review(name);
+      if (!reviewed.revision().equals(revision)) {
+        throw new MemoryReviewConflict("The category changed. Review its contents again.");
       }
+      if (reviewed.ambiguous()) {
+        throw new MemoryReviewConflict("Assign each entry to one category before deleting.");
+      }
+      final Optional<String> target = destination.map(input -> target(reviewed, input));
+      catalog.removeCategory(reviewed, target);
       return destination.map(this::resolve);
     }
   }

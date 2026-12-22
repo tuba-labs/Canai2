@@ -2,9 +2,11 @@ package org.tubalabs.canai.board.memories;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,7 +18,10 @@ import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.memory.ConnectedMemoryDbo;
+import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.problems.Problem;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 class CategoryRemovalTest extends TicketRepositoryFixture {
@@ -32,6 +37,13 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
     lessons = new LessonService(checkout, catalog);
   }
 
+  private Optional<String> removeDuringTicketRead(String name, String revision,
+      Optional<String> destination) {
+    final TicketId unrelated = create().id();
+    return store.readSnapshot(unrelated, () -> assertTimeoutPreemptively(Duration.ofSeconds(5),
+        () -> removal.remove(name, revision, destination)));
+  }
+
   @Test
   void movesMergedEntriesWithoutChangingTheirIdentityOrTheDestinationSettings() throws IOException {
     final TicketId ticket = create().id();
@@ -44,6 +56,7 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
     catalog.saveCategoryInstructions("Published", "Keep", "");
     catalog.saveCategoryInstructions("Drafts", "Remove", "");
     catalog.saveCategoryColor("Drafts", Optional.of(CardColor.BLUE), Optional.empty());
+    catalog.saveCategoryColor("Published", Optional.of(CardColor.GREEN), Optional.empty());
     store.categories().add(ticket, "Draft", "Editor");
     final CategoryConsolidation queue = new CategoryConsolidation(store, catalog);
     final CategoryReview merge = queue.scan().propose("Drafts", "Draft", "Same thing");
@@ -52,12 +65,12 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
     final String revision = removal.review("Drafts").revision();
     assertThatThrownBy(() -> removal.remove("Drafts", revision, Optional.of(" draft ")))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThat(removal.remove("Drafts", revision, Optional.of(" published ")))
+    assertThat(removeDuringTicketRead("Drafts", revision, Optional.of(" published ")))
         .contains("Published");
     reopen();
     assertThat(catalog.listCategories()).containsExactly("Published");
     assertThat(catalog.aliases()).isEqualTo(CategoryAliases.NONE);
-    assertThat(catalog.categoryColors()).isEmpty();
+    assertThat(catalog.categoryColors()).hasSize(1).containsEntry("PUBLISHED", CardColor.GREEN);
     assertThat(catalog.categoryInstructions(List.of("Drafts", "Published")))
         .extracting(CategoryInstructionsDbo::markdown).containsExactly("", "Keep");
     assertThat(catalog.find(product.entryId())).contains(
@@ -79,7 +92,11 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
     final CategoryContents contents = removal.review("UI");
     assertThat(contents.products()).containsExactly(product);
     assertThat(contents.lessons()).containsExactly(lesson);
-    removal.remove("UI", contents.revision(), Optional.empty());
+    final TicketId ticket = create().id();
+    final ConnectedMemoryDbo link = store.memories().connect(ticket, product.memoryId(), "Editor");
+    final TicketMemoryCategoryDbo category = store.categories().add(ticket, "UI", "Editor");
+    assertThat(store.unresolvedMemories(catalog)).isEmpty();
+    removeDuringTicketRead("UI", contents.revision(), Optional.empty());
     assertThat(catalog.current().snapshot().lessons()).isEmpty();
     assertThat(catalog.getMemories()).containsExactly(keep);
     reopen();
@@ -87,8 +104,18 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
     assertThat(lessons.list()).isEmpty();
     assertThat(catalog.getMemories()).containsExactly(keep);
     assertThat(KnowledgeVersion.read(checkout, before.revision())).isEqualTo(before);
+    assertThat(store.memories().list(ticket)).containsExactly(link);
+    assertThat(store.categories().list(ticket)).containsExactly(category);
+    assertThat(store.unresolvedMemories(catalog)).extracting(Problem::problemId)
+        .containsExactlyInAnyOrder(ticket + "/memory/" + link.id(),
+            ticket + "/category/" + category.id());
+  }
+
+  @Test
+  void deletesEmptyCategoryDuringTicketRead() throws IOException {
     catalog.createCategory("Empty");
-    removal.remove("Empty", removal.review("Empty").revision(), Optional.empty());
+    catalog.createCategory("Other");
+    removeDuringTicketRead("Empty", removal.review("Empty").revision(), Optional.empty());
     reopen();
     assertThat(catalog.listCategories()).containsExactly("Other");
   }
@@ -106,8 +133,13 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
     knowledge.prepare(publication);
     knowledge.publish(publication);
     reopen();
-    removal.remove("Original", removal.review("Original").revision(), Optional.of("New"));
+    final MemoryDbo product = catalog.createProduct("Rule", List.of("Original"), "Body");
+    removeDuringTicketRead("Original", removal.review("Original").revision(), Optional.of("New"));
     reopen();
+    assertThat(catalog.listCategories()).containsExactly("New");
+    assertThat(catalog.find(product.entryId())).contains(
+        product.toBuilder().category(List.of("New")).build());
+    assertThat(lessons.find(lesson.entryId()).orElseThrow().categories()).containsExactly("New");
     assertThat(lessons.byCategory("New")).extracting(LessonDbo::origin).containsExactly(origin);
     removal.remove("New", removal.review("New").revision(), Optional.empty());
     reopen();
@@ -148,6 +180,21 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void stopsInterruptedDeletionWhenAReviewedEntryChanged() throws IOException {
+    final MemoryDbo product = catalog.createProduct("Rule", List.of("UI"), "Body");
+    final CategoryRemovalFiles files = MemoryFiles.products(checkout).removals();
+    files.prepare(new CategoryRemovalDbo("UI", Optional.empty(), catalog.current().revision(),
+        "", Optional.empty()));
+    catalog.rename(product.entryId(), "Revised");
+    assertThatThrownBy(this::reopen).isInstanceOf(IOException.class)
+        .hasMessageContaining("Conflicting edits");
+    assertThat(files.journal()).exists();
+    final MemoryFiles products = MemoryFiles.products(checkout);
+    assertThat(products.load().values())
+        .containsExactly(product.toBuilder().title("Revised").build());
+  }
+
+  @Test
   void resumesAnInterruptedMoveWithoutMovingNewEntries() throws IOException {
     final MemoryDbo product = catalog.createProduct("Rule", List.of("UI"), "Body");
     final LessonDbo lesson = lessons.create("Summary", "Advice", List.of("UI"), Optional.empty());
@@ -162,9 +209,10 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
     assertThat(catalog.find(product.entryId()).orElseThrow().category()).containsExactly("New");
     files.prepare(new CategoryRemovalDbo("New", Optional.empty(), catalog.current().revision(),
         "", Optional.empty()));
-    catalog.createProduct("Unreviewed", List.of("New"), "Changed");
+    final MemoryDbo added = catalog.createProduct("Unreviewed", List.of("New"), "Changed");
     assertThatThrownBy(this::reopen).isInstanceOf(IOException.class)
         .hasMessageContaining("Conflicting edits");
-    assertThat(catalog.getMemories()).hasSize(2);
+    assertThat(MemoryFiles.products(checkout).load().values())
+        .containsExactlyInAnyOrder(added, product.toBuilder().category(List.of("New")).build());
   }
 }
