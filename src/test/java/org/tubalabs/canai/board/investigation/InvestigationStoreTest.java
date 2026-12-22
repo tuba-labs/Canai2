@@ -93,6 +93,23 @@ class InvestigationStoreTest {
   }
 
   @Test
+  void compactionCannotReviveAStoppedInterviewOrEndAnActiveOne() throws IOException {
+    final InvestigationDbo stopped = investigation("Stopped", 1);
+    final TurnDbo request = turn(stopped, 1, Kind.CHAT, Status.STOPPED, 2,
+        Optional.of(InterviewStep.BREAKDOWN));
+    files.writeText(files.turn(request).resolve("message.md"), "Report");
+    final TurnDbo compact = turn(stopped, 2, Kind.COMPACT, Status.COMPLETED, 3);
+    files.writeText(files.turn(compact).resolve("message.md"), "");
+    assertThat(store.read(stopped.id()).interview()).isEmpty();
+    assertThat(store.list().getFirst().ongoingInterview()).isFalse();
+
+    final InvestigationDbo active = investigation("Active", 4);
+    turn(active, 1, Kind.CHAT, Status.COMPLETED, 5, Optional.of(InterviewStep.SINGLE));
+    turn(active, 2, Kind.COMPACT, Status.STOPPED, 6);
+    assertThat(store.list().getFirst().ongoingInterview()).isTrue();
+  }
+
+  @Test
   void includesUnansweredAndLegacyEmptyInvestigationsInActivityOrder() throws IOException {
     final InvestigationDbo answered = investigation("Answered", 1);
     turn(answered, 1, Kind.CHAT, Status.COMPLETED, 2);

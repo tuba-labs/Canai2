@@ -196,7 +196,7 @@ public final class InvestigationStore {
     final String revision = Conversation.revision(item, message, latest, promotions,
         review.isPresent() && attempts.hasPending(review.get()));
     final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision,
-        RequirementsInterview.ongoing(item, turns));
+        RequirementsInterview.ongoing(item, turns, message));
     if (latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
@@ -302,8 +302,10 @@ public final class InvestigationStore {
 
   public TurnDbo retry(Conversation chat) throws IOException {
     final Turn turn = chat.latest().orElseThrow();
+    if (turn.message().interview().isPresent() && chat.interview().isEmpty()) {
+      throw new InvestigationConflict("This interview has ended.");
+    }
     if (chat.header().yolo() || turn.message().kind() == Kind.COMPACT
-        || chat.header().endedInterview().filter(turn.message().id()::equals).isPresent()
         || turn.attempt().status() != Status.FAILED
         && turn.attempt().status() != Status.STOPPED) {
       throw new InvestigationConflict("Only a failed or stopped message can be retried.");

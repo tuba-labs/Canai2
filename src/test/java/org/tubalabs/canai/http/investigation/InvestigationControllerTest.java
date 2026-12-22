@@ -1692,8 +1692,64 @@ class InvestigationControllerTest {
         """.formatted(engine, file);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"SINGLE", "REPLY"})
+  void stopEndsTheInterviewAndRestoresChat(String step, @Autowired MockMvc mvc,
+      @Autowired BoardTicketManager tickets, @Autowired BoardBaseService bases) throws Exception {
+    question(mvc, "Add export");
+    final boolean reply = step.equals("REPLY");
+    if (reply) {
+      interview(mvc, "BREAKDOWN", "Use CSV").complete("""
+          {"answer":"CSV confirmed.","questions":["Which rows?"]}
+          """, thread);
+      finished();
+    }
+    final Pending run = interview(mvc, step, "Filtered rows");
+    final Conversation running = room.read();
+    final String home = "/r/" + board.id() + "/";
+    assertThat(body(mvc.perform(get(home)).andReturn())).contains("Interview in progress");
+    mvc.perform(local("stop", running.revision())).andExpect(status().isNoContent());
+    final Conversation stopped = finished();
+    assertThat(run.completion().isCancelled()).isTrue();
+    assertThat(stopped.interview()).isEmpty();
+    assertThat(stopped.turns()).extracting(Conversation.Turn::text)
+        .containsExactlyElementsOf(running.turns().stream().map(Conversation.Turn::text).toList());
+    assertThat(stopped.turns().getLast().attempt().status()).isEqualTo(Status.STOPPED);
+    mvc.perform(get(path + "/snapshot")).andExpect(jsonPath("$.interview").doesNotExist())
+        .andExpect(jsonPath("$.canSuggest").value(true))
+        .andExpect(jsonPath("$.history[-1].error").value("Stopped."));
+    for (final String action : List.of("retry", "draft", "end-interview")) {
+      mvc.perform(local(action, stopped.revision())).andExpect(status().isConflict());
+    }
+    mvc.perform(local("messages", stopped.revision()).param("interview", "REPLY")
+        .param("answer", "All")).andExpect(status().isConflict());
+    assertThat(pending).isEmpty();
+    assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
+    assertThat(body(mvc.perform(get(home)).andReturn())).contains("Questions</strong>")
+        .doesNotContain("ongoing-interview", "Interview in progress");
+
+    room.archive(stopped.revision());
+    assertThat(body(mvc.perform(get(home + "investigations/archive")).andReturn()))
+        .contains("Questions</strong>")
+        .doesNotContain("ongoing-interview", "Interview in progress");
+    final InvestigationStore reopened =
+        new InvestigationStore(bases.sourceCheckoutDirectory(board));
+    final Conversation saved = reopened.read(stopped.header().id());
+    assertThat(saved.turns()).isEqualTo(stopped.turns());
+    assertThat(saved.interview()).isEmpty();
+    assertThat(reopened.list().getFirst().ongoingInterview()).isFalse();
+    room.change(saved.revision(), saved.header().title(), false);
+    assertThat(question(mvc, "Explain the filters")).contains("End the interview",
+        "## Final reply (investigation-v2)").doesNotContain("investigation-interview-v1");
+    interview(mvc, "SINGLE", "Export visible columns").complete("""
+        {"answer":"Visible columns.","questions":["Which format?"]}
+        """, thread);
+    assertThat(finished().interview().orElseThrow().instructions())
+        .isEqualTo("Export visible columns");
+  }
+
   @Test
-  void draftKeepsCorrectionsAcrossCompactionAndStoppedReplies(@Autowired MockMvc mvc)
+  void draftKeepsCorrectionsAcrossCompactionAndFailedReplies(@Autowired MockMvc mvc)
       throws Exception {
     final TicketAttachmentUpload file = new TicketAttachmentUpload("report.csv", "text/csv",
         () -> new ByteArrayInputStream(new byte[0]));
@@ -1709,13 +1765,13 @@ class InvestigationControllerTest {
     finished();
     final Pending interrupted = interview(mvc, "REPLY", "Actually filtered rows");
     interrupted.append("{\"answer\":\"Ignore this preview");
-    room.stop(room.read().revision());
-    final Conversation stopped = finished();
-    assertThat(stopped.turns().getLast().attempt().status()).isEqualTo(Status.STOPPED);
-    assertThatThrownBy(() -> room.draft(stopped.revision()))
+    interrupted.completion().completeExceptionally(new IOException("Disconnected"));
+    final Conversation failed = finished();
+    assertThat(failed.turns().getLast().attempt().status()).isEqualTo(Status.FAILED);
+    assertThatThrownBy(() -> room.draft(failed.revision()))
         .isInstanceOf(InvestigationConflict.class);
-    mvc.perform(local("compact", stopped.revision())).andExpect(status().isConflict());
-    room.retry(stopped.revision());
+    mvc.perform(local("compact", failed.revision())).andExpect(status().isConflict());
+    room.retry(failed.revision());
     final Pending resumed = pending.poll(5, TimeUnit.SECONDS);
     assertThat(resumed.request().prompt()).containsSubsequence("Which columns?",
         "1. Actually filtered rows");

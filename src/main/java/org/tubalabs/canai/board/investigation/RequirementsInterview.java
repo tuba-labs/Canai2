@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
 
@@ -29,16 +30,21 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
   }
 
   public static List<Turn> rounds(InvestigationDbo header, List<Turn> turns) {
-    return activeTurns(header, turns, Turn::message).stream()
+    final Optional<ExchangeDbo> latest = Conversation.latestMessage(turns).map(Turn::attempt);
+    return activeTurns(header, turns, Turn::message, latest).stream()
         .filter(turn -> turn.message().interview().isPresent()).toList();
   }
 
-  static boolean ongoing(InvestigationDbo header, List<TurnDbo> turns) {
-    return !activeTurns(header, turns, Function.identity()).isEmpty();
+  static boolean ongoing(InvestigationDbo header, List<TurnDbo> turns,
+      Optional<ExchangeDbo> latestMessage) {
+    return !activeTurns(header, turns, Function.identity(), latestMessage).isEmpty();
   }
 
   private static <T> List<T> activeTurns(InvestigationDbo header, List<T> turns,
-      Function<T, TurnDbo> messageOf) {
+      Function<T, TurnDbo> messageOf, Optional<ExchangeDbo> latestMessage) {
+    if (latestMessage.filter(attempt -> attempt.status() == Status.STOPPED).isPresent()) {
+      return List.of();
+    }
     for (int i = turns.size() - 1; i >= 0; i--) {
       final TurnDbo message = messageOf.apply(turns.get(i));
       if (message.kind() == Kind.COMPACT) {
