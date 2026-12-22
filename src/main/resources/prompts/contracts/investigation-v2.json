@@ -1,0 +1,26 @@
+{
+  "examples": [
+    {"answer": "The testing branch contains the **new layout**."},
+    {"answer": "The filter is kept on refresh.", "saveRequest": {
+      "kind": "PRODUCT", "summary": "Board filters", "category": "Board",
+      "content": "Keep active filters when refreshing the board."
+    }}
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer"],
+  "properties": {
+    "answer": {"type": "string", "pattern": "\\S"},
+    "saveRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "summary", "category", "content"],
+      "properties": {
+        "kind": {"enum": ["PRODUCT", "LESSON"]},
+        "summary": {"type": "string", "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"},
+        "category": {"type": "string", "pattern": "^[^,\\s](?:[^,\\r\\n]*[^,\\s])?$", "maxLength": 256},
+        "content": {"type": "string", "pattern": "\\S"}
+      }
+    }
+  }
+}

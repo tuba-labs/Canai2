@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -60,6 +61,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.HomepageLink;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
@@ -83,10 +85,12 @@ import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
+import org.tubalabs.canai.integration.git.GitRemote;
 import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.integration.git.PagesBranch;
 import org.tubalabs.canai.integration.git.PagesBranch.Target;
 import org.tubalabs.canai.integration.github.GitHubAppException;
+import org.tubalabs.canai.integration.github.GitHubRepository;
 import org.tubalabs.canai.integration.github.WebsiteRepository;
 import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
@@ -484,6 +488,100 @@ class ReportDeliveryTest {
   }
 
   @Test
+  void switchesAfterLostAcknowledgementWithoutCopyingHistoryOrRetryingOldWork()
+      throws Exception {
+    final BoardBaseService boards = registry();
+    final GitHubRepository target = new GitHubRepository("Web", "News");
+    final GitRemote remote = new GitRemote(target.cloneUrl(), Optional.empty(), Optional.empty());
+    when(boards.blogRemote(target)).thenReturn(remote);
+    final BlogSettingsDbo original = settings.blog(BOARD).toBuilder().integrated(true).build();
+    when(settings.blog(BOARD)).thenReturn(original);
+    final BlogSettingsDbo selected = original.toBuilder()
+        .separateRepository(Optional.of(target.cloneUrl())).build();
+    doAnswer(call -> {
+      when(settings.blog(BOARD)).thenReturn(selected);
+      return null;
+    }).when(settings).savePublishing(BOARD, selected);
+    ticket = submit(ticket, "Old article");
+    final Path root = BlogLocation.directory(store.checkout(), BOARD);
+    final DreamLog oldLog = new DreamLog(root);
+    final DreamPostDbo old = new DreamPostDbo(UUID.randomUUID(), Instant.now(), Action.UPDATE,
+        Kind.PRODUCT);
+    oldLog.append(old);
+    fail = true;
+    final BlogPublishing blog = new BlogPublishing(boards, settings, delivery);
+    assertThatThrownBy(() -> blog.scheduled(BOARD, Clock.systemUTC()))
+        .isInstanceOf(IOException.class);
+    confirmedRemotely = true;
+    blog.save(BOARD, true, true, false, Optional.empty(), selected.separateRepository(),
+        HomepageLink.SOURCE, "");
+    assertThat(events).extracting(ReportPublished::ticket).containsExactly(ticket.id());
+    final ReportJournal originalJournal = new ReportJournal(store.checkout(), BOARD);
+    assertThat(originalJournal.retryAt()).isPresent();
+    assertThat(originalJournal.attempt()).isEmpty();
+    record(TestResult.FAILED);
+    TestResolution.FIX.queue(store, ticket.id(), ticket.version(), 1);
+    ticket = submit(store.tickets().find(ticket.id()).orElseThrow(), "Later correction");
+    record(TestResult.PASSED);
+    assertThat(originalJournal.entries(ticket.id())).hasSize(1);
+    final TicketDbo fresh = submit(draft(), "New article");
+    final DreamLog log = new DreamLog(root, true, selected.separateRepository());
+    log.append(old);
+    final DreamPostDbo finding = new DreamPostDbo(UUID.randomUUID(), Instant.now(), Action.UPDATE,
+        Kind.PRODUCT, Optional.of("New finding"));
+    log.append(finding);
+    assertThat(log.posts()).containsExactly(finding);
+    assertThat(oldLog.posts()).containsExactly(old);
+    final PagesBranch git = mock(PagesBranch.class);
+    final WebsiteRepository website = mock(WebsiteRepository.class);
+    final Path site = BlogLocation.destination(root, selected.separateRepository()).resolve("site");
+    when(git.pendingBuild(site)).thenReturn(Optional.of("new-revision"));
+    final List<Map<String, byte[]>> updates = new ArrayList<>();
+    doAnswer(call -> updates.add(call.getArgument(4))).when(git)
+        .publish(eq(site), eq(remote), eq(Target.INTEGRATED), any(), any());
+    final ReportDelivery next = new ReportDelivery(tickets, settings, new ReportAssembler(prompts),
+        new GitHubPagesPublisher(boards, settings, git, renderer, website),
+        event -> events.add((ReportPublished) event), new RestartAdmission());
+    new BlogPublishing(boards, settings, next).scheduled(BOARD, Clock.systemUTC());
+    verify(git).initialize(eq(site), eq(remote), any(), eq(false));
+    verify(website).requestBuild(target, "new-revision");
+    verify(boards, times(0)).publicationRemote(BOARD);
+    verify(git, times(0)).published(any(), any(), any(), any());
+    assertThat(updates).hasSize(2).allSatisfy(files -> {
+      assertThat(html(files, "index.html")).contains("New finding")
+          .doesNotContain(ticket.id().value(), old.id().toString());
+      assertThat(html(files, "articles.json")).doesNotContain(ticket.id().value());
+    });
+    final String folder = BlogLocation.folder(fresh.id(), true);
+    assertThat(updates.getLast()).containsKeys(folder + fresh.id() + ".html",
+        folder + fresh.id() + "-1-0.png", finding.path());
+    assertThat(html(updates.getLast(), "articles.json")).contains(fresh.id().value());
+    assertThat(events.getLast().articleUrl())
+        .hasToString("https://web.github.io/News/devblog/" + folder + fresh.id() + ".html");
+    assertThat(originalJournal.retryAt()).isPresent();
+  }
+
+  @Test
+  void unconfirmedAttemptRemainsEligibleOnNewSite() throws Exception {
+    final BoardBaseService boards = registry();
+    ticket = submit(ticket, "Pending");
+    fail = true;
+    assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
+    final Optional<String> separate = Optional.of("https://github.com/Web/News.git");
+    final BlogPublishing blog = new BlogPublishing(boards, settings, delivery);
+    blog.save(BOARD, true, true, false, Optional.empty(), separate, HomepageLink.SOURCE, "");
+    final BlogSettingsDbo changed = settings.blog(BOARD).toBuilder()
+        .separateRepository(separate).build();
+    when(settings.blog(BOARD)).thenReturn(changed);
+    fail = false;
+    blog.deliver(BOARD);
+    assertThat(posts).hasSize(1);
+    assertThat(posts.getFirst().article().path()).isEqualTo(ticket.id() + ".html");
+    assertThat(BlogLocation.videoArticle(store.checkout(), BOARD, changed, ticket.id()))
+        .hasToString("https://web.github.io/News/" + ticket.id() + ".html");
+  }
+
+  @Test
   void initializesBeforeTestingAndRetriesOnlyTheBuildAfterPublication() throws IOException {
     final BoardBaseService boards = mock(BoardBaseService.class);
     when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());
@@ -514,7 +612,8 @@ class ReportDeliveryTest {
     publishing.deliver(BOARD);
     publishing.deliver(BOARD);
     assertThat(publishing.status(BOARD)).contains("accepted", "deployment status");
-    publishing.save(BOARD, true, true, true, Optional.of(base));
+    publishing.save(BOARD, true, true, true, Optional.of(base), Optional.empty(),
+        HomepageLink.SOURCE, "");
     publishing.deliver(BOARD);
     assertThat(publishing.status(BOARD)).contains("No new website build");
     verify(git).publish(any(), any(), eq(Target.INTEGRATED), any(), any());
@@ -621,7 +720,8 @@ class ReportDeliveryTest {
   @Test
   void linksLateVideosToTheirOwnIterationsWithoutReannouncing() throws Exception {
     when(settings.blog(BOARD)).thenReturn(new BlogSettingsDbo(BOARD.gitPath(), true, true,
-        true, Optional.of("https://project.example.org/devblog/")));
+        true, Optional.of("https://project.example.org/devblog/")).toBuilder()
+        .separateRepository(Optional.of("https://github.com/web/news.git")).build());
     final YouTubeApi api = mock(YouTubeApi.class);
     final YouTubeSettings youtube = connect(registry(), api);
     final List<Object> changes = new ArrayList<>();

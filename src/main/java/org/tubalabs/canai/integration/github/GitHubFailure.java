@@ -12,7 +12,8 @@ final class GitHubFailure {
   static final String WORKFLOWS = "request Contents and Workflows write access";
   private static final String PROTECTION = "Check branch protection and rulesets. "
       + "Submit the downloaded files in a pull request if direct pushes are blocked.";
-  static final String STALE = "The default branch changed. Review replacement again.";
+  static final String STALE = "The default branch changed or setup files changed. "
+      + "Review replacement again.";
 
   private GitHubFailure() {
   }

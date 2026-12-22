@@ -953,6 +953,31 @@ textarea#interview-answer, .interview-comment textarea {
   gap: .75rem;
 }
 .investigation dialog .chat-actions { justify-content: end; }
+.save-request { display: block; margin-top: .55rem; font-size: .95rem; }
+.save-request::before { content: "▸"; display: inline-block; margin-right: .5rem; }
+.save-request[aria-expanded=true]::before { transform: rotate(90deg); }
+.investigation dialog.save-review {
+  width: min(41rem, 94vw);
+  max-height: 90dvh;
+  overflow-wrap: anywhere;
+}
+.save-review[open], .save-review section { display: grid; gap: .85rem; grid-template-columns: minmax(0, 1fr); }
+.save-review h2 { font-size: 1.25rem; }
+.save-review h3 { font-size: 1.05rem; }
+.save-review :is(h2, h3, p, pre) { margin: 0; }
+.save-review pre {
+  white-space: pre-wrap;
+  background: var(--paper);
+  border-radius: .4rem;
+  padding: .85rem;
+  font: inherit;
+  max-height: 30dvh;
+  overflow: auto;
+}
+.save-review select { display: block; margin-block: .5rem; width: 100%; }
+.save-review [role=alert]:empty { display: none; }
+.save-review .chat-actions { border-top: 1px solid var(--line); padding-top: .9rem; }
+.save-review .chat-actions > :first-child { margin-right: auto; }
 .investigation dialog textarea, .proposal-details input[type=text] {
   display: block;
   width: 100%;
@@ -1859,6 +1884,31 @@ details.dependency-review { margin-block: .6rem; }
   --settings-label-width: clamp(7rem, 13vw, 11rem);
   max-inline-size: 78rem;
 }
+.knowledge-usage { overflow-wrap: anywhere; }
+.knowledge-usage .settings-shell { display: block; margin-block-start: 1rem; }
+.usage-table { overflow-x: auto; margin-block: .75rem; }
+.usage-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+.usage-table th, .usage-table td {
+  white-space: nowrap;
+  padding: .55rem .65rem;
+  text-align: start;
+  border-bottom: 1px solid var(--line);
+}
+.usage-table thead { background: var(--lane); color: var(--muted); }
+.usage-version { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
+.usage-version:target h2 { color: var(--green); }
+.usage-version dl { display: grid; grid-template-columns: 7rem 1fr; gap: .6rem; }
+.usage-version dt { color: var(--muted); }
+.usage-version dd { margin: 0; white-space: pre-wrap; }
+.usage-version summary { color: var(--green); }
+@media (max-width: 32rem) {
+  .usage-version dl { grid-template-columns: 1fr; gap: .25rem; }
+}
 .knowledge-page .settings-pane { padding-block: .8rem 1rem; }
 .knowledge-tabs a { padding-inline: .65rem; }
 .knowledge-tabs a[aria-current="page"] { border-bottom-color: var(--green); }
@@ -2104,6 +2154,7 @@ details.dependency-review { margin-block: .6rem; }
 .prompt-settings summary { cursor: pointer; padding-block: .37rem; }
 .prompt-settings .settings-editor + .settings-group { border-top: 1px solid var(--line); }
 .permissions-page { max-inline-size: 1040px; margin-inline: auto; }
+#save-yolo:disabled { opacity: .6; cursor: default; background: var(--green); }
 .permission-preview > div, .permission-row dd { padding-block: .37rem; margin: 0; }
 .permission-preview :is(span, a) + a, .permission-links a { margin-inline-start: .75rem; }
 .permission-row dd { max-width: 65rem; overflow-wrap: anywhere; }
@@ -2221,7 +2272,8 @@ details.dependency-review { margin-block: .6rem; }
   cursor: pointer;
 }
 
-.settings-toggle input[type="checkbox"] { margin: 0; accent-color: var(--green); }
+.settings-toggle input[type="checkbox"],
+#publishing input[type="radio"] { margin: 0; accent-color: var(--green); }
 .notification-settings:not(.board-settings-page) { max-width: 56rem; margin-inline: auto; }
 .notification-settings [hidden] { display: none; }
 .matrix-devices .settings-control { padding-block: .32rem; overflow-wrap: anywhere; }

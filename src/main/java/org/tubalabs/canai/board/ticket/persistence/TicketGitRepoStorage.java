@@ -453,9 +453,9 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       try (final TicketWrite write = board.writes().begin(id, dir)) {
         board.stageReadiness(write, dir, false);
         prompts.stageInitial(write, id, List.of(new TicketPromptAttempt(request, Optional.empty())));
-        if (!prompt.knowledgeRevisions().isEmpty()) {
+        if (prompt.suppliedKnowledge().isPresent() || !prompt.knowledgeRevisions().isEmpty()) {
           knowledgeContexts.stage(write, new TicketKnowledgeContextDbo(id, request.id(),
-              prompt.knowledgeRevisions()), Optional.empty());
+              prompt.knowledgeRevisions(), prompt.suppliedKnowledge()), Optional.empty());
         }
         write.update();
       }

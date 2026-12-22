@@ -18,7 +18,14 @@ public record MemorySuggestionDbo(
     @NonNull Optional<Decision> decision,
     @NonNull Optional<KnowledgeOrigin> origin,
     @NonNull Optional<String> summary,
-    UUID entryId) {
+    UUID entryId,
+    boolean lesson) {
+
+  public MemorySuggestionDbo(UUID id, long sequence, Optional<TicketId> ticket,
+      MemoryProposal proposal, Optional<Publication> publication, Optional<Decision> decision,
+      Optional<KnowledgeOrigin> origin, Optional<String> summary, UUID entryId) {
+    this(id, sequence, ticket, proposal, publication, decision, origin, summary, entryId, false);
+  }
 
   public MemorySuggestionDbo(UUID id, long sequence, Optional<TicketId> ticket,
       MemoryProposal proposal, Optional<Publication> publication, Optional<Decision> decision) {
@@ -32,6 +39,9 @@ public record MemorySuggestionDbo(
     }
     if (origin.isPresent() && ticket.filter(origin.orElseThrow().ticketId()::equals).isEmpty()) {
       throw new IllegalArgumentException("The review must belong to the originating ticket.");
+    }
+    if (lesson && (!(proposal instanceof MemoryProposal.Create) || ticket.isPresent())) {
+      throw new IllegalArgumentException("Expected a new Lesson from an investigation.");
     }
     if (sequence < 1) {
       throw new IllegalArgumentException("A suggestion needs an arrival sequence.");

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.file.Files;
@@ -62,6 +63,7 @@ class RemoteYoloTest {
   private final String token = FormToken.forSession(session);
   private final String id = UUID.randomUUID().toString();
   private final String base = "/r/" + id;
+  private final String permissions = base + "/settings/permissions";
   private final String tickets = base + "/tickets";
   private TicketGitRepoStorage store;
   private BoardBaseDbo board;
@@ -103,17 +105,21 @@ class RemoteYoloTest {
         .andExpect(header().doesNotExist(DENIED));
     assertThat(settings.yolo(board).enabled()).isFalse();
     mvc.perform(save(token).header("Origin", "https://another.test").with(remote()))
-        .andExpect(status().is3xxRedirection()).andExpect(header().doesNotExist(DENIED));
+        .andExpect(redirectedUrl(permissions + "?type=YOLO_EXECUTE#yolo-title"))
+        .andExpect(flash().attribute("yoloSaved", true)).andExpect(header().doesNotExist(DENIED));
     assertThat(settings.yolo(board).enabled()).isTrue();
     assertThat(settings.yolo(board).planningRequired()).isFalse();
     mvc.perform(post(base + "/settings").session(session).param("settingsToken", token)
-        .param("section", "DEFAULTS")).andExpect(status().is3xxRedirection());
+        .param("section", "DEFAULTS").param("yoloSettings", "true"))
+        .andExpect(status().is3xxRedirection());
     assertThat(settings.yolo(board).enabled()).isTrue();
+    assertThat(settings.yolo(board).planningRequired()).isFalse();
     mvc.perform(save(token).param("yoloPlanning", "true").with(remote()))
         .andExpect(status().is3xxRedirection());
-    mvc.perform(post(base + "/settings").session(session).param("settingsToken", token)
-        .param("section", "DEFAULTS").param("yoloSettings", "true").with(remote()))
-        .andExpect(status().is3xxRedirection());
+    assertThat(settings.yolo(board).planningRequired()).isTrue();
+    mvc.perform(post(permissions + "/yolo").session(session).param("settingsToken", token)
+        .param("type", "DESIGN").with(remote()))
+        .andExpect(redirectedUrl(permissions + "?type=DESIGN#yolo-title"));
     assertThat(settings.yolo(board).enabled()).isFalse();
     assertThat(settings.yolo(board).planningRequired()).isTrue();
     assertThat(store.checkout().resolve("yolo-settings.yml")).doesNotExist();
@@ -270,8 +276,8 @@ class RemoteYoloTest {
   }
 
   private MockHttpServletRequestBuilder save(String value) {
-    return post(base + "/settings").session(session).param("section", "DEFAULTS")
-        .param("settingsToken", value).param("yoloSettings", "true").param("yoloEnabled", "true");
+    return post(permissions + "/yolo").session(session).param("type", "YOLO_EXECUTE")
+        .param("settingsToken", value).param("yoloEnabled", "true");
   }
 
   private MockHttpServletRequestBuilder prompt(String path, PromptReview review) {

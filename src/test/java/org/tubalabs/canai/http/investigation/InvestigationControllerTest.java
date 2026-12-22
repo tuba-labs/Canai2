@@ -292,7 +292,7 @@ class InvestigationControllerTest {
     final Pending first = pending.poll(5, TimeUnit.SECONDS);
     first.complete(ANSWER, thread);
     assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
-    assertThat(first.request().prompt()).contains("Check disk space");
+    assertThat(first.request().prompt()).contains("Check disk space").doesNotContain("saveRequest");
     assertThat(first.request().mcp()).isEmpty();
     assertThat(manager.privateChat(board, key)).isTrue();
     room = manager.room(board, key, true);
@@ -409,8 +409,12 @@ class InvestigationControllerTest {
       @Autowired UsageHistory usage)
       throws Exception {
     final UUID key = administration(manager, settings, false);
+    when(harness.name()).thenReturn("Codex");
     final String draft = path + "?draft=true";
     assertThat(body(mvc.perform(get("/r/" + board.id() + "/settings")).andReturn()))
+        .doesNotContain("YOLO tickets and investigations", "id=\"yolo-enabled\"",
+            "id=\"yolo-planning\"");
+    assertThat(body(mvc.perform(get("/r/" + board.id() + "/settings/permissions")).andReturn()))
         .contains("YOLO tickets and investigations", "Require a plan first");
     final String home = "/r/" + board.id() + "/";
     settings.saveYolo(board, false, false);
@@ -540,7 +544,11 @@ class InvestigationControllerTest {
         .andExpect(status().isBadRequest());
     final MvcResult feed = mvc.perform(get(path + "/events").with(remote()))
         .andExpect(status().isOk()).andReturn();
-    events(feed, "event:conversation", "Inspect uptime.");
+    try {
+      events(feed, "event:conversation", "Inspect uptime.");
+    } finally {
+      feed.getRequest().getAsyncContext().complete();
+    }
     verify(harness).start(any());
     mvc.perform(decision(plan, "APPROVE").with(remote())).andExpect(status().isAccepted());
     standalone(HarnessRequest.Access.YOLO).complete(ANSWER, thread);
@@ -728,7 +736,7 @@ class InvestigationControllerTest {
     prompts.forBoard(board).templates().save(PromptType.INVESTIGATION,
         "Custom investigation\n${repository}\n${attachments}\n${message}");
     final String first = question(mvc, "First", "UI", "ui", "Writing");
-    assertThat(first).contains("Custom investigation", "investigation-v1", "read-only",
+    assertThat(first).contains("Custom investigation", "investigation-v2", "read-only",
         "human instructions", "approved Product knowledge", "Lessons are advisory",
         "Order implies no priority").containsOnlyOnce("Check spacing.")
         .containsOnlyOnce("Review ${message}.").containsOnlyOnce("Allow space.")
@@ -765,6 +773,123 @@ class InvestigationControllerTest {
     assertThat(question(mvc, "General")).doesNotContain("guidance", "expertise", "UI", "Writing");
     assertThat(room.read().categories()).isEmpty();
     assertThat(room.read().turns()).startsWith(start.turns().getFirst());
+  }
+
+  private Conversation saveRequest(MockMvc mvc, String kind) throws Exception {
+    mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", room.read().revision()).param("text", "How should we test refresh?"))
+        .andExpect(status().isAccepted());
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(run.request().prompt()).contains("saveRequest");
+    run.complete("""
+        {"answer":"Change the filter while a refresh is in progress. Then let the older request \
+        finish and check that the selected filter stays in place.","saveRequest":{
+        "kind":"%s","category":"Board","summary":"Testing filter changes",
+        "content":"Finish an older refresh after changing filters to check for stale results."}}
+        """.formatted(kind), thread);
+    final Conversation result = finished();
+    assertThat(result.latest().orElseThrow().saveRequest()).isPresent();
+    return result;
+  }
+
+  private MockHttpServletRequestBuilder decide(Conversation chat, String action) {
+    return post(path + "/knowledge").session(session).header("X-Canai-Token", token)
+        .param("revision", chat.revision()).param("action", action)
+        .param("exchange", chat.lastAnswer().orElseThrow().id().toString());
+  }
+
+  @Test
+  void waitsForPermissionAndRejectsReplay(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories) throws Exception {
+    final Conversation chat = saveRequest(mvc, "PRODUCT");
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.history[0].saveRequest.kind").value("PRODUCT"));
+    assertThat(memories.forBoard(board).getMemories()).isEmpty();
+    assertThat(memories.suggestionsForBoard(board).queue().size()).isZero();
+    mvc.perform(decide(chat, "APPROVE").param("content", "Ignore this"))
+        .andExpect(status().isNoContent());
+    mvc.perform(decide(chat, "APPROVE")).andExpect(status().isConflict());
+    mvc.perform(decide(room.read(), "REJECT")).andExpect(status().isConflict());
+    assertThat(memories.forBoard(board).getMemories()).singleElement().satisfies(entry -> {
+      assertThat(entry.memory()).startsWith("Finish an older refresh");
+      assertThat(entry.title()).isEqualTo("Testing filter changes");
+      assertThat(entry.category()).containsExactly("Board");
+    });
+    final Conversation next = saveRequest(mvc, "LESSON");
+    mvc.perform(decide(next, "REJECT")).andExpect(status().isNoContent());
+    assertThat(room.read().turns()).allMatch(turn -> turn.saveRequest().isEmpty());
+    assertThat(memories.lessonsForBoard(board).display()).isEmpty();
+  }
+
+  @Test
+  void defersLessonsWithoutTurningThemIntoProductRules(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories) throws Exception {
+    final Conversation chat = saveRequest(mvc, "LESSON");
+    mvc.perform(get(path).session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-knowledge=\"true\"")));
+    mvc.perform(decide(chat, "PROPOSE")).andExpect(status().isNoContent());
+    final MemoryService products = memories.forBoard(board);
+    products.refresh();
+    assertThat(memories.lessonsForBoard(board).display()).isEmpty();
+    final String queue = "/r/" + board.id() + "/knowledge/proposals";
+    mvc.perform(get(queue).session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Saved as engineering advice")))
+        .andExpect(content().string(containsString("id=\"lesson-result\"")));
+    mvc.perform(post(queue + "/" + chat.lastAnswer().orElseThrow().id() + "/accept")
+        .session(session).param("token", token).param("revision", "")
+        .param("body", "Check for stale results.")).andExpect(redirectedUrl(queue));
+    products.refresh();
+    assertThat(products.getMemories()).isEmpty();
+    assertThat(memories.lessonsForBoard(board).display()).singleElement()
+        .satisfies(entry -> assertThat(entry.content()).isEqualTo("Check for stale results."));
+  }
+
+  @Test
+  void protectsDisabledKnowledgeAndKeepsProductIdentity(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    final MemoryService products = memories.forBoard(board);
+    final MemoryDbo old = products.createProduct("Refresh", List.of("UI"), "Previous text.");
+    final Conversation chat = saveRequest(mvc, "PRODUCT");
+    settings.knowledgeEnabled(board, false);
+    mvc.perform(decide(chat, "APPROVE")).andExpect(status().isBadRequest());
+    assertThat(products.getMemories()).containsExactly(old);
+    settings.knowledgeEnabled(board, true);
+    mvc.perform(decide(chat, "OVERWRITE").param("target", old.entryId().toString())
+        .param("expected", old.revision())).andExpect(status().isNoContent());
+    products.refresh();
+    final MemoryDbo updated = products.find(old.entryId()).orElseThrow();
+    assertThat(updated.title()).isEqualTo(old.title());
+    assertThat(updated.memory()).startsWith("Finish an older refresh");
+    final Conversation lesson = saveRequest(mvc, "LESSON");
+    mvc.perform(decide(lesson, "APPROVE")).andExpect(status().isNoContent());
+    assertThat(memories.lessonsForBoard(board).display()).hasSize(1);
+    mvc.perform(decide(saveRequest(mvc, "PRODUCT"), "PROPOSE")).andExpect(status().isNoContent());
+    assertThat(memories.suggestionsForBoard(board).queue().next().orElseThrow()
+        .suggestion().lesson()).isFalse();
+    assertThat(products.getMemories()).containsExactly(updated);
+  }
+
+  @Test
+  void replacesOnlyTheReviewedLessonRevision(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories) throws Exception {
+    final LessonService lessons = memories.lessonsForBoard(board);
+    final LessonDbo old = lessons.create("Title", "Old", List.of("UI"), Optional.empty());
+    final Conversation chat = saveRequest(mvc, "LESSON");
+    mvc.perform(get(path + "/knowledge/" + chat.lastAnswer().orElseThrow().id()))
+        .andExpect(jsonPath("$[0].content").value("Old"));
+    final LessonDbo changed = lessons.update(old.entryId(), "Edited", "New", List.of("UI"));
+    mvc.perform(decide(chat, "OVERWRITE")).andExpect(status().isBadRequest());
+    mvc.perform(decide(chat, "OVERWRITE").param("target", old.entryId().toString())
+        .param("expected", old.revision().toString())).andExpect(status().isBadRequest());
+    assertThat(lessons.display()).containsExactly(changed);
+    mvc.perform(decide(chat, "OVERWRITE").param("target", old.entryId().toString())
+        .param("expected", changed.revision().toString())).andExpect(status().isNoContent());
+    assertThat(lessons.display()).singleElement().satisfies(entry -> {
+      assertThat(entry.entryId()).isEqualTo(old.entryId());
+      assertThat(entry.categories()).containsExactly("Board");
+      assertThat(entry.content()).startsWith("Finish an older refresh");
+    });
   }
 
   private String question(MockMvc mvc, String text, String... categories) throws Exception {
@@ -1331,7 +1456,7 @@ class InvestigationControllerTest {
     assertThat(result.turns().getLast().proposals()).hasSize(1);
     assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
     assertThat(question(mvc, "Back to the code")).contains("End the interview",
-        "## Final reply (investigation-v1)").doesNotContain("investigation-interview-v1");
+        "## Final reply (investigation-v2)").doesNotContain("investigation-interview-v1");
   }
 
   @Test
@@ -1594,7 +1719,7 @@ class InvestigationControllerTest {
         .param("answer", "Visible")).andExpect(status().isConflict());
     assertThat(pending).isEmpty();
     assertThat(question(mvc, "Explain the filters")).contains("End the interview",
-        "## Final reply (investigation-v1)").doesNotContain("investigation-interview-v1");
+        "## Final reply (investigation-v2)").doesNotContain("investigation-interview-v1");
   }
 
   private Pending interview(MockMvc mvc, String step, String... values) throws Exception {

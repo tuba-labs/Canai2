@@ -5,8 +5,11 @@ import static org.tubalabs.canai.board.prompts.context.PromptYaml.NODES;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptVariables;
@@ -21,6 +24,28 @@ final class PromptContextValues {
     final JsonNode value = resolve(name);
     return name.equals("categoryInstructions")
         ? instructions(value) : PromptYaml.render(name, value);
+  }
+
+  Set<UUID> supplied(List<String> names) {
+    final Set<UUID> ids = new HashSet<>();
+    for (final String name : names) {
+      final String source = sourceName(name);
+      switch (source) {
+        case "fullTicket" -> {
+          collect(resolve("productKnowledge"), ids);
+          collect(resolve("lessons"), ids);
+        }
+        case "productKnowledge", "lessons", "memories", "productKnowledge.facts",
+            "productKnowledge.references", "memories.facts", "memories.references",
+            "lessons.references" -> collect(resolve(source), ids);
+        default -> { }
+      }
+    }
+    return Set.copyOf(ids);
+  }
+
+  private static void collect(JsonNode selection, Set<UUID> ids) {
+    selection.findValuesAsText("id").forEach(id -> ids.add(UUID.fromString(id)));
   }
 
   static String instructions(JsonNode categories) {

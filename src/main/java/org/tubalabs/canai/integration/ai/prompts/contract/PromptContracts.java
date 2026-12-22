@@ -18,16 +18,27 @@ public final class PromptContracts {
 
   private final Map<ReplyKind, ReplySchema> textOnly = new EnumMap<>(ReplyKind.class);
   private final List<ResponseContract> previousImplementations;
+  private final Map<ReplyKind, ResponseContract> beforeUsage = new EnumMap<>(ReplyKind.class);
   private final ReplySchema implementationV9;
+  private final ReplySchema implementationV10;
+  private final ResponseContract dreamingV1;
   private final ResponseContract mergeV1;
   private final ResponseContract microV1;
   private final ResponseContract discovery;
+  private final ReplySchema investigation;
+  private final ResponseContract discussion;
 
   public PromptContracts() throws IOException {
+    investigation = ReplySchema.read("investigation-v2");
+    discussion = new ResponseContract(ReplyKind.INVESTIGATION, "investigation-v2",
+        investigation.json());
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
     final ReplySchema items = ReplySchema.read("question-v2");
     final ReplySchema typed = questions.withQuestionItems(items);
+    dreamingV1 = new ResponseContract(ReplyKind.DREAMING, "dreaming-v1",
+        ReplySchema.read("dreaming-v1").json());
+    implementationV10 = ReplySchema.read("implementation-v10").withWorkflowOutcomes(typed, failure);
     discovery = new ResponseContract(ReplyKind.DREAMING, "deep-dream-v1",
         ReplySchema.read("deep-dream-v1").withWorkflowOutcomes(typed, failure).json());
     implementationV9 = ReplySchema.read("implementation-v9")
@@ -58,16 +69,30 @@ public final class PromptContracts {
         case INVESTIGATION_INTERVIEW -> bundled.withQuestionItems(items);
         default -> bundled.withWorkflowOutcomes(typed, failure);
       };
-      schemas.put(kind, schema);
+      final boolean usage = kind == ReplyKind.DESIGN || kind == ReplyKind.IMPLEMENTATION
+          || kind == ReplyKind.MICRO_IMPLEMENTATION;
+      if (usage) {
+        beforeUsage.put(kind, contract(kind, schema.json()));
+      }
+      schemas.put(kind, usage ? schema.withUsage() : schema);
       if (kind != ReplyKind.REWRITE && kind != ReplyKind.CATEGORY
           && kind != ReplyKind.CLASSIFICATION && kind != ReplyKind.INVESTIGATION_TO_TICKETS) {
-        fixed.put(kind, contract(kind, schema.json()));
+        fixed.put(kind, contract(kind, schemas.get(kind).json()));
       }
     }
   }
 
   public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
     return GoalContract.build(kind, schemas.get(kind).json().deepCopy(), goals);
+  }
+
+  public ResponseContract discussion(boolean allowRequests) {
+    return allowRequests ? discussion : fixed.get(ReplyKind.INVESTIGATION);
+  }
+
+  public Preview discussionPreview() {
+    return new Preview(discussion.version(), investigation.json().toPrettyString(),
+        investigation.examples());
   }
 
   public ResponseContract discovery() {
@@ -111,6 +136,12 @@ public final class PromptContracts {
     if (kind == ReplyKind.DREAMING && matches(prompt, discovery)) {
       return discovery;
     }
+    if (kind == ReplyKind.DREAMING && matches(prompt, dreamingV1)) {
+      return dreamingV1;
+    }
+    if (beforeUsage.containsKey(kind) && matches(prompt, beforeUsage.get(kind))) {
+      return beforeUsage.get(kind);
+    }
     final ReplySchema previousSchema = textOnly.get(kind);
     if (previousSchema != null && matches(prompt, version(kind), previousSchema.json().toString())) {
       return contract(kind, previousSchema.json());
@@ -128,6 +159,13 @@ public final class PromptContracts {
           : forGoals(kind, goals);
       if (matches(prompt, contract)) {
         return contract;
+      }
+      if (kind == ReplyKind.IMPLEMENTATION && !legacy) {
+        final ResponseContract historical = GoalContract.build(kind,
+            implementationV10.json().deepCopy(), goals);
+        if (matches(prompt, historical)) {
+          return historical;
+        }
       }
       final ResponseContract previous = GoalContract.build(kind,
           previousSchema.json().deepCopy(), goals);
@@ -183,7 +221,7 @@ public final class PromptContracts {
 
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
-      case REWRITE, MERGE, MICRO_IMPLEMENTATION -> "-v2";
+      case REWRITE, MERGE, MICRO_IMPLEMENTATION, DREAMING -> "-v2";
       case IMPLEMENTATION -> "-v10";
       default -> "-v1";
     };

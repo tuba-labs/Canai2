@@ -5,6 +5,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BlogSettingsDbo;
@@ -19,6 +20,15 @@ public final class BlogLocation {
     final UUID repository = UUID.nameUUIDFromBytes(
         board.gitPath().getBytes(StandardCharsets.UTF_8));
     return checkout.resolveSibling(".blog-" + repository);
+  }
+
+  /** Source publishing retains the original directory, including its Git and build refs. */
+  public static Path destination(Path root, Optional<String> separate) {
+    return separate.map(url -> {
+      final String key = root.getFileName() + "/" + url.toLowerCase(Locale.ROOT);
+      return root.resolveSibling(".blog-" + UUID.nameUUIDFromBytes(
+          key.getBytes(StandardCharsets.UTF_8)));
+    }).orElse(root);
   }
 
   public static Path site(Path checkout, BoardBaseDbo board) {
@@ -46,7 +56,7 @@ public final class BlogLocation {
     if (settings.publicUrl().isPresent()) {
       return URI.create(settings.publicUrl().get());
     }
-    final GitHubRepository repo = GitHubRepository.fromCloneUrl(settings.repository())
+    final GitHubRepository repo = GitHubRepository.fromCloneUrl(settings.destination())
         .orElseThrow();
     final String host = repo.owner().toLowerCase(Locale.ROOT) + ".github.io";
     final String path = host.equalsIgnoreCase(repo.name()) ? "" : repo.name() + "/";

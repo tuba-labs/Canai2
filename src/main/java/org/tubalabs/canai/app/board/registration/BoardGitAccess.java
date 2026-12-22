@@ -27,6 +27,11 @@ class BoardGitAccess {
     return remote(board, githubApp::authorizePublication);
   }
 
+  GitRemote blogRemote(GitHubRepository repository) {
+    return new GitRemote(repository.cloneUrl(), Optional.empty(),
+        Optional.of(githubApp.authorizePublication(repository)));
+  }
+
   GitRemote workflowRemote(BoardBaseDbo board) {
     return remote(board, githubApp::authorizeWorkflowPublication);
   }

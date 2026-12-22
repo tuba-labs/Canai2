@@ -36,7 +36,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
     assertThat(ask(Status.COMPLETED, "UI")).contains("Product sentinel");
     settings = settings.toBuilder().knowledgeDisabled(true).build();
     assertThat(ask(Status.COMPLETED, "UI")).contains("First guidance.", "Knowledge is disabled")
-        .doesNotContain("Product sentinel", "get_product_knowledge", "get_lesson");
+        .doesNotContain("Product sentinel", "get_product_knowledge", "get_lesson", "saveRequest");
     settings = settings.toBuilder().knowledgeDisabled(false).build();
     assertThat(ask(Status.COMPLETED, "UI")).contains("Product sentinel");
   }

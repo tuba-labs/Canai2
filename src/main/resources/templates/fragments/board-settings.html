@@ -149,45 +149,6 @@
         </div>
       </div>
     </section>
-    <section class="settings-group" aria-labelledby="yolo-title" th:if="${part == 'board-defaults'}">
-      <h2 id="yolo-title">YOLO tickets and investigations</h2>
-      <input type="hidden" name="yoloSettings" value="true" disabled id="yolo-change">
-      <div class="settings-row">
-        <label class="settings-label" for="yolo-enabled">Enable YOLO</label>
-        <div class="settings-control">
-          <div class="settings-toggle">
-            <input type="checkbox" id="yolo-enabled" name="yoloEnabled" value="true"
-                 th:checked="${yolo.enabled}"
-                 aria-describedby="yolo-risk yolo-access">
-          </div>
-          <p data-search-description class="settings-note" id="yolo-risk">Codex has unrestricted access
-            on the Canai server without a sandbox or routine permission prompts. With sufficient
-            server account privileges it can permanently delete all server data or restart the server.
-            Disabling pauses queued tickets and blocks new investigation attempts.
-            Running processes continue.</p>
-          <p data-search-description class="settings-note" id="yolo-access">
-            <strong>Anyone with board access can enable YOLO and authorize execution.</strong>
-            Changing these settings alone does not authorize a run.</p>
-          <p data-search-description class="settings-note">YOLO settings, tickets and investigations stay on the server.
-            Approval in Test archives the ticket, attachments and execution history on the local
-            canai-logs branch. Canai never pushes this branch.</p>
-        </div>
-      </div>
-      <div class="settings-row">
-        <label class="settings-label" for="yolo-planning">Require a plan first</label>
-        <div class="settings-control">
-          <div class="settings-toggle">
-            <input type="checkbox" id="yolo-planning" name="yoloPlanning" value="true"
-                 th:checked="${yolo.planningRequired}" th:disabled="${!yolo.enabled}"
-                 aria-describedby="yolo-planning-help">
-          </div>
-          <p data-search-description class="settings-note" id="yolo-planning-help">Review a read-only plan
-            before approving one execution attempt. The plan cannot enforce limits during execution.
-            With planning off, marking a ticket Ready or sending an investigation message
-            authorizes one attempt.</p>
-        </div>
-      </div>
-    </section>
     <section class="settings-group" aria-labelledby="knowledge-title" th:if="${part == 'general'}">
       <h2 id="knowledge-title">Product knowledge</h2>
       <div class="settings-row" th:with="maximum=${T(org.tubalabs.canai.board.memories.MemoryDbo).DEFAULT_MAX_FACT_CHARACTERS}">
