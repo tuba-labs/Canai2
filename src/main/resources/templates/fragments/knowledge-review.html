@@ -13,7 +13,7 @@
                   saved=${review.saved().orElse(null)}, categoryChange=${review.categoryRequest().orElse(null)},
                   edit=${draftProposal == suggestion.id() ? draftEdit : null},
                   manual=${edit != null and (edit.mode().name() == 'MERGE' or edit.mode().name() == 'NEW')},
-                  selected=${manual ? 'MERGE' : (edit != null ? edit.mode().name() : 'APPEND')},
+                  selected=${manual ? 'MERGE' : (edit != null ? edit.mode().name() : 'REPLACE')},
                   body=${manual ? edit.body() : (saved == null or selected == 'REPLACE' ? proposal.content() : review.appendedBody())},
                   summary=${review.resultSummary().orElse('')}">
   <h2 th:text="${saved != null ? saved.title() : suggestion.summary().orElse(proposal.filename())}"></h2>

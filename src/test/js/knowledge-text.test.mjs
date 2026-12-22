@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bindKnowledgeText } from "../../main/resources/static/knowledge-text.js";
 
-function review(mutate, updating = true) {
+function review(mutate, initialMode = "REPLACE") {
   const fields = new Map();
   function field(selector) {
     if (!fields.has(selector)) {
@@ -13,15 +13,15 @@ function review(mutate, updating = true) {
     }
     return fields.get(selector);
   }
-  const mode = updating ? field("select[name=mode]") : null;
-  if (mode) mode.value = "APPEND";
+  const mode = initialMode ? field("select[name=mode]") : null;
+  if (mode) mode.value = initialMode;
   fields.set("select[name=mode]", mode);
   fields.set("textarea[name=summary]", null);
   const editor = field("body");
   editor.closest = () => field("scope");
   editor.focus = () => {};
-  editor.value = "First\n\nSecond";
-  field("[data-knowledge-appended]").textContent = editor.value;
+  editor.value = initialMode === "APPEND" ? "First\n\nSecond" : "Second";
+  field("[data-knowledge-appended]").textContent = "First\n\nSecond";
   field("[data-knowledge-proposed]").textContent = "Second";
   field("[data-fact-limit]").dataset.factLimit = "4";
   field("[data-rewrite-url]").dataset.rewriteUrl = "/proposal/rewrite";
@@ -31,8 +31,28 @@ function review(mutate, updating = true) {
   return { editor, mode, button, field };
 }
 
+test("manual merge starts with both texts and remembers edits across mode changes", () => {
+  const { editor, mode } = review();
+  function select(value) {
+    mode.value = value;
+    mode.dispatchEvent(new Event("change"));
+  }
+  assert.equal(editor.value, "Second");
+  assert.ok(editor.readOnly);
+  select("MERGE");
+  assert.equal(editor.value, "First\n\nSecond");
+  assert.equal(editor.readOnly, false);
+  editor.value = "My draft";
+  select("APPEND");
+  assert.equal(editor.value, "First\n\nSecond");
+  select("REPLACE");
+  assert.equal(editor.value, "Second");
+  select("MERGE");
+  assert.equal(editor.value, "My draft");
+});
+
 test("a suggested fact stays separate until applied to the editable merge result", async () => {
-  const { editor, mode, button, field } = review(async () => Response.json({fact: "📝abc"}));
+  const { editor, mode, button, field } = review(async () => Response.json({fact: "📝abc"}), "APPEND");
   assert.ok(editor.readOnly);
   assert.ok(field("[data-knowledge-fact]").hidden);
   await button.click();
@@ -54,7 +74,7 @@ test("a suggested fact stays separate until applied to the editable merge result
 
 test("late replies and failed rewrites preserve a new proposal draft", async () => {
   let finish;
-  const { editor, button, field } = review(() => new Promise(resolve => { finish = resolve; }), false);
+  const { editor, button, field } = review(() => new Promise(resolve => { finish = resolve; }), null);
   const pending = button.click();
   assert.ok(button.disabled);
   editor.value = "Manual edit";
