@@ -1,0 +1,15 @@
+ticketId: "CA-261222-FU39W9"
+id: "77bf7101-a6d6-4ca3-8fa5-9667477b20b5"
+timing:
+  started: "2026-12-22T17:05:24.586483700Z"
+  operation: "MICRO_IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    SCHEDULING: 0
+    LAUNCH: 14
+    CHECKOUT: 692
+    INVOCATION: 19244
+    FETCH: 2184
+    PROMPT: 10650
+    FIRST_INVOCATION: 19244
+    WORKSPACE: 5148
