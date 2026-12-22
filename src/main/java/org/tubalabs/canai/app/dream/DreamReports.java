@@ -157,7 +157,8 @@ public final class DreamReports {
 
   private DreamDecisions decisions(BoardBaseDbo board, DreamJournal journal) throws IOException {
     return new DreamDecisions(journal, new DreamCatalog(memories.forBoard(board),
-        memories.lessonsForBoard(board)), new DreamLog(directory(board), publishing(board)));
+        memories.lessonsForBoard(board)), new DreamLog(directory(board), publishing(board),
+            settings.blog(board).separateRepository()));
   }
 
   private Object lock(BoardBaseDbo board) {

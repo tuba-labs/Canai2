@@ -15,8 +15,22 @@ public record TicketRetryDbo(
     long ticketVersion,
     @NonNull PromptType operation,
     @NonNull OffsetDateTime queuedAt,
-    Optional<Integer> automaticMergeRetry) implements TicketChild {
+    Optional<Integer> automaticMergeRetry,
+    Optional<Integer> automaticTestingRetry) implements TicketChild {
   public TicketRetryDbo {
     automaticMergeRetry = automaticMergeRetry == null ? Optional.empty() : automaticMergeRetry;
+    automaticTestingRetry = automaticTestingRetry == null
+        ? Optional.empty() : automaticTestingRetry;
+  }
+
+  public TicketRetryDbo(TicketId ticketId, UUID id, long ticketVersion, PromptType operation,
+      OffsetDateTime queuedAt, Optional<Integer> automaticRetry) {
+    this(ticketId, id, ticketVersion, operation, queuedAt,
+        operation.integratesTesting() ? Optional.empty() : automaticRetry,
+        operation.integratesTesting() ? automaticRetry : Optional.empty());
+  }
+
+  public boolean automatic() {
+    return automaticTestingRetry.isPresent() || automaticMergeRetry.isPresent();
   }
 }

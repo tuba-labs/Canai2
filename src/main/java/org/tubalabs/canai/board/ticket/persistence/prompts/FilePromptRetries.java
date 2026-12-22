@@ -46,9 +46,9 @@ public final class FilePromptRetries {
   }
 
   public TicketRetryDbo stage(TicketWrite write, TicketId ticket, UUID exchange, long version,
-      PromptType operation, Optional<Integer> automaticMergeRetry) throws IOException {
+      PromptType operation, Optional<Integer> automaticRetry) throws IOException {
     final TicketRetryDbo retry = new TicketRetryDbo(ticket, exchange, version, operation,
-        board.now(), automaticMergeRetry);
+        board.now(), automaticRetry);
     records.stage(write, retry, Optional.empty());
     return retry;
   }

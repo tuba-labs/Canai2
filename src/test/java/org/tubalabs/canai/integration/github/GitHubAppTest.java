@@ -105,6 +105,24 @@ class GitHubAppTest {
   }
 
   @Test
+  void rejectsReadOnlyPublicationToken() {
+    final GitHubAppJwt jwt = mock(GitHubAppJwt.class);
+    when(jwt.sign()).thenReturn("fixture-jwt");
+    final RestClient.Builder builder = GitHubApp.configure(RestClient.builder());
+    final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    server.expect(requestTo(INSTALLATION))
+        .andRespond(withSuccess("{\"id\":321}", MediaType.APPLICATION_JSON));
+    server.expect(requestTo("https://api.github.com/app/installations/321/access_tokens"))
+        .andRespond(withSuccess("""
+            {"token":"fixture","permissions":{"contents":"read"}}
+            """, MediaType.APPLICATION_JSON));
+    final GitHubApp app = new GitHubApp(jwt, builder.build());
+    assertThatThrownBy(() -> app.authorizePublication(REPOSITORY))
+        .hasMessageContaining("Contents write");
+    server.verify();
+  }
+
+  @Test
   void requestsBothWritesOnlyForThisRepositoryAndExplainsMissingApproval() {
     final GitHubAppJwt jwt = mock(GitHubAppJwt.class);
     when(jwt.sign()).thenReturn("fixture-jwt");

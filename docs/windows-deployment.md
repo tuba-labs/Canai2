@@ -212,6 +212,13 @@ a runtime with outstanding work.
   credential expires. An admitted Git operation finishes before the board releases
   ownership. If the reply is lost, use `refresh_testing` to check publication before
   trying to publish again. This wait runs in the agent JVM and takes effect on agent upgrade.
+* If a Codex implementation returns `failed` and its last tool call was a Canai
+  `refresh_testing` or `publish_testing` call that returned `UNAVAILABLE`, the board
+  automatically queues one more run in the same checkout. This also applies to Micro
+  and resumed implementations. The board checks the saved tool event and records the
+  retry against the failed exchange. Restarting the board preserves the one-retry
+  limit for that implementation step. A repeat failure goes to **Needs input**.
+  This fallback takes effect when the board updates, even with an older agent.
 * Design, implementation, Micro, merge, revert, YOLO, maintenance planning and
   verification can detach. The application waits for any Git, recording and workflow
   mutations already in progress. The new owner adopts each reserved exchange with

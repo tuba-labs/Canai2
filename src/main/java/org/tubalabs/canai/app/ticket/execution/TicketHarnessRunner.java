@@ -55,6 +55,12 @@ public class TicketHarnessRunner {
   private final TestingOperations testing;
   private final TicketKnowledgeUsage knowledge;
 
+  boolean testingUnavailable(BoardBaseDbo board, TicketPromptRequestDbo request) {
+    return harnesses.find(request.requestedEngine().harness())
+        .filter(harness -> harness.testingUnavailable(files.directory(board, request)))
+        .isPresent();
+  }
+
   public PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Consumer<TicketPromptResponseDbo> record, Consumer<HarnessProgress> updates)
       throws IOException {

@@ -1,5 +1,6 @@
 package org.tubalabs.canai.integration.ai;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -37,6 +38,11 @@ public interface Harness {
   }
 
   default boolean supportsBoardMcp() {
+    return false;
+  }
+
+  /** True only when the last tool in a completed run reported a Canai testing outage. */
+  default boolean testingUnavailable(Path runDirectory) {
     return false;
   }
 

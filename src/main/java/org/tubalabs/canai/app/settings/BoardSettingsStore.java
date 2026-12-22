@@ -7,7 +7,6 @@ import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -18,13 +17,13 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Component
 @RequiredArgsConstructor
-@Slf4j
 class BoardSettingsStore {
   private static final String SETTINGS = "board-settings.yml";
 
   private final CanaiRuntimeDirectory runtimeDirectory;
   private final BoardBaseService boards;
   private final YamlSettingsStore yaml;
+  private final BlogSettingsStore blogs;
 
   Optional<BoardSettingsDbo> loadApp() throws IOException {
     return yaml.load(runtimeDirectory.path().resolve(SETTINGS), BoardSettingsDbo.class);
@@ -38,7 +37,7 @@ class BoardSettingsStore {
     final Optional<BoardSettingsDbo> saved = yaml.load(boardSettingsFile(board),
         BoardSettingsDbo.class);
     // A checkout, including a cloned settings file, cannot opt a project into publication.
-    final Optional<BlogSettingsDbo> blog = blog(board);
+    final Optional<BlogSettingsDbo> blog = blogs.available(board);
     if (saved.isEmpty() && blog.isEmpty()) {
       return Optional.empty();
     }
@@ -47,27 +46,9 @@ class BoardSettingsStore {
         .includeBlogDetails(blog.map(BlogSettingsDbo::details).orElse(false)).build());
   }
 
-  Optional<BlogSettingsDbo> blog(BoardBaseDbo board) {
-    try {
-      return readBlog(board);
-    } catch (final IOException e) {
-      log.warn("Blog disabled for {} because local settings could not be read", board.id(), e);
-      return Optional.empty();
-    }
-  }
-
-  Optional<BlogSettingsDbo> readBlog(BoardBaseDbo board) throws IOException {
-    return yaml.load(blogFile(board), BlogSettingsDbo.class)
-        .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()));
-  }
-
   void saveBoard(BoardBaseDbo board, BoardSettingsDbo settings) throws IOException {
     yaml.save(boardSettingsFile(board), settings.toBuilder()
         .publishBlog(false).includeBlogDetails(false).build());
-  }
-
-  void saveBlog(BoardBaseDbo board, BlogSettingsDbo settings) throws IOException {
-    yaml.save(blogFile(board), settings);
   }
 
   CodebaseSettingsDbo codebase(BoardBaseDbo board) throws IOException {
@@ -125,10 +106,6 @@ class BoardSettingsStore {
 
   private Path yoloFile(BoardBaseDbo board) throws IOException {
     return boards.checkoutDirectory(board).resolveSibling("yolo-settings.yml");
-  }
-
-  private Path blogFile(BoardBaseDbo board) throws IOException {
-    return boards.checkoutDirectory(board).resolveSibling("blog-settings.yml");
   }
 
   private Path boardSettingsFile(BoardBaseDbo board) throws IOException {

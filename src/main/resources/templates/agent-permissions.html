@@ -48,6 +48,7 @@
             <a th:href="@{|${settingsPath}/prompts|(type=${activity})}">View prompt template</a>
             <a th:href="@{|${settingsPath}#suggested-engines-title|}">Suggested engines</a>
             <a th:href="@{/settings#harnesses}">Harness settings</a>
+            <a th:if="${board != null}" href="#yolo-title">YOLO tickets and investigations</a>
           </div>
         </dd>
       </dl>
@@ -79,17 +80,17 @@
         </dl>
       </section>
     </th:block>
-    <div class="settings-group" th:if="${permissions.leases or activity.yolo() or activity.name() == 'DREAMING'}">
+    <div class="settings-group"
+         th:if="${permissions.leases or (board == null and activity.yolo()) or activity.name() == 'DREAMING'}">
       <div class="settings-row permission-preview">
         <span class="settings-label">Related settings</span>
         <div th:if="${permissions.leases}">
           <a th:href="@{/settings#maxResourceLeases}">Maximum resource leases</a>
         </div>
-        <div th:unless="${permissions.leases}"
-             th:with="anchor=${activity.yolo() ? '#yolo-title' : '#dreaming'},
-                      title=${activity.yolo() ? 'YOLO tickets' : 'Dreaming'}">
-          <a th:if="${board != null}" th:href="@{|${settingsPath}${anchor}|}" th:text="${title}"></a>
-          <th:block th:if="${board == null}">
+        <div th:unless="${permissions.leases}">
+          <a th:if="${board != null}" th:href="@{|${settingsPath}#dreaming|}">Dreaming</a>
+          <th:block th:if="${board == null}"
+                    th:with="anchor=${activity.yolo() ? '/permissions#yolo-title' : '#dreaming'}">
             <span>Configure this locally for each board.</span>
             <a th:each="entry : ${boards}" th:href="@{|/r/${entry.id}/settings${anchor}|}"
                th:text="${entry.name}"></a>
@@ -97,6 +98,55 @@
         </div>
       </div>
     </div>
+    <form class="settings-group" method="post" aria-labelledby="yolo-title"
+          th:if="${board != null}" th:action="@{|${settingsPath}/permissions/yolo|}">
+      <h2 id="yolo-title">YOLO tickets and investigations</h2>
+      <p class="board-form-error" role="alert" th:if="${yoloError}" th:text="${yoloError}"></p>
+      <th:block th:if="${yolo != null}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <input type="hidden" name="type" th:value="${activity}">
+        <p class="settings-saved" role="status" th:if="${yoloSaved}">YOLO settings saved.</p>
+        <div class="settings-row">
+          <label class="settings-label" for="yolo-enabled">Enable YOLO</label>
+          <div>
+            <div class="settings-toggle">
+              <input type="checkbox" id="yolo-enabled" name="yoloEnabled" value="true"
+                   th:checked="${yolo.enabled}"
+                   aria-describedby="yolo-risk yolo-access">
+            </div>
+            <p data-search-description class="settings-note" id="yolo-risk">Codex has unrestricted access
+              on the Canai server without a sandbox or routine permission prompts. With sufficient
+              server account privileges it can permanently delete all server data or restart the server.
+              Disabling pauses queued tickets and blocks new investigation attempts.
+              Running processes continue.</p>
+            <p data-search-description class="settings-note" id="yolo-access">
+              <strong>Anyone with board access can enable YOLO and authorize execution.</strong>
+              Changing these settings alone does not authorize a run.</p>
+            <p data-search-description class="settings-note">YOLO settings, tickets and investigations stay on the server.
+              Approval in Test archives the ticket, attachments and execution history on the local
+              canai-logs branch. Canai never pushes this branch.</p>
+          </div>
+        </div>
+        <div class="settings-row">
+          <label class="settings-label" for="yolo-planning">Require a plan first</label>
+          <div>
+            <div class="settings-toggle">
+              <input type="checkbox" id="yolo-planning" name="yoloPlanning" value="true"
+                   th:checked="${yolo.planningRequired}" th:disabled="${!yolo.enabled}"
+                   aria-describedby="yolo-planning-help">
+            </div>
+            <p data-search-description class="settings-note" id="yolo-planning-help">Review a read-only plan
+              before approving one execution attempt. The plan cannot enforce limits during execution.
+              With planning off, marking a ticket Ready or sending an investigation message
+              authorizes one attempt.</p>
+          </div>
+        </div>
+        <div class="settings-actions">
+          <button class="primary-action" type="submit" id="save-yolo" disabled>Save YOLO settings</button>
+        </div>
+        <script type="module" th:src="@{/yolo-settings.js}"></script>
+      </th:block>
+    </form>
   </div>
 </main>
 </body>

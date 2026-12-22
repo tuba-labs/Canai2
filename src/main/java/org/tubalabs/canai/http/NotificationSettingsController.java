@@ -31,7 +31,9 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.report.BlogPublishing;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.HomepageLink;
 import org.tubalabs.canai.board.ticket.report.Excitement;
+import org.tubalabs.canai.integration.github.GitHubAppException;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
@@ -68,6 +70,7 @@ class NotificationSettingsController {
     if (scope.board() != null) {
       try {
         page.addObject("blog", boardSettings.blog(scope.board()));
+        page.addObject("homepageLinks", HomepageLink.values());
         page.addObject("blogStatus", publishing.status(scope.board()));
         page.addObject("publishing", boardSettings.boardOverrides(scope.board()));
       } catch (final IOException failure) {
@@ -123,12 +126,22 @@ class NotificationSettingsController {
       @RequestParam(defaultValue = "false") boolean publishBlog,
       @RequestParam(defaultValue = "false") boolean includeBlogDetails,
       @RequestParam(defaultValue = "false") boolean integrate,
-      @RequestParam Optional<String> publicUrl) throws IOException {
+      @RequestParam Optional<String> publicUrl,
+      @RequestParam(defaultValue = "SOURCE") String blogDestination,
+      @RequestParam(defaultValue = "") String repositoryUrl,
+      @RequestParam(defaultValue = "SOURCE") HomepageLink homepageLink,
+      @RequestParam(defaultValue = "") String otherUrl) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Publishing & notifications.");
     final Scope scope = scope(id);
     try {
-      publishing.save(scope.board(), publishBlog, includeBlogDetails, integrate, publicUrl);
-    } catch (final IllegalArgumentException invalid) {
+      final Optional<String> separate = switch (blogDestination) {
+        case "SOURCE" -> Optional.empty();
+        case "SEPARATE" -> Optional.of(repositoryUrl);
+        default -> throw new IllegalArgumentException("Choose a publishing destination.");
+      };
+      publishing.save(scope.board(), publishBlog, includeBlogDetails, integrate, publicUrl,
+          separate, homepageLink, otherUrl);
+    } catch (final IllegalArgumentException | GitHubAppException invalid) {
       return publishingError(id, session, HttpStatus.BAD_REQUEST, invalid.getMessage());
     } catch (final IOException failure) {
       return publishingError(id, session, HttpStatus.INTERNAL_SERVER_ERROR,

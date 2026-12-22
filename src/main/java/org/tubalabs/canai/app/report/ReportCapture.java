@@ -35,12 +35,18 @@ public record ReportCapture(BoardBaseDbo board, BoardSettingsManager settings,
     try {
       if (exchange.isPresent()) {
         final BlogSettingsDbo blog = settings.blog(board);
+        final ReportJournal journal = new ReportJournal(store.checkout(), board);
+        if (journal.publication(id)
+            .filter(post -> !post.separateRepository().equals(blog.separateRepository()))
+            .isPresent()) {
+          return false;
+        }
         if (ticket.status() == TicketStatus.TEST) {
           new VideoCapture(board, store.checkout()).testing(id, ticket.responseVersion(),
               exchange.get(), blog);
         }
         if (blog.publish()) {
-          return capture(ticket, exchange.get());
+          return capture(ticket, exchange.get(), journal);
         }
       }
       return false;
@@ -49,7 +55,8 @@ public record ReportCapture(BoardBaseDbo board, BoardSettingsManager settings,
     }
   }
 
-  private boolean capture(TicketMetadata ticket, UUID exchange) throws IOException {
+  private boolean capture(TicketMetadata ticket, UUID exchange, ReportJournal journal)
+      throws IOException {
     final TicketLifecycle life = TicketLifecycle.read(store, ticket);
     final List<Goal> goals = store.goals().list(ticket.id(), false).stream()
         .map(goal -> store.testResponses().find(ticket.id(), goal.id(), ticket.responseVersion())
@@ -65,7 +72,7 @@ public record ReportCapture(BoardBaseDbo board, BoardSettingsManager settings,
         ? life.merge().flatMap(TicketMergeDbo::replacement) : Optional.empty();
     final ReportSnapshot.Update update = new ReportSnapshot.Update(
         store.lastActivity(ticket.id()), status.get(), goals, replacement);
-    return new ReportJournal(store.checkout(), board).append(ticket, exchange, update);
+    return journal.append(ticket, exchange, update);
   }
 
   private static Optional<Status> status(TicketLifecycle life, List<Goal> goals) {

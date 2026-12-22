@@ -21,8 +21,9 @@ after an hour or a server restart.
 
 ## Use YOLO
 
-Open the board as usual. In **Board settings → Board defaults**, enable YOLO
-and choose whether to require a plan. YOLO defaults to off and planning to on.
+Open **Board settings → Agent permissions → YOLO tickets and investigations**.
+Enable YOLO, choose whether to require a plan and select **Save YOLO settings**.
+YOLO defaults to off and planning to on.
 Changing settings or saving a ticket does not authorize execution. Disabling
 YOLO pauses queued tickets and blocks new investigation attempts. Running
 processes continue. Board prompt overrides can be edited from the board.

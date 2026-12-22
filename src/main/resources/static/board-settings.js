@@ -179,14 +179,3 @@ function enhanceAppearance(form) {
 
 const appearance = document.querySelector("#appearance form");
 if (appearance) enhanceAppearance(appearance);
-
-const yoloEnabled = document.getElementById("yolo-enabled");
-if (yoloEnabled) {
-  const planning = document.getElementById("yolo-planning");
-  const changed = () => {
-    planning.disabled = !yoloEnabled.checked;
-    document.getElementById("yolo-change").disabled = false;
-  };
-  yoloEnabled.addEventListener("change", changed);
-  planning.addEventListener("change", changed);
-}

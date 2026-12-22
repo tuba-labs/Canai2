@@ -2157,6 +2157,7 @@ details.dependency-review { margin-block: .6rem; }
 .prompt-settings summary { cursor: pointer; padding-block: .37rem; }
 .prompt-settings .settings-editor + .settings-group { border-top: 1px solid var(--line); }
 .permissions-page { max-inline-size: 1040px; margin-inline: auto; }
+#save-yolo:disabled { opacity: .6; cursor: default; background: var(--green); }
 .permission-preview > div, .permission-row dd { padding-block: .37rem; margin: 0; }
 .permission-preview :is(span, a) + a, .permission-links a { margin-inline-start: .75rem; }
 .permission-row dd { max-width: 65rem; overflow-wrap: anywhere; }
@@ -2274,7 +2275,8 @@ details.dependency-review { margin-block: .6rem; }
   cursor: pointer;
 }
 
-.settings-toggle input[type="checkbox"] { margin: 0; accent-color: var(--green); }
+.settings-toggle input[type="checkbox"],
+#publishing input[type="radio"] { margin: 0; accent-color: var(--green); }
 .notification-settings:not(.board-settings-page) { max-width: 56rem; margin-inline: auto; }
 .notification-settings [hidden] { display: none; }
 .matrix-devices .settings-control { padding-block: .32rem; overflow-wrap: anywhere; }

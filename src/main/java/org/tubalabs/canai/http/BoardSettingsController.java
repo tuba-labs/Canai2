@@ -34,6 +34,7 @@ import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.ticket.health.HealthCheck;
 import org.tubalabs.canai.http.mcp.BoardTools;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @Controller
 @RequestMapping("/r/{id}/settings")
@@ -149,6 +150,25 @@ class BoardSettingsController {
     return page.addObject("healthError", message);
   }
 
+  @PostMapping("/permissions/yolo")
+  String saveYolo(@PathVariable String id, @RequestParam PromptType type,
+      @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam(defaultValue = "false") boolean yoloEnabled,
+      @RequestParam(defaultValue = "false") boolean yoloPlanning,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Agent permissions.");
+    final BoardBaseDbo board = findBoard(id);
+    try {
+      settings.saveYolo(board, yoloEnabled, yoloPlanning);
+      redirect.addFlashAttribute("yoloSaved", true);
+    } catch (final IOException e) {
+      log.error("Could not save YOLO settings for board {}", id, e);
+      redirect.addFlashAttribute("yoloError", "Could not save YOLO settings.");
+    }
+    redirect.addAttribute("type", type);
+    return "redirect:/r/{id}/settings/permissions#yolo-title";
+  }
+
   @PostMapping("/dreaming")
   ModelAndView saveDreaming(@PathVariable String id,
       @RequestParam(defaultValue = "") String settingsToken,
@@ -205,9 +225,6 @@ class BoardSettingsController {
       BindingResult binding,
       @RequestParam(name = "settingsToken", defaultValue = "") String token,
       @RequestParam(defaultValue = "ALL") Section section,
-      @RequestParam(defaultValue = "false") boolean yoloSettings,
-      @RequestParam(defaultValue = "false") boolean yoloEnabled,
-      @RequestParam(defaultValue = "false") boolean yoloPlanning,
       HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reopen Board settings.");
@@ -223,9 +240,6 @@ class BoardSettingsController {
     }
     try {
       settings.saveBoardSettings(board, form.toSettings(true), section);
-      if (yoloSettings) {
-        settings.saveYolo(board, yoloEnabled, yoloPlanning);
-      }
     } catch (final IllegalArgumentException e) {
       return saveError(board, session, HttpStatus.BAD_REQUEST, section)
           .addObject("settingsError", e.getMessage());

@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.util.Optional;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
+import org.tubalabs.canai.board.ticket.persistence.TestingRetries;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
@@ -26,6 +27,9 @@ final class TicketStepOutcome {
         if (failure.outcome().equals("build_conflict")) {
           new MergeRework(execution.store()).recordConflict(execution.lease(),
               result.request().id(), explanation, Optional.of(diagnostic));
+        } else if (result.testingUnavailable()) {
+          new TestingRetries(execution.store()).unavailable(execution.lease(), diagnostic,
+              explanation);
         } else {
           record(execution, diagnostic, explanation, Kind.AGENT);
         }

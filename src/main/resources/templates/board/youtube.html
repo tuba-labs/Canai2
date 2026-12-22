@@ -91,7 +91,14 @@
         <div class="settings-control">
           <label><input type="checkbox" id="agree" name="agree" required>
             I agree to this privacy policy and the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.</label>
-          <p><button class="primary-action" type="submit" th:disabled="${client == null}">Connect YouTube channel</button></p>
+          <p class="settings-note" id="local-sign-in" th:if="${localSignInOrigin != null}">
+            Google redirects back to the device you’re using.
+            <strong>On the computer running Canai</strong>, open <code th:text="|${localSignInOrigin}${base}|"></code>
+            and complete Google sign-in in the same browser. Once enabled, automatic uploads continue
+            after you close the browser.
+          </p>
+          <p><button class="primary-action" type="submit" th:disabled="${client == null}"
+                     th:attr="aria-describedby=${localSignInOrigin != null ? 'local-sign-in' : null}">Connect YouTube channel</button></p>
           <p class="settings-note" th:if="${client == null}">Save the Google client above first.</p>
         </div>
       </form>

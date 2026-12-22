@@ -6,6 +6,31 @@ select **Publish on GitHub Pages** for a registered GitHub project and choose
 stores these choices locally, bound to the repository URL. A cloned source
 checkout cannot enable public publishing.
 
+## Choose the publishing destination
+
+**Source repository** is the default for new and existing boards. To use a
+dedicated website, select **Separate repository** and enter the URL of an
+existing GitHub repository, for example `https://github.com/team/website`.
+Install the GitHub App there and grant **Contents** write access, even if the
+application uses SSH. Canai checks access before saving. Each publishing
+repository can serve only one board. Canai does not create repositories.
+
+The selected repository receives the blog, screenshots, Dreaming posts,
+website build requests and optional homepage setup. Application checkouts,
+testing, ticket storage and board history synchronization stay where they are.
+
+**Switching is permanent once the site is in use.** Canai leaves the old
+site and its Git history untouched and stops retrying publication and builds
+there. It checks an interrupted push before switching so a lost confirmation
+cannot publish the same ticket twice. Restore access and retry if the last
+push cannot be checked. Keep the local registration and its history intact.
+
+The new site starts without a copy of the old site. Previously published
+tickets never appear in its articles or indexes, even after corrections,
+retesting, status changes or video updates. Eligible unpublished tickets can
+still publish. Changing repositories keeps the current publishing mode.
+Switch standalone sites to integrated publishing separately, if desired.
+
 ## Set up a new blog
 
 Allow the publishing identity to create and update `canai-blog`. Keep testing
@@ -14,7 +39,8 @@ independent branch with an empty development log, even before the first ticket.
 Saving alone leaves your project files and workflows unchanged. Refresh the
 settings page to see delivery status.
 
-For a project site, leave **Public blog URL** blank to use
+For a project site, leave **Public blog URL** blank to use the publishing
+repository's address,
 `https://OWNER.github.io/REPOSITORY/devblog/`. An owner site named
 `OWNER.github.io` uses `https://OWNER.github.io/devblog/`. For a different
 domain or path, enter the public HTTPS directory, such as
@@ -24,6 +50,13 @@ links in new announcements, screenshots and video descriptions. It does
 not move files, change DNS or rewrite already queued messages or recordings.
 
 ### Use the optional homepage
+
+Choose **Homepage links** and save before generating or downloading setup
+files. **Testing branch** opens the application's configured testing branch.
+**Source repository** opens the application repository root. **None** removes
+both repository links. **Other** uses your HTTP or HTTPS address instead.
+All four choices keep the development log accessible. Changing a setting
+leaves an installed homepage intact until you explicitly replace or edit it.
 
 1. Enable integrated publishing and save. Wait for the first `canai-blog`
    publication. Grant the GitHub App **Contents** write access on the repository.
@@ -161,7 +194,7 @@ Turning publishing off stops capture and delivery. Existing pages and public
 Git history remain available. Turning it back on resumes queued deliveries.
 There is no automatic backfill of work completed while disabled.
 
-Keep the registration's `blog-settings.yml` and `.blog-*` directory with the
+Keep the registration's `blog-settings.yml` and all `.blog-*` directories with the
 runtime backup. They contain publication choices, dated evidence, delivery
 receipts and the isolated site repository. After a delivery failure, check the
 application log, repository access and branch state. Delivery retries after
@@ -271,16 +304,27 @@ microphone, tokens, real accounts or private material. Skip the recording
 when safe capture is unavailable. Use a resource lease for intensive work.
 No extra model turn or review of every frame is needed.
 
-Save a silent VP8 WebM as `demo.webm` directly in `CANAI_REPORT_DIR`. Supply
+Include sound when it helps someone understand the change, such as hearing a
+new notification chime. Route only the relevant app sound to the recorder.
+Never capture system audio or other apps. Keep the video silent when sound
+adds nothing or you cannot isolate it safely.
+
+Save a VP8 WebM as `demo.webm` directly in `CANAI_REPORT_DIR`. Supply
 `report.video` as descriptive link text, for example `"Watch the ball bounce
 off the moving platform"`. Omit this field when there is no recording.
-Use one track, millisecond timestamps, at least two frames spaced at least
-33 ms apart, up to 30 seconds, 900 frames, 1280 by 720 and 16 MiB.
-Browser MediaRecorder with `video/webm;codecs=vp8` and a 15 fps canvas stream
-is one option. Collect all chunks before saving. Canai checks container and
-packet headers, rebuilds the envelope without tags or auxiliary tracks and
-does not decode pixels or identify private information in them. A missing
-or rejected clip produces a log warning and leaves the text report usable.
+Use one video track and optionally one mono or stereo Opus track at 48 kHz.
+Use millisecond timestamps and at least two video frames spaced at least
+33 ms apart. The limits are 30 seconds, 900 video frames, 1280 by 720 and
+16 MiB including audio.
+
+For example, start with a 15 fps canvas stream. For sound, connect the app's
+audio nodes to a Web Audio `MediaStreamAudioDestinationNode`, add its audio
+track to the canvas stream and use `video/webm;codecs=vp8,opus` with
+MediaRecorder. Use `video/webm;codecs=vp8` for silent clips. Collect all
+chunks before saving. Canai checks container and packet headers and rebuilds
+the recording without source tags. It cannot tell whether the picture or
+sound contains private information. A missing or rejected clip produces a
+log warning and leaves the text report usable.
 
 ### Pause or recover delivery
 
