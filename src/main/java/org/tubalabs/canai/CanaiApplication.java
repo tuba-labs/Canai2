@@ -11,7 +11,12 @@ import org.tubalabs.canai.integration.notification.matrix.trixnity.MatrixEncrypt
 public class CanaiApplication {
 
   public static void main(String[] args) throws Exception {
-    if (Arrays.asList(args).contains("--agent-service")) {
+    final boolean agent = Arrays.asList(args).contains("--agent-service");
+    if (agent || Arrays.stream(args).anyMatch(arg -> arg.startsWith("--canai.agent.pid="))) {
+      // The local Attach connector otherwise advertises the current LAN adapter to its peer.
+      System.getProperties().putIfAbsent("java.rmi.server.hostname", "127.0.0.1");
+    }
+    if (agent) {
       AgentProcess.run();
       return;
     }
