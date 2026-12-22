@@ -107,8 +107,7 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git,
     return ticket.status() == TicketStatus.RUNNING && ticket.ticketSubState()
         .filter(step -> step == STEPS.DESIGNING || step == STEPS.IMPLEMENTING
             || step == STEPS.MICRO_IMPLEMENTATION || step == STEPS.MERGING).isPresent()
-        && source.branches().testingBranch().filter(branch::equals).isEmpty()
-        && source.branches().deploymentBranch().filter(branch::equals).isEmpty();
+        && source.branches().testingBranch().filter(branch::equals).isEmpty();
   }
 
   private Decision inspect(List<Pin> pins, List<TicketMergeDbo> required, Source source) {

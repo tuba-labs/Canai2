@@ -17,8 +17,6 @@
       <dl class="settings-row">
         <dt class="settings-label">Testing branch</dt>
         <dd th:text="|${plan.missing.contains(plan.testing) ? 'Create' : 'Use existing'} · ${plan.testing}|"></dd>
-        <dt class="settings-label">Deployment branch</dt>
-        <dd th:text="|${plan.missing.contains(plan.deployment) ? 'Create' : 'Use existing'} · ${plan.deployment}|"></dd>
       </dl>
     </section>
     <section class="settings-group" th:unless="${plan.missing.isEmpty()}">

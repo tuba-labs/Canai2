@@ -3,10 +3,10 @@ package org.tubalabs.canai.integration.git;
 import java.nio.file.Path;
 import java.util.Optional;
 
-/** Checks both remote heads, fetching testing only when both are visible. */
+/** Checks the remote testing head. */
 public interface GitBranchSync {
-  Heads refresh(Path board, GitRemote remote, String testing, String deployment);
+  Heads refresh(Path board, GitRemote remote, String testing);
 
-  record Heads(Optional<String> testing, Optional<String> deployment) {
+  record Heads(Optional<String> testing) {
   }
 }

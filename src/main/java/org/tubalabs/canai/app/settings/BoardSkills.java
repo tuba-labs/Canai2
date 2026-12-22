@@ -55,10 +55,9 @@ public class BoardSkills {
   private Target target(BoardBaseDbo board, BoardBranches branches) throws IOException {
     final String branch = branches.testingBranch().orElse("");
     if (branch.isEmpty() || branch.equalsIgnoreCase("canai-board")
-        || branch.toLowerCase(Locale.ROOT).startsWith("canai/")
-        || branch.equalsIgnoreCase(branches.deploymentBranch().orElse(""))) {
+        || branch.toLowerCase(Locale.ROOT).startsWith("canai/")) {
       throw new InvalidSkill("In Board settings, choose a testing branch distinct from "
-          + "deployment and ticket branches.");
+          + "ticket branches.");
     }
     return new Target(boards.sourceCheckoutDirectory(board), boards.remote(board), branch);
   }

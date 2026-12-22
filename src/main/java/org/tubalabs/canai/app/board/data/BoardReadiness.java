@@ -79,16 +79,12 @@ public class BoardReadiness {
 
   private Optional<Source> refresh(BoardBaseDbo board, BoardBranches branches) {
     final String test = branches.testingBranch().orElseThrow();
-    final String deploy = branches.deploymentBranch().orElseThrow();
     final List<String> messages = new ArrayList<>();
     try {
       final Heads heads = git.refresh(boards.checkoutDirectory(board), boards.remote(board),
-          test, deploy);
+          test);
       if (heads.testing().isEmpty()) {
         messages.add("Testing branch “" + test + "” was not found on the remote.");
-      }
-      if (heads.deployment().isEmpty()) {
-        messages.add("Deployment branch “" + deploy + "” was not found on the remote.");
       }
       if (messages.isEmpty()) {
         if (configured(board).filter(branches::equals).isEmpty()) {
@@ -101,7 +97,7 @@ public class BoardReadiness {
     } catch (final GitHubAppException e) {
       messages.add("GitHub App access failed. Check the installation and Contents permissions.");
     } catch (final GitCheckoutException | IOException e) {
-      messages.add("Cannot read “" + deploy + "” or fetch “" + test
+      messages.add("Cannot fetch “" + test
           + "”. Check the remote, network and repository access.");
     }
     failures.put(board.id(), new Failure(branches, List.copyOf(messages),
@@ -118,9 +114,6 @@ public class BoardReadiness {
     final List<String> messages = new ArrayList<>();
     if (branches.testingBranch().isEmpty()) {
       messages.add("Choose a testing branch in Board settings.");
-    }
-    if (branches.deploymentBranch().isEmpty()) {
-      messages.add("Choose a deployment branch in Board settings.");
     }
     return List.copyOf(messages);
   }

@@ -70,13 +70,12 @@ class UiDemoConfiguration {
   @Bean
   @Primary
   GitBranchSync demoBranches() {
-    return (path, remote, testing, deployment) -> {
+    return (path, remote, testing) -> {
       if (remote.url().endsWith("/private.git")) {
         throw new GitCheckoutException("Demo access denied.");
       }
       final Optional<String> head = Optional.of("a5b462c0123456789abcdef0123456789abcdef0");
-      return new GitBranchSync.Heads(head.filter(id -> testing.equals("test")),
-          head.filter(id -> deployment.equals("deploy")));
+      return new GitBranchSync.Heads(head.filter(id -> testing.equals("test")));
     };
   }
 
@@ -88,12 +87,12 @@ class UiDemoConfiguration {
       final BoardBaseDbo board = boards.connect("UI Demo", "https://example.invalid/ui-demo.git");
       settings.saveBoardSettings(board, BoardSettingsDbo.builder()
           .suggestedDesignEngine(Optional.of(UiDemoHarness.ENGINE))
-          .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("preview")).build());
+          .testingBranch(Optional.of("preview")).build());
       readiness.refresh(board);
       final BoardBaseDbo denied = boards.connect("UI Demo - Access denied",
           "https://example.invalid/private.git");
       settings.saveBoardSettings(denied, BoardSettingsDbo.builder()
-          .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("deploy")).build());
+          .testingBranch(Optional.of("test")).build());
       readiness.refresh(denied);
       boards.connect("UI Demo - Setup", "https://example.invalid/setup.git");
       UiDemoMemories.seed(memories.forBoard(board));
@@ -106,7 +105,7 @@ class UiDemoConfiguration {
           + "/r/" + board.id() + "/";
       System.out.println("UI demo board " + boardUrl);
       System.out.println("Missing branch " + boardUrl + "problems#branches");
-      System.out.println("Use test and deploy to clear the demo branch warning.");
+      System.out.println("Use test to clear the demo branch warning.");
       System.out.println("Archived ticket " + boardUrl + "tickets/" + seeded.archived().value());
       System.out.println("Invalid workflow reply " + boardUrl + "tickets/" + seeded.invalidReply());
       System.out.println("Invalid merge reply " + boardUrl + "tickets/" + seeded.invalidMerge());

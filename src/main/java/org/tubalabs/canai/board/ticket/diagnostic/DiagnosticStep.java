@@ -32,9 +32,9 @@ enum DiagnosticStep {
   REVERT("Canai verifies a change that undoes the ticket's tested commits on the testing branch.",
       "prepare the revert again against the latest testing branch.",
       "The test history is saved. The revert is unverified."),
-  RELEASE("Canai uses the approved release commits and deployment branch.",
+  RELEASE("Canai uses the approved release commits and candidate branch.",
       "repeat the release step with the approved inputs.",
-      "The release inputs are saved. The deployment state is unconfirmed."),
+      "The release inputs are saved. Publication is unconfirmed."),
   CLEANUP("Canai moves a canceled ticket to history only after the AI confirms cleanup.",
       "queue another attempt to remove unpublished ticket work.",
       "The cancellation request is saved. Cleanup may be incomplete.");

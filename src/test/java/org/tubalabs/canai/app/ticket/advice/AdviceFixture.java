@@ -90,8 +90,7 @@ abstract class AdviceFixture extends TicketRepositoryFixture {
     when(settings.loadScheduling()).thenReturn(DEFAULTS.toBuilder()
         .readOnlyParallelism(Optional.of(2)).build());
     when(settings.loadTicketDefaults(board)).thenReturn(DEFAULTS);
-    when(settings.loadBranches(board)).thenReturn(new BoardBranches(Optional.of("test"),
-        Optional.of("main")));
+    when(settings.loadBranches(board)).thenReturn(new BoardBranches(Optional.of("test")));
     install(codex, CODEX);
     install(design, ENGINE);
     final HarnessRegistry registry = new HarnessRegistry(List.of(codex, design));

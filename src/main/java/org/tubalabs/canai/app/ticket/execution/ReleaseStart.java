@@ -27,7 +27,7 @@ public class ReleaseStart {
 
   public TicketId start(BoardBaseDbo board, TicketGitRepoStorage store, ReleaseCandidate release,
       Supplier<TicketDbo> draft) throws IOException {
-    final Path path = boards.checkoutDirectory(board);
+    final Path path = boards.sourceCheckoutDirectory(board);
     synchronized (store.releases()) {
       if (store.releases().active().isPresent()) {
         throw new TicketOptimisticLockingException("This board already has an active release.");
@@ -37,10 +37,9 @@ public class ReleaseStart {
       });
       final GitRemote remote = boards.remote(board);
       final String source = git.fetch(path, remote, release.sourceBranch());
-      final String target = git.fetch(path, remote, release.targetBranch());
-      final MergeRefs refs = new MergeRefs(release.sourceBranch(), source, release.targetBranch(),
-          target, Optional.of(release.tagName()));
       final TicketDbo ticket = draft.get();
+      final MergeRefs refs = new MergeRefs(release.sourceBranch(), source,
+          "canai-rc/" + ticket.id().value(), source, Optional.of(release.tagName()));
       store.releases().start(ticket.id(), ticket.version(), refs,
           commit -> git.includes(path, source, commit));
       return ticket.id();

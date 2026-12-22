@@ -302,7 +302,7 @@
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="version" th:value="${editorVersion}">
     <input type="hidden" name="blocker" th:value="${feedback.attention.cancelReference.orElseThrow()}">
-    <p th:if="${editorTicket.maintenance.isEmpty()}">Cleanup removes unpublished ticket work and leaves the testing and deployment branches intact.</p>
+    <p th:if="${editorTicket.maintenance.isEmpty()}">Cleanup removes unpublished ticket work and leaves the testing and candidate branches intact.</p>
     <p th:if="${editorTicket.maintenance.isPresent()}">Archive the maintenance ticket. Any effects of prior attempts will remain.</p>
     <label th:if="${feedback.aiFailure()}" class="ticket-feedback-form-field">Decision comment (optional)
       <textarea rows="2" name="comment"></textarea>

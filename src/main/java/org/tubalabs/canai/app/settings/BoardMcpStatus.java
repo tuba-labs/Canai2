@@ -75,12 +75,12 @@ public final class BoardMcpStatus {
     }
   }
 
-  public Status install(BoardBaseDbo board, String testing, String deployment, String revision) {
+  public Status install(BoardBaseDbo board, String testing, String revision) {
     final Inspection inspection = inspection(board);
     synchronized (inspection) {
       // A rejected submission says nothing about the saved configuration.
       inspection.checked = null;
-      final Status status = installation.install(board, testing, deployment, revision);
+      final Status status = installation.install(board, testing, revision);
       if (status.result().state() == State.CURRENT) {
         inspection.status = status;
         inspection.checked = clock.instant();
@@ -96,8 +96,7 @@ public final class BoardMcpStatus {
   private boolean matches(BoardBaseDbo board, Status status) {
     try {
       final BoardBranches branches = settings.loadBranches(board);
-      return branches.testingBranch().orElse("").equals(status.testing())
-          && branches.deploymentBranch().orElse("").equals(status.deployment());
+      return branches.testingBranch().orElse("").equals(status.testing());
     } catch (final IOException | IllegalArgumentException e) {
       return false;
     }

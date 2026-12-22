@@ -48,7 +48,7 @@ class ManualTestHookCoverageTest extends TicketRepositoryFixture {
     final String first = "b".repeat(40);
     final String later = "c".repeat(40);
     when(boards.sourceCheckoutDirectory(board)).thenReturn(checkout);
-    when(settings.loadBranches(board)).thenReturn(new BoardBranches(branch, Optional.empty()));
+    when(settings.loadBranches(board)).thenReturn(new BoardBranches(branch));
     when(launcher.manages(board)).thenReturn(true);
     final TicketMergeDbo included = manual("test", Optional.of(first));
     final TicketMergeDbo latest = manual("test", Optional.of(head));
@@ -74,7 +74,7 @@ class ManualTestHookCoverageTest extends TicketRepositoryFixture {
     final String head = "a".repeat(40);
     final String commit = "b".repeat(40);
     when(boards.sourceCheckoutDirectory(board)).thenReturn(source);
-    when(settings.loadBranches(board)).thenReturn(new BoardBranches(branch, Optional.empty()));
+    when(settings.loadBranches(board)).thenReturn(new BoardBranches(branch));
     when(successes.latest(board, "test")).thenReturn(
         Optional.of(new ManualTestHookSuccessDbo("test", head)));
     final TicketMergeDbo other = manual("other", Optional.of(commit));

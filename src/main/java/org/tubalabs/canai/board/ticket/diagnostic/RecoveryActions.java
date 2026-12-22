@@ -54,7 +54,7 @@ public record RecoveryActions(boolean retryQueued, boolean rework, boolean archi
     }
     if (cancel) {
       options.add("Cancel ticket requests cleanup of unpublished work and leaves the testing"
-          + " and deployment branches intact.");
+          + " and candidate branches intact.");
     }
     if (draftRecovery) {
       options.add("Draft recovery ticket opens a separate proposal for manual review.");

@@ -42,7 +42,7 @@ record RecoveryPlan(TicketType type, String subject, String recommendation, Stri
       return inspection("cancellation cleanup", "Some files or branches may already be gone.",
           "Inventory unpublished work and identify the exact cleanup scope before any deletion.",
           "Removing a branch or worktree could permanently lose changes.",
-          "Identify remaining work and verify testing and deployment branches are protected.");
+          "Identify remaining work and verify testing and candidate branches are protected.");
     }
     if (failure.kind() == RecoveryFailure.Kind.EXECUTION && store.prompts()
         .workFailure(ticket.id(), failure.attempt()).filter(RecoveryPlan::suggestsDefect)

@@ -30,20 +30,6 @@
           <p class="settings-note" id="testing-help">New ticket work starts here. Verified changes go here for manual testing.</p>
         </div>
       </div>
-      <div class="settings-row" data-branch>
-        <label class="settings-label" for="deployment">Deployment branch</label>
-        <div class="settings-control">
-          <select id="deployment" name="deployment" aria-describedby="deployment-help">
-            <option th:each="name : ${heads.keySet()}" th:value="${name}" th:text="${name}"
-                    th:selected="${name == deployment}"></option>
-            <option value="" th:selected="${!heads.containsKey(deployment)}">Create a new branch…</option>
-          </select>
-          <input name="newDeployment" aria-label="New deployment branch name" spellcheck="false"
-                 autocapitalize="none" th:value="${heads.containsKey(deployment) ? '' : deployment}"
-                 placeholder="New branch name" aria-describedby="deployment-help">
-          <p class="settings-note" id="deployment-help">Starting a release advances this branch to the selected tested commit.</p>
-        </div>
-      </div>
     </section>
     <section class="settings-group" data-source>
       <h2>Starting point for new branches</h2>
@@ -66,7 +52,7 @@
       <button class="primary-action" type="submit">Review branches</button>
     </div>
   </form>
-  <p class="settings-note">Ready tickets wait until both branches are available.
+  <p class="settings-note">Ready tickets wait until the testing branch is available.
     Resume from Board settings → General → Run setup wizard.</p>
 </main>
 <script type="module" th:src="@{/board-setup.js}"></script>

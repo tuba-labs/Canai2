@@ -120,6 +120,7 @@
   <li class="ticket-card" th:unless="${reuse}"
       th:with="type=${ticket.type.name()}, attention=${ticketAttention.get(ticket.id)},
                manual=${stage == 'MANUAL_TEST'},
+               frozen=${manual && boardRows.tickets.get(ticket.id).inCandidate},
                card=${manual ? manualTests.get(ticket.id) : null},
                summary=${boardRows.tickets.get(ticket.id).card},
                dependency=${dependencyBlocks?.get(ticket.id)},
@@ -152,7 +153,9 @@
       <span class="manual-cost" th:if="${manual}"
             th:title="${card == null ? 'Estimate unavailable' : card.tooltip}"
             th:text="${card == null ? '—' : card.cost}"></span>
-      <th:block th:replace="~{fragments/tickets :: priority(${ticket}, 'board')}"></th:block>
+      <th:block th:unless="${frozen}">
+        <th:block th:replace="~{fragments/tickets :: priority(${ticket}, 'board')}"></th:block>
+      </th:block>
     </header>
     <div class="ticket-card-meta" th:if="${type == 'YOLO'}">YOLO · unrestricted</div>
     <div class="ticket-card-meta" th:unless="${manual}">
@@ -210,7 +213,9 @@
                 th:title="${estimate?.percent != null ? 'Estimated ' + estimate.percent + '%' : null}"></progress>
     </div>
     <th:block th:unless="${manual or stage == 'TODO'}">
-      <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
+      <th:block th:unless="${frozen}">
+        <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
+      </th:block>
     </th:block>
     <div class="ticket-card-meta manual-summary"
          th:if="${manual and (reviewCounts != null or hookSucceeded.contains(ticket.id))}">
@@ -233,7 +238,9 @@
          th:text="|Product knowledge reviewed ${counts?.reviewed ?: 0}/${counts?.total ?: 0}|"></a>
     </div>
     <footer class="ticket-card-footer" th:if="${manual or stage == 'TODO'}">
-      <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
+      <th:block th:unless="${frozen}">
+        <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
+      </th:block>
       <form class="ticket-delete-request" th:if="${stage == 'TODO'}" method="get"
             th:action="@{/r/{id}/tickets/{key}/delete(id=${board.id},key=${ticket.id.value})}"
             th:attr="data-version=${ticket.version}">
@@ -251,7 +258,7 @@
         <span th:unless="${card != null}" title="Goal results unavailable">—</span>
         <input type="checkbox" autocomplete="off" form="approve-tests" name="selected"
                th:value="|${ticket.id.value}:${ticket.responseVersion}|"
-               th:disabled="${card == null}"
+               th:disabled="${card == null || frozen}"
                th:attr="aria-label=|Select ticket ${ticket.id.value}|,
                         data-revision=${card?.goals?.revision},
                         data-ai-failed=${card?.aiFailed}, data-unverified=${card?.unverified},

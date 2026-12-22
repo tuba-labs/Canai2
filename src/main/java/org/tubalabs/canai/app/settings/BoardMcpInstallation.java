@@ -28,41 +28,39 @@ public class BoardMcpInstallation {
     return run(board, Optional.empty());
   }
 
-  public Status install(BoardBaseDbo board, String testing, String deployment, String revision) {
+  public Status install(BoardBaseDbo board, String testing, String revision) {
     synchronized (settings.branchLock(board)) {
-      return run(board, Optional.of(new Submission(testing, deployment, revision)));
+      return run(board, Optional.of(new Submission(testing, revision)));
     }
   }
 
   private Status run(BoardBaseDbo board, Optional<Submission> request) {
     String testing = "";
-    String deployment = "";
     try {
       final BoardBranches branches = settings.loadBranches(board);
       testing = branches.testingBranch().orElse("");
-      deployment = branches.deploymentBranch().orElse("");
-      if (testing.isEmpty() || testing.equalsIgnoreCase(deployment)) {
-        throw new McpConfigException("Save a testing branch distinct from deployment.");
+      if (testing.isEmpty()) {
+        throw new McpConfigException("Save a testing branch.");
       }
       if (request.isPresent()) {
-        request.orElseThrow().requireMatch(testing, deployment);
+        request.orElseThrow().requireMatch(testing);
       }
       final CodexMcpConfig config = new CodexMcpConfig(endpoints.forBoard(board));
       final Target target = new Target(boards.checkoutDirectory(board), boards.remote(board),
           testing, config::appendTo);
       if (request.isEmpty()) {
-        return new Status(testing, deployment, git.inspect(target));
+        return new Status(testing, git.inspect(target));
       }
       final Result result = git.install(target, request.orElseThrow().revision(),
           () -> writer(board, branches));
-      return new Status(testing, deployment, result);
+      return new Status(testing, result);
     } catch (final McpConfigException e) {
-      return new Status(testing, deployment, Result.attention("", e.getMessage()));
+      return new Status(testing, Result.attention("", e.getMessage()));
     } catch (final GitHubAppException e) {
-      return new Status(testing, deployment, Result.attention("",
+      return new Status(testing, Result.attention("",
           "Check GitHub App repository access and contents permissions, then check status again."));
     } catch (final IOException | IllegalArgumentException | GitCheckoutException e) {
-      return new Status(testing, deployment, Result.attention("",
+      return new Status(testing, Result.attention("",
           "Check the saved branches and the source checkout, then reload Board settings."));
     }
   }
@@ -78,12 +76,12 @@ public class BoardMcpInstallation {
     }
   }
 
-  public record Status(String testing, String deployment, Result result) {
+  public record Status(String testing, Result result) {
   }
 
-  private record Submission(String testing, String deployment, String revision) {
-    void requireMatch(String savedTesting, String savedDeployment) {
-      if (!savedTesting.equals(testing) || !savedDeployment.equals(deployment)) {
+  private record Submission(String testing, String revision) {
+    void requireMatch(String savedTesting) {
+      if (!savedTesting.equals(testing)) {
         throw new McpConfigException("Saved branches changed. Reload Board settings.");
       }
     }

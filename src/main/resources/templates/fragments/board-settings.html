@@ -28,17 +28,6 @@
           </p>
         </div>
       </div>
-      <div class="settings-row">
-        <label class="settings-label" for="deploymentBranch">Deployment branch</label>
-        <div class="settings-control">
-          <input type="text" th:field="*{deploymentBranch}" placeholder="deploy"
-                 aria-describedby="deployment-branch-help" autocapitalize="none" spellcheck="false">
-          <p data-search-description class="settings-note" id="deployment-branch-help">
-            Starting a release advances this branch to the selected testing commit.
-            <a th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check saved branches</a>
-          </p>
-        </div>
-      </div>
       <div class="settings-row" id="codex-mcp">
         <label class="settings-label" for="mcp-install">Codex MCP</label>
         <div class="settings-control">
@@ -336,7 +325,6 @@
         th:data-inspect="@{/r/{id}/settings/mcp(id=${board.id})}">
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
     <input type="hidden" name="testing">
-    <input type="hidden" name="deployment">
     <input type="hidden" name="revision">
   </form>
 </div>

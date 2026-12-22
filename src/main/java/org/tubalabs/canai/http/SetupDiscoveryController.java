@@ -37,7 +37,7 @@ class SetupDiscoveryController {
   ModelAndView discovery(@PathVariable String id, HttpSession session) throws IOException {
     final BoardBaseDbo board = board(id);
     final BoardBranches saved = settings.loadBranches(board);
-    if (saved.testingBranch().isEmpty() || saved.deploymentBranch().isEmpty()) {
+    if (saved.testingBranch().isEmpty()) {
       return new ModelAndView("redirect:/r/{id}/setup");
     }
     final UUID confirmation = UUID.randomUUID();

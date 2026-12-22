@@ -42,7 +42,7 @@ public record RecoveryDraft(RecoveryRequest request, TicketType type, String rec
           """.formatted(ticket.id(), ticket.version(), failure.attempt(), stage,
               failure.diagnostic().map(TicketExplanation::problem).orElse(
                   failure.kind() == RecoveryFailure.Kind.PREPARATION
-                      ? "Deployment verification failed." : "Release approval failed."),
+                      ? "Candidate verification failed." : "Release approval failed."),
               evidence(ticket, failure, checkpoint), plan.uncertainty(), plan.steps(), plan.risk());
       return new RecoveryDraft(request, plan.type(), plan.recommendation(), plan.risk(),
           "Recover " + ticket.id() + " · " + plan.subject(), text, List.of(plan.goal(),
@@ -56,7 +56,7 @@ public record RecoveryDraft(RecoveryRequest request, TicketType type, String rec
   private static String evidence(TicketMetadata ticket, RecoveryFailure failure,
       Optional<TicketMergeDbo> checkpoint) {
     final StringBuilder text = new StringBuilder(failure.diagnostic().map(TicketExplanation::state)
-        .orElse("Release inputs captured. Check deployment and tag state before retrying."));
+        .orElse("Release inputs captured. Check the candidate, report and tags before retrying."));
     failure.diagnostic().stream().flatMap(item -> item.evidence().stream())
         .forEach(line -> text.append("\n- ").append(line));
     checkpoint.ifPresent(merge -> {

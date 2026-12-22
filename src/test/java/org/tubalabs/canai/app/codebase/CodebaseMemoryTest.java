@@ -81,6 +81,6 @@ class CodebaseMemoryTest {
   }
 
   private BoardBranches branch(String name) {
-    return new BoardBranches(Optional.of(name), Optional.empty());
+    return new BoardBranches(Optional.of(name));
   }
 }

@@ -72,6 +72,8 @@ class TicketHistoryTest extends TicketRepositoryFixture {
     final TicketDbo ready = store.tickets().saveTicket(testing.toBuilder().ready(true).build());
     final TicketDbo first = release("abandoned");
     store.releases().decide(first.id(), first.version(), false, TESTED);
+    assertThat(history(first.id()).closure()).isEqualTo(Closure.ACTIVE);
+    close(store.tickets().find(first.id()).orElseThrow());
     assertThat(history(first.id()).closure()).isEqualTo(Closure.RELEASE_ABANDONED);
     assertThat(history(id).releases()).singleElement().satisfies(release -> {
       assertThat(release.accepted()).isFalse();
@@ -84,7 +86,7 @@ class TicketHistoryTest extends TicketRepositoryFixture {
     assertThat(history(id).releases()).noneMatch(TicketHistory.Release::accepted);
     final TicketDbo archiving = step(releasing, STEPS.ARCHIVING);
     assertThat(history(id).delivery()).isEqualTo(Delivery.UNKNOWN);
-    close(ready);
+    store.releases().archiveMember(store.releases().members(candidate.id()).getFirst(), ready);
     close(archiving);
     final Path pointer = checkout.resolve(".canai/active-release.yml");
     final String saved = Files.readString(pointer);

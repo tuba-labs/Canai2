@@ -31,7 +31,7 @@ abstract class BoardPromptFixture extends TicketRepositoryFixture {
   BoardPromptService prompts;
   PromptTemplates appTemplates;
   BoardSettingsDbo settings = BoardSettingsDbo.builder()
-      .testingBranch(Optional.of("integration/ui")).deploymentBranch(Optional.of("release/ui"))
+      .testingBranch(Optional.of("integration/ui"))
       .build();
 
   @BeforeAll

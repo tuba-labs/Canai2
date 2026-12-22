@@ -6,7 +6,7 @@ Isolated checkout without implementation publication tools.
    Canai refreshes read-only origin each attempt, verifies and publishes.
    Never pull, switch branches, push or tag.
 2. Complete the prepared non-fast-forward merge of branchName into testing.
-   Never target deploymentBranch. If pending, verify
+   If pending, verify
    HEAD equals targetRef and MERGE_HEAD equals sourceRef.
 3. Resolve only conflicted files per design and answers. Preserve testing changes.
 
@@ -43,6 +43,5 @@ Follow repository merge rules and explicit user requests.
 - Use failed for tool or environment errors, needs_input for blocking decisions.
 
 testingRef: `refs/remotes/origin/${testingBranch}`
-deploymentBranch: `${deploymentBranch}`
 ${fullTicket}
 ${operation}

@@ -10,12 +10,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import org.tubalabs.canai.board.ticket.TicketId;
 
 /**
  * A per-ticket workspace on the same filesystem as both active and archived records.
  */
 public final class TicketTransactions {
+  private final Consumer<TicketId> beforeWrite;
   private final TicketFiles files;
   private final Clock clock;
   private final Path work;
@@ -31,6 +33,12 @@ public final class TicketTransactions {
 
   public TicketTransactions(TicketFiles files, Clock clock,
       BiConsumer<TicketId, Optional<Path>> published) {
+    this(files, clock, published, ignored -> {});
+  }
+
+  public TicketTransactions(TicketFiles files, Clock clock,
+      BiConsumer<TicketId, Optional<Path>> published, Consumer<TicketId> beforeWrite) {
+    this.beforeWrite = beforeWrite;
     this.files = files;
     this.clock = clock;
     this.published = published;
@@ -54,6 +62,11 @@ public final class TicketTransactions {
   }
 
   public TicketWrite begin(TicketId id, Path entity) throws IOException {
+    beforeWrite.accept(id);
+    return beginArchive(id, entity);
+  }
+
+  public TicketWrite beginArchive(TicketId id, Path entity) throws IOException {
     files.requireTicketPath(id, entity);
     final Path staging = entity.startsWith(files.privateTickets()) ? privateWork() : work;
     files.prepareIgnoredDirectory(staging);

@@ -22,9 +22,9 @@ import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
 
 class BoardMcpStatusTest {
   private static final BoardBaseDbo BOARD = new BoardBaseDbo("team", "Team", "remote", null);
-  private static final Status MISSING = new Status("test", "main",
+  private static final Status MISSING = new Status("test",
       new Result("a", State.MISSING, ""));
-  private static final Status CURRENT = new Status("test", "main",
+  private static final Status CURRENT = new Status("test",
       new Result("b", State.CURRENT, ""));
   private final Clock clock = mock(Clock.class);
   private final BoardMcpInstallation installation = mock(BoardMcpInstallation.class);
@@ -40,19 +40,19 @@ class BoardMcpStatusTest {
   @Test
   void reusesInspectionsUntilExpiryOrBranchChangeAndRefreshesAfterInstall() throws IOException {
     when(clock.instant()).thenReturn(Instant.EPOCH);
-    when(settings.loadBranches(BOARD)).thenReturn(branches("test", "main"));
-    final Status error = new Status("test", "main", Result.attention("", "Retry"));
-    final Status changed = new Status("next", "main", new Result("c", State.MISSING, ""));
+    when(settings.loadBranches(BOARD)).thenReturn(branches("test"));
+    final Status error = new Status("test", Result.attention("", "Retry"));
+    final Status changed = new Status("next", new Result("c", State.MISSING, ""));
     when(installation.inspect(BOARD)).thenReturn(error, MISSING, changed);
     assertThat(status.cached(BOARD)).isEqualTo(error);
     when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(3599));
     assertThat(status.cached(BOARD)).isEqualTo(error);
     when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(3600));
     assertThat(status.cached(BOARD)).isEqualTo(MISSING);
-    when(installation.install(BOARD, "test", "main", "a")).thenReturn(CURRENT);
-    assertThat(status.install(BOARD, "test", "main", "a")).isEqualTo(CURRENT);
+    when(installation.install(BOARD, "test", "a")).thenReturn(CURRENT);
+    assertThat(status.install(BOARD, "test", "a")).isEqualTo(CURRENT);
     assertThat(status.cached(BOARD)).isEqualTo(CURRENT);
-    when(settings.loadBranches(BOARD)).thenReturn(branches("next", "main"));
+    when(settings.loadBranches(BOARD)).thenReturn(branches("next"));
     assertThat(status.cached(BOARD)).isEqualTo(changed);
     verify(installation, times(3)).inspect(BOARD);
   }
@@ -60,7 +60,7 @@ class BoardMcpStatusTest {
   @Test
   void shortenedLifetimeTakesEffectOnTheNextPassiveCheck() throws IOException {
     when(clock.instant()).thenReturn(Instant.EPOCH);
-    when(settings.loadBranches(BOARD)).thenReturn(branches("test", "main"));
+    when(settings.loadBranches(BOARD)).thenReturn(branches("test"));
     when(installation.inspect(BOARD)).thenReturn(MISSING, CURRENT);
     assertThat(status.cached(BOARD)).isEqualTo(MISSING);
     when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(15));
@@ -71,19 +71,19 @@ class BoardMcpStatusTest {
   @Test
   void rechecksAfterARejectedSubmissionAndExplicitInspection() throws IOException {
     when(clock.instant()).thenReturn(Instant.EPOCH);
-    when(settings.loadBranches(BOARD)).thenReturn(branches("test", "main"));
+    when(settings.loadBranches(BOARD)).thenReturn(branches("test"));
     when(installation.inspect(BOARD)).thenReturn(CURRENT, MISSING, CURRENT);
-    when(installation.install(BOARD, "old", "main", "a"))
-        .thenReturn(new Status("test", "main", Result.attention("", "Branches changed")));
+    when(installation.install(BOARD, "old", "a"))
+        .thenReturn(new Status("test", Result.attention("", "Branches changed")));
     assertThat(status.cached(BOARD)).isEqualTo(CURRENT);
-    status.install(BOARD, "old", "main", "a");
+    status.install(BOARD, "old", "a");
     assertThat(status.cached(BOARD)).isEqualTo(MISSING);
     assertThat(status.inspect(BOARD)).isEqualTo(CURRENT);
     assertThat(status.cached(BOARD)).isEqualTo(CURRENT);
     verify(installation, times(3)).inspect(BOARD);
   }
 
-  private BoardBranches branches(String testing, String deployment) {
-    return new BoardBranches(Optional.of(testing), Optional.of(deployment));
+  private BoardBranches branches(String testing) {
+    return new BoardBranches(Optional.of(testing));
   }
 }

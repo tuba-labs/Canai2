@@ -57,7 +57,7 @@ class BoardDeploymentIT {
     hooks.save(board, new BoardHookSettingsDbo(Map.of(), plan));
     final BoardSettingsManager settings = mock(BoardSettingsManager.class);
     when(settings.loadBranches(board)).thenReturn(
-        new BoardBranches(Optional.of("test"), Optional.empty()));
+        new BoardBranches(Optional.of("test")));
     final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
     final DeploymentLogs logs = new DeploymentLogs(runtime, yaml);

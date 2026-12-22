@@ -77,8 +77,7 @@ class TicketWorkspace {
     final boolean design = ticket.ticketSubState().orElseThrow()
         == TicketStatus.RUNNING.substate().DESIGNING;
     try {
-      if (source.branches().testingBranch().filter(branch::equals).isPresent()
-          || source.branches().deploymentBranch().filter(branch::equals).isPresent()) {
+      if (source.branches().testingBranch().filter(branch::equals).isPresent()) {
         throw GitFailure.BRANCH_COLLISION.failure();
       }
       final Checkout checkout;

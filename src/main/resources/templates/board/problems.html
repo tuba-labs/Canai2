@@ -112,10 +112,10 @@
             Ready tickets stay queued. Canai retries failed remote checks after one minute.
           </p>
           <p role="status" th:if="${checkedCommit != null && #lists.isEmpty(branchProblems)}">
-            Both branches are readable. Fetched testing commit <code th:text="${checkedCommit}"></code>.
+            The testing branch is readable. Fetched testing commit <code th:text="${checkedCommit}"></code>.
           </p>
           <p class="settings-note" th:if="${checkedCommit == null && #lists.isEmpty(branchProblems)}">
-            Check both remote branches and fetch the testing commit without starting a ticket.
+            Fetch the remote testing commit without starting a ticket.
           </p>
           <form class="ticket-feedback-actions" method="post"
                 th:action="@{/r/{id}/problems/check-branches(id=${board.id})}">
@@ -190,7 +190,7 @@
       <h2 id="hook-issues">Hook failure history</h2>
       <p class="settings-note" th:if="${#lists.isEmpty(hookProblems)}">No hook failures recorded.</p>
       <p class="settings-note" th:unless="${#lists.isEmpty(hookProblems)}">
-        Ticket processing continues after a hook fails. Check the deployment before testing or accepting a candidate.
+        Ticket processing continues after a hook fails. Check the hook log before retrying any deployment.
         Log paths are relative to the Canai runtime directory.
       </p>
       <div class="settings-row" th:each="failure : ${hookProblems}">

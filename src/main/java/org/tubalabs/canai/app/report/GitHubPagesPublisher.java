@@ -130,8 +130,7 @@ final class GitHubPagesPublisher implements ReportPublisher {
   private Path site(BoardBaseDbo board, Target target) throws IOException {
     final BoardSettingsDbo current = settings.boardOverrides(board);
     if (!current.publishBlog()
-        || current.testingBranch().filter(target::reserved).isPresent()
-        || current.deploymentBranch().filter(target::reserved).isPresent()) {
+        || current.testingBranch().filter(target::reserved).isPresent()) {
       throw new IOException("Check development blog and branch settings.");
     }
     return BlogLocation.site(boards.boardCheckoutDirectory(board), board);

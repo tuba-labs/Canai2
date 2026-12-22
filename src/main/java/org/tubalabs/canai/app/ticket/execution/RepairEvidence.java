@@ -37,7 +37,6 @@ record RepairEvidence(TicketGitRepoStorage store, TicketRepairDbo attempt) {
         .append("\nTicket branch ").append(TicketBranchName.forTicket(ticket.metadata()))
         .append("\nTesting ").append(source.branches().testingBranch().orElseThrow())
         .append(" at ").append(source.commit())
-        .append("\nDeployment ").append(source.branches().deploymentBranch().orElseThrow())
         .append(workspace ? "\nInspecting ticket workspace." : "\nInspecting source checkout.");
     store.prompts().workFailure(id, attempt.blocker()).ifPresent(item ->
         text.append("\nReported failure ").append(item.explanation()));

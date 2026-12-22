@@ -9,7 +9,7 @@ import lombok.Builder;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
-@JsonIgnoreProperties("restartBehaviour")
+@JsonIgnoreProperties({"restartBehaviour", "deploymentBranch"})
 @Builder(toBuilder = true)
 public record BoardSettingsDbo(
     @JsonAlias("maxParallelism") Optional<Integer> writeParallelism,
@@ -23,7 +23,6 @@ public record BoardSettingsDbo(
     Optional<EngineChoice> suggestedMergeEngine,
     Optional<EngineChoice> suggestedWithdrawTicketEngine,
     Optional<String> testingBranch,
-    Optional<String> deploymentBranch,
     Optional<RunningPlacement> runningPlacement,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean knowledgeDisabled,
     Boolean showWhip,
@@ -64,7 +63,6 @@ public record BoardSettingsDbo(
     suggestedWithdrawTicketEngine =
         Objects.requireNonNullElse(suggestedWithdrawTicketEngine, Optional.empty());
     testingBranch = Objects.requireNonNullElse(testingBranch, Optional.empty());
-    deploymentBranch = Objects.requireNonNullElse(deploymentBranch, Optional.empty());
     runningPlacement = Objects.requireNonNullElse(runningPlacement, Optional.empty());
     recoveryTimeoutSeconds = Objects.requireNonNullElse(recoveryTimeoutSeconds, Optional.empty());
     cacheSeconds = Objects.requireNonNullElse(cacheSeconds, Optional.empty());
@@ -73,7 +71,7 @@ public record BoardSettingsDbo(
   }
 
   public BoardBranches branches() {
-    return new BoardBranches(testingBranch, deploymentBranch);
+    return new BoardBranches(testingBranch);
   }
 
   public int factLimit() {

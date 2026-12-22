@@ -29,6 +29,9 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPublicationDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.recovery.TicketRecoveryDbo;
+import org.tubalabs.canai.board.ticket.release.CandidateEventDbo;
+import org.tubalabs.canai.board.ticket.release.CandidateGoalDbo;
+import org.tubalabs.canai.board.ticket.release.CandidateTicketDbo;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.AiReviewDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
@@ -46,6 +49,7 @@ import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 public class TicketDocuments {
   public List<TicketDocument<?>> children() {
     return List.of(dependencies(), origins(), recoveries(), maintenanceEvents(), releaseMembers(),
+        candidateTickets(), candidateGoals(), candidateEvents(),
         merges(), checkoutRefreshes(), dependencyReviews(),
         repairs(), reportImages(), ticketComments(), ticketAttachments(), ticketCategories(),
         ticketMemories(), ticketGoals(), testResponses(), aiTests(), aiReviews(),
@@ -75,6 +79,24 @@ public class TicketDocuments {
   @Bean
   public TicketDocument<TicketOriginDbo> origins() {
     return new TicketDocument<>(TicketOriginDbo.class, "origins");
+  }
+
+  @Bean
+  public TicketDocument<CandidateTicketDbo> candidateTickets() {
+    return new TicketDocument<>(CandidateTicketDbo.class, "candidateTickets", "metadata.yml",
+        Map.of("history", "history.md"));
+  }
+
+  @Bean
+  public TicketDocument<CandidateGoalDbo> candidateGoals() {
+    return new TicketDocument<>(CandidateGoalDbo.class, "candidateGoals", "metadata.yml",
+        Map.of("text", "goal.md"));
+  }
+
+  @Bean
+  public TicketDocument<CandidateEventDbo> candidateEvents() {
+    return new TicketDocument<>(CandidateEventDbo.class, "candidateEvents", "metadata.yml",
+        Map.of("comment", "comment.md", "testedGoalText", "goal.md"));
   }
 
   @Bean

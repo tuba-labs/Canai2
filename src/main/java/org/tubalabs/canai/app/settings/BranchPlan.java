@@ -10,18 +10,18 @@ import org.tubalabs.canai.board.BoardBranches;
 
 /** The exact creation request shown to the operator, retained only until confirmation. */
 public record BranchPlan(UUID confirmation, BoardBranches previous, String testing,
-                         String deployment, String source, String commit, Set<String> missing) {
+                         String source, String commit, Set<String> missing) {
 
   static BranchPlan review(BoardBranches previous, Map<String, String> heads, String testing,
-      String deployment, String source) {
-    final BoardBranches pair = new BoardBranches(Optional.of(testing), Optional.of(deployment));
-    final Set<String> missing = List.of(testing, deployment).stream()
+      String source) {
+    final BoardBranches pair = new BoardBranches(Optional.of(testing));
+    final Set<String> missing = List.of(testing).stream()
         .filter(name -> !heads.containsKey(name)).collect(Collectors.toUnmodifiableSet());
     if (!missing.isEmpty() && !heads.containsKey(source)) {
       throw new IllegalArgumentException("Choose an available source branch.");
     }
     return new BranchPlan(UUID.randomUUID(), previous, pair.testingBranch().orElseThrow(),
-        pair.deploymentBranch().orElseThrow(), source, heads.getOrDefault(source, ""), missing);
+        source, heads.getOrDefault(source, ""), missing);
   }
 
   void verify(Map<String, String> heads) {
@@ -30,8 +30,7 @@ public record BranchPlan(UUID confirmation, BoardBranches previous, String testi
           + "Review the list to use it or choose another name.");
     }
     if (!missing.isEmpty() && !commit.equals(heads.get(source))
-        || !missing.contains(testing) && !heads.containsKey(testing)
-        || !missing.contains(deployment) && !heads.containsKey(deployment)) {
+        || !missing.contains(testing) && !heads.containsKey(testing)) {
       throw new IllegalArgumentException("Remote branches changed. Review the new list.");
     }
   }
