@@ -1,0 +1,1 @@
+Deleting a populated category and its reviewed entries succeeds during unrelated ticket activity.

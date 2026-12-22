@@ -1,0 +1,1 @@
+A category whose reviewed contents have changed is rejected without deleting or moving unreviewed entries.
