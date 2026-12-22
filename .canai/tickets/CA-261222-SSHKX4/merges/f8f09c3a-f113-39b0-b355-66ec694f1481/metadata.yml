@@ -1,0 +1,9 @@
+ticketId: "CA-261222-SSHKX4"
+id: "f8f09c3a-f113-39b0-b355-66ec694f1481"
+source: "ea1dfedf6b259a56d34ce39f675ab13156500b4a"
+inputs:
+  sourceBranch: "canai/CA-261222-SSHKX4"
+  source: "ea1dfedf6b259a56d34ce39f675ab13156500b4a"
+  targetBranch: "test"
+  target: "81b0770771e000a072ba19f995658ba63d1a9743"
+publicationIteration: 1
