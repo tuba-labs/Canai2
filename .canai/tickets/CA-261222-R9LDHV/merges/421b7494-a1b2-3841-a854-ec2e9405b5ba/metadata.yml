@@ -1,0 +1,9 @@
+ticketId: "CA-261222-R9LDHV"
+id: "421b7494-a1b2-3841-a854-ec2e9405b5ba"
+source: "288ab4d1bbc5157897f76fc943d532490627dc09"
+inputs:
+  sourceBranch: "canai/CA-261222-R9LDHV"
+  source: "288ab4d1bbc5157897f76fc943d532490627dc09"
+  targetBranch: "test"
+  target: "758d58f2f9a87800c254bc1f2b4b915bfe725512"
+publicationIteration: 1

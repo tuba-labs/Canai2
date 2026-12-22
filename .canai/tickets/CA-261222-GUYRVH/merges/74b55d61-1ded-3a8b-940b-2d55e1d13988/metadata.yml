@@ -1,0 +1,9 @@
+ticketId: "CA-261222-GUYRVH"
+id: "74b55d61-1ded-3a8b-940b-2d55e1d13988"
+source: "cf57d4dcf97be3a96e1b65215d462200c57ab734"
+inputs:
+  sourceBranch: "canai/CA-261222-GUYRVH"
+  source: "cf57d4dcf97be3a96e1b65215d462200c57ab734"
+  targetBranch: "test"
+  target: "758d58f2f9a87800c254bc1f2b4b915bfe725512"
+publicationIteration: 1
