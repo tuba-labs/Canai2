@@ -1,0 +1,1 @@
+How should Code health finish when there are no actionable findings or a reviewer explicitly selects no fixes? I recommend archiving the ticket with its complete report and skipping implementation and manual testing. This preserves the investigation history and allows the next scheduled review to start.
