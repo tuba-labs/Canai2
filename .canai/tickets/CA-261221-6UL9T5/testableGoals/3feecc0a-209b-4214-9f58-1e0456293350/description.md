@@ -1,0 +1,1 @@
+Missing root AGENTS.md, a mere Knowledge mention and instructions directing agents to maintain separate product requirements produce warnings. Clear Knowledge authority without conflicting instructions produces a compatible assessment.

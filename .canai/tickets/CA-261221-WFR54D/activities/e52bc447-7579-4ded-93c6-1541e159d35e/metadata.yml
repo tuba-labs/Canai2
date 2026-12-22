@@ -1,0 +1,10 @@
+ticketId: "CA-261221-WFR54D"
+id: "e52bc447-7579-4ded-93c6-1541e159d35e"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "021e329c-4427-4fb1-8a79-b84d4dd6e738"
+interval:
+  startMs: 669508
+  endMs: 720647
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

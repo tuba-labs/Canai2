@@ -1,0 +1,16 @@
+id: "3018b1c7-4758-3901-9035-bcf629ea55b5"
+sequence: 67
+ticket: "CA-261221-R3U7DJ"
+proposal: !<create>
+  filename: "98ebf1f2-1320-38d6-bc27-fbe01f464e25.md"
+  categories:
+  - "Board layout"
+  content: "Investigating a ticket opens an unsaved draft with a ticket link. Capture\
+    \ the ticket context on first send, keep it outside the visible message and reuse\
+    \ that snapshot on retry."
+origin:
+  ticketId: "CA-261221-R3U7DJ"
+  exchange: "3e548c43-a2d8-4477-863d-638841b7ae62"
+  source: "ee400b38916ccf8f917c91e1c6c4eb58ad194f58"
+summary: "Keep linked investigation context separate from chat messages."
+entryId: "23ab1030-2d2f-3c6c-959d-3dc9f5993feb"

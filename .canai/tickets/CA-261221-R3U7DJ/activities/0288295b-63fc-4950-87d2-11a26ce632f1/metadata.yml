@@ -1,0 +1,10 @@
+ticketId: "CA-261221-R3U7DJ"
+id: "0288295b-63fc-4950-87d2-11a26ce632f1"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "3e548c43-a2d8-4477-863d-638841b7ae62"
+interval:
+  startMs: 841234
+  endMs: 848041
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

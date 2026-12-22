@@ -1,0 +1,20 @@
+ticketId: "CA-261221-WFR54D"
+id: "021e329c-4427-4fb1-8a79-b84d4dd6e738"
+successfullyCalled: true
+timestamp: "2026-12-22T00:03:08.0532723Z"
+tokenUse:
+  inputTokens: 8032135
+  cachedInputTokens: 7904347
+  outputTokens: 13973
+sessionId: "01a29b02-1f56-7bc3-8c28-18e54e095716"
+timing:
+  elapsedMs: 850918
+  testMs: 341934
+  commandMs: 26657
+  modelMs: 409786
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "4.74296280"
