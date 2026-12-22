@@ -1,0 +1,13 @@
+ticketId: "CA-261222-STWJBN"
+id: "9e9212b9-6615-433f-b862-7bbcd716dffb"
+timing:
+  started: "2026-12-22T00:21:01.457714600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 15100
+    PROMPT: 279
+    FIRST_INVOCATION: 13042
+    LAUNCH: 22
+    INVOCATION: 13042
+    STARTUP: 2058

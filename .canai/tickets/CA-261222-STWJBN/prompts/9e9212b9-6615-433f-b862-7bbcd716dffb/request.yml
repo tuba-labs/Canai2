@@ -1,0 +1,9 @@
+ticketId: "CA-261222-STWJBN"
+id: "9e9212b9-6615-433f-b862-7bbcd716dffb"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-22T00:21:14.36722Z"
