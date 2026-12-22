@@ -1,9 +1,8 @@
 id: "CA-261222-78GQHK"
-version: 25
+version: 26
 title: "Install Codebase Memory"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MAINTENANCE_VERIFY"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,7 +17,7 @@ ready: false
 skipDesign: false
 aiTests: false
 created: "2026-12-22T12:44:14.0938496Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "MAINTENANCE"
 maintenance:

@@ -1,9 +1,10 @@
 id: "CA-261222-QX5U4T"
-version: 3
+version: 4
 title: "\"The AI has asked to save Product knowledge\" during interview should be\
   \ more visible"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -14,7 +15,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-22T22:05:59.6875625Z"
