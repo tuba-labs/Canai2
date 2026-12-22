@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.prompts;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -72,11 +73,14 @@ public final class BoardPromptService implements PromptGeneratorService {
         ? KnowledgeVersion.disabled() : knowledge.get();
     return store.readSnapshot(id, () -> {
       final List<String> fields = List.of("fullTicket");
+      final Instant now = clock.instant();
       final TicketPromptContext context = new TicketPromptContext(new PromptInput.Saved(id),
-          store, memories, clock.instant(), fields, BoardBranches.unset(),
+          store, memories, now, fields, BoardBranches.unset(),
           Optional.of(version.snapshot()), board.factLimit());
+      final String evidence = context.values(fields).get("fullTicket")
+          + InvestigationContext.timing(store, store.metadata(id), now);
       return new InvestigationTicket(id, context.type() == TicketType.YOLO,
-          EvidenceText.withoutCredentials(context.values(fields).get("fullTicket")));
+          EvidenceText.withoutCredentials(evidence));
     });
   }
 

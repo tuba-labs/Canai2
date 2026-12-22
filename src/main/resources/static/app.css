@@ -2584,7 +2584,8 @@ details.dependency-review { margin-block: .6rem; }
 }
 .ticket-branch-name code { color: var(--muted); }
 .ticket-branch-name > input { min-width: 0; flex: 1; font-family: monospace; }
-.ticket-editor-id { margin-bottom: .6rem; }
+.ticket-editor-id { align-items: center; margin-bottom: .6rem; }
+.ticket-investigation { margin-inline-start: auto; }
 .ticket-tabs { margin-block-end: .75rem; }
 .ticket-tabs a { text-decoration: none; }
 #ai-history, #publications {
