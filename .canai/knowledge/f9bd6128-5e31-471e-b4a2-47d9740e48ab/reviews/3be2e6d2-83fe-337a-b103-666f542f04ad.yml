@@ -8,6 +8,20 @@ proposal: !<update>
   content: "Accept release candidate is the sole release sign-off. Failed or incomplete\
     \ manual tests warn without blocking. No goals or all passed need no warning.\
     \ Preserve recorded results."
+publication:
+  revision: "64fdd31efec0679a21a0bffd26d077eded59651e30abde5fc6181f74c2b188e4"
+  result:
+    memoryId: "e8792f1f-6952-3a43-8c00-09ef4d3f2917.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Make candidate acceptance the sole release sign-off."
+    memory: "Releases happen through accepting release candidates"
+    entryId: "7ba20550-024e-3107-8207-8ec555e0eca9"
+    title: "Separate release readiness from manual test warnings."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-22T12:12:57.723763Z"
 origin:
   ticketId: "CA-261222-4KXZ2E"
   exchange: "f9bd6128-5e31-471e-b4a2-47d9740e48ab"
