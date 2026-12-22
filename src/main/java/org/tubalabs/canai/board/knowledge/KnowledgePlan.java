@@ -13,16 +13,14 @@ import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 
-/** Resolve stable targets against the invocation, before any writes. */
+/** Resolve AI rewrites against the current catalog. Prompt revisions record historical context. */
 public final class KnowledgePlan {
   private final KnowledgeBatch batch;
   private final KnowledgeSnapshot snapshot;
-  private final Map<UUID, String> revisions;
 
   KnowledgePlan(KnowledgeBatch batch, KnowledgeSnapshot snapshot) {
     this.batch = batch;
     this.snapshot = snapshot;
-    revisions = snapshot.revisions();
     validateTargets(batch.products(), snapshot.products(), MemoryDbo::category);
     validateTargets(batch.lessons(), snapshot.lessons(), LessonDbo::categories);
   }
@@ -68,17 +66,17 @@ public final class KnowledgePlan {
     };
   }
 
-  private <T> void validateTargets(List<KnowledgeChange> changes, Map<UUID, T> entries,
+  private static <T> void validateTargets(List<KnowledgeChange> changes, Map<UUID, T> entries,
       Function<T, List<String>> categories) {
     for (final KnowledgeChange change : changes) {
       if (change instanceof Create create) {
         MemoryCategoryName.single(create.categories());
       } else if (change instanceof Update update) {
-        final UUID id = update.entryId();
-        if (!entries.containsKey(id) || !revisions.get(id).equals(batch.revisions().get(id))) {
-          throw new KnowledgeConflict("Missing, wrong-kind or stale knowledge entry " + id);
+        final T target = entries.get(update.entryId());
+        if (target == null) {
+          throw new KnowledgeConflict("Missing or wrong-kind knowledge entry " + update.entryId());
         }
-        MemoryCategoryName.single(update.assignment(categories.apply(entries.get(id))));
+        MemoryCategoryName.single(update.assignment(categories.apply(target)));
       }
     }
   }

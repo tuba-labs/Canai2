@@ -108,6 +108,7 @@ import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.memories.MemoryReview;
+import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
@@ -2624,22 +2625,25 @@ class BoardTicketEngineTest {
     assertThat(original.lessons().get(lesson.entryId())).isEqualTo(lesson);
   }
 
-  @Test
-  void rejectsInvalidMixedBatchesBeforePublishingAndRetriesWithEmptyCollections()
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void rejectsMissingOrWrongKindTargetsBeforePublishingAndRetriesWithEmptyCollections(
+      boolean missing)
       throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
     final MemorySuggestionService reviews = memories.suggestionsForBoard(board);
     final MemoryDbo product = MemoryDbo.draft("old.md", List.of("Regions"), "Original");
     memories.forBoard(board).saveMemory(product);
-    final String wrongKind = """
+    final UUID target = missing ? UUID.randomUUID() : product.entryId();
+    final String invalidBatch = """
         {"outcome":"implemented","summary":"Done",
          "report":{"excitement":"AVERAGE",
            "paragraphs":["The region is saved.","Choose a region."],"images":[]},
          "proposedProductKnowledge":[{"operation":"create","summary":"New",
          "category":"Regions","content":"New rule."}],"lessons":[%s]}
-        """.formatted(UPDATE.formatted(product.entryId(), "Lesson", "Technique"));
-    when(harness.start(any())).thenReturn(completed(wrongKind), completed(EMPTY),
+        """.formatted(UPDATE.formatted(target, "Lesson", "Technique"));
+    when(harness.start(any())).thenReturn(completed(invalidBatch), completed(EMPTY),
         completed(MERGED));
     run(next(""));
     final TicketBlocker invalid = store.blocker(id).orElseThrow();
@@ -2655,12 +2659,14 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  void changedTargetRejectsTheWholeBatchAtInvocationAndBeforeTestingPublication()
-      throws IOException {
+  void rewritesSurviveHumanEditsDuringImplementationAndAfterStagedValidation() throws IOException {
+    currentContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
-    final MemoryDbo product = MemoryDbo.draft("tenant.md", List.of("Regions"), "Initial");
-    memories.forBoard(board).saveMemory(product);
+    final MemorySuggestionService reviews = memories.suggestionsForBoard(board);
+    final MemoryDbo product = memories.forBoard(board).createProduct("Policy", List.of("Regions"),
+        "Initial policy");
+    store.categories().add(id, "Regions", "Tester");
     final String changes = """
         {"outcome":"implemented","summary":"Checked","proposedProductKnowledge":[%s],
          "report":{"excitement":"AVERAGE",
@@ -2669,26 +2675,81 @@ class BoardTicketEngineTest {
          "category":"Testing"}]}
         """.formatted(UPDATE.formatted(product.entryId(), "Policy", "Use the tenant region."));
     when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.prompt()).contains("Initial policy");
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(refresh(exchange)).startsWith("READY");
       memories.forBoard(board).saveMemory(product.toBuilder().memory("First edit").build());
-      return completed(changes);
-    }).thenReturn(completed(changes), completed(QUESTION), completed(MERGED));
+      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(changes, HEAD));
+    });
+    // Confirmation runs between staged validation and the final knowledge write.
+    doAnswer(call -> {
+      memories.forBoard(board).saveMemory(product.toBuilder().memory("Second edit")
+          .category(List.of("Operations")).build());
+      return null;
+    }).when(merges).confirm(any(), any(), any(), eq(HEAD));
     run(next(""));
-    final TicketBlocker invalid = store.blocker(id).orElseThrow();
-    assertThat(invalid.kind()).isEqualTo(TicketBlocker.Kind.INVALID_REPLY);
-    verify(git, never()).publish(any(), any(), any());
-    store.retryInvalidReply(id, store.metadata(id).version(), invalid.reference());
-    run(next(""));
-    final TicketInputDbo round = store.input().current(id).orElseThrow();
-    memories.forBoard(board).saveMemory(product.toBuilder().memory("Second edit").build());
-    store.input().answer(id, round.ticketVersion(), round.id(), "Continue");
-    run(next(""));
-    assertThat(store.blocker(id).orElseThrow().kind())
-        .isEqualTo(TicketBlocker.Kind.EXECUTION_ERROR);
-    verify(merges, never()).publish(any(), any(), any(), any());
-    assertThat(memories.suggestionsForBoard(board).pending(id)).isEmpty();
-    assertThat(memories.suggestionsForBoard(board).snapshot().lessons()).isEmpty();
-    assertThat(memories.forBoard(board).find(product.memoryId()).orElseThrow().memory())
+    verify(harness).start(any());
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.blocker(id)).isEmpty();
+    final UUID exchange = store.tested(id, 1).orElseThrow().knowledgeExchange().orElseThrow();
+    assertThat(store.knowledgeContexts().find(id, exchange).orElseThrow().revisions())
+        .containsEntry(product.entryId(), product.revision());
+    assertThat(reviews.snapshot().lessons().values()).extracting(LessonDbo::content)
+        .containsExactly("Use a fixed clock.");
+    assertThat(reviews.pending(id)).hasSize(1);
+    final MemoryReview review = reviews.pending(id).getFirst();
+    assertThat(review.suggestion().entryId()).isEqualTo(product.entryId());
+    assertThat(review.suggestion().proposal().content()).isEqualTo("Use the tenant region.");
+    assertThat(review.saved().orElseThrow().memory()).isEqualTo("Second edit");
+    assertThat(review.categories(true)).containsExactly("Testing");
+    final MemoryReview.Edit replace = new MemoryReview.Edit(MemoryReview.Mode.REPLACE, "", true);
+    assertThatThrownBy(() -> reviews.accept(review.suggestion().id(), product.revision(), replace))
+        .isInstanceOf(MemoryReviewConflict.class);
+    assertThat(reviews.snapshot().products().get(product.entryId()).memory())
         .isEqualTo("Second edit");
+    reviews.accept(review.suggestion().id(), review.revision(), replace);
+    assertThat(reviews.snapshot().products().get(product.entryId()).memory())
+        .isEqualTo("Use the tenant region.");
+  }
+
+  @Test
+  void overlappingTicketsPublishDifferentRewritesOfTheSameLesson() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final LessonDbo lesson = memories.lessonsForBoard(board).create("Clock", "Initial advice",
+        List.of("Testing"), Optional.empty());
+    final TicketId first = implementationTicket(store);
+    store.categories().add(first, "Testing", "Tester");
+    final String rewrite = EMPTY.replace("\"lessons\":[]", "\"lessons\":[%s]");
+    when(harness.start(any())).thenReturn(
+        completed(rewrite.formatted(UPDATE.formatted(lesson.entryId(), "Clock", "Freeze time."))),
+        completed(QUESTION),
+        completed(rewrite.formatted(UPDATE.formatted(lesson.entryId(), "Clock", "Inject time."))),
+        completed(MERGED), completed(MERGED));
+    run(next(""));
+    final TicketInputDbo round = store.input().current(first).orElseThrow();
+    final TicketId second = implementationTicket(store);
+    store.categories().add(second, "Testing", "Tester");
+    run(next(""));
+    assertThat(store.metadata(second).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(memories.lessonsForBoard(board).find(lesson.entryId()).orElseThrow().content())
+        .isEqualTo("Inject time.");
+
+    store.input().answer(first, round.ticketVersion(), round.id(), "Continue");
+    run(next(""));
+    assertThat(store.metadata(first).status()).isEqualTo(TicketStatus.TEST);
+    final MemorySuggestionService reopened = new BoardMemoryManager(boards)
+        .suggestionsForBoard(board);
+    assertThat(reopened.snapshot().lessons()).containsOnlyKeys(lesson.entryId());
+    final LessonDbo current = reopened.snapshot().lessons().get(lesson.entryId());
+    assertThat(current.content()).isEqualTo("Freeze time.");
+    assertThat(current.origin().ticketId()).isEqualTo(first);
+    for (final TicketId ticket : List.of(first, second)) {
+      final UUID exchange = store.tested(ticket, 1).orElseThrow().knowledgeExchange().orElseThrow();
+      assertThat(store.knowledgeContexts().find(ticket, exchange).orElseThrow().revisions())
+          .containsEntry(lesson.entryId(), lesson.revision().toString());
+    }
   }
 
   @Test

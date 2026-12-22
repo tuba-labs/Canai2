@@ -91,6 +91,8 @@ class CanaiApplicationTest {
         "org.tubalabs.canai.app.notification.problems.ProblemSchedule.poll",
         "org.tubalabs.canai.app.report.ReportSchedule.publish",
         "org.tubalabs.canai.app.board.data.BoardTicketMaintenance.dispatch",
+        "org.tubalabs.canai.app.codebase.CodebaseSchedule.poll",
+        "org.tubalabs.canai.app.codebase.LensSession.expire",
         "org.tubalabs.canai.http.BoardOverviewCache.refresh",
         "org.tubalabs.canai.app.board.data.BoardSynchronization.poll");
   }
