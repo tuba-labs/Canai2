@@ -168,6 +168,7 @@ body:has(> .investigation) {
 }
 
 .brand {
+  order: 1;
   display: flex;
   flex: none;
   align-items: center;
@@ -204,7 +205,8 @@ nav { display: flex; gap: .3rem; }
   inset-block-start: 100%;
   inset-inline-end: 0;
   inline-size: max-content;
-  max-inline-size: min(24rem, 90vw);
+  /* Leave room for the brand and gutters beside the app controls. */
+  max-inline-size: min(24rem, 100vw - 10rem);
   max-block-size: 65dvh;
   overflow: auto;
   padding: .45rem .7rem;
@@ -305,7 +307,7 @@ button.nav-icon {
 .board-tabs .board-add:hover { border-color: var(--green); }
 
 @media (max-width: 570px) {
-  .board-tabs { order: 1; flex-basis: 100%; }
+  .board-tabs { order: 2; flex-basis: 100%; }
   .main-nav { flex: 1; min-inline-size: min-content; flex-wrap: wrap-reverse; }
 }
 
@@ -1243,7 +1245,7 @@ textarea#interview-answer, .interview-comment textarea {
   width: 1.35rem;
   height: 1.35rem;
 }
-.ticket-card-type { flex: none; margin-top: .275rem; color: var(--green); }
+.ticket-card-type { order: 1; flex: none; margin-top: .275rem; color: var(--green); }
 .ticket-card-header h3 a { color: var(--ink); text-decoration: none; }
 .ticket-card-header h3 a:hover { text-decoration: underline; }
 .ticket-card-header h1 { overflow-wrap: anywhere; }

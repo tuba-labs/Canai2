@@ -11,7 +11,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.compatibility.RepositoryDiscovery.Mode;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.app.restart.RestartPendingException;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSkills;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
@@ -60,10 +62,12 @@ public class InstructionReview {
   public Result inspect(BoardBaseDbo board, boolean fresh) throws IOException {
     final Result previous = latest(board);
     try {
-      final Result result = run(board, fresh, previous, false);
+      final Result result = run(board, previous, fresh ? Mode.MANUAL : Mode.SCHEDULED);
       memories.requireEnabled(board);
       results.put(board.id(), result);
       return result;
+    } catch (final RestartPendingException restart) {
+      throw restart;
     } catch (final IOException | RuntimeException failure) {
       invalidate(board);
       throw failure;
@@ -79,7 +83,7 @@ public class InstructionReview {
       throw new ReviewFailure("Migration analysis is already running for this board.");
     }
     try {
-      final Result migration = run(board, true, current, true);
+      final Result migration = run(board, current, Mode.MIGRATION);
       memories.requireEnabled(board);
       final Result latest = latest(board);
       if (latest == null || !latest.id().equals(assessmentId)) {
@@ -91,13 +95,13 @@ public class InstructionReview {
     }
   }
 
-  private Result run(BoardBaseDbo board, boolean fresh, Result previous, boolean migration)
+  private Result run(BoardBaseDbo board, Result previous, Mode mode)
       throws IOException {
     memories.requireEnabled(board);
     final Target target = skills.testing(board);
     final Tree tree = git.tree(target);
     final MemoryService products = memories.forBoard(board);
-    if (fresh) {
+    if (mode != Mode.SCHEDULED) {
       products.refreshProducts();
     }
     final KnowledgeVersion knowledge = products.current();
@@ -106,10 +110,11 @@ public class InstructionReview {
             new ReviewFailure("Choose a design engine in Board settings and run again.")),
         knowledge.snapshot().products());
     final boolean same = previous != null && inputs.equals(previous.inputs());
-    if (migration && (!same || !previous.source().revision().equals(tree.revision()))) {
+    if (mode == Mode.MIGRATION
+        && (!same || !previous.source().revision().equals(tree.revision()))) {
       throw stale();
     }
-    if (!fresh && same && previous.watched().equals(
+    if (mode == Mode.SCHEDULED && same && previous.watched().equals(
         ReviewScope.watched(tree, previous.assessment()))) {
       final Snapshot old = previous.source();
       return old.revision().equals(tree.revision()) ? previous.toBuilder().reused(true).build()
@@ -117,7 +122,7 @@ public class InstructionReview {
               .source(new Snapshot(tree.revision(), old.files(), old.modes())).build();
     }
     final ReviewEvidence evidence = discovery.inspect(inputs, target, tree, knowledge.revision(),
-        migration);
+        mode);
     return new Result(UUID.randomUUID(), inputs, evidence.source(), evidence.assessment(),
         ReviewScope.watched(tree, evidence.assessment()), false);
   }

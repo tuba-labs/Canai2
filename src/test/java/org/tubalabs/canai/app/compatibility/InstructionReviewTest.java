@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.compatibility;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -33,6 +34,8 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.compatibility.Assessment.Kind;
 import org.tubalabs.canai.app.compatibility.Assessment.Section;
 import org.tubalabs.canai.app.compatibility.InstructionReview.Result;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartPendingException;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSkills;
@@ -71,6 +74,8 @@ class InstructionReviewTest {
   private final List<HarnessRequest> calls = new ArrayList<>();
   private InstructionReview review;
   private ReviewedPublication publisher;
+  private final RestartAdmission admission = new RestartAdmission();
+  private Runnable onStart = () -> {};
   private MemoryService products;
   private String reply;
   private String revision = "a".repeat(40);
@@ -93,6 +98,7 @@ class InstructionReviewTest {
     when(agent.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       calls.add(request);
+      onStart.run();
       assertThat(request.access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
       assertThat(request.mcp().orElseThrow().leaseTimeout()).isEmpty();
       final BoardMcpAccess.Scope scope = access.authorize(board.id(),
@@ -116,11 +122,35 @@ class InstructionReviewTest {
       return new Snapshot(revision, selected, Map.of());
     });
     access.listening(8080);
-    final RepositoryDiscovery discovery = new RepositoryDiscovery(
+    final RepositoryDiscovery discovery = new RepositoryDiscovery(admission,
         new HarnessRegistry(List.of(agent)), new CanaiRuntimeDirectory("", home.toString()),
         new HarnessRunManager(settings, Optional.of(access)), git);
     review = new InstructionReview(skills, settings, memories, git, discovery);
     publisher = new ReviewedPublication(boards, settings, memories, skills, git, review);
+  }
+
+  @Test
+  void scheduledReviewCannotLaunchAfterRestartBeginsDuringGitRead() throws IOException {
+    doAnswer(invocation -> {
+      admission.beginPreparation();
+      return null;
+    }).when(git).prepare(any(), any(), any());
+    assertThatThrownBy(() -> review.inspect(board, false))
+        .isInstanceOf(RestartPendingException.class);
+    assertThat(review.latest(board)).isNull();
+    verify(agent, never()).start(any());
+  }
+
+  @Test
+  void manualReviewCanFinishDuringRestart() throws IOException {
+    files.put(ROOT, MENTION);
+    reply = root(MENTION, false);
+    onStart = () -> {
+      admission.beginPreparation();
+      assertThat(Thread.interrupted()).isFalse();
+    };
+    assertThat(review.inspect(board, true).assessment().complete()).isTrue();
+    assertThat(calls).hasSize(1);
   }
 
   @Test
