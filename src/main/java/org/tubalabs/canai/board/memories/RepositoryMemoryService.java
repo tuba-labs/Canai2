@@ -256,6 +256,17 @@ final class RepositoryMemoryService implements MemoryService {
     refresh();
   }
 
+  synchronized void removeCategory(CategoryContents reviewed, Optional<String> destination)
+      throws IOException {
+    requireWritable();
+    final CategoryRemovalDbo plan = new CategoryRemovalDbo(reviewed.name(), destination,
+        current().revision(), reviewed.instructionRevision(),
+        Optional.ofNullable(reviewed.color()));
+    files.removals().prepare(plan);
+    refresh();
+    LessonService.invalidateOthers(this, files.root());
+  }
+
   @Override
   public List<String> listCategories() {
     return cache.categories();

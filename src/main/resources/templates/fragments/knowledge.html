@@ -134,7 +134,11 @@
       </a>
     </nav>
     <div th:if="${selected != null}">
-      <h2 th:text="${selected.category()}"></h2>
+      <div class="board-heading">
+        <h2 th:text="${selected.category()}"></h2>
+        <a class="category-delete" th:unless="${knowledgeDisabled == true}"
+           th:href="@{/r/{id}/knowledge/category-removal(id=${board.id},category=${selected.category()})}">Delete category…</a>
+      </div>
       <form class="settings-editor knowledge-editor" method="post"
             th:action="@{/r/{id}/knowledge/categories/color(id=${board.id})}">
         <input type="hidden" name="token" th:value="${token}">

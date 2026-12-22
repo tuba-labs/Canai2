@@ -18,7 +18,7 @@
       <a th:href="@{/r/{id}/knowledge/skills(id=${board.id})}"
          th:attr="aria-current=${tab == 'skills' ? 'page' : null}">Skills</a>
       <a th:href="@{/r/{id}/knowledge/categories(id=${board.id})}"
-         th:attr="aria-current=${tab == 'categories' ? 'page' : null}">Category colors and instructions</a>
+         th:attr="aria-current=${tab == 'categories' or tab == 'removal' ? 'page' : null}">Categories</a>
       <a th:href="@{/r/{id}/knowledge/merges(id=${board.id})}"
          th:attr="aria-current=${tab == 'merges' ? 'page' : null}">Category merges</a>
       <a th:href="@{/r/{id}/dreams(id=${board.id})}">Dreaming</a>
@@ -63,7 +63,7 @@
         <form th:replace="~{fragments/knowledge :: filter}"></form>
       </th:block>
       <fieldset class="read-only-knowledge" th:unless="${unavailable == true}"
-                th:disabled="${knowledgeDisabled == true and (products or advice or tab == 'merges')}"
+                th:disabled="${knowledgeDisabled == true and (products or advice or tab == 'merges' or tab == 'removal')}"
                 th:switch="${tab}">
         <th:block th:case="'entries'">
           <p class="settings-note" role="status"
@@ -106,6 +106,9 @@
         </th:block>
         <th:block th:case="'categories'">
           <section th:replace="~{fragments/knowledge :: categories}"></section>
+        </th:block>
+        <th:block th:case="'removal'">
+          <section th:replace="~{fragments/category-removal :: review}"></section>
         </th:block>
       </fieldset>
     </div>

@@ -63,6 +63,13 @@ record CategoryMergeFiles(RepositoryFiles files, Path directory, CategoryInstruc
     Files.delete(journal());
   }
 
+  void clear(String key) throws IOException {
+    final Path file = path(key);
+    if (files.regular(file)) {
+      Files.delete(file);
+    }
+  }
+
   private Path path(String key) {
     return directory.resolve(UUID.nameUUIDFromBytes(key.getBytes(UTF_8)) + ".alias");
   }

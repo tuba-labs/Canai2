@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="review" class="knowledge-review">
+  <a th:if="${contents == null}" th:href="@{/r/{id}/knowledge/categories(id=${board.id})}">Back to categories</a>
+  <th:block th:if="${contents != null}">
+    <div class="board-heading">
+      <h2 th:text="|Delete “${contents.name()}”?|"></h2>
+      <a th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${contents.name()})}">Cancel</a>
+    </div>
+    <p>Deleting this category removes its color and instructions. Tickets keep their links.
+      Problems lists any links that no longer resolve.</p>
+    <p class="settings-note" th:unless="${contents.aliases().isEmpty()}"
+       th:text="${'Also removes these aliases · ' + #strings.listJoin(contents.aliases(), ', ')}"></p>
+    <div class="knowledge-sources category-impact" th:unless="${contents.empty()}">
+      <details th:open="${contents.products().size() <= 3}">
+        <summary th:text="|Product knowledge (${contents.products().size()})|"></summary>
+        <a th:each="entry : ${contents.products()}" th:text="${entry.title()}"
+           th:href="@{/r/{id}/knowledge(id=${board.id},entry=${entry.entryId()})}"></a>
+      </details>
+      <details th:open="${contents.lessons().size() <= 3}">
+        <summary th:text="|Lessons (${contents.lessons().size()})|"></summary>
+        <a th:each="lesson : ${contents.lessons()}" th:text="${lesson.summary()}"
+           th:href="@{/r/{id}/knowledge/lessons(id=${board.id},lesson=${lesson.entryId()})}"></a>
+      </details>
+    </div>
+    <p class="settings-note" th:if="${contents.empty()}">This category has no entries.</p>
+    <p role="alert" class="board-form-error" th:if="${contents.ambiguous()}">
+      Some entries have an invalid or multiple categories. Assign each one a single category before deleting.
+    </p>
+    <th:block th:unless="${contents.ambiguous()}">
+      <form th:unless="${contents.empty()}" class="settings-group settings-editor" method="post"
+            th:action="@{/r/{id}/knowledge/category-removal/move(id=${board.id})}">
+        <th:block th:replace="~{fragments/category-removal :: fields}"></th:block>
+        <div class="settings-row">
+          <label for="destination" class="settings-label">Move all entries to</label>
+          <div class="settings-control">
+            <input id="destination" name="destination" type="text" required maxlength="256"
+                   list="destinations" th:value="${destination}" aria-describedby="destination-help">
+            <datalist id="destinations">
+              <option th:each="name : ${destinations}" th:value="${name}"></option>
+            </datalist>
+            <p class="settings-note" id="destination-help">Choose an existing category or enter a new name.</p>
+            <button class="primary-action" type="submit">Move entries and delete category</button>
+          </div>
+        </div>
+      </form>
+      <form class="settings-group" method="post"
+            th:action="@{/r/{id}/knowledge/category-removal/delete(id=${board.id})}">
+        <th:block th:replace="~{fragments/category-removal :: fields}"></th:block>
+        <div class="settings-row">
+          <span class="settings-label" th:text="${contents.empty() ? 'Delete category' : 'Delete all entries'}"></span>
+          <div class="settings-control">
+            <label class="settings-toggle">
+              <input type="checkbox" name="confirm" value="true" required>
+              <span th:text="${contents.empty() ? 'I want to delete this category.'
+                  : 'Permanently delete this category and all its entries.'}"></span>
+            </label>
+            <button class="secondary-action category-delete" type="submit"
+                    th:text="${contents.empty() ? 'Delete category' : 'Delete category and entries'}"></button>
+          </div>
+        </div>
+      </form>
+    </th:block>
+  </th:block>
+</section>
+<th:block th:fragment="fields">
+  <input type="hidden" name="token" th:value="${token}">
+  <input type="hidden" name="category" th:value="${contents.name()}">
+  <input type="hidden" name="revision" th:value="${revision}">
+</th:block>
+</body>
+</html>
