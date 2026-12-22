@@ -1,0 +1,9 @@
+ticketId: "CA-261222-JFMXQW"
+id: "3606b6c3-d57c-3313-9b1f-d6464f13f6a4"
+source: "7e813bb0f4e1ef1cc0658019d6d1271b4bbe9425"
+inputs:
+  sourceBranch: "canai/CA-261222-JFMXQW"
+  source: "7e813bb0f4e1ef1cc0658019d6d1271b4bbe9425"
+  targetBranch: "test"
+  target: "d581b5df09bcac4425701619a4bdd3723cd3c61b"
+publicationIteration: 1
