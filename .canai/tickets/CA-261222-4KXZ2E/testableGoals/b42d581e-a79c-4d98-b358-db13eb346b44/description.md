@@ -1,0 +1,1 @@
+The filter button appears at the top right of Manual test, defaults to All and cycles through All, RC, Non-RC and back to All. Each state displays the correct tickets without affecting other columns.

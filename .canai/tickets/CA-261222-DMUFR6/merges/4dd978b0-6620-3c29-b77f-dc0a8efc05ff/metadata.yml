@@ -1,10 +1,9 @@
 ticketId: "CA-261222-DMUFR6"
 id: "4dd978b0-6620-3c29-b77f-dc0a8efc05ff"
-source: "62b921dc273c260dfee3a36d13f0610e51dbf9f0"
+source: "6690a2eecc149370905b668b3fe9b4bcec82e987"
 inputs:
   sourceBranch: "canai/CA-261222-DMUFR6"
-  source: "62b921dc273c260dfee3a36d13f0610e51dbf9f0"
+  source: "6690a2eecc149370905b668b3fe9b4bcec82e987"
   targetBranch: "test"
-  target: "341941b63de848e867211a8577f17578b90bf7b3"
-verified: "5596bb5a6396ea63c61dbd93a6d015f267629205"
+  target: "d914e48bac9fda79db31ea134e6c93cb758e215c"
 publicationIteration: 1

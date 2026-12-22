@@ -1,0 +1,1 @@
+The active release panel offers Accept release candidate as the release sign-off. Successful acceptance archives exactly the captured tickets and preserves their recorded test results. Tickets merged later remain in Manual test.

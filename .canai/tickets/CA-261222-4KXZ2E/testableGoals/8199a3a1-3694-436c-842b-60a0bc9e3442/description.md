@@ -1,0 +1,1 @@
+Existing release safeguards continue to prevent acceptance or tagging when captured work is unfinished, the tested revision has changed or another genuine release blocker exists.
