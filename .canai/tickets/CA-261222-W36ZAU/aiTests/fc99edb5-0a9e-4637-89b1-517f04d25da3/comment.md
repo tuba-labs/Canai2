@@ -1,0 +1,2 @@
+Scripted Java and TypeScript replies exercised component batches and distinct inapplicable, insufficient and clear results. No live model assessed language idioms.
+Manual check: Review a Java service and a TypeScript client together. Check that SQL applies only to data access and that missing evidence is distinct from a clean review.

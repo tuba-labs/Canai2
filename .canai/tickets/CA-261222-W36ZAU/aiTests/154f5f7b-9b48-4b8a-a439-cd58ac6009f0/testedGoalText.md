@@ -1,0 +1,1 @@
+A review exceeding a single AI context is divided into multiple bounded invocations against the same reviewed testing revision, with progress and completed findings preserved across interruption and restart.

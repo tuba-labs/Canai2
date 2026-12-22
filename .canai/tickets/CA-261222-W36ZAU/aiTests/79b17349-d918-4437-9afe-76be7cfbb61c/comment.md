@@ -1,0 +1,2 @@
+Chrome, BoardSettingsControllerTest and a fresh settings manager on two boards.
+Observed: The page exposed 61 checks. SQL and authentication saved independently. Reloading the three-check fixture retained its choices while the other board kept all 61.

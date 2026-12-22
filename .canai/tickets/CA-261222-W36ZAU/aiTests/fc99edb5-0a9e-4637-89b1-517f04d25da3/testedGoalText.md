@@ -1,0 +1,1 @@
+A mixed-language repository is evaluated according to each component's applicable language and architecture. Inapplicable checks and insufficient evidence are distinguished from successful checks without findings.

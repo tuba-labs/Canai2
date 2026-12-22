@@ -1,0 +1,2 @@
+Replayed duplicate findings in the final batch and separately returned no findings.
+Observed: The report kept two distinct findings with file references, severity, confidence, evidence, impact, correction and trade-offs. The empty report entered manual testing.

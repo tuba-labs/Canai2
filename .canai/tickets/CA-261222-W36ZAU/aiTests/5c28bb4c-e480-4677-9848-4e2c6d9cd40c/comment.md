@@ -1,0 +1,2 @@
+Tested versioned manual continuation, same-window repeats, a second window and disabling Knowledge.
+Observed: The description explained both options. The same ticket resumed only outstanding batches manually or in the next enabled window. Disabling Knowledge prevented renewal.

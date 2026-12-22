@@ -1,0 +1,8 @@
+ticketId: "CA-261222-W36ZAU"
+id: "79b17349-d918-4437-9afe-76be7cfbb61c"
+goalId: "ba3ca091-9605-439d-a057-3cb5f123570d"
+implementation:
+  exchange: "9e7dfed9-e1ca-4728-ab39-dc980a4d7551"
+  source: "c335668096d9127752791a6e2a3b5027d2fc6f5b"
+created: "2026-12-22T18:17:39.8308013Z"
+verdict: "PASSED"

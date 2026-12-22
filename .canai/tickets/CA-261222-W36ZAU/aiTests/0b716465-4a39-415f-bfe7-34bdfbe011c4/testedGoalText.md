@@ -1,0 +1,1 @@
+The budget configuration explains what counts as a run, provides practical starting-budget guidance and displays consumed budget and outstanding coverage.

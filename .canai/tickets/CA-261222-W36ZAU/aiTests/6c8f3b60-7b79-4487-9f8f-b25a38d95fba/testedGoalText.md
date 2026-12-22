@@ -1,0 +1,1 @@
+Source code remains unchanged during investigation and while awaiting human selection. Neither scheduling nor Dreaming automatic approval can authorize fixes.

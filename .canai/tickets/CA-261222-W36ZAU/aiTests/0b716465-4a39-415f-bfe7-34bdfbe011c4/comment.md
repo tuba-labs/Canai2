@@ -1,0 +1,2 @@
+Checked the rendered budget guidance, saved budget and opened ticket in Chrome. Checked partial coverage in the engine test.
+Observed: Settings explained invocation costs and gave 3-run and 34-run examples. The new ticket showed 0 of 4 used and the paused fixture showed 2 of 2 used with two batches remaining.

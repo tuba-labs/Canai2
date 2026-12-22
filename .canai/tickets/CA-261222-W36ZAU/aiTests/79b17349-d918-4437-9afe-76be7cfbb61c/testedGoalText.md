@@ -1,0 +1,1 @@
+Dreaming settings expose individually selectable checks for every specified review area, including security, SQL, performance, change history and Power of Ten. Saved selections survive a restart and remain independent between boards.

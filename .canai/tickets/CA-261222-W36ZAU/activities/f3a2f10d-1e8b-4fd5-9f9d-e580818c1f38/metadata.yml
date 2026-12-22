@@ -1,0 +1,10 @@
+ticketId: "CA-261222-W36ZAU"
+id: "f3a2f10d-1e8b-4fd5-9f9d-e580818c1f38"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9e7dfed9-e1ca-4728-ab39-dc980a4d7551"
+interval:
+  startMs: 3892662
+  endMs: 3928680
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

@@ -1,10 +1,9 @@
 id: "CA-261222-W36ZAU"
-version: 5
+version: 7
 title: "Add Code health tickets with configurable repository reviews, resumable investigation\
   \ and human-selected fixes"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -19,6 +18,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-22T17:45:14.5552382Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

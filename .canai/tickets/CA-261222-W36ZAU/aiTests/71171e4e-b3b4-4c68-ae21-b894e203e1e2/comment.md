@@ -1,0 +1,2 @@
+Exercised a Product discrepancy, a synthetic credential, report capture and Dreaming regression safeguards.
+Observed: The discrepancy was marked as a possible regression under advisory Lesson guidance. The credential reply was withheld, public capture was skipped and approved wording remained protected.
