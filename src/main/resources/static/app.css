@@ -1884,6 +1884,31 @@ details.dependency-review { margin-block: .6rem; }
   --settings-label-width: clamp(7rem, 13vw, 11rem);
   max-inline-size: 78rem;
 }
+.knowledge-usage { overflow-wrap: anywhere; }
+.knowledge-usage .settings-shell { display: block; margin-block-start: 1rem; }
+.usage-table { overflow-x: auto; margin-block: .75rem; }
+.usage-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+.usage-table th, .usage-table td {
+  white-space: nowrap;
+  padding: .55rem .65rem;
+  text-align: start;
+  border-bottom: 1px solid var(--line);
+}
+.usage-table thead { background: var(--lane); color: var(--muted); }
+.usage-version { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
+.usage-version:target h2 { color: var(--green); }
+.usage-version dl { display: grid; grid-template-columns: 7rem 1fr; gap: .6rem; }
+.usage-version dt { color: var(--muted); }
+.usage-version dd { margin: 0; white-space: pre-wrap; }
+.usage-version summary { color: var(--green); }
+@media (max-width: 32rem) {
+  .usage-version dl { grid-template-columns: 1fr; gap: .25rem; }
+}
 .knowledge-page .settings-pane { padding-block: .8rem 1rem; }
 .knowledge-tabs a { padding-inline: .65rem; }
 .knowledge-tabs a[aria-current="page"] { border-bottom-color: var(--green); }

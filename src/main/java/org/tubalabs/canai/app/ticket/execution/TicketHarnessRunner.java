@@ -52,6 +52,7 @@ public class TicketHarnessRunner {
   private final HarnessRunManager runs;
   private final TicketSessionStore sessions;
   private final TestingOperations testing;
+  private final TicketKnowledgeUsage knowledge;
 
   public PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Consumer<TicketPromptResponseDbo> record, Consumer<HarnessProgress> updates)
@@ -80,6 +81,10 @@ public class TicketHarnessRunner {
         testing.bind(execution, request, prompt.contract(), attempt)) {
       final PromptReply reply = run(execution.board(), prompt, request, access, workspace,
           (response, failure, intervals) -> {
+            if (failure.isEmpty() || failure.get() != HarnessFailure.UNAVAILABLE
+                && failure.get() != HarnessFailure.START) {
+              knowledge.record(execution, request, Optional.of(response));
+            }
             execution.record(response, failure.map(reason -> reason.diagnostic(attempt)), intervals);
             managed.ifPresent(TicketAgentTurn::recorded);
           }, execution::track, update -> {}, managed, Optional.of(execution),
@@ -189,6 +194,10 @@ public class TicketHarnessRunner {
       }
       phase = HarnessFailure.RUN;
       try {
+        if (pending.isEmpty() && (!(run instanceof AgentObservation agent)
+            || !agent.launchFailed())) {
+          worker.ifPresent(value -> knowledge.record(value, request, Optional.empty()));
+        }
         progress.start(board.id(), request, run);
         final Optional<ProcessHandle> process = run.process();
         if (process.isPresent()) {

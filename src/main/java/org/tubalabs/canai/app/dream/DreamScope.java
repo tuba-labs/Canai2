@@ -40,7 +40,16 @@ record DreamScope(UUID id, Instant at, Path source, Path board, String fromTesti
     final StringBuilder context = new StringBuilder(description());
     context.append("\nBoard checkout for read-only git show <board revision>:<path>\n")
         .append(board).append("\nKnowledge revision ").append(catalog.revision())
-        .append("\nDue for verification\n");
+        .append("""
+
+
+            In generality rate every checked Product knowledge and Lesson ID independently.
+            Ignore usage and popularity. How easily could a competent AI infer the information
+            from general knowledge, repository instructions, source and tests? Use 1 for obvious,
+            2 for easy to find, 3 for moderate inference, 4 for hard to find and 5 for specialized
+            rules, exceptions or rationale that would be very difficult to infer.
+            Due for verification
+            """);
     checks.forEach(check -> context.append(check.entry()).append(" ")
         .append(check.summary()).append('\n'));
     return context.toString();

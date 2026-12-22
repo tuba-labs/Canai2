@@ -63,6 +63,11 @@ public final class ResponseContract {
     JsonNode reply = null;
     try {
       reply = JSON.readTree(supplied);
+      // Optional telemetry is parsed independently and cannot invalidate workflow results.
+      if (reply instanceof ObjectNode object
+          && requirements.at("/oneOf/0/properties").has("usedKnowledge")) {
+        object.remove("usedKnowledge");
+      }
       final List<com.networknt.schema.Error> errors = validator.validate(reply);
       if (!errors.isEmpty()) {
         throw new InvalidPromptReplyException(version + " reply: " + errors.stream()

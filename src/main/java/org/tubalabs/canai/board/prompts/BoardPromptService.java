@@ -5,6 +5,8 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -267,7 +269,7 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     return new RenderedPrompt(rendered.type(), rendered.text(), rendered.contract(),
         kind == ReplyKind.IMPLEMENTATION ? values.version().snapshot().revisions() : Map.of(),
-        Optional.of(values.version().revision()));
+        Optional.of(values.version().revision()), values.supplied());
   }
 
   private TicketValues collect(PromptTemplate template, ReplyKind kind, PromptInput input,
@@ -292,7 +294,8 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     return new TicketValues(context.values(variables),
         kind == ReplyKind.REWRITE ? context.engines() : List.of(), version,
-        GoalVerification.read(store, input, kind));
+        GoalVerification.read(store, input, kind), template.type().tracksKnowledge()
+            ? Optional.of(context.supplied(variables)) : Optional.empty());
   }
 
   private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
@@ -310,7 +313,8 @@ public final class BoardPromptService implements PromptGeneratorService {
   static final String DISABLED = """
       Board Knowledge is disabled. Repository documentation governs product requirements.
       Ignore earlier Knowledge and Lessons and any requests to consult or generate them.
-      Leave required knowledge proposal and lesson arrays empty. Keep category instructions.
+      Leave any required knowledge proposal, lesson and usage arrays empty.
+      Keep category instructions.
       """;
 
   private static PromptTemplate withoutKnowledge(PromptTemplate template) {
@@ -328,6 +332,7 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   private record TicketValues(Map<String, String> fields, List<EngineChoice> engines,
-                              KnowledgeVersion version, Optional<GoalVerification> tests) {
+                              KnowledgeVersion version, Optional<GoalVerification> tests,
+                              Optional<Set<UUID>> supplied) {
   }
 }

@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -39,6 +40,37 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 
 class BoardPromptServiceTest extends BoardPromptFixture {
   @Test
+  void reportsOnlyRenderedKnowledgeAcrossTemplatesAndOutcomes() throws IOException {
+    final PromptInput.Saved input = new PromptInput.Saved(create().id());
+    final MemoryDbo fact = memories.createProduct("Fact", List.of("UI"), "Keep the filter.");
+    final MemoryDbo reference = memories.createProduct("Long", List.of("Other"), "x".repeat(250));
+    memories.createProduct("Unrelated", List.of("Other"), "Search only");
+    store.categories().add(input.id(), "UI", "Editor");
+    store.memories().connect(input.id(), reference.memoryId(), "Editor");
+    for (final PromptType type : List.of(PromptType.DESIGN, PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
+      prompts.templates().save(type, "${productKnowledge.facts} ${memories.facts}");
+      final RenderedPrompt prompt = prompts.render(type, input);
+      assertThat(prompt.suppliedKnowledge().orElseThrow()).containsExactly(fact.entryId());
+      assertThat(prompt.contract().schema()).contains("usedKnowledge");
+      for (final String ids : List.of("[]", "[\"" + fact.entryId() + "\"]")) {
+        assertThat(prompt.validateReply("""
+            {"outcome":"failed","reason":"Blocked","progress":"","usedKnowledge":%s}
+            """.formatted(ids))).isInstanceOf(PromptReply.Failure.class);
+      }
+      prompts.templates().save(type, "${fullTicket.memories.references}");
+      assertThat(prompts.render(type, input).suppliedKnowledge().orElseThrow())
+          .containsExactly(reference.entryId());
+      prompts.templates().save(type, "${fullTicket} ${memories}");
+      assertThat(prompts.render(type, input).suppliedKnowledge().orElseThrow())
+          .containsExactlyInAnyOrder(fact.entryId(), reference.entryId());
+      prompts.templates().save(type, "${ticket}");
+      assertThat(prompts.render(type, input).suppliedKnowledge().orElseThrow()).isEmpty();
+    }
+    assertThat(prompts.render(PromptType.MERGE, input).suppliedKnowledge()).isEmpty();
+  }
+
+  @Test
   void disabledKnowledgeAppliesBeforeExpandingCustomAndBundledPrompts() throws IOException {
     final PromptInput.Saved input = new PromptInput.Saved(create().id());
     settings = settings.toBuilder().knowledgeDisabled(true).build();
@@ -47,6 +79,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       final RenderedPrompt result = prompts.render(type, input);
       assertThat(result.contextRevision()).isEmpty();
       assertThat(result.knowledgeRevisions()).isEmpty();
+      assertThat(result.suppliedKnowledge()).isEmpty();
       assertThat(result.text()).contains("Knowledge is disabled")
           .doesNotContain("get_product_knowledge", "get_lesson", "## Board knowledge");
     }
