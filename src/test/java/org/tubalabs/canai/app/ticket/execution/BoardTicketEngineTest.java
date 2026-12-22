@@ -105,6 +105,9 @@ import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.knowledge.usage.EntryVersionDbo;
+import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
+import org.tubalabs.canai.board.knowledge.usage.VersionStatistics;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.memories.MemoryReview;
@@ -343,7 +346,8 @@ class BoardTicketEngineTest {
     dependencies = new DependencyGate(boards, readiness, merges, git, runtime, settings);
     testing = new TestingOperations(boards, settings, runtime, dependencies, git, merges);
     runner = new TicketHarnessRunner(harnesses, files, boards, progress, runs,
-        new TicketSessionStore(runtime, RepositoryYaml.builder().build()), testing);
+        new TicketSessionStore(runtime, RepositoryYaml.builder().build()), testing,
+        new TicketKnowledgeUsage(memories));
     final TicketStepAttempts attempts = new TicketStepAttempts(prompts,
         new TicketClassification(memories, settings, prompts, runner), runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);
@@ -961,7 +965,7 @@ class BoardTicketEngineTest {
       assertThat(request.access()).isEqualTo(Access.READ_ONLY);
       assertThat(request.prompt()).contains("Pinned evidence");
       return completed("""
-          {"examined":"Testing","checked":[],"tickets":[],"findings":[]}
+          {"examined":"Testing","generality":{},"checked":[],"tickets":[],"findings":[]}
           """);
     });
     run(next(""));
@@ -2432,6 +2436,11 @@ class BoardTicketEngineTest {
     } else {
       assertThat(sent.get(4).prompt()).contains("Tenants policy", "Tenants advice");
     }
+    final KnowledgeStatistics stats = new KnowledgeStatistics(store.checkout());
+    final LessonDbo region = memories.lessonsForBoard(board).byCategory("Regions").getFirst();
+    final VersionStatistics usage = stats.compare(EntryVersionDbo.lesson(region)).getFirst();
+    assertThat(usage.supplied()).isEqualTo(disabled ? 0 : 3);
+    assertThat(usage.reports()).isZero();
     assertThat(reopened().categories().list(id)).hasSize(2);
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
     assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
@@ -2566,6 +2575,8 @@ class BoardTicketEngineTest {
     store.categories().add(id, "Testing", "Tester");
     final RenderedPrompt request = prompts.forBoard(board).render(PromptType.IMPLEMENTATION,
         new PromptInput.Saved(id));
+    assertThat(request.knowledgeRevisions()).hasSize(6);
+    assertThat(request.suppliedKnowledge().orElseThrow()).hasSize(4);
     assertThat(request.text()).contains("Regions policy", "Regions advice", "Testing policy",
         "Testing advice").doesNotContain("Other policy", "Other advice");
     assertThat(store.categories().list(id)).hasSize(2);
@@ -2690,9 +2701,11 @@ class BoardTicketEngineTest {
         {"outcome":"implemented","summary":"Checked","proposedProductKnowledge":[%s],
          "report":{"excitement":"AVERAGE",
            "paragraphs":["The region is saved.","Choose a region."],"images":[]},
+         "usedKnowledge":["%s"],
          "lessons":[{"operation":"create","summary":"Time","content":"Use a fixed clock.",
          "category":"Testing"}]}
-        """.formatted(UPDATE.formatted(product.entryId(), "Policy", "Use the tenant region."));
+        """.formatted(UPDATE.formatted(product.entryId(), "Policy", "Use the tenant region."),
+        product.entryId());
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.prompt()).contains("Initial policy");
@@ -2715,6 +2728,15 @@ class BoardTicketEngineTest {
     final UUID exchange = store.tested(id, 1).orElseThrow().knowledgeExchange().orElseThrow();
     assertThat(store.knowledgeContexts().find(id, exchange).orElseThrow().revisions())
         .containsEntry(product.entryId(), product.revision());
+    final List<VersionStatistics> versions = new KnowledgeStatistics(store.checkout())
+        .compare(EntryVersionDbo.product(memories.forBoard(board).find(product.entryId())
+            .orElseThrow()));
+    assertThat(versions.getFirst().supplied()).isZero();
+    assertThat(versions).filteredOn(item -> item.text().content().equals("Initial policy"))
+        .singleElement().satisfies(item -> {
+          assertThat(item.used()).isOne();
+          assertThat(item.history().getFirst().exchange()).isEqualTo(exchange);
+        });
     assertThat(reviews.snapshot().lessons().values()).extracting(LessonDbo::content)
         .containsExactly("Use a fixed clock.");
     assertThat(reviews.pending(id)).hasSize(1);

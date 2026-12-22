@@ -6,6 +6,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Supplier;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
@@ -53,6 +55,10 @@ public final class TicketPromptContext {
     final Map<String, String> rendered = new HashMap<>();
     names.forEach(name -> rendered.put(name, context.render(name)));
     return rendered;
+  }
+
+  public Set<UUID> supplied(List<String> names) {
+    return context.supplied(names);
   }
 
   public static String allCategories(List<String> categories) {

@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
 
 /** Serializes catalog writes. Review writers take the review monitor before this monitor. */
 final class RepositoryMemoryService implements MemoryService {
@@ -71,6 +72,9 @@ final class RepositoryMemoryService implements MemoryService {
         || !version.aliases().equals(updated.aliases())
         || !version.origins().equals(updated.origins()))) {
       version = null;
+    }
+    if (cache != null && !cache.snapshot().equals(updated.snapshot())) {
+      KnowledgeStatistics.retainChanges(files.root(), cache.snapshot(), updated.snapshot());
     }
     cache = updated;
   }

@@ -57,6 +57,10 @@ public enum PromptType {
     return yolo() || maintenance() || this == DESIGN || usesResourceLeases();
   }
 
+  public boolean tracksKnowledge() {
+    return this == DESIGN || integratesTesting();
+  }
+
   public boolean integratesTesting() {
     return this == IMPLEMENTATION || this == IMPLEMENTATION_RESUME || this == MICRO_IMPLEMENTATION;
   }
