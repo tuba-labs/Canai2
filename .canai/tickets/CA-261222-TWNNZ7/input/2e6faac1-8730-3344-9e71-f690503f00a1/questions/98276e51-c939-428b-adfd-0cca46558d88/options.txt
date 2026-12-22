@@ -1,0 +1,2 @@
+Retire the release deployment hook and leave deployment to external tag-based automation.
+Run the configured release deployment hook after approval and confirmed tagging.

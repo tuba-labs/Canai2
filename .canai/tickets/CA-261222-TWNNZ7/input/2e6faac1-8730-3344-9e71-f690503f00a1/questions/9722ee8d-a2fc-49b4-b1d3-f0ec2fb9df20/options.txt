@@ -1,0 +1,2 @@
+Record failures for human investigation and use the existing correction workflow after rejection.
+Also offer a separate human-initiated repair workflow that requires a new candidate for verification.

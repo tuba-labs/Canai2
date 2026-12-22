@@ -1,0 +1,1 @@
+Approved Product knowledge requires **Ready for history** on every included ticket, but CA-261222-4KXZ2E removed that requirement from the current testing branch. Which rule should govern the new RC board? I recommend retaining RC approval as the sole release sign-off, consistent with the current workflow and its tests.

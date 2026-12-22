@@ -1,0 +1,20 @@
+ticketId: "CA-261222-TWNNZ7"
+id: "9ff59da4-3a8f-4ac3-9131-baf44af59fb0"
+successfullyCalled: true
+timestamp: "2026-12-22T11:22:12.2442514Z"
+tokenUse:
+  inputTokens: 6288721
+  cachedInputTokens: 6214928
+  outputTokens: 6565
+sessionId: "01a29d75-f977-7e60-a7b2-cd114e7a214c"
+timing:
+  elapsedMs: 448309
+  testMs: 0
+  commandMs: 4048
+  modelMs: 375608
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "3.33891520"

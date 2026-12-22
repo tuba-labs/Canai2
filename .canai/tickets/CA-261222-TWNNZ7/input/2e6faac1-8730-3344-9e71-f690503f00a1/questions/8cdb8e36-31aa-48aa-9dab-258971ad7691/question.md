@@ -1,0 +1,1 @@
+Should RC regression testing include goals from tickets with implementation AI testing disabled and Micro tickets? I recommend including both when a human initiates RC testing, because the combined revision can introduce regressions regardless of earlier testing choices.

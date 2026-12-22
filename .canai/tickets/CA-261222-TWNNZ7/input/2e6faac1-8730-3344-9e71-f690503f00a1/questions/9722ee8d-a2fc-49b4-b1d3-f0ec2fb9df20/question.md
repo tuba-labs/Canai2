@@ -1,0 +1,1 @@
+How should Canai handle regressions discovered during RC testing? I recommend recording the evidence for human investigation and using the existing correction workflow after rejection. A separate repair workflow would add functionality beyond testing the frozen candidate.
