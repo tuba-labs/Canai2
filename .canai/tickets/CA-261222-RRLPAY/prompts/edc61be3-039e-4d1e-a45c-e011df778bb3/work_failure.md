@@ -1,0 +1,5 @@
+Canai returned UNAVAILABLE on both testing integration attempts, including reconciliation after the required 60-second wait. Publication is unconfirmed.
+
+Implementation complete and reviewed across 46 files. The full verification run passed 831 unit tests with two skipped and 598 of 599 integration tests. Corrected the failing discovery assertion and subsequent disabled-view issue. All 115 focused checks then passed, including Git evidence, recovery, contracts, controllers and architecture. Checkstyle reported zero violations. Desktop and narrow Chrome checks passed, as did persistence after application restart. Two dark-theme screenshots are saved. The checkout is preserved. Resume with refresh_testing to reconcile checkpoint status, inspect intervening changes, reassess all 16 goals and publish the verified READY revisions. No testing commit was confirmed.
+
+Testing tool unavailable. One automatic retry queued.

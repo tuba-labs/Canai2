@@ -1,0 +1,10 @@
+ticketId: "CA-261222-RRLPAY"
+id: "d1cf8ea3-4a63-4769-bcaf-097188889e98"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "edc61be3-039e-4d1e-a45c-e011df778bb3"
+interval:
+  startMs: 1340833
+  endMs: 1340934
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
