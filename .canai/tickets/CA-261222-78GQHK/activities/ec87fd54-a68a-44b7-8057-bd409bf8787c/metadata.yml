@@ -1,0 +1,10 @@
+ticketId: "CA-261222-78GQHK"
+id: "ec87fd54-a68a-44b7-8057-bd409bf8787c"
+iteration: 1
+stage: "OTHER"
+exchange: "04da1526-f1a9-4328-8848-242ded0b2ac6"
+interval:
+  startMs: 6866
+  endMs: 74859
+  activity: "RESEARCHING"
+  source: "REPORTED"
