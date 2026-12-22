@@ -1,4 +1,5 @@
 import { guardForms } from "./restart-forms.js";
+import { withProgress } from "./request-progress.js";
 import { sharedStatus } from "./shared-status.js";
 import { connectionDiagnostics } from "./connection-diagnostics.js";
 
@@ -251,8 +252,13 @@ function refresh(shared) {
   return checking;
 }
 
+export function mutate(url, { localProgress, ...options }, ai = false) {
+  const request = sendMutation(url, options, ai);
+  return localProgress ? request : withProgress(request);
+}
+
 // Only GETs reconnect. An uncertain POST must never be sent a second time.
-export async function mutate(url, options, ai = false) {
+async function sendMutation(url, options, ai) {
   while (checking) await checking;
   if (!blocked(ai)) {
     checking = check(true).finally(() => { checking = null; });
@@ -283,7 +289,7 @@ export async function mutate(url, options, ai = false) {
   }
 }
 
-guardForms(mutate, refresh);
+guardForms(sendMutation, refresh);
 markButtons();
 new MutationObserver(() => {
   if (blocked(true)) markButtons();

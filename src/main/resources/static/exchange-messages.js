@@ -1,3 +1,5 @@
+import { beginRequest } from "./request-progress.js";
+
 async function copy(text, body, status) {
   try {
     await navigator.clipboard.writeText(text);
@@ -45,6 +47,7 @@ export function enableMessages(container, url) {
       loading = true;
       retry.hidden = true;
       status.textContent = "Loading messages…";
+      const finish = beginRequest();
       try {
         const result = await fetch(url + "/" + id, {cache: "no-store"});
         if (!result.ok) throw new Error();
@@ -61,6 +64,7 @@ export function enableMessages(container, url) {
         status.textContent = "Could not load these messages.";
         retry.hidden = false;
       } finally {
+        finish();
         loading = false;
       }
     }

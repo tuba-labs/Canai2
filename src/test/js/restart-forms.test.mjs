@@ -36,9 +36,10 @@ function fixture(posts, file) {
       response.writeHead(200, { "X-Canai-Token": "renewed" }).end(JSON.stringify({
         status: { phase: "NORMAL", instance: "fixture" }, heading: "", detail: ""
       }));
-    } else if (/^\/[a-z-]+\.js$/.test(url)) {
+    } else if (url === "/app.css" || /^\/[a-z-]+\.js$/.test(url)) {
       const file = new URL("../../main/resources/static" + url, import.meta.url);
-      response.writeHead(200, { "Content-Type": "text/javascript" }).end(readFileSync(file));
+      const type = url.endsWith(".css") ? "text/css" : "text/javascript";
+      response.writeHead(200, { "Content-Type": type }).end(readFileSync(file));
     } else {
       response.writeHead(404).end();
     }
@@ -60,6 +61,11 @@ async function runBrowser(t, file, posts) {
 }
 
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
+
+test("slow foreground requests share a bar and fast or background work stays quiet", options, async t => {
+  const stdout = await runBrowser(t, "request-progress.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
 
 test("button hints explain pauses and recover with the service", options, async t => {
   const stdout = await runBrowser(t, "restart-buttons.html", []);

@@ -1,4 +1,5 @@
 import { button, element } from "./investigation-review.js";
+import { beginRequest } from "./request-progress.js";
 
 export function knowledgeRequest({ exchange, saveRequest }, post) {
   const lesson = saveRequest.kind === "LESSON";
@@ -34,6 +35,7 @@ export function knowledgeRequest({ exchange, saveRequest }, post) {
     const overwrite = button("Overwrite…", async () => {
       overwrite.disabled = true;
       alert.textContent = "";
+      const finish = beginRequest();
       try {
         const response = await fetch(location.pathname + "/knowledge/" + exchange, { cache: "no-store" });
         if (!response.ok) throw new Error();
@@ -56,6 +58,7 @@ export function knowledgeRequest({ exchange, saveRequest }, post) {
       } catch {
         alert.textContent = "Could not load existing entries. Reopen the request to try again.";
       } finally {
+        finish();
         overwrite.disabled = false;
       }
     });

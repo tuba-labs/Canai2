@@ -1,11 +1,14 @@
+import { beginRequest } from "./request-progress.js";
+
 // Run after validation, attachment handling and editor-specific submit handlers.
 export function guardForms(mutate, refresh) {
   let submitting = false;
   window.addEventListener("submit", async event => {
     const form = event.target;
     if (event.defaultPrevented || form.method !== "post") return;
-    // Let the browser handle attachments after the restart checks in the capture phase.
-    if (form.hasAttribute("data-download")) return;
+    const download = form.hasAttribute("data-download");
+    // Preserve native submissions targeting another browsing context.
+    if (download && (event.submitter?.formTarget || form.target)) return;
     event.preventDefault();
     if (submitting) return;
     submitting = true;
@@ -16,10 +19,16 @@ export function guardForms(mutate, refresh) {
     const data = new FormData(form, button);
     const body = form.enctype === "multipart/form-data" ? data : new URLSearchParams(data);
     form.inert = true;
+    const finish = beginRequest();
     try {
       const response = await mutate(action, {
         method: "POST", body, headers: { "X-Canai-Form": "1", Accept: "text/html" }
       });
+      if (download && response.ok && response.headers.has("Content-Disposition")) {
+        await saveAttachment(response);
+        form.querySelector("[data-submit-error]")?.remove();
+        return;
+      }
       const next = response.headers.get("X-Canai-Location");
       if (response.ok && next) {
         if (form.hasAttribute("data-save-in-place")) {
@@ -46,10 +55,24 @@ export function guardForms(mutate, refresh) {
     } catch {
       showError(form, "Could not confirm the change. Check the saved result before retrying.");
     } finally {
+      finish();
       submitting = false;
       form.inert = false;
     }
   });
+}
+
+// Native attachment submissions have no completion event. Track preparation until the
+// report arrives, then hand the original bytes and server filename to the browser.
+async function saveAttachment(response) {
+  const disposition = response.headers.get("Content-Disposition");
+  const match = /^attachment;\s*filename="([^"]+)"$/i.exec(disposition);
+  if (!match) throw new Error("Expected a report attachment");
+  const link = document.createElement("a");
+  link.download = match[1];
+  link.href = URL.createObjectURL(await response.blob());
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 async function failure(response) {

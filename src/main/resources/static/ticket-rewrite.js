@@ -149,7 +149,7 @@ if (button && dialog?.showModal) {
     try {
       const response = await mutate(form.dataset.rewriteUrl, {
         method: "POST", headers: { Accept: "application/x-ndjson, text/plain" },
-        body: rewriteFields(form), signal: attempt.signal
+        body: rewriteFields(form), signal: attempt.signal, localProgress: true
       }, true);
       const reply = await readOperation(response, (progress, message) => {
         if (attempt !== active || !dialog.open) return;

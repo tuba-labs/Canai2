@@ -1,5 +1,6 @@
 import "./settings-tabs.js";
 import { enableMessages } from "./exchange-messages.js";
+import { beginRequest } from "./request-progress.js";
 
 function historyPanel(panel, label, loaded) {
   const url = panel.dataset.url;
@@ -13,6 +14,7 @@ function historyPanel(panel, label, loaded) {
     loading = true;
     retry.hidden = true;
     status.textContent = "Loading " + label + "…";
+    const finish = beginRequest();
     try {
       const response = await fetch(url, {cache: "no-store"});
       if (!response.ok) throw new Error();
@@ -26,6 +28,7 @@ function historyPanel(panel, label, loaded) {
       status.textContent = "Could not refresh " + label + ".";
       retry.hidden = false;
     } finally {
+      finish();
       loading = false;
     }
   }

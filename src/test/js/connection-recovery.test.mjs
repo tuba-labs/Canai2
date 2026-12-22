@@ -43,7 +43,8 @@ test("board reads continue offline, stop during restart and discard outdated res
   let now = 0, timer, delay;
   t.mock.method(Date, "now", () => now);
   t.mock.method(globalThis, "setTimeout", (callback, ms) => {
-    if (ms !== 4500) { timer = callback; delay = ms; }
+    // Keep the status retry separate from request feedback and fetch deadlines.
+    if (ms >= 1000 && ms !== 4500) { timer = callback; delay = ms; }
   });
   let offline = false, instance = "one", phase = "NORMAL", reads = 0, sessions = 0, writes = 0;
   let delayed;

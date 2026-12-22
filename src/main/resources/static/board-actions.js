@@ -116,7 +116,7 @@ export function setupBoardActions(board, mutate) {
     progress.value = 0;
     try {
       const response = await mutate(url, {
-        method: "POST", body, headers: { Accept: "application/x-ndjson" }
+        method: "POST", body, localProgress: true, headers: { Accept: "application/x-ndjson" }
       });
       const result = await readOperation(response, (percent, message) => {
         progress.value = percent;

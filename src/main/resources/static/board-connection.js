@@ -69,7 +69,7 @@ async function connect(event) {
   const timer = setInterval(clock, 1000);
   try {
     const response = await mutate(form.action, {
-      method: "POST", body, headers: { Accept: "application/x-ndjson" }
+      method: "POST", body, localProgress: true, headers: { Accept: "application/x-ndjson" }
     });
     if (response.headers.has("X-Canai-Restart")) throw new OperationFailure(await response.text());
     if (response.status === 403) {
