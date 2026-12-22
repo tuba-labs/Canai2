@@ -5,10 +5,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperation;
@@ -34,7 +32,6 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Maintenanc
 public class MaintenanceApproval {
   private final BoardPromptManager prompts;
   private final MaintenanceOperations operations;
-  private final Map<Key, Permit> permits = new ConcurrentHashMap<>();
 
   public enum Decision {
     APPROVE, REQUEST_CHANGES, REJECT
@@ -42,9 +39,6 @@ public class MaintenanceApproval {
 
   public record Review(long version, UUID round, String digest, Decision decision,
                        String feedback, boolean destructive, boolean administrator) {
-  }
-
-  private record Key(TicketGitRepoStorage store, TicketId ticket) {
   }
 
   record Permit(TicketDbo queued, UUID plan, TicketInputQuestionDbo question,
@@ -81,7 +75,7 @@ public class MaintenanceApproval {
       final TicketDbo saved = store.decideMaintenance(queue(ticket, phase), round.id(),
           phase, answer);
       if (approve) {
-        permits.put(new Key(store, id), new Permit(saved, plan,
+        new MaintenancePermits(store).save(source, new Permit(saved, plan,
             question.toBuilder().answer(Optional.of(answer)).build(), operation,
             Instant.now().plusSeconds(3600)));
       }
@@ -97,7 +91,7 @@ public class MaintenanceApproval {
           || store.blocker(id).filter(item -> item.reference().equals(blocker)).isEmpty()) {
         throw changed();
       }
-      permits.remove(new Key(store, id));
+      new MaintenancePermits(store).discard(id);
       return store.advanceMaintenance(queue(ticket, Phase.REJECTED), blocker,
           Phase.REJECTED, "Canceled at blocker " + blocker + ". Prior effects retained.");
     });
@@ -146,9 +140,9 @@ public class MaintenanceApproval {
     }
   }
 
-  Optional<Permit> consume(TicketGitRepoStorage store, TicketDbo ticket) {
-    return Optional.ofNullable(permits.remove(new Key(store, ticket.id())))
-        .filter(permit -> ticket.equals(permit.queued()) && valid(store, permit));
+  Optional<Permit> consume(TicketGitRepoStorage store, TicketDbo ticket, Path source) {
+    return store.readConsistently(ticket.id(), () -> new MaintenancePermits(store)
+        .consume(source, ticket).filter(permit -> valid(store, permit)));
   }
 
   boolean valid(TicketGitRepoStorage store, Permit permit) {

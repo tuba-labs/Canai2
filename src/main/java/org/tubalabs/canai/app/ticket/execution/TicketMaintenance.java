@@ -6,16 +6,20 @@ import java.util.Comparator;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperation;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperations;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval.Permit;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
+import org.tubalabs.canai.board.ticket.Maintenance.Scope;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.Origin;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
 import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
 import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo.Phase;
@@ -28,6 +32,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Maintenanc
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 class TicketMaintenance {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
 
@@ -78,7 +83,7 @@ class TicketMaintenance {
   }
 
   private void execute(TicketExecution execution, Path source, TicketDbo ticket) throws IOException {
-    final Optional<Permit> local = approvals.consume(execution.store(), ticket);
+    final Optional<Permit> local = approvals.consume(execution.store(), ticket, source);
     if (local.isEmpty()) {
       replan(execution, latest(execution).map(MaintenanceEventDbo::planId)
           .orElseGet(UUID::randomUUID), "Missing, expired or consumed maintenance approval. "
@@ -135,8 +140,26 @@ class TicketMaintenance {
       return;
     }
     final MaintenanceEventDbo event = applied.orElseThrow();
+    final String operation = "planId " + event.planId() + "\n" + event.detail();
+    final String evidence;
+    try {
+      evidence = ticket.maintenance().orElseThrow().scope() == Scope.CODEBASE_MEMORY
+          ? "\n" + operations.verifyCodebaseInstallation() : "";
+    } catch (final IOException | IllegalArgumentException failure) {
+      TicketExecution.checkInterrupted();
+      log.warn("Cannot verify the installed Codebase Memory for {}", ticket.id(), failure);
+      if (execution.recovered().isPresent()) {
+        TicketStepOutcome.fail(execution, verificationFailure(
+            execution.recovered().orElseThrow().diagnostics()));
+      } else {
+        attempts.reject(execution, ticket,
+            invocation(execution, source, ticket, PromptType.MAINTENANCE_VERIFY, operation),
+            TicketMaintenance::verificationFailure);
+      }
+      return;
+    }
     final Optional<Result> answer = ask(execution, source, ticket, PromptType.MAINTENANCE_VERIFY,
-        "planId " + event.planId() + "\n" + event.detail());
+        operation + evidence);
     if (answer.isEmpty()) {
       return;
     }
@@ -150,13 +173,28 @@ class TicketMaintenance {
     }
   }
 
+  private static TicketDiagnosticDbo verificationFailure(AttemptDiagnostics attempt) {
+    return attempt.failure(Origin.VALIDATION, "CODEBASE_VERIFICATION_FAILED",
+            "Verify installed Codebase Memory")
+        .expected("Installed executable matches the pinned release archive.")
+        .observed("Could not verify Codebase Memory. Check the installed file and release access. "
+            + "Retry checks the existing installation without reinstalling.")
+        .completed("No installation attempted during verification.")
+        .uncertainty("The release or installed executable could not be confirmed.").build();
+  }
+
   private Optional<Result> ask(TicketExecution execution, Path source, TicketDbo ticket,
       PromptType type, String reason) throws IOException {
+    return attempts.obtain(execution, ticket, invocation(execution, source, ticket, type, reason));
+  }
+
+  private static Invocation invocation(TicketExecution execution, Path source, TicketDbo ticket,
+      PromptType type, String reason) {
     final PromptWork work = PromptWork.builder().reason(Optional.of(reason))
         .boardCheckout(Optional.of(execution.store().checkout().toString())).build();
-    return attempts.obtain(execution, ticket, new Invocation(type, work,
+    return new Invocation(type, work,
         type == PromptType.MAINTENANCE_PLAN ? ticket.suggestedDesignEngine()
-            : ticket.suggestedImplementationEngine(), source));
+            : ticket.suggestedImplementationEngine(), source);
   }
 
   private static Optional<MaintenanceEventDbo> latest(TicketExecution execution) {

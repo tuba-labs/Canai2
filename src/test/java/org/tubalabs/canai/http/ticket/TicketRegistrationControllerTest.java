@@ -396,6 +396,7 @@ class TicketRegistrationControllerTest {
         request.id(), edited.maintenance().orElseThrow().scope());
     final MvcResult review = mvc.perform(get(detail).header("Host", "board.test"))
         .andExpect(status().isOk())
+        .andExpect(content().string(containsString("survives restarts and expires one hour")))
         .andExpect(content().string(containsString("Request changes")))
         .andExpect(content().string(containsString("Reject</button>")))
         .andExpect(content().string(not(containsString("Draft recovery ticket"))))

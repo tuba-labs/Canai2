@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -106,7 +107,8 @@ class TicketStepAttempts {
         throw e;
       }
       log.warn("Could not verify the implementation checkout for {}", ticket.id(), e);
-      reject(execution, ticket, invocation, RepositoryStep.CHECKOUT_FAILED, e, prompt);
+      reject(execution, ticket, invocation, prompt,
+          attempt -> RepositoryStep.CHECKOUT_FAILED.diagnostic(attempt, e, Optional.empty()));
       return Optional.empty();
     }
     final TicketPromptRequestDbo request = start(execution, ticket, invocation, prompt);
@@ -118,11 +120,17 @@ class TicketStepAttempts {
 
   void reject(TicketExecution execution, TicketDbo ticket, Invocation invocation,
       RepositoryStep step, RuntimeException cause) throws IOException {
+    reject(execution, ticket, invocation, attempt ->
+        step.diagnostic(attempt, cause, Optional.empty()));
+  }
+
+  void reject(TicketExecution execution, TicketDbo ticket, Invocation invocation,
+      Function<AttemptDiagnostics, TicketDiagnosticDbo> failure) throws IOException {
     final RenderedPrompt prompt;
     try (final Span ignored = execution.timer().measure(Phase.PROMPT)) {
       prompt = render(execution, invocation);
     }
-    reject(execution, ticket, invocation, step, cause, prompt);
+    reject(execution, ticket, invocation, prompt, failure);
   }
 
   private static TicketPromptRequestDbo start(TicketExecution execution, TicketDbo ticket,
@@ -134,12 +142,12 @@ class TicketStepAttempts {
   }
 
   private static void reject(TicketExecution execution, TicketDbo ticket, Invocation invocation,
-      RepositoryStep step, RuntimeException cause, RenderedPrompt prompt) {
+      RenderedPrompt prompt, Function<AttemptDiagnostics, TicketDiagnosticDbo> failure) {
     final TicketPromptRequestDbo request = start(execution, ticket, invocation, prompt);
     final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request,
         ticket.ticketSubState().orElseThrow(), invocation.work());
     execution.preparation().record(execution, request, Optional.empty());
-    final TicketDiagnosticDbo diagnostic = step.diagnostic(attempt, cause, Optional.empty());
+    final TicketDiagnosticDbo diagnostic = failure.apply(attempt);
     execution.record(TicketHarnessRunner.failed(request, diagnostic.observed()),
         Optional.of(diagnostic));
   }
