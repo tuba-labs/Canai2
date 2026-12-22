@@ -1,0 +1,10 @@
+ticketId: "CA-261222-2KBRT8"
+id: "488d3eae-ce82-4c11-8356-3c40d5e78113"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "495fab11-3515-4445-a4ba-bc80063dd3ad"
+interval:
+  startMs: 8467
+  endMs: 91143
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"
