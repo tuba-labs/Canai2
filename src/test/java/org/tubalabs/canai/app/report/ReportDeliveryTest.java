@@ -103,6 +103,8 @@ import org.tubalabs.canai.tools.IdGenerator;
 
 @Tag("automated-integration")
 class ReportDeliveryTest {
+  private static final String CREDIT =
+      "Created with <a href=\"https://www.tubalabs.org/Canai2/\">Canai</a>";
   private static final EngineChoice ENGINE = new EngineChoice("fixture", null, null);
   private static final String TESTED = "c".repeat(40);
   private static final String SOURCE = "b".repeat(40);
@@ -484,6 +486,7 @@ class ReportDeliveryTest {
     assertThat(html(files, "index.html")).contains("Dreaming · Accepted findings", finding.path());
     assertThat(html(files, finding.path())).contains("Preserve &lt;filters&gt; across refreshes.",
         "Product knowledge · Updated", "name=\"canai-revision\" content=\"1\"")
+        .containsOnlyOnce(CREDIT)
         .doesNotContain("<filters>", post.id().toString());
   }
 
@@ -802,12 +805,15 @@ class ReportDeliveryTest {
         .hasToString("https://team.github.io/app/devblog/" + legacy);
     record(TestResult.PASSED);
     delivery.deliver(BOARD);
-    assertThat(render()).containsKey(legacy);
+    assertThat(html(render(), legacy)).containsOnlyOnce(CREDIT);
     final TicketDbo next = submit(draft(), "After migration");
     delivery.deliver(BOARD);
     final String monthly = BlogLocation.folder(next.id(), true) + next.id() + ".html";
-    assertThat(html(render(), "index.html")).contains(legacy, monthly);
-    assertThat(html(render(), "articles.json")).containsOnlyOnce(legacy).contains(monthly);
+    final Map<String, byte[]> files = render();
+    assertThat(files).doesNotContainKey(legacy);
+    assertThat(html(files, monthly)).containsOnlyOnce(CREDIT);
+    assertThat(html(files, "index.html")).contains(legacy, monthly).doesNotContain("Created with");
+    assertThat(html(files, "articles.json")).containsOnlyOnce(legacy).contains(monthly);
   }
 
   @Test
@@ -819,11 +825,13 @@ class ReportDeliveryTest {
     assertThat(html(first, "index.html")).contains("Better &lt;filters&gt;", id + ".html");
     assertThat(html(first, id + ".html")).contains("Initial filter", "Not tested", "Filter menu",
         "Open &lt;menu&gt;", "In testing", id + "-details.html", "&lt;script&gt;")
+        .containsOnlyOnce(CREDIT)
+        .containsSubsequence("<footer>", "All updates", CREDIT, "Back to top", "</footer>")
         .contains("<details class=\"update\"", "<summary")
         .doesNotContain("<script>", "private", " open");
     assertThat(first.get(id + "-1-0.png")).isNotEmpty();
     assertThat(html(first, id + "-details.html")).contains("Resource wait", "250 ms", "5.0 s")
-        .doesNotContain("private");
+        .doesNotContain("private", "Created with");
     configure(true, false);
     record(TestResult.BLOCKED);
     fail = true;
@@ -853,6 +861,7 @@ class ReportDeliveryTest {
         "Blocked", "Rejected", "Failed", "Sent back for correction", "Corrected filter",
         "Resubmitted for testing", "Passed", "In history")
         .doesNotContain("Ready for history")
+        .containsOnlyOnce(CREDIT)
         .containsOnlyOnce("Corrected filter").contains(id + "-details.html")
         .doesNotContain("private", " open");
     final TicketDbo another = submit(draft(), "Next feature");
@@ -861,7 +870,7 @@ class ReportDeliveryTest {
     store.goals().addFirstTestGoal(another.id(), 1, "private tester", "New goal");
     delivery.deliver(BOARD);
     final Map<String, byte[]> latest = render();
-    assertThat(latest).doesNotContainKey(another.id() + "-details.html");
+    assertThat(latest).doesNotContainKeys(another.id() + "-details.html", id + ".html");
     assertThat(html(latest, another.id() + ".html")).doesNotContain("-details.html");
     assertThat(html(latest, "index.html"))
         .containsSubsequence(another.id() + ".html", id + ".html");
