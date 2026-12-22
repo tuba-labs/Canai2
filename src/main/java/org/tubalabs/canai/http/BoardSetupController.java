@@ -47,7 +47,6 @@ class BoardSetupController {
       }
       return page.addObject("heads", heads)
           .addObject("testing", saved.testingBranch().orElse("test"))
-          .addObject("deployment", saved.deploymentBranch().orElse("rc"))
           .addObject("source", heads.containsKey("main")
               ? "main" : heads.keySet().iterator().next());
     } catch (final GitCheckoutException | GitHubAppException | IOException e) {
@@ -57,16 +56,13 @@ class BoardSetupController {
 
   @GetMapping("/review")
   ModelAndView review(@PathVariable String id, @RequestParam String testing,
-      @RequestParam String deployment, @RequestParam(defaultValue = "") String newTesting,
-      @RequestParam(defaultValue = "") String newDeployment,
+      @RequestParam(defaultValue = "") String newTesting,
       @RequestParam(defaultValue = "") String source, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     final BoardBaseDbo board = board(id);
     try {
-      final BranchPlan plan = setup.review(board, testing.isEmpty() ? newTesting : testing,
-          deployment.isEmpty() ? newDeployment : deployment, source);
-      if (testing.isEmpty() != plan.missing().contains(plan.testing())
-          || deployment.isEmpty() != plan.missing().contains(plan.deployment())) {
+      final BranchPlan plan = setup.review(board, testing.isEmpty() ? newTesting : testing, source);
+      if (testing.isEmpty() != plan.missing().contains(plan.testing())) {
         throw new IllegalArgumentException("Choose existing branches from the list. "
             + "Use a new name only for a missing branch.");
       }

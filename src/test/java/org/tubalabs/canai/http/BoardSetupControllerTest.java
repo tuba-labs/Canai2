@@ -129,22 +129,24 @@ class BoardSetupControllerTest {
     mvc.perform(get(setup)).andExpect(content().string(containsString("repository read access")));
     final String page = mvc.perform(get(setup)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
-    assertThat(page).contains("Finish later", "value=\"test\"", "value=\"rc\"", "main", HEAD,
-        "manual testing", "selected tested commit");
+    assertThat(page).contains("Finish later", "value=\"test\"", "main", HEAD,
+        "manual testing").doesNotContain("Deployment branch");
     for (final String name : Set.of("canai-board", "HEAD", "bad..name", "rc")) {
       mvc.perform(get(setup + "/review").param("testing", name).param("deployment", "rc")
           .param("source", "main")).andExpect(redirectedUrl(setup))
           .andExpect(flash().attributeExists("setupError"));
     }
     final BranchPlan plan = review("test", "rc");
-    assertThat(plan.missing()).containsExactlyInAnyOrder("test", "rc");
+    assertThat(plan.missing()).containsExactly("test");
     assertThat(plan.commit()).isEqualTo(HEAD);
     mvc.perform(post(setup).param("confirmation", plan.confirmation().toString()))
         .andExpect(status().isForbidden());
-    heads.put("rc", "b".repeat(40));
+    heads.put("test", "b".repeat(40));
     mvc.perform(confirm(plan)).andExpect(redirectedUrl(setup))
         .andExpect(flash().attribute("setupError", containsString("now exists")));
     verify(git, never()).create(any(), any(), any(), any(), any());
+    heads.remove("test");
+    heads.put("rc", "b".repeat(40));
     doThrow(new GitCheckoutException("denied")).doAnswer(call -> heads.put("test", HEAD))
         .when(git).create(any(), any(), eq("main"), eq(HEAD), eq(Set.of("test")));
     mvc.perform(confirm(review("test", "rc"))).andExpect(redirectedUrl(setup))
@@ -167,8 +169,6 @@ class BoardSetupControllerTest {
         .maxFactCharacters(Optional.of(113)).build());
     settings.saveDreaming(board, true, "01:00", "03:00", true);
     final DreamSettingsDbo schedule = settings.dreaming(board);
-    doAnswer(call -> heads.put("ship", HEAD)).when(git)
-        .create(any(), any(), eq("main"), eq(HEAD), eq(Set.of("ship")));
     mvc.perform(confirm(review("qa", "ship"))).andExpect(redirectedUrl(setup + "/discovery"));
     final BoardSettingsDbo saved = settings.boardOverrides(board);
     assertThat(saved.showWhip()).isFalse();
@@ -176,7 +176,7 @@ class BoardSetupControllerTest {
     mvc.perform(get("/r/" + board.id() + "/settings"))
         .andExpect(content().string(containsString("Run setup wizard")));
     final String page = mvc.perform(get(setup)).andReturn().getResponse().getContentAsString();
-    assertThat(page).contains("value=\"qa\" selected", "value=\"ship\" selected");
+    assertThat(page).contains("value=\"qa\" selected").doesNotContain("Deployment branch");
     final BranchPlan same = review("qa", "ship");
     assertThat(same.missing()).isEmpty();
     mvc.perform(confirm(same)).andExpect(redirectedUrl(setup + "/discovery"));
@@ -185,7 +185,7 @@ class BoardSetupControllerTest {
     assertThat(settings.dreaming(board)).isEqualTo(schedule);
     assertThat(catalog.current().revision()).isEqualTo(revision);
     assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
-    verify(git).create(any(), any(), any(), any(), any());
+    verify(git, never()).create(any(), any(), any(), any(), any());
   }
 
   @Test
@@ -193,7 +193,7 @@ class BoardSetupControllerTest {
       @Autowired DreamReports reports, @Autowired PromptContracts contracts) throws Exception {
     doReturn(true).when(harness).enabled();
     settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("qa"))
-        .deploymentBranch(Optional.of("ship")).suggestedInvestigationEngine(
+        .suggestedInvestigationEngine(
             Optional.of(new EngineChoice("codex", null, null))).build());
     settings.saveDreaming(board, true, "02:00", "05:00", true);
     when(source.refresh(any(), any(), eq("qa"))).thenReturn(HEAD);

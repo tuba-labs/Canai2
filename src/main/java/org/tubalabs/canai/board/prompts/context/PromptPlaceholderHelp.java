@@ -30,9 +30,11 @@ public final class PromptPlaceholderHelp {
     final PromptContextValues values = new PromptContextValues(field ->
         type == PromptType.RELEASE_CANDIDATE && releaseExample.has(field)
             ? releaseExample.required(field) : example.required(field));
-    return PromptVariables.forType(type).stream().map(name -> new Entry("${" + name + "}",
-        descriptions.required(PromptContextValues.sourceName(name)).textValue(),
-        values.render(name))).toList();
+    return PromptVariables.forType(type).stream()
+        .filter(name -> !name.equals("deploymentBranch"))
+        .map(name -> new Entry("${" + name + "}",
+            descriptions.required(PromptContextValues.sourceName(name)).textValue(),
+            values.render(name))).toList();
   }
 
   public List<Entry> forCommand() {

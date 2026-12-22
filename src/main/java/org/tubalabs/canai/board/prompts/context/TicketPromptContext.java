@@ -65,7 +65,7 @@ public final class TicketPromptContext {
           sections.section(name);
       case "operation" -> PromptYaml.YAML.valueToTree(operation);
       case "testingBranch" -> PromptYaml.YAML.valueToTree(branches.testingBranch());
-      case "deploymentBranch" -> PromptYaml.YAML.valueToTree(branches.deploymentBranch());
+      case "deploymentBranch" -> PromptYaml.YAML.valueToTree(Optional.empty());
       default -> name.startsWith("ticket.")
           ? facts.field(name.substring("ticket.".length())) : sections.section(name);
     };

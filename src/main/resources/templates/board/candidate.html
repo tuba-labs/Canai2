@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${rc.ticket.title})}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="rc" th:with="key=${rc.ticket.id.value},release=${rc.release()},done=${rc.ticket.status.name() == 'DONE'}">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <header class="rc-heading">
+    <div>
+      <h1 th:text="${rc.ticket.title}"></h1>
+      <code th:text="|${key} · ${release.targetBranch} · ${release.commitId}|"></code>
+    </div>
+    <a class="secondary-action" th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${key})}">Release history</a>
+  </header>
+  <p class="board-form-error" th:if="${candidateError}" th:text="${candidateError}" role="alert"></p>
+  <p class="ticket-notice" th:if="${!editable}">
+    <strong th:text="${done ? (decision == null ? 'Closed' : (decision.kind.name() == 'APPROVE' ? 'Approved · ' + release.tagName : 'Rejected')) : (running ? 'AI testing in progress' : rc.ticket.ticketSubState.get().name().replace('_',' '))}"></strong>
+    <span th:if="${decision != null}" th:text="|${decision.at} · ${decision.comment}|"></span>
+    <a th:unless="${done}" href="">Refresh status</a>
+    <a th:if="${!done && decision != null}" th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${key})}">Review publication</a>
+  </p>
+  <p class="board-form-error" th:if="${editable && !rc.events.isEmpty() && (rc.events.getLast().kind.name() == 'RUN' || rc.events.getLast().kind.name() == 'INTERRUPTED')}">
+    AI testing was interrupted. Review the recorded results before retrying.
+  </p>
+  <div class="rc-grid">
+    <section class="rc-lane" th:each="column : ${rc.columns()}" th:with="cards=${rc.column(column)}">
+      <h2><span th:text="${column}"></span><span th:text="${cards.size()}"></span></h2>
+      <article th:each="card : ${cards}" class="rc-card" th:id="${card.id().value}"
+               th:attr="data-member=${card.id().value}" th:with="count=${card.snapshot.goals}">
+        <details>
+          <summary>
+            <code th:text="${card.id().value}"></code>
+            <strong th:text="${card.snapshot.title}"></strong>
+            <span th:if="${count > 0}" th:text="|${count} goals · ${card.passed()} passed · ${card.failed()} failed|"></span>
+            <span class="rc-warning" th:if="${count == 0}">No test goals</span>
+          </summary>
+          <div class="rc-check" th:each="check : ${card.checks}" th:attr="data-goal=${check.key().orElse(null)}">
+            <strong th:text="${check.text()}"></strong>
+            <p th:text="${check.result()}"></p>
+            <details th:each="event : ${check.history}">
+              <summary th:text="|${event.kind} · ${event.at}|"></summary>
+              <p th:text="${event.comment}"></p>
+            </details>
+            <div class="rc-actions" th:if="${editable && count > 0}">
+              <button data-command="PASS">Pass goal</button>
+              <button data-command="BLOCKED">Block</button>
+              <button data-command="FAIL">Fail goal</button>
+            </div>
+          </div>
+          <details class="rc-context">
+            <summary>Earlier tests, comments and attachments</summary>
+            <p th:text="${card.snapshot.history}"></p>
+            <th:block th:each="file : ${files}">
+              <a th:if="${file.originalFilename.startsWith(card.id().value + '-')}"
+                 th:href="@{/r/{id}/tickets/{key}/attachments/{file}(id=${board.id},key=${key},file=${file.id})}"
+                 th:text="${file.originalFilename}"></a>
+            </th:block>
+          </details>
+        </details>
+        <div class="rc-actions" th:if="${editable}">
+          <button data-command="PASS" th:unless="${column == 'Tested OK'}">Pass</button>
+          <button data-command="AI" data-mode="ALL" th:if="${count > 0}">AI test</button>
+          <button data-command="FAIL" th:unless="${column == 'Test failed'}">Fail</button>
+        </div>
+      </article>
+    </section>
+    <aside class="rc-summary">
+      <h2>Summary</h2>
+      <dl>
+        <dt>Tickets</dt><dd th:text="${rc.cards.size()}"></dd>
+        <dt>Tested OK</dt><dd th:text="${rc.column('Tested OK').size()}"></dd>
+        <dt>Test failed</dt><dd th:text="${rc.column('Test failed').size()}"></dd>
+        <dt>To test</dt><dd th:text="${rc.column('To test').size()}"></dd>
+        <dt>Without goals</dt><dd th:text="${rc.noGoals()}"></dd>
+      </dl>
+      <progress th:if="${rc.goals() > 0}" aria-label="Goals approved" th:max="${rc.goals()}" th:value="${rc.passed()}"></progress>
+      <dl>
+        <dt>Goals</dt><dd th:text="${rc.goals()}"></dd>
+        <dt>Passed</dt><dd th:text="${rc.passed()}"></dd>
+        <dt>Failed</dt><dd th:text="${rc.failed()}"></dd>
+        <dt>Incomplete</dt><dd th:text="${rc.outstanding()}"></dd>
+      </dl>
+      <p class="rc-warning" th:unless="${rc.warning().isEmpty()}" th:text="${rc.warning()}"></p>
+      <th:block th:if="${editable}">
+        <button data-command="AI" data-mode="UNTESTED">AI test all untested</button>
+        <button data-command="AI" data-mode="FAILED">Retest failed</button>
+        <button data-command="AI" data-mode="ALL">Retest all</button>
+        <button data-command="ACCEPT_AI" th:disabled="${rc.eligible() == 0}"
+                th:text="|Approve AI-passed goals (${rc.eligible()})|"></button>
+        <hr>
+        <button data-command="APPROVE">Approve RC</button>
+        <button data-command="REJECT">Reject RC</button>
+      </th:block>
+    </aside>
+  </div>
+  <dialog th:if="${editable}" aria-labelledby="rc-action">
+    <form method="post" th:action="@{/r/{id}/tickets/{key}/candidate(id=${board.id},key=${key})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${rc.ticket.version}">
+      <input type="hidden" name="commit" th:value="${release.commitId}">
+      <input type="hidden" name="sequence" th:value="${rc.events.size()}">
+      <input type="hidden" name="command">
+      <input type="hidden" name="mode">
+      <input type="hidden" name="member">
+      <input type="hidden" name="goal">
+      <h2 id="rc-action"></h2>
+      <p id="rc-target"></p>
+      <p id="rc-warnings" class="rc-warning" th:text="${rc.warning()}"></p>
+      <div id="rc-scope" class="settings-row">
+        <label for="scope">Test scope</label>
+        <div><select id="scope" name="scope">
+          <option value="ALL">All</option>
+          <option value="AI">AI only</option>
+          <option value="MANUAL">Manual only</option>
+        </select>
+        <p class="settings-note">AI only includes tickets with implementation AI tests enabled.
+          Manual only includes opted-out tickets and Micro tickets.</p></div>
+      </div>
+      <label id="rc-comment">Comment<textarea rows="4" name="comment"></textarea></label>
+      <p data-submit-error hidden role="alert"></p>
+      <div class="rc-actions">
+        <button type="button" class="secondary-action">Cancel</button>
+        <button type="submit" class="primary-action">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+</main>
+<script type="module" th:if="${editable}" th:src="@{/candidate.js}"></script>
+</body>
+</html>

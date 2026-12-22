@@ -114,7 +114,7 @@ class UiDemoApplicationTest {
       @Autowired MockMvc mvc) throws Exception {
     mvc.perform(get("/r/ui-demo-setup/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Choose a testing branch")))
-        .andExpect(content().string(containsString("Choose a deployment branch")));
+        .andExpect(content().string(not(containsString("Choose a deployment branch"))));
     mvc.perform(get("/r/ui-demo-access-denied/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("repository access")));
     mvc.perform(get("/r/ui-demo/")).andExpect(status().isOk())
@@ -126,14 +126,14 @@ class UiDemoApplicationTest {
         .andExpect(content().string(containsString("was not found on the remote"))).andReturn();
     mvc.perform(post(path + "/check-branches")).andExpect(status().isForbidden());
     settings.saveBoardSettings(boards.find("ui-demo").orElseThrow(), BoardSettingsDbo.builder()
-        .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("deploy")).build());
+        .testingBranch(Optional.of("test")).build());
     final String token = (String) page.getModelAndView().getModel().get("settingsToken");
     final MvcResult checked = mvc.perform(post(path + "/check-branches")
             .session((MockHttpSession) page.getRequest().getSession())
             .param("settingsToken", token))
         .andExpect(redirectedUrl(path)).andReturn();
     mvc.perform(get(path).flashAttrs(checked.getFlashMap()))
-        .andExpect(content().string(containsString("Both branches are readable")));
+        .andExpect(content().string(containsString("The testing branch is readable")));
     mvc.perform(get("/r/ui-demo/"))
         .andExpect(content().string(not(containsString("Ticket starts paused"))));
   }

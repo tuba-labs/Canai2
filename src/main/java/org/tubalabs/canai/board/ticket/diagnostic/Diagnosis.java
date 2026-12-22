@@ -28,9 +28,9 @@ record Diagnosis(String problem, String state, String advice) {
       case AGENT -> new Diagnosis("The AI reported that it could not finish the work.",
           step.unverified(), "Inspect the error and address the reported problem first.");
       case CLEANUP -> new Diagnosis("Canai could not confirm that cleanup would spare the testing"
-          + " and deployment branches.",
+          + " and candidate branches.",
           "The cancellation request is saved. Cleanup did not start.",
-          "Check that both board branches are set and separate from the ticket branch.");
+          "Check that the testing branch is set and separate from the ticket branch.");
       case VALIDATION -> new Diagnosis("The proposed knowledge changes conflict with the board's"
           + " current records.", "The verified result is saved. Publication may be incomplete.",
           "Check the testing branch and knowledge history before retrying.");

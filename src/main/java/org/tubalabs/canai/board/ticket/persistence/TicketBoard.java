@@ -30,6 +30,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 @Slf4j
 final class TicketBoard implements TicketRecordStore {
   IoSupplier<Boolean> yoloEnabled = () -> false;
+  Consumer<TicketId> beforeWrite = ignored -> {};
   Consumer<TicketId> testingListener = ignored -> {};
   Consumer<TicketWorkflowChange> workflowListener = ignored -> {};
   volatile UUID testingRevision = UUID.randomUUID();
@@ -66,7 +67,7 @@ final class TicketBoard implements TicketRecordStore {
     this.files = files;
     this.view = view;
     timeLog = new TicketTimeLog(new ChildRecords<>(this, documents.ticketTimes()));
-    writes = new TicketTransactions(files, clock, this::committed);
+    writes = new TicketTransactions(files, clock, this::committed, id -> beforeWrite.accept(id));
     problems = new TicketProblems(files.root());
     locations = new TicketLocations(files, problems);
     headers = new TicketHeaders(files, locations, problems, defaults);

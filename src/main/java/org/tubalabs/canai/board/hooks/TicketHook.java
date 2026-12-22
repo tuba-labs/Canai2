@@ -14,7 +14,7 @@ public enum TicketHook {
   END_CANCELLATION("End cancellation"),
   BEGIN_MANUAL_TEST("Begin manual test"),
   VERIFY_REPAIR("Verify build repair"),
-  BEGIN_RELEASE_CANDIDATE("Deploy release candidate for acceptance");
+  BEGIN_RELEASE_CANDIDATE("Deploy approved release after tagging");
 
   private final String label;
 }

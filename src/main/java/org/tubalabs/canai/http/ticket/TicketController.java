@@ -56,6 +56,13 @@ class TicketController {
     if (view.historyLoading(key)) {
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "History is loading");
     }
+    final Optional<TicketId> candidate = view.releases().active()
+        .map(release -> release.id())
+        .filter(release -> view.releases().historicalMember(release, key).isPresent());
+    if (candidate.isPresent()) {
+      return new ModelAndView("redirect:/r/{id}/tickets/" + candidate.get().value()
+          + "/candidate#" + key.value());
+    }
     return page.view(board, session, view, key);
   }
 

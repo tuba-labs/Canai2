@@ -29,12 +29,11 @@ class TicketCleanupPolicy {
   }
 
   static Optional<String> cleanupScope(BoardBranches branches, TicketMetadata ticket) {
-    if (branches.testingBranch().isEmpty() || branches.deploymentBranch().isEmpty()) {
-      return Optional.of("Set the testing and deployment branches in Board Settings.");
+    if (branches.testingBranch().isEmpty()) {
+      return Optional.of("Set the testing branch in Board Settings.");
     }
     final String branch = TicketBranchName.forTicket(ticket);
-    if (branches.testingBranch().equals(Optional.of(branch))
-        || branches.deploymentBranch().equals(Optional.of(branch))) {
+    if (branches.testingBranch().equals(Optional.of(branch))) {
       return Optional.of("The ticket branch matches a board branch. Review the branch settings.");
     }
     return Optional.empty();

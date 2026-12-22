@@ -75,7 +75,7 @@ class ReleaseCandidateController {
     final String commit = branches.testingBranch().flatMap(branch -> suggestCommit(board, branch))
         .orElse("");
     final ReleaseCandidateForm form = new ReleaseCandidateForm(commit,
-        branches.deploymentBranch().orElse(""), draft.suggestedTag());
+        "canai-rc/" + draft.candidateId().value(), draft.suggestedTag());
     return ReleaseCandidatePage.newTicket(board, session, form, draft, HttpStatus.OK, store)
         .addObject("commitUnavailable", !source.isEmpty() && commit.isEmpty());
   }
@@ -130,7 +130,7 @@ class ReleaseCandidateController {
       if (start && !matchesBranches(board, release.orElseThrow())) {
         return ReleaseCandidatePage.newTicket(board, session, form, draft,
             HttpStatus.CONFLICT, store)
-            .addObject("ticketError", "Use the current testing and deployment branches. "
+            .addObject("ticketError", "Use the current testing branch. "
                 + "Check Board settings and reopen this form.");
       }
       final TicketId registered;
@@ -227,13 +227,24 @@ class ReleaseCandidateController {
       } else if ("retry".equals(decision)) {
         store.releases().retryPreparation(key, version, recoveryConfirmation);
       } else {
-        store.releases().decide(key, version, "accept".equals(decision), commit,
-            recoveryConfirmation);
+        final TicketDbo saved = store.tickets().find(key).orElseThrow();
+        if (saved.ticketSubState().filter(TicketStatus.RUNNING.substate()
+            .PREPARATION_FAILED::equals).isPresent() && decision.equals("abandon")) {
+          store.releases().decide(key, version, false, "");
+        } else {
+          final boolean approved = store.candidateTests().view(key).decision()
+              .orElseThrow(() -> new TicketOptimisticLockingException(
+                  "Open the release candidate board to decide.")).kind().name().equals("APPROVE");
+          if (!decision.equals("accept")) {
+            throw new TicketOptimisticLockingException("Retry the recorded decision.");
+          }
+          store.releases().decide(key, version, approved, commit, recoveryConfirmation);
+        }
       }
       redirect.addFlashAttribute("releaseNotice", switch (decision) {
-        case "accept" -> "Approval queued. Canai will tag the candidate and archive its tickets.";
+        case "accept" -> "Retrying publication of the recorded decision.";
         case "retry" -> "Release preparation queued for the saved commit.";
-        case "abandon" -> "Candidate abandoned. Both branches are unchanged.";
+        case "abandon" -> "Candidate preparation canceled.";
         default -> "Release started. Preparing the selected testing commit.";
       });
       return "redirect:/r/{id}/";
@@ -253,8 +264,7 @@ class ReleaseCandidateController {
 
   private boolean matchesBranches(BoardBaseDbo board, ReleaseCandidate release) throws IOException {
     final BoardBranches branches = settings.loadBranches(board);
-    return branches.testingBranch().filter(release.sourceBranch()::equals).isPresent()
-        && branches.deploymentBranch().filter(release.targetBranch()::equals).isPresent();
+    return branches.testingBranch().filter(release.sourceBranch()::equals).isPresent();
   }
 
   private Optional<String> suggestCommit(BoardBaseDbo board, String branch) {

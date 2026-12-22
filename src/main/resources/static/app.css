@@ -3142,3 +3142,78 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   .settings-tabs a { padding-inline: 0; font-size: .88rem; }
   .settings-pane { scroll-margin-block-start: 5.5rem; }
 }
+
+/* Release candidate review */
+.rc {
+  max-width: 160rem;
+  margin-inline: auto;
+  padding: var(--gutter);
+  overflow-wrap: anywhere;
+}
+.rc-heading, .rc-lane h2, .rc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  flex-wrap: wrap;
+}
+.rc-heading { margin-block: .9rem 1.4rem; }
+.rc h1, .rc h2, .rc dl { margin: 0; }
+.rc h2 { font-size: 1.22rem; }
+.rc code, .rc summary span, .rc dt { color: var(--muted); }
+.rc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(18rem, .7fr);
+  gap: 1rem;
+}
+.rc-lane, .rc-card, .rc-summary, .rc dialog {
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  padding: 1rem;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+.rc-lane { background: var(--lane); min-height: 25rem; }
+.rc-lane h2 span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.rc-lane:nth-child(2) h2 { color: var(--green); }
+.rc-lane:nth-child(3) h2, .rc .rc-warning { color: var(--error); }
+.rc-card { margin-top: .85rem; box-shadow: 0 1px 3px var(--shadow); }
+.rc-card summary { cursor: pointer; }
+.rc-card summary strong { display: block; margin-block: .3rem; font-size: 1.14rem; }
+.rc-check, .rc-context { margin-top: .7rem; border-top: 1px solid var(--line); padding-top: .7rem; }
+.rc-check p, .rc-check strong, .rc-context p { white-space: pre-wrap; }
+.rc-actions { margin-top: .8rem; justify-content: flex-start; }
+.rc-actions [data-command="FAIL"], .rc-actions button[type="submit"] { margin-left: auto; }
+.rc [data-command] {
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  padding: .42rem .9rem;
+  border: 1px solid var(--control-line);
+  border-radius: .4rem;
+  cursor: pointer;
+}
+.rc :is([data-command="PASS"], [data-command="APPROVE"]) { background: #c7ef85; color: #20390a; border-color: #83b04a; }
+.rc :is([data-command="FAIL"], [data-command="REJECT"]) { background: #ffc2d1; color: #691631; border-color: #cc8696; }
+.rc [data-command]:enabled:hover { outline: 2px solid var(--focus-ring); }
+.rc [data-command]:disabled { opacity: .62; cursor: default; }
+.rc-summary { align-self: start; padding: 1.2rem; }
+.rc-summary dl { display: grid; grid-template-columns: 1fr auto; gap: .36rem; margin-block: 1rem; }
+.rc-summary dd { text-align: right; margin: 0; font-weight: 700; }
+.rc-summary button, .rc-summary progress, .rc textarea, .rc select { width: 100%; }
+.rc-summary progress { accent-color: var(--green); }
+.rc-summary button { margin-top: .6rem; }
+.rc-summary hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0 .4rem; }
+.rc dialog { width: min(40rem, 95vw); padding: 1.5rem; }
+.rc dialog::backdrop { background: var(--backdrop); }
+.rc dialog [hidden] { display: none; }
+.rc textarea { display: block; margin-top: .35rem; }
+@media (max-width: 65rem) {
+  .rc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 40rem) {
+  .rc-grid { grid-template-columns: minmax(0, 1fr); }
+  .rc-lane { min-height: auto; }
+}

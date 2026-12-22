@@ -110,7 +110,7 @@ class DreamMaintenanceTest {
     when(queue.listActive()).thenReturn(List.of());
     when(settings.boardOverrides(BOARD)).thenReturn(BoardSettingsDbo.builder().build());
     when(settings.loadBranches(BOARD)).thenReturn(
-        new BoardBranches(Optional.of("test"), Optional.empty()));
+        new BoardBranches(Optional.of("test")));
     when(source.refresh(checkout, null, "test")).thenReturn("a".repeat(40));
     final String head = "b".repeat(40);
     final String ticket = "CA-261219-ABC234";

@@ -50,10 +50,9 @@ class BoardSettingsResolver {
   }
 
   static void validateBlogBranches(BoardSettingsDbo settings, String branch) {
-    if (settings.testingBranch().filter(branch::equalsIgnoreCase).isPresent()
-        || settings.deploymentBranch().filter(branch::equalsIgnoreCase).isPresent()) {
+    if (settings.testingBranch().filter(branch::equalsIgnoreCase).isPresent()) {
       throw new IllegalArgumentException("Reserve " + branch + " for the development blog. "
-          + "Choose other testing and deployment branches in Board settings.");
+          + "Choose another testing branch in Board settings.");
     }
   }
 
@@ -116,7 +115,6 @@ class BoardSettingsResolver {
         .suggestedWithdrawTicketEngine(BoardEngineSettings.overlay(
             defaults.suggestedWithdrawTicketEngine(), overrides.suggestedWithdrawTicketEngine()))
         .testingBranch(overrides.testingBranch())
-        .deploymentBranch(overrides.deploymentBranch())
         .runningPlacement(overrides.runningPlacement())
         .knowledgeDisabled(overrides.knowledgeDisabled())
         .showWhip(overrides.showWhip())

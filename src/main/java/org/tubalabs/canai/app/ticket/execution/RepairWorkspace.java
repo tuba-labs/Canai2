@@ -26,8 +26,7 @@ record RepairWorkspace(GitTicketWorkspace git, Path board, Path directory, Strin
       throws IOException {
     final TicketMetadata ticket = execution.ticket().metadata();
     final String branch = TicketBranchName.forTicket(ticket);
-    if (source.branches().testingBranch().filter(branch::equals).isPresent()
-        || source.branches().deploymentBranch().filter(branch::equals).isPresent()) {
+    if (source.branches().testingBranch().filter(branch::equals).isPresent()) {
       throw GitFailure.BRANCH_COLLISION.failure();
     }
     final Path directory = TicketWorkspace.directory(runtime, execution.board(), ticket.id());

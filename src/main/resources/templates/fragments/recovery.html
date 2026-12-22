@@ -52,7 +52,7 @@
 
 <section th:fragment="release" class="settings-shell settings-pane ticket-attention-panel"
          data-tone="error" th:if="${releaseFailure != null}">
-  <h2 th:text="${releaseFailure == 'APPROVAL' ? 'Release approval failed' : 'Release preparation failed'}"></h2>
+  <h2 th:text="${releaseFailure == 'APPROVAL' ? 'Decision publication failed' : 'Release preparation failed'}"></h2>
   <div th:replace="~{fragments/recovery :: action}"></div>
   <form method="post" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}"
         th:action="@{/r/{id}/tickets/{key}/release-candidate/{decision}(id=${board.id},
@@ -62,7 +62,7 @@
     <input type="hidden" name="commit" th:value="${editorTicket.releaseCandidate.orElseThrow().commitId}">
     <label th:replace="~{fragments/recovery :: confirm}"></label>
     <button type="submit" class="primary-action"
-            th:text="${releaseFailure == 'APPROVAL' ? 'Retry approval and tag release' : 'Retry deployment preparation'}"></button>
+            th:text="${releaseFailure == 'APPROVAL' ? 'Retry decision publication' : 'Retry candidate preparation'}"></button>
   </form>
 </section>
 </body>

@@ -24,7 +24,6 @@ record BoardSettingsForm(
     Boolean skipDesignByDefault,
     Boolean aiTestsByDefault,
     String testingBranch,
-    String deploymentBranch,
     RunningPlacement runningPlacement,
     Boolean showWhip) {
   BoardSettingsForm {
@@ -58,7 +57,6 @@ record BoardSettingsForm(
         values.skipDesignByDefault(),
         values.aiTestsByDefault(),
         values.testingBranch().orElse(""),
-        values.deploymentBranch().orElse(""),
         values.runningPlacement().orElse(RunningPlacement.SWIMLANE),
         values.showWhip());
   }
@@ -92,7 +90,6 @@ record BoardSettingsForm(
         .skipDesignByDefault(boardOverrides && Boolean.TRUE.equals(skipDesignByDefault))
         .aiTestsByDefault(!boardOverrides || !Boolean.FALSE.equals(aiTestsByDefault))
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
-        .deploymentBranch(boardOverrides ? branch(deploymentBranch) : Optional.empty())
         .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())
         .showWhip(!boardOverrides || !Boolean.FALSE.equals(showWhip))
         .build();

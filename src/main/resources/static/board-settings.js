@@ -79,7 +79,6 @@ if (workForm) enhanceWorkSettings(workForm);
 
 function enhanceMcp(form) {
   const testing = document.getElementById("testingBranch");
-  const deployment = document.getElementById("deploymentBranch");
   const install = document.getElementById("mcp-install");
   const check = document.getElementById("mcp-check");
   const state = document.getElementById("mcp-state");
@@ -103,7 +102,7 @@ function enhanceMcp(form) {
   }
 
   function update() {
-    const edited = saved && (testing.value !== saved.testing || deployment.value !== saved.deployment);
+    const edited = saved && (testing.value !== saved.testing);
     unsaved.hidden = !edited;
     check.disabled = busy;
     install.disabled = busy || edited || !saved?.result.revision
@@ -126,7 +125,6 @@ function enhanceMcp(form) {
       saved = await response.json();
       const result = saved.result;
       form.elements.testing.value = saved.testing;
-      form.elements.deployment.value = saved.deployment;
       form.elements.revision.value = result.revision;
       document.getElementById("mcp-branch").textContent = saved.testing || "(unset)";
       state.textContent = labels[result.state];
@@ -148,7 +146,6 @@ function enhanceMcp(form) {
   }
 
   testing.addEventListener("input", update);
-  deployment.addEventListener("input", update);
   check.addEventListener("click", () => request(false));
   form.addEventListener("submit", event => {
     event.preventDefault();

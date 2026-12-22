@@ -126,7 +126,7 @@ record GitPublication(Path board, GitRemote remote) {
       return;
     }
     if (!current.equals(Map.of(branch, refs.source()))) {
-      throw new GitCheckoutException("Check the deployed revision and release tags.");
+      throw new GitCheckoutException("Check the candidate revision and release tags.");
     }
     push(Map.of(tag, refs.source(), tag + "-source", refs.source()), current);
     confirm(expected);
@@ -150,7 +150,7 @@ record GitPublication(Path board, GitRemote remote) {
     }
   }
 
-  private String push(Map<String, String> changes, Map<String, String> current) {
+  String push(Map<String, String> changes, Map<String, String> current) {
     final List<String> push = new ArrayList<>(List.of("push", "--atomic", "--no-follow-tags",
         "--recurse-submodules=no"));
     if (current.isEmpty()) {

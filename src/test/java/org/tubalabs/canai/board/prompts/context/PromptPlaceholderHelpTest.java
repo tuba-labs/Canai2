@@ -19,7 +19,8 @@ class PromptPlaceholderHelpTest {
     final PromptPlaceholderHelp help = new PromptPlaceholderHelp();
     for (final PromptType type : PromptType.values()) {
       final List<Entry> entries = help.forType(type);
-      assertThat(entries).extracting(Entry::token).doesNotHaveDuplicates();
+      assertThat(entries).extracting(Entry::token).doesNotHaveDuplicates()
+          .doesNotContain("${deploymentBranch}");
       for (final Entry entry : entries) {
         final PromptTemplate template = new PromptTemplate(type, Origin.APP, entry.token());
         assertThat(template.variables()).as(entry.token()).hasSize(1);

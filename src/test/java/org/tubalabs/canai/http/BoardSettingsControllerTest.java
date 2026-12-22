@@ -629,7 +629,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("Do not accept work"))))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Testing branch")))
-        .andExpect(content().string(containsString("Deployment branch")))
+        .andExpect(content().string(not(containsString("Deployment branch"))))
         .andExpect(content().string(containsString("name=\"runningPlacement\"")))
         .andExpect(content().string(containsString("name=\"showWhip\" value=\"true\" checked")))
         .andExpect(content().string(not(containsString("Restart behaviour"))))
@@ -663,7 +663,7 @@ class BoardSettingsControllerTest {
         .andReturn();
     assertThat(boardPage.getResponse().getContentAsString())
         .containsSubsequence("Local repository path", checkoutPath, ">Git branches</h2>",
-            "Deployment branch", "Codex MCP", "form=\"mcp-form\"", "Install MCP configuration",
+            "Testing branch", "Codex MCP", "form=\"mcp-form\"", "Install MCP configuration",
             "Save settings", "</form>", "id=\"mcp-form\"", "action=\"" + MCP + "/install\"");
     assertThat(settings.loadActualSettings(board)).isEmpty();
 
@@ -701,7 +701,6 @@ class BoardSettingsControllerTest {
         new AIModel("board-investigation"), AIEffort.LOW);
     final BoardSettingsDbo overrides = BoardSettingsDbo.builder()
         .testingBranch(Optional.of("integration/team"))
-        .deploymentBranch(Optional.of("release/team"))
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN))
         .showWhip(false)
         .maxFactCharacters(Optional.of(321))
@@ -734,7 +733,7 @@ class BoardSettingsControllerTest {
             containsString("name=\"aiTestsByDefault\" value=\"true\" checked"))))
         .andExpect(content().string(containsString("value=\"integration/team\"")))
         .andExpect(content().string(containsString("value=\"board-investigation\"")))
-        .andExpect(content().string(containsString("value=\"release/team\"")));
+        .andExpect(content().string(not(containsString("value=\"release/team\""))));
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
         .automaticDeployment(defaults.automaticDeployment())
         .deploymentMinutes(defaults.deploymentMinutes())
@@ -768,9 +767,9 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString(checkoutPath)))
         .andExpect(content().string(containsString("Testing branch must be a Git branch name.")));
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
-            .param("testingBranch", "same").param("deploymentBranch", "same"))
+            .param("testingBranch", "canai-reports"))
         .andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("Choose different testing and deployment branches.")));
+        .andExpect(content().string(containsString("Testing branch must be a Git branch name.")));
     assertThat(settings.loadActualSettings(board)).contains(overrides);
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS).param("runningPlacement", "BEFORE_NEEDS_INPUT"))
@@ -1095,7 +1094,7 @@ class BoardSettingsControllerTest {
     final String missing = "Repository MCP configuration is missing";
     try {
       settings.saveBoardSettings(board, BoardSettingsDbo.builder()
-          .testingBranch(Optional.of("catalog")).deploymentBranch(Optional.of("deploy")).build());
+          .testingBranch(Optional.of("catalog")).build());
       when(mcp.inspect(any())).thenReturn(new Result("a", State.MISSING, ""),
           Result.attention("", "Check repository access."), new Result("b", State.CURRENT, ""));
       for (int render = 0; render < 2; render++) {
@@ -1136,7 +1135,7 @@ class BoardSettingsControllerTest {
         .resolve("board-settings.yml");
     try {
       settings.saveBoardSettings(board, BoardSettingsDbo.builder()
-          .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("deploy")).build());
+          .testingBranch(Optional.of("test")).build());
       final MvcResult page = mvc.perform(get(BOARD_SETTINGS))
           .andExpect(content().string(containsString("id=\"mcp-branch\">test</code>")))
           .andReturn();
@@ -1151,7 +1150,7 @@ class BoardSettingsControllerTest {
         when(mcp.inspect(any())).thenReturn(new Result(revision, state, ""));
         mvc.perform(get(MCP)).andExpect(status().isOk())
             .andExpect(jsonPath("$.testing").value("test"))
-            .andExpect(jsonPath("$.deployment").value("deploy"))
+            .andExpect(jsonPath("$.deployment").doesNotExist())
             .andExpect(jsonPath("$.result.state").value(state.name()))
             .andExpect(jsonPath("$.result.revision").value(revision));
       }
@@ -1250,11 +1249,11 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(path + "?edit=" + id));
     final View saved = notifications.list("blog").getFirst();
     assertThat(settings.boardOverrides(board).publishBlog()).isFalse();
-    mvc.perform(submit(page, general).param("deploymentBranch", "gh-pages"))
+    mvc.perform(submit(page, general).param("testingBranch", "gh-pages"))
         .andExpect(redirectedUrl(general));
     mvc.perform(submit(page, publishing).param("publishBlog", "true"))
         .andExpect(status().isBadRequest()).andExpect(content().string(
-            containsString("Choose other testing and deployment branches")));
+            containsString("Choose another testing branch")));
     assertThat(home.resolve("blog-settings.yml")).doesNotExist();
     mvc.perform(submit(page, general).param("testingBranch", "qa"))
         .andExpect(redirectedUrl(general));

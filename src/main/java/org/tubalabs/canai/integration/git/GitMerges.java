@@ -31,7 +31,10 @@ public interface GitMerges {
 
   void repairCheckout(Path board, Path workspace, MergeRefs refs);
 
-  void deploy(Path board, GitRemote remote, MergeRefs refs);
+  void candidate(Path board, GitRemote remote, MergeRefs refs);
+
+  void report(Path board, GitRemote remote, MergeRefs refs, boolean approved, String filename,
+      String markdown);
 
   void tag(Path board, GitRemote remote, MergeRefs refs);
 

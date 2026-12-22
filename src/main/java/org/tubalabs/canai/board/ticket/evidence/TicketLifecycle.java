@@ -57,7 +57,7 @@ public record TicketLifecycle(TicketMetadata ticket, List<TicketTransitionDbo> t
         return Closure.RELEASE_ACCEPTED;
       }
       return previous.step().filter(step -> step == STEPS.AWAITING_ACCEPTANCE
-          || step == STEPS.PREPARATION_FAILED).isPresent()
+          || step == STEPS.PREPARATION_FAILED || step == STEPS.RELEASING).isPresent()
           ? Closure.RELEASE_ABANDONED : Closure.UNKNOWN;
     }
     if (previous.step().filter(STEPS.CANCELING::equals).isPresent()

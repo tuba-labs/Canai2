@@ -51,13 +51,13 @@
                th:text="${activeRelease.title}"></a></h2>
         <p id="release-phase" th:switch="${phase}">
           <strong th:case="'PREPARING_RELEASE'"
-                  th:text="${releaseRunning ? 'Preparing deployment' : 'Waiting for deployment preparation'}"></strong>
+                  th:text="${releaseRunning ? 'Preparing candidate branch' : 'Waiting for candidate preparation'}"></strong>
           <strong th:case="'PREPARATION_FAILED'">Preparation failed</strong>
           <strong th:case="'AWAITING_ACCEPTANCE'">Awaiting acceptance</strong>
           <strong th:case="'ARCHIVING'"
                   th:text="${releaseRunning ? 'Archiving tickets' : 'Waiting for archiving'}"></strong>
           <strong th:case="'RELEASING'"
-                  th:text="${releaseRunning ? 'Tagging release' : 'Waiting for release tagging'}"></strong>
+                  th:text="${releaseRunning ? 'Publishing decision' : 'Waiting to publish decision'}"></strong>
         </p>
         <progress th:if="${releaseRunning && (phase == 'PREPARING_RELEASE'
                       || phase == 'RELEASING' || phase == 'ARCHIVING')}"
@@ -84,15 +84,9 @@
       <div class="ticket-feedback-actions">
         <a class="secondary-action" th:if="${releaseRecovery == true}"
            th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${activeRelease.id.value})}">Review recovery</a>
-        <form th:if="${phase == 'AWAITING_ACCEPTANCE' && releaseRecovery != true}" method="post"
-              th:action="@{/r/{id}/tickets/{key}/release-candidate/accept(id=${board.id},key=${activeRelease.id.value})}">
-          <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-          <input type="hidden" name="version" th:value="${activeRelease.version}">
-          <input type="hidden" name="commit" th:value="${release.commitId}">
-          <button class="primary-action" type="submit"
-                  th:disabled="${releaseReview == null || releaseReview.blocked()}">Accept release candidate</button>
-        </form>
-        <form th:if="${phase == 'AWAITING_ACCEPTANCE' || phase == 'PREPARATION_FAILED'}" method="post"
+        <a class="primary-action"
+           th:href="@{/r/{id}/tickets/{key}/candidate(id=${board.id},key=${activeRelease.id.value})}">Open release candidate</a>
+        <form th:if="${phase == 'PREPARATION_FAILED'}" method="post"
               th:action="@{/r/{id}/tickets/{key}/release-candidate/abandon(id=${board.id},key=${activeRelease.id.value})}">
           <input type="hidden" name="ticketToken" th:value="${ticketToken}">
           <input type="hidden" name="version" th:value="${activeRelease.version}">
@@ -140,7 +134,7 @@
       <div>
         <h2 id="branch-warning-title">Ticket starts paused</h2>
         <p th:each="reason : ${branchProblems}" th:text="${reason}"></p>
-        <p class="settings-note">Ready tickets stay queued and start automatically when both branches are available.</p>
+        <p class="settings-note">Ready tickets stay queued and start automatically when the testing branch is available.</p>
       </div>
       <a class="secondary-action" th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check branches</a>
     </section>
