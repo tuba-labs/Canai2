@@ -1,10 +1,9 @@
 ticketId: "CA-261222-TWNNZ7"
 id: "61110034-720b-38eb-8482-e8b319cbb485"
-source: "55dc3f1a944b461225c95ffc44d4748a2de1826e"
+source: "223978e46cb8d6d47fd22706d9b7a75158d21226"
 inputs:
   sourceBranch: "canai/CA-261222-TWNNZ7"
-  source: "55dc3f1a944b461225c95ffc44d4748a2de1826e"
+  source: "223978e46cb8d6d47fd22706d9b7a75158d21226"
   targetBranch: "test"
-  target: "81b0770771e000a072ba19f995658ba63d1a9743"
-verified: "3a1fd8c19bfc5cfeab5a8e91d169285752bdcb1d"
+  target: "048e9f2a864aa23bd12a3d4186746c28fd487821"
 publicationIteration: 1
