@@ -9,7 +9,8 @@ const aiActions = '#ticket-rewrite, #model-pricing button[type=button], #send, #
   + '#ticket-options button[value=suggest], #draft-now, '
   + '[data-retry-message], #compact-context, '
   + '[data-rewrite-fact], button[value=UPDATE_KNOWLEDGE], [data-ask], #category-discovery button';
-const writes = 'form[method=post] button[type=submit], #chat-menu button, #stop, #deploy-now, '
+const writes = 'form[method=post] button:is([type=submit], :not([type])), '
+  + '#chat-menu button, #stop, #deploy-now, '
   + '#upgrade-agent, .ticket-proposals [data-register], [data-add-category]';
 const diagnostics = connectionDiagnostics("Canai availability");
 let failures = 0;
@@ -51,16 +52,49 @@ export function blocked(ai) {
   return frozen() || (ai && (state.aiPaused === "true" || state.phase === "AI"));
 }
 
+function blockReason() {
+  if (restarting()) return "Canai is restarting. Try again after it reconnects.";
+  if (state.phase === "OFFLINE") return "Connection lost. Try again when Canai reconnects.";
+  return "New AI requests are paused while Canai prepares to restart.";
+}
+
+// Board refreshes can clone a blocked card. Keep its original hint on the button.
+function temporaryTitle(button, reason) {
+  if (reason) {
+    button.dataset.restartTitle ??= button.title;
+    if (button.title !== reason) button.title = reason;
+  } else if (button.hasAttribute("data-restart-title")) {
+    if (button.dataset.restartTitle) button.title = button.dataset.restartTitle;
+    else button.removeAttribute("title");
+    delete button.dataset.restartTitle;
+  }
+}
+
 // Leave each editor's own validation, disabled state and local editing commands intact.
 function markButtons() {
   for (const button of document.querySelectorAll(aiActions + ", " + writes)) {
     if (blocked(button.matches(aiActions))) {
       button.dataset.restartBlocked = "";
       button.setAttribute("aria-disabled", "true");
+      temporaryTitle(button, blockReason());
     } else if (button.hasAttribute("data-restart-blocked")) {
       button.removeAttribute("data-restart-blocked");
       button.removeAttribute("aria-disabled");
+      temporaryTitle(button, "");
     }
+  }
+  markServiceButtons();
+}
+
+// Deployment and upgrade can still be busy after the restart guard lifts.
+function markServiceButtons() {
+  if (frozen()) return;
+  const services = [["deploy-now", "deployment-status"], ["upgrade-agent", "upgrade-progress"]];
+  for (const [id, status] of services) {
+    const button = document.getElementById(id);
+    if (!button) continue;
+    const reason = button.disabled ? document.getElementById(status)?.textContent.trim() : "";
+    temporaryTitle(button, reason);
   }
 }
 
@@ -253,6 +287,7 @@ guardForms(mutate, refresh);
 markButtons();
 new MutationObserver(() => {
   if (blocked(true)) markButtons();
+  else markServiceButtons();
 }).observe(document.querySelector("main") ?? document.body, { childList: true, subtree: true });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 window.addEventListener("pageshow", () => refresh());
