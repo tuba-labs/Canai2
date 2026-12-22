@@ -8,6 +8,26 @@ proposal: !<update>
   content: "Draft automatically when requirements are clear. Ask only about material\
     \ unresolved decisions. During interviews, require an answer or skip for each\
     \ question and disable chat and Create tickets."
+publication:
+  revision: "83a5f2090d3ec9d533ccab56dc336495faa830647c7e4ac6c640afc5f9778dc2"
+  result:
+    memoryId: "23ea5a42-6d1d-3ec1-ab24-fe6f3530d8d1.md"
+    isFact: false
+    category:
+    - "Board layout"
+    memorySummary: "Let AI decide whether investigation ticket creation needs clarification."
+    memory: "During an investigation interview, require an answer or explicit skip\
+      \ for each question. Disable chat and Create tickets until completion. Draft\
+      \ automatically unless the user ends the interview early.\n\nDraft automatically\
+      \ when requirements are clear. Ask only about material unresolved decisions.\
+      \ During interviews, require an answer or skip for each question and disable\
+      \ chat and Create tickets."
+    entryId: "ea4fa2ab-d7d7-34d0-ae77-a781e496d513"
+    title: "Guide investigation interviews through explicit answers or skips before\
+      \ drafting."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-22T12:10:56.511624100Z"
 origin:
   ticketId: "CA-261222-DMUFR6"
   exchange: "29a4a925-30e6-4362-90ab-ea5f9bc5057b"
