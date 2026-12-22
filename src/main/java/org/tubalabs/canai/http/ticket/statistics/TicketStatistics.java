@@ -23,6 +23,10 @@ import org.tubalabs.canai.http.ticket.statistics.StatisticsHierarchy.Row;
 
 public record TicketStatistics(List<Row> rows, Row total, long active, String status,
                                boolean live, boolean ticking, String hint) {
+  public StatisticsTable table() {
+    return StatisticsTable.from(rows, total);
+  }
+
   public String activeTime() {
     return active < 0 ? "N/A" : duration(active);
   }
