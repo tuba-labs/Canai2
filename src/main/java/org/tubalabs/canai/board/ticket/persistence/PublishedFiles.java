@@ -32,6 +32,8 @@ final class PublishedFiles extends TicketFiles {
       index = privateTickets().getNameCount();
     } else if (path.startsWith(archive)) {
       index = archive.getNameCount() + 1;
+    } else if (path.startsWith(maintenanceArchive())) {
+      index = maintenanceArchive().getNameCount() + 1;
     } else {
       throw new NoSuchFileException(path.toString());
     }

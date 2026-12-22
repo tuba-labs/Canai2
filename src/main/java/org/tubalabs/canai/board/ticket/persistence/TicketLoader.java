@@ -40,13 +40,13 @@ final class TicketLoader {
     final TicketMetadata header = board.headers.read(scanned, directory);
     final Map<Path, Object> records = new HashMap<>();
     for (final Path file : tree.files().keySet()) {
-      read(scanned, directory, file, records);
+      read(scanned, directory, file, records, header.completed().isPresent());
     }
     return new CachedTicket(directory, UUID.randomUUID(), header, tree, Map.copyOf(records));
   }
 
-  private void read(TicketFiles files, Path root, Path file, Map<Path, Object> records)
-      throws IOException {
+  private void read(TicketFiles files, Path root, Path file, Map<Path, Object> records,
+      boolean archived) throws IOException {
     final String name = file.getFileName().toString();
     final Path parent = file.getParent();
     if (parent.equals(root)) {
@@ -69,8 +69,7 @@ final class TicketLoader {
     final TicketDocument<?> document = documents.getOrDefault(folder, Map.of()).get(name);
     if (document != null) {
       final Object record = document.read(files, parent);
-      records.put(file, root.startsWith(files.archivedTickets())
-          ? CachedPrompt.archive(record) : record);
+      records.put(file, archived ? CachedPrompt.archive(record) : record);
     }
   }
 }

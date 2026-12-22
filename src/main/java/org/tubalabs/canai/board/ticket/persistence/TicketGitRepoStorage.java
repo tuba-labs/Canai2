@@ -773,12 +773,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     });
   }
 
-  void acceptYolo(TicketId id) {
+  void acceptYolo(TicketDbo ticket) {
+    final TicketId id = ticket.id();
     board.at(id, directory -> {
       if (leases.current(id).isPresent()) {
         throw new TicketOptimisticLockingException("Wait for the worker to finish.");
       }
-      board.writes().accept(id, dependencies.list(id));
+      core.acceptYolo(ticket, dependencies.list(id));
       return null;
     });
   }

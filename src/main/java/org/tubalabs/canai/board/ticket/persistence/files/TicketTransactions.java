@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -105,15 +104,11 @@ public final class TicketTransactions {
     }
   }
 
-  /** Only ID links survive acceptance, so transitive prerequisites remain verifiable. */
-  public void accept(TicketId id, List<TicketId> parents) throws IOException {
+  public TicketWrite beginAcceptance(TicketId id) throws IOException {
     final Path directory = files.privateTickets().resolve(id.value());
     files.requireDirectory(directory);
     validateContents(directory);
-    clearRuns(id);
-    try (final TicketWrite write = begin(id, directory)) {
-      write.accept(parents);
-    }
+    return begin(id, directory);
   }
 
   public void clearRuns(TicketId id) throws IOException {

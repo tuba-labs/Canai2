@@ -283,7 +283,8 @@ class TicketRegistrationControllerTest {
     final UUID goal = store.goals().list(id, false).getFirst().id();
     store.testResponses().record(id, goal, 1, "Reviewer", TestResult.PASSED, "OK");
     final MvcResult accept = mvc.perform(localRequest(get(detail))).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Approve and delete ticket"))).andReturn();
+        .andExpect(content().string(containsString("Approve and archive")))
+        .andExpect(content().string(containsString("never pushes this archive"))).andReturn();
     final MockHttpServletRequestBuilder approval = withToken(post(detail + "/yolo/accept"), accept)
         .param("version", Long.toString(test.version())).param("responseVersion", "1");
     mvc.perform(approval).andExpect(status().isForbidden());
@@ -440,7 +441,8 @@ class TicketRegistrationControllerTest {
     final UUID goal = store.goals().list(id, false).getFirst().id();
     store.testResponses().record(id, goal, 1, "Reviewer", TestResult.PASSED, "OK");
     final MvcResult accept = mvc.perform(get(detail)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Accept and archive"))).andReturn();
+        .andExpect(content().string(containsString("Accept and archive")))
+        .andExpect(content().string(containsString("local canai-logs branch"))).andReturn();
     mvc.perform(withToken(post(detail + "/maintenance/accept"), accept)
         .param("version", Long.toString(test.version())).param("responseVersion", "1"))
         .andExpect(redirectedUrl(detail));

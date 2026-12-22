@@ -44,7 +44,7 @@ public enum TestResolution {
       }
       if (ticket.type() == TicketType.YOLO) {
         if (this == ACCEPT) {
-          store.acceptYolo(id);
+          store.acceptYolo(ticket);
           return ticket;
         }
         if (this == FIX) {

@@ -171,6 +171,18 @@ final class FileTickets implements TicketService, TicketHistoryService {
     return saveWithChildren(input, (ticket, write) -> {});
   }
 
+  void acceptYolo(TicketDbo ticket, List<TicketId> parents) throws IOException {
+    final OffsetDateTime now = board.now();
+    final TicketDbo done = ticket.toBuilder().status(TicketStatus.DONE).ready(false)
+        .version(Math.incrementExact(ticket.version())).completed(Optional.of(now)).build();
+    try (final TicketWrite write = board.writes().beginAcceptance(ticket.id())) {
+      write.yaml("ticket.yml", done.metadata());
+      stageTransition(write, done, now, Optional.empty());
+      board.timeLog().changed(write, done, now);
+      write.accept(parents);
+    }
+  }
+
   TicketDbo saveWithChildren(TicketDbo input, InitialChildren children) {
     return board.at(input.id(), directory -> save(directory, input, board.headers.read(directory),
         children, Optional.empty()));
@@ -241,7 +253,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
   private TicketDbo save(Path directory, TicketDbo input, TicketMetadata current,
       InitialChildren children, Optional<FailedRun> failedRun, boolean release) throws IOException {
     if (input.type() == TicketType.YOLO && input.status() == TicketStatus.DONE) {
-      throw new IllegalArgumentException("Approve YOLO results from Test to delete the ticket.");
+      throw new IllegalArgumentException("Approve YOLO results from Test to archive the ticket.");
     }
     if (current.status() == TicketStatus.TODO) {
       batches.requireComplete(input.id());

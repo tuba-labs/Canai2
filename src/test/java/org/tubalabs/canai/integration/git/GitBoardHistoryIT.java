@@ -11,10 +11,51 @@ import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.ProgressReporter;
 
 @Tag("manual-integration")
 class GitBoardHistoryIT {
+  @Test
+  void checkpointsTicketLogsWithoutPublishingThem(@TempDir Path root) throws IOException {
+    final Path source = Files.createDirectory(root.resolve("source"));
+    run(source, "init", "-b", "test").require("Initialize");
+    final GitRemote remote = new GitRemote(source.toString(), Optional.empty(), Optional.empty());
+    final Path data = root.resolve("board");
+    new GitBoardCheckout(data).create(source, remote, ProgressReporter.NONE);
+    final BoardHistory history = new GitBoardHistory();
+    final String board = history.checkpoint(data, remote.url());
+    final Path logs = CanaiDirectory.ticketLogs(data);
+    assertThat(logs).doesNotExist();
+    final String task = ".canai/yolo_done/CA-261218-H2YSXB/description.md";
+    final String check = ".canai/tickets_done/2026-12/CA-261218-H2YSXC/ticket.yml";
+    Files.createDirectories(logs.resolve(task).getParent());
+    Files.writeString(logs.resolve(task), "Private task");
+    final Path pending = Files.createDirectories(CanaiDirectory.privateTicketsRoot(data)
+        .resolve(".ticket-work/CA-261218-H2YSXB"));
+    assertThatThrownBy(() -> history.checkpoint(data, remote.url()))
+        .isInstanceOf(IOException.class).hasMessageContaining("unfinished private");
+    Files.delete(pending);
+    assertThat(history.checkpoint(data, remote.url())).isEqualTo(board);
+    final String first = run(logs, "rev-parse", "HEAD").require("Read initial logs");
+    Files.createDirectories(logs.resolve(check).getParent());
+    Files.writeString(logs.resolve(check), "Local verification");
+    assertThat(history.checkpoint(data, remote.url())).isEqualTo(board);
+    final String tip = run(logs, "rev-parse", "canai-logs").require("Read log tip");
+    assertThat(tip).isNotEqualTo(first);
+    assertThat(run(logs, "show", tip + ":" + task).output()).isEqualTo("Private task");
+    assertThat(run(logs, "show", tip + ":" + check).output()).isEqualTo("Local verification");
+    assertThat(run(logs, "remote").require("List remotes")).isEmpty();
+    assertThat(history.synchronize(data, remote, board)).isEmpty();
+    assertThat(run(source, "branch", "--format=%(refname:short)").output())
+        .isEqualTo("canai-board");
+    assertThat(run(source, "cat-file", "-e", tip).ok()).isFalse();
+    assertThat(run(source, "ls-tree", "-r", "canai-board").output()).isEmpty();
+    run(logs, "remote", "add", "origin", remote.url()).require("Simulate unsafe setup");
+    assertThatThrownBy(() -> history.checkpoint(data, remote.url()))
+        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("no remotes");
+  }
+
   @Test
   void dreamsUsePinnedArchiveChangesAndSourceBlobs(@TempDir Path root) throws IOException {
     run(root, "init", "-b", "test").require("Initialize");

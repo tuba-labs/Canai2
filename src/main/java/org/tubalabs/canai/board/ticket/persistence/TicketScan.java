@@ -54,13 +54,8 @@ final class TicketScan {
       pointers = TicketPointers.load(files);
     }
     if (archive) {
-      for (final Path month : files.entries(files.archivedTickets())) {
-        try {
-          TicketLocations.parseMonth(month);
-          enumerate(month);
-        } catch (final IllegalArgumentException | DateTimeParseException e) {
-          board.problems.invalid(month, "Invalid archive month directory", e);
-        }
+      for (final Path root : files.archives()) {
+        collectArchive(root);
       }
     }
     if (active) {
@@ -75,6 +70,17 @@ final class TicketScan {
       paths.forEach(this::inspect);
     } else {
       inspectConcurrently();
+    }
+  }
+
+  private void collectArchive(Path root) throws IOException {
+    for (final Path month : files.entries(root)) {
+      try {
+        TicketLocations.parseMonth(month);
+        enumerate(month);
+      } catch (final IllegalArgumentException | DateTimeParseException e) {
+        board.problems.invalid(month, "Invalid archive month directory", e);
+      }
     }
   }
 
@@ -112,13 +118,7 @@ final class TicketScan {
         if (files.occupied(active)) {
           paths.put(id, active);
         } else {
-          for (final Path month : files.entries(files.archivedTickets())) {
-            final Path path = month.resolve(id.value());
-            if (files.occupied(path)) {
-              paths.put(id, path);
-              break;
-            }
-          }
+          findArchived(id);
         }
         if (!paths.containsKey(id)) {
           try {
@@ -130,6 +130,18 @@ final class TicketScan {
           } catch (final TicketStorageException e) {
             failed.add(id);
           }
+        }
+      }
+    }
+  }
+
+  private void findArchived(TicketId id) throws IOException {
+    for (final Path root : files.archives()) {
+      for (final Path month : files.entries(root)) {
+        final Path path = month.resolve(id.value());
+        if (files.occupied(path)) {
+          paths.put(id, path);
+          return;
         }
       }
     }
