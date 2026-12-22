@@ -45,10 +45,20 @@ class PromptSettingsController {
 
   @GetMapping("/permissions")
   ModelAndView permissions(@PathVariable(required = false) String id,
-      @RequestParam(required = false) PromptType type) throws IOException {
+      @RequestParam(required = false) PromptType type, HttpSession session) throws IOException {
     final PromptType selected = type == null ? catalog.types().getFirst() : type;
     requireRegistered(selected);
-    return page("agent-permissions", scope(id), selected);
+    final Scope scope = scope(id);
+    final ModelAndView page = page("agent-permissions", scope, selected);
+    if (scope.board() != null) {
+      page.addObject("settingsToken", FormToken.forSession(session));
+      try {
+        page.addObject("yolo", settings.yolo(scope.board()));
+      } catch (final IOException e) {
+        page.addObject("yoloError", "Could not load YOLO settings. Check the saved configuration.");
+      }
+    }
+    return page;
   }
 
   @GetMapping("/prompts")

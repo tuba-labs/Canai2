@@ -409,8 +409,12 @@ class InvestigationControllerTest {
       @Autowired UsageHistory usage)
       throws Exception {
     final UUID key = administration(manager, settings, false);
+    when(harness.name()).thenReturn("Codex");
     final String draft = path + "?draft=true";
     assertThat(body(mvc.perform(get("/r/" + board.id() + "/settings")).andReturn()))
+        .doesNotContain("YOLO tickets and investigations", "id=\"yolo-enabled\"",
+            "id=\"yolo-planning\"");
+    assertThat(body(mvc.perform(get("/r/" + board.id() + "/settings/permissions")).andReturn()))
         .contains("YOLO tickets and investigations", "Require a plan first");
     final String home = "/r/" + board.id() + "/";
     settings.saveYolo(board, false, false);
