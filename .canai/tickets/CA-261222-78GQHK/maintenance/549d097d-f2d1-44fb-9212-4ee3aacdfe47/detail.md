@@ -1,0 +1,1 @@
+Installed and verified Codebase Memory 0.13.0 at C:\Users\pette\canai-cbm-0.13.0\codebase-memory-mcp.exe. PATH and agent configuration unchanged.
