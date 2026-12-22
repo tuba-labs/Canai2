@@ -186,7 +186,8 @@
 [[${question.comment.orElse('')}]]</textarea>
       </details>
       <div class="ticket-feedback-form-field"
-           th:with="skipped=${question.type.name() != 'TEXT' && question.answer.orElse('') == 'Use your best judgement.'}">
+           th:with="skipped=${question.type.name() != 'TEXT' && question.answer.orElse('') == 'Use your best judgement.'},
+                    other=${question.definition().otherAnswer().orElse(null)}">
         <label th:for="|answer-${question.id}|">Answer</label>
         <span class="settings-note" th:if="${skipped}">Skipped</span>
         <noscript th:switch="${question.type.name()}">
@@ -196,9 +197,10 @@
           <span th:case="'DATE'">Enter a date as YYYY-MM-DD.</span>
           <span th:case="'CHOICE'">Enter one of the following choices.</span>
         </noscript>
+        <noscript th:if="${other != null}">Or enter “[[${other}]]” and explain your answer in the comment.</noscript>
         <span data-option th:each="option : ${question.definition().options}" th:text="${option}"></span>
         <textarea name="answer" th:id="|answer-${question.id}|"
-                  th:attr="aria-describedby=|question-text-${question.id}|,data-answer-type=${question.type}"
+                  th:attr="aria-describedby=|question-text-${question.id}|,data-answer-type=${question.type},data-other=${other}"
                   rows="3" required>
 [[${skipped ? '' : question.answer.orElse('')}]]</textarea>
       </div>

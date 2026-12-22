@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Optional;
 import lombok.NonNull;
 
 /** Options constrain a choice, but only suggest values for text and integer questions. */
@@ -43,7 +44,29 @@ public record InputQuestion(@NonNull String question, @NonNull Type type, List<S
     }
   }
 
-  public void validate(String answer) {
+  /** Keep an existing choice named Other distinct from the built-in alternative. */
+  public Optional<String> otherAnswer() {
+    if (type == Type.TEXT) {
+      return Optional.empty();
+    }
+    if (!options.contains("Other")) {
+      return Optional.of("Other");
+    }
+    for (int i = 1; ; i++) {
+      final String label = i == 1 ? "Other (with comment)" : "Other (with comment " + i + ")";
+      if (!options.contains(label)) {
+        return Optional.of(label);
+      }
+    }
+  }
+
+  public void validate(String answer, String comment) {
+    if (otherAnswer().filter(answer::equals).isPresent()) {
+      if (comment.isBlank()) {
+        throw new IllegalArgumentException("Add a comment to explain your other answer.");
+      }
+      return;
+    }
     validate(type, options, answer);
   }
 
