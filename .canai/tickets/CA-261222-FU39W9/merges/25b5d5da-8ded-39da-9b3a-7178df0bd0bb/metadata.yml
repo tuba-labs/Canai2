@@ -1,0 +1,9 @@
+ticketId: "CA-261222-FU39W9"
+id: "25b5d5da-8ded-39da-9b3a-7178df0bd0bb"
+source: "f154533577c1836490ef848c640449e941263fe1"
+inputs:
+  sourceBranch: "canai/CA-261222-FU39W9"
+  source: "f154533577c1836490ef848c640449e941263fe1"
+  targetBranch: "test"
+  target: "04e4a6a080698579cc9158f9e444dcb38d75ae42"
+publicationIteration: 1
