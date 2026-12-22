@@ -1,0 +1,9 @@
+ticketId: "CA-261221-6UL9T5"
+id: "c411a102-21fb-31c4-ac5b-6008cab7a173"
+source: "bb01899ed4a618f80c23541c705044fed0715e0b"
+inputs:
+  sourceBranch: "canai/CA-261221-6UL9T5"
+  source: "bb01899ed4a618f80c23541c705044fed0715e0b"
+  targetBranch: "test"
+  target: "eb86a982489fb6da62fc7a7795fbb53ac6e57831"
+publicationIteration: 1
