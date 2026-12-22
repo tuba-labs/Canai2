@@ -25,7 +25,8 @@ public record TicketInputQuestionDbo(
     type = type == null ? InputQuestion.Type.TEXT : type;
     optionText = optionText == null ? Optional.empty() : optionText;
     final InputQuestion definition = definition(question, type, optionText);
-    answer.filter(value -> !value.equals(InputQuestion.SKIPPED)).ifPresent(definition::validate);
+    answer.filter(value -> !value.equals(InputQuestion.SKIPPED))
+        .ifPresent(value -> definition.validate(value, comment.orElse("")));
   }
 
   public InputQuestion definition() {

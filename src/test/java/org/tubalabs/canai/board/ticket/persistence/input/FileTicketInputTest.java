@@ -66,6 +66,34 @@ class FileTicketInputTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void reopensAndEditsOtherWithoutChangingTheOriginalChoices() throws IOException {
+    final InputQuestion format = new InputQuestion("Format?", InputQuestion.Type.CHOICE,
+        List.of("CSV", "JSON"));
+    final TicketInputDbo round = store.input().requestQuestions(ticket, running.version(),
+        List.of(format), Optional.empty(), Optional.empty(), Optional.empty());
+    final UUID id = store.inputQuestions().list(ticket, round.id()).getFirst().id();
+    assertThatThrownBy(() -> store.input().saveAnswer(ticket, running.version(), round.id(),
+        new TicketInputService.Answer(id, "Other", " ", "Tester", List.of())))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(store.input().current(ticket)).contains(round);
+    final TicketInputDbo saved = store.input().saveAnswer(ticket, running.version(), round.id(),
+        new TicketInputService.Answer(id, "Other", "Tab separated", "Tester", List.of()));
+    assertThat(saved.readyToResume()).isTrue();
+    open();
+    final TicketInputQuestionDbo item = store.inputQuestions().find(ticket, round.id(), id)
+        .orElseThrow();
+    assertThat(item.definition()).isEqualTo(format);
+    assertThat(item.answer()).contains("Other");
+    assertThat(item.comment()).contains("Tab separated");
+    store.input().saveAnswer(ticket, saved.ticketVersion(), round.id(),
+        new TicketInputService.Answer(id, "CSV", "Tester", List.of()));
+    final TicketInputQuestionDbo edited = store.inputQuestions().find(ticket, round.id(), id)
+        .orElseThrow();
+    assertThat(edited.answer()).contains("CSV");
+    assertThat(edited.comment()).isEmpty();
+  }
+
+  @Test
   void savesCommentsWithTypedAnswersAndClearsThemOnEdit() throws IOException {
     final TicketInputDbo round = store.input().requestQuestions(ticket, running.version(),
         List.of(new InputQuestion("Enable?", InputQuestion.Type.BOOLEAN, List.of())),
