@@ -1,0 +1,1 @@
+Updates targeting missing entries or entries of the wrong kind, invalid category assignments and prohibited reuse of rejected proposals continue to be rejected.

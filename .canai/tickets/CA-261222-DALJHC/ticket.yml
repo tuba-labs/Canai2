@@ -1,0 +1,23 @@
+id: "CA-261222-DALJHC"
+version: 2
+title: "Allow AI knowledge rewrites after concurrent edits without blocking ticket\
+  \ progress"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+aiTests: true
+created: "2026-12-22T12:50:57.0947208Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
