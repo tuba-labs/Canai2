@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Decision;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
@@ -23,6 +24,24 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 final class RepositoryMemorySuggestionService implements MemorySuggestionService {
   private final MemorySuggestionFiles files;
   private final RepositoryMemoryService approved;
+  private final LessonService lessons;
+
+  @Override
+  public synchronized void propose(UUID exchange, KnowledgeRequest request) throws IOException {
+    synchronized (approved) {
+      approved.requireWritable();
+      final List<MemorySuggestionDbo> all = approved.cache().reviews().all();
+      if (all.stream().anyMatch(item -> item.id().equals(exchange))) {
+        return;
+      }
+      final long sequence = all.isEmpty() ? 1 : Math.incrementExact(all.getLast().sequence());
+      final MemoryProposal proposal = new MemoryProposal.Create(exchange + ".md",
+          List.of(request.category()), request.content());
+      save(new MemorySuggestionDbo(exchange, sequence, Optional.empty(), proposal, Optional.empty(),
+          Optional.empty(), Optional.empty(), Optional.of(request.summary()), exchange,
+          request.kind() == KnowledgeRequest.Kind.LESSON));
+    }
+  }
 
   @Override
   public synchronized void refreshReviews() {
@@ -194,7 +213,14 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
       }
       final MemoryCache updated;
       try {
-        updated = approved.writeReviewed(publication.result(), publication.revision());
+        if (suggestion.lesson()) {
+          final MemoryDbo result = publication.result();
+          lessons.saveReviewed(result.entryId(), suggestion.id(), result.memorySummary(),
+              result.memory(), MemoryCategoryName.single(result.category()));
+          updated = approved.cache();
+        } else {
+          updated = approved.writeReviewed(publication.result(), publication.revision());
+        }
       } catch (final MemoryReviewConflict e) {
         save(suggestion.toBuilder().publication(Optional.empty()).build());
         throw e;
@@ -218,7 +244,8 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   }
 
   private MemoryReview review(MemoryCache cache, MemorySuggestionDbo suggestion) {
-    return new MemoryReview(suggestion, approved.find(cache, suggestion.proposal().filename()),
+    return new MemoryReview(suggestion, suggestion.lesson() ? Optional.empty()
+        : approved.find(cache, suggestion.proposal().filename()),
         cache.aliases());
   }
 

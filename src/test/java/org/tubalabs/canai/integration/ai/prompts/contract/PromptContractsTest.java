@@ -51,6 +51,18 @@ class PromptContractsTest {
   }
 
   @Test
+  void onlyDiscussionCanAskForPermissionAndCannotAuthorizeWrites() {
+    final ResponseContract discussion = contracts.discussion(true);
+    final List<String> examples = contracts.discussionPreview().examples();
+    examples.forEach(discussion::validate);
+    final String request = examples.getLast();
+    rejects(contracts.discussion(false), request);
+    rejects(discussion, request.replace("PRODUCT", "OTHER"),
+        request.replace("Board", "Board, Other"),
+        request.replace("\"kind\"", "\"approve\":true,\"kind\""));
+  }
+
+  @Test
   void instructionRepliesContainOnlyANonemptyMarkdownBody() {
     final ResponseContract draft = contract(ReplyKind.INSTRUCTION_DRAFT);
     assertThat(draft.validate("{\"markdown\":\"# Review\\n\\n- Verify focus.\"}"))

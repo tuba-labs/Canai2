@@ -34,7 +34,7 @@ public record KnowledgeHistory(List<MemorySuggestionDbo> reviews, List<LessonDbo
   }
 
   private static boolean rejected(MemorySuggestionDbo review) {
-    return review.decision().map(MemorySuggestionDbo.Decision::outcome)
+    return !review.lesson() && review.decision().map(MemorySuggestionDbo.Decision::outcome)
         .filter(Outcome.REJECTED::equals).isPresent();
   }
 
