@@ -59,7 +59,7 @@ class ManagedTestingCallsTest {
     final RestartAdmission gate = new RestartAdmission();
     final TestingOperations operations = mock(TestingOperations.class);
     final AgentBoard listener = new AgentBoard(gate, id -> Optional.of(board),
-        null, null, null, operations);
+        null, null, null, operations, null);
     owner = Optional.of(listener);
     when(operations.invoke(board, exchange, refresh.source(), refresh.target(), List.of(),
         List.of())).thenReturn(Optional.empty(), Optional.of("READY"));

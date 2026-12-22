@@ -52,7 +52,8 @@ public final class AgentBoardRoute implements BoardToolSet, ToolUsage, AutoClose
   public List<BoardTool> tools(BoardBaseDbo board) {
     final Stream<BoardTool> reads = Stream.concat(
         Arrays.stream(TicketTool.values()).map(TicketTool::definition),
-        Arrays.stream(KnowledgeTool.values()).map(KnowledgeTool::definition))
+        Stream.concat(Arrays.stream(KnowledgeTool.values()).map(KnowledgeTool::definition),
+            Stream.of(CodebaseTools.DEFINITION)))
         .map(tool -> new BoardTool(tool, BoardTool.Access.AUTHENTICATED, (context, request) -> {
           final Scope scope = BoardMcpController.scope(context).orElseThrow();
           final String input = AgentJson.encode(new Request(board, scope.revision(), tool.name(),
