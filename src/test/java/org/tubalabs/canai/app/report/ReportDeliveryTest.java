@@ -742,7 +742,7 @@ class ReportDeliveryTest {
     delivery.deliver(BOARD);
     delivery.deliver(BOARD);
     assertThat(events).extracting(ReportPublished::status).containsExactly(Status.TESTING,
-        Status.RESUBMITTED, Status.APPROVED, Status.READY, Status.ARCHIVED);
+        Status.RESUBMITTED, Status.APPROVED, Status.ARCHIVED);
     assertThat(events.getFirst().type()).isEqualTo(Type.PUBLISHED);
     assertThat(events.getLast().type()).isEqualTo(Type.REPUBLISHED);
     assertThat(events).extracting(ReportPublished::articleUrl).containsOnly(URL);
@@ -751,7 +751,8 @@ class ReportDeliveryTest {
     final Map<String, byte[]> updated = render();
     assertThat(html(updated, id + ".html")).containsSubsequence("Initial filter", "Not tested",
         "Blocked", "Rejected", "Failed", "Sent back for correction", "Corrected filter",
-        "Resubmitted for testing", "Passed", "Ready for history", "In history")
+        "Resubmitted for testing", "Passed", "In history")
+        .doesNotContain("Ready for history")
         .containsOnlyOnce("Corrected filter").contains(id + "-details.html")
         .doesNotContain("private", " open");
     final TicketDbo another = submit(draft(), "Next feature");

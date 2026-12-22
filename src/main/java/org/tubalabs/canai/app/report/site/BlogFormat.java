@@ -20,8 +20,7 @@ public final class BlogFormat {
     return switch (value) {
       case TESTING -> "In testing";
       case RESUBMITTED -> "Resubmitted for testing";
-      case APPROVED -> "Approved";
-      case READY -> "Approved · Ready for history";
+      case APPROVED, READY -> "Approved";
       case ARCHIVED -> "Approved · In history";
       case REJECTED -> "Rejected";
       case CORRECTION -> "Sent back for correction";

@@ -92,7 +92,7 @@ public record ReportCapture(BoardBaseDbo board, BoardSettingsManager settings,
       return Optional.of(Status.REJECTED);
     }
     if (passed) {
-      return Optional.of(ticket.ready() ? Status.READY : Status.APPROVED);
+      return Optional.of(Status.APPROVED);
     }
     return Optional.of(ticket.responseVersion() == 1 ? Status.TESTING : Status.RESUBMITTED);
   }

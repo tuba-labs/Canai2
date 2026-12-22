@@ -18,7 +18,8 @@
   <p th:replace="~{fragments/tickets :: actionError}"></p>
   <p class="settings-note" th:unless="${writeProtected}">
     Start release captures the latest testing commit and pushes it to the deployment branch.
-    Testing continues independently. Accepting tags that commit and archives its included tickets.
+    Choose Accept release candidate to tag that commit and archive its tickets with their test results.
+    Later merges stay in Manual test for the next release.
   </p>
   <p class="ticket-notice" th:if="${editorTicket != null && !#strings.isEmpty(editorTicket.text)}"
      th:text="${editorTicket.text}"></p>
