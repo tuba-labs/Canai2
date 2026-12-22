@@ -1,0 +1,23 @@
+id: "CA-261222-R9LDHV"
+version: 2
+title: "Top left Canai logo and text should be top right right after the app settings"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "MICRO_IMPLEMENTATION"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: false
+created: "2026-12-22T00:37:29.2254371Z"
+responseVersion: 0
+branchName: ""
+type: "MICRO_IMPLEMENTATION"
