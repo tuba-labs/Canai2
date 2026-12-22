@@ -198,7 +198,8 @@
             One deployment replaces Canai for all boards. Deploy now works even when this is off.
             <span th:if="${deploymentBoard == null}">Managed deployment is unavailable.
               Start Canai with a launcher bound to the testing board.</span>
-            <span th:if="${deploymentBoard != null}" th:text="|Testing board: ${deploymentBoard}.|"></span>
+            <span th:if="${deploymentBoard != null}">Testing board: <span data-search-exclude
+                  th:text="${deploymentBoard}"></span>.</span>
           </p>
         </div>
       </div>

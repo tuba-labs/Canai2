@@ -887,6 +887,37 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void reviewsEarlierRequestsDuringAndAfterInterviewMessages(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories) throws Exception {
+    final Conversation first = saveRequest(mvc, "PRODUCT");
+    final Conversation second = saveRequest(mvc, "LESSON");
+    final Pending check = interview(mvc, "SINGLE", "Keep the selected filter");
+    check.request().progress().accept(new HarnessProgress(OptionalInt.of(33), "Checking"));
+    final InvestigationRoom.Signal before = room.await(-1, -1);
+
+    mvc.perform(decide(first, "APPROVE")).andExpect(status().isNoContent());
+    final InvestigationRoom.Signal after = room.await(before.version(), before.snapshot());
+    assertThat(after.progress()).isEqualTo(before.progress());
+    assertThat(after.preview().attempt()).isPresent().isEqualTo(before.preview().attempt());
+    assertThat(after.chat().orElseThrow().latest().orElseThrow().attempt().status())
+        .isEqualTo(Status.RUNNING);
+    assertThat(memories.forBoard(board).getMemories()).extracting(MemoryDbo::entryId)
+        .containsExactly(first.lastAnswer().orElseThrow().id());
+    mvc.perform(decide(first, "APPROVE")).andExpect(status().isConflict());
+
+    check.complete("""
+        {"answer":"Filter confirmed.","questions":["Which views should keep the filter?"]}
+        """, thread);
+    final Conversation asked = finished();
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.history[0].saveRequest").doesNotExist())
+        .andExpect(jsonPath("$.history[1].saveRequest.kind").value("LESSON"));
+    mvc.perform(decide(second, "REJECT")).andExpect(status().isNoContent());
+    assertThat(room.read().interview()).isPresent().isEqualTo(asked.interview());
+    assertThat(room.read().turns()).allMatch(turn -> turn.saveRequest().isEmpty());
+  }
+
+  @Test
   void defersLessonsWithoutTurningThemIntoProductRules(@Autowired MockMvc mvc,
       @Autowired BoardMemoryManager memories) throws Exception {
     final Conversation chat = saveRequest(mvc, "LESSON");

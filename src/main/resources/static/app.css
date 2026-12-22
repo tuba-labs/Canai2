@@ -981,7 +981,12 @@ textarea#interview-answer, .interview-comment textarea {
   gap: .75rem;
 }
 .investigation dialog .chat-actions { justify-content: end; }
-.save-request { display: block; margin-top: .55rem; font-size: .95rem; }
+.save-request {
+  display: block;
+  margin-top: .55rem;
+  color: light-dark(#803d08, #ffc27c);
+  font-weight: 700;
+}
 .save-request::before { content: "▸"; display: inline-block; margin-right: .5rem; }
 .save-request[aria-expanded=true]::before { transform: rotate(90deg); }
 .investigation dialog.save-review {
@@ -1564,6 +1569,8 @@ details.dependency-review { margin-block: .6rem; }
 .board-settings-nav h1 { margin-block-end: .75rem; }
 .settings-filter { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-block: .5rem; }
 .settings-filter input { width: min(100%, 24rem); }
+.settings-filter[hidden], .settings-filter [hidden] { display: none; }
+.settings-shell > #settings-results { padding-inline: var(--settings-inset); }
 .board-settings-page [hidden] { display: none !important; }
 .board-settings-nav .settings-tabs { position: static; margin-block-end: .5rem; }
 .settings-tabs a[aria-current="page"] { border-bottom-color: var(--green); color: var(--green); }
