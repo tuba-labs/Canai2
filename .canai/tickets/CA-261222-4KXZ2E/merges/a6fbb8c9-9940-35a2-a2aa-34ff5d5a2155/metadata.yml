@@ -1,0 +1,9 @@
+ticketId: "CA-261222-4KXZ2E"
+id: "a6fbb8c9-9940-35a2-a2aa-34ff5d5a2155"
+source: "949f44147db34a91cc55317c551456ac421612d9"
+inputs:
+  sourceBranch: "canai/CA-261222-4KXZ2E"
+  source: "949f44147db34a91cc55317c551456ac421612d9"
+  targetBranch: "test"
+  target: "d6a0c83f9ab84fb02eaca2fe4f799aa8740f7a81"
+publicationIteration: 1
