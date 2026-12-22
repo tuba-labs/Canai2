@@ -1,9 +1,8 @@
 id: "CA-261222-R9LDHV"
-version: 2
+version: 4
 title: "Top left Canai logo and text should be top right right after the app settings"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MICRO_IMPLEMENTATION"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-22T00:37:29.2254371Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "MICRO_IMPLEMENTATION"

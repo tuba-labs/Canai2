@@ -1,0 +1,10 @@
+ticketId: "CA-261222-R9LDHV"
+id: "2e270ee8-177b-48fe-9836-052c2f4b6193"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9a32d60a-e7fb-4587-9453-75c6243a1e4c"
+interval:
+  startMs: 290128
+  endMs: 331723
+  activity: "OTHER"
+  source: "REPORTED"

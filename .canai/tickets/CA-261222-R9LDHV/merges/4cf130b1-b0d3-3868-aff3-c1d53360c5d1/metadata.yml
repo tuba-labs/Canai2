@@ -1,0 +1,13 @@
+ticketId: "CA-261222-R9LDHV"
+id: "4cf130b1-b0d3-3868-aff3-c1d53360c5d1"
+source: "288ab4d1bbc5157897f76fc943d532490627dc09"
+inputs:
+  sourceBranch: "canai/CA-261222-R9LDHV"
+  source: "288ab4d1bbc5157897f76fc943d532490627dc09"
+  targetBranch: "test"
+  target: "758d58f2f9a87800c254bc1f2b4b915bfe725512"
+verified: "9fea6376c3af9d4cf22a9b6439bf5037cffdbe29"
+implementation:
+  exchange: "9a32d60a-e7fb-4587-9453-75c6243a1e4c"
+  source: "288ab4d1bbc5157897f76fc943d532490627dc09"
+publicationIteration: 1
