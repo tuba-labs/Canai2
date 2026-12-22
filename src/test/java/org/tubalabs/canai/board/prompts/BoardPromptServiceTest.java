@@ -380,7 +380,13 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           || type == PromptType.MERGE_RESUME) {
         assertThat(text).containsOnlyOnce("## Screenshots and video")
             .contains("dark theme in an isolated session", "before taking screenshots",
-                "recording video", "saved preferences unchanged", "no dark theme");
+                "recording video", "saved preferences unchanged", "no dark theme",
+                "relevant app audio", "Never record a microphone, system audio",
+                "silent if sound is irrelevant");
+        if (type == PromptType.IMPLEMENTATION || type == PromptType.IMPLEMENTATION_RESUME) {
+          assertThat(text).contains("optional Opus app audio", "16 MiB including audio")
+              .doesNotContain("silent VP8", "mic or audio");
+        }
       } else {
         assertThat(text).doesNotContain("## Screenshots and video");
       }

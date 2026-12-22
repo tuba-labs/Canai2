@@ -271,16 +271,27 @@ microphone, tokens, real accounts or private material. Skip the recording
 when safe capture is unavailable. Use a resource lease for intensive work.
 No extra model turn or review of every frame is needed.
 
-Save a silent VP8 WebM as `demo.webm` directly in `CANAI_REPORT_DIR`. Supply
+Include sound when it helps someone understand the change, such as hearing a
+new notification chime. Route only the relevant app sound to the recorder.
+Never capture system audio or other apps. Keep the video silent when sound
+adds nothing or you cannot isolate it safely.
+
+Save a VP8 WebM as `demo.webm` directly in `CANAI_REPORT_DIR`. Supply
 `report.video` as descriptive link text, for example `"Watch the ball bounce
 off the moving platform"`. Omit this field when there is no recording.
-Use one track, millisecond timestamps, at least two frames spaced at least
-33 ms apart, up to 30 seconds, 900 frames, 1280 by 720 and 16 MiB.
-Browser MediaRecorder with `video/webm;codecs=vp8` and a 15 fps canvas stream
-is one option. Collect all chunks before saving. Canai checks container and
-packet headers, rebuilds the envelope without tags or auxiliary tracks and
-does not decode pixels or identify private information in them. A missing
-or rejected clip produces a log warning and leaves the text report usable.
+Use one video track and optionally one mono or stereo Opus track at 48 kHz.
+Use millisecond timestamps and at least two video frames spaced at least
+33 ms apart. The limits are 30 seconds, 900 video frames, 1280 by 720 and
+16 MiB including audio.
+
+For example, start with a 15 fps canvas stream. For sound, connect the app's
+audio nodes to a Web Audio `MediaStreamAudioDestinationNode`, add its audio
+track to the canvas stream and use `video/webm;codecs=vp8,opus` with
+MediaRecorder. Use `video/webm;codecs=vp8` for silent clips. Collect all
+chunks before saving. Canai checks container and packet headers and rebuilds
+the recording without source tags. It cannot tell whether the picture or
+sound contains private information. A missing or rejected clip produces a
+log warning and leaves the text report usable.
 
 ### Pause or recover delivery
 

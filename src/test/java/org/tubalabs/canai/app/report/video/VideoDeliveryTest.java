@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -233,6 +234,20 @@ class VideoDeliveryTest {
     new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
     assertThat(store.job(exchange).orElseThrow().held()).isTrue();
     verify(api, never()).probe(any(), any(), anyInt());
+  }
+
+  @Test
+  void deliversSanitizedVideoWithAppAudio() throws IOException {
+    final byte[] clip = VideoFixture.withAudio();
+    Files.write(root.resolve("demo.webm"), clip);
+    capture.stage(root, root, ID, exchange, 1, Optional.of("Chime"));
+    final byte[] expected = new WebmRecording().sanitize(clip);
+    assertThat(store.mediaContent(exchange)).isEqualTo(expected);
+    testing(true);
+    doReturn(SUCCESS).when(api).send("token", SESSION, expected, 0);
+    new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
+    verify(api).send("token", SESSION, expected, 0);
+    assertThat(store.link(exchange).video()).isEqualTo("abcdefghijk");
   }
 
   @Test
