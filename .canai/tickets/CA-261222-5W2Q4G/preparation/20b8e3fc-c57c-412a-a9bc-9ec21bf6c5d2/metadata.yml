@@ -1,0 +1,13 @@
+ticketId: "CA-261222-5W2Q4G"
+id: "20b8e3fc-c57c-412a-a9bc-9ec21bf6c5d2"
+timing:
+  started: "2026-12-22T19:32:20.635315Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 26504
+    FIRST_INVOCATION: 26504
+    MODEL_REQUEST: 28514
+    STARTUP: 2010
+    PROMPT: 137
+    LAUNCH: 22
