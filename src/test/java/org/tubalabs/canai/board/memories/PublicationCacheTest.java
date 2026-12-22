@@ -25,6 +25,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
+import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
@@ -157,18 +158,22 @@ class PublicationCacheTest {
   void newerPublicationsSupersedeOnlyEditsAndDeletionsBasedOnOlderRevisions() throws IOException {
     reviews.beginManualTest(store, ticket, batch());
     final UUID lesson = lessons.list().getFirst().entryId();
-    final LessonDbo edit = lessons.update(lesson, "Edit", "Manual edit", List.of("Edit"));
-    products.refresh();
-    assertThat(lessons.find(lesson)).contains(edit);
     final UUID update = UUID.randomUUID();
     checkpoint(update);
     final KnowledgeBatch next = new KnowledgeBatch(id, update, reviews.snapshot().revisions(),
         List.of(), List.of(new KnowledgeChange.Update(lesson, "Next", "Next published", "Build",
             List.of(), List.of())), List.of());
+    reviews.validate(next);
+    final LessonDbo edit = lessons.update(lesson, "Edit", "Manual edit", List.of("Edit"));
+    products.refresh();
+    assertThat(lessons.find(lesson)).contains(edit);
     reviews.beginManualTest(store, ticket, next);
     assertThat(lessons.find(lesson).orElseThrow().revision()).isEqualTo(update);
     products.refresh();
     assertThat(lessons.find(lesson).orElseThrow().revision()).isEqualTo(update);
+    assertThat(lessons.find(lesson).orElseThrow().content()).isEqualTo("Next published");
+    assertThatThrownBy(() -> reviews.beginManualTest(store, ticket, next))
+        .isInstanceOf(KnowledgeConflict.class).hasMessageContaining("already been published");
     lessons.delete(lesson);
     products.refresh();
     assertThat(lessons.list()).isEmpty();
