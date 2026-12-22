@@ -2,10 +2,19 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <section th:fragment="statistics" class="settings-group ticket-timing" id="ticket-statistics"
-         th:with="total=${statistics.total}, cost=${total.usage.cost()}"
+         th:with="total=${statistics.total}, cost=${total.usage.cost()}, table=${statistics.table()}"
          th:data-live="${statistics.live}" th:data-elapsed="${total.total}"
          aria-labelledby="statistics-title">
-  <h2 id="statistics-title">Ticket statistics</h2>
+  <div class="metrics-controls">
+    <h2 id="statistics-title">Ticket statistics</h2>
+    <label class="settings-control">Time
+      <select id="stat-filter" aria-controls="stat-table">
+        <option value="all">Full statistics</option>
+        <option value="implementation">Implementation only</option>
+        <option value="without">Without manual testing</option>
+      </select>
+    </label>
+  </div>
   <dl class="stat-summary">
     <div th:title="${statistics.hint}">
       <dt>Elapsed</dt><dd data-elapsed-time th:text="${total.duration()}"></dd>
@@ -18,7 +27,7 @@
     <div><dt>Status</dt><dd th:text="${statistics.status}"></dd></div>
   </dl>
   <div class="stat-scroll">
-    <table class="work-table statistics" aria-labelledby="statistics-title">
+    <table id="stat-table" class="work-table statistics" aria-labelledby="statistics-title">
       <thead>
       <tr>
         <th scope="col" title="Activities are approximate. Measured tests take priority. Resource waits are separate.">Activity</th>
@@ -31,9 +40,10 @@
       </tr>
       </thead>
       <tbody>
-      <th:block th:each="row : ${statistics.rows}"
-                th:with="item=${row.item}, group=${!item.children.isEmpty()}">
+      <th:block th:each="entry : ${table.rows}"
+                th:with="row=${entry.row}, item=${row.item}, group=${!item.children.isEmpty()}">
         <tr th:data-depth="${row.depth}" th:data-key="${item.key}" th:data-ms="${item.ms}"
+            th:data-views="${entry.views}" th:hidden="${!entry.views.startsWith('all')}"
             th:data-running="${item.live}" th:classappend="${group ? 'stat-group' : ''}">
           <th scope="row" th:style="|--depth:${row.depth}|">
             <div class="stat-label">
@@ -68,11 +78,16 @@
           </td>
         </tr>
       </th:block>
+      <tr class="stat-empty" hidden><td colspan="7">No activity matches this time filter.</td></tr>
       </tbody>
       <tfoot>
-      <tr><th scope="row">Total</th><td data-elapsed-time th:text="${total.duration()}"></td>
-        <td>100%</td>
-        <td th:each="cell : ${total.usage.cells}" th:title="${cell.title}" th:text="${cell.text}"></td>
+      <tr th:each="entry : ${table.totals}" th:with="row=${entry.row}"
+          th:data-views="${entry.views}" th:hidden="${entry.views != 'all'}"
+          th:data-ms="${row.item.ms}" th:data-running="${row.item.live}">
+        <th scope="row" th:text="${entry.views == 'all' ? 'Total' : 'Filtered total'}"></th>
+        <td class="stat-time" th:text="${row.duration()}"></td>
+        <td><span class="stat-share" th:text="${entry.views == 'all' ? '100%' : row.share()}"></span></td>
+        <td th:each="cell : ${row.usage.cells}" th:title="${cell.title}" th:text="${cell.text}"></td>
       </tr>
       </tfoot>
     </table>

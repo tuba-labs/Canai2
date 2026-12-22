@@ -1256,6 +1256,10 @@ class TicketRegistrationControllerTest {
     assertThat(before).contains("data-active=\"725000\"");
     assertThat(after).contains("data-active=\"725000\"");
     assertThat(after).contains("2345 ms", "Git fetch", "0 ms", "Unavailable");
+    assertThat(after).containsSubsequence("Full statistics", "Implementation only",
+        "Without manual testing", "data-views=\"all implementation without\"", "Coding",
+        "Filtered total", "8m 20s", "55k", "550k", "8,000", "$0.98",
+        "Filtered total", "12m 5s", "80k", "800k", "12k", "$1.44");
     mvc.perform(get("/r/activities/preparation")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Fresh workspace")))
         .andExpect(content().string(containsString("2345")));
