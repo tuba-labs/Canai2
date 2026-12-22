@@ -1,0 +1,2 @@
+BoardTicketEngineTest exercised absent and wrong-kind targets and reuse of rejected Product content as a Lesson. KnowledgeCatalogTest exercised invalid category assignments.
+Observed: Invalid batches and rejected content triggered invalid replies. Assignments leaving zero or multiple categories raised knowledge conflicts.

@@ -1,0 +1,16 @@
+id: "13e29014-40f9-3b17-8f4f-e4e0dc5809bf"
+sequence: 75
+ticket: "CA-261222-DALJHC"
+proposal: !<create>
+  filename: "f3cfc88b-6d1c-39cc-bff5-2aa7c134cec8.md"
+  categories:
+  - "workflow"
+  content: "Concurrent edits do not block valid AI rewrites by stable entry ID. Product\
+    \ knowledge stays under human review. The last published Lesson rewrite becomes\
+    \ current."
+origin:
+  ticketId: "CA-261222-DALJHC"
+  exchange: "a0ff8228-ad9c-4a9e-9d65-1e99fa663ac1"
+  source: "cc38fd38e0db86b839ed3668b853628772b6c0f7"
+summary: "Allow concurrent knowledge rewrites without blocking ticket handoff."
+entryId: "b708700d-ba3c-361c-86a5-2ce773fc7c79"

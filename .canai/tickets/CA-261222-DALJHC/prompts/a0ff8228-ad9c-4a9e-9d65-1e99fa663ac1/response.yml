@@ -1,0 +1,20 @@
+ticketId: "CA-261222-DALJHC"
+id: "a0ff8228-ad9c-4a9e-9d65-1e99fa663ac1"
+successfullyCalled: true
+timestamp: "2026-12-22T13:10:14.3811236Z"
+tokenUse:
+  inputTokens: 8905926
+  cachedInputTokens: 8805694
+  outputTokens: 12564
+sessionId: "01a29dd0-7058-7b60-ada0-9a5b73ea790e"
+timing:
+  elapsedMs: 1001815
+  testMs: 210177
+  commandMs: 211238
+  modelMs: 497971
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "4.82669360"

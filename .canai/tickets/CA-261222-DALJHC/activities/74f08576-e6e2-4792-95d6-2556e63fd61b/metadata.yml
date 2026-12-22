@@ -1,0 +1,10 @@
+ticketId: "CA-261222-DALJHC"
+id: "74f08576-e6e2-4792-95d6-2556e63fd61b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a0ff8228-ad9c-4a9e-9d65-1e99fa663ac1"
+interval:
+  startMs: 666280
+  endMs: 924307
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

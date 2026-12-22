@@ -1,0 +1,2 @@
+The workflow test checked the pending review, attempted stale approval, then approved the current review.
+Observed: One proposal retained the original ID and exact AI text. The second human edit stayed active until approval against its current revision.
