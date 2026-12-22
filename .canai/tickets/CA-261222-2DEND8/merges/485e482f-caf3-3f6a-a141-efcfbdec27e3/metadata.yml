@@ -1,0 +1,9 @@
+ticketId: "CA-261222-2DEND8"
+id: "485e482f-caf3-3f6a-a141-efcfbdec27e3"
+source: "b22c07b8f7cc097d2d7e7063c1afe981258773f8"
+inputs:
+  sourceBranch: "canai/CA-261222-2DEND8"
+  source: "b22c07b8f7cc097d2d7e7063c1afe981258773f8"
+  targetBranch: "test"
+  target: "ca3bb88713143b6514481aee3e4f1ba53b1fb070"
+publicationIteration: 1
