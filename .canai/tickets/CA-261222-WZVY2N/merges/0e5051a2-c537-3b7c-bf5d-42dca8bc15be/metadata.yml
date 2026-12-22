@@ -1,0 +1,9 @@
+ticketId: "CA-261222-WZVY2N"
+id: "0e5051a2-c537-3b7c-bf5d-42dca8bc15be"
+source: "ad964cd2be809bcc3ba3bb109a84d0385db9dc29"
+inputs:
+  sourceBranch: "canai/CA-261222-WZVY2N"
+  source: "ad964cd2be809bcc3ba3bb109a84d0385db9dc29"
+  targetBranch: "test"
+  target: "eb86a982489fb6da62fc7a7795fbb53ac6e57831"
+publicationIteration: 1
