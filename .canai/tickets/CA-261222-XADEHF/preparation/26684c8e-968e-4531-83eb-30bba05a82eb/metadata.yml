@@ -1,0 +1,15 @@
+ticketId: "CA-261222-XADEHF"
+id: "26684c8e-968e-4531-83eb-30bba05a82eb"
+timing:
+  started: "2026-12-22T16:43:02.290120500Z"
+  operation: "MICRO_IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    SCHEDULING: 0
+    FETCH: 2101
+    CHECKOUT: 762
+    LAUNCH: 14
+    WORKSPACE: 4711
+    PROMPT: 219
+    FIRST_INVOCATION: 8322
+    INVOCATION: 8322

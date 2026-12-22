@@ -1,0 +1,1 @@
+Ongoing interviews should be marked in investigations with a special highlight border and there should be an extra notification to the user if they try to delete one.
