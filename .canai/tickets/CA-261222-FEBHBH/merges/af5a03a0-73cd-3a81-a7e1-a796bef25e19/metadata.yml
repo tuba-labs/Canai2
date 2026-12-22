@@ -1,0 +1,9 @@
+ticketId: "CA-261222-FEBHBH"
+id: "af5a03a0-73cd-3a81-a7e1-a796bef25e19"
+source: "62ffc2e3b577c77edee01984ac1f96bfc1859c70"
+inputs:
+  sourceBranch: "canai/CA-261222-FEBHBH"
+  source: "62ffc2e3b577c77edee01984ac1f96bfc1859c70"
+  targetBranch: "test"
+  target: "8b062aca986e822ccbac37a52151c2f1f6853b24"
+publicationIteration: 1
