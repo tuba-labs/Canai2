@@ -18,7 +18,6 @@ descriptions:
   ticket.releaseCandidate.tagName: The tag for the resulting target commit. The source tag adds -source.
   ticket.branchName: The implementation branch name, including the canai/ prefix. Release candidates yield null.
   testingBranch: New tickets start from this branch. Implementation publishes verified changes here for manual testing.
-  deploymentBranch: Retired placeholder for older prompt overrides. Always empty.
   ticket.createdAgo: Time since the ticket was registered. A new draft yields null.
   ticket.lastEditedAgo: Time since the last recorded ticket activity. A new draft yields null.
   ticket.priority: The priority assigned to the ticket.
@@ -79,7 +78,6 @@ example:
   ticket.releaseCandidate: null
   ticket.branchName: canai/CA-261201-ABC234_board_filter
   testingBranch: test
-  deploymentBranch: ""
   ticket.createdAgo: 2 days
   ticket.lastEditedAgo: 10 minutes
   ticket.priority: HIGH

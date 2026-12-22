@@ -397,7 +397,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         assertThat(text).contains("`integration/ui`", sourceCommit).doesNotContain("release/ui");
       }
       if (type == PromptType.MERGE) {
-        assertThat(rendered.text()).contains("`integration/ui`", sourceCommit)
+        assertThat(rendered.text()).contains("`refs/remotes/origin/integration/ui`", sourceCommit)
             .doesNotContain("deploymentBranch");
       }
       if (type == PromptType.MERGE || type == PromptType.MERGE_RESUME
