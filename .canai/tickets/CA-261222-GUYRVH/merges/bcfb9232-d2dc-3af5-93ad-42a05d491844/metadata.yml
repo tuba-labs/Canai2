@@ -1,0 +1,14 @@
+ticketId: "CA-261222-GUYRVH"
+id: "bcfb9232-d2dc-3af5-93ad-42a05d491844"
+source: "67ed24cfea1348c960a7f1553067985493033a6d"
+inputs:
+  sourceBranch: "canai/CA-261222-GUYRVH"
+  source: "67ed24cfea1348c960a7f1553067985493033a6d"
+  targetBranch: "test"
+  target: "341941b63de848e867211a8577f17578b90bf7b3"
+verified: "b12cf01c939b6f65e8e4a9dda722205dccb665be"
+reportExchange: "2f82d2e5-e902-4659-99fc-3cb617bb0ec2"
+implementation:
+  exchange: "2f82d2e5-e902-4659-99fc-3cb617bb0ec2"
+  source: "67ed24cfea1348c960a7f1553067985493033a6d"
+publicationIteration: 1

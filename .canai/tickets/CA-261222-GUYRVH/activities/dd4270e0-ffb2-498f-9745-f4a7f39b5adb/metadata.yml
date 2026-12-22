@@ -1,0 +1,10 @@
+ticketId: "CA-261222-GUYRVH"
+id: "dd4270e0-ffb2-498f-9745-f4a7f39b5adb"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "2f82d2e5-e902-4659-99fc-3cb617bb0ec2"
+interval:
+  startMs: 0
+  endMs: 8680
+  activity: "OTHER"
+  source: "UNREPORTED"
