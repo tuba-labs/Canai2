@@ -41,7 +41,6 @@ import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
-import org.tubalabs.canai.http.BoardOperationAccess;
 import org.tubalabs.canai.http.FormToken;
 
 @Controller
@@ -55,14 +54,13 @@ class TicketFeedbackController {
   private final StartupChecks startup;
   private final MaintenanceApproval approvals;
   private final YoloApproval yolo;
-  private final BoardOperationAccess access;
 
   @PostMapping("/yolo/ready")
   String readyYolo(@PathVariable String id, @PathVariable String ticketId,
       @RequestParam long version, @RequestParam boolean planning,
-      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      @RequestParam(defaultValue = "") String ticketToken,
       HttpSession session, RedirectAttributes redirect) throws IOException {
-    final BoardBaseDbo board = requireYolo(id, request, session, ticketToken);
+    final BoardBaseDbo board = requireYolo(id, session, ticketToken);
     return change(id, ticketId, "", "YOLO ticket queued.", redirect,
         (store, key) -> yolo.ready(board, store, key, version, planning));
   }
@@ -71,9 +69,9 @@ class TicketFeedbackController {
   String reviewYolo(@PathVariable String id, @PathVariable String ticketId,
       @RequestParam long version, @RequestParam UUID round, @RequestParam String digest,
       @RequestParam Decision decision, @RequestParam(defaultValue = "") String feedback,
-      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      @RequestParam(defaultValue = "") String ticketToken,
       HttpSession session, RedirectAttributes redirect) throws IOException {
-    final BoardBaseDbo board = requireYolo(id, request, session, ticketToken);
+    final BoardBaseDbo board = requireYolo(id, session, ticketToken);
     return change(id, ticketId, "", "YOLO decision saved.", redirect,
         (store, key) -> yolo.decide(board, store, key, version, round, digest, decision, feedback));
   }
@@ -81,9 +79,9 @@ class TicketFeedbackController {
   @PostMapping("/yolo/accept")
   String acceptYolo(@PathVariable String id, @PathVariable String ticketId,
       @RequestParam long version, @RequestParam int responseVersion,
-      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      @RequestParam(defaultValue = "") String ticketToken,
       HttpSession session, RedirectAttributes redirect) throws IOException {
-    requireYolo(id, request, session, ticketToken);
+    requireYolo(id, session, ticketToken);
     return change(id, ticketId, "", "YOLO ticket approved and archived locally.", redirect,
         (store, key) -> {
           if (store.metadata(key).type() != TicketType.YOLO) {
@@ -93,13 +91,11 @@ class TicketFeedbackController {
         }, true);
   }
 
-  private BoardBaseDbo requireYolo(String id, HttpServletRequest request, HttpSession session,
-      String token) throws IOException {
+  private BoardBaseDbo requireYolo(String id, HttpSession session, String token)
+      throws IOException {
     FormToken.require(session, token, "Reopen this YOLO ticket.");
-    final BoardBaseDbo board = boards.find(id).orElseThrow(
+    return boards.find(id).orElseThrow(
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
-    access.require(request, board);
-    return board;
   }
 
   @PostMapping("/maintenance/review")
@@ -108,13 +104,12 @@ class TicketFeedbackController {
       @RequestParam Decision decision, @RequestParam(defaultValue = "") String feedback,
       @RequestParam(defaultValue = "false") boolean destructive,
       @RequestParam(defaultValue = "false") boolean administrator,
-      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      @RequestParam(defaultValue = "") String ticketToken,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, ticketToken, "Reopen the maintenance plan.");
     final Review review = new Review(version, round, digest, decision, feedback,
         destructive, administrator);
     final BoardBaseDbo board = boards.find(id).orElseThrow();
-    access.require(request, board);
     final Path source = boards.sourceCheckoutDirectory(board);
     return change(id, ticketId, "", "Maintenance decision saved.", redirect,
         (store, key) -> approvals.decide(store, key, source, review));

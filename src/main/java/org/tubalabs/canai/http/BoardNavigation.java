@@ -32,7 +32,6 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
   private final HarnessRegistry harnesses;
   private final RestartAdmission admission;
   private final BoardPoll poll;
-  private final BoardOperationAccess access;
   private final BoardAppearanceService appearance;
   private final CodebaseMemory codebase;
 
@@ -52,10 +51,6 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
       return;
     }
     page.addObject("restart", RestartNotice.from(admission.status()));
-    if (page.getModel().containsKey("yolo")
-        && page.getModel().get("board") instanceof BoardBaseDbo board) {
-      page.addObject("canManageYolo", access.allowed(request, board));
-    }
     page.addObject("installedHarnesses", harnesses.installed());
     if (view.equals("setup")) {
       return;

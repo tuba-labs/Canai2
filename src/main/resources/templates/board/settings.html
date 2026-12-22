@@ -66,7 +66,7 @@
                 Verify the checksum and put codebase-memory-mcp on the server account’s PATH or in
                 ~/.local/bin. Refresh after installation. Enabling indexing installs nothing.</p>
               <a class="secondary-action" th:href="@{/r/{id}/tickets/new(id=${board.id},installCodebase='maintenance')}">Draft Maintenance ticket</a>
-              <a class="secondary-action" th:if="${yolo.enabled and canManageYolo == true}"
+              <a class="secondary-action" th:if="${yolo.enabled}"
                  th:href="@{/r/{id}/tickets/new(id=${board.id},installCodebase='yolo')}">Draft YOLO ticket</a>
               <p class="settings-note">Review the draft before registering. Maintenance requires plan approval.</p>
             </th:block>
