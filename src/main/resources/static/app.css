@@ -1654,6 +1654,8 @@ details.dependency-review { margin-block: .6rem; }
 .youtube-settings { max-inline-size: 52rem; margin-inline: auto; }
 .youtube-settings .settings-control { width: 100%; overflow-wrap: anywhere; }
 .youtube-settings summary { cursor: pointer; }
+.youtube-settings #youtube-setup { margin-top: .45rem; }
+.youtube-settings button[hidden] { display: none; }
 .youtube-settings button:disabled { opacity: .6; cursor: default; }
 .youtube-settings .settings-control button { margin-top: .45rem; }
 @media (max-width: 42rem) {

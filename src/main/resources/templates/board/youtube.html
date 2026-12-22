@@ -12,7 +12,8 @@
   <p class="board-form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
   <p class="settings-saved" role="status" th:if="${notice}" th:text="${notice}"></p>
   <div class="settings-shell settings-pane" th:if="${youtube != null}"
-       th:with="base=@{/r/{id}/settings/youtube(id=${board.id})}, options=${youtube.options}">
+       th:with="base=@{/r/{id}/settings/youtube(id=${board.id})}, options=${youtube.options},
+                signInUrl=|${callbackOrigin}${base}|">
     <form class="settings-group settings-editor" method="post" th:if="${callback != null}"
           th:action="|${base}/client|" autocomplete="off">
       <h2>Google OAuth client</h2>
@@ -25,6 +26,22 @@
           <p class="settings-note">In <a href="https://console.cloud.google.com/" rel="noreferrer">Google Cloud</a>,
             enable YouTube Data API v3, configure the consent screen and create an OAuth client
             of type Web application. Grant access to the account that manages your channel.</p>
+          <details id="youtube-setup" th:if="${youtube.channel.empty}">
+            <summary>AI setup prompt</summary>
+            <p class="settings-note" tabindex="-1">
+              Connect YouTube to my Canai dev blog.
+              <span th:if="${client == null}">In Google Cloud, enable YouTube Data API v3,
+                configure OAuth consent for youtube.upload and youtube.readonly, and create a
+                Web application client with <code th:text="${callback}"></code> as the redirect URI.
+                I’ll enter the credentials directly in Canai.</span>
+              <span th:if="${client != null}">Use the saved Google client at <code th:text="${signInUrl}"></code>.</span>
+              I’ll approve access<span th:if="${localCallback}"> on the computer running Canai</span>.
+              Confirm the channel with me and leave uploads off.
+            </p>
+            <button class="secondary-action" type="button" hidden>Copy prompt</button>
+            <span class="settings-note" role="status"></span>
+            <script type="module" th:src="@{/youtube-setup.js}"></script>
+          </details>
         </div>
       </div>
       <div class="settings-row">
@@ -85,20 +102,21 @@
             See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
         </details>
       </div>
-      <form class="settings-row" method="post" th:if="${youtube.channel.empty}" th:action="|${base}/authorize|">
+      <form class="settings-row" method="post" th:if="${youtube.channel.empty}" th:action="|${base}/authorize|"
+            th:with="localSignIn=${client != null and localCallback}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <label for="agree" class="settings-label">Authorization</label>
         <div class="settings-control">
           <label><input type="checkbox" id="agree" name="agree" required>
             I agree to this privacy policy and the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.</label>
-          <p class="settings-note" id="local-sign-in" th:if="${localSignInOrigin != null}">
+          <p class="settings-note" id="local-sign-in" th:if="${localSignIn}">
             Google redirects back to the device you’re using.
-            <strong>On the computer running Canai</strong>, open <code th:text="|${localSignInOrigin}${base}|"></code>
+            <strong>On the computer running Canai</strong>, open <code th:text="${signInUrl}"></code>
             and complete Google sign-in in the same browser. Once enabled, automatic uploads continue
             after you close the browser.
           </p>
           <p><button class="primary-action" type="submit" th:disabled="${client == null}"
-                     th:attr="aria-describedby=${localSignInOrigin != null ? 'local-sign-in' : null}">Connect YouTube channel</button></p>
+                     th:attr="aria-describedby=${localSignIn ? 'local-sign-in' : null}">Connect YouTube channel</button></p>
           <p class="settings-note" th:if="${client == null}">Save the Google client above first.</p>
         </div>
       </form>
