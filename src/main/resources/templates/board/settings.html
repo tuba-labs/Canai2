@@ -28,6 +28,52 @@
       <div th:replace="~{fragments/board-settings :: editor(
           @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true, 'general')}"></div>
     </section>
+    <section class="settings-pane" id="codebase" data-settings-panel="codebase" aria-label="Codebase Memory"
+             th:if="${codebase != null}">
+      <div class="settings-group">
+        <h2>Codebase Memory</h2>
+        <div class="settings-row">
+          <span class="settings-label">Automatic indexing</span>
+          <form class="settings-control" method="post" th:action="@{/r/{id}/settings/codebase(id=${board.id})}">
+            <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+            <span th:text="${codebase.enabled ? 'Enabled' : 'Disabled'}"></span>
+            <button class="secondary-action" name="enabled" th:value="${!codebase.enabled}"
+                    th:text="${codebase.enabled ? 'Disable' : 'Enable'}"></button>
+            <p class="settings-note" data-search-description>Analyze the testing branch locally without AI tokens.
+              Agents can query symbols and relationships. Ticket edits stay outside the index.</p>
+          </form>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">Testing index</span>
+          <div class="settings-control">
+            <strong th:text="${codebase.message}"></strong>
+            <code th:if="${!codebase.branch.isEmpty()}" th:text="${codebase.branch}"></code>
+            <p th:if="${codebase.ready()}" class="runtime-path"><code th:text="${codebase.revision.get()}"></code></p>
+            <a class="secondary-action" th:if="${codebase.ready()}"
+               th:href="@{/r/{id}/lens/(id=${board.id},workspace='architecture')}">Open CBM Lens</a>
+            <form method="get" th:action="@{/r/{id}/settings(id=${board.id})} + '#codebase'">
+              <button class="secondary-action">Refresh status</button>
+            </form>
+          </div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">Executable</span>
+          <div class="settings-control">
+            <span th:text="${codebase.available ? 'Available' : 'Missing'}"></span>
+            <th:block th:unless="${codebase.available}">
+              <p class="settings-note" data-search-description>Download the
+                <a href="https://github.com/DeusData/codebase-memory-mcp/releases/tag/v0.13.0">0.13.0 release with Lens</a>.
+                Verify the checksum and put codebase-memory-mcp on the server account’s PATH or in
+                ~/.local/bin. Refresh after installation. Enabling indexing installs nothing.</p>
+              <a class="secondary-action" th:href="@{/r/{id}/tickets/new(id=${board.id},installCodebase='maintenance')}">Draft Maintenance ticket</a>
+              <a class="secondary-action" th:if="${yolo.enabled and canManageYolo == true}"
+                 th:href="@{/r/{id}/tickets/new(id=${board.id},installCodebase='yolo')}">Draft YOLO ticket</a>
+              <p class="settings-note">Review the draft before registering. Maintenance requires local plan approval.</p>
+            </th:block>
+          </div>
+        </div>
+      </div>
+    </section>
     <section class="settings-pane" id="appearance" data-settings-panel="appearance" aria-label="Appearance">
       <form class="settings-editor" method="post" enctype="multipart/form-data"
             th:action="@{/r/{id}/settings/appearance(id=${board.id})}">

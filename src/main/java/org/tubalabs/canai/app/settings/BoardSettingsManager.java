@@ -167,6 +167,16 @@ public class BoardSettingsManager {
     }
   }
 
+  public boolean codebaseEnabled(BoardBaseDbo board) throws IOException {
+    return store.codebase(board).enabled();
+  }
+
+  public void codebaseEnabled(BoardBaseDbo board, boolean enabled) throws IOException {
+    synchronized (branchLock(board)) {
+      store.codebase(board, enabled);
+    }
+  }
+
   public YoloSettingsDbo yolo(BoardBaseDbo board) throws IOException {
     return store.yolo(board);
   }

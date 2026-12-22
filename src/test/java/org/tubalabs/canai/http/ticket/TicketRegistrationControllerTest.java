@@ -208,6 +208,32 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void installationLinksOpenUnreadyDraftsOnlyForAllowedOperators(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("install", "Install", true);
+    final BoardBaseDbo board = boards.find("install").orElseThrow();
+    final String path = "/r/install/tickets/new?installCodebase=";
+    final MvcResult maintenance = mvc.perform(get(path + "maintenance")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Install Codebase Memory"))).andReturn();
+    final TicketRegistrationForm plan = (TicketRegistrationForm)
+        maintenance.getModelAndView().getModel().get("form");
+    assertThat(plan.ticketType()).isEqualTo("MAINTENANCE");
+    assertThat(plan.scope()).isEqualTo("CODEBASE_MEMORY");
+    assertThat(plan.ready()).isEqualTo("false");
+    mvc.perform(localRequest(get(path + "yolo"))).andExpect(status().isForbidden());
+    settings.saveYolo(board, true, true);
+    mvc.perform(get(path + "yolo")).andExpect(status().isForbidden());
+    final MvcResult draft = mvc.perform(localRequest(get(path + "yolo")))
+        .andExpect(status().isOk()).andExpect(content().string(containsString("unrestricted")))
+        .andReturn();
+    final TicketRegistrationForm form = (TicketRegistrationForm)
+        draft.getModelAndView().getModel().get("form");
+    assertThat(form.ticketType()).isEqualTo("YOLO");
+    assertThat(form.ready()).isEqualTo("false");
+    assertThat(form.description()).contains("checksum", "codebase-memory-mcp");
+  }
+
+  @Test
   void yoloNeedsExplicitLocalReadyAndLocalAcceptance(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings) throws Exception {

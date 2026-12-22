@@ -68,6 +68,20 @@ class BoardSettingsStore {
     yaml.save(blogFile(board), settings);
   }
 
+  CodebaseSettingsDbo codebase(BoardBaseDbo board) throws IOException {
+    return yaml.load(codebaseFile(board), CodebaseSettingsDbo.class)
+        .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()))
+        .orElseGet(() -> new CodebaseSettingsDbo(board.gitPath(), false));
+  }
+
+  void codebase(BoardBaseDbo board, boolean enabled) throws IOException {
+    yaml.save(codebaseFile(board), new CodebaseSettingsDbo(board.gitPath(), enabled));
+  }
+
+  private Path codebaseFile(BoardBaseDbo board) throws IOException {
+    return boards.sourceCheckoutDirectory(board).resolveSibling("codebase-memory.yml");
+  }
+
   YoloSettingsDbo yolo(BoardBaseDbo board) throws IOException {
     return yaml.load(yoloFile(board), YoloSettingsDbo.class)
         .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()))

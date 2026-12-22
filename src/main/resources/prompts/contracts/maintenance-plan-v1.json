@@ -29,7 +29,8 @@
             "INSPECT",
             "CHECKSUM",
             "DELETE_FILE",
-            "INSTALL_MAVEN"
+            "INSTALL_MAVEN",
+            "INSTALL_CODEBASE_MEMORY"
           ]
         },
         "inspection": {

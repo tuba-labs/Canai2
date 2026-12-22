@@ -85,6 +85,18 @@ record TicketRegistrationForm(
         ticket.maintenance().map(Maintenance::resource).orElse(null));
   }
 
+  static TicketRegistrationForm installCodebase(Choices choices, boolean yolo) {
+    final TicketRegistrationForm defaults = empty(choices);
+    return new TicketRegistrationForm("Install Codebase Memory",
+        "Install codebase-memory-mcp 0.13.0 with CBM Lens for the Canai server account. "
+            + "Use the official DeusData/codebase-memory-mcp release, verify its checksum "
+            + "and executable version. Leave agent settings and indexing unchanged."
+            + (yolo ? " Place the executable in ~/.local/bin." : ""),
+        "", TicketPriority.MEDIUM.name(), "", "false", "false", defaults.aiTests(),
+        defaults.designEngine(), defaults.implementationEngine(), List.of(), List.of(), null,
+        yolo ? "YOLO" : "MAINTENANCE", yolo ? null : "CODEBASE_MEMORY", "");
+  }
+
   static TicketRegistrationForm recovery(RecoveryDraft draft, Choices choices) {
     final TicketRegistrationForm defaults = empty(choices);
     return new TicketRegistrationForm(draft.title(), draft.description(), "",

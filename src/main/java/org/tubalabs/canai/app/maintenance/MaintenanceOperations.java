@@ -17,6 +17,7 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 public class MaintenanceOperations {
   private final CanaiRuntimeDirectory runtime;
   private final MavenInstaller maven;
+  private final CodebaseInstaller codebase;
 
   public MaintenanceOperation plan(Path source, TicketDbo ticket) throws IOException {
     final Maintenance request = ticket.maintenance().orElseThrow();
@@ -38,6 +39,7 @@ public class MaintenanceOperations {
       }
       case LOCAL_FILESYSTEM -> new LocalCleanup(source, runtime.path(), Path.of(request.resource()))
           .inspect(rework);
+      case CODEBASE_MEMORY -> codebase.plan(rework);
       case HOST, ADMINISTRATOR -> {
         final boolean machine = scope == Scope.ADMINISTRATOR;
         if (rework && Files.isDirectory(maven.location(machine), NOFOLLOW_LINKS)) {
@@ -66,6 +68,7 @@ public class MaintenanceOperations {
     return switch (approved.scope()) {
       case READ_ONLY -> "Read-only inspection of " + target + ". No modification requested.";
       case REPOSITORY -> "Verified " + target + "\n" + approved.fingerprint();
+      case CODEBASE_MEMORY -> codebase.install(target);
       case LOCAL_FILESYSTEM -> LocalCleanup.delete(approved);
       case HOST, ADMINISTRATOR -> maven.install(target, approved.scope() == Scope.ADMINISTRATOR);
     };

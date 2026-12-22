@@ -14,6 +14,7 @@ public record MaintenanceOperation(Scope scope, Path target, String fingerprint)
       case READ_ONLY -> "INSPECT";
       case REPOSITORY -> "CHECKSUM";
       case LOCAL_FILESYSTEM -> "DELETE_FILE";
+      case CODEBASE_MEMORY -> "INSTALL_CODEBASE_MEMORY";
       case HOST, ADMINISTRATOR -> "INSTALL_MAVEN";
     };
   }
@@ -41,6 +42,7 @@ public record MaintenanceOperation(Scope scope, Path target, String fingerprint)
       case REPOSITORY -> "Calculate and compare the repository file's SHA-256 digest.";
       case LOCAL_FILESYSTEM -> "Move to " + staging() + ", recheck identity, "
           + "permanently delete this file and verify absence.";
+      case CODEBASE_MEMORY -> CodebaseDistribution.description();
       case HOST, ADMINISTRATOR -> "Install Apache Maven 3.9.11 for "
           + (scope == Scope.HOST ? "the current user." : "all users.")
           + "\nSource " + MavenDistribution.URL + "\nSHA-256 " + MavenDistribution.SHA256

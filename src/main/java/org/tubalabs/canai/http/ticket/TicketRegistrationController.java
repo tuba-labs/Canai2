@@ -95,6 +95,27 @@ class TicketRegistrationController {
     binder.setDeclarativeBinding(true);
   }
 
+  @GetMapping(value = "/new", params = "installCodebase")
+  ModelAndView installCodebase(@PathVariable String id, @RequestParam String installCodebase,
+      HttpServletRequest request, HttpSession session) throws IOException {
+    if (!startup.ready()) {
+      return new ModelAndView("redirect:/setup");
+    }
+    final BoardBaseDbo board = findBoard(id);
+    final boolean yolo = "yolo".equals(installCodebase);
+    if (yolo) {
+      access.require(request, board);
+      if (!page.yoloEnabled(board)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+    } else if (!"maintenance".equals(installCodebase)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    }
+    final Choices choices = page.choices(board);
+    return page.render(board, session, TicketRegistrationForm.installCodebase(choices, yolo),
+        choices, HttpStatus.OK);
+  }
+
   @GetMapping("/new")
   ModelAndView form(@PathVariable("id") String id,
       @ModelAttribute("source") TicketSuggestionSource source,

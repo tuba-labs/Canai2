@@ -16,6 +16,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.codebase.CodebaseMemory;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceDbo;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
@@ -33,6 +34,7 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
   private final BoardPoll poll;
   private final YoloAccess access;
   private final BoardAppearanceService appearance;
+  private final CodebaseMemory codebase;
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
@@ -62,6 +64,10 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
       promptUpdates.addTo(page);
     }
     if (view.equals("board/index") && page.getModel().containsKey("board")) {
+      if (request.getHeader("X-Canai-Board-Revision") == null
+          && page.getModel().get("board") instanceof BoardBaseDbo board) {
+        page.addObject("codebase", codebase.status(board));
+      }
       poll.prepare(request, response, page);
       if (page.wasCleared()) {
         return;

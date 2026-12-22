@@ -148,7 +148,7 @@ class BoardMcpDrainTest {
          final McpConnection other = access.connectWrite(board, Optional.empty(), UUID.randomUUID(),
              Duration.ofMinutes(1)).orElseThrow()) {
       mvc.perform(request("tools/list", "{}").header("Authorization", "Bearer " + writer.token()))
-          .andExpect(jsonPath("$.result.tools", hasSize(14)))
+          .andExpect(jsonPath("$.result.tools", hasSize(15)))
           .andExpect(jsonPath("$.result.tools[*].name", hasItems("refresh_testing",
               "publish_testing")));
       assertThat(call(mvc, other.token(), "refresh_testing", Map.of()).toString())
@@ -170,9 +170,9 @@ class BoardMcpDrainTest {
   void measuresOnlyAuthenticatedInvocationsAndShowsTheSameDefinitionsInSettings(
       @Autowired MockMvc mvc, @Autowired BoardMcpAccess access) throws Exception {
     final JsonNode before = catalog(mvc);
-    assertThat(before.path("totalTools").asInt()).isEqualTo(16);
+    assertThat(before.path("totalTools").asInt()).isEqualTo(17);
     assertThat(before.path("trackingStarted").asText()).isNotBlank();
-    assertThat(before.path("tools")).hasSize(16);
+    assertThat(before.path("tools")).hasSize(17);
     final String external = access.issue(board.id());
     try (final McpConnection reader = access.connect(board, Optional.empty()).orElseThrow()) {
       mvc.perform(request("initialize", """
@@ -180,7 +180,7 @@ class BoardMcpDrainTest {
            "clientInfo":{"name":"fixture","version":"1"}}
           """).header("Authorization", "Bearer " + external)).andExpect(status().isOk());
       mvc.perform(request("tools/list", "{}").header("Authorization", "Bearer " + external))
-          .andExpect(jsonPath("$.result.tools", hasSize(10)));
+          .andExpect(jsonPath("$.result.tools", hasSize(11)));
       mvc.perform(request("tools/call", "{\"name\":\"list_categories\",\"arguments\":{}}"))
           .andExpect(status().isUnauthorized());
       assertThat(call(mvc, reader.token(), "list_categories", Map.of()).path("isError")
@@ -195,7 +195,7 @@ class BoardMcpDrainTest {
           .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
       assertThat(page).contains("id=\"codex-mcp\"", "Install MCP configuration", "Tool catalog",
           "href=\"" + SETTINGS + "/mcp/tools\"",
-          "16 registered tools", "Approved investigation ticket orders only", "Tracking started", "Eligible managed runs only", "Unused",
+          "17 registered tools", "Approved investigation ticket orders only", "Tracking started", "Eligible managed runs only", "Unused",
           "Implementation runs only",
           "First invocation", "Last success", "Last 7 days", "Last 30 days", "Managed agents",
           "Independent clients", "required", "optional", "integer");
@@ -303,7 +303,7 @@ class BoardMcpDrainTest {
          final McpConnection reader = access.connect(board, Optional.empty()).orElseThrow()) {
       revoked = writer.token();
       mvc.perform(request("tools/list", "{}").header("Authorization", "Bearer " + revoked))
-          .andExpect(jsonPath("$.result.tools", hasSize(12)))
+          .andExpect(jsonPath("$.result.tools", hasSize(13)))
           .andExpect(jsonPath("$.result.tools[*].name", hasItems(ACQUIRE, RELEASE)));
       final Map<String, String> input = Map.of("reason", "compile");
       final JsonNode granted = call(mvc, revoked, ACQUIRE, input).path("structuredContent");
@@ -313,7 +313,7 @@ class BoardMcpDrainTest {
       final Map<String, String> release = Map.of("leaseId", lease);
       for (final String token : List.of(reader.token(), external)) {
         mvc.perform(request("tools/list", "{}").header("Authorization", "Bearer " + token))
-            .andExpect(jsonPath("$.result.tools", hasSize(10)));
+            .andExpect(jsonPath("$.result.tools", hasSize(11)));
         assertThat(call(mvc, token, ACQUIRE, input).toString()).contains("NOT_AUTHORIZED");
         assertThat(call(mvc, token, RELEASE, release).toString()).contains("NOT_AUTHORIZED");
       }

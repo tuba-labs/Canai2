@@ -23,6 +23,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.codebase.CodebaseMemory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
@@ -43,6 +44,15 @@ class BoardSettingsController {
   private final BoardTools tools;
   private final YoloAccess access;
   private final JobRows jobRows;
+  private final CodebaseMemory codebase;
+
+  @PostMapping("/codebase")
+  String codebase(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam boolean enabled, HttpSession session) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    codebase.enable(findBoard(id), enabled);
+    return "redirect:/r/{id}/settings#codebase";
+  }
 
   @GetMapping
   ModelAndView settings(@PathVariable("id") String id, HttpSession session) throws IOException {
@@ -221,6 +231,7 @@ class BoardSettingsController {
     final ModelAndView page = new ModelAndView("board/settings", status)
         .addObject("board", board)
         .addObject("boardThemes", BoardTheme.values())
+        .addObject("codebase", codebase.status(board))
         .addObject("yolo", settings.yolo(board))
         .addObject("dream", settings.dreaming(board))
         .addObject("zone", ZoneId.systemDefault().getId())

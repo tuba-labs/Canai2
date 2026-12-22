@@ -110,6 +110,9 @@
          th:text="${pendingCount > 0 ? 'Knowledge (' + pendingCount + ')' : 'Knowledge'}">Knowledge</a>
       <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
       <div class="board-project-actions">
+        <a class="secondary-action" th:if="${codebase != null and codebase.enabled}"
+           th:href="${codebase.ready()} ? @{/r/{id}/lens/(id=${board.id},workspace='architecture')} : (@{/r/{id}/settings(id=${board.id})} + '#codebase')"
+           th:title="${codebase.message}">CBM Lens</a>
         <a class="secondary-action project-icon" aria-label="Open in IntelliJ" th:href="${intellijUrl}"
            th:title="|Open in IntelliJ. Select the ${testingBranch} branch in IntelliJ after opening the project.|">
           <img th:src="@{/intellij-idea.svg}" width="18" height="18" alt="">

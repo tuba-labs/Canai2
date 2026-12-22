@@ -48,6 +48,21 @@ class BoardSettingsManagerTest {
   }
 
   @Test
+  void codebaseMemoryDefaultsOffAndSurvivesRestartForOneRegistration() throws IOException {
+    final BoardBaseDbo first = board("first").toBuilder().gitPath("first.git").build();
+    final BoardBaseDbo second = board("second").toBuilder().gitPath("second.git").build();
+    assertThat(settings.codebaseEnabled(first)).isFalse();
+    settings.codebaseEnabled(first, true);
+    settings = createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(settings.codebaseEnabled(first)).isTrue();
+    assertThat(settings.codebaseEnabled(second)).isFalse();
+    settings.codebaseEnabled(second, true);
+    settings.codebaseEnabled(first, false);
+    assertThat(settings.codebaseEnabled(first)).isFalse();
+    assertThat(settings.codebaseEnabled(second)).isTrue();
+  }
+
+  @Test
   void knowledgeSwitchSurvivesRestartAndOtherSettings() throws IOException {
     final BoardBaseDbo first = board("first");
     final BoardBaseDbo second = board("second");
