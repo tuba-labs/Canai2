@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Make release candidate acceptance the sole release sign-off and show candidate membership in Manual test</title>
@@ -16,7 +16,7 @@
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-22T01:58:57.553931800Z">22 Dec 2026 · 01:58 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Make release candidate acceptance the sole release sign-off and show candidate membership in Manual test</h1>
     <div class="meta">
@@ -83,6 +83,51 @@
           <li>
             <span>Existing release safeguards continue to prevent acceptance or tagging when captured work is unfinished, the tested revision has changed or another genuine release blocker exists.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-22T09:59:59.976475600Z">22 Dec 2026 · 09:59 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Manual test tickets no longer display a Ready for history control. Ready remains available in To do and continues to queue eligible work.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A release candidate can be started, retried, accepted and tagged without marking any included ticket ready, regardless of previously stored readiness values.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Tickets without goals and tickets with all goals passed produce no manual test warnings. Failed and incomplete results produce warnings without preventing release creation or acceptance.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The active release panel offers Accept release candidate as the release sign-off. Successful acceptance archives exactly the captured tickets and preserves their recorded test results. Tickets merged later remain in Manual test.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Abandoning a release candidate leaves its included tickets in Manual test and removes their active candidate badges.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Only Manual test cards included in the active candidate display the In release candidate badge. Cards merged into testing afterwards remain unbadged.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The filter button appears at the top right of Manual test, defaults to All and cycles through All, RC, Non-RC and back to All. Each state displays the correct tickets without affecting other columns.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The membership filter works alongside board search and automatic refresh. Visible counts and bulk selection reflect the displayed cards, and membership changes appear without requiring a manual page reload.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing release safeguards continue to prevent acceptance or tagging when captured work is unfinished, the tested revision has changed or another genuine release blocker exists.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
