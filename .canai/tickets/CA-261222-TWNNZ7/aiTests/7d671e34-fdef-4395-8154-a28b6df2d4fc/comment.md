@@ -1,0 +1,2 @@
+Attempted late writes, retested returned tickets, created a later RC and reopened storage.
+Observed: Closed candidate edits were rejected and earlier report text remained identical across feedback changes, archival and reload.

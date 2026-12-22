@@ -1,0 +1,2 @@
+Compared the Chrome board with the mockup at desktop width and checked mobile layout.
+Observed: Three lanes showed 3 to test, 2 tested OK and 1 failed, with card actions and a separate summary. Mobile had no horizontal overflow.

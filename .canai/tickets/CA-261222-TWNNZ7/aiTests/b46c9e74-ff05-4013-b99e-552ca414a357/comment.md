@@ -1,0 +1,2 @@
+Started fresh candidates after manual passes and mixed AI results, then reopened storage.
+Observed: Every member started in To test. Previous feedback and candidate evidence remained available separately.

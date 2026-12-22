@@ -1,0 +1,2 @@
+Opened member details in Chrome and fetched the copied attachment through its rendered link.
+Observed: Goals, verdicts, human comments and AI evidence were present. The attachment returned HTTP 200 and the expected sample contents.

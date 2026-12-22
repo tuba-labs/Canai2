@@ -1,0 +1,1 @@
+Both Markdown report types reproduce the decision-time board totals and columns, every included ticket and goal, exact goal text, outcomes, test evidence, human feedback, warnings, candidate revision and decision comment, including tickets without goals.

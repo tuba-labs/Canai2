@@ -1,0 +1,2 @@
+Ran setup, settings, engine, history, codebase and Git tests plus Chrome form checks.
+Observed: Testing alone supported ordinary work. Setup submitted only testing, settings omitted deployment and existing branches and history remained available.

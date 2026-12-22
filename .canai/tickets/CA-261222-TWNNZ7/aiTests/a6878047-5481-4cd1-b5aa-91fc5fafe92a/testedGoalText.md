@@ -1,0 +1,1 @@
+The dedicated RC board follows ${attachment:962f270c-0511-4a5c-9fa4-71ae093c1d6e} with To test, Tested OK and Test failed columns, ticket-level actions, goal counts and a summary panel.

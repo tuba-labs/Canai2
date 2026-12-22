@@ -1,0 +1,1 @@
+Completed RC boards remain accessible read-only. Editing or retesting returned tickets and creating later candidates cannot alter historical board snapshots or previously published reports.

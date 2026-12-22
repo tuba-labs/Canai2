@@ -1,0 +1,8 @@
+ticketId: "CA-261222-TWNNZ7"
+id: "40afae96-06dd-4f3f-9bb7-0ee5033522b7"
+goalId: "8ea307ab-a603-44de-a016-ab8c6cdd78d5"
+implementation:
+  exchange: "e766d8c3-a4f0-42be-bf66-1cfb29e8425d"
+  source: "223978e46cb8d6d47fd22706d9b7a75158d21226"
+created: "2026-12-22T12:53:32.4166676Z"
+verdict: "PASSED"

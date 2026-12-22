@@ -1,0 +1,2 @@
+Ran stale version, sequence, commit, membership and moved-head scenarios, full Maven verification, cleanup rerun and focused merge checks.
+Observed: Technical inconsistencies blocked publication while test warnings allowed approval. Assertions passed, the isolated cleanup rerun passed and Checkstyle reported zero violations.

@@ -1,0 +1,1 @@
+Approving an RC records the decision comment, tags the exact tested commit, archives only the included tickets and candidate, and exposes the release tag in their history.

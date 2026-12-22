@@ -1,0 +1,1 @@
+Approved and rejected RC branches remain in the application repository after completion, restart and subsequent releases. Canai never automatically removes them.

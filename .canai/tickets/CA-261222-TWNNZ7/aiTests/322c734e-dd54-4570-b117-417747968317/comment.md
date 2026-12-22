@@ -1,0 +1,2 @@
+Exercised member, scope and mode selection in the regression fixture and checked the Chrome selector.
+Observed: Single-ticket and AI/manual selections each returned two goals. Failed selected the regression, untested selected the unavailable check and all included all four after approval.

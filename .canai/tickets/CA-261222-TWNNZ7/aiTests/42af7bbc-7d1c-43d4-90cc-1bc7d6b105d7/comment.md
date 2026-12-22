@@ -1,0 +1,2 @@
+Returned mixed fixture verdicts for four checks including identical text on two tickets, then retested.
+Observed: Pass, failure and unable-to-test evidence stayed distinct by ticket and goal. Earlier attempts survived in the event history.

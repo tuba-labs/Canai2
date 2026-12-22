@@ -1,0 +1,1 @@
+Approval publishes canai_release_note_{releaseversion}.md and rejection publishes rejected_rc_{rc}.md to the same dedicated reports branch in the application repository without modifying the testing branch, captured RC revision or released source commit.

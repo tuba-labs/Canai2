@@ -1,0 +1,1 @@
+Starting an RC creates a uniquely named remote branch at the captured testing commit and records its exact membership. A concurrent or subsequent attempt to start a second active candidate is rejected.

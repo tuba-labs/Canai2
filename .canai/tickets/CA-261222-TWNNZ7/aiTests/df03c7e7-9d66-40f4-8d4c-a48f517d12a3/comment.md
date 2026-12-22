@@ -1,0 +1,2 @@
+Checked remote refs after successive decisions in GitMergeIT and reopened the fixture repository across decisions.
+Observed: Both RC branches still resolved to the captured commit after subsequent publication. Reopening preserved both branch identities and histories.

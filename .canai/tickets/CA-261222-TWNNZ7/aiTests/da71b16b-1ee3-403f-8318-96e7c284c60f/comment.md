@@ -1,0 +1,2 @@
+Rejected a fixture RC, wrote later manual feedback and checked the Git remote.
+Observed: No rejection tag appeared. Members accepted normal manual testing while the rejected board retained evidence and comment.

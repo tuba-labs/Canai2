@@ -1,0 +1,2 @@
+Checked Chrome navigation, a direct bulk POST with current revisions and stale core, comment and test writes.
+Observed: Open release candidate and member links opened the RC. Six selections were disabled, bulk approval left results unchanged, stale writes failed and later work continued.

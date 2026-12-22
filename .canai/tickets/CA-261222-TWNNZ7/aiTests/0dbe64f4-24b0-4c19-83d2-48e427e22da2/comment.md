@@ -1,0 +1,2 @@
+Published approved and rejected fixture reports on a disposable local bare remote.
+Observed: Both named Markdown files shared canai-reports with sequential commits. Testing, RC branches and release tag retained their expected source revisions.

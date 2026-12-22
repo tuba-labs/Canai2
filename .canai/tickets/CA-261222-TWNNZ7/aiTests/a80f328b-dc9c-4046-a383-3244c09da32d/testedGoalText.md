@@ -1,0 +1,1 @@
+A board can be configured and can process ordinary tickets using only a testing branch. Deployment branch configuration and readiness requirements are removed without deleting existing repository branches or losing historical release information.
