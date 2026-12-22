@@ -1,5 +1,5 @@
 id: "CA-261222-2KBRT8"
-version: 5
+version: 6
 title: "When recording videos also include sound if relevant"
 priority: "MEDIUM"
 status: "RUNNING"
@@ -14,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-22T17:22:39.5621385Z"

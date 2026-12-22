@@ -5,8 +5,10 @@ timing:
   operation: "MAINTENANCE_PLAN"
   mode: "OTHER"
   milliseconds:
-    INVOCATION: 1496
-    SCHEDULING: 0
-    PROMPT: 648
     FIRST_INVOCATION: 1496
+    SCHEDULING: 0
     LAUNCH: 27
+    PROMPT: 648
+    INVOCATION: 1496
+    MODEL_REQUEST: 4249
+    STARTUP: 2753
