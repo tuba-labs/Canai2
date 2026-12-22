@@ -37,13 +37,9 @@
           data on the server or restart the server.</p>
         <p>Only create YOLO tickets for tasks you understand and trust. Reviewing a read-only
           plan gives you oversight but cannot restrict an authorized execution.</p>
-        <p>Saving creates a To do ticket. Authorized users can mark it Ready remotely.
+        <p>Saving creates a To do ticket. Anyone with board access can mark it Ready.
           With planning off, Ready authorizes one unrestricted attempt.</p>
       </div>
-      <p class="settings-note" th:if="${yolo != null && yolo.enabled && canManageYolo != true
-          && suggestion == null && recoveryDraft == null && editorTicket == null}">
-        To create YOLO tickets, open Canai on the server or connect over HTTPS with a client
-        certificate authorized for this board.</p>
       <p class="settings-note" data-micro-only th:hidden="${form.ticketType != 'MICRO_IMPLEMENTATION'}">
         For small cosmetic changes. Skips design and automated tests. After browser checks,
         Canai merges clean changes into testing for manual review. Broader changes use standard implementation.</p>
@@ -64,7 +60,7 @@
         <option value="ADMINISTRATOR">Administrator · install Maven 3.9.11 for all users</option>
       </select>
       <p class="settings-note">Design inspects and plans. Implementation checks execution and verifies
-        results. Review each plan locally before Canai acts. No branch or release required.</p>
+        results. Review each plan before Canai acts. No branch or release required.</p>
       <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('scope')}">
         Choose a scope and supply the exact file when required.</p>
     </div>
@@ -91,14 +87,14 @@
     <input type="hidden" name="version" th:value="${editorVersion}">
     <input type="hidden" name="round" th:value="${round.header.id}">
     <input type="hidden" name="digest" th:value="${planDigest}">
-    <p>Approve on this machine. Permission expires after one hour or a restart and covers one attempt.</p>
+    <p>Approval covers one attempt on the Canai server and expires after one hour or a server restart.</p>
     <label class="settings-toggle" th:if="${reviewScope == 'LOCAL_FILESYSTEM'}">
       <input type="checkbox" name="destructive" value="true" required>
       I authorize permanent deletion of the file shown above.
     </label>
     <label class="settings-toggle" th:if="${reviewScope == 'ADMINISTRATOR'}">
       <input type="checkbox" name="administrator" value="true" required>
-      I authorize this machine-wide installation with administrator privileges.
+      I authorize installation for all users on the Canai server with administrator privileges.
     </label>
     <label class="ticket-feedback-form-field">Feedback for changes or rejection
       <textarea name="feedback" rows="2"></textarea>

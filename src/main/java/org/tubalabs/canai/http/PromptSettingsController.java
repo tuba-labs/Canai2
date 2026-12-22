@@ -42,7 +42,7 @@ class PromptSettingsController {
   private final PromptContracts contracts;
   private final PromptPlaceholderHelp placeholderHelp;
   private final AgentPermissions permissions;
-  private final YoloAccess access;
+  private final BoardOperationAccess access;
 
   @GetMapping("/permissions")
   ModelAndView permissions(@PathVariable(required = false) String id,

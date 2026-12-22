@@ -48,6 +48,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -222,7 +224,7 @@ class TicketRegistrationControllerTest {
     assertThat(plan.ready()).isEqualTo("false");
     mvc.perform(localRequest(get(path + "yolo"))).andExpect(status().isForbidden());
     settings.saveYolo(board, true, true);
-    mvc.perform(get(path + "yolo")).andExpect(status().isForbidden());
+    mvc.perform(get(path + "yolo")).andExpect(status().isOk());
     final MvcResult draft = mvc.perform(localRequest(get(path + "yolo")))
         .andExpect(status().isOk()).andExpect(content().string(containsString("unrestricted")))
         .andReturn();
@@ -265,7 +267,6 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Ready for read-only planning"))).andReturn();
     final MockHttpServletRequestBuilder ready = withToken(post(detail + "/yolo/ready"), editor)
         .param("version", "1").param("planning", "true");
-    mvc.perform(ready).andExpect(status().isForbidden());
     mvc.perform(localRequest(ready)).andExpect(redirectedUrl(detail));
     final TicketDbo running = store.tickets().find(id).orElseThrow();
     assertThat(running.ticketSubState()).contains(TicketStatus.RUNNING.substate().YOLO_PLAN);
@@ -287,7 +288,6 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("never pushes this archive"))).andReturn();
     final MockHttpServletRequestBuilder approval = withToken(post(detail + "/yolo/accept"), accept)
         .param("version", Long.toString(test.version())).param("responseVersion", "1");
-    mvc.perform(approval).andExpect(status().isForbidden());
     mvc.perform(localRequest(approval)).andExpect(redirectedUrl("/r/local/"));
     assertThat(store.tickets().find(id)).isEmpty();
   }
@@ -349,20 +349,22 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Chrome showed blue on focus.")));
   }
 
-  @Test
-  void maintenanceEditorPreservesScopeAndShowsApprovalActions(@Autowired MockMvc mvc,
+  @ParameterizedTest
+  @ValueSource(strings = {"APPROVE", "REQUEST_CHANGES", "REJECT"})
+  void remoteMaintenanceReview(String decision, @Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired MaintenanceOperations operations, @TempDir Path local) throws Exception {
     final Path file = Files.writeString(local.resolve("duplicate.zip"), "copy");
-    registerBoard("operations", "Operations", true);
-    final BoardBaseDbo board = boards.find("operations").orElseThrow();
-    final String path = "/r/operations/tickets";
+    final String name = "operations-" + decision.replace("_", "").toLowerCase(Locale.ROOT);
+    registerBoard(name, "Operations", true);
+    final BoardBaseDbo board = boards.find(name).orElseThrow();
+    final String path = "/r/" + name + "/tickets";
     final MvcResult form = mvc.perform(get(path + "/new")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Maintenance"))).andReturn();
     final MvcResult saved = mvc.perform(submit(form, board.id()).param("priority", "HIGH")
             .param("ticketType", "MAINTENANCE").param("scope", "READ_ONLY")
             .param("goals", "Backup verified").param("title", "Check backup"))
-        .andExpect(redirectedUrl("/r/operations/")).andReturn();
+        .andExpect(redirectedUrl("/r/" + name + "/")).andReturn();
     final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
     final TicketGitRepoStorage store = all.forBoard(board);
     final TicketDbo ticket = store.tickets().find(id).orElseThrow();
@@ -392,27 +394,44 @@ class TicketRegistrationControllerTest {
             "Remove this file.", "Check absence."));
     final TicketInputDbo round = store.input().reviewMaintenance(id, running.version(), plan,
         request.id(), edited.maintenance().orElseThrow().scope());
-    final MvcResult review = mvc.perform(get(detail)).andExpect(status().isOk())
+    final MvcResult review = mvc.perform(get(detail).header("Host", "board.test"))
+        .andExpect(status().isOk())
         .andExpect(content().string(containsString("Request changes")))
         .andExpect(content().string(containsString("Reject</button>")))
         .andExpect(content().string(not(containsString("Draft recovery ticket"))))
         .andExpect(content().string(containsString("name=\"destructive\""))).andReturn();
     final String digest = (String) review.getModelAndView().getModel().get("planDigest");
-    final MockHttpServletRequestBuilder approve = withToken(
-        post(detail + "/maintenance/review"), review).param("destructive", "true")
-        .param("decision", "APPROVE").param("digest", digest)
+    final String action = detail + "/maintenance/review";
+    final MockHttpServletRequestBuilder submit = withToken(post(action), review)
+        .header("Host", "board.test").header("Origin", "http://board.test")
+        .with(incoming -> {
+          incoming.setRemoteAddr("192.0.2.10");
+          return incoming;
+        }).param("decision", decision).param("digest", digest)
         .param("version", Long.toString(running.version())).param("round", round.id().toString());
-    mvc.perform(approve).andExpect(status().isForbidden());
-    assertThat(store.input().current(id)).isPresent();
-    mvc.perform(approve.header("Host", "localhost:8080").header("Origin", "http://localhost:8080")
-            .with(incoming -> {
-              incoming.setLocalPort(8080);
-              return incoming;
-            }))
-        .andExpect(redirectedUrl(detail));
-    assertThat(store.metadata(id).ticketSubState())
-        .contains(TicketStatus.RUNNING.substate().MAINTENANCE_EXECUTE);
-    assertThat(store.metadata(id).ready()).isTrue();
+    if (decision.equals("APPROVE")) {
+      mvc.perform(withToken(post(action), review).header("Host", "board.test")
+          .header("Origin", "http://other.test").param("decision", decision)
+          .param("digest", digest).param("destructive", "true")
+          .param("round", round.id().toString())
+          .param("version", Long.toString(running.version()))).andExpect(status().isForbidden());
+      mvc.perform(submit).andExpect(flash().attributeExists("ticketActionError"));
+      assertThat(store.input().current(id)).isPresent();
+      submit.param("destructive", "true");
+    } else {
+      submit.param("feedback", "Keep the backup");
+    }
+    mvc.perform(submit).andExpect(redirectedUrl(detail))
+        .andExpect(flash().attributeExists("ticketFeedbackSaved"));
+    if (decision.equals("REJECT")) {
+      assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    } else {
+      assertThat(store.metadata(id).ticketSubState()).contains(decision.equals("APPROVE")
+          ? TicketStatus.RUNNING.substate().MAINTENANCE_EXECUTE
+          : TicketStatus.RUNNING.substate().MAINTENANCE_PLAN);
+      assertThat(store.metadata(id).ready()).isTrue();
+      mvc.perform(submit).andExpect(flash().attributeExists("ticketActionError"));
+    }
     assertThat(file).exists();
   }
 

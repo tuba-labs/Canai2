@@ -1464,6 +1464,25 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void maintenancePermitExpiresAfterAnHourAndCannotBeReplayed() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
+    when(harness.start(any())).thenReturn(completed(PLAN));
+    run(next(""));
+    final Instant before = Instant.now();
+    review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    final TicketDbo queued = store.tickets().find(id).orElseThrow();
+    assertThat(new MaintenanceApproval(prompts, operations).consume(store, queued)).isEmpty();
+    final MaintenanceApproval.Permit permit = approvals.consume(store, queued).orElseThrow();
+    assertThat(permit.expires())
+        .isBetween(before.plusSeconds(3600), Instant.now().plusSeconds(3600));
+    assertThat(approvals.consume(store, queued)).isEmpty();
+    final MaintenanceApproval.Permit expired = new MaintenanceApproval.Permit(queued,
+        permit.plan(), permit.question(), permit.operation(), before);
+    assertThat(approvals.valid(store, expired)).isFalse();
+  }
+
+  @Test
   void importedApprovalCannotExecuteAndRejectionArchives() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));

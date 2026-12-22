@@ -42,7 +42,7 @@ class BoardSettingsController {
   private final BoardAppearanceService appearance;
   private final HarnessRegistry harnesses;
   private final BoardTools tools;
-  private final YoloAccess access;
+  private final BoardOperationAccess access;
   private final JobRows jobRows;
   private final CodebaseMemory codebase;
 

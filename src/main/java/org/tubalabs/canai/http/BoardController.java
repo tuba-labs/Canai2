@@ -74,7 +74,7 @@ class BoardController {
   private final Optional<TicketWorkerActivity> activity;
   private final BoardCardCache cache;
   private final InvestigationManager investigations;
-  private final YoloAccess access;
+  private final BoardOperationAccess access;
 
   @GetMapping("/")
   String home(Model model) throws IOException {

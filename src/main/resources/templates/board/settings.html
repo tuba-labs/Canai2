@@ -68,7 +68,7 @@
               <a class="secondary-action" th:href="@{/r/{id}/tickets/new(id=${board.id},installCodebase='maintenance')}">Draft Maintenance ticket</a>
               <a class="secondary-action" th:if="${yolo.enabled and canManageYolo == true}"
                  th:href="@{/r/{id}/tickets/new(id=${board.id},installCodebase='yolo')}">Draft YOLO ticket</a>
-              <p class="settings-note">Review the draft before registering. Maintenance requires local plan approval.</p>
+              <p class="settings-note">Review the draft before registering. Maintenance requires plan approval.</p>
             </th:block>
           </div>
         </div>

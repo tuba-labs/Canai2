@@ -162,13 +162,12 @@
           </div>
           <p data-search-description class="settings-note" id="yolo-risk">Codex has unrestricted access
             on the Canai server without a sandbox or routine permission prompts. With sufficient
-            server account privileges it can delete all server data or restart the server.
+            server account privileges it can permanently delete all server data or restart the server.
             Disabling pauses queued tickets and blocks new investigation attempts.
             Running processes continue.</p>
           <p data-search-description class="settings-note" id="yolo-access">
-            <strong th:if="${canManageYolo != true}">Read-only here.</strong>
-            Manage YOLO directly on the server or remotely over HTTPS with a client certificate
-            authorized for this board.</p>
+            <strong>Anyone with board access can enable YOLO and authorize execution.</strong>
+            Changing these settings alone does not authorize a run.</p>
           <p data-search-description class="settings-note">YOLO settings, tickets and investigations stay on the server.
             Approval in Test archives the ticket, attachments and execution history on the local
             canai-logs branch. Canai never pushes this branch.</p>

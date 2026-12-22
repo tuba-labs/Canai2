@@ -32,7 +32,7 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
   private final HarnessRegistry harnesses;
   private final RestartAdmission admission;
   private final BoardPoll poll;
-  private final YoloAccess access;
+  private final BoardOperationAccess access;
   private final BoardAppearanceService appearance;
   private final CodebaseMemory codebase;
 

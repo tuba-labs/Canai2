@@ -32,8 +32,8 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.http.BoardBatchResponse;
 import org.tubalabs.canai.http.BoardBatchResponse.Result;
+import org.tubalabs.canai.http.BoardOperationAccess;
 import org.tubalabs.canai.http.FormToken;
-import org.tubalabs.canai.http.YoloAccess;
 import org.tubalabs.canai.tools.ProgressReporter;
 
 @Controller
@@ -46,7 +46,7 @@ class TodoActionController {
   private final TicketActionManager actions;
   private final BoardTicketDeletion deletion;
   private final BoardBatchResponse batches;
-  private final YoloAccess access;
+  private final BoardOperationAccess access;
 
   @PostMapping("/r/{id}/tickets/todo-actions")
   String apply(@PathVariable String id, @RequestParam Action action,

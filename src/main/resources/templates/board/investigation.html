@@ -19,8 +19,8 @@
       <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only <span id="revision"></span></div>
       <div id="yolo-warning" th:hidden="${!chat.yolo}" role="status">
         <strong>YOLO · Unrestricted server access</strong>
-        <p>Codex can run commands without a sandbox or routine permission prompts.
-          It can modify or delete files with the Canai server account’s privileges.
+        <p>Anyone with board access can authorize commands without a sandbox or routine permission prompts.
+          Codex can modify or delete files with the Canai server account’s privileges.
           It could permanently delete all server data or restart the server.</p>
         <p th:if="${!yolo.enabled}">YOLO is disabled on this board. History is still available.</p>
         <p th:if="${yolo.enabled && yolo.planningRequired}">Review a read-only plan before each execution.

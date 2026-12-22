@@ -41,10 +41,8 @@ import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
-import org.tubalabs.canai.http.ActionForbidden;
+import org.tubalabs.canai.http.BoardOperationAccess;
 import org.tubalabs.canai.http.FormToken;
-import org.tubalabs.canai.http.LocalRequest;
-import org.tubalabs.canai.http.YoloAccess;
 
 @Controller
 @RequestMapping("/r/{id}/tickets/{ticketId}")
@@ -57,7 +55,7 @@ class TicketFeedbackController {
   private final StartupChecks startup;
   private final MaintenanceApproval approvals;
   private final YoloApproval yolo;
-  private final YoloAccess access;
+  private final BoardOperationAccess access;
 
   @PostMapping("/yolo/ready")
   String readyYolo(@PathVariable String id, @PathVariable String ticketId,
@@ -113,12 +111,10 @@ class TicketFeedbackController {
       @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, ticketToken, "Reopen the maintenance plan.");
-    if (decision == Decision.APPROVE && !LocalRequest.direct(request)) {
-      throw new ActionForbidden("Open Canai on the local machine to approve maintenance.");
-    }
     final Review review = new Review(version, round, digest, decision, feedback,
         destructive, administrator);
     final BoardBaseDbo board = boards.find(id).orElseThrow();
+    access.require(request, board);
     final Path source = boards.sourceCheckoutDirectory(board);
     return change(id, ticketId, "", "Maintenance decision saved.", redirect,
         (store, key) -> approvals.decide(store, key, source, review));

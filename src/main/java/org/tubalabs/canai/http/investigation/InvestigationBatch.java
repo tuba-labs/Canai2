@@ -28,7 +28,7 @@ final class InvestigationBatch {
     this.access = access;
     this.checks = InvestigationSelection.parse(selected);
     this.action = action;
-    // Capture the transport identity on the request thread and check grants as each room opens.
+    // Resolve access before leaving the request thread.
     this.authorized = access.authorization(board);
   }
 

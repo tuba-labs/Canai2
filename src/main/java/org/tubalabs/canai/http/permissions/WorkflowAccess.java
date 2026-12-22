@@ -44,7 +44,7 @@ record WorkflowAccess(PromptType type, boolean boardTools) {
     if (type.maintenance()) {
       rows.add(new Permission("Maintenance", "Canai performs the approved operation", CANAI,
           "The read-only agent plans, confirms or verifies. Canai checks the plan and target"
-              + " against a single-use local human approval before making changes."));
+              + " against a single-use human approval before making changes."));
     }
     switch (type) {
       case DREAM_UPDATE -> rows.add(new Permission("Product knowledge", "Direct update", CANAI,
