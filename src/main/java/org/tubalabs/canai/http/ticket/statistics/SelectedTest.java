@@ -1,7 +1,9 @@
 package org.tubalabs.canai.http.ticket.statistics;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
@@ -47,11 +49,24 @@ record SelectedTest(TicketId id, int iteration) {
           : ElapsedLedger.measure(windows, new ArrayDeque<>(), now, false).active();
       return new Snapshot(id, ticket.title(), categories,
           estimator.estimateRuns(store.prompts().history(id)),
-          Math.max(0, now - windows.getFirst().start()), active);
+          Math.max(0, now - windows.getFirst().start()), active, ticket.created(),
+          manualTestEntry(changes, events));
     });
   }
 
+  static Optional<OffsetDateTime> manualTestEntry(List<TicketTransitionDbo> changes,
+      List<TicketTimeDbo> events) {
+    if (!changes.isEmpty() && changes.getLast().status() == TicketStatus.TEST) {
+      return Optional.of(changes.getLast().entered());
+    }
+    if (!events.isEmpty() && events.getLast().phase() == TicketTimeDbo.Phase.MANUAL_TEST) {
+      return Optional.of(events.getLast().at());
+    }
+    return Optional.empty();
+  }
+
   record Snapshot(TicketId id, String title, List<String> categories, List<TicketRunEstimate> runs,
-                  long elapsed, long active) {
+                  long elapsed, long active, OffsetDateTime created,
+                  Optional<OffsetDateTime> manualTest) {
   }
 }

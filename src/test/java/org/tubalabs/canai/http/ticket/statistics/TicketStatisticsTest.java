@@ -2,6 +2,7 @@ package org.tubalabs.canai.http.ticket.statistics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -55,6 +56,29 @@ class TicketStatisticsTest {
     return new TicketPromptExchange(request, Optional.of(new Response(ID, request.id(), true,
         request.timestamp().plusSeconds(10), Optional.empty(), usage, Optional.empty(),
         Optional.of(time), Optional.empty())));
+  }
+
+  @Test
+  void usesTheCurrentHandoffAndFallsBackToRecordedTiming() {
+    assertThat(SelectedTest.manualTestEntry(List.of(arrival(2, 15), arrival(4, 90)), List.of()))
+        .contains(START.plusSeconds(90));
+    assertThat(SelectedTest.manualTestEntry(List.of(), List.of(event(4, 90, Phase.MANUAL_TEST))))
+        .contains(START.plusSeconds(90));
+    assertThat(SelectedTest.manualTestEntry(List.of(), List.of())).isEmpty();
+  }
+
+  @Test
+  void reportDatesUseUtcAndRequireAllHandoffsForAnEndDate() {
+    final OffsetDateTime created = OffsetDateTime.parse("2026-12-20T01:00+02:00");
+    final SelectedTest.Snapshot known = new SelectedTest.Snapshot(ID, "Test", List.of(),
+        List.of(), 0, 0, created, Optional.of(created.plusHours(2)));
+    final SelectedTest.Snapshot missing = new SelectedTest.Snapshot(ID, "Legacy", List.of(),
+        List.of(), 0, 0, START, Optional.empty());
+    final LocalDate date = LocalDate.of(2026, 12, 19);
+    assertThat(ManualTestStatistics.Period.from(List.of(known)))
+        .isEqualTo(new ManualTestStatistics.Period(date, Optional.of(date.plusDays(1))));
+    assertThat(ManualTestStatistics.Period.from(List.of(known, missing)).lastManualTest())
+        .isEmpty();
   }
 
   @Test
