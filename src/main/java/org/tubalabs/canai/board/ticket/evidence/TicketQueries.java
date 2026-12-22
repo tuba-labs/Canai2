@@ -79,11 +79,12 @@ public final class TicketQueries {
     static Interview from(Round round) {
       return new Interview(round.header().sequence(), round.header().state(), round.header().step(),
           round.questions().stream().map(item -> new Question(EvidenceText.safe(item.question()),
-              item.answer().map(EvidenceText::safe))).toList());
+              item.answer().map(EvidenceText::safe), item.comment().map(EvidenceText::safe)))
+              .toList());
     }
   }
 
-  public record Question(String question, Optional<String> answer) {
+  public record Question(String question, Optional<String> answer, Optional<String> comment) {
   }
 
   public record Comments(TicketId id, List<Comment> comments) {

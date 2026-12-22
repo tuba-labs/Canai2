@@ -66,6 +66,34 @@ class FileTicketInputTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void savesCommentsWithTypedAnswersAndClearsThemOnEdit() throws IOException {
+    final TicketInputDbo round = store.input().requestQuestions(ticket, running.version(),
+        List.of(new InputQuestion("Enable?", InputQuestion.Type.BOOLEAN, List.of())),
+        Optional.empty(), Optional.empty(), Optional.empty());
+    final UUID question = store.inputQuestions().list(ticket, round.id()).getFirst().id();
+    final String comment = "Only for new users.\nKeep existing settings.";
+    final Path file = active(ticket).resolve("input").resolve(round.id().toString())
+        .resolve("questions").resolve(question.toString()).resolve("comment.md");
+    assertThatThrownBy(() -> store.input().saveAnswer(ticket, round.ticketVersion(), round.id(),
+        new TicketInputService.Answer(question, "", comment, "Tester", List.of())))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(file).doesNotExist();
+    final TicketInputDbo saved = store.input().saveAnswer(ticket, round.ticketVersion(), round.id(),
+        new TicketInputService.Answer(question, "Yes", comment, "Tester", List.of()));
+    assertThat(saved.readyToResume()).isTrue();
+    open();
+    final TicketInputQuestionDbo item = store.inputQuestions().find(ticket, round.id(), question)
+        .orElseThrow();
+    assertThat(item.answer()).contains("Yes");
+    assertThat(item.comment()).contains(comment);
+    assertThat(Files.readString(file)).isEqualTo(comment);
+    store.input().saveAnswer(ticket, saved.ticketVersion(), round.id(),
+        new TicketInputService.Answer(question, "No", "  ", "Tester", List.of()));
+    assertThat(file).doesNotExist();
+    assertThat(store.inputQuestions().list(ticket, round.id()).getFirst().comment()).isEmpty();
+  }
+
+  @Test
   void readsRoundsWrittenBeforeMaintenanceWithoutRewritingThem() throws IOException {
     final TicketInputDbo first = ask("Which format?");
     final Path header = active(ticket).resolve("input").resolve(first.id().toString())

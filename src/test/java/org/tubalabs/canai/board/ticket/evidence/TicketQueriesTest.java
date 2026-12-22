@@ -47,7 +47,7 @@ class TicketQueriesTest extends TicketRepositoryFixture {
     final Interview result = new TicketQueries(store).design(running.id()).rounds().getFirst();
     assertThat(result.state()).isEqualTo(State.RESUMED);
     assertThat(result.questions()).containsExactly(
-        new TicketQueries.Question("Why?", Optional.of("Reason")));
+        new TicketQueries.Question("Why?", Optional.of("Reason"), Optional.empty()));
     assertThat(path.resolve("questions")).doesNotExist();
   }
 

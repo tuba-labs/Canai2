@@ -1393,9 +1393,19 @@ class InvestigationControllerTest {
     assertThat(pending).isEmpty();
     mvc.perform(local("messages", revision).param("interview", "REPLY")
         .param("answer", "All", "maybe")).andExpect(status().isBadRequest());
-    final Pending clarify = interview(mvc, "REPLY", "All rows. Explain filtering.", "No answer");
+    mvc.perform(local("messages", revision).param("interview", "REPLY")
+        .param("answer", "All", "Yes").param("comment", "Unmatched"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(local("messages", revision).param("interview", "REPLY")
+        .param("answer", "All rows. Explain filtering.", "No answer")
+        .param("comment", "Include totals, too.", "Check naming conventions."))
+        .andExpect(status().isAccepted());
+    final Pending clarify = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(clarify.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(clarify.request().thread()).contains(new HarnessThread(thread, false));
     assertThat(clarify.request().prompt()).contains(instructions, "1. All rows.", "2. No answer",
-        "sample.csv");
+        "sample.csv").containsSubsequence("1. All rows.", "Comment: Include totals, too.",
+            "2. No answer", "Comment: Check naming conventions.");
     clarify.complete("""
         {"answer":"Filtering exports only visible rows. The filename remains open.",
          "questions":["Include hidden columns?"]}
@@ -1419,7 +1429,8 @@ class InvestigationControllerTest {
     assertThat(fork.request().thread()).contains(new HarnessThread(thread, true));
     assertThat(fork.request().prompt()).contains(instructions, "sample.csv", "Reports",
         "prerequisites first", "Open questions", "separately for each proposal")
-        .containsSubsequence("filename include a date?", "All rows.", "2. No answer",
+        .containsSubsequence("filename include a date?", "All rows.", "Include totals, too.",
+            "2. No answer", "Check naming conventions.",
             "only visible rows", "Include hidden columns?", "Correction, filtered rows only.");
     fork.complete(exportProposals(file), UUID.randomUUID());
     final Conversation drafts = finished();

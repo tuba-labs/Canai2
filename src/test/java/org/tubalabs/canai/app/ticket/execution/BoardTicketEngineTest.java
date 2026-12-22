@@ -1764,7 +1764,8 @@ class BoardTicketEngineTest {
         .doesNotContain("Recommendation");
     assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
     store.input().saveAnswer(id, round.ticketVersion(), round.id(),
-        new Answer(questions.getFirst().id(), "JSON", "Reviewer", List.of()));
+        new Answer(questions.getFirst().id(), "JSON", "Keep nested records", "Reviewer",
+            List.of()));
     assertThat(store.metadata(id).ready()).isFalse();
     store.input().saveAnswer(id, round.ticketVersion(), round.id(),
         new Answer(questions.get(1).id(), "Finance only", "Reviewer", List.of()));
@@ -1780,7 +1781,7 @@ class BoardTicketEngineTest {
     assertThat(store.preparations().list(id)).extracting(item -> item.timing().mode())
         .contains(Preparation.Mode.FRESH, Preparation.Mode.RESUMED);
     assertThat(sent.get(1).prompt()).contains("designDocument: null", "ticket context",
-        "JSON", "Finance only", "Compact", "Found the settings.");
+        "JSON", "Keep nested records", "Finance only", "Compact", "Found the settings.");
     assertThat(store.prompts().history(id)).extracting(TicketPromptExchange::request)
         .extracting(TicketPromptExchange.Request::type)
         .containsExactly(PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME,

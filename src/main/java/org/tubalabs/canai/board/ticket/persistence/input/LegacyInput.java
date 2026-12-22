@@ -44,7 +44,8 @@ final class LegacyInput {
     final Optional<String> answer = round.state() == State.AWAITING_ANSWERS
         ? Optional.empty() : Optional.of(files.text(dir.resolve(ANSWER)));
     return new TicketInputQuestionDbo(round.ticketId(), round.id(), round.id(), 1,
-        files.text(dir.resolve(QUESTION)), InputQuestion.Type.TEXT, Optional.empty(), answer);
+        files.text(dir.resolve(QUESTION)), InputQuestion.Type.TEXT, Optional.empty(), answer,
+        Optional.empty());
   }
 
   private record Header(@NonNull TicketId ticketId, @NonNull UUID id, long sequence,

@@ -45,20 +45,28 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
     return List.of();
   }
 
-  public String reply(List<String> answers) {
+  public String reply(List<String> answers, List<String> comments) {
     if (questions.isEmpty()) {
       throw new InvestigationConflict("There are no interview questions to answer.");
     }
     if (answers.size() != questions.size() || answers.stream().anyMatch(String::isBlank)) {
       throw new IllegalArgumentException("Answer each question or select No answer.");
     }
+    if (!comments.isEmpty() && comments.size() != questions.size()) {
+      throw new IllegalArgumentException("Match comments to the questions in this round.");
+    }
     final StringBuilder text = new StringBuilder();
     for (int i = 0; i < answers.size(); i++) {
       if (!InputQuestion.NO_ANSWER.equals(answers.get(i))) {
         questions.get(i).validate(answers.get(i));
       }
-      text.append(i + 1).append(". ").append(answers.get(i).strip().replace("\n", "\n   "))
-          .append("\n");
+      final String number = (i + 1) + ". ";
+      final String indent = " ".repeat(number.length());
+      text.append(number).append(answers.get(i).strip().replace("\n", "\n" + indent)).append("\n");
+      if (!comments.isEmpty() && !comments.get(i).isBlank()) {
+        text.append(indent).append("Comment: ")
+            .append(comments.get(i).strip().replace("\n", "\n" + indent)).append("\n");
+      }
     }
     return text.toString().stripTrailing();
   }

@@ -16,7 +16,8 @@ public record TicketInputQuestionDbo(
     @NonNull String question,
     InputQuestion.Type type,
     Optional<String> optionText,
-    @NonNull Optional<String> answer) implements TicketChild {
+    @NonNull Optional<String> answer,
+    @NonNull Optional<String> comment) implements TicketChild {
   public TicketInputQuestionDbo {
     if (position < 1 || question.isBlank()) {
       throw new IllegalArgumentException("An interview question needs a position and text.");

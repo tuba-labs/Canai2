@@ -3113,7 +3113,8 @@ class TicketRegistrationControllerTest {
       offset = html.indexOf("</form>", start);
       assertThat(html.substring(start, offset)).containsSubsequence(
           markdown.render(question.question()), advice + question.id(), "Ask AI", "</details>",
-          "action=\"" + questionPath + question.id() + "\"")
+          "action=\"" + questionPath + question.id() + "\"", "Comment (optional)",
+          "name=\"comment\"", "name=\"answer\"")
           .containsPattern("<textarea[^>]*id=\"answer-" + question.id()
               + "\"[^>]*>\\s*</textarea>");
     }
@@ -3134,23 +3135,28 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString(blocker)))
         .andExpect(content().string(not(containsString("ticket-ready-label"))));
     mvc.perform(withToken(post(second), form).param("version", version)
-            .param("skip", "true").param("answer", "An unsaved draft"))
+            .param("skip", "true").param("answer", "An unsaved draft")
+            .param("comment", "Check with Finance"))
         .andExpect(redirectedUrl(ticket + "#ticket-input"));
     assertThat(store.input().current(running.id()).orElseThrow().readyToResume()).isFalse();
     assertThat(store.inputQuestions().list(running.id(), round.id()).get(1).answer())
         .contains("Use your best judgement.");
+    assertThat(store.inputQuestions().list(running.id(), round.id()).get(1).comment())
+        .contains("Check with Finance");
     mvc.perform(withToken(post(third), form).param("version", version).param("answer", "Compact"))
         .andExpect(redirectedUrl(ticket + "#ticket-input"));
     assertThat(store.input().current(running.id()).orElseThrow().readyToResume()).isTrue();
     assertThat(store.inputQuestions().list(running.id(), round.id()).getLast().answer())
         .contains("Compact");
     final String readyVersion = Long.toString(store.metadata(running.id()).version());
-    mvc.perform(withToken(post(first), form).param("version", readyVersion).param("answer", "JSON"))
+    mvc.perform(withToken(post(first), form).param("version", readyVersion).param("answer", "JSON")
+            .param("comment", "Keep nested records"))
         .andExpect(redirectedUrl(ticket + "#ticket-input"));
     mvc.perform(get(ticket)).andExpect(status().isOk())
         .andExpect(content().string(matchesPattern("(?s).*Which format\\?.*JSON.*"
             + "Who receives the export\\?.*Use your best judgement\\..*")))
         .andExpect(content().string(containsString("Ready. You can edit the answers")))
+        .andExpect(content().string(containsString("Keep nested records</textarea>")))
         .andExpect(content().string(containsString("Update answer")));
     assertThat(store.attachments().list(running.id())).singleElement().satisfies(file -> {
       assertThat(file.id()).isEqualTo(evidence);
@@ -3175,6 +3181,8 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("How often?")))
         .andExpect(content().string(containsString("Previous questions")))
         .andExpect(content().string(containsString("Resumed (round 1)")))
+        .andExpect(content().string(containsString("Check with Finance")))
+        .andExpect(content().string(containsString("Keep nested records")))
         .andExpect(content().string(containsString("example.csv")))
         .andExpect(content().string(not(containsString("action=\"" + first + "\""))));
   }
