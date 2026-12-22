@@ -1,0 +1,1 @@
+With YOLO enabled, a remote visitor can create and edit a ticket, explicitly mark it Ready, request changes, reject or approve a plan when required, review the simulated result and approve and archive the ticket. Saving alone never starts execution.

@@ -1,0 +1,1 @@
+Browser checks and automated regressions pass without destructive operations. Otherwise valid board actions remain available regardless of origin, fetch-site or protocol differences, with no special credentials or configuration. Existing remote restrictions on MCP and application-wide YOLO prompt changes still apply.

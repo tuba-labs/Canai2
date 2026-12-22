@@ -1,0 +1,1 @@
+Through an HTTPS proxy with an HTTP backend, a remote board visitor can approve the current Codebase Memory maintenance plan represented by CA-261222-78GQHK. The decision is recorded and one attempt is queued without an access denial or a request to reopen the board.
