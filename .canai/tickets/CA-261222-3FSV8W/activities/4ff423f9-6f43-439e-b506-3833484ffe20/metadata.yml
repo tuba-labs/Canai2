@@ -1,0 +1,10 @@
+ticketId: "CA-261222-3FSV8W"
+id: "4ff423f9-6f43-439e-b506-3833484ffe20"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "d3f20e4c-bde9-4124-8847-51a7742eb06b"
+interval:
+  startMs: 5796
+  endMs: 58549
+  activity: "RESEARCHING"
+  source: "REPORTED"
