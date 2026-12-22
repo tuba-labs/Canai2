@@ -28,6 +28,21 @@ public final class RegressionDecisions {
   private final RegressionUpdate updates;
   private final BoardMemoryManager memories;
 
+  public DreamUpdate preview(BoardBaseDbo board, UUID run, UUID review, String summary,
+      String content, String guidance) throws IOException {
+    final DreamInvestigation source = reports.investigation(board, run, review);
+    final DreamReviewDbo item = source.review();
+    if (!item.editable()) {
+      throw new IllegalStateException("This finding cannot be rewritten.");
+    }
+    final DreamUpdate suggestion = updates.preview(board, source.run(),
+        item.edit(item.category(), summary, content), guidance);
+    if (!reports.investigation(board, run, review).review().equals(item)) {
+      throw new IllegalStateException("This finding changed.");
+    }
+    return suggestion;
+  }
+
   public void resolve(BoardBaseDbo board, UUID run, UUID review, State outcome,
       Optional<Dismissal> reason) throws IOException {
     final DreamJournal journal = new DreamJournal(reports.directory(board));
@@ -44,7 +59,7 @@ public final class RegressionDecisions {
         receipt = decision.toBuilder().ticket(Optional.of(id)).result(Optional.of(Result.SAVED))
             .build();
       } else {
-        receipt = decision.toBuilder().result(Optional.of(update(board, source, decision))).build();
+        receipt = update(board, source, decision);
       }
     } catch (final IOException | RuntimeException error) {
       log.warn("Could not confirm {} for Dreaming finding {}", outcome, review, error);
@@ -55,14 +70,14 @@ public final class RegressionDecisions {
     journal.save(receipt);
   }
 
-  private Result update(BoardBaseDbo board, DreamRunDbo run, DreamReviewDbo decision)
+  private DreamReviewDbo update(BoardBaseDbo board, DreamRunDbo run, DreamReviewDbo decision)
       throws IOException {
     final MemoryService products = memories.forBoard(board);
     products.refreshProducts();
     final Optional<MemoryDbo> current = products.find(decision.entry())
         .filter(entry -> entry.revision().equals(decision.expected()));
     if (current.isEmpty()) {
-      return Result.CONFLICT;
+      return decision.toBuilder().result(Optional.of(Result.CONFLICT)).build();
     }
     final MemoryDbo entry = current.orElseThrow();
     final DreamUpdate replacement = updates.generate(board, run, decision);
@@ -71,14 +86,17 @@ public final class RegressionDecisions {
         finding.target(), Optional.empty(), replacement.summary(), entry.category().getFirst(),
         replacement.content(), finding.citation(), finding.evidence(), finding.reason());
     if (entry.memory().strip().equals(change.content().strip())) {
-      return Result.UNCHANGED;
+      return decision.toBuilder().result(Optional.of(Result.UNCHANGED)).build();
     }
     final DreamCatalog catalog = new DreamCatalog(products, memories.lessonsForBoard(board));
     try {
-      return catalog.apply(change, decision.id(), decision.expected(), "", false, () -> {})
-          ? Result.SAVED : Result.CONFLICT;
+      memories.requireEnabled(board);
+      final boolean saved = catalog.apply(change, decision.id(), decision.expected(), "", false,
+          () -> {});
+      return decision.toBuilder().result(Optional.of(saved ? Result.SAVED : Result.CONFLICT))
+          .original(Optional.of(finding)).finding(saved ? change : finding).build();
     } catch (final MemoryReviewConflict conflict) {
-      return Result.CONFLICT;
+      return decision.toBuilder().result(Optional.of(Result.CONFLICT)).build();
     }
   }
 }

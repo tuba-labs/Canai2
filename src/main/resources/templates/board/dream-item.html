@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <article class="settings-group" th:fragment="finding"
+             th:id="|review-${item.id}|" th:with="f=${item.finding},state=${item.state.name()},canEdit=${!knowledgeDisabled and report.complete and item.open()},
+                      blocked=${item.open() and !item.proposal() and proposal.present},
+                      current=${instructions[item.category()]}">
+      <strong th:text="${item.label()}"
+              th:class="${state == 'REGRESSION' ? 'knowledge-warning' : 'knowledge-fact'}"></strong>
+      <span class="settings-note" th:if="${item.decided.present}" th:text="${item.decided.get()}"></span>
+      <p class="settings-note" th:text="|${f.kind.label()} · ${#strings.capitalize(#strings.toLowerCase(f.action.name()))}|"></p>
+      <h3 th:text="${item.proposal() ? 'Proposed category · ' + f.category : f.summary}"></h3>
+      <p th:if="${item.proposal()}" th:text="${f.content}"></p>
+      <div th:if="${item.open() and item.proposal()}" class="dream-preview">
+        <p>Creating or renaming this category leaves every suggestion pending.</p>
+        <details open th:each="type : ${group.preview()}">
+          <summary th:text="|${type.key.label()} (${type.value.size()})|"></summary>
+          <ul><li th:each="row : ${type.value}"><a th:href="|#review-${row.id}|" th:text="${row.finding.summary}"></a></li></ul>
+        </details>
+      </div>
+      <p class="knowledge-warning" th:if="${blocked}">First decide the
+        <a th:href="|#review-${proposal.get().id}|">proposed category</a>.</p>
+      <p th:text="${f.reason}"></p>
+      <details class="knowledge-sources">
+        <summary>Evidence and original proposal</summary>
+        <p><strong th:text="${f.citation}"></strong> · <span th:text="${f.evidence}"></span></p>
+        <div th:with="source=${item.original.orElse(f)}">
+          <strong th:text="|${source.category} · ${source.summary}|"></strong>
+          <pre th:text="${source.content}"></pre>
+        </div>
+      </details>
+      <div class="knowledge-sources">
+        <th:block th:if="${f.target.present}">
+          <h3 th:text="|Reviewed entry · ${f.target.get()}|"></h3>
+          <pre th:text="${item.previous}"></pre>
+        </th:block>
+        <th:block th:if="${f.keep.present}">
+          <h3 th:text="|Retain · ${f.keep.get()}|"></h3>
+          <pre th:text="${item.survivor}"></pre>
+        </th:block>
+        <th:block th:if="${!f.content.isEmpty() and !item.proposal() and (!canEdit or blocked)}">
+          <h3 th:text="|${state == 'ACCEPTED' or state == 'AUTOMATIC' or state == 'UPDATE_KNOWLEDGE' ? 'Saved text' : 'Proposed text'} · ${f.category}|"></h3>
+          <pre th:text="${f.content}"></pre>
+        </th:block>
+      </div>
+      <p class="settings-note" th:if="${canEdit and state == 'REGRESSION'}">
+        Update knowledge saves AI-generated wording directly. Fix regression creates a To do ticket
+        that waits for you to mark it Ready. Starting an investigation leaves this finding open.
+      </p>
+      <div th:if="${state == 'UPDATE_KNOWLEDGE' or state == 'FIX_REGRESSION'}"
+           th:with="result=${item.result.present ? item.result.get().name() : 'UNCONFIRMED'}">
+        <p th:if="${item.ticket.present}">
+          Follow-up ticket ·
+          <a th:href="@{/r/{id}/tickets/{ticket}(id=${board.id},ticket=${item.ticket.get().value})}"
+             th:text="${item.ticket.get().value}"></a>
+        </p>
+        <p th:if="${state == 'UPDATE_KNOWLEDGE' and result == 'SAVED'}">Knowledge updated.</p>
+        <p class="knowledge-warning" th:if="${result == 'CONFLICT'}">
+          Knowledge unchanged. Check the current entry and any conflicting proposals.
+        </p>
+        <p class="knowledge-warning" th:if="${result == 'UNCHANGED'}">
+          Knowledge unchanged. AI returned the existing wording.
+        </p>
+        <p class="knowledge-warning" role="alert"
+           th:if="${result == 'FAILED' or result == 'UNCONFIRMED'}"
+           th:text="${state == 'UPDATE_KNOWLEDGE'
+             ? 'Update unconfirmed. Refresh history and check the entry and investigation engine.'
+             : 'Registration unconfirmed. Refresh history and check the board and ticket defaults.'}"></p>
+      </div>
+
+      <p th:if="${state == 'ACCEPTED' and item.publicSummary.present}">
+        <strong>Public summary</strong> · <span th:text="${item.publicSummary.get()}"></span>
+      </p>
+      <form method="post"
+            th:if="${canEdit}"
+            th:action="@{/r/{id}/dreams/{run}/{review}(id=${board.id},run=${item.run},review=${item.id})}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <input type="hidden" name="revision" th:value="${revision}">
+        <input type="hidden" name="advance" value="true">
+        <div th:if="${item.proposal()}" class="settings-row">
+          <label class="settings-label" th:for="|name-${item.id}|">New name</label>
+          <div class="settings-control">
+            <input type="text" th:id="|name-${item.id}|" name="newName" maxlength="256">
+            <button type="submit" class="secondary-action" name="choice" value="RENAME" formnovalidate>Rename</button>
+          </div>
+        </div>
+        <div class="knowledge-editor" th:if="${item.editable() and !blocked}">
+          <p><strong th:text="|${#strings.capitalize(#strings.toLowerCase(f.action.name()))} · ${f.kind.label()} in ${f.category}|"></strong></p>
+          <div class="settings-row" th:if="${f.kind.name() == 'INSTRUCTIONS' and group.multipleInstructions()}">
+            <strong class="knowledge-warning">Other proposed instructions</strong>
+            <div class="settings-control">
+              <th:block th:each="other : ${group.items}">
+                <pre th:if="${other.id != item.id and other.finding.kind.name() == 'INSTRUCTIONS'}"
+                     th:text="${other.finding.content}"></pre>
+              </th:block>
+              <label th:if="${current == null or current.markdown.isEmpty()}">
+                <input type="checkbox" name="instructions" th:value="${revision}">
+                Use the reviewed text below and leave other suggestions pending
+              </label>
+            </div>
+          </div>
+          <div class="settings-row" th:if="${f.kind.name() == 'INSTRUCTIONS' and current != null and !current.markdown.isEmpty()}">
+            <strong class="knowledge-warning">Instruction conflict</strong>
+            <div class="settings-control">
+              <pre th:text="${current.markdown}"></pre>
+              <label><input type="checkbox" name="instructions" th:value="${current.revision()}">
+                Replace these instructions with the reviewed text below</label>
+              <p class="settings-note">Combine any guidance you want to keep, or reject this suggestion.</p>
+            </div>
+          </div>
+          <div class="settings-row" th:if="${f.kind.name() != 'INSTRUCTIONS'}">
+            <label class="settings-label" th:for="|title-${item.id}|">Summary</label>
+            <div class="settings-control">
+              <input type="text" name="summary" th:id="|title-${item.id}|" th:value="${f.summary}" required maxlength="256">
+            </div>
+          </div>
+          <input th:if="${f.kind.name() == 'INSTRUCTIONS'}" type="hidden" name="summary" th:value="${f.summary}">
+          <div class="settings-row">
+            <label class="settings-label" th:for="|text-${item.id}|">Text to save</label>
+            <div class="settings-control">
+              <textarea name="content" rows="5" required th:id="|text-${item.id}|" th:text="${f.content}"></textarea>
+              <details data-rewrite>
+                <summary>Rewrite with AI</summary>
+                <label>Optional guidance<input type="text" name="guidance"></label>
+                <button type="button" class="secondary-action" data-request>Rewrite</button>
+                <p class="settings-note" role="status"></p>
+                <div hidden data-preview>
+                  <input type="text" aria-label="Suggested summary">
+                  <textarea rows="5" aria-label="Suggested wording"></textarea>
+                  <button type="button" class="secondary-action" data-apply>Apply to editor</button>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+        <div class="settings-row" th:if="${!blocked and (item.proposal() or item.editable()) and (names.size() > 1 or (!names.isEmpty() and !names.contains(f.category)))}">
+          <label class="settings-label" th:for="|move-${item.id}|" th:text="${item.proposal() ? 'Merge into' : 'Move to'}"></label>
+          <div class="settings-control">
+            <select name="destination" th:id="|move-${item.id}|">
+              <option value="">Choose a category</option>
+              <option th:each="name : ${names}" th:unless="${name == f.category}" th:value="${name}" th:text="${name}"></option>
+            </select>
+            <button class="secondary-action" type="submit" name="choice" formnovalidate
+                    th:value="${item.proposal() ? 'MERGE' : 'MOVE'}" th:text="${item.proposal() ? 'Merge into' : 'Move'}"></button>
+            <p class="settings-note" th:if="${item.proposal()}">Suggestions stay pending. Conflicting instructions require a separate decision.</p>
+          </div>
+        </div>
+        <div class="settings-row" th:if="${publishing and state == 'PENDING' and !blocked}">
+          <label class="settings-label" th:for="|summary-${item.id}|">Public summary</label>
+          <div class="settings-control">
+            <input type="text" name="publicSummary" th:id="|summary-${item.id}|"
+                   maxlength="240" required th:value="${f.summary}"
+                   th:attr="aria-describedby=|sharing-${item.id}|">
+            <p class="settings-note" th:id="|sharing-${item.id}|">
+              Review for private details. Publishing shares this wording on the blog and
+              with subscribed channels. Private acceptance ignores this field.
+            </p>
+          </div>
+        </div>
+        <div class="board-actions knowledge-review-actions">
+          <button th:if="${state == 'PENDING' and !blocked}" type="submit" name="choice" value="ACCEPT"
+                  formnovalidate class="primary-action"
+                  th:text="${item.proposal() ? 'Create' : f.removal() ? (publishing ? 'Confirm removal privately' : 'Confirm removal')
+                    : (publishing ? 'Accept privately' : 'Accept')}"></button>
+          <button th:if="${publishing and state == 'PENDING' and !blocked}" type="submit" name="choice"
+                  value="PUBLISH" class="secondary-action"
+                  th:text="${f.removal() ? 'Confirm removal and publish' : 'Accept and publish'}"></button>
+          <button th:if="${state == 'PENDING' and !blocked and !item.proposal()}" type="submit" name="choice" value="REJECT"
+                  class="secondary-action" formnovalidate>Reject</button>
+          <th:block th:if="${state == 'REGRESSION'}">
+            <button type="submit" name="choice" value="UPDATE_KNOWLEDGE"
+                    class="secondary-action">Update knowledge</button>
+            <button type="submit" name="choice" value="FIX_REGRESSION"
+                    class="secondary-action">Fix regression</button>
+          </th:block>
+          <button type="submit" name="choice" value="INVESTIGATE" class="secondary-action" formnovalidate>
+            Start investigation
+          </button>
+        </div>
+      </form>
+      <form method="post" th:if="${canEdit and state == 'REGRESSION'}" class="board-actions knowledge-review-actions"
+            th:action="@{/r/{id}/dreams/{run}/{review}(id=${board.id},run=${item.run},review=${item.id})}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <label th:for="|reason-${item.id}|">Dismissal reason</label>
+        <select name="reason" required th:id="|reason-${item.id}|">
+          <option value="">Select a reason</option>
+          <option th:each="reason : ${reasons}" th:value="${reason.name()}"
+                  th:text="${reason.label()}"></option>
+        </select>
+        <button type="submit" name="choice" value="DISMISS" class="secondary-action">Dismiss finding</button>
+      </form>
+    </article>
+</body>
+</html>

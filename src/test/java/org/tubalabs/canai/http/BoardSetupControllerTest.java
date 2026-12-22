@@ -56,7 +56,10 @@ import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketService;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -64,6 +67,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.git.DreamEvidence;
+import org.tubalabs.canai.integration.git.DreamFile;
 import org.tubalabs.canai.integration.git.GitBranchSetup;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -210,10 +214,10 @@ class BoardSetupControllerTest {
     assertThat(ticket.title()).isEqualTo("Deep Dream");
     final DreamAgent.Review review = agent.open(board, ticket.id()).orElseThrow();
     final RenderedPrompt prompt = review.render();
-    assertThat(prompt.text()).contains(HEAD, "git ls-tree", "documentation", "deep-dream-v1",
-        "PRODUCT, LESSON, CATEGORY, INSTRUCTIONS");
+    assertThat(prompt.text()).contains(HEAD, "pinned testing blobs", "documentation",
+        "deep-dream-v2", "PRODUCT, LESSON, CATEGORY, INSTRUCTIONS");
     assertThat(contracts.forSavedWorkflow(ReplyKind.DREAMING, prompt.text()).version())
-        .isEqualTo("deep-dream-v1");
+        .isEqualTo("deep-dream-v2");
     assertThatThrownBy(() -> review.record(reply(prompt, "missing.txt")))
         .isInstanceOf(IllegalArgumentException.class);
     review.record(reply(prompt, "src/Filters.java"));
@@ -242,7 +246,7 @@ class BoardSetupControllerTest {
     Files.writeString(boards.sourceCheckoutDirectory(board).resolveSibling("blog-settings.yml"),
         "repository: " + board.gitPath() + "\npublish: true\ndetails: false\n");
     final String reviewPage = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
-    assertThat(reviewPage).contains("Accept privately", "Accept and publish", "Public summary");
+    assertThat(reviewPage).contains("Create", "Accept and publish", "Public summary");
     for (final DreamReviewDbo row : report.reviews()) {
       final String action = path + "/" + row.run() + "/" + row.id();
       mvc.perform(post(action).session(session)
@@ -260,6 +264,59 @@ class BoardSetupControllerTest {
     assertThat(knowledge.lessonsForBoard(board).list()).hasSize(1);
     assertThat(catalog.categoryInstructions(catalog.listCategories()).getFirst().markdown())
         .contains("INSTRUCTIONS");
+  }
+
+  @Test
+  void repeatsComprehensiveDiscoveryWithoutASchedule(@Autowired DreamAgent agent,
+      @Autowired DreamReports reports) throws Exception {
+    doReturn(true).when(harness).enabled();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("qa"))
+        .suggestedInvestigationEngine(Optional.of(new EngineChoice("codex", null, null))).build());
+    when(source.refresh(any(), any(), eq("qa"))).thenReturn(HEAD);
+    when(evidence.tree(any(), eq(HEAD))).thenReturn(List.of(
+        new DreamFile("guide.md", HEAD), new DreamFile("mobile.md", HEAD)));
+    doAnswer(call -> {
+      final Path workspace = call.getArgument(2);
+      Files.writeString(workspace.resolve("1.txt"), "On desktop, refresh keeps filters.");
+      Files.writeString(workspace.resolve("2.txt"), "On mobile, refresh clears filters.");
+      return null;
+    }).when(evidence).export(any(), any(), any());
+    final String path = "/r/" + board.id() + "/dreams";
+    for (int iteration = 0; iteration < 2; iteration++) {
+      mvc.perform(post(path + "/run").session(session).param("all", "true")
+          .param("settingsToken", FormToken.forSession(session)))
+          .andExpect(status().is3xxRedirection());
+      final TicketService queue = tickets.forBoard(board).tickets();
+      final TicketDbo ticket = queue.find(queue.listActive().getFirst().id()).orElseThrow();
+      final DreamAgent.Review review = agent.open(board, ticket.id()).orElseThrow();
+      final RenderedPrompt prompt = review.render();
+      assertThat(prompt.text()).contains("1.txt = guide.md", "2.txt = mobile.md",
+          "never invent", "explain both", "categories and their dependent findings together");
+      final Path workspace = review.source();
+      assertThat(workspace.resolve("1.txt")).content().contains("keeps filters");
+      assertThat(workspace.resolve("2.txt")).content().contains("clears filters");
+      review.record((Dream) prompt.validateReply("""
+          {"examined":"Both guides","checked":[],"tickets":[],"files":["guide.md","mobile.md"],
+           "findings":[
+            {"action":"CREATE","kind":"CATEGORY","category":"Filters","summary":"Filters",
+             "content":"How people narrow the list of tickets.",
+             "citation":"guide.md","evidence":"Guide line 1","reason":"Groups filter options."},
+            {"action":"CREATE","kind":"PRODUCT","category":"Filters","summary":"Refresh",
+             "content":"Refreshing keeps filters on desktop and clears them on mobile.",
+             "citation":"mobile.md","evidence":"guide.md and mobile.md, line 1",
+             "reason":"The guides disagree. The intended behaviour is unclear."}]}
+          """));
+      queue.saveTicket(ticket.toBuilder().ready(false).ticketSubState(Optional.empty())
+          .status(TicketStatus.DONE).build());
+    }
+    assertThat(reports.history(board)).hasSize(2);
+    assertThat(reports.history(board)).flatExtracting(DreamReports.Report::reviews)
+        .hasSize(2).allMatch(DreamReviewDbo::open);
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("How people narrow the list of tickets.")))
+        .andExpect(content().string(containsString("keeps filters on desktop and clears")))
+        .andExpect(content().string(containsString("The intended behaviour is unclear.")));
+    assertThat(settings.dreaming(board).enabled()).isFalse();
   }
 
   private Dream reply(RenderedPrompt prompt, String path) {

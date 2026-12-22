@@ -17,14 +17,18 @@ final class CodexTextOnly {
   }
 
   static void prepare(Path directory, Path home) throws IOException {
+    checkHome(home);
+    Files.writeString(instructions(directory), INSTRUCTIONS, StandardOpenOption.CREATE_NEW);
+  }
+
+  static void checkHome(Path home) throws IOException {
     // --ignore-user-config still loads global AGENTS instructions from the login profile.
     for (final String name : List.of("AGENTS.override.md", "AGENTS.md")) {
       final Path file = home.resolve(name);
       if (!Files.notExists(file) && Files.size(file) > 0) {
-        throw new AgentException("Cannot isolate the classifier from global instructions.");
+        throw new AgentException("Cannot isolate this turn from global instructions.");
       }
     }
-    Files.writeString(instructions(directory), INSTRUCTIONS, StandardOpenOption.CREATE_NEW);
   }
 
   static List<String> options(Path directory) {

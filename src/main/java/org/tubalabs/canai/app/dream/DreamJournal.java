@@ -6,12 +6,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import org.springframework.util.FileSystemUtils;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
+import org.tubalabs.canai.integration.git.DreamFile;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 /** One local directory rename publishes the scope, checked entries and proposals together. */
@@ -43,9 +47,48 @@ final class DreamJournal {
 
   void record(DreamRunDbo run, List<DreamCheckDbo> checks, List<DreamReviewDbo> reviews)
       throws IOException {
+    record(run, checks, reviews, List.of());
+  }
+
+  DreamJournal pages(UUID run) throws IOException {
+    final Path parent = root.resolve(".pages");
+    files.createDirectories(parent);
+    return new DreamJournal(parent.resolve(run.toString()));
+  }
+
+  Path workspace(UUID run) throws IOException {
+    final Path snapshots = root.resolve(".snapshots").resolve(run.toString());
+    files.createDirectories(snapshots);
+    return Files.createTempDirectory(snapshots, "page-");
+  }
+
+  void clearSnapshots(UUID run) throws IOException {
+    final Path snapshots = root.resolve(".snapshots").resolve(run.toString());
+    if (files.directory(snapshots)) {
+      FileSystemUtils.deleteRecursively(snapshots);
+    }
+  }
+
+  List<DreamFile> coverage(UUID run) throws IOException {
+    final Path manifest = path(run).resolve("files.tsv");
+    if (!files.regular(manifest)) {
+      return List.of();
+    }
+    return files.text(manifest).lines().map(line -> {
+      final String[] fields = line.split("\\t", 2);
+      return new DreamFile(fields[1], fields[0]);
+    }).toList();
+  }
+
+  void record(DreamRunDbo run, List<DreamCheckDbo> checks, List<DreamReviewDbo> reviews,
+      List<DreamFile> coverage) throws IOException {
     files.createDirectories(root);
     final Path stage = Files.createTempDirectory(root, ".staging-");
     write(stage.resolve("run.yml"), run);
+    final StringBuilder manifest = new StringBuilder();
+    coverage.forEach(file -> manifest.append(file.blob()).append('\t')
+        .append(file.path()).append('\n'));
+    files.writeText(stage.resolve("files.tsv"), manifest.toString());
     for (final DreamCheckDbo check : checks) {
       write(stage.resolve("checks").resolve(check.entry() + ".yml"), check);
     }
@@ -94,7 +137,7 @@ final class DreamJournal {
 
   List<DreamReviewDbo> reviews(UUID run) throws IOException {
     final List<DreamReviewDbo> reviews = new ArrayList<>();
-    for (final Path file : children(run, "reviews")) {
+    for (final Path file : reviewPaths(run).values()) {
       final DreamReviewDbo item = TicketYaml.read(files, file, DreamReviewDbo.class);
       require(run, item.run(), file, item.id());
       reviews.add(item);
@@ -108,7 +151,47 @@ final class DreamJournal {
   }
 
   void save(DreamReviewDbo item) throws IOException {
-    write(path(item.run()).resolve("reviews").resolve(item.id() + ".yml"), item);
+    if (item.proposal() && (item.state() == DreamReviewDbo.State.MERGED
+        || item.state() == DreamReviewDbo.State.ACCEPTED && item.original().isPresent())) {
+      final String source = item.original().orElseThrow().category();
+      final List<DreamReviewDbo> changes = new ArrayList<>();
+      changes.add(item);
+      for (final DreamReviewDbo child : reviews(item.run())) {
+        if (child.editable() && child.category().equals(source)) {
+          changes.add(child.edit(item.category(), child.finding().summary(),
+              child.finding().content()));
+        }
+      }
+      saveTogether(item.run(), changes);
+    } else {
+      write(reviewPaths(item.run()).get(item.id() + ".yml"), item);
+    }
+  }
+
+  // A directory rename publishes every affected review together, including after restart.
+  void saveTogether(UUID run, List<DreamReviewDbo> changes) throws IOException {
+    final Path edits = path(run).resolve("edits");
+    files.createDirectories(edits);
+    final Path stage = Files.createTempDirectory(path(run), ".edit-");
+    for (final DreamReviewDbo change : changes) {
+      write(stage.resolve(change.id() + ".yml"), change);
+    }
+    TicketFiles.move(stage, edits.resolve("%010d".formatted(files.entries(edits).size())));
+  }
+
+  private Map<String, Path> reviewPaths(UUID run) throws IOException {
+    final Map<String, Path> paths = new LinkedHashMap<>();
+    for (final Path file : children(run, "reviews")) {
+      paths.put(file.getFileName().toString(), file);
+    }
+    for (final Path edit : files.entries(path(run).resolve("edits"))) {
+      for (final Path file : files.entries(edit)) {
+        if (file.getFileName().toString().endsWith(".yml")) {
+          paths.put(file.getFileName().toString(), file);
+        }
+      }
+    }
+    return paths;
   }
 
   boolean complete(UUID run) throws IOException {

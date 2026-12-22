@@ -129,6 +129,9 @@ public class CodexHarness implements Harness {
     }
     try {
       final CodexRunFiles files = CodexRunFiles.prepare(request);
+      if (request.operation() == Operation.DREAM) {
+        CodexTextOnly.checkHome(models.home());
+      }
       if (request.operation() == Operation.TEXT_ONLY) {
         CodexTextOnly.prepare(files.directory(), models.home());
       }

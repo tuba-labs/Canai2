@@ -10,10 +10,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -25,6 +28,7 @@ import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.DreamCatalog;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
@@ -33,6 +37,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.git.DreamEvidence;
+import org.tubalabs.canai.integration.git.DreamFile;
 
 @Tag("automated-integration")
 class DreamWorkflowTest {
@@ -280,6 +285,184 @@ class DreamWorkflowTest {
     assertThat(plan().fromTesting()).isEmpty();
   }
 
+  @Test
+  void coversNewAndChangedFilesOnceWithoutTickets() throws IOException {
+    when(git.archives(board, "", HISTORY)).thenReturn(List.of());
+    final List<DreamFile> files = IntStream.range(0, 35)
+        .mapToObj(i -> new DreamFile("src/" + i, TESTING)).toList();
+    when(git.tree(root, TESTING)).thenReturn(files);
+    final DreamScope first = plan();
+    assertThat(first.files()).containsExactlyElementsOf(files.subList(0, 24));
+    assertThatThrownBy(() -> record(first, reply(first)))
+        .isInstanceOf(IllegalArgumentException.class);
+    open();
+    when(git.archives(board, "", HISTORY)).thenReturn(List.of());
+    assertThat(plan().files()).isEqualTo(first.files());
+    decisions.finish(record(first, covered(first, List.of())), false);
+    open();
+    final DreamScope last = plan();
+    assertThat(last.files()).containsExactlyElementsOf(files.subList(24, 35));
+    decisions.finish(record(last, covered(last, List.of())), false);
+    assertThat(planner.plan(journal, root, board, TESTING, products.current(), NOW)).isEmpty();
+    final String next = "d".repeat(40);
+    final List<DreamFile> changed = new ArrayList<>(files);
+    changed.set(10, new DreamFile("src/10", next));
+    changed.add(new DreamFile("src/new", next));
+    when(git.tree(root, next)).thenReturn(changed);
+    final DreamScope direct = planner.plan(journal, root, board, next, products.current(), NOW)
+        .orElseThrow();
+    assertThat(direct.files()).containsExactly(changed.get(10), changed.getLast());
+    final DreamFinding invalid = create(Kind.PRODUCT, "Filters", "nested/AGENTS.override.md");
+    assertThatThrownBy(() -> record(direct, covered(direct, List.of(invalid))))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void reservesRoomForOlderFilesDuringLargeChanges() throws IOException {
+    when(git.archives(board, "", HISTORY)).thenReturn(List.of());
+    final List<DreamFile> old = IntStream.range(0, 48)
+        .mapToObj(i -> new DreamFile("old/" + i, TESTING)).toList();
+    when(git.tree(root, TESTING)).thenReturn(old);
+    final DreamScope first = plan();
+    decisions.finish(record(first, covered(first, List.of())), false);
+    final String next = "d".repeat(40);
+    final List<DreamFile> files = new ArrayList<>();
+    for (int index = 0; index < 36; index++) {
+      files.add(new DreamFile("new/" + index, next));
+    }
+    files.addAll(old);
+    when(git.tree(root, next)).thenReturn(files);
+    final DreamScope changed = planner.plan(journal, root, board, next, products.current(), NOW)
+        .orElseThrow();
+    assertThat(changed.files()).hasSize(24).containsAll(files.subList(0, 12))
+        .containsAll(old.subList(24, 36));
+  }
+
+  @Test
+  void resumesDiscoveryWithCategoriesAndReportsAllFindingsTogether() throws IOException {
+    final List<DreamFile> tree = IntStream.range(0, 70)
+        .mapToObj(i -> new DreamFile("src/" + i, TESTING)).toList();
+    final DreamScope full = DreamScope.discover(UUID.randomUUID(), NOW, root, board, TESTING,
+        products.current(), DeepDreamDbo.selected(Set.of(Kind.values()), true))
+        .toBuilder().files(tree).build();
+    final DreamPages pages = new DreamPages(full, journal);
+    final UUID exchange = UUID.randomUUID();
+    final Dream sample = covered(pages.current(),
+        List.of(create(Kind.CATEGORY, "Filters", "src/0")));
+    pages.combined(sample);
+    pages.save(exchange, sample);
+    open();
+    assertThat(journal.runs()).isEmpty();
+    final DreamPages resumed = new DreamPages(full, journal);
+    assertThat(resumed.recorded(exchange)).isTrue();
+    assertThat(resumed.categories()).contains("Filters");
+    assertThat(resumed.current().files()).containsExactlyElementsOf(tree.subList(64, 70));
+    assertThatThrownBy(() -> resumed.combined(sample)).isInstanceOf(IllegalArgumentException.class);
+    final Dream combined = resumed.combined(covered(resumed.current(),
+        List.of(create(Kind.PRODUCT, "Filters", "src/65"))));
+    final DreamRunDbo run = record(full, combined);
+    decisions.finish(run, true);
+    assertThat(journal.coverage(run.id())).isEqualTo(tree);
+    assertThat(journal.reviews(run.id())).hasSize(2).allMatch(DreamReviewDbo::open);
+    assertThat(new DreamPages(full.toBuilder().id(UUID.randomUUID()).build(), journal)
+        .current().files()).isEqualTo(tree.subList(0, 64));
+  }
+
+  @Test
+  void mergesMovesAndResolvesInstructionConflictsExplicitly() throws IOException {
+    products.createCategory("Board");
+    products.saveCategoryInstructions("Board", "Original", "");
+    when(git.file(root, TESTING, "guide")).thenReturn(true);
+    final DreamScope scope = DreamScope.discover(UUID.randomUUID(), NOW, root, board, TESTING,
+        products.current(), DeepDreamDbo.selected(Set.of(Kind.values()), false));
+    final DreamRunDbo run = record(scope, reply(scope, create(Kind.CATEGORY, "Filters", "guide"),
+        create(Kind.CATEGORY, "Search", "guide"), create(Kind.PRODUCT, "Filters", "guide"),
+        create(Kind.INSTRUCTIONS, "Search", "guide"), create(Kind.LESSON, "Search", "guide")));
+    decisions.finish(run, false);
+    edit(run, Kind.CATEGORY, "Filters", DreamEdit.Action.MERGE, "Search", "");
+    open();
+    edit(run, Kind.CATEGORY, "Search", DreamEdit.Action.RENAME, "Queries", "");
+    assertThat(products.listCategories()).contains("Queries").doesNotContain("Filters", "Search");
+    assertThat(products.getMemories()).isEmpty();
+    edit(run, Kind.INSTRUCTIONS, "Queries", DreamEdit.Action.MOVE, "Board", "");
+    assertThatThrownBy(() -> edit(run, Kind.INSTRUCTIONS, "Board", DreamEdit.Action.ACCEPT, "", ""))
+        .isInstanceOf(IllegalArgumentException.class);
+    final CategoryInstructionsDbo current = products.categoryInstructions(List.of("Board"))
+        .getFirst();
+    assertThat(current.markdown()).isEqualTo("Original");
+    edit(run, Kind.INSTRUCTIONS, "Board", DreamEdit.Action.ACCEPT, "", current.revision());
+    edit(run, Kind.PRODUCT, "Queries", DreamEdit.Action.ACCEPT, "", "");
+    edit(run, Kind.LESSON, "Queries", DreamEdit.Action.REJECT_ALL, "", "");
+    open();
+    assertThat(products.getMemories()).singleElement().satisfies(value -> {
+      assertThat(value.memory()).isEqualTo("Edited");
+      assertThat(value.category()).containsExactly("Queries");
+    });
+    assertThat(products.categoryInstructions(List.of("Board")).getFirst().markdown())
+        .isEqualTo("Edited");
+    assertThat(journal.reviews(run.id())).filteredOn(item -> item.finding().kind() == Kind.PRODUCT)
+        .singleElement().satisfies(item -> {
+          assertThat(item.original().orElseThrow().category()).isEqualTo("Filters");
+          assertThat(item.finding().content()).isEqualTo("Edited");
+          assertThat(item.state()).isEqualTo(State.ACCEPTED);
+        });
+    assertThat(journal.reviews(run.id())).noneMatch(DreamReviewDbo::open);
+  }
+
+  private void edit(DreamRunDbo run, Kind kind, String category, DreamEdit.Action action,
+      String destination, String instructions) throws IOException {
+    final DreamReports.Report report = new DreamReports.Report(run, List.of(),
+        journal.reviews(run.id()), true);
+    final DreamGroup group = report.groups().stream().filter(g -> g.name().equals(category))
+        .findFirst().orElseThrow();
+    final UUID id = group.items().stream().filter(row -> row.finding().kind() == kind)
+        .findFirst().orElseThrow().id();
+    new DreamEditor(journal, decisions, products).apply(report, id, new DreamEdit(action,
+        group.revision(), destination, "New", "Edited", Optional.empty(), instructions));
+  }
+
+  private static DreamFinding create(Kind kind, String category, String path) {
+    return new DreamFinding(Action.CREATE, kind, Optional.empty(), Optional.empty(), "Filters",
+        category, "Draft " + kind, path, "Desktop keeps filters. Mobile clears them.",
+        "The intended behaviour is unclear.");
+  }
+
+  private static Dream covered(DreamScope scope, List<DreamFinding> findings) {
+    return new Dream("Checked", List.of(), List.of(), findings, Map.of(),
+        scope.files().stream().map(DreamFile::path).toList());
+  }
+
+  @Test
+  void keepsDistinctFindingsWithIdenticalSummariesAcrossAllModes() throws IOException {
+    final PromptContracts contracts = new PromptContracts();
+    products.createCategory("Filters");
+    final DreamFile file = new DreamFile("guide", TESTING);
+    final String template = """
+        {"action":"CREATE","kind":"PRODUCT","summary":"Filters","category":"Filters",
+        "content":"Filter %s","citation":"guide","evidence":"Line %s","reason":"Clarify"}
+        """;
+    for (int mode = 0; mode < 3; mode++) {
+      final int start = mode * 31;
+      final String items = IntStream.range(start, start + 31)
+          .mapToObj(i -> template.formatted(i, i)).collect(Collectors.joining(","));
+      final boolean deep = mode == 2;
+      final String json = """
+          {"examined":"Guide","checked":[],"tickets":[],"files":["guide"],%s
+          "findings":[%s,%s]}
+          """.formatted(deep ? "" : "\"generality\":{},", items, template.formatted(start, 999));
+      final Dream reply = (Dream) (deep ? contracts.discovery()
+          : contracts.forRequest(ReplyKind.DREAMING, List.of(), List.of())).validate(json);
+      final DreamScope scope = DreamScope.discover(UUID.randomUUID(), NOW, root, board, TESTING,
+          products.current(), DeepDreamDbo.selected(Set.of(Kind.PRODUCT), false)).toBuilder()
+          .discovery(deep ? Optional.of(DeepDreamDbo.selected(Set.of(Kind.PRODUCT), false))
+              : Optional.empty()).files(List.of(file)).build();
+      final DreamRunDbo run = record(scope, reply);
+      decisions.finish(run, mode == 0);
+      assertThat(journal.reviews(run.id())).hasSize(31);
+      assertThat(proposals.validate(scope, reply, journal)).isEmpty();
+    }
+  }
+
   private DreamScope plan() throws IOException {
     return planner.plan(journal, root, board, TESTING, products.current(), NOW).orElseThrow();
   }
@@ -288,7 +471,7 @@ class DreamWorkflowTest {
     final DreamRunDbo run = new DreamRunDbo(scope.id(), scope.at(), scope.testing(),
         scope.base(), scope.history(), scope.after(), scope.catalog().revision(),
         scope.description(), reply.examined(), true, scope.discovery());
-    journal.record(run, scope.checks(), proposals.validate(scope, reply, journal));
+    journal.record(run, scope.checks(), proposals.validate(scope, reply, journal), scope.files());
     return run;
   }
 

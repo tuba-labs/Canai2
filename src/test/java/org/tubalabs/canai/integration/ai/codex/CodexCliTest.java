@@ -76,6 +76,21 @@ class CodexCliTest {
   }
 
   @Test
+  void isolatesDreamsWithoutChangingCoding(@TempDir Path directory) {
+    final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),
+        FixtureCodex.javaExecutable().toString());
+    final HarnessRequest prompt = new HarnessRequest(new EngineChoice(null, null),
+        "Inspect", directory, directory);
+    final HarnessRequest dream = prompt.toBuilder().operation(HarnessRequest.Operation.DREAM)
+        .build();
+    assertThat(cli.process(dream, directory.resolve("reply"), List.of()).command())
+        .contains("--ignore-user-config", "project_doc_max_bytes=0", "default_permissions='dream'",
+            "permissions.dream.filesystem={':minimal'='read',':workspace_roots'='read'}");
+    assertThat(cli.process(prompt, directory.resolve("reply"), List.of()).command())
+        .contains("--sandbox", "read-only").doesNotContain("project_doc_max_bytes=0");
+  }
+
+  @Test
   void onlyYoloUsesUnrestrictedEphemeralExecution(@TempDir Path directory) {
     final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),
         FixtureCodex.javaExecutable().toString());

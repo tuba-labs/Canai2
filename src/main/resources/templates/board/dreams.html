@@ -12,13 +12,19 @@
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <button class="primary-action" type="submit">Run Dreaming now</button>
       </form>
+      <form method="post" th:unless="${knowledgeDisabled}" th:action="@{/r/{id}/dreams/run(id=${board.id})}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <button type="submit" name="all" value="true" class="secondary-action">Review all files</button>
+      </form>
       <a class="secondary-action" th:href="@{/r/{id}/knowledge(id=${board.id})}">Knowledge</a>
       <a class="secondary-action" th:href="@{/r/{id}/settings#dreaming(id=${board.id})}">Schedule</a>
     </div>
   </div>
   <p class="board-form-error" role="alert" th:if="${runError}" th:text="${runError}"></p>
-  <p class="settings-note">Runs use your agent allowance. Review evidence before accepting changes. Earlier text stays here
-    after removal. Lessons remain advisory.</p>
+  <p class="settings-note" th:unless="${knowledgeDisabled}">Run now checks a batch of new, changed and unreviewed files.
+    Review all files repeats Deep Dream across the testing branch, including unchanged files.
+    Large projects can use a substantial share of your agent allowance across multiple batches.</p>
+  <p th:if="${knowledgeDisabled}" class="knowledge-warning">Knowledge is disabled. Dreaming is paused.</p>
   <p class="knowledge-warning" th:unless="${#strings.isEmpty(dreamNotice)}"
      th:text="${dreamNotice}"></p>
   <p class="settings-group" th:if="${reports.isEmpty()}">
@@ -35,125 +41,62 @@
       </div>
     </th:block>
   </details>
-  <section class="settings-group" th:each="report : ${reports}">
+  <section class="settings-group dream-run" th:each="report : ${reports}" th:id="|run-${report.run.id}|"
+           th:with="groups=${report.groups()},history=${report.history()},names=${report.destinations(categories)}">
     <h2 th:text="${#temporals.format(report.run.at, 'd MMM yyyy · HH:mm z', 'UTC')}"></h2>
     <p th:if="${report.run.discovery.present}" class="settings-note">
       <strong>Deep Dream</strong> · Review each suggestion. Accept new categories before their
       findings. Observed behavior may differ from product intent.
     </p>
     <p class="knowledge-warning" th:unless="${report.complete}">Recording changes</p>
-    <p th:text="${report.run.examined}"></p>
     <details class="knowledge-sources">
       <summary th:text="|Evidence and revisions · ${report.checks.size()} entries checked|"></summary>
+      <p th:text="${report.run.examined}"></p>
       <pre th:text="${report.run.scope}"></pre>
       <p class="settings-note" th:text="|Knowledge · ${report.run.knowledge}|"></p>
       <ul><li th:each="check : ${report.checks}" th:text="|${check.summary} · ${check.entry}|"></li></ul>
     </details>
     <p class="settings-note" th:if="${report.reviews.isEmpty()}">No new findings.</p>
-    <article class="settings-group" th:each="item : ${report.reviews}"
-             th:id="|review-${item.id}|" th:with="f=${item.finding},state=${item.state.name()}">
-      <strong th:text="${item.label()}"
-              th:class="${state == 'REGRESSION' ? 'knowledge-warning' : 'knowledge-fact'}"></strong>
-      <span class="settings-note" th:if="${item.decided.present}" th:text="${item.decided.get()}"></span>
-      <p class="settings-note" th:text="|${f.kind.label()} · ${#strings.capitalize(#strings.toLowerCase(f.action.name()))}|"></p>
-      <h3 th:text="${f.summary}"></h3>
-      <p th:text="${f.reason}"></p>
-      <p class="settings-note"><strong th:text="${f.citation}"></strong> · <span th:text="${f.evidence}"></span></p>
-      <div class="knowledge-sources">
-        <th:block th:if="${f.target.present}">
-          <h3 th:text="|Reviewed entry · ${f.target.get()}|"></h3>
-          <pre th:text="${item.previous}"></pre>
-        </th:block>
-        <th:block th:if="${f.keep.present}">
-          <h3 th:text="|Retain · ${f.keep.get()}|"></h3>
-          <pre th:text="${item.survivor}"></pre>
-        </th:block>
-        <th:block th:unless="${f.content.isEmpty()}">
-          <h3 th:text="|${f.kind.name() == 'CATEGORY' ? 'Proposed category' : 'Proposed text'} · ${f.category}|"></h3>
-          <pre th:text="${f.content}"></pre>
-        </th:block>
-      </div>
-      <p class="settings-note" th:if="${state == 'REGRESSION'}">
-        Update knowledge saves AI-generated wording directly. Fix regression creates a To do ticket
-        that waits for you to mark it Ready. Starting an investigation leaves this finding open.
-      </p>
-      <div th:if="${state == 'UPDATE_KNOWLEDGE' or state == 'FIX_REGRESSION'}"
-           th:with="result=${item.result.present ? item.result.get().name() : 'UNCONFIRMED'}">
-        <p th:if="${item.ticket.present}">
-          Follow-up ticket ·
-          <a th:href="@{/r/{id}/tickets/{ticket}(id=${board.id},ticket=${item.ticket.get().value})}"
-             th:text="${item.ticket.get().value}"></a>
-        </p>
-        <p th:if="${state == 'UPDATE_KNOWLEDGE' and result == 'SAVED'}">Knowledge updated.</p>
-        <p class="knowledge-warning" th:if="${result == 'CONFLICT'}">
-          Knowledge unchanged. Check the current entry and any conflicting proposals.
-        </p>
-        <p class="knowledge-warning" th:if="${result == 'UNCHANGED'}">
-          Knowledge unchanged. AI returned the existing wording.
-        </p>
-        <p class="knowledge-warning" role="alert"
-           th:if="${result == 'FAILED' or result == 'UNCONFIRMED'}"
-           th:text="${state == 'UPDATE_KNOWLEDGE'
-             ? 'Update unconfirmed. Refresh history and check the entry and investigation engine.'
-             : 'Registration unconfirmed. Refresh history and check the board and ticket defaults.'}"></p>
-      </div>
-      <p class="settings-note" th:if="${state == 'PENDING' and !f.eligible()}">
-        Manual approval required. Product removals and changes without a completed ticket citation
-        stay in review.
-      </p>
-      <p th:if="${state == 'ACCEPTED' and item.publicSummary.present}">
-        <strong>Public summary</strong> · <span th:text="${item.publicSummary.get()}"></span>
-      </p>
-      <form method="post"
-            th:if="${knowledgeDisabled != true and (state == 'PENDING' or state == 'REGRESSION')}"
-            th:action="@{/r/{id}/dreams/{run}/{review}(id=${board.id},run=${item.run},review=${item.id})}">
-        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-        <div class="settings-row" th:if="${publishing and state == 'PENDING'}">
-          <label class="settings-label" th:for="|summary-${item.id}|">Public summary</label>
-          <div class="settings-control">
-            <input type="text" name="publicSummary" th:id="|summary-${item.id}|"
-                   maxlength="240" required th:value="${f.summary}"
-                   th:attr="aria-describedby=|sharing-${item.id}|">
-            <p class="settings-note" th:id="|sharing-${item.id}|">
-              Review for private details. Publishing shares this wording on the blog and
-              with subscribed channels. Private acceptance ignores this field.
-            </p>
-          </div>
-        </div>
-        <div class="board-actions knowledge-review-actions">
-          <button th:if="${state == 'PENDING'}" type="submit" name="choice" value="ACCEPT"
-                  formnovalidate class="primary-action"
-                  th:text="${f.removal() ? (publishing ? 'Confirm removal privately' : 'Confirm removal')
-                    : (publishing ? 'Accept privately' : 'Accept')}"></button>
-          <button th:if="${publishing and state == 'PENDING'}" type="submit" name="choice"
-                  value="PUBLISH" class="secondary-action"
-                  th:text="${f.removal() ? 'Confirm removal and publish' : 'Accept and publish'}"></button>
-          <button th:if="${state == 'PENDING'}" type="submit" name="choice" value="REJECT"
-                  class="secondary-action" formnovalidate>Reject</button>
-          <th:block th:if="${state == 'REGRESSION'}">
-            <button type="submit" name="choice" value="UPDATE_KNOWLEDGE"
-                    class="secondary-action">Update knowledge</button>
-            <button type="submit" name="choice" value="FIX_REGRESSION"
-                    class="secondary-action">Fix regression</button>
-          </th:block>
-          <button type="submit" name="choice" value="INVESTIGATE" class="secondary-action" formnovalidate>
-            Start investigation
-          </button>
-        </div>
-      </form>
-      <form method="post" th:if="${state == 'REGRESSION'}" class="board-actions knowledge-review-actions"
-            th:action="@{/r/{id}/dreams/{run}/{review}(id=${board.id},run=${item.run},review=${item.id})}">
-        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-        <label th:for="|reason-${item.id}|">Dismissal reason</label>
-        <select name="reason" required th:id="|reason-${item.id}|">
-          <option value="">Select a reason</option>
-          <option th:each="reason : ${reasons}" th:value="${reason.name()}"
-                  th:text="${reason.label()}"></option>
+    <div class="settings-row" th:unless="${groups.isEmpty()}">
+      <label class="settings-label" th:for="|category-${report.run.id}|">Category</label>
+      <div class="settings-control">
+        <select data-category th:id="|category-${report.run.id}|">
+          <option th:each="group : ${groups}" th:value="${group.name}"
+                  th:text="|${group.name.isEmpty() ? 'Other' : group.name} (${group.items.size()})|"></option>
         </select>
-        <button type="submit" name="choice" value="DISMISS" class="secondary-action">Dismiss finding</button>
+        <p class="settings-note" th:text="|${report.reviews.size() - history.size()} of ${report.reviews.size()} remaining overall|"></p>
+        <div class="board-actions knowledge-review-actions">
+          <button type="button" class="secondary-action" data-prev>Previous</button>
+          <span aria-live="polite" data-position></span>
+          <button type="button" class="secondary-action" data-next>Next</button>
+        </div>
+      </div>
+    </div>
+    <div th:each="group : ${groups}" data-group th:attr="data-name=${group.name}" hidden
+         th:with="revision=${group.revision()},proposal=${group.proposal()},pending=${group.rejectable()}">
+      <th:block th:each="item : ${group.items}">
+        <article th:replace="~{board/dream-item :: finding}"></article>
+      </th:block>
+      <form th:if="${!knowledgeDisabled and report.complete and !pending.isEmpty()}" method="post"
+            class="dream-reject" th:attr="data-count=${pending.size()}"
+            th:action="@{/r/{id}/dreams/{run}/{review}(id=${board.id},run=${report.run.id},review=${pending[0].id})}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <input type="hidden" name="revision" th:value="${revision}">
+        <input type="hidden" name="advance" value="true">
+        <button class="secondary-action" name="choice" value="REJECT_ALL"
+                th:text="|Reject all (${pending.size()})|"></button>
+        <span class="settings-note" th:text="${proposal.present ? 'Includes the proposed category and all its pending suggestions.' : 'Pending suggestions in this category and run only. Regression decisions stay open.'}"></span>
       </form>
-    </article>
+    </div>
+    <details th:unless="${history.isEmpty()}" class="dream-decisions">
+      <summary th:text="|Decision history (${history.size()})|"></summary>
+      <details th:each="item : ${history}">
+        <summary th:text="|${item.label()} · ${item.category()} · ${item.finding.summary}|"></summary>
+        <article th:replace="~{board/dream-item :: finding}"></article>
+      </details>
+    </details>
   </section>
 </main>
+<script type="module" th:src="@{/dreams.js}"></script>
 </body>
 </html>

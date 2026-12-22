@@ -7,8 +7,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -52,6 +54,24 @@ public final class DreamReports {
 
   public record Report(DreamRunDbo run, List<DreamCheckDbo> checks, List<DreamReviewDbo> reviews,
                        boolean complete) {
+    public List<DreamGroup> groups() {
+      return reviews.stream().filter(DreamReviewDbo::open)
+          .collect(Collectors.groupingBy(DreamReviewDbo::category, TreeMap::new,
+              Collectors.toList()))
+          .entrySet().stream().map(entry -> new DreamGroup(entry.getKey(), entry.getValue()))
+          .toList();
+    }
+
+    public List<DreamReviewDbo> history() {
+      return reviews.stream().filter(row -> !row.open()).toList();
+    }
+
+    public List<String> destinations(List<String> categories) {
+      final List<String> names = new ArrayList<>(categories);
+      reviews.stream().filter(DreamReviewDbo::open).filter(DreamReviewDbo::proposal)
+          .map(DreamReviewDbo::category).forEach(names::add);
+      return names.stream().distinct().sorted().toList();
+    }
   }
 
   public List<Report> history(BoardBaseDbo board) throws IOException {
@@ -81,13 +101,14 @@ public final class DreamReports {
     return settings.boardOverrides(board).publishBlog();
   }
 
-  public void decide(BoardBaseDbo board, UUID run, UUID review, boolean accept,
-      Optional<String> summary) throws IOException {
-    memories.requireEnabled(board);
+  public void edit(BoardBaseDbo board, UUID run, UUID review, DreamEdit edit) throws IOException {
     synchronized (lock(board)) {
+      memories.requireEnabled(board);
       final DreamJournal journal = new DreamJournal(directory(board));
-      final DreamReviewDbo item = journal.review(run, review);
-      decisions(board, journal).decide(item, accept, summary);
+      final Report report = new Report(journal.run(run), List.of(), journal.reviews(run),
+          journal.complete(run));
+      new DreamEditor(journal, decisions(board, journal), memories.forBoard(board))
+          .apply(report, review, edit);
     }
   }
 
@@ -132,7 +153,7 @@ public final class DreamReports {
           log.warn("Could not save generality ratings for review {}", scope.id(), e);
         }
       }
-      journal.record(run, scope.checks(), reviews);
+      journal.record(run, scope.checks(), reviews, scope.files());
       finish(board, journal, run);
     }
   }
