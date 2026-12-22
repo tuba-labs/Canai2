@@ -1,0 +1,9 @@
+ticketId: "CA-261222-3JCUQB"
+id: "627f6de8-6297-3a37-9664-82ec87f55293"
+source: "aba17d10e9f31e607d6ef9903aaafd3817cc47fc"
+inputs:
+  sourceBranch: "canai/CA-261222-3JCUQB"
+  source: "aba17d10e9f31e607d6ef9903aaafd3817cc47fc"
+  targetBranch: "test"
+  target: "a338f2a9d6c267cee94201a9d76f5ccecfcb2582"
+publicationIteration: 1
