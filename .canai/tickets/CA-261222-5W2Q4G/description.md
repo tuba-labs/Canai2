@@ -1,0 +1,1 @@
+There are still many posts and puts that do not have a progressbar. Anything that can take time should have a progressbar. Make sure the progressbar is lightweight enough not to delay execution by lots of ui work
