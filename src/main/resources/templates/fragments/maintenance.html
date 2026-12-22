@@ -117,8 +117,9 @@
 </section>
 
 <div th:fragment="acceptance" class="ticket-feedback-item">
-  <p class="settings-note">Pass every goal to accept and archive this maintenance ticket.
-    Failed tests require another plan and approval.</p>
+  <p class="settings-note">Pass every goal to accept and archive this maintenance ticket on the
+    local canai-logs branch. Canai never pushes this branch. Failed tests require another plan
+    and approval.</p>
   <form method="post" th:if="${failedTest || canAcceptMaintenance}"
         th:action="${failedTest} ? @{/r/{id}/tickets/{key}/failed-test/fix(id=${board.id},key=${editorTicket.id.value})}
                     : @{/r/{id}/tickets/{key}/maintenance/accept(id=${board.id},key=${editorTicket.id.value})}">

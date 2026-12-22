@@ -44,6 +44,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.http.FormToken;
@@ -208,7 +209,7 @@ class RemoteYoloTest {
   }
 
   @Test
-  void acceptingFromTestDeletesOnlyPrivateRecords(@Autowired MockMvc mvc,
+  void acceptingFromTestArchivesPrivateRecordsLocally(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings) throws Exception {
     settings.saveYolo(board, true, false);
     final TicketId parent = register(mvc);
@@ -242,7 +243,10 @@ class RemoteYoloTest {
     assertThat(store.tickets().find(key)).isEmpty();
     assertThat(store.dependencies().acceptedParents(key)).contains(List.of(parent));
     assertThat(attachment).doesNotExist();
-    assertThat(workspace).doesNotExist();
+    final TicketFiles files = new TicketFiles(store.checkout());
+    final Path relative = files.privateTickets().resolve(key.value()).relativize(attachment);
+    assertThat(files.yoloArchive(key).resolve(relative)).exists();
+    assertThat(workspace).isDirectory();
     assertThat(output).hasContent("A,B");
   }
 

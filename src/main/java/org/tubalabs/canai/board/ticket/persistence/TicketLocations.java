@@ -22,7 +22,7 @@ final class TicketLocations {
   private final TicketFiles files;
   private final TicketProblems problems;
   private final Path active;
-  private final Path archive;
+  private final List<Path> archives;
   private final Map<TicketId, List<Path>> locations = new ConcurrentHashMap<>();
   private final Set<TicketId> activeIndex = ConcurrentHashMap.newKeySet();
   private boolean complete;
@@ -31,18 +31,19 @@ final class TicketLocations {
     this.files = files;
     this.problems = problems;
     active = files.activeTickets();
-    archive = files.archivedTickets();
+    archives = files.archives();
   }
 
   Path active(TicketId id) {
     return active.resolve(id.value());
   }
 
-  Path archive(TicketId id, YearMonth month) {
+  Path archive(TicketId id, YearMonth month, boolean maintenance) {
     if (!month.toString().matches("[0-9]{4}-[0-9]{2}")) {
       throw new IllegalArgumentException("Invalid archive month.");
     }
-    return archive.resolve(month.toString()).resolve(id.value());
+    final Path root = maintenance ? files.maintenanceArchive() : files.archivedTickets();
+    return root.resolve(month.toString()).resolve(id.value());
   }
 
   void refresh(TicketTransactions transactions) {
@@ -52,6 +53,12 @@ final class TicketLocations {
     complete = true;
     scanTickets(active);
     scanTickets(files.privateTickets());
+    archives.forEach(this::scanArchive);
+    inspectPending(transactions.directory());
+    inspectPending(transactions.privateWork());
+  }
+
+  private void scanArchive(Path archive) {
     for (final Path month : entries(archive)) {
       try {
         parseMonth(month);
@@ -60,8 +67,6 @@ final class TicketLocations {
         problems.invalid(month, "Invalid archive month directory", e);
       }
     }
-    inspectPending(transactions.directory());
-    inspectPending(transactions.privateWork());
   }
 
   private void inspectPending(Path work) {
@@ -111,14 +116,17 @@ final class TicketLocations {
     }
     if (locations.containsKey(id) || files.occupied(active(id))
         || files.occupied(files.privateTickets().resolve(id.value()))
+        || files.occupied(files.yoloArchive(id))
         || files.occupied(files.acceptance(id))) {
       return true;
     }
     // A Git checkout may have introduced a ticket since the last index refresh.
-    for (final Path month : files.entries(archive)) {
-      if (problems.inspect(month, () -> parseMonth(month)).isPresent()
-          && files.occupied(month.resolve(id.value()))) {
-        return true;
+    for (final Path archive : archives) {
+      for (final Path month : files.entries(archive)) {
+        if (problems.inspect(month, () -> parseMonth(month)).isPresent()
+            && files.occupied(month.resolve(id.value()))) {
+          return true;
+        }
       }
     }
     return false;
@@ -146,12 +154,6 @@ final class TicketLocations {
     return YearMonth.parse(name);
   }
 
-  private List<TicketId> ids(Path parent) {
-    return locations.entrySet().stream()
-        .filter(entry -> entry.getValue().stream().anyMatch(p -> p.getParent().equals(parent)))
-        .map(Map.Entry::getKey).sorted(Comparator.comparing(TicketId::value)).toList();
-  }
-
   List<TicketId> activeIds() {
     return activeIndex.stream().sorted(Comparator.comparing(TicketId::value)).toList();
   }
@@ -165,12 +167,16 @@ final class TicketLocations {
   }
 
   List<TicketId> archivedIds(YearMonth month) {
-    return ids(archive.resolve(month.toString()));
+    final List<Path> parents = archives.stream()
+        .map(root -> root.resolve(month.toString())).toList();
+    return locations.entrySet().stream()
+        .filter(entry -> entry.getValue().stream().anyMatch(p -> parents.contains(p.getParent())))
+        .map(Map.Entry::getKey).sorted(Comparator.comparing(TicketId::value)).toList();
   }
 
   List<YearMonth> archiveMonths() {
     return locations.values().stream().flatMap(List::stream).map(Path::getParent)
-        .filter(path -> archive.equals(path.getParent()))
+        .filter(path -> archives.contains(path.getParent()))
         .map(path -> YearMonth.parse(path.getFileName().toString()))
         .distinct().sorted(Comparator.reverseOrder()).toList();
   }

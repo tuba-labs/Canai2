@@ -8,11 +8,12 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
-/** Resolves ticket locations inside a checkout. */
+/** Resolves ticket locations in the board, private work area and local logs checkout. */
 public class TicketFiles extends RepositoryFiles {
   protected TicketFiles(TicketFiles source) {
     super(source);
@@ -34,13 +35,32 @@ public class TicketFiles extends RepositoryFiles {
     return checkout.resolve(CanaiDirectory.NAME);
   }
 
-  /** Registration-private storage. Never inside either Git checkout. */
+  /** Registration-private work and dependency receipts, outside Git. */
   public Path local() {
-    return checkout.resolveSibling("." + checkout.getFileName() + "-yolo");
+    return CanaiDirectory.privateTicketsRoot(checkout);
+  }
+
+  public Path logs() {
+    return CanaiDirectory.ticketLogs(checkout);
+  }
+
+  public Path maintenanceArchive() {
+    return logs().resolve(CanaiDirectory.NAME).resolve("tickets_done");
+  }
+
+  public List<Path> archives() {
+    return List.of(archivedTickets(), maintenanceArchive());
+  }
+
+  public Path yoloArchive(TicketId id) {
+    return logs().resolve(CanaiDirectory.NAME).resolve("yolo_done").resolve(id.value());
   }
 
   @Override
   protected Path storageRoot(Path path) {
+    if (path.startsWith(logs())) {
+      return logs();
+    }
     return path.startsWith(local()) ? local() : checkout;
   }
 
@@ -70,11 +90,17 @@ public class TicketFiles extends RepositoryFiles {
     if (path.startsWith(activeTickets().resolve(id.value()))) {
       return activeTickets().resolve(id.value());
     }
-    if (path.startsWith(archivedTickets())) {
-      final Path relative = archivedTickets().relativize(path);
+    if (path.startsWith(yoloArchive(id))) {
+      return yoloArchive(id);
+    }
+    for (final Path archive : archives()) {
+      if (!path.startsWith(archive)) {
+        continue;
+      }
+      final Path relative = archive.relativize(path);
       if (relative.getNameCount() >= 2 && relative.getName(1).toString().equals(id.value())
           && relative.getName(0).toString().matches("[0-9]{4}-(0[1-9]|1[0-2])")) {
-        return archivedTickets().resolve(relative.subpath(0, 2));
+        return archive.resolve(relative.subpath(0, 2));
       }
     }
     throw new IOException("Path does not belong to ticket " + id + ": " + path);

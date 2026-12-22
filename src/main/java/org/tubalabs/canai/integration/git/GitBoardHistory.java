@@ -20,16 +20,8 @@ final class GitBoardHistory implements BoardHistory {
     new GitBoardCheckout(data).verify(url);
     final BoardTree tree = new BoardTree(data);
     tree.check(false);
-    tree.stage();
-    tree.validate(run(data, "write-tree").require("Check staged data"));
-    final LocalGitCommand.Result diff = run(data, "diff", "--cached", "--quiet");
-    if (diff.exit() == 1) {
-      run(data, "-c", "user.name=Canai", "-c", "user.email=canai@localhost", "commit",
-          "--no-gpg-sign", "-m", "Record completed board changes")
-          .require("Checkpoint board history");
-    } else {
-      diff.require("Compare board changes");
-    }
+    new GitTicketLogs(data).checkpoint();
+    tree.commit("Record completed board changes");
     return run(data, "rev-parse", "HEAD").require("Read board checkpoint");
   }
 
