@@ -1,0 +1,22 @@
+id: "CA-261222-SY2BWA"
+version: 1
+title: "Progressbar in running"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+aiTests: true
+created: "2026-12-22T19:06:12.065784Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
