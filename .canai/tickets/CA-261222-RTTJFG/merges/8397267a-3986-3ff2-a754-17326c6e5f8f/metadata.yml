@@ -1,0 +1,9 @@
+ticketId: "CA-261222-RTTJFG"
+id: "8397267a-3986-3ff2-a754-17326c6e5f8f"
+source: "9f41eb421543553aeb6f7b13f9e858b94a1a0eea"
+inputs:
+  sourceBranch: "canai/CA-261222-RTTJFG"
+  source: "9f41eb421543553aeb6f7b13f9e858b94a1a0eea"
+  targetBranch: "test"
+  target: "1dd943640ebadc807b114df5ac4d0cce2694e713"
+publicationIteration: 1
