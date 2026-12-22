@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Integrate Codebase Memory for automatic project indexing, AI assistance and architecture browsing</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-22T12:36:56.289767400Z">22 Dec 2026 · 12:36 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Integrate Codebase Memory for automatic project indexing, AI assistance and architecture browsing</h1>
+    <div class="meta">
+      <span>CA-261222-SSHKX4</span>
+      <a href="CA-261222-SSHKX4-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Codebase Memory is now available in Board settings. Enable it to build a local index of the testing branch and automatically refresh it as the project changes. Indexing uses no AI tokens.</p>
+      <p>Open CBM Lens from the board to explore architecture, dependencies and source relationships. Agents can query the same indexed revision through Canai’s read-only MCP tool while inspecting ticket-specific changes directly.</p>
+      <p>If Codebase Memory is missing, settings provides installation guidance and shortcuts for preparing Maintenance or authorized YOLO tickets. Installation remains under your control.</p>
+      
+      <figure>
+        <a href="CA-261222-SSHKX4-1-0.png">
+          <img src="CA-261222-SSHKX4-1-0.png" alt="Dark-theme Board settings showing enabled Codebase Memory indexing and the indexed testing revision.">
+        </a>
+        <figcaption>Dark-theme Board settings showing enabled Codebase Memory indexing and the indexed testing revision.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261222-SSHKX4-1-1.png">
+          <img src="CA-261222-SSHKX4-1-1.png" alt="CBM Lens architecture map showing connections between source folders in a demonstration project.">
+        </a>
+        <figcaption>CBM Lens architecture map showing connections between source folders in a demonstration project.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-22T12:36:53.549688900Z">22 Dec 2026 · 12:36 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Board settings provides a Codebase Memory option that defaults to disabled, persists across restarts and can be enabled independently for different boards.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>With a supported executable installed, enabling Codebase Memory builds an index of the configured testing branch and displays its status and indexed revision.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Advancing the testing branch automatically refreshes the index, and changing the configured testing branch updates the indexed source accordingly. Changes exclusive to ticket checkouts and board data are excluded.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Initial indexing and subsequent automatic refreshes complete without invoking an AI model or consuming AI tokens.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An authorized agent can use Canai&#39;s board MCP tools to find symbols, callers and dependencies from the indexed testing revision. Queries remain isolated to the authorized board and cannot modify the index or source.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Agents can identify the indexed revision and inspect ticket-specific changes directly. Disabled, failed or unavailable indexing does not prevent normal ticket execution or investigation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A user can open the board&#39;s architecture explorer and navigate indexed source relationships and dependencies without gaining access to another board&#39;s index.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>When the executable is missing, settings displays installation guidance and offers both Maintenance and YOLO installation ticket shortcuts where permitted. Enabling the setting alone neither installs software nor creates a ticket.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The dedicated Maintenance installation workflow installs and verifies Codebase Memory after the required human approval, while existing Maven installation operations continue to work.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The YOLO installation shortcut prepares an installation ticket and respects existing YOLO enablement, operator authorization and execution approval rules.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>After installation, Canai detects the executable and allows indexing. Indexing failures show actionable feedback, and disabling the feature stops automatic updates and removes board access to the integration.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer><a href="../../index.html">All updates</a><a href="#">Back to top ↑</a></footer>
+</body>
+</html>
