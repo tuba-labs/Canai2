@@ -1,0 +1,9 @@
+ticketId: "CA-261222-QYS2ZJ"
+id: "697032d6-78da-37b0-939f-28c875b4da44"
+source: "1a8908be00cdfae48be351cf112671c9f19aad42"
+inputs:
+  sourceBranch: "canai/CA-261222-QYS2ZJ"
+  source: "1a8908be00cdfae48be351cf112671c9f19aad42"
+  targetBranch: "test"
+  target: "6e457897996c0e2921f6da27e26843f35bfb589a"
+publicationIteration: 1
