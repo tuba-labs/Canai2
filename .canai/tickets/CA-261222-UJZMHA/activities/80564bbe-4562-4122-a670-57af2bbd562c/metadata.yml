@@ -1,0 +1,10 @@
+ticketId: "CA-261222-UJZMHA"
+id: "80564bbe-4562-4122-a670-57af2bbd562c"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9ae14d00-fa21-4f70-8248-aa8220786647"
+interval:
+  startMs: 608373
+  endMs: 658585
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

@@ -1,10 +1,9 @@
 id: "CA-261222-UJZMHA"
-version: 4
+version: 6
 title: "Statistics in test column should offer to export a html report easy to read\
   \ for humans with drilldowns on details"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -19,6 +18,6 @@ ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-22T14:38:07.4062683Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "MICRO_IMPLEMENTATION"

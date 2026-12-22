@@ -1,0 +1,10 @@
+ticketId: "CA-261222-UJZMHA"
+id: "590b1dc0-6cae-4058-ab4a-06affa212958"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9ae14d00-fa21-4f70-8248-aa8220786647"
+interval:
+  startMs: 428203
+  endMs: 500323
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

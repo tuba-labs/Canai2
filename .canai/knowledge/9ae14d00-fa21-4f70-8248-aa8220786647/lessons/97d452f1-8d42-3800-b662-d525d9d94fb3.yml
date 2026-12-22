@@ -1,0 +1,13 @@
+entryId: "97d452f1-8d42-3800-b662-d525d9d94fb3"
+summary: "Verify native POST downloads with the shared form handler enabled."
+content: "The shared restart form handler expects a redirect after a POST and can\
+  \ intercept an otherwise valid attachment response. Mark download forms with data-download\
+  \ and verify the actual browser download with restart.js loaded. Controller response\
+  \ assertions alone cannot detect this interception."
+categories:
+- "test"
+origin:
+  ticketId: "CA-261222-UJZMHA"
+  exchange: "9ae14d00-fa21-4f70-8248-aa8220786647"
+  source: "4a199e529d98893a5b61ff259a79d01fbcbc3a72"
+revision: "9ae14d00-fa21-4f70-8248-aa8220786647"
