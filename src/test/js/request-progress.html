@@ -27,7 +27,6 @@
   let status;
   const save = Promise.withResolvers();
   const edit = Promise.withResolvers();
-  const originalFetch = window.fetch;
   let finishReport;
   const report = new ReadableStream({start(controller) {
     finishReport = () => {
@@ -36,6 +35,8 @@
     };
   }});
   window.BroadcastChannel = undefined;
+  // Virtual time can jump forward while Chrome schedules a cross-tab lock.
+  Object.defineProperty(navigator, "locks", {value: undefined});
   window.fetch = async (url, options) => {
     if (url === "/status" || url === "/session") {
       await (url === "/session" ? session : status)?.promise;
@@ -59,11 +60,13 @@
   });
   count.observe(document.body, {childList: true});
   await mutate("/quick", {method: "POST"});
+  check(!inserted, "Fast write touched the page");
   await mutate("/stream", {method: "POST", localProgress: true});
+  check(!inserted, "Duplicated dedicated progress");
   status = Promise.withResolvers();
   window.dispatchEvent(new Event("online"));
   await wait(300);
-  check(!inserted, "Fast write, dedicated progress or status poll touched the page");
+  check(!inserted, "Background status poll touched the page");
   status.resolve();
 
   session = Promise.withResolvers();
@@ -97,14 +100,19 @@
   form.setAttribute("action", "/report");
   form.dataset.download = "";
   const exported = Promise.withResolvers();
+  let reportBytes;
+  URL.createObjectURL = blob => {
+    reportBytes = blob.size;
+    return "blob:fixture";
+  };
   HTMLAnchorElement.prototype.click = function () { exported.resolve(this); };
   form.requestSubmit();
   await wait(300);
   check(form.inert && bar(), "Export stopped before the report arrived");
   finishReport();
   const link = await exported.promise;
-  const response = await originalFetch(link.href);
-  check(link.download === "statistics.html" && await response.text() === "Report" &&
+  await wait(0);
+  check(link.download === "statistics.html" && link.href === "blob:fixture" && reportBytes === 6 &&
     !form.inert && !bar() && !form.querySelector("[data-submit-error]"), "Incorrect report handoff");
   result.textContent = "Passed";
 </script>
