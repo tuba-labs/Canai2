@@ -1,9 +1,9 @@
 id: "CA-261222-78GQHK"
-version: 18
+version: 20
 title: "Install Codebase Memory"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "MAINTENANCE_PLAN"
+substate: "MAINTENANCE_EXECUTE"
 suggestedDesignEngine:
   harness: "codex"
   mode:

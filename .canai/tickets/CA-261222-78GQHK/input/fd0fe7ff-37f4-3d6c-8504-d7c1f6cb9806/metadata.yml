@@ -1,10 +1,11 @@
 ticketId: "CA-261222-78GQHK"
 id: "fd0fe7ff-37f4-3d6c-8504-d7c1f6cb9806"
 sequence: 6
-ticketVersion: 18
+ticketVersion: 19
 step: "MAINTENANCE_PLAN"
 questionCount: 1
-state: "AWAITING_ANSWERS"
+state: "RESUMED"
 requestedAt: "2026-12-22T20:25:18.6730697Z"
+resumedAt: "2026-12-22T20:25:37.9409873Z"
 originatingExchange: "04da1526-f1a9-4328-8848-242ded0b2ac6"
 maintenanceScope: "CODEBASE_MEMORY"
