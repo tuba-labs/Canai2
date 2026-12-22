@@ -1369,6 +1369,9 @@ class InvestigationControllerTest {
     final Conversation asked = finished();
     assertThat(asked.interview().orElseThrow().ready()).isFalse();
     room.change(asked.revision(), "Export", true);
+    final String home = "/r/" + board.id() + "/";
+    assertThat(body(mvc.perform(get(home + "investigations/archive")).andReturn()))
+        .containsSubsequence("Export</strong>", "Interview in progress");
     room.change(room.read().revision(), "Export", false);
     final InvestigationStore reopened =
         new InvestigationStore(bases.sourceCheckoutDirectory(board));
@@ -1415,6 +1418,7 @@ class InvestigationControllerTest {
         """, thread);
     assertThat(finished().interview().orElseThrow().questions())
         .extracting(q -> q.question()).containsExactly("Include hidden columns?");
+    assertThat(body(mvc.perform(get(home)).andReturn())).contains("Interview in progress");
     mvc.perform(local("messages", revision).param("interview", "REPLY")
         .param("answer", "Stale")).andExpect(status().isConflict());
     mvc.perform(local("draft", asked.revision())).andExpect(status().isConflict());
@@ -1423,6 +1427,7 @@ class InvestigationControllerTest {
         {"answer":"Only filtered rows. Hidden columns remain open.","questions":[]}
         """, thread);
     checkExportDrafts(file, instructions);
+    assertThat(body(mvc.perform(get(home)).andReturn())).doesNotContain("ongoing-interview");
     assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
   }
 
@@ -1578,10 +1583,14 @@ class InvestigationControllerTest {
         {"answer":"CSV confirmed.","questions":["Which columns?"]}
         """, thread);
     final Conversation asked = finished();
+    final String home = "/r/" + board.id() + "/";
+    assertThat(body(mvc.perform(get(home)).andReturn()))
+        .containsSubsequence("Questions</strong>", "ongoing-interview", "Interview in progress");
     mvc.perform(local("end-interview", asked.revision())).andExpect(status().isNoContent());
     final Conversation ended = room.read();
     assertThat(ended.interview()).isEmpty();
     assertThat(ended.turns()).isEqualTo(asked.turns());
+    assertThat(body(mvc.perform(get(home)).andReturn())).doesNotContain("ongoing-interview");
     mvc.perform(get(path + "/snapshot")).andExpect(jsonPath("$.canSuggest").value(true));
     mvc.perform(local("draft", ended.revision())).andExpect(status().isConflict());
     mvc.perform(local("messages", ended.revision()).param("interview", "REPLY")

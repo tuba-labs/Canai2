@@ -11,6 +11,7 @@
      th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${entry.item.id})}">
     <span th:if="${entry.item.yolo}" class="yolo-badge">YOLO</span>
     <strong th:text="${entry.item.title}"></strong>
+    <span th:if="${entry.ongoingInterview}" class="ongoing-interview">Interview in progress</span>
     <span th:text="${entry.when()}"></span>
   </a>
 </main>
