@@ -26,6 +26,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.DreamSettingsDbo;
 import org.tubalabs.canai.board.BoardBranches;
@@ -108,6 +109,8 @@ class DreamMaintenanceTest {
     job.maintain(BOARD, NIGHT);
     verifyNoInteractions(harnesses, source);
     when(queue.listActive()).thenReturn(List.of());
+    when(settings.blog(BOARD)).thenReturn(new BlogSettingsDbo(BOARD.gitPath(), false, false,
+        true, Optional.empty()));
     when(settings.boardOverrides(BOARD)).thenReturn(BoardSettingsDbo.builder().build());
     when(settings.loadBranches(BOARD)).thenReturn(
         new BoardBranches(Optional.of("test")));

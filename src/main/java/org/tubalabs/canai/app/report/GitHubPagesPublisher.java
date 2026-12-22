@@ -18,6 +18,7 @@ import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.git.GitRemote;
 import org.tubalabs.canai.integration.git.PagesBranch;
 import org.tubalabs.canai.integration.git.PagesBranch.Target;
 import org.tubalabs.canai.integration.github.GitHubAppException;
@@ -35,8 +36,9 @@ final class GitHubPagesPublisher implements ReportPublisher {
 
   @Override
   public void initialize(BoardBaseDbo board, boolean hasPosts) throws IOException {
-    if (settings.blog(board).integrated()) {
-      branch.initialize(site(board, Target.INTEGRATED), boards.publicationRemote(board),
+    final BlogSettingsDbo blog = settings.blog(board);
+    if (blog.integrated()) {
+      branch.initialize(site(board, blog), remote(board, blog),
           renderer.empty(), hasPosts);
     }
   }
@@ -47,12 +49,11 @@ final class GitHubPagesPublisher implements ReportPublisher {
     if (!blog.integrated() || !blog.publish()) {
       return false;
     }
-    final Path site = site(board, Target.INTEGRATED);
+    final Path site = site(board, blog);
     final Optional<String> pending = branch.pendingBuild(site);
     if (pending.isPresent()) {
       try {
-        website.requestBuild(GitHubRepository.fromCloneUrl(board.gitPath()).orElseThrow(),
-            pending.get());
+        website.requestBuild(repository(blog), pending.get());
       } catch (final GitHubAppException failure) {
         throw new WebsiteBuildException(failure);
       }
@@ -66,9 +67,9 @@ final class GitHubPagesPublisher implements ReportPublisher {
     final TicketId ticket = snapshot.article().ticket();
     final BlogSettingsDbo blog = settings.blog(board);
     final URI article = BlogLocation.base(blog).resolve(snapshot.article().path());
-    final Map<String, byte[]> files = renderer.render(snapshot, log(board).posts());
+    final Map<String, byte[]> files = renderer.render(snapshot, log(board, blog).posts());
     final Target target = target(blog);
-    branch.publish(site(board, target), boards.publicationRemote(board), target,
+    branch.publish(site(board, blog), remote(board, blog), target,
         message(ticket, snapshot.revision(), snapshot.videos()), files);
     return article;
   }
@@ -78,27 +79,28 @@ final class GitHubPagesPublisher implements ReportPublisher {
     final BlogSettingsDbo blog = settings.blog(board);
     final URI article = BlogLocation.base(blog).resolve(attempt.path());
     final Target target = target(blog);
-    return branch.published(site(board, target), boards.publicationRemote(board), target,
+    return branch.published(root(board, blog).resolve("site"), remote(board, blog), target,
         message(attempt.ticket(), attempt.revision(), attempt.videos()))
         ? Optional.of(article) : Optional.empty();
   }
 
-  private DreamLog log(BoardBaseDbo board) throws IOException {
-    return new DreamLog(BlogLocation.directory(boards.boardCheckoutDirectory(board), board));
+  private DreamLog log(BoardBaseDbo board, BlogSettingsDbo blog) throws IOException {
+    return new DreamLog(BlogLocation.directory(boards.boardCheckoutDirectory(board), board),
+        true, blog.separateRepository());
   }
 
   @Override
   public void dreams(BoardBaseDbo board, List<PublicationDbo> catalog) throws IOException {
-    final DreamLog log = log(board);
     final BlogSettingsDbo blog = settings.blog(board);
+    final DreamLog log = log(board, blog);
     final Target target = target(blog);
-    final Path site = site(board, target);
+    final Path site = site(board, blog);
     final String pending = target.name() + "-attempt";
     final String published = target.name() + "-published";
     final Optional<UUID> attempted = log.receipt(pending);
     final String prefix = "Publish Dreaming log ";
     if (attempted.isPresent() && !attempted.equals(log.receipt(published))
-        && branch.published(site, boards.publicationRemote(board), target,
+        && branch.published(site, remote(board, blog), target,
             prefix + attempted.get())) {
       log.record(published, attempted.get());
     }
@@ -109,12 +111,13 @@ final class GitHubPagesPublisher implements ReportPublisher {
       final List<ReportSnapshot.Article> articles = catalog.stream().map(ReportAssembler::article)
           .sorted(Comparator.comparing(ReportSnapshot.Article::published).reversed()).toList();
       log.record(pending, revision);
-      branch.publish(site, boards.publicationRemote(board), target, prefix + revision,
+      branch.publish(site, remote(board, blog), target, prefix + revision,
           renderer.index(articles, posts));
       log.record(published, revision);
     }
     // Also reconcile a stop between Git confirmation and writing the announcement.
-    final DreamOutbox outbox = new DreamOutbox(site.getParent());
+    final DreamOutbox outbox = new DreamOutbox(
+        BlogLocation.directory(boards.boardCheckoutDirectory(board), board));
     for (final DreamPostDbo post : posts) {
       if (post.publicSummary().isPresent()) {
         outbox.record(new DreamPublished(board.id(), post, BlogLocation.base(blog)
@@ -127,13 +130,28 @@ final class GitHubPagesPublisher implements ReportPublisher {
     return blog.integrated() ? Target.INTEGRATED : Target.STANDALONE;
   }
 
-  private Path site(BoardBaseDbo board, Target target) throws IOException {
+  private static GitHubRepository repository(BlogSettingsDbo blog) {
+    return GitHubRepository.fromCloneUrl(blog.destination()).orElseThrow();
+  }
+
+  private GitRemote remote(BoardBaseDbo board, BlogSettingsDbo blog) {
+    return blog.separateRepository().isPresent()
+        ? boards.blogRemote(repository(blog)) : boards.publicationRemote(board);
+  }
+
+  private Path root(BoardBaseDbo board, BlogSettingsDbo blog) throws IOException {
+    return BlogLocation.destination(BlogLocation.directory(boards.boardCheckoutDirectory(board),
+        board), blog.separateRepository());
+  }
+
+  private Path site(BoardBaseDbo board, BlogSettingsDbo blog) throws IOException {
     final BoardSettingsDbo current = settings.boardOverrides(board);
     if (!current.publishBlog()
-        || current.testingBranch().filter(target::reserved).isPresent()) {
+        || blog.separateRepository().isEmpty()
+        && current.testingBranch().filter(target(blog)::reserved).isPresent()) {
       throw new IOException("Check development blog and branch settings.");
     }
-    return BlogLocation.site(boards.boardCheckoutDirectory(board), board);
+    return root(board, blog).resolve("site");
   }
 
   private static String message(TicketId ticket, int revision, Optional<UUID> videos) {

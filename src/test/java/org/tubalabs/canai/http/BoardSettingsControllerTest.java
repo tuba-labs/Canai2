@@ -105,6 +105,10 @@ import org.tubalabs.canai.integration.git.GitInvestigation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
+import org.tubalabs.canai.integration.github.GitHubApp;
+import org.tubalabs.canai.integration.github.GitHubAppException;
+import org.tubalabs.canai.integration.github.GitHubInstallationToken;
+import org.tubalabs.canai.integration.github.GitHubRepository;
 import org.tubalabs.canai.integration.github.HomepageResult;
 import org.tubalabs.canai.integration.github.HomepageReview;
 import org.tubalabs.canai.integration.github.WebsiteRepository;
@@ -171,6 +175,9 @@ class BoardSettingsControllerTest {
 
   @MockitoBean
   StartupChecks startup;
+
+  @MockitoBean
+  GitHubApp github;
 
   @MockitoBean
   WebsiteRepository website;
@@ -1280,6 +1287,52 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void validatesIndependentPublishingBeforeReplacingSettings(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final String path = "/r/ridge/settings/notifications";
+    final String save = path + "/publishing";
+    final Path home = Files.createDirectories(runtime.resolve("boards/ridge"));
+    Files.createDirectory(home.resolve("checkout"));
+    Files.createDirectory(home.resolve("board"));
+    final BoardBaseDbo board = new BoardBaseDbo("ridge", "Ridge",
+        "https://github.com/trails/ridge.git", null);
+    Files.writeString(home.resolve("settings.yml"), """
+        id: ridge
+        name: Ridge
+        gitPath: https://github.com/trails/ridge.git
+        """);
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString())
+        .containsPattern("value=\"SOURCE\"[^>]*checked")
+        .containsPattern("id=\"repositoryUrl\"[^>]*disabled");
+    final GitHubRepository target = new GitHubRepository("public", "summits");
+    when(github.authorizePublication(target)).thenReturn(new GitHubInstallationToken(47, "test"));
+    mvc.perform(submit(page, save).param("blogDestination", "SEPARATE")
+        .param("repositoryUrl", "https://github.com/public/summits")
+        .param("homepageLink", "NONE").param("publishBlog", "true"))
+        .andExpect(redirectedUrl(path));
+    verify(github).authorizePublication(target);
+    assertThat(settings.blog(board).destination()).isEqualTo(target.cloneUrl());
+    assertThat(mvc.perform(get(path)).andReturn().getResponse().getContentAsString())
+        .containsPattern("value=\"SEPARATE\"[^>]*checked")
+        .containsPattern("value=\"NONE\"[^>]*selected").contains(target.cloneUrl());
+    final Path file = home.resolve("blog-settings.yml");
+    final String saved = Files.readString(file);
+    when(github.authorizePublication(new GitHubRepository("private", "site")))
+        .thenThrow(new GitHubAppException("Grant Contents write access."));
+    for (final String invalid : List.of("", "https://example.org/public/site",
+        "https://github.com/trails/RIDGE", "https://github.com/private/site")) {
+      mvc.perform(submit(page, save).param("blogDestination", "SEPARATE")
+          .param("repositoryUrl", invalid)).andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("board-form-error")));
+    }
+    mvc.perform(submit(page, save).param("homepageLink", "OTHER")
+        .param("otherUrl", "javascript:alert(1)")).andExpect(status().isBadRequest());
+    assertThat(Files.readString(file)).isEqualTo(saved);
+    verifyNoInteractions(git);
+  }
+
+  @Test
   void confirmsOnlyTheLatestReviewInThisSession(@Autowired MockMvc mvc) throws Exception {
     final String path = "/r/summit/settings/notifications";
     final Path home = Files.createDirectories(runtime.resolve("boards/summit"));
@@ -1307,7 +1360,8 @@ class BoardSettingsControllerTest {
     assertThat(page.getResponse().getContentAsString()).doesNotContain("One-way change")
         .doesNotContainPattern("id=\"homepage-review\"[^>]*disabled");
     final HomepageReview review = new HomepageReview("trailworks/summit", "main", "a".repeat(40),
-        List.of(new HomepageReview.File("website/index.html", HomepageReview.Change.OVERWRITE)));
+        List.of(new HomepageReview.File("website/index.html", HomepageReview.Change.OVERWRITE,
+            "blob")));
     when(website.review(any(), any())).thenReturn(review);
     final String endpoint = path + "/homepage/review";
     final String first = mvc.perform(submit(page, endpoint)).andExpect(status().isOk())

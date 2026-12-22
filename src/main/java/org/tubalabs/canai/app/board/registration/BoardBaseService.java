@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitRemote;
+import org.tubalabs.canai.integration.github.GitHubRepository;
 import org.tubalabs.canai.tools.ProgressReporter;
 
 @Service
@@ -97,6 +98,10 @@ public class BoardBaseService implements BoardLookup {
 
   public GitRemote publicationRemote(BoardBaseDbo board) {
     return git.publicationRemote(board);
+  }
+
+  public GitRemote blogRemote(GitHubRepository repository) {
+    return git.blogRemote(repository);
   }
 
   public GitRemote workflowRemote(BoardBaseDbo board) {

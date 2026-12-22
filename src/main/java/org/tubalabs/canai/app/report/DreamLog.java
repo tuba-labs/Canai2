@@ -14,6 +14,7 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 /** One immutable receipt per public finding or automatic decision. */
 public final class DreamLog {
   private final RepositoryFiles files;
+  private final Path original;
   private final Path directory;
   private final boolean publish;
 
@@ -22,9 +23,15 @@ public final class DreamLog {
   }
 
   public DreamLog(Path root, boolean publish) throws IOException {
+    this(root, publish, Optional.empty());
+  }
+
+  public DreamLog(Path root, boolean publish, Optional<String> separate) throws IOException {
     this.publish = publish;
     files = new RepositoryFiles(root.getParent());
-    directory = root.resolve("dream-posts");
+    original = root.resolve("dream-posts");
+    directory = separate.isEmpty() ? original : original.resolve("sites")
+        .resolve(BlogLocation.destination(root, separate).getFileName());
   }
 
   public boolean enabled() {
@@ -32,17 +39,27 @@ public final class DreamLog {
   }
 
   public void append(DreamPostDbo post) throws IOException {
-    final Path publicFile = directory.resolve(post.id() + ".yml");
-    final Path localFile = directory.resolve("private").resolve(post.id() + ".yml");
-    // A retry after a consent change must respect the first durable destination.
-    final Path path = files.regular(publicFile)
-        || (publish || post.publicSummary().isPresent()) && !files.regular(localFile)
-        ? publicFile : localFile;
+    final String name = post.id() + ".yml";
+    final Path local = original.resolve("private").resolve(name);
+    // A replay must keep the original disclosure decision and publishing repository.
+    final Path path = existing(name).orElseGet(() ->
+        publish || post.publicSummary().isPresent() ? directory.resolve(name) : local);
     if (!files.regular(path)) {
       files.writeText(path, new String(TicketYaml.bytes(post), StandardCharsets.UTF_8));
     } else if (!post.equals(TicketYaml.read(files, path, DreamPostDbo.class))) {
       throw new IOException("Conflicting dream log receipt.");
     }
+  }
+
+  private Optional<Path> existing(String name) throws IOException {
+    final List<Path> folders = new ArrayList<>(List.of(original, original.resolve("private")));
+    folders.addAll(files.entries(original.resolve("sites")));
+    for (final Path folder : folders) {
+      if (files.regular(folder.resolve(name))) {
+        return Optional.of(folder.resolve(name));
+      }
+    }
+    return Optional.empty();
   }
 
   List<Path> entries() throws IOException {

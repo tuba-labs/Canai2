@@ -15,7 +15,8 @@ public final class BoardSettingsFixture {
   public static BoardSettingsManager createSettings(CanaiRuntimeDirectory runtime,
       BoardBaseService boards, HarnessRegistry harnesses) {
     final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
-    return new BoardSettingsManager(new BoardSettingsStore(runtime, boards, yaml),
+    final BlogSettingsStore blogs = new BlogSettingsStore(boards, yaml);
+    return new BoardSettingsManager(new BoardSettingsStore(runtime, boards, yaml, blogs), blogs,
         new BoardSettingsResolver(new BoardEngineSettings(harnesses)), event -> {});
   }
 
