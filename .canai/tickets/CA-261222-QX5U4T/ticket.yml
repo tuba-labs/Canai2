@@ -1,10 +1,9 @@
 id: "CA-261222-QX5U4T"
-version: 6
+version: 8
 title: "\"The AI has asked to save Product knowledge\" during interview should be\
   \ more visible"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -19,6 +18,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-22T22:05:59.6875625Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,10 @@
+ticketId: "CA-261222-QX5U4T"
+id: "6dc13367-9e0b-41cb-b2c4-d9071e3e0a4f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "c232a203-7cb8-4339-a34b-64df4862ebbe"
+interval:
+  startMs: 115185
+  endMs: 397457
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
