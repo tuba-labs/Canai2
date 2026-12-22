@@ -27,13 +27,7 @@
   let status;
   const save = Promise.withResolvers();
   const edit = Promise.withResolvers();
-  let finishReport;
-  const report = new ReadableStream({start(controller) {
-    finishReport = () => {
-      controller.enqueue(new TextEncoder().encode("Report"));
-      controller.close();
-    };
-  }});
+  const report = Promise.withResolvers();
   window.BroadcastChannel = undefined;
   // Virtual time can jump forward while Chrome schedules a cross-tab lock.
   Object.defineProperty(navigator, "locks", {value: undefined});
@@ -46,9 +40,11 @@
     calls.push(options.method + " " + url);
     if (url === "/save") return save.promise;
     if (url === "/edit") return edit.promise;
-    if (url === "/report") return new Response(report, {
-      headers: {"Content-Disposition": 'attachment; filename="statistics.html"'}
-    });
+    if (url === "/report") return {
+      ok: true,
+      headers: new Headers({"Content-Disposition": 'attachment; filename="statistics.html"'}),
+      blob: () => report.promise
+    };
     if (url === "/stream") await wait(300);
     return new Response(null, {status: 204});
   };
@@ -109,7 +105,7 @@
   form.requestSubmit();
   await wait(300);
   check(form.inert && bar(), "Export stopped before the report arrived");
-  finishReport();
+  report.resolve(new Blob(["Report"]));
   const link = await exported.promise;
   await wait(0);
   check(link.download === "statistics.html" && link.href === "blob:fixture" && reportBytes === 6 &&
