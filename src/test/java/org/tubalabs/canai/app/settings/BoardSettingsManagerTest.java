@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -409,7 +410,21 @@ class BoardSettingsManagerTest {
   }
 
   @ParameterizedTest
-  @ValueSource(ints = {0, 11})
+  @CsvSource({"1,1,1", "11,50,10", "50,11,1"})
+  void reloadsIndependentSchedulingLimits(int writes, int reads, int leases) throws IOException {
+    final BoardSettingsDbo limits = settings.loadAppDefaults().toBuilder()
+        .writeParallelism(Optional.of(writes))
+        .readOnlyParallelism(Optional.of(reads))
+        .maxResourceLeases(Optional.of(leases)).build();
+    settings.saveAppSettings(limits);
+
+    final BoardSettingsManager restarted =
+        createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(restarted.loadScheduling()).isEqualTo(limits);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, 51})
   void rejectsParallelismOutsideTheSliderRange(int parallelism) throws IOException {
     final BoardBaseDbo board = board("first");
     final BoardSettingsDbo invalid = BoardSettingsDbo.builder()
@@ -417,16 +432,24 @@ class BoardSettingsManagerTest {
         .build();
 
     assertThatThrownBy(() -> settings.saveAppSettings(invalid))
-        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("between 1 and 10");
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Write parallelism must be between 1 and 50.");
     assertThatThrownBy(() -> settings.saveAppSettings(BoardSettingsDbo.builder()
         .readOnlyParallelism(Optional.of(parallelism)).build()))
-        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Read-only parallelism");
-    assertThatThrownBy(() -> settings.saveAppSettings(BoardSettingsDbo.builder()
-        .maxResourceLeases(Optional.of(parallelism)).build()))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("Maximum resource leases");
+        .hasMessage("Read-only parallelism must be between 1 and 50.");
     assertThat(settings.loadAppSettings()).isEmpty();
     assertThat(settings.loadActualSettings(board)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, 11})
+  void rejectsResourceLeasesOutsideTheSliderRange(int leases) throws IOException {
+    assertThatThrownBy(() -> settings.saveAppSettings(BoardSettingsDbo.builder()
+        .maxResourceLeases(Optional.of(leases)).build()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Maximum resource leases must be between 1 and 10.");
+    assertThat(settings.loadAppSettings()).isEmpty();
   }
 
   @ParameterizedTest

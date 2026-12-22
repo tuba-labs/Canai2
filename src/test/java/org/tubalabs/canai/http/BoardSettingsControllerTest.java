@@ -528,8 +528,10 @@ class BoardSettingsControllerTest {
   void appliesOnlySuccessfullySavedLeaseLimitsToQueuedRequests(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings, @Autowired ResourceLeaseManager leases)
       throws Exception {
-    final BoardSettingsDbo defaults = settings.loadAppDefaults().toBuilder()
-        .writeParallelism(Optional.of(3)).maxResourceLeases(Optional.of(1)).build();
+    final BoardSettingsDbo original = settings.loadAppDefaults();
+    final BoardSettingsDbo defaults = original.toBuilder()
+        .writeParallelism(Optional.of(11)).readOnlyParallelism(Optional.of(50))
+        .maxResourceLeases(Optional.of(1)).build();
     settings.saveAppSettings(defaults);
     final Instant expires = Instant.now().plusSeconds(60);
     final UUID exchange = UUID.randomUUID();
@@ -538,7 +540,8 @@ class BoardSettingsControllerTest {
          final Run b = leases.open("b", exchange, Duration.ofMinutes(1), expires)) {
       a.acquire().orElseThrow();
       final Future<Optional<UUID>> waiting = pool.submit(b::acquire);
-      await().until(() -> leases.positions("b").containsKey(exchange));
+      await().until(() -> leases.occupancy().waiting() == 1);
+      assertThat(leases.positions("b")).containsKey(exchange);
       final MvcResult page = mvc.perform(get("/settings")).andReturn();
       mvc.perform(submit(page, APP_SAVE).param("maxResourceLeases", "3")
               .param("designEngine.harness", "missing"))
@@ -546,9 +549,10 @@ class BoardSettingsControllerTest {
       assertThat(waiting.isDone()).isFalse();
       settings.saveAppSettings(defaults.toBuilder().maxResourceLeases(Optional.of(2)).build());
       assertThat(waiting.get(2, TimeUnit.SECONDS)).isPresent();
-      assertThat(settings.loadScheduling().writeParallelism()).contains(3);
+      assertThat(settings.loadScheduling().writeParallelism()).contains(11);
+      assertThat(settings.loadScheduling().readOnlyParallelism()).contains(50);
     } finally {
-      settings.saveAppSettings(defaults);
+      settings.saveAppSettings(original);
     }
   }
 
@@ -854,6 +858,22 @@ class BoardSettingsControllerTest {
             containsString("<output for=\"readOnlyParallelism\">5</output>")))
         .andExpect(content().string(containsString("<output for=\"maxResourceLeases\">1</output>")))
         .andReturn();
+    final String html = page.getResponse().getContentAsString();
+    assertSlider(html, "writeParallelism", 50);
+    assertSlider(html, "readOnlyParallelism", 50);
+    assertSlider(html, "maxResourceLeases", 10);
+
+    mvc.perform(submit(page, APP_SAVE).param("writeParallelism", "51"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Write parallelism must be between 1 and 50.")));
+    mvc.perform(submit(page, APP_SAVE).param("readOnlyParallelism", "0"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString(
+            "Read-only parallelism must be between 1 and 50.")));
+    mvc.perform(submit(page, APP_SAVE).param("maxResourceLeases", "11"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString(
+            "Maximum resource leases must be between 1 and 10.")));
 
     mvc.perform(submit(page, APP_SAVE)
             .param("writeParallelism", "2.5")
@@ -867,6 +887,12 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Choose an effort from the list.")))
         .andExpect(content().string(containsString("value=\"entered-model\"")));
     assertThat(settings.loadAppSettings()).contains(defaults);
+  }
+
+  private static void assertSlider(String html, String name, int maximum) {
+    assertThat(html).containsPattern("<input(?=[^>]*name=\"" + name + "\")"
+        + "(?=[^>]*type=\"range\")(?=[^>]*step=\"1\")(?=[^>]*min=\"1\")"
+        + "[^>]*max=\"" + maximum + "\"");
   }
 
   @Test
