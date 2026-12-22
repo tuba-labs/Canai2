@@ -1,0 +1,12 @@
+ticketId: "CA-261222-78GQHK"
+id: "04da1526-f1a9-4328-8848-242ded0b2ac6"
+timing:
+  started: "2026-12-22T20:22:27.934355700Z"
+  operation: "MAINTENANCE_PLAN"
+  mode: "OTHER"
+  milliseconds:
+    PROMPT: 864
+    LAUNCH: 16
+    INVOCATION: 2036
+    FIRST_INVOCATION: 2036
+    SCHEDULING: 0
