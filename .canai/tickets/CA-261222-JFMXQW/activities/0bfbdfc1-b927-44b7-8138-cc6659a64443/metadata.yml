@@ -1,0 +1,10 @@
+ticketId: "CA-261222-JFMXQW"
+id: "0bfbdfc1-b927-44b7-8138-cc6659a64443"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "79ebbdb9-14b6-45a0-beea-3d07f18a3944"
+interval:
+  startMs: 6191
+  endMs: 86672
+  activity: "RESEARCHING"
+  source: "REPORTED"
