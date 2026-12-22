@@ -204,6 +204,27 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void codebaseOptInIsLocalAndSurvivesReload(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = registerBoard();
+    final String path = BOARD_SETTINGS + "/codebase";
+    assertThat(settings.codebaseEnabled(board)).isFalse();
+    final MvcResult initial = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Automatic indexing"))).andReturn();
+    mvc.perform(post(path).param("enabled", "true")).andExpect(status().isForbidden());
+    mvc.perform(submit(initial, path).param("enabled", "true"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS + "#codebase"));
+    assertThat(settings.codebaseEnabled(board)).isTrue();
+    assertThat(settings.codebaseEnabled(board.toBuilder().gitPath("other").build())).isFalse();
+    final MvcResult enabled = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Disable"))).andReturn();
+    mvc.perform(submit(enabled, path).param("enabled", "false"))
+        .andExpect(status().is3xxRedirection());
+    assertThat(settings.codebaseEnabled(board)).isFalse();
+  }
+
+  @Test
   void savesEachNamedThemeAndRestoresTheSelection(@Autowired MockMvc mvc) throws Exception {
     when(startup.ready()).thenReturn(true);
     registerBoard();

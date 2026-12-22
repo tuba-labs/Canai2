@@ -26,6 +26,7 @@ public class AgentBoard implements AgentBoardMBean {
   private final KnowledgeTools knowledge;
   private final McpUsage usage;
   private final TestingOperations testing;
+  private final CodebaseTools codebase;
 
   @ManagedOperation
   @Override
@@ -55,6 +56,9 @@ public class AgentBoard implements AgentBoardMBean {
     try (final RestartAdmission.Permit ignored = permit.orElseThrow()) {
       final Request call = AgentJson.decode(request, Request.class);
       if (boards.find(call.board().id()).filter(call.board()::equals).isPresent()) {
+        if (CodebaseTools.DEFINITION.name().equals(call.tool())) {
+          return AgentJson.encode(codebase.call(call.board(), call.arguments()));
+        }
         for (final TicketTool tool : TicketTool.values()) {
           if (tool.definition().name().equals(call.tool())) {
             return AgentJson.encode(tickets.call(call.board(), tool, call.arguments()));

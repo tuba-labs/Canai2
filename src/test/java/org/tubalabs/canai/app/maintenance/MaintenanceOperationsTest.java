@@ -36,7 +36,7 @@ class MaintenanceOperationsTest {
     doReturn(directory).when(installer).destination(false);
     doReturn(directory).when(installer).location(false);
     final MaintenanceOperations operations =
-        new MaintenanceOperations(new CanaiRuntimeDirectory(home.toString(), ""), installer);
+        new MaintenanceOperations(new CanaiRuntimeDirectory(home.toString(), ""), installer, null);
     final Maintenance request = new Maintenance(Scope.HOST, "");
     final MaintenanceOperation approved = operations.inspect(home, request, false);
     assertThat(approved.describe()).contains("Apache Maven 3.9.11", "current user",
@@ -55,7 +55,7 @@ class MaintenanceOperationsTest {
   @Test
   void refusesDirectoriesGitWorkAndTargetSubstitution() throws IOException {
     final MaintenanceOperations operations =
-        new MaintenanceOperations(new CanaiRuntimeDirectory(home.toString(), ""), null);
+        new MaintenanceOperations(new CanaiRuntimeDirectory(home.toString(), ""), null, null);
     final Path repo = Files.createDirectory(home.resolve("repo"));
     final Path file = Files.writeString(repo.resolve("tracked.txt"), "source");
     final Path other = Files.writeString(home.resolve("other"), "data");

@@ -343,7 +343,7 @@ class BoardTicketEngineTest {
     final TicketPublication publication =
         new TicketPublication(settings, hooks, successes, knowledge, dependencies);
     final TestingHandoff handoff = new TestingHandoff(boards, merges, git, hooks, publication);
-    operations = spy(new MaintenanceOperations(runtime, null));
+    operations = spy(new MaintenanceOperations(runtime, null, null));
     approvals = new MaintenanceApproval(prompts, operations);
     yolo = new YoloApproval(settings, prompts);
     final TicketSource sources = new TicketSource(git, dependencies);
@@ -1329,6 +1329,30 @@ class BoardTicketEngineTest {
     assertThat(store.input().current(id)).isPresent();
     assertThat(file).hasContent("new");
     verify(operations).execute(any(), any(), any());
+  }
+
+  @Test
+  void codebaseInstallationWaitsForApprovalAndVerification() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final Maintenance request = new Maintenance(Maintenance.Scope.CODEBASE_MEMORY, "");
+    final TicketId id = maintenance(store, request);
+    final Path source = boards.sourceCheckoutDirectory(board);
+    final MaintenanceOperation install =
+        new MaintenanceOperation(request.scope(), home.resolve("codebase-memory-mcp"), "");
+    doReturn(install).when(operations).inspect(source, request, false);
+    doReturn("Verified installation").when(operations).execute(source, request, install);
+    when(harness.start(any())).thenReturn(completed(PLAN.replace("INSPECT", install.name())));
+    run(next(""));
+    assertThat(store.input().current(id)).isPresent();
+    verify(operations, never()).execute(any(), any(), any());
+    final UUID plan = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    when(harness.start(any())).thenReturn(confirm(plan), completed("""
+        {"outcome":"verified","evidence":"Verified installed binary."}
+        """));
+    run(next(""));
+    run(next(""));
+    verify(operations).execute(source, request, install);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
   }
 
   @Test

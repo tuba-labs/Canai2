@@ -1,0 +1,58 @@
+package org.tubalabs.canai.app.codebase;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+
+@Component
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "canai.engine.enabled", matchIfMissing = true)
+class CodebaseSchedule {
+  private final RestartAdmission admission;
+  private final BoardBaseService boards;
+  private final CodebaseMemory memory;
+  private final AtomicBoolean running = new AtomicBoolean();
+
+  @Scheduled(fixedDelay = 30000, initialDelay = 5000)
+  void poll() throws IOException {
+    final Optional<Permit> scan = admission.background();
+    if (scan.isEmpty()) {
+      return;
+    }
+    try (final Permit ignored = scan.orElseThrow()) {
+      if (!running.compareAndSet(false, true)) {
+        return;
+      }
+      try {
+        final List<BoardBaseDbo> registered = boards.list();
+        Thread.startVirtualThread(() -> {
+          try {
+            for (final BoardBaseDbo board : registered) {
+              final Optional<Permit> next = admission.background();
+              if (next.isEmpty()) {
+                return;
+              }
+              try (final Permit task = next.orElseThrow()) {
+                memory.refresh(board);
+              }
+            }
+          } finally {
+            running.set(false);
+          }
+        });
+      } catch (final IOException | RuntimeException | Error failure) {
+        running.set(false);
+        throw failure;
+      }
+    }
+  }
+}
