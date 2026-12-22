@@ -1,0 +1,20 @@
+ticketId: "CA-261222-7CELQM"
+id: "b4a75725-5e37-4089-a3e8-bc34efa876c9"
+successfullyCalled: true
+timestamp: "2026-12-22T22:23:06.183549Z"
+tokenUse:
+  inputTokens: 92540
+  cachedInputTokens: 67741
+  outputTokens: 227
+sessionId: "01a29fd9-abc0-7eb0-8566-112a1190006a"
+timing:
+  elapsedMs: 14142
+  testMs: 0
+  commandMs: 0
+  modelMs: 10120
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.23456840"
