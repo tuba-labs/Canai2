@@ -1,0 +1,9 @@
+ticketId: "CA-261222-G2XKXD"
+id: "7df7985f-a2e4-3e7b-81c9-d03d5abba89f"
+source: "c9474ea574a2a9b4baee8f91d6920dbd98776847"
+inputs:
+  sourceBranch: "canai/CA-261222-G2XKXD"
+  source: "c9474ea574a2a9b4baee8f91d6920dbd98776847"
+  targetBranch: "test"
+  target: "896058b3bf7d4d5f8cc1cd28e9917a64e779ffbe"
+publicationIteration: 1
