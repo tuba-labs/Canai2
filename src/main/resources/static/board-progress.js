@@ -17,30 +17,37 @@ function duration(milliseconds) {
   return parts.join(" ");
 }
 
-function progressTitle(bar, now) {
+function elapsedSince(timestamp, now) {
+  const start = Number(timestamp);
+  return start > 0 && start <= now ? duration(now - start) : "";
+}
+
+function progressTitle(bar, now, totalTime, activityTime) {
   const percent = bar.hasAttribute("value") ? bar.value : null;
   const lines = percent === null ? [] : [`Estimated ${percent}%`];
   if (bar.dataset.status) lines.push(bar.dataset.status);
   const start = Number(bar.dataset.stepStartMs);
-  if (start > 0 && start <= now) {
-    const elapsed = now - start;
-    lines.push(`Started ${localTime(start, now)}`, `Running for ${duration(elapsed)}`);
-    if (elapsed > 0 && percent > 1 && percent < 100) {
-      const total = elapsed * 100 / percent;
-      lines.push(`Estimated total running time ${duration(total)}`,
-        `Expected completion ${localTime(start + total, now)}`);
-    }
+  if (totalTime) lines.push(`Started ${localTime(start, now)}`, `Running for ${totalTime}`);
+  if (activityTime) lines.push(`Current activity ${activityTime}`);
+  const elapsed = now - start;
+  if (totalTime && elapsed > 0 && percent > 1 && percent < 100) {
+    const total = elapsed * 100 / percent;
+    lines.push(`Estimated total running time ${duration(total)}`,
+      `Expected completion ${localTime(start + total, now)}`);
   }
   return lines.join("\n");
 }
 
 export function updateProgressTitles(board, now = Date.now()) {
-  for (const label of board.querySelectorAll("[data-activity-start-ms]")) {
-    const elapsed = duration(Math.max(0, now - Number(label.dataset.activityStartMs)));
-    if (label.textContent !== elapsed) label.textContent = elapsed;
-  }
   for (const bar of board.querySelectorAll("progress[data-step-start-ms]")) {
-    const title = progressTitle(bar, now);
+    const total = bar.parentElement.querySelector("[data-step-elapsed]");
+    const activity = bar.parentElement.querySelector("[data-activity-start-ms]");
+    const totalTime = elapsedSince(bar.dataset.stepStartMs, now);
+    const activityTime = elapsedSince(activity?.dataset.activityStartMs, now);
+    const label = totalTime ? `Total ${totalTime}` : "";
+    if (total && total.textContent !== label) total.textContent = label;
+    if (activity && activity.textContent !== activityTime) activity.textContent = activityTime;
+    const title = progressTitle(bar, now, totalTime, activityTime);
     if (bar.title !== title) bar.title = title;
   }
 }
