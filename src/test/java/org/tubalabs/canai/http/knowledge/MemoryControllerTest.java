@@ -629,6 +629,59 @@ class MemoryControllerTest {
   }
 
   @Test
+  void combinesTextAndCategoryAndKeepsOnlyMatchingFiltersAfterEdits(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "search");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo entry = catalog.createProduct("Dialogs", List.of("UI"), "Restore focus.");
+    catalog.createProduct("Menus", List.of("UI"), "Keyboard shortcuts.");
+    catalog.createProduct("Tests", List.of("Testing"), "Check focus.");
+    final String path = "/r/search/knowledge";
+    final String selected = path + "?entry=" + entry.entryId();
+    final String html = mvc.perform(get(path).param("category", "ui").param("text", " FOCUS "))
+        .andExpect(status().isOk()).andExpect(model().attribute("selected", entry))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains(selected + "&amp;category=UI&amp;text=FOCUS", "Clear filters",
+        "name=\"text\" value=\"FOCUS\"").doesNotContain(">Menus<", ">Tests<");
+    mvc.perform(get(path).param("text", "unknown")).andExpect(status().isOk())
+        .andExpect(model().attributeDoesNotExist("selected"))
+        .andExpect(content().string(containsString("No entries match")));
+    final MockHttpSession session = new MockHttpSession();
+    mvc.perform(post(path).session(session).param("token", FormToken.forSession(session))
+        .param("entry", entry.entryId().toString()).param("revision", entry.revision())
+        .param("category", "UI").param("text", "focus").param("title", "Dialogs")
+        .param("categories", "UI").param("body", "Close on Escape."))
+        .andExpect(redirectedUrl(selected + "&category=UI"));
+  }
+
+  @Test
+  void filtersLessonAdviceAndKeepsSearchAfterDeletion(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "advice-search");
+    final LessonService lessons = knowledge.lessonsForBoard(board);
+    final LessonDbo lesson = lessons.create("Dialogs", "Restore focus.", List.of("UI"),
+        Optional.empty());
+    lessons.create("Menus", "Use shortcuts.", List.of("UI"), Optional.empty());
+    lessons.create("Keyboard", "Check focus.", List.of("Testing"), Optional.empty());
+    final String path = "/r/advice-search/knowledge/lessons";
+    mvc.perform(get(path).param("text", "focus").param("category", "UI"))
+        .andExpect(status().isOk()).andExpect(model().attribute("lessons", List.of(lesson)))
+        .andExpect(content().string(containsString(
+            "lesson=" + lesson.entryId() + "&amp;text=focus")));
+    final MockHttpSession session = new MockHttpSession();
+    mvc.perform(post(path + "/" + lesson.entryId() + "/delete").session(session)
+        .param("token", FormToken.forSession(session))
+        .param("revision", lesson.revision().toString())
+        .param("confirm", "true").param("category", "UI").param("text", "focus"))
+        .andExpect(redirectedUrl(path + "?category=UI&text=focus"));
+    mvc.perform(get(path).param("text", "focus").param("category", "UI"))
+        .andExpect(status().isOk()).andExpect(model().attributeDoesNotExist("selected"))
+        .andExpect(content().string(containsString("No lessons match")));
+  }
+
+  @Test
   void opensAndFiltersCachedLessonsWithTheCatalogUnavailableOnDisk(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {

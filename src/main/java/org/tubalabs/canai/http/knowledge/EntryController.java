@@ -36,44 +36,50 @@ class EntryController {
 
   @GetMapping
   ModelAndView entries(@PathVariable("id") String id, HttpSession session,
-      @RequestParam(name = "entry", defaultValue = "") String entry) throws IOException {
-    return entries.editor(page.board(id), session, entry, false);
+      @RequestParam(name = "entry", defaultValue = "") String entry,
+      @ModelAttribute KnowledgeFilter filter) throws IOException {
+    return entries.editor(page.board(id), session, entry, false, filter);
   }
 
   @GetMapping("/new")
-  ModelAndView create(@PathVariable("id") String id, HttpSession session) throws IOException {
-    return entries.editor(page.board(id), session, "", true);
+  ModelAndView create(@PathVariable("id") String id, HttpSession session,
+      @ModelAttribute KnowledgeFilter filter) throws IOException {
+    return entries.editor(page.board(id), session, "", true, filter);
   }
 
   @PostMapping("/new")
   ModelAndView create(@PathVariable("id") String id, HttpSession session,
       RedirectAttributes redirect, @RequestParam("token") String token,
-      @ModelAttribute KnowledgeForm form) throws IOException {
+      @ModelAttribute KnowledgeForm form, @ModelAttribute KnowledgeFilter filter)
+      throws IOException {
     FormToken.require(session, token, "Reopen the new entry form.");
-    return save(page.board(id), session, redirect, form, Optional.empty(), "");
+    return save(page.board(id), session, redirect, form, Optional.empty(), "", filter);
   }
 
   @PostMapping
   ModelAndView edit(@PathVariable("id") String id, HttpSession session, RedirectAttributes redirect,
       @RequestParam("token") String token, @RequestParam("entry") UUID entry,
-      @RequestParam("revision") String revision, @ModelAttribute KnowledgeForm form)
-      throws IOException {
+      @RequestParam("revision") String revision, @ModelAttribute KnowledgeForm form,
+      @ModelAttribute KnowledgeFilter filter) throws IOException {
     FormToken.require(session, token, "Reopen the entry.");
-    return save(page.board(id), session, redirect, form, Optional.of(entry), revision);
+    return save(page.board(id), session, redirect, form, Optional.of(entry), revision, filter);
   }
 
   private ModelAndView save(BoardBaseDbo board, HttpSession session, RedirectAttributes redirect,
-      KnowledgeForm form, Optional<UUID> entry, String revision) {
+      KnowledgeForm form, Optional<UUID> entry, String revision, KnowledgeFilter filter) {
     final UUID id = entry.orElseGet(UUID::randomUUID);
+    final boolean creating = entry.isEmpty();
     try {
       final MemoryService catalog = knowledge.forBoard(board);
-      final List<String> names = form.validate(true, catalog.listCategories());
+      final List<String> categories = catalog.listCategories();
+      final List<String> names = form.validate(true, categories);
       final Optional<MemoryDbo> current = entry.flatMap(catalog::find);
-      if (entry.isPresent() && current.isEmpty()) {
-        return entries.editor(board, session, id.toString(), false).addObject("draft", form);
+      if (!creating && current.isEmpty()) {
+        return entries.editor(board, session, id.toString(), false, filter)
+            .addObject("draft", form);
       }
-      if (entry.isPresent() && revision.isEmpty()) {
-        return KnowledgePage.error(entries.editor(board, session, id.toString(), false),
+      if (!creating && revision.isEmpty()) {
+        return KnowledgePage.error(entries.editor(board, session, id.toString(), false, filter),
             HttpStatus.CONFLICT, "Check the saved version before saving this draft.")
             .addObject("draft", form).addObject("stale", true);
       }
@@ -81,19 +87,23 @@ class EntryController {
       final MemoryDbo result = MemoryDbo.draft(key, names, form.body()).toBuilder()
           .entryId(id).title(form.title().strip()).memorySummary(form.summary().strip()).build();
       catalog.saveReviewed(result, revision);
+      redirect.addAttribute("entry", id);
+      filter.resolve(catalog.aliases(), categories).afterSave(redirect, names,
+          result.title(), result.memorySummary(), result.memory());
     } catch (final KnowledgeForm.Invalid e) {
-      return KnowledgePage.error(entries.editor(board, session, id.toString(), entry.isEmpty()),
-          HttpStatus.BAD_REQUEST, e.getMessage()).addObject("field", e.field)
-          .addObject("draft", form);
+      final ModelAndView view = entries.editor(board, session, id.toString(), creating, filter);
+      return KnowledgePage.error(view, HttpStatus.BAD_REQUEST, e.getMessage())
+          .addObject("field", e.field).addObject("draft", form);
     } catch (final MemoryReviewConflict e) {
-      return KnowledgePage.error(entries.editor(board, session, id.toString(), entry.isEmpty()),
-          HttpStatus.CONFLICT, e.getMessage()).addObject("draft", form).addObject("stale", true);
+      final ModelAndView view = entries.editor(board, session, id.toString(), creating, filter);
+      return KnowledgePage.error(view, HttpStatus.CONFLICT, e.getMessage())
+          .addObject("draft", form).addObject("stale", true);
     } catch (final IOException | UncheckedIOException e) {
       log.error("Could not save entry on board {}", board.id(), e);
-      return KnowledgePage.error(entries.editor(board, session, id.toString(), entry.isEmpty()),
-          HttpStatus.INTERNAL_SERVER_ERROR, "Could not save the entry.").addObject("draft", form);
+      final ModelAndView view = entries.editor(board, session, id.toString(), creating, filter);
+      return KnowledgePage.error(view, HttpStatus.INTERNAL_SERVER_ERROR,
+          "Could not save the entry.").addObject("draft", form);
     }
-    redirect.addAttribute("entry", id);
     redirect.addFlashAttribute("knowledgeNotice", "Entry saved.");
     return new ModelAndView("redirect:/r/{id}/knowledge");
   }
