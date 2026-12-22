@@ -1,0 +1,1 @@
+{"outcome":"escalate","reason":"Adding Other with a comment changes interview behavior and answer validation. The current UI restricts choices to supplied options, and the server rejects custom answers. Standard implementation must update both while preserving existing choices and saved answers. Checkout unchanged. No tests or publication performed."}
