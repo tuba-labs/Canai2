@@ -1,0 +1,16 @@
+id: "00beed59-2649-30d5-8fa7-e6312f789bf3"
+sequence: 72
+ticket: "CA-261222-JFMXQW"
+proposal: !<create>
+  filename: "002bdeb1-ebda-36e3-803d-759b3719e47e.md"
+  categories:
+  - "workflow"
+  content: "Ticket and investigation interviews offer Other for constrained questions.\
+    \ Require a nonblank comment explaining the alternative. Preserve supplied choices\
+    \ and explicit skips."
+origin:
+  ticketId: "CA-261222-JFMXQW"
+  exchange: "79ebbdb9-14b6-45a0-beea-3d07f18a3944"
+  source: "7e813bb0f4e1ef1cc0658019d6d1271b4bbe9425"
+summary: "Allow alternative answers to constrained interview questions."
+entryId: "0e0bd3ad-ee86-36ce-8f0c-3ff12d316c5c"
