@@ -181,12 +181,19 @@ class PromptSettingsControllerTest {
     final String guide = page(mvc, board + "/permissions", PromptType.YOLO_EXECUTE);
     assertThat(guide).contains("Studio settings", "href=\"/r/studio/\"",
         "data-active-tab=\"permissions\"", "data-settings-panel=\"permissions\"",
-        "Enabled · Planning off", "href=\"/r/studio/settings#yolo-title\"",
+        "Enabled · Planning off", "href=\"#yolo-title\"", "id=\"yolo-title\"",
+        "action=\"/r/studio/settings/permissions/yolo\"", "name=\"settingsToken\"",
         "Anyone with board access", "server account", "restart the server")
         .doesNotContain("client certificate", "confidential-repository", "Private template",
             runtime.toString());
     assertThat(page(mvc, board + "/permissions", PromptType.DESIGN))
-        .contains("outside the repository").doesNotContain("Private template");
+        .contains("outside the repository", "id=\"yolo-enabled\"", "id=\"yolo-planning\"")
+        .doesNotContain("Private template");
+    assertThat(page(mvc, "/settings/permissions", PromptType.YOLO_PLAN))
+        .contains("href=\"/r/studio/settings/permissions#yolo-title\"")
+        .doesNotContain("id=\"yolo-enabled\"", "id=\"yolo-planning\"");
+    assertThat(page(mvc, board + "/permissions", PromptType.DREAMING))
+        .contains("href=\"/r/studio/settings#dreaming\"");
     assertThat(local).hasContent(policy);
     assertThat(override).hasContent("Private template");
     assertThat(prompts.resolve(".baselines/design.md")).doesNotExist();
