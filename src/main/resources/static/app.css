@@ -1244,7 +1244,7 @@ textarea#interview-answer, .interview-comment textarea {
   width: 1.35rem;
   height: 1.35rem;
 }
-.ticket-card-type { flex: none; margin-top: .275rem; color: var(--green); }
+.ticket-card-type { order: 1; flex: none; margin-top: .275rem; color: var(--green); }
 .ticket-card-header h3 a { color: var(--ink); text-decoration: none; }
 .ticket-card-header h3 a:hover { text-decoration: underline; }
 .ticket-card-header h1 { overflow-wrap: anywhere; }
