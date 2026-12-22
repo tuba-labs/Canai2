@@ -1,0 +1,10 @@
+ticketId: "CA-261222-GUP5GK"
+id: "5ded6d9d-6497-4ce2-b1d5-9512d30bc237"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "d3afc4dc-a38b-4781-9416-5440668e9863"
+interval:
+  startMs: 345521
+  endMs: 349045
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

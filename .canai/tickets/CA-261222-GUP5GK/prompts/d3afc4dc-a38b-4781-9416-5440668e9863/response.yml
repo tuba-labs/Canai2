@@ -1,0 +1,20 @@
+ticketId: "CA-261222-GUP5GK"
+id: "d3afc4dc-a38b-4781-9416-5440668e9863"
+successfullyCalled: true
+timestamp: "2026-12-22T12:30:22.6597569Z"
+tokenUse:
+  inputTokens: 7724915
+  cachedInputTokens: 7584784
+  outputTokens: 19700
+sessionId: "01a29dad-3adc-7eb3-983e-c767160fbb45"
+timing:
+  elapsedMs: 917509
+  testMs: 168148
+  commandMs: 121028
+  modelMs: 549448
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "4.94296160"

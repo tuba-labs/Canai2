@@ -1,0 +1,16 @@
+id: "077e5227-4e92-327c-a3e9-5723a00d3b11"
+sequence: 73
+ticket: "CA-261222-GUP5GK"
+proposal: !<create>
+  filename: "21d97c53-9e45-3e06-ad37-cacfd23fe4d3.md"
+  categories:
+  - "workflow"
+  content: "Deleting a category preserves ticket links so missing targets appear in\
+    \ Problems. Moving entries retains their IDs and leaves the destination category’\
+    s color and instructions unchanged."
+origin:
+  ticketId: "CA-261222-GUP5GK"
+  exchange: "d3afc4dc-a38b-4781-9416-5440668e9863"
+  source: "706bbd1b9e1730717338d145d09720257421d39c"
+summary: "Preserve ticket links and destination settings during category removal."
+entryId: "a0ed7696-d18a-3e7f-887c-373f17c1704a"
