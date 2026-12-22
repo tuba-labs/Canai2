@@ -1,0 +1,1 @@
+An interrupted, invalid or incomplete review resumes without marking unfinished files as covered. Successfully reviewed files yielding no findings remain covered, and completed findings are not duplicated.

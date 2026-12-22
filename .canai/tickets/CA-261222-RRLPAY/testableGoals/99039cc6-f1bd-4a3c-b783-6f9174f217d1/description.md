@@ -1,0 +1,1 @@
+Deep Dream, scheduled Dreaming and on-demand Dreaming each accept and retain more than 24 distinct valid findings. Duplicate filtering does not cause remaining discoveries to be silently lost, and previously recorded exchanges remain readable.

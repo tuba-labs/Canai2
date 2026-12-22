@@ -1,0 +1,1 @@
+A fixture containing distinctive instructions in root and nested AGENTS.md files and applicable override files demonstrates that their content is absent from Dreaming agent context and findings. Direct citations to excluded files are rejected, while unrelated repository workflows retain their existing instruction handling.

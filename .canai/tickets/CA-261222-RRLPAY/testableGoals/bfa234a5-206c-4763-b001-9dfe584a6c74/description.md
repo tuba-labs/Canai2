@@ -1,0 +1,1 @@
+After all eligible files have been examined, subsequent automatic runs do not select unchanged files again. Adding or changing a file makes it eligible without restarting coverage of the entire repository.

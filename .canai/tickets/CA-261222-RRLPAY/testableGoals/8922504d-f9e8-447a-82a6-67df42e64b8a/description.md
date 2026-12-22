@@ -1,0 +1,1 @@
+Start investigation leaves a finding pending, and existing investigation and Development log links open the correct finding. Regression decisions, removal confirmation, stale-write protection and explicit publication consent remain functional.

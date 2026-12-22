@@ -1,0 +1,1 @@
+Review progress and decisions survive reopening the page and restarting Canai. History retains the original proposal, evidence, final decision and accepted wording where applicable.

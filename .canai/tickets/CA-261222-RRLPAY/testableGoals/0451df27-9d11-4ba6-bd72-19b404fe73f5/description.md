@@ -1,0 +1,1 @@
+On a repository with no Canai tickets, regular Dreaming progressively examines previously unreviewed eligible files in bounded batches. A direct change to the testing branch is discovered independently of ticket activity.
