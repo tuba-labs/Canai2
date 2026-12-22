@@ -1,0 +1,10 @@
+ticketId: "CA-261222-JFMXQW"
+id: "c5934856-9d34-490f-b094-2b7cf23264f8"
+type: "MICRO_IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-22T11:03:16.6604489Z"
+contextRevision: "c63742fcf5cfd1af68e4ffa57933bf43b2974b1f"
