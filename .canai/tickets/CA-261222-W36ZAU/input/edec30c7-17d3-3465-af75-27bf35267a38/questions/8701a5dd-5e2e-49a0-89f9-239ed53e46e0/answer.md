@@ -1,0 +1,1 @@
+Send both cases to manual testing without source changes
