@@ -95,18 +95,15 @@ class RemoteYoloTest {
   }
 
   @Test
-  void boardSettingsRequireSessionAndSameOrigin(@Autowired MockMvc mvc,
+  void boardSettingsRequireSessionAcrossProxyOrigins(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings) throws Exception {
     assertThat(settings.yolo(board).enabled()).isFalse();
     assertThat(settings.yolo(board).planningRequired()).isTrue();
     mvc.perform(save("expired").with(remote())).andExpect(status().isForbidden())
         .andExpect(header().doesNotExist(DENIED));
-    mvc.perform(save(token).header("Origin", "https://another.test").with(remote()))
-        .andExpect(status().isForbidden()).andExpect(header().exists(DENIED));
-    mvc.perform(save(token).header("Origin", "https://board.test").with(remote()))
-        .andExpect(status().isForbidden());
     assertThat(settings.yolo(board).enabled()).isFalse();
-    mvc.perform(save(token).with(remote())).andExpect(status().is3xxRedirection());
+    mvc.perform(save(token).header("Origin", "https://another.test").with(remote()))
+        .andExpect(status().is3xxRedirection()).andExpect(header().doesNotExist(DENIED));
     assertThat(settings.yolo(board).enabled()).isTrue();
     assertThat(settings.yolo(board).planningRequired()).isFalse();
     mvc.perform(post(base + "/settings").session(session).param("settingsToken", token)
@@ -131,8 +128,6 @@ class RemoteYoloTest {
     mvc.perform(prompt("/settings/prompts", review).with(remote()))
         .andExpect(status().isForbidden());
     mvc.perform(prompt(path, review).header("Origin", "null").with(remote()))
-        .andExpect(status().isForbidden());
-    mvc.perform(prompt(path, review).with(remote()))
         .andExpect(flash().attributeExists("promptSaved"));
     mvc.perform(get(path).param("type", "YOLO_EXECUTE").with(remote()))
         .andExpect(content().string(containsString("Board instructions")));
@@ -143,7 +138,6 @@ class RemoteYoloTest {
   void directExecutionRequiresExplicitRemoteReady(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings, @Autowired BoardMcpAccess mcp) throws Exception {
     settings.saveYolo(board, true, false);
-    mvc.perform(register().header("Origin", "null")).andExpect(status().isForbidden());
     mvc.perform(ticketPost(tickets).param("ticketType", "YOLO").with(remote()))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Warning — unrestricted server access")));
@@ -158,23 +152,25 @@ class RemoteYoloTest {
         .andExpect(content().string(containsString("Ready · authorize unrestricted execution")))
         .andReturn();
     final String revision = (String) editor.getModelAndView().getModel().get("childrenRevision");
-    mvc.perform(ticketPost(detail + "/edit").param("version", "1")
-        .param("childrenRevision", revision).header("Origin", "null"))
+    mvc.perform(post(detail + "/edit").session(session).param("version", "1")
+        .param("childrenRevision", revision).with(remote()))
         .andExpect(status().isForbidden());
     mvc.perform(ticketPost(tickets + "/todo-actions").param("selected", key + ":1")
-        .param("action", "DELETE").header("Origin", "null")).andExpect(status().isForbidden());
+        .param("action", "READY").with(remote())).andExpect(status().is3xxRedirection());
+    assertThat(store.metadata(key).ready()).isFalse();
     mvc.perform(ticketPost(detail + "/edit").param("ticketType", "YOLO")
         .param("version", "1").param("childrenRevision", revision).param("title", "Edited")
         .param("ready", "true").param("priority", "HIGH").with(remote()))
         .andExpect(status().is3xxRedirection());
     assertThat(store.metadata(key).title()).isEqualTo("Edited");
     assertThat(store.metadata(key).ready()).isFalse();
-    mvc.perform(ready(key, false).header("Origin", "null")).andExpect(status().isForbidden());
     mvc.perform(post(detail + "/yolo/ready").param("ticketToken", "expired")
         .param("version", "2").param("planning", "false").with(remote()))
         .andExpect(status().isForbidden()).andExpect(header().doesNotExist(DENIED));
     assertThat(store.metadata(key).status()).isEqualTo(TicketStatus.TODO);
-    mvc.perform(ready(key, false).with(remote())).andExpect(status().is3xxRedirection());
+    final MockHttpServletRequestBuilder ready = ready(key, false).with(remote());
+    mvc.perform(ready).andExpect(status().is3xxRedirection());
+    mvc.perform(ready).andExpect(flash().attributeExists("ticketActionError"));
     assertThat(store.metadata(key).ticketSubState()).contains(TicketStatus.RUNNING.substate()
         .YOLO_EXECUTE);
     mvc.perform(post("/mcp/boards/" + id).with(remote())
@@ -196,7 +192,8 @@ class RemoteYoloTest {
     final MockHttpServletRequestBuilder approve = review(key, "APPROVE");
     mvc.perform(ticketPost(tickets + "/" + key + "/yolo/review").header("Origin", "null")
         .param("version", "1").param("round", UUID.randomUUID().toString())
-        .param("decision", "APPROVE").param("digest", "old")).andExpect(status().isForbidden());
+        .param("decision", "APPROVE").param("digest", "old"))
+        .andExpect(flash().attributeExists("ticketActionError"));
     assertThat(store.metadata(key).ticketSubState()).contains(TicketStatus.RUNNING.substate()
         .YOLO_PLAN);
     assertThat(store.input().current(key)).isPresent();
@@ -229,8 +226,9 @@ class RemoteYoloTest {
     final String detail = tickets + "/" + key;
     final UUID goal = store.goals().list(key, false).getFirst().id();
     mvc.perform(ticketPost(tickets + "/approve-all").param("selected", key + ":1")
-        .header("Origin", "null"))
-        .andExpect(status().isForbidden());
+        .header("Origin", "null").with(remote()))
+        .andExpect(status().is3xxRedirection());
+    assertThat(store.metadata(key).status()).isEqualTo(TicketStatus.TEST);
     mvc.perform(ticketPost(detail + "/goals/" + goal + "/verdict").param("result", "PASSED")
         .param("responseVersion", "1").with(remote())).andExpect(status().is3xxRedirection());
     final MockHttpServletRequestBuilder accept = ticketPost(detail + "/yolo/accept")
@@ -317,9 +315,10 @@ class RemoteYoloTest {
   private RequestPostProcessor remote() {
     return request -> {
       request.setRemoteAddr("192.0.2.10");
-      request.addHeader("Host", "board.test");
+      request.addHeader("Host", "backend.test");
+      request.addHeader("Sec-Fetch-Site", "cross-site");
       if (request.getHeader("Origin") == null) {
-        request.addHeader("Origin", "http://board.test");
+        request.addHeader("Origin", "https://board.test");
       }
       return request;
     };

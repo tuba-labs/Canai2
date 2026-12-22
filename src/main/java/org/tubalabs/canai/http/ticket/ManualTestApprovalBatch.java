@@ -33,10 +33,6 @@ final class ManualTestApprovalBatch {
         .distinct().toList();
   }
 
-  List<TicketId> tickets() {
-    return checks.stream().map(Selection::ticket).toList();
-  }
-
   Result run(ProgressReporter updates) {
     final List<String> issues = new ArrayList<>();
     final int total = checks.size();

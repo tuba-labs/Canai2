@@ -1,6 +1,5 @@
 package org.tubalabs.canai.http.ticket;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
@@ -32,7 +31,6 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.http.BoardBatchResponse;
 import org.tubalabs.canai.http.BoardBatchResponse.Result;
-import org.tubalabs.canai.http.BoardOperationAccess;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.tools.ProgressReporter;
 
@@ -46,14 +44,13 @@ class TodoActionController {
   private final TicketActionManager actions;
   private final BoardTicketDeletion deletion;
   private final BoardBatchResponse batches;
-  private final BoardOperationAccess access;
 
   @PostMapping("/r/{id}/tickets/todo-actions")
   String apply(@PathVariable String id, @RequestParam Action action,
       @RequestParam(required = false) List<String> selected,
       @RequestParam(name = "ticketToken", defaultValue = "") String token,
       @RequestHeader HttpHeaders headers, HttpServletResponse response,
-      HttpServletRequest request, HttpSession session, RedirectAttributes redirect)
+      HttpSession session, RedirectAttributes redirect)
       throws IOException {
     FormToken.require(session, token, "Reload the board before changing tickets.");
     if (!startup.ready()) {
@@ -66,9 +63,6 @@ class TodoActionController {
     }
     final List<TodoSelection> checks = TodoSelection.parse(selected);
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    if (checks.stream().anyMatch(check -> store.isYolo(check.id()))) {
-      access.require(request, board);
-    }
     return batches.send(headers, response, redirect,
         updates -> run(board, store, checks, action, updates));
   }

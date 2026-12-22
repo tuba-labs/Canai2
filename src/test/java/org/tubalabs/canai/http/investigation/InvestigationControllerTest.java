@@ -287,10 +287,7 @@ class InvestigationControllerTest {
     path = "/r/" + board.id() + "/investigations/" + key;
     mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
         .param("ticket", id.value()).param("revision", "new").param("text", "Explain storage")
-        .header("Origin", "null"))
-        .andExpect(status().isForbidden());
-    mvc.perform(local("messages", "new").param("ticket", id.value())
-            .param("text", "Explain storage"))
+        .header("Origin", "null").header("Sec-Fetch-Site", "cross-site"))
         .andExpect(status().isAccepted());
     final Pending first = pending.poll(5, TimeUnit.SECONDS);
     first.complete(ANSWER, thread);
@@ -425,8 +422,6 @@ class InvestigationControllerTest {
     settings.saveYolo(board, true, false);
     final String page = body(mvc.perform(get(draft).header("Host", LOCAL)).andReturn());
     assertThat(page).contains("id=\"yolo-mode\"", "data-yolo=\"false\"");
-    mvc.perform(task("new", false, "remote").header("Origin", "http://other.test"))
-        .andExpect(status().isForbidden());
     mvc.perform(task("new", true, "stale")).andExpect(status().isConflict());
     when(harness.enabled()).thenReturn(false);
     mvc.perform(task("new", false, "invalid engine")).andExpect(status().isBadRequest());
@@ -438,7 +433,8 @@ class InvestigationControllerTest {
     mvc.perform(multipart(path + "/messages").file(file).session(session).header("Host", LOCAL)
         .header("X-Canai-Token", token).param("revision", "new").param("yolo", "true")
         .param("planning", "false").param("text", "Check local example")
-        .param("model", "chat").param("effort", "LOW")).andExpect(status().isAccepted());
+        .param("model", "chat").param("effort", "LOW").with(remote()))
+        .andExpect(status().isAccepted());
     final Pending first = standalone(HarnessRequest.Access.YOLO);
     first.request().progress().accept(new HarnessProgress(OptionalInt.of(33), "Inspecting"));
     mvc.perform(get(path + "/snapshot").header("Host", LOCAL))
@@ -471,9 +467,7 @@ class InvestigationControllerTest {
     assertThat(first.request().choice().effort()).isEqualTo(AIEffort.LOW);
     final UUID attachment = saved.files().findFirst().orElseThrow().id();
     final String download = path + "/files/" + attachment;
-    for (final String url : List.of(path, path + "/snapshot", download, path + "/events")) {
-      mvc.perform(get(url).header("Origin", "null")).andExpect(status().isForbidden());
-    }
+    mvc.perform(get(path).header("Origin", "null")).andExpect(status().isOk());
     mvc.perform(get(download).with(remote())).andExpect(content().bytes(new byte[]{42}));
     mvc.perform(get(path + "/snapshot").header("Host", LOCAL))
         .andExpect(jsonPath("$.canSuggest").value(false))
@@ -485,7 +479,8 @@ class InvestigationControllerTest {
         .andExpect(status().isConflict());
     mvc.perform(local("messages", saved.revision()).param("kind", "SINGLE"))
         .andExpect(status().isConflict());
-    mvc.perform(task(saved.revision(), false, "Inspect it")).andExpect(status().isAccepted());
+    mvc.perform(task(saved.revision(), false, "Inspect it").with(remote()))
+        .andExpect(status().isAccepted());
     final Pending second = standalone(HarnessRequest.Access.YOLO);
     assertThat(second.request().workspace()).isEqualTo(first.request().workspace());
     assertThat(second.request().runDirectory()).isNotEqualTo(first.request().runDirectory());
@@ -500,7 +495,7 @@ class InvestigationControllerTest {
     assertThat(cards).contains("yolo-badge", "Check local example");
     room.archive(done.revision());
     final String archive = body(mvc.perform(get(home + "investigations/archive")
-        .header("Host", LOCAL)).andReturn());
+        .with(remote())).andReturn());
     assertThat(archive).contains("yolo-badge", "Check local example");
     assertThat(body(mvc.perform(get(path).header("Host", LOCAL)).andReturn()))
         .contains("yolo-investigation")
@@ -509,8 +504,9 @@ class InvestigationControllerTest {
         .param("revision", room.read().revision()).param("title", done.header().title())
         .param("archived", "false").with(remote())).andExpect(status().is2xxSuccessful());
     settings.saveYolo(board, false, false);
-    mvc.perform(task(room.read().revision(), false, "again")).andExpect(status().isConflict());
-    mvc.perform(get(path + "/snapshot").header("Host", LOCAL))
+    mvc.perform(task(room.read().revision(), false, "again").with(remote()))
+        .andExpect(status().isConflict());
+    mvc.perform(get(path + "/snapshot").with(remote()))
         .andExpect(jsonPath("$.yolo").value(true)).andExpect(jsonPath("$.archived").value(false))
         .andExpect(jsonPath("$.history.length()").value(2));
     verify(git, never()).refresh(any(), any(), any(), any());
@@ -521,8 +517,8 @@ class InvestigationControllerTest {
     return request -> {
       request.setRemoteAddr("192.0.2.10");
       request.removeHeader("Host");
-      request.addHeader("Host", "board.test");
-      request.setSecure(true);
+      request.addHeader("Host", "backend.test");
+      request.addHeader("Sec-Fetch-Site", "same-site");
       request.addHeader("Origin", "https://board.test");
       return request;
     };
@@ -545,21 +541,23 @@ class InvestigationControllerTest {
     final MvcResult feed = mvc.perform(get(path + "/events").with(remote()))
         .andExpect(status().isOk()).andReturn();
     events(feed, "event:conversation", "Inspect uptime.");
-    mvc.perform(decision(plan, "APPROVE").header("Origin", "null"))
-        .andExpect(status().isForbidden());
     verify(harness).start(any());
     mvc.perform(decision(plan, "APPROVE").with(remote())).andExpect(status().isAccepted());
     standalone(HarnessRequest.Access.YOLO).complete(ANSWER, thread);
     finished();
+    mvc.perform(decision(plan, "APPROVE").with(remote())).andExpect(status().isConflict());
     mvc.perform(get(path + "/snapshot").with(remote())).andExpect(jsonPath("$.yolo").value(true));
     verify(harness, times(2)).start(any());
   }
 
   @Test
-  void workerRechecksAuthorizationBeforeStartingCodex(@Autowired InvestigationManager manager,
+  void workerRechecksEnablementBeforeStartingCodex(@Autowired InvestigationManager manager,
       @Autowired BoardSettingsManager settings) throws Exception {
     administration(manager, settings, false);
-    room.administer("new", false, "Check the service", List.of(), Optional.empty(), () -> false);
+    synchronized (settings) {
+      room.administer("new", false, "Check the service", List.of(), Optional.empty());
+      settings.saveYolo(board, false, false);
+    }
     final Conversation failed = finished();
     assertThat(failed.latest().orElseThrow().attempt().status()).isEqualTo(Status.FAILED);
     assertThatThrownBy(() -> room.retry(failed.revision()))
@@ -577,10 +575,9 @@ class InvestigationControllerTest {
     standalone(HarnessRequest.Access.READ_ONLY).complete("{\"answer\":\"Check space.\"}", thread);
     final Conversation plan = finished();
     mvc.perform(task(plan.revision(), true, "bypass")).andExpect(status().isConflict());
-    mvc.perform(decision(plan, "APPROVE").header("Origin", "https://another.test"))
-        .andExpect(status().isForbidden());
     mvc.perform(local("review", plan.revision()).param("decision", "APPROVE")
-        .param("digest", "old")).andExpect(status().isConflict());
+        .param("digest", "old").header("Origin", "https://another.test"))
+        .andExpect(status().isConflict());
     mvc.perform(decision(plan, "REQUEST_CHANGES").param("feedback", "Include free space"))
         .andExpect(status().isAccepted());
     final Pending revision = standalone(HarnessRequest.Access.READ_ONLY);

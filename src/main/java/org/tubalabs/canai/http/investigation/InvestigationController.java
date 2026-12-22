@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -103,10 +102,9 @@ class InvestigationController {
 
   @GetMapping("/archive")
   ModelAndView archive(@ModelAttribute("board") BoardBaseDbo board) throws IOException {
-    final boolean authorized = access.allowed(board);
     return new ModelAndView("board/investigation-archive")
         .addObject("archive", investigations.list(board).stream()
-            .filter(entry -> entry.item().archived() && (authorized || !entry.item().privateChat()))
+            .filter(entry -> entry.item().archived())
             .toList());
   }
 
@@ -157,14 +155,12 @@ class InvestigationController {
   }
 
   private YoloSettingsDbo yoloPolicy(BoardBaseDbo board) {
-    if (access.allowed(board)) {
-      try {
-        return settings.yolo(board);
-      } catch (final IOException unavailable) {
-        log.warn("YOLO settings unavailable for board {}", board.id());
-      }
+    try {
+      return settings.yolo(board);
+    } catch (final IOException unavailable) {
+      log.warn("YOLO settings unavailable for board {}", board.id());
+      return new YoloSettingsDbo(board.gitPath(), false, true);
     }
-    return new YoloSettingsDbo(board.gitPath(), false, true);
   }
 
   private List<String> categories(BoardBaseDbo board) {
@@ -225,14 +221,13 @@ class InvestigationController {
       throw new IllegalArgumentException("Link a ticket only on the first read-only message.");
     }
     if (yolo) {
-      final BooleanSupplier authorized = access.require(board);
       if (kind != Kind.CHAT || interview.isPresent() || planning == null) {
         throw new IllegalArgumentException("Send a message with the current YOLO plan setting.");
       }
       final InvestigationRoom room = "new".equals(revision)
           ? investigations.room(board, key, true) : access.room(board, key);
       room.administer(revision, planning, text,
-          TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, authorized);
+          TicketRegistrationChildren.uploads(attachments, attachmentIds), selected);
       return;
     }
     final Optional<List<String>> expertise = categories == null || kind != Kind.CHAT
@@ -263,8 +258,7 @@ class InvestigationController {
   void review(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision, @RequestParam String digest, @RequestParam Decision decision,
       @RequestParam(defaultValue = "") String feedback) throws IOException {
-    final BooleanSupplier authorized = access.require(board);
-    access.room(board, key).review(revision, digest, decision, feedback, authorized);
+    access.room(board, key).review(revision, digest, decision, feedback);
   }
 
   @PostMapping("/{key}/end-interview")
