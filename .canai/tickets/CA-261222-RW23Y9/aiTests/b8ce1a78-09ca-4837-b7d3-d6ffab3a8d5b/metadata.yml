@@ -1,0 +1,8 @@
+ticketId: "CA-261222-RW23Y9"
+id: "b8ce1a78-09ca-4837-b7d3-d6ffab3a8d5b"
+goalId: "00174924-2f69-4fb0-8067-d82d47aaf305"
+implementation:
+  exchange: "f084677d-6f71-4945-bcc7-94d11ffb3fd3"
+  source: "4985020b889921be8769d91953cf121ec1182aec"
+created: "2026-12-22T19:57:39.7479525Z"
+verdict: "PASSED"

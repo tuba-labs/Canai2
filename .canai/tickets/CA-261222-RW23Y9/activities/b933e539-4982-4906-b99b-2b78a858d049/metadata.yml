@@ -1,0 +1,10 @@
+ticketId: "CA-261222-RW23Y9"
+id: "b933e539-4982-4906-b99b-2b78a858d049"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "f084677d-6f71-4945-bcc7-94d11ffb3fd3"
+interval:
+  startMs: 434586
+  endMs: 436148
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

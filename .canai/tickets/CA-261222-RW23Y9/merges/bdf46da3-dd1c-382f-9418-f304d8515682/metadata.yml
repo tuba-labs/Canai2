@@ -1,0 +1,14 @@
+ticketId: "CA-261222-RW23Y9"
+id: "bdf46da3-dd1c-382f-9418-f304d8515682"
+source: "4985020b889921be8769d91953cf121ec1182aec"
+inputs:
+  sourceBranch: "canai/CA-261222-RW23Y9"
+  source: "4985020b889921be8769d91953cf121ec1182aec"
+  targetBranch: "test"
+  target: "457969316e45c044249b105d8cb95f9196ec53e6"
+verified: "09cecc45a083ca1976dd1fe0ab18082ae9ac71ca"
+reportExchange: "f084677d-6f71-4945-bcc7-94d11ffb3fd3"
+implementation:
+  exchange: "f084677d-6f71-4945-bcc7-94d11ffb3fd3"
+  source: "4985020b889921be8769d91953cf121ec1182aec"
+publicationIteration: 1

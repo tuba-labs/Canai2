@@ -1,0 +1,2 @@
+Posted 0 and 51 for each worker field and 0 and 11 for leases from Chrome. Checked rendered errors and ran controller and settings validation tests.
+Observed: All six requests returned HTTP 400 with the correct field name and range of 1 to 50 for workers or 1 to 10 for leases. Invalid saves preserved stored settings.

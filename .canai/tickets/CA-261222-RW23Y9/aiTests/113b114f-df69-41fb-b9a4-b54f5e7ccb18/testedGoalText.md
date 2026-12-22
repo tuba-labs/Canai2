@@ -1,0 +1,1 @@
+With sufficient eligible work, both write and read-only scheduling can independently admit more than 10 concurrent operations when configured accordingly, without exceeding their configured limits or changing resource lease enforcement.
