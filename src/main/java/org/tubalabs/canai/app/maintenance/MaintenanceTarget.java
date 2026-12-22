@@ -39,13 +39,16 @@ public final class MaintenanceTarget {
     if (!before.isRegularFile()) {
       throw new IOException("Expected a regular file.");
     }
-    final MessageDigest digest = sha256();
-    try (final InputStream input = new DigestInputStream(
-        Files.newInputStream(file, NOFOLLOW_LINKS), digest)) {
-      input.transferTo(OutputStream.nullOutputStream());
+    try (final InputStream input = Files.newInputStream(file, NOFOLLOW_LINKS)) {
+      return before.fileKey() + " / " + before.creationTime() + " / " + before.lastModifiedTime()
+          + " / " + before.size() + " bytes / SHA-256 " + digest(input);
     }
-    return before.fileKey() + " / " + before.creationTime() + " / " + before.lastModifiedTime()
-        + " / " + before.size() + " bytes / SHA-256 " + HexFormat.of().formatHex(digest.digest());
+  }
+
+  static String digest(InputStream input) throws IOException {
+    final MessageDigest digest = sha256();
+    new DigestInputStream(input, digest).transferTo(OutputStream.nullOutputStream());
+    return HexFormat.of().formatHex(digest.digest());
   }
 
   public static String digest(byte[] bytes) {

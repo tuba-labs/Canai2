@@ -69,6 +69,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
+import org.springframework.util.FileSystemUtils;
 import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.agent.AgentFixture;
 import org.tubalabs.canai.app.agent.AgentJson;
@@ -168,6 +169,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.Te
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo.Choice;
 import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
+import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
@@ -1665,6 +1667,8 @@ class BoardTicketEngineTest {
         new MaintenanceOperation(request.scope(), home.resolve("codebase-memory-mcp"), "");
     doReturn(install).when(operations).inspect(source, request, false);
     doReturn("Verified installation").when(operations).execute(source, request, install);
+    doReturn("Archive local-release.zip\nMatching SHA-256 abc123")
+        .when(operations).verifyCodebaseInstallation();
     when(harness.start(any())).thenReturn(completed(PLAN.replace("INSPECT", install.name())));
     run(next(""));
     assertThat(store.input().current(id)).isPresent();
@@ -1676,7 +1680,53 @@ class BoardTicketEngineTest {
     run(next(""));
     run(next(""));
     verify(operations).execute(source, request, install);
+    verify(harness).start(argThat(call -> call.access() == Access.READ_ONLY
+        && call.prompt().contains("Archive local-release.zip")
+        && call.prompt().contains("Matching SHA-256 abc123")));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  @Test
+  void codebaseInstallationRetryOnlyVerifiesLegacyAppliedResult() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.CODEBASE_MEMORY, ""));
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    final UUID plan = UUID.randomUUID();
+    store.advanceMaintenance(ticket.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MAINTENANCE_VERIFY))
+        .ready(true).build(), plan, MaintenanceEventDbo.Phase.APPLIED,
+        "Installed and verified Codebase Memory 0.13.0. PATH and agent configuration unchanged.");
+    doThrow(new IOException("release unavailable")).doReturn("Archive pinned.zip")
+        .when(operations).verifyCodebaseInstallation();
+    run(next(""));
+    verify(harness, never()).start(any());
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MAINTENANCE_VERIFY);
+    final UUID failed = store.blocker(id).orElseThrow().reference();
+    assertThat(store.executionExplanation(id, failed).orElseThrow())
+        .contains("without reinstalling");
+    store.retryExecution(id, store.metadata(id).version(), failed);
+    when(harness.start(any())).thenReturn(completed("""
+        {"outcome":"failed","reason":"Independent checksum verification incomplete.",
+         "progress":"Confirmed the executable version."}
+        """), completed("""
+        {"outcome":"verified","evidence":"Digests and version match."}
+        """));
+    run(next(""));
+    final UUID incomplete = store.blocker(id).orElseThrow().reference();
+    assertThat(store.executionExplanation(id, incomplete).orElseThrow())
+        .contains("Independent checksum verification incomplete.");
+    store.retryExecution(id, store.metadata(id).version(), incomplete);
+    run(next(""));
+    verify(harness, times(2)).start(argThat(call -> call.access() == Access.READ_ONLY
+        && call.prompt().contains("Archive pinned.zip")
+        && call.prompt().contains(plan.toString())));
+    verify(operations, times(3)).verifyCodebaseInstallation();
+    verify(operations, never()).execute(any(), any(), any());
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.maintenanceEvents().list(id)).extracting(MaintenanceEventDbo::phase)
+        .containsExactlyInAnyOrder(MaintenanceEventDbo.Phase.APPLIED,
+            MaintenanceEventDbo.Phase.VERIFIED);
   }
 
   @Test
@@ -1767,7 +1817,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  void maintenancePermitExpiresAfterAnHourAndCannotBeReplayed() throws IOException {
+  void maintenancePermitSurvivesRestartWithOriginalExpiryAndCannotBeReplayed() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
     when(harness.start(any())).thenReturn(completed(PLAN));
@@ -1775,14 +1825,50 @@ class BoardTicketEngineTest {
     final Instant before = Instant.now();
     review(store, id, MaintenanceApproval.Decision.APPROVE, "");
     final TicketDbo queued = store.tickets().find(id).orElseThrow();
-    assertThat(new MaintenanceApproval(prompts, operations).consume(store, queued)).isEmpty();
-    final MaintenanceApproval.Permit permit = approvals.consume(store, queued).orElseThrow();
+    final Path source = boards.sourceCheckoutDirectory(board);
+    final Instant approved = Instant.now();
+    final MaintenanceApproval restarted = new MaintenanceApproval(prompts, operations);
+    final TicketGitRepoStorage fresh = reopened();
+    final MaintenanceApproval.Permit permit =
+        restarted.consume(fresh, fresh.tickets().find(id).orElseThrow(), source).orElseThrow();
     assertThat(permit.expires())
-        .isBetween(before.plusSeconds(3600), Instant.now().plusSeconds(3600));
-    assertThat(approvals.consume(store, queued)).isEmpty();
+        .isBetween(before.plusSeconds(3600), approved.plusSeconds(3600));
+    assertThat(approvals.consume(store, queued, source)).isEmpty();
     final MaintenanceApproval.Permit expired = new MaintenanceApproval.Permit(queued,
         permit.plan(), permit.question(), permit.operation(), before);
     assertThat(approvals.valid(store, expired)).isFalse();
+  }
+
+  @Test
+  void maintenanceCannotUseAnApprovalForChangedTicketText() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
+    when(harness.start(any())).thenReturn(completed(PLAN));
+    run(next(""));
+    review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    final TicketDbo queued = store.tickets().find(id).orElseThrow();
+    final Path source = boards.sourceCheckoutDirectory(board);
+    assertThat(approvals.consume(store, queued.toBuilder().text("Changed").build(), source))
+        .isEmpty();
+    assertThat(approvals.consume(store, queued, source)).isEmpty();
+  }
+
+  @Test
+  void maintenanceRequiresFreshReviewAfterLocalApprovalDamage() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
+    when(harness.start(any())).thenReturn(completed(PLAN));
+    run(next(""));
+    review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    final Path file = store.checkout().resolveSibling(".maintenance-approvals")
+        .resolve(id.value() + ".yml");
+    assertThat(file).isRegularFile();
+    Files.writeString(file, "ticketId: incomplete");
+    run(next(""));
+    assertThat(file).doesNotExist();
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MAINTENANCE_PLAN);
+    verify(operations, never()).execute(any(), any(), any());
   }
 
   @Test
@@ -1792,16 +1878,28 @@ class BoardTicketEngineTest {
     when(harness.start(any())).thenReturn(completed(PLAN));
     run(next(""));
     review(store, id, MaintenanceApproval.Decision.APPROVE, "");
-    final TicketGitRepoStorage copy = reopened();
     final TicketWorkCandidate queued = next("");
-    run(new TicketWorkCandidate(board, copy, copy.metadata(id), queued.tier(), queued.cutoff(),
+    final BoardBaseDbo other = secondBoard();
+    final TicketGitRepoStorage copy = tickets.forBoard(other);
+    final Path relative = Path.of(".canai/tickets").resolve(id.value());
+    FileSystemUtils.copyRecursively(store.checkout().resolve(relative),
+        copy.checkout().resolve(relative));
+    copy.refresh();
+    run(new TicketWorkCandidate(other, copy, copy.metadata(id), queued.tier(), queued.cutoff(),
         Instant.MAX));
-    assertThat(store.metadata(id).ticketSubState())
+    assertThat(copy.metadata(id).ticketSubState())
         .contains(TicketStatus.RUNNING.substate().MAINTENANCE_PLAN);
-    run(next(""));
-    review(store, id, MaintenanceApproval.Decision.REJECT, "No longer needed");
-    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
-    assertThat(store.prompts().history(id)).hasSize(2);
+    run(new TicketWorkCandidate(other, copy, copy.metadata(id), queued.tier(), queued.cutoff(),
+        Instant.MAX));
+    final TicketInputDbo round = copy.input().current(id).orElseThrow();
+    final String text = copy.inputQuestions().list(id, round.id()).getFirst().question();
+    approvals.decide(copy, id, boards.sourceCheckoutDirectory(other), new MaintenanceApproval.Review(
+        round.ticketVersion(), round.id(), MaintenanceApproval.digest(text),
+        MaintenanceApproval.Decision.REJECT, "No longer needed", false, false));
+    assertThat(copy.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(copy.prompts().history(id)).hasSize(2);
+    assertThat(approvals.consume(store, store.tickets().find(id).orElseThrow(),
+        boards.sourceCheckoutDirectory(board))).isPresent();
   }
 
   private static TicketId maintenance(TicketGitRepoStorage store, Maintenance request) {

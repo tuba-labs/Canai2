@@ -369,6 +369,35 @@ class DreamWorkflowTest {
   }
 
   @Test
+  void rejectsOnlyRemainingSuggestionsInTheSelectedRun() throws IOException {
+    when(git.file(root, TESTING, "guide")).thenReturn(true);
+    final DreamScope scope = DreamScope.discover(UUID.randomUUID(), NOW, root, board, TESTING,
+        products.current(), DeepDreamDbo.selected(Set.of(Kind.values()), true));
+    final DreamRunDbo first = record(scope, reply(scope, create(Kind.CATEGORY, "Board", "guide"),
+        create(Kind.PRODUCT, "Board", "guide"), create(Kind.LESSON, "Board", "guide")));
+    decisions.finish(first, true);
+    edit(first, Kind.CATEGORY, "Board", DreamEdit.Action.ACCEPT, "", "");
+    assertThat(journal.reviews(first.id()).stream().filter(DreamReviewDbo::open)).hasSize(2);
+    assertThat(products.getMemories()).isEmpty();
+    edit(first, Kind.PRODUCT, "Board", DreamEdit.Action.ACCEPT, "", "");
+    final DreamScope next = scope.toBuilder().id(UUID.randomUUID())
+        .catalog(products.current()).build();
+    final DreamRunDbo second = record(next, reply(next, create(Kind.CATEGORY, "Search", "guide"),
+        create(Kind.PRODUCT, "Search", "guide").toBuilder().content("Search by title").build()));
+    decisions.finish(second, true);
+    edit(second, Kind.CATEGORY, "Search", DreamEdit.Action.MERGE, "Board", "");
+    edit(first, Kind.LESSON, "Board", DreamEdit.Action.REJECT_ALL, "", "");
+    open();
+    assertThat(products.listCategories()).containsExactly("Board");
+    assertThat(products.getMemories()).singleElement().satisfies(entry ->
+        assertThat(entry.memory()).isEqualTo("Edited"));
+    assertThat(journal.reviews(first.id())).extracting(DreamReviewDbo::state)
+        .containsExactlyInAnyOrder(State.ACCEPTED, State.ACCEPTED, State.REJECTED);
+    assertThat(journal.reviews(second.id())).filteredOn(DreamReviewDbo::open)
+        .singleElement().satisfies(row -> assertThat(row.category()).isEqualTo("Board"));
+  }
+
+  @Test
   void mergesMovesAndResolvesInstructionConflictsExplicitly() throws IOException {
     products.createCategory("Board");
     products.saveCategoryInstructions("Board", "Original", "");

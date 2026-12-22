@@ -46,7 +46,8 @@ public record HarnessRequest(
       throw new IllegalArgumentException(
           "Implementation outputs require a separate run directory.");
     }
-    if (operation == Operation.DREAM && (access != Access.READ_ONLY || thread.isPresent())) {
+    if (operation == Operation.DREAM && (access != Access.READ_ONLY || thread.isPresent()
+        || responseText.isPresent())) {
       throw new IllegalArgumentException("Dreaming requires a fresh read-only invocation.");
     }
     if (operation == Operation.TEXT_ONLY && (access != Access.READ_ONLY || thread.isPresent()

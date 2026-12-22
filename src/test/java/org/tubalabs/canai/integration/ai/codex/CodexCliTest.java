@@ -83,6 +83,9 @@ class CodexCliTest {
         "Inspect", directory, directory);
     final HarnessRequest dream = prompt.toBuilder().operation(HarnessRequest.Operation.DREAM)
         .build();
+    assertThatThrownBy(() -> dream.toBuilder()
+        .responseText(Optional.of((id, delta) -> {})).build())
+        .isInstanceOf(IllegalArgumentException.class);
     assertThat(cli.process(dream, directory.resolve("reply"), List.of()).command())
         .contains("--ignore-user-config", "project_doc_max_bytes=0", "default_permissions='dream'",
             "permissions.dream.filesystem={':minimal'='read',':workspace_roots'='read'}");

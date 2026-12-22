@@ -26,15 +26,26 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
                  List<TicketMemoryCategoryDbo> categories,
                  Optional<TicketAttentionView> attention, Optional<ManualTestCard> manual,
                  Optional<TicketMergeDbo> tested,
-                 Dependencies dependencies, TicketRepairView repair, Optional<String> mergeRetry) {
+                 Dependencies dependencies, TicketRepairView repair, Optional<String> mergeRetry,
+                 Optional<RetrySelection> retry) {
   static BoardCard read(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketCostEstimator estimator) {
+    final Optional<TicketAttentionView> attention = attention(store, ticket);
     return new BoardCard(ticket, store.lastActivity(ticket.id()).toInstant(),
         store.description(ticket.id()),
-        store.categories().list(ticket.id()), attention(store, ticket),
+        store.categories().list(ticket.id()), attention,
         manual(store, ticket, estimator),
         ManualTestHookCoverage.tested(store, ticket), dependencies(store, ticket.id()),
-        TicketRepairView.read(store, ticket), new MergeRetries(store).progress(ticket));
+        TicketRepairView.read(store, ticket), new MergeRetries(store).progress(ticket),
+        attention.flatMap(view -> retry(store, ticket)));
+  }
+
+  private static Optional<RetrySelection> retry(TicketGitRepoStorage store, TicketMetadata ticket) {
+    try {
+      return RetrySelection.current(store, ticket);
+    } catch (final TicketDataException unavailable) {
+      return Optional.empty();
+    }
   }
 
   Optional<CardColor> color(Map<String, CardColor> defaults) {

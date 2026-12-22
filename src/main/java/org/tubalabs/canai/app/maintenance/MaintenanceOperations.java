@@ -24,6 +24,10 @@ public class MaintenanceOperations {
     return inspect(source, request, ticket.responseVersion() > 0);
   }
 
+  public String verifyCodebaseInstallation() throws IOException {
+    return codebase.verifyInstalled();
+  }
+
   public MaintenanceOperation inspect(Path source, Maintenance request, boolean rework)
       throws IOException {
     final Scope scope = request.scope();
