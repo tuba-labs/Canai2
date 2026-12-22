@@ -1562,6 +1562,8 @@ details.dependency-review { margin-block: .6rem; }
 .board-settings-nav h1 { margin-block-end: .75rem; }
 .settings-filter { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-block: .5rem; }
 .settings-filter input { width: min(100%, 24rem); }
+.settings-filter[hidden], .settings-filter [hidden] { display: none; }
+.settings-shell > #settings-results { padding-inline: var(--settings-inset); }
 .board-settings-page [hidden] { display: none !important; }
 .board-settings-nav .settings-tabs { position: static; margin-block-end: .5rem; }
 .settings-tabs a[aria-current="page"] { border-bottom-color: var(--green); color: var(--green); }
