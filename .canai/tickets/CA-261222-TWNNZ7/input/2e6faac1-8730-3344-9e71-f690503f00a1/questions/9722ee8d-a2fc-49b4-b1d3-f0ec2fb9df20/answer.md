@@ -1,0 +1,1 @@
+Record failures for human investigation and use the existing correction workflow after rejection.
