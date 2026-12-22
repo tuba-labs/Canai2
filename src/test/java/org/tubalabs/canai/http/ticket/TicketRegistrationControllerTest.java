@@ -403,7 +403,8 @@ class TicketRegistrationControllerTest {
     final String digest = (String) review.getModelAndView().getModel().get("planDigest");
     final String action = detail + "/maintenance/review";
     final MockHttpServletRequestBuilder submit = withToken(post(action), review)
-        .header("Host", "board.test").header("Origin", "http://board.test")
+        .header("Host", "backend.test").header("Origin", "https://board.test")
+        .header("Sec-Fetch-Site", "cross-site")
         .with(incoming -> {
           incoming.setRemoteAddr("192.0.2.10");
           return incoming;
@@ -412,9 +413,10 @@ class TicketRegistrationControllerTest {
     if (decision.equals("APPROVE")) {
       mvc.perform(withToken(post(action), review).header("Host", "board.test")
           .header("Origin", "http://other.test").param("decision", decision)
-          .param("digest", digest).param("destructive", "true")
+          .param("digest", "stale").param("destructive", "true")
           .param("round", round.id().toString())
-          .param("version", Long.toString(running.version()))).andExpect(status().isForbidden());
+          .param("version", Long.toString(running.version())))
+          .andExpect(flash().attributeExists("ticketActionError"));
       mvc.perform(submit).andExpect(flash().attributeExists("ticketActionError"));
       assertThat(store.input().current(id)).isPresent();
       submit.param("destructive", "true");

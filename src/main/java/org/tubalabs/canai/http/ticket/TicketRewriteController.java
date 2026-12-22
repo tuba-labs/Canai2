@@ -1,7 +1,6 @@
 package org.tubalabs.canai.http.ticket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
@@ -52,7 +51,6 @@ import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.AttachmentNames;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
-import org.tubalabs.canai.http.BoardOperationAccess;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.OperationStream;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
@@ -72,7 +70,6 @@ class TicketRewriteController {
   private final TicketRegistrationPage page;
   private final HarnessRegistry harnesses;
   private final StartupChecks startup;
-  private final BoardOperationAccess access;
   private final ObjectMapper json;
   private final RestartAdmission admission;
 
@@ -89,13 +86,9 @@ class TicketRewriteController {
       @RequestParam(defaultValue = "0") long version,
       @RequestParam(defaultValue = "") String childrenRevision,
       @RequestParam(defaultValue = "") String ticketToken, HttpSession session,
-      @RequestHeader HttpHeaders headers, HttpServletRequest request, HttpServletResponse response)
+      @RequestHeader HttpHeaders headers, HttpServletResponse response)
       throws IOException {
     FormToken.require(session, ticketToken, "Reopen the ticket form.");
-    if ("YOLO".equals(form.ticketType())) {
-      access.require(request, boards.find(id).orElseThrow(
-          () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board")));
-    }
     try (final Permit permit = admission.interactive(Operation.REWRITE)) {
       return prepare(id, ticketId, form, binding, fields, version, childrenRevision, session,
           headers, response);

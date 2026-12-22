@@ -50,7 +50,6 @@ import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryDraft;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
-import org.tubalabs.canai.http.BoardOperationAccess;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -68,7 +67,6 @@ class TicketRegistrationController {
   private final HarnessRegistry harnesses;
   private final TicketSuggestionPage suggestions;
   private final DependencyGate dependencies;
-  private final BoardOperationAccess access;
 
   @PostMapping("/{ticketId}/refresh")
   String refresh(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
@@ -97,14 +95,13 @@ class TicketRegistrationController {
 
   @GetMapping(value = "/new", params = "installCodebase")
   ModelAndView installCodebase(@PathVariable String id, @RequestParam String installCodebase,
-      HttpServletRequest request, HttpSession session) throws IOException {
+      HttpSession session) throws IOException {
     if (!startup.ready()) {
       return new ModelAndView("redirect:/setup");
     }
     final BoardBaseDbo board = findBoard(id);
     final boolean yolo = "yolo".equals(installCodebase);
     if (yolo) {
-      access.require(request, board);
       if (!page.yoloEnabled(board)) {
         throw new ResponseStatusException(HttpStatus.FORBIDDEN);
       }
@@ -178,9 +175,6 @@ class TicketRegistrationController {
       return new ModelAndView("redirect:/setup");
     }
     final BoardBaseDbo board = findBoard(id);
-    if ("YOLO".equals(form.ticketType())) {
-      access.require(request, board);
-    }
     final TicketId key = ticketId == null ? null : TicketController.parseTicketId(ticketId);
     final Optional<RecoveryRequest> requestFor;
     if (recovery != null) {

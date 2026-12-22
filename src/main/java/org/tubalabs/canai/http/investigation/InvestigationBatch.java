@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
@@ -20,7 +19,6 @@ final class InvestigationBatch {
   private final InvestigationAccess access;
   private final List<InvestigationSelection> checks;
   private final Action action;
-  private final BooleanSupplier authorized;
 
   InvestigationBatch(BoardBaseDbo board, InvestigationAccess access, List<String> selected,
       Action action) {
@@ -28,8 +26,6 @@ final class InvestigationBatch {
     this.access = access;
     this.checks = InvestigationSelection.parse(selected);
     this.action = action;
-    // Resolve access before leaving the request thread.
-    this.authorized = access.authorization(board);
   }
 
   Result run(ProgressReporter updates) {
@@ -41,7 +37,7 @@ final class InvestigationBatch {
       final InvestigationSelection check = checks.get(done);
       BoardBatchResponse.checking(updates, done, checks.size(), "investigation " + (done + 1));
       try {
-        final InvestigationRoom room = access.room(board, check.id(), authorized);
+        final InvestigationRoom room = access.room(board, check.id());
         if (action == Action.TRASH) {
           room.trash(check.revision());
           trashed.add(check.id());
