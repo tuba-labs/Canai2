@@ -42,7 +42,7 @@
           <a th:href="@{/r/{id}/knowledge/history(id=${board.id})}"
              th:attr="aria-current=${tab == 'history' ? 'page' : null}">History</a>
           <a class="secondary-action" th:if="${tab == 'entries' and creating != true and knowledgeDisabled != true}"
-             th:href="@{/r/{id}/knowledge/new(id=${board.id})}">New entry</a>
+             th:href="@{/r/{id}/knowledge/new(id=${board.id},category=${category},text=${text})}">New entry</a>
         </nav>
         <p class="board-form-error" role="alert" th:if="${queueUnavailable == true}">
           Product knowledge suggestions are unavailable.
@@ -59,18 +59,21 @@
         <p th:text="${draft.categories()}"></p>
         <pre th:text="${draft.body()}"></pre>
       </details>
+      <th:block th:if="${unavailable != true and (tab == 'entries' or advice)}">
+        <form th:replace="~{fragments/knowledge :: filter}"></form>
+      </th:block>
       <fieldset class="read-only-knowledge" th:unless="${unavailable == true}"
                 th:disabled="${knowledgeDisabled == true and (products or advice or tab == 'merges')}"
                 th:switch="${tab}">
         <th:block th:case="'entries'">
           <p class="settings-note" role="status"
-             th:if="${!creating and entries.isEmpty() and knowledgeError == null}">
-            No entries yet. Create an entry or review a suggestion.
-          </p>
+             th:if="${!creating and entries.isEmpty() and knowledgeError == null}"
+             th:text="${empty ? 'No entries yet. Create an entry or review a suggestion.'
+                              : 'No entries match these filters.'}"></p>
           <div th:class="${entries.isEmpty() ? null : 'knowledge-library'}">
             <nav class="knowledge-list" aria-label="Entries" th:unless="${entries.isEmpty()}">
               <a th:each="item : ${entries}"
-                 th:href="@{/r/{id}/knowledge(id=${board.id},entry=${item.entryId()})}"
+                 th:href="@{/r/{id}/knowledge(id=${board.id},entry=${item.entryId()},category=${category},text=${text})}"
                  th:attr="aria-current=${item == selected ? 'page' : null}"
                  th:text="${item.title()}"></a>
             </nav>
