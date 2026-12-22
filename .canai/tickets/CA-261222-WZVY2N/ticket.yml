@@ -1,9 +1,8 @@
 id: "CA-261222-WZVY2N"
-version: 2
+version: 4
 title: "Icon for tickettype should be top right of ticket in board after priority"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MICRO_IMPLEMENTATION"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-22T00:35:14.7039282Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "MICRO_IMPLEMENTATION"
