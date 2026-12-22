@@ -1,0 +1,24 @@
+id: "CA-261222-UJZMHA"
+version: 2
+title: "Statistics in test column should offer to export a html report easy to read\
+  \ for humans with drilldowns on details"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "MICRO_IMPLEMENTATION"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: false
+created: "2026-12-22T14:38:07.4062683Z"
+responseVersion: 0
+branchName: ""
+type: "MICRO_IMPLEMENTATION"
