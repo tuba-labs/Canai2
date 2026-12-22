@@ -1,6 +1,8 @@
 package org.tubalabs.canai.app.board.data;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -17,6 +19,8 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -26,6 +30,8 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.board.memories.CategoryRemoval;
+import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -42,6 +48,64 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.IdGenerator;
 
 class BoardSynchronizationTest {
+  @Test
+  void waitingCheckpointSkipsFailedRemovalAndSeesTheCompleteRetry(@TempDir Path home)
+      throws Exception {
+    final BoardBaseService boards = registrations(new CanaiRuntimeDirectory(home.toString(), ""));
+    final BoardBaseDbo board = register(boards, "removal", "source");
+    final BoardMemoryManager knowledge = new BoardMemoryManager(boards);
+    final BoardTicketManager tickets = new BoardTicketManager(boards, knowledge, new IdGenerator(),
+        mock(BoardSettingsManager.class), new TicketDocuments(), mock(ModelPricingService.class),
+        mock(OperationalAlerts.class), ignored -> {});
+    final BoardHistory history = mock(BoardHistory.class);
+    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
+        new RestartAdmission());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final Path data = store.checkout();
+    Files.writeString(data.resolveSibling("share-board-history.txt"), board.gitPath());
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo product = catalog.createProduct("Rule", List.of("UI"), "Body");
+    knowledge.lessonsForBoard(board).create("Advice", "Details", List.of("UI"), Optional.empty());
+    final CategoryRemoval removal = new CategoryRemoval(store, catalog);
+    final String revision = removal.review("UI").revision();
+    final Path categories = data.resolve(CanaiDirectory.NAME).resolve("memories/.categories.yml");
+    final FutureTask<Void> failed;
+    synchronized (catalog) {
+      failed = waitingSync(sync, board);
+      Files.writeString(categories, "[");
+      assertThatThrownBy(() -> removal.remove("UI", revision, Optional.of("New")))
+          .isInstanceOf(IOException.class);
+      assertThat(catalog.refreshRequired()).isTrue();
+    }
+    failed.get(5, TimeUnit.SECONDS);
+    verify(history, never()).checkpoint(any(), any());
+
+    Files.delete(categories);
+    catalog.refresh();
+    when(history.checkpoint(data, board.gitPath())).thenAnswer(call -> {
+      assertThat(catalog.listCategories()).containsExactly("New");
+      assertThat(catalog.find(product.entryId()).orElseThrow().category()).containsExactly("New");
+      assertThat(knowledge.lessonsForBoard(board).byCategory("New")).hasSize(1);
+      assertThat(categories.resolveSibling(".categories/removal.yml")).doesNotExist();
+      return "complete";
+    });
+    final FutureTask<Void> retry;
+    synchronized (catalog) {
+      retry = waitingSync(sync, board);
+      removal.remove("UI", revision, Optional.of("New"));
+    }
+    retry.get(5, TimeUnit.SECONDS);
+    verify(history).synchronize(eq(data), any(), eq("complete"));
+    assertThat(sync.problem(board)).isEmpty();
+  }
+
+  private FutureTask<Void> waitingSync(BoardSynchronization sync, BoardBaseDbo board) {
+    final FutureTask<Void> task = new FutureTask<>(() -> sync.synchronize(board), null);
+    final Thread worker = Thread.ofPlatform().daemon().start(task);
+    await().until(() -> worker.getState() == Thread.State.BLOCKED);
+    return task;
+  }
+
   @Test
   void publishesBothIndexesAfterIncomingAdvance(@TempDir Path home) throws IOException {
     final BoardBaseService boards = registrations(new CanaiRuntimeDirectory(home.toString(), ""));
