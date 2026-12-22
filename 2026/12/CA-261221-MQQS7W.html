@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Allow release candidates without testable goals and warn about failed or incomplete manual tests</title>
@@ -16,7 +16,7 @@
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T23:50:29.804894100Z">21 Dec 2026 · 23:50 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Allow release candidates without testable goals and warn about failed or incomplete manual tests</h1>
     <div class="meta">
@@ -79,6 +79,47 @@
           <li>
             <span>Preparation retries and final tagging succeed despite manual testing warnings when all mandatory release conditions are satisfied. Unfinished work and changes to the captured ticket revision continue to block release.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-22T00:34:02.231631900Z">22 Dec 2026 · 00:34 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A ticket marked Ready for history with no testable goals can be included in a release candidate and accepted without a manual testing warning or request to add goals.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A ticket marked Ready for history with all manual tests passed can be released without a manual testing warning.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A ticket marked Ready for history with incomplete manual testing produces an identifiable warning and allows both Start release and Accept release.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A ticket marked Ready for history with a failed manual test produces an identifiable failure warning and allows both Start release and Accept release.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A ticket without Ready for history blocks both building and accepting a release, regardless of whether its goals are absent, passed, incomplete or failed.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>When warnings and blocking issues coexist, the interface distinguishes them and enables the release action once all blocking issues are resolved, even if warnings remain.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Changing manual test results after building a candidate updates the warnings shown before acceptance. Accepting the release preserves the recorded results in ticket history.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Preparation retries and final tagging succeed despite manual testing warnings when all mandatory release conditions are satisfied. Unfinished work and changes to the captured ticket revision continue to block release.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
