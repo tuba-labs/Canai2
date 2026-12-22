@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.restart;
 
 import jakarta.annotation.PostConstruct;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
@@ -16,6 +17,7 @@ public final class RestartAdmission {
   private final UUID instance = UUID.randomUUID();
   private final Map<Operation, Integer> operations = new EnumMap<>(Operation.class);
   private final Set<Permit> writes = new HashSet<>();
+  private final Map<Permit, Thread> interruptible = new HashMap<>();
   private Gate gate = Gate.OPEN;
   private WorkSettingsDbo work = WorkSettingsDbo.DEFAULT;
   private boolean detach;
@@ -58,6 +60,7 @@ public final class RestartAdmission {
     prepared = false;
     gate = Gate.PREPARING;
     pending = Set.copyOf(writes);
+    interruptible.values().forEach(Thread::interrupt);
   }
 
   public synchronized void awaitPrepared() throws InterruptedException {
@@ -74,6 +77,7 @@ public final class RestartAdmission {
       gate = Gate.HANDOVER;
     } else if (gate == Gate.OPEN) {
       gate = Gate.REQUESTED;
+      interruptible.values().forEach(Thread::interrupt);
     }
     notifyAll();
   }
@@ -108,6 +112,13 @@ public final class RestartAdmission {
     }
     background++;
     return Optional.of(new Permit(() -> background--));
+  }
+
+  /** Interrupt disposable work at the cutoff, but still wait for its cleanup. */
+  public synchronized Permit interruptibleBackground() {
+    final Permit permit = background().orElseThrow(RestartPendingException::new);
+    interruptible.put(permit, Thread.currentThread());
+    return permit;
   }
 
   /** Ticket scans and durable outboxes stay active until the final request drains them. */
@@ -236,6 +247,7 @@ public final class RestartAdmission {
           release.run();
           release = null;
           writes.remove(this);
+          interruptible.remove(this);
           RestartAdmission.this.notifyAll();
         }
       }

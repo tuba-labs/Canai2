@@ -1306,6 +1306,42 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void showsReleaseProgressOnlyWhileWorking(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("delivery-progress", "Delivery", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("delivery-progress").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final String commit = "a".repeat(40);
+    final TicketDbo release = store.tickets().createTicket(TicketDraft.release(
+        new ReleaseCandidate(commit, "testing", "main", "v1"), store.tickets().newDraftId(),
+        Instant.now(), engine, engine));
+    final TicketId id = release.id();
+    store.releases().start(id, release.version(), new MergeRefs("testing", commit, "main",
+        "b".repeat(40), Optional.of("v1")), ignored -> false);
+    final String path = "/r/delivery-progress/";
+    final MockHttpSession session = new MockHttpSession();
+    final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
+    for (final TicketStatus.Running.Step step : List.of(steps.PREPARING_RELEASE,
+        steps.PREPARATION_FAILED, steps.AWAITING_ACCEPTANCE, steps.RELEASING, steps.ARCHIVING)) {
+      store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
+          .ticketSubState(Optional.of(step)).ready(false).build());
+      when(workers.activeTickets("delivery-progress")).thenReturn(Set.of());
+      final MvcResult idle = mvc.perform(get(path).session(session)).andExpect(status().isOk())
+          .andExpect(content().string(not(containsString("<progress")))).andReturn();
+      when(workers.activeTickets("delivery-progress")).thenReturn(Set.of(id));
+      final String html = mvc.perform(get(path).session(session).header("X-Canai-Board-Revision",
+              idle.getModelAndView().getModel().get("boardRevision")))
+          .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+      if (step == steps.PREPARATION_FAILED || step == steps.AWAITING_ACCEPTANCE) {
+        assertThat(html).contains("Abandon release").doesNotContain("<progress");
+      } else {
+        assertThat(html).containsSubsequence("id=\"release-phase\"",
+            "<progress aria-labelledby=\"release-phase\"></progress>", "Refresh status");
+      }
+    }
+  }
+
+  @Test
   void capturesTheLatestTestingCommitAndAllowsWorkAfterRestart(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings) throws Exception {
