@@ -50,7 +50,7 @@ public record MergeRetries(TicketGitRepoStorage store) {
       } else if (exhausted) {
         store.recordWorkFailure(failure, Optional.of(diagnostic));
       } else {
-        store.queueMergeRetry(failure, diagnostic, count + 1);
+        store.queueAutomaticRetry(failure, diagnostic, count + 1);
       }
       return null;
     });

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +42,11 @@ public class CodexHarness implements Harness {
   @Override
   public boolean supportsBoardMcp() {
     return true;
+  }
+
+  @Override
+  public boolean testingUnavailable(Path runDirectory) {
+    return CodexTestingOutage.confirmed(new CodexRunFiles(runDirectory).stdout(), json);
   }
 
   @Override

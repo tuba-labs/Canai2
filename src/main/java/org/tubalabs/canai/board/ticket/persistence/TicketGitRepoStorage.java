@@ -490,7 +490,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
             .map(exchange -> publications.latest(id, exchange.request().id()))
             .filter(attempt -> !board.metadata(dir).ready() || retry(id, attempt)
                 .filter(item -> item.ticketVersion() == board.metadata(dir).version())
-                .flatMap(TicketRetryDbo::automaticMergeRetry).isEmpty())
+                .filter(TicketRetryDbo::automatic).isEmpty())
             .map(attempt -> new TicketBlocker(Kind.EXECUTION_ERROR, attempt))));
   }
 
@@ -530,7 +530,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   // Publish the failure and retry together, without a pause or a Needs input notification.
-  void queueMergeRetry(TicketWorkFailureDbo failure, TicketDiagnosticDbo diagnostic, int number) {
+  void queueAutomaticRetry(TicketWorkFailureDbo failure, TicketDiagnosticDbo diagnostic,
+      int number) {
     final TicketId id = failure.ticketId();
     board.at(id, dir -> {
       final TicketPromptExchange.Request request =

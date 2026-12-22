@@ -157,11 +157,15 @@ class TicketStepAttempts {
         rendered.knowledgeRevisions(), rendered.contextRevision());
   }
 
-  private static Optional<Result> validated(TicketExecution execution,
+  private Optional<Result> validated(TicketExecution execution,
       TicketPromptRequestDbo request, AttemptDiagnostics attempt, ReplyCall run)
       throws IOException {
     try {
-      return Optional.of(new Result(request, run.get(), attempt));
+      final PromptReply reply = run.get();
+      final boolean unavailable = request.type().integratesTesting()
+          && reply instanceof PromptReply.Failure failure && failure.outcome().equals("failed")
+          && runner.testingUnavailable(execution.board(), request);
+      return Optional.of(new Result(request, reply, attempt, unavailable));
     } catch (final InvalidPromptReplyException e) {
       final TicketDiagnosticDbo diagnostic = attempt.invalid(e.violation());
       invalid(execution, diagnostic, diagnostic.contract().orElseThrow() + " reply. "
@@ -195,7 +199,8 @@ class TicketStepAttempts {
     }
   }
 
-  record Result(TicketPromptRequestDbo request, PromptReply reply, AttemptDiagnostics diagnostics) {
+  record Result(TicketPromptRequestDbo request, PromptReply reply, AttemptDiagnostics diagnostics,
+                boolean testingUnavailable) {
   }
 
   @FunctionalInterface

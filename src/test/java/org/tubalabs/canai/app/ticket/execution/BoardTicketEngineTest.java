@@ -620,6 +620,95 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void retriesAnUnavailableTestingToolAndReconcilesALostPublication() throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE, HEAD);
+    when(harness.testingUnavailable(any())).thenReturn(true);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(refresh(exchange)).startsWith("READY");
+      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+      return completed("""
+          {"outcome":"failed","reason":"Lost reply","progress":"Audio checks passed."}
+          """);
+    }).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(request.prompt()).contains("Reconcile with refresh_testing", HEAD,
+          "Audio checks passed.");
+      assertThat(refresh(exchange)).isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(EMPTY, HEAD));
+    });
+    run(next(""));
+    final TicketGitRepoStorage queued = reopened();
+    assertThat(queued.metadata(id).ready()).isTrue();
+    assertThat(queued.blocker(id)).isEmpty();
+    assertThat(queued.timeLog().history(id)).noneMatch(time ->
+        time.phase() == TicketTimeDbo.Phase.PAUSED);
+    final UUID first = queued.currentRetry(id).orElseThrow().id();
+    assertThat(queued.executionExplanation(id, first).orElseThrow())
+        .contains("Lost reply", "Audio checks passed.", "automatic retry queued");
+    run(next(""));
+    final TicketGitRepoStorage finished = reopened();
+    assertThat(finished.tested(id, 1).orElseThrow().verified()).contains(HEAD);
+    assertThat(finished.prompts().history(id)).hasSize(2);
+    final TicketPromptExchange.Request second = finished.prompts().history(id).getLast().request();
+    assertThat(second.type()).isEqualTo(PromptType.IMPLEMENTATION_RESUME);
+    assertThat(second.id()).isNotEqualTo(first);
+    verify(harness, times(2)).start(any());
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void retriesAnOutageOncePerImplementationStepBeforeRequestingInput(boolean cosmetic)
+      throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = cosmetic ? micro(store) : implementationTicket(store);
+    when(harness.testingUnavailable(any())).thenReturn(true);
+    when(harness.start(any())).thenReturn(completed("""
+        {"outcome":"failed","reason":"Testing service down","progress":"Saved changes."}
+        """));
+    run(next(""));
+    final TicketGitRepoStorage queued = reopened();
+    assertThat(queued.currentRetry(id).orElseThrow().automaticTestingRetry()).contains(1);
+    assertThat(queued.currentRetry(id).orElseThrow().automaticMergeRetry()).isEmpty();
+    assertThat(queued.blocker(id)).isEmpty();
+    final TicketWorkCandidate retry = next("");
+    run(new TicketWorkCandidate(board, queued, queued.metadata(id), retry.tier(),
+        retry.cutoff(), retry.heartbeat()));
+    final TicketGitRepoStorage stopped = reopened();
+    assertThat(stopped.currentRetry(id)).isEmpty();
+    assertThat(stopped.metadata(id).ready()).isFalse();
+    final TicketBlocker blocker = stopped.blocker(id).orElseThrow();
+    assertThat(blocker.kind()).isEqualTo(Kind.EXECUTION_ERROR);
+    assertThat(stopped.executionExplanation(id, blocker.reference()).orElseThrow())
+        .contains("automatic testing tool retry was already used");
+    assertThat(stopped.prompts().history(id)).hasSize(2);
+    assertThat(stopped.prompts().history(id).getLast().request().type())
+        .isEqualTo(cosmetic ? PromptType.MICRO_IMPLEMENTATION : PromptType.IMPLEMENTATION_RESUME);
+    verify(harness, times(2)).start(any());
+  }
+
+  @Test
+  void failureTextAloneCannotQueueAnAutomaticRetry() throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(harness.start(any())).thenReturn(completed("""
+        {"outcome":"failed","reason":"refresh_testing returned UNAVAILABLE","progress":""}
+        """));
+    run(next(""));
+    assertThat(store.currentRetry(id)).isEmpty();
+    assertThat(store.blocker(id).orElseThrow().kind()).isEqualTo(Kind.EXECUTION_ERROR);
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+  }
+
+  @Test
   void resumesTheReceiptAfterPublicationWithoutAnotherCommit() throws IOException {
     currentContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);

@@ -70,7 +70,7 @@ record TicketRunFiles(CanaiRuntimeDirectory runtime) {
     return HarnessRequest.reportDirectory(directory(board, request));
   }
 
-  private Path directory(BoardBaseDbo board, TicketPromptRequestDbo request) {
+  Path directory(BoardBaseDbo board, TicketPromptRequestDbo request) {
     return runtime.runs().resolve(board.id()).resolve(request.ticketId().value())
         .resolve(request.id().toString());
   }
