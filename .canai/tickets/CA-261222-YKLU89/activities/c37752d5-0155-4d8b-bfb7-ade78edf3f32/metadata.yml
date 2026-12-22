@@ -1,0 +1,10 @@
+ticketId: "CA-261222-YKLU89"
+id: "c37752d5-0155-4d8b-bfb7-ade78edf3f32"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a24aba11-7eb0-47b9-ac69-236f187aa7da"
+interval:
+  startMs: 0
+  endMs: 5742
+  activity: "OTHER"
+  source: "UNREPORTED"

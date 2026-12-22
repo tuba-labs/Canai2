@@ -1,0 +1,10 @@
+ticketId: "CA-261222-YKLU89"
+id: "2d0e2ea3-d621-4053-bdb5-e360fca5d4de"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a24aba11-7eb0-47b9-ac69-236f187aa7da"
+interval:
+  startMs: 1130789
+  endMs: 1244867
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
