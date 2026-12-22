@@ -1,0 +1,1 @@
+Keep RC approval as the sole release sign-off and supersede the older readiness rule.

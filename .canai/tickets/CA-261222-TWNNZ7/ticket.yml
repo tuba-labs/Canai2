@@ -1,5 +1,5 @@
 id: "CA-261222-TWNNZ7"
-version: 3
+version: 5
 title: "Introduce a dedicated release candidate board with consolidated AI regression\
   \ testing, permanent RC branches and documented release decisions"
 priority: "MEDIUM"
