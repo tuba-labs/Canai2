@@ -1,0 +1,1 @@
+Each actual invocation counts every supplied entry once, including inline facts and references. Entries omitted by the rendered template or merely available through search do not increase the supply count.

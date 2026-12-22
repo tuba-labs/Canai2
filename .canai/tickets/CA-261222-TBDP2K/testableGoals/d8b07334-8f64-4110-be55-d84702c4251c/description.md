@@ -1,0 +1,1 @@
+Ordinary Dreaming independently assesses generality for reviewed Product knowledge and Lessons, including entries without reported usage. Ratings are associated with the reviewed content version and do not carry over to changed content.

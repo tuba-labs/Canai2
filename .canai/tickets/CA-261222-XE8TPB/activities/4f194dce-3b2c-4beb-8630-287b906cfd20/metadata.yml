@@ -1,0 +1,10 @@
+ticketId: "CA-261222-XE8TPB"
+id: "4f194dce-3b2c-4beb-8630-287b906cfd20"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "ac33b6e9-d1e9-49e5-828e-b0bb3396d622"
+interval:
+  startMs: 87425
+  endMs: 110166
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"
