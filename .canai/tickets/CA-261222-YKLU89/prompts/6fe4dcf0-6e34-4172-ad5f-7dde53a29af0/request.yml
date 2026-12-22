@@ -1,0 +1,10 @@
+ticketId: "CA-261222-YKLU89"
+id: "6fe4dcf0-6e34-4172-ad5f-7dde53a29af0"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-22T22:22:59.7588411Z"
+contextRevision: "e94861c21da3bb196a018d2e0dc1b85c1550b4d6"

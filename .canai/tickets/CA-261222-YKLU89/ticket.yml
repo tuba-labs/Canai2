@@ -1,8 +1,9 @@
 id: "CA-261222-YKLU89"
-version: 1
+version: 2
 title: "From a running ticket one should be able to investigate the ticket"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-22T22:15:44.1745601Z"

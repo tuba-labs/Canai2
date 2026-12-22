@@ -1,0 +1,13 @@
+ticketId: "CA-261222-YKLU89"
+id: "0702eb6c-2868-4692-b39e-a73632ac487e"
+timing:
+  started: "2026-12-22T22:21:58.881278300Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 56884
+    LAUNCH: 25
+    STARTUP: 1821
+    PROMPT: 152
+    INVOCATION: 56884
+    MODEL_REQUEST: 58705

@@ -1,0 +1,18 @@
+ticketId: "CA-261222-YKLU89"
+id: "0702eb6c-2868-4692-b39e-a73632ac487e"
+successfullyCalled: true
+timestamp: "2026-12-22T22:22:58.6788614Z"
+tokenUse:
+  inputTokens: 4547
+  cachedInputTokens: 3072
+  outputTokens: 12
+timing:
+  elapsedMs: 2769
+  testMs: 0
+  commandMs: 0
+  modelMs: 777
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00018422"

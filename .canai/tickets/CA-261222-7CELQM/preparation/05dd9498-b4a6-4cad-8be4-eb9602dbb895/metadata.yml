@@ -1,0 +1,13 @@
+ticketId: "CA-261222-7CELQM"
+id: "05dd9498-b4a6-4cad-8be4-eb9602dbb895"
+timing:
+  started: "2026-12-22T22:21:58.839984500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 48143
+    LAUNCH: 28
+    STARTUP: 1868
+    PROMPT: 297
+    INVOCATION: 48143
+    MODEL_REQUEST: 50011
