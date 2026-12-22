@@ -6,7 +6,7 @@ const notice = document.getElementById("restart-notice");
 const state = notice.dataset;
 const tokens = ["ticketToken", "settingsToken", "connectionToken", "token"];
 const aiActions = '#ticket-rewrite, #model-pricing button[type=button], #send, #suggest, '
-  + '#ticket-options button[value=suggest], #ticket-options button[value=draft], #draft-now, '
+  + '#ticket-options button[value=suggest], #draft-now, '
   + '[data-retry-message], #compact-context, '
   + '[data-rewrite-fact], button[value=UPDATE_KNOWLEDGE], [data-ask], #category-discovery button';
 const writes = 'form[method=post] button[type=submit], #chat-menu button, #stop, #deploy-now, '

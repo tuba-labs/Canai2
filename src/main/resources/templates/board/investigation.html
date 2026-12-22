@@ -61,7 +61,7 @@
           <strong id="interview-title"></strong>
           <div id="interview-help" class="settings-note"></div>
         </div>
-        <button type="button" class="secondary-action" id="draft-now" hidden>Draft now</button>
+        <button type="button" class="secondary-action" id="draft-now" hidden>Resume drafting</button>
         <button type="button" class="chat-text-button" id="end-interview">End interview</button>
       </div>
       <div id="interview-step" hidden>
@@ -140,12 +140,12 @@
     <form method="dialog" th:object="${ticketOrder}">
       <template th:replace="~{fragments/engine-choice :: models}"></template>
       <h2>Create tickets</h2>
-      <p>Suggest tickets checks requirements before drafting. Draft now skips the interview.</p>
+      <p>The AI will use this conversation and ask only if a decision affects what to build.</p>
       <div class="settings-row" role="group" aria-labelledby="ticket-mode">
         <span id="ticket-mode" class="settings-label">Output</span>
         <div class="settings-control">
-          <label><input type="radio" name="kind" value="SINGLE" checked> One ticket</label>
-          <label><input type="radio" name="kind" value="BREAKDOWN"> Suggest a breakdown</label>
+          <label><input type="radio" name="interview" value="SINGLE" checked> One ticket</label>
+          <label><input type="radio" name="interview" value="BREAKDOWN"> Suggest a breakdown</label>
         </div>
       </div>
       <label class="settings-row">
@@ -185,8 +185,7 @@
       </details>
       <div class="chat-actions">
         <button class="secondary-action" value="cancel" formnovalidate>Cancel</button>
-        <button class="secondary-action" value="draft">Draft now</button>
-        <button class="primary-action" value="suggest">Suggest tickets</button>
+        <button class="primary-action" value="suggest">Prepare draft</button>
       </div>
     </form>
   </dialog>
