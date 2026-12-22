@@ -1,0 +1,1 @@
+Run the configured release deployment hook after approval and confirmed tagging.
