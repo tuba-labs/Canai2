@@ -1,0 +1,1 @@
+Stale or mismatched plans and missing required confirmations cannot start work. Maintenance and planned YOLO runs require an explicit approval. With planning off, Ready or Send and run authorizes only one attempt. Replaying a decision cannot start a second attempt.

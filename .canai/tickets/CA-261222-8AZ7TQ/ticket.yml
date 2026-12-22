@@ -1,9 +1,8 @@
 id: "CA-261222-8AZ7TQ"
-version: 5
+version: 7
 title: "Allow anyone who can reach the board to approve maintenance and use YOLO"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-22T16:14:23.1395157Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

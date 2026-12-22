@@ -1,0 +1,2 @@
+Approved a synthetic pending INSTALL_CODEBASE_MEMORY plan representing CA-261222-78GQHK in Chrome through an HTTPS proxy forwarding to HTTP. Counted decisions and tried consuming the permit twice with execution mocked.
+Observed: Approval returned 204 without denial or reopen instructions. One APPROVED event queued MAINTENANCE_EXECUTE. Only the first permit consumption succeeded.

@@ -1,0 +1,23 @@
+id: "90699acf-da64-3119-9528-a7986999fe6f"
+sequence: 80
+ticket: "CA-261222-8AZ7TQ"
+proposal: !<update>
+  filename: "dc10599c-d063-36d5-bb0e-2222165813ad.md"
+  addCategories: []
+  removeCategories: []
+  content: "Anyone who can reach a board may review maintenance and manage board-level\
+    \ YOLO, including settings, prompt overrides, tickets, investigations and live\
+    \ updates. Access protection is external to Canai. Require no separate operator\
+    \ grant, client certificate or origin, fetch-site or protocol match. Preserve\
+    \ normal session validation. Explain unrestricted server-account privileges before\
+    \ registration, including possible permanent deletion of server data or restart.\
+    \ Saving does not authorize execution. Maintenance and planned YOLO require explicit\
+    \ approval of the current plan and applicable confirmations. With planning disabled,\
+    \ Ready or Send and run authorizes one attempt. Keep MCP and application-wide\
+    \ YOLO prompt changes restricted to direct local access."
+origin:
+  ticketId: "CA-261222-8AZ7TQ"
+  exchange: "588019ce-d1b6-4106-a189-95fc3b2cc9b9"
+  source: "c40ae8986913271d2b8376226404f5578853d709"
+summary: "Use board access for maintenance approvals and board-level YOLO management."
+entryId: "61288758-aca2-310e-8723-0f34d246f80a"

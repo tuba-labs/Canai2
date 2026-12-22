@@ -1,0 +1,2 @@
+Exercised stale versions, plan digests, missing deletion and administrator confirmations, replay and interrupted attempts in controller and engine tests. Checked direct Ready in Chrome and consumed fixture permits twice.
+Observed: Invalid decisions and missing confirmations could not start work. Maintenance and planned runs waited for approval. Each approved or direct authorization allowed one attempt and replay started none.

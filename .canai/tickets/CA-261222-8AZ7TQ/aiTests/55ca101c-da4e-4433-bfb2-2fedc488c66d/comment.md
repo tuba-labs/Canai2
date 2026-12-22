@@ -1,0 +1,2 @@
+Used Chrome to register, edit, mark Ready, request changes, reject, mark Ready again, approve, check the simulated result, pass its goal and approve and archive. RemoteYoloTest checked local archival.
+Observed: Registration and editing both stayed unready in To do. Rejection returned to To do. Approval allowed one simulated execution, the result reached Test and acceptance archived the ticket locally.
