@@ -145,6 +145,22 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <!-- App-initiated upgrades must also work with an older installed controller. -->
+      <resource>
+        <directory>scripts</directory>
+        <targetPath>launcher</targetPath>
+        <includes>
+          <include>restart-test.ps1</include>
+          <include>canai-process.ps1</include>
+          <include>canai-proxy.ps1</include>
+          <include>StopCanai.java</include>
+        </includes>
+      </resource>
+    </resources>
     <plugins>
       <!-- Keep Kotlin inside the Matrix adapter for Trixnity requests and repositories. -->
       <plugin>

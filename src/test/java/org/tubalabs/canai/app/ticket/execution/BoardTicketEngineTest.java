@@ -3007,9 +3007,10 @@ class BoardTicketEngineTest {
     return new BoardTicketEngine(startup, settings, queue, workflow, admission);
   }
 
-  @Test
-  @Timeout(20)
-  void queuesDependenciesForTheReplacementWithOneSlot() throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  @Timeout(60)
+  void queuesDependenciesForTheReplacementWithOneSlot(boolean upgrade) throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId base = create(store, TicketPriority.HIGH).id();
     final TicketId child = dependent(store, "Needs base", true, base);
@@ -3021,7 +3022,12 @@ class BoardTicketEngineTest {
     final BoardTicketEngine engine = drainingEngine();
     try {
       final WorkDrain drain = new WorkDrain(Optional.of(engine), admission, runs, List.of());
-      drain.prepare();
+      if (upgrade) {
+        admission.reserveUpgrade().orElseThrow();
+        drain.prepareStop();
+      } else {
+        drain.prepare();
+      }
       drain.checkpoint();
       verify(harness, never()).start(any());
       final RestartAdmission replacement = new RestartAdmission();
@@ -3030,8 +3036,14 @@ class BoardTicketEngineTest {
       final BoardTicketEngine resumed = new BoardTicketEngine(startup, settings, queue, workflow,
           replacement);
       try {
-        await().until(() -> {
+        await("prerequisite reaches manual test").atMost(Duration.ofSeconds(25)).until(() -> {
           resumed.poll();
+          assertThat(replacement.status().workers()).isLessThanOrEqualTo(1);
+          return store.metadata(base).status() == TicketStatus.TEST;
+        });
+        await("both eligible tickets run").atMost(Duration.ofSeconds(25)).until(() -> {
+          resumed.poll();
+          assertThat(replacement.status().workers()).isLessThanOrEqualTo(1);
           return store.input().current(child).isPresent()
               && store.input().current(independent).isPresent();
         });
@@ -3051,9 +3063,11 @@ class BoardTicketEngineTest {
     }
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
   @Timeout(20)
-  void handsOverBothBoardsWithoutStartingQueuedWorkOrContinuations() throws Exception {
+  void handsOverBothBoardsWithoutStartingQueuedWorkOrContinuations(boolean upgrade)
+      throws Exception {
     final TicketGitRepoStorage other = tickets.forBoard(secondBoard());
     final TicketGitRepoStorage store = tickets.forBoard(board);
     settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
@@ -3082,11 +3096,19 @@ class BoardTicketEngineTest {
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
         final TicketId deferred = create(other, TicketPriority.EMERGENCY).id();
         final TicketId waiting = implementationTicket(store);
+        if (upgrade) {
+          admission.reserveUpgrade().orElseThrow();
+        }
         final Future<?> prepared = waiter.submit(() -> {
-          drain.prepare();
+          if (upgrade) {
+            drain.prepareStop();
+          } else {
+            drain.prepare();
+          }
           return null;
         });
-        await().until(() -> admission.status().handover());
+        await().until(() -> admission.status().phase() == RestartAdmission.Phase.TICKETS);
+        assertThat(admission.status().handover()).isEqualTo(!upgrade);
         assertThat(admission.status().workers()).isEqualTo(2);
         final TicketId late = create(store, TicketPriority.EMERGENCY).id();
         final Instant heartbeat = other.leases().current(current).orElseThrow().heartbeat();

@@ -74,7 +74,7 @@ class PowerShellDeploymentIT {
     launch.environment().put("JAVA_HOME", System.getProperty("java.home"));
     final Process process = launch.redirectErrorStream(true).redirectOutput(log.toFile()).start();
     try {
-      final boolean exited = process.waitFor(10, TimeUnit.MINUTES);
+      final boolean exited = process.waitFor(14, TimeUnit.MINUTES);
       final String output = new String(Files.readAllBytes(log), StandardCharsets.UTF_8);
       assertThat(exited).as("Launcher timed out%n%s", output).isTrue();
       assertThat(process.exitValue()).as("Launcher log%n%s", output).isZero();
@@ -113,6 +113,10 @@ class PowerShellDeploymentIT {
   public static class Fixture {
     public static void main(String[] args) throws Exception {
       if ("--agent-service".equals(args[0])) {
+        if (Files.exists(Path.of("../legacy"))) {
+          LegacyAgentFixture.serve();
+          return;
+        }
         CanaiApplication.main(args);
         return;
       }

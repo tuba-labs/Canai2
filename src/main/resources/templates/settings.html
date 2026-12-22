@@ -22,6 +22,28 @@
       <a id="development-tools-tab" href="#development-tools">Development tools</a>
     </nav>
     <section class="settings-pane" id="board-defaults" aria-labelledby="board-defaults-tab">
+      <section class="settings-group" id="agent-service" th:if="${!agent.label.isEmpty()}"
+               aria-labelledby="agent-title" th:attr="data-url=@{/settings/agent}">
+        <h2 id="agent-title">Agent service</h2>
+        <div class="settings-row">
+          <span class="settings-label">Compatibility</span>
+          <div>
+            <div class="work-actions">
+              <strong id="agent-status" role="status" th:text="${agent.label}"></strong>
+              <button id="upgrade-agent" type="button" class="secondary-action"
+                      th:disabled="${!agent.available}" aria-describedby="upgrade-impact">
+                Upgrade agent
+              </button>
+            </div>
+            <p class="settings-note" id="upgrade-impact">Canai waits for active work and updates both
+              Canai and the agent to the latest testing revision. Canai will be temporarily
+              unavailable across all boards.</p>
+            <p class="settings-note" id="upgrade-progress" role="status"
+               th:text="${agent.message}"></p>
+          </div>
+        </div>
+        <script type="module" th:src="@{/agent-upgrade.js}"></script>
+      </section>
       <form id="work-settings" method="post" th:action="@{/settings/work}" data-refresh-status
             class="settings-group" aria-labelledby="scheduling-title">
         <h2 id="scheduling-title">Scheduling</h2>

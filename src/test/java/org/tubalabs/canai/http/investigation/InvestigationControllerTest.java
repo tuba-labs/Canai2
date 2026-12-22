@@ -2160,8 +2160,9 @@ class InvestigationControllerTest {
           .andExpect(jsonPath("$.status.aiPaused").value(false));
       mvc.perform(get(path)).andExpect(status().isOk())
           .andExpect(content().string(containsString("data-ai-paused=\"false\"")))
-          .andExpect(content().string(containsString(
-              "Eligible Codex runs continue through handover")));
+          .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Restart pending"))))
+          .andExpect(content().string(org.hamcrest.Matchers.not(containsString(
+              "Eligible Codex runs continue through handover"))));
       mvc.perform(post(path + "/messages").session(session).header("X-Canai-Token", token)
           .param("revision", room.read().revision()).param("text", "Finish this"))
           .andExpect(status().isAccepted());
@@ -2170,6 +2171,8 @@ class InvestigationControllerTest {
     assertThat(run).isNotNull();
     try {
       mvc.perform(get("/restart/status")).andExpect(jsonPath("$.status.phase").value("AI"))
+          .andExpect(jsonPath("$.heading").value(""))
+          .andExpect(jsonPath("$.detail").value(""))
           .andExpect(jsonPath("$.status.aiPaused").value(true));
       mvc.perform(post(path + "/messages").session(session).header("X-Canai-Token", token)
           .param("revision", room.read().revision()).param("text", "Too late"))
