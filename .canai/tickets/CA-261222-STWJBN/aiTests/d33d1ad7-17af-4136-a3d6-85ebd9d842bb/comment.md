@@ -1,0 +1,2 @@
+Ran both one-slot dependency scenarios, work settings and pause controller tests, connection recovery tests and browser deployment failure and retry.
+Observed: Eligible tickets resumed within one slot and the blocked dependent stayed queued. Pause reasons and startup preferences persisted. Connection and deployment failures remained visible and retry worked.

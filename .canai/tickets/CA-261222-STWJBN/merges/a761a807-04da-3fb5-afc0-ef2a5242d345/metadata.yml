@@ -1,0 +1,15 @@
+ticketId: "CA-261222-STWJBN"
+id: "a761a807-04da-3fb5-afc0-ef2a5242d345"
+source: "5f7b79f56d5bf66e34f397cd86ffad2c81874cf4"
+inputs:
+  sourceBranch: "canai/CA-261222-STWJBN"
+  source: "5f7b79f56d5bf66e34f397cd86ffad2c81874cf4"
+  targetBranch: "test"
+  target: "f74ec211beaed19dc4827d8f35b3718e4d11ece2"
+verified: "d6a0c83f9ab84fb02eaca2fe4f799aa8740f7a81"
+knowledgeExchange: "3bd666ad-0f83-401a-bd11-1f6db581d62b"
+reportExchange: "3bd666ad-0f83-401a-bd11-1f6db581d62b"
+implementation:
+  exchange: "3bd666ad-0f83-401a-bd11-1f6db581d62b"
+  source: "5f7b79f56d5bf66e34f397cd86ffad2c81874cf4"
+publicationIteration: 1

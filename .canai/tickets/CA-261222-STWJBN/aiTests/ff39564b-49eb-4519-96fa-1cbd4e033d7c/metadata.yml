@@ -1,0 +1,8 @@
+ticketId: "CA-261222-STWJBN"
+id: "ff39564b-49eb-4519-96fa-1cbd4e033d7c"
+goalId: "e6e8276a-bbb8-404b-b1f7-9c9c73f5ae11"
+implementation:
+  exchange: "3bd666ad-0f83-401a-bd11-1f6db581d62b"
+  source: "5f7b79f56d5bf66e34f397cd86ffad2c81874cf4"
+created: "2026-12-22T00:21:18.5999612Z"
+verdict: "PASSED"

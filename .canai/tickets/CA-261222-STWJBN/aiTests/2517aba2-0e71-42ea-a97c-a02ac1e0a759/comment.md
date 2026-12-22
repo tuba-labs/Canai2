@@ -1,0 +1,2 @@
+Ran an offline Codex implementation through application replacements and rollback, then verified collection and the ticket workflow result.
+Observed: The original child stayed alive. The replacement collected once with startup, finish and elapsed timing, tool counts, 9 input tokens including 4 cached and 2 output tokens. The workflow advanced once.

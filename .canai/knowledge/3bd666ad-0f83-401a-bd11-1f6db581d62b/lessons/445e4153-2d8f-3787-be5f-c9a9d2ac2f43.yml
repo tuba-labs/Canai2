@@ -1,0 +1,13 @@
+entryId: "445e4153-2d8f-3787-be5f-c9a9d2ac2f43"
+summary: "Verify completion-only Codex usage through the retained result."
+content: "Codex exec reports final token counts in HarnessResult.usage(). RunUsage.samples()\
+  \ may be empty when the adapter has no incremental usage callback. Deployment probes\
+  \ should check exact final totals, tool counts and elapsed time on the reattached\
+  \ run."
+categories:
+- "test"
+origin:
+  ticketId: "CA-261222-STWJBN"
+  exchange: "3bd666ad-0f83-401a-bd11-1f6db581d62b"
+  source: "5f7b79f56d5bf66e34f397cd86ffad2c81874cf4"
+revision: "3bd666ad-0f83-401a-bd11-1f6db581d62b"

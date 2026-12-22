@@ -1,0 +1,1 @@
+Routine managed restarts display no generic Restart pending handover announcement on initial rendering or polling. Open pages reconnect automatically, preserve unsaved edits and retain appropriate protection against unavailable or duplicate submissions.

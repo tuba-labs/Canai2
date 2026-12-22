@@ -1,10 +1,9 @@
 id: "CA-261222-STWJBN"
-version: 3
+version: 5
 title: "Add a manual Upgrade agent button, detect outdated agents and keep routine\
   \ Canai restarts quiet"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -19,6 +18,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-22T00:20:58.8477534Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,2 @@
+Confirmed the browser upgrade without changing the hook checkout revision and compared both process receipts.
+Observed: Both process IDs changed at the same commit. The open page showed Upgrade verified and Agent compatible after the capability check.

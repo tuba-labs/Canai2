@@ -1,0 +1,16 @@
+id: "56f87a91-acd1-3699-bfa1-3d5459bea1c2"
+sequence: 70
+ticket: "CA-261222-STWJBN"
+proposal: !<create>
+  filename: "4d99ad8a-2ff6-3c53-babf-d2093241ec9a.md"
+  categories:
+  - "workflow"
+  content: "Ordinary deployments retain running agents. Only an explicit upgrade pauses\
+    \ new ticket starts across all boards and replaces both services from the latest\
+    \ testing revision."
+origin:
+  ticketId: "CA-261222-STWJBN"
+  exchange: "3bd666ad-0f83-401a-bd11-1f6db581d62b"
+  source: "5f7b79f56d5bf66e34f397cd86ffad2c81874cf4"
+summary: "Keep agent replacement explicit across deployment modes."
+entryId: "505beff5-48b1-3660-822d-63829fc6368f"

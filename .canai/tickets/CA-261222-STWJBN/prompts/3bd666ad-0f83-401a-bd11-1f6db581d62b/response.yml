@@ -1,0 +1,20 @@
+ticketId: "CA-261222-STWJBN"
+id: "3bd666ad-0f83-401a-bd11-1f6db581d62b"
+successfullyCalled: true
+timestamp: "2026-12-22T01:52:31.3227533Z"
+tokenUse:
+  inputTokens: 39803096
+  cachedInputTokens: 39472450
+  outputTokens: 49250
+sessionId: "01a29b1f-c146-7243-b273-8bbb21df55c5"
+timing:
+  elapsedMs: 5472298
+  testMs: 3280710
+  commandMs: 609809
+  modelMs: 924999
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "20.40414800"

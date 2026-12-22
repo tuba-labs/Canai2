@@ -1,0 +1,10 @@
+ticketId: "CA-261222-STWJBN"
+id: "8be6c5f5-52e7-476e-add2-eccc2ae571b0"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "3bd666ad-0f83-401a-bd11-1f6db581d62b"
+interval:
+  startMs: 3699275
+  endMs: 3821005
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

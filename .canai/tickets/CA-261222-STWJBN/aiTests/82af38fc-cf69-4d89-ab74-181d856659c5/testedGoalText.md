@@ -1,0 +1,1 @@
+Selecting Upgrade agent communicates that both services will be updated and that Canai will temporarily be unavailable across all boards.

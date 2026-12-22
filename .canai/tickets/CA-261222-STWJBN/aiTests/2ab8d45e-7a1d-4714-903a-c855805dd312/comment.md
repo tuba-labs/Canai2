@@ -1,0 +1,2 @@
+Published a fixture commit during the managed drain, released active work and checked the verified receipt, live route, agent and application.
+Observed: Both processes used the same release at the new commit. The replacement served reads and writes, passed the capability check and reopened admission.

@@ -1,0 +1,1 @@
+An installation retaining an older agent without testingTools() displays an outdated agent status and an accessible Upgrade agent button, even when the running application already matches the latest testing commit.

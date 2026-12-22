@@ -1,0 +1,2 @@
+Checked initial HTML and status polling in InvestigationControllerTest, two Chrome handovers, a held write and an uncertain submission.
+Observed: No generic handover banner appeared. Sessions renewed and edits survived. Browser recovery took 1958 and 1633 ms with zero routing errors. Temporary write refusals were marked and the uncertain request ran once.

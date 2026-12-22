@@ -1,0 +1,1 @@
+Scheduled checks, ordinary deployments, existing hook invocations and Deploy now never automatically replace an outdated running agent. An unchanged application with a compatible agent requires no rebuild or restart.
