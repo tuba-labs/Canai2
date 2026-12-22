@@ -9,7 +9,7 @@
 </th:block>
 
 <form th:fragment="filter" class="knowledge-filter" method="get"
-      th:with="url=${advice} ? @{/r/{id}/knowledge/lessons(id=${board.id})} : @{/r/{id}/knowledge(id=${board.id})}"
+      th:with="url=${advice} ? @{/r/{id}/knowledge/lessons(id=${board.id})} : @{/r/{id}/knowledge/entries(id=${board.id})}"
       th:action="${url}">
   <label class="settings-label" for="knowledge-search">Search</label>
   <div class="settings-control">
