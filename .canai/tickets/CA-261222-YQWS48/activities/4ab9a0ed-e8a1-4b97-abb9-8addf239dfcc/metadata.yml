@@ -1,0 +1,10 @@
+ticketId: "CA-261222-YQWS48"
+id: "4ab9a0ed-e8a1-4b97-abb9-8addf239dfcc"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "b88b842b-1b67-453b-aa77-8b91dc5e2ebf"
+interval:
+  startMs: 1331401
+  endMs: 1454502
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

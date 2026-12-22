@@ -1,9 +1,8 @@
 id: "CA-261222-YQWS48"
-version: 4
+version: 6
 title: "In ticket statistics filter table"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-22T22:19:46.6604674Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,20 @@
+ticketId: "CA-261222-YQWS48"
+id: "b88b842b-1b67-453b-aa77-8b91dc5e2ebf"
+successfullyCalled: true
+timestamp: "2026-12-22T23:51:05.6135678Z"
+tokenUse:
+  inputTokens: 15074442
+  cachedInputTokens: 14942602
+  outputTokens: 22057
+sessionId: "01a2a013-d29d-7a93-8775-1b307c9e2325"
+timing:
+  elapsedMs: 1482573
+  testMs: 526399
+  commandMs: 61019
+  modelMs: 665123
+  resourceWaitMs: 96607
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "7.91404080"
