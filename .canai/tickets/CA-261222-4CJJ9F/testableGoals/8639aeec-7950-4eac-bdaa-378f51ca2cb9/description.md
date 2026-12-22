@@ -1,0 +1,1 @@
+Previously stopped interviews receive the same behaviour when reopened, including after an application restart, without manual cleanup.

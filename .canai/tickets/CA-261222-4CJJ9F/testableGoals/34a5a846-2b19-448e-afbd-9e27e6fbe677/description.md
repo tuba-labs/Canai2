@@ -1,0 +1,1 @@
+Active interviews retain their ongoing indicators and deletion warnings, genuine interview failures remain retryable, and stopping unrelated operations retains its existing behaviour.
