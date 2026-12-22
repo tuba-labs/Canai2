@@ -1,0 +1,1 @@
+Existing ordinary Dreaming, Deep Dream, knowledge approval and standard implementation workflows continue to operate independently of Code health configuration and execution.

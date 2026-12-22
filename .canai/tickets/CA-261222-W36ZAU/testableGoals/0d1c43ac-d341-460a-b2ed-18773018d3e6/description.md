@@ -1,0 +1,1 @@
+Implementation and verification proceed through the normal workflow independently of the investigation budget. Failed verification does not advance the ticket into manual testing.
