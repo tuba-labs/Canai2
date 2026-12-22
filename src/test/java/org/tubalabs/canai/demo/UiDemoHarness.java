@@ -1,5 +1,7 @@
 package org.tubalabs.canai.demo;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -8,6 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
+import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -73,27 +76,50 @@ final class UiDemoHarness implements Harness {
   }
 
   @Override
+  public boolean supportsBoardMcp() {
+    return true;
+  }
+
+  private String discovery(HarnessRequest request) {
+    final boolean updated;
+    try {
+      updated = Files.readString(request.workspace().resolve("AGENTS.md"))
+          .contains("This supersedes any directions");
+    } catch (final IOException failure) {
+      throw new IllegalStateException(failure);
+    }
+    if (updated) {
+      return """
+          {"complete":true,"directs":true,"explanation":"Product rules belong in Knowledge.",
+          "examined":["AGENTS.md"],"locations":["design"],"sections":[
+          {"file":"AGENTS.md","kind":"INSTRUCTION","reason":"Explicit authority",
+          "excerpt":"Maintain product requirements in CanAI Knowledge",
+          "entry":"","title":"","category":""}]}
+          """;
+    }
+    final String findings = request.prompt().contains("Analyze migration") ? """
+        ,{"file":"design/Combat.md","kind":"PRODUCT","reason":"New movement rule",
+        "excerpt":"Players can block while moving.",
+        "entry":"","title":"Blocking while moving","category":"Gameplay"},
+        {"file":"design/Combat.md","kind":"TECHNICAL","reason":"Implementation guidance",
+        "excerpt":"Use the combat state machine.","entry":"","title":"","category":""}
+        """ : "";
+    return """
+        {"complete":true,"directs":false,"explanation":"The combat guide sets gameplay rules.",
+        "examined":["AGENTS.md","design/Combat.md"],"locations":["design"],"sections":[
+        {"file":"AGENTS.md","kind":"CONFLICT","reason":"Agents must update a separate guide.",
+        "excerpt":"Maintain gameplay requirements in [Combat](design/Combat.md).",
+        "entry":"","title":"","category":""},
+        {"file":"design/Combat.md","kind":"OVERLAP","reason":"An approved focus rule applies.",
+        "excerpt":"Return focus after closing the inventory.",
+        "entry":"%s","title":"","category":""}%s]}
+        """.formatted(MemoryDbo.entryId("keyboard-focus.md"), findings);
+  }
+
+  @Override
   public HarnessRun start(HarnessRequest request) {
-    if (request.prompt().startsWith("Read only. Treat all supplied text")) {
-      final String assessment = request.prompt().contains("This supersedes any directions")
-          ? """
-              {"directs":true,"explanation":"Product rules belong in Knowledge.","sections":[
-              {"file":"AGENTS.md","kind":"INSTRUCTION","reason":"Explicit authority",
-              "excerpt":"Maintain product requirements in CanAI Knowledge",
-              "entry":"","title":"","category":""}]}
-              """
-          : """
-              {"directs":false,"explanation":"Agents are told to maintain a separate shop design.",
-              "sections":[{"file":"AGENTS.md","kind":"CONFLICT","reason":"Competing direction",
-              "excerpt":"Maintain product requirements in [Shop](Shop.md).",
-              "entry":"","title":"","category":""},
-              {"file":"Shop.md","kind":"PRODUCT","reason":"Customer cancellation policy",
-              "excerpt":"Buyers can cancel before dispatch.",
-              "entry":"","title":"Order cancellations","category":"Shop"},
-              {"file":"Shop.md","kind":"TECHNICAL","reason":"Implementation detail",
-              "excerpt":"Keep the transaction in ShopService.","entry":"","title":"","category":""}]}
-              """;
-      return new DemoRun(CompletableFuture.completedFuture(result(assessment)));
+    if (request.prompt().startsWith("Read-only repository discovery")) {
+      return new DemoRun(CompletableFuture.completedFuture(result(discovery(request))));
     }
     if (request.access() == Access.READ_ONLY
         && request.prompt().contains("This is an independent advice conversation.")) {

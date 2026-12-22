@@ -41,13 +41,6 @@ public class TextOnlyDesign {
     return prompt.validateReply(ask(board, type.name(), prompt.text()));
   }
 
-  public String reviewInstructions(BoardBaseDbo board, String text) throws IOException {
-    if (settings.knowledgeDisabled(board)) {
-      throw new IllegalArgumentException("Knowledge is disabled.");
-    }
-    return ask(board, "INSTRUCTION_COMPATIBILITY", text);
-  }
-
   private String ask(BoardBaseDbo board, String purpose, String text) throws IOException {
     final EngineChoice choice = settings.loadTicketDefaults(board).suggestedDesignEngine()
         .orElseThrow(() -> new AgentException("Choose a design engine."));

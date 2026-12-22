@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -59,15 +60,25 @@ class GitSkillsIT {
   @Test
   void publishesOnlyReviewedDocumentsAndRejectsAStaleRevision() throws IOException {
     Files.writeString(checkout.resolve("Shop.md"), "Rule");
-    git(checkout, "add", "Shop.md");
+    Files.writeString(checkout.resolve("AGENTS.md"), "See [Shop](Shop.md)");
+    git(checkout, "add", "Shop.md", "AGENTS.md");
     advance();
     final GitDocuments documents = new GitDocumentsCli();
-    final GitDocuments.Snapshot before = documents.read(target);
+    final GitDocuments.Tree tree = documents.tree(target);
+    final Path view = root.resolve("pinned");
+    documents.prepare(target, tree.revision(), view);
+    Files.writeString(checkout.resolve("Shop.md"), "Dirty");
+    assertThat(git(view, "show", "HEAD:Shop.md")).isEqualTo("Rule");
+    assertThat(git(view, "rev-parse", "HEAD")).isEqualTo(tree.revision());
+    final GitDocuments.Snapshot before = documents.read(target, tree,
+        Set.of("Shop.md"), Set.of("Shop.md"));
+    assertThat(before.files()).containsEntry("Shop.md", "Rule").containsKey("AGENTS.md");
     final String commit = documents.publish(target, before,
         Map.of("AGENTS.md", "Updated", "Shop.md", ""), () -> remote);
     assertThat(git(server, "rev-parse", "test")).isEqualTo(commit);
     assertThat(git(server, "show", "deploy:AGENTS.md")).isEqualTo("Keep this");
-    assertThat(documents.read(target).files()).containsExactlyEntriesOf(
+    assertThat(documents.read(target, documents.tree(target), Set.of("AGENTS.md"), Set.of())
+        .files()).containsExactlyEntriesOf(
         Map.of("AGENTS.md", "Updated"));
     assertThatThrownBy(() -> documents.publish(target, before, Map.of("AGENTS.md", "Stale"),
         () -> remote)).isInstanceOf(GitOperationException.class);

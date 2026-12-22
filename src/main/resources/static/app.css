@@ -1875,6 +1875,14 @@ details.dependency-review { margin-block: .6rem; }
 }
 
 #compatibility form, .document-review .work-actions { margin-block: 1rem; }
+#compatibility { overflow-wrap: anywhere; }
+#compatibility .settings-row + .settings-row { border-top: 1px solid var(--line); }
+#compatibility pre { margin-top: 0; }
+#compatibility form:not([inert]) .migration-progress { display: none; }
+#compatibility .migration-progress { margin-inline-start: .5rem; }
+@media (max-width: 42rem) {
+  #compatibility .settings-row { grid-template-columns: minmax(0, 1fr); }
+}
 #jobs .settings-label, #jobs .settings-control { min-width: 0; overflow-wrap: anywhere; }
 #jobs summary { cursor: pointer; }
 #jobs .settings-control, #compatibility .settings-control { width: min(100%, 52rem); }

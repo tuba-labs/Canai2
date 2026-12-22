@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.compatibility;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -12,6 +13,29 @@ final class DocumentChanges {
       "(\\]\\(|^\\[[^\\]]+]:[ \\t]*)([^)#\\s]+)(?:#[^ )\\n]*)?(?=\\)|\\s|$)", Pattern.MULTILINE);
 
   private DocumentChanges() {
+  }
+
+  static void validate(Map<String, String> files, List<Section> sections) {
+    for (final Section selected : sections) {
+      if (!selected.selectable()) {
+        continue;
+      }
+      final String text = files.get(selected.file()).replace("\r\n", "\n");
+      final int start = text.indexOf(selected.excerpt());
+      final int end = start + selected.excerpt().length();
+      if (start != text.lastIndexOf(selected.excerpt())) {
+        throw new IllegalArgumentException("Ambiguous migration excerpt.");
+      }
+      for (final Section other : sections) {
+        if (other != selected && other.file().equals(selected.file())) {
+          final int offset = text.indexOf(other.excerpt(),
+              Math.max(0, start - other.excerpt().length() + 1));
+          if (offset >= 0 && offset < end) {
+            throw new IllegalArgumentException("Overlapping migration excerpts.");
+          }
+        }
+      }
+    }
   }
 
   static void move(Map<String, String> files, Map<String, String> edits, Section section, UUID id) {

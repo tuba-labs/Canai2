@@ -20,6 +20,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.compatibility.InstructionReview;
 import org.tubalabs.canai.app.compatibility.InstructionReview.Result;
 import org.tubalabs.canai.app.compatibility.MigrationPlan;
+import org.tubalabs.canai.app.compatibility.ReviewFailure;
 import org.tubalabs.canai.app.compatibility.ReviewedPublication;
 import org.tubalabs.canai.app.jobs.BoardJob;
 import org.tubalabs.canai.app.jobs.BoardJobs;
@@ -55,6 +56,7 @@ class BoardJobsController {
     final BoardBaseDbo board = authorized(id, session, settingsToken);
     settings.knowledgeEnabled(board, enabled);
     review.invalidate(board);
+    session.removeAttribute(MigrationSelection.KEY);
     session.removeAttribute(PREVIEW);
     if (enabled) {
       jobs.start(board, BoardJob.COMPATIBILITY, true);
@@ -62,9 +64,32 @@ class BoardJobsController {
     return JOBS;
   }
 
+  @PostMapping("/migration")
+  String migrate(@PathVariable String id, @RequestParam UUID assessmentId,
+      @RequestParam(defaultValue = "") String settingsToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    final BoardBaseDbo board = authorized(id, session, settingsToken);
+    session.removeAttribute(PREVIEW);
+    if (settings.knowledgeDisabled(board)) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT);
+    }
+    try {
+      if (MigrationSelection.find(session, review.latest(board)).isEmpty()) {
+        final Result analysis = review.migrate(board, assessmentId);
+        session.setAttribute(MigrationSelection.KEY,
+            new MigrationSelection(assessmentId, analysis));
+      }
+    } catch (final IOException | RuntimeException failure) {
+      redirect.addFlashAttribute("reviewError", "Migration analysis failed. "
+          + ReviewFailure.explain(failure));
+    }
+    return PROBLEMS;
+  }
+
   @PostMapping("/preview")
   String preview(@PathVariable String id, @RequestParam UUID assessmentId,
       @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam(required = false) UUID migrationId,
       @RequestParam(required = false) Set<Integer> selected, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     final BoardBaseDbo board = authorized(id, session, settingsToken);
@@ -76,7 +101,13 @@ class BoardJobsController {
       return PROBLEMS;
     }
     try {
-      final MigrationPlan plan = MigrationPlan.preview(result,
+      final Result source = migrationId == null ? result : MigrationSelection.find(session, result)
+          .filter(saved -> saved.id().equals(migrationId))
+          .orElseThrow(() -> new IllegalArgumentException("Reopen the migration review."));
+      if (migrationId != null && (selected == null || selected.isEmpty())) {
+        throw new IllegalArgumentException("Select at least one requirement to migrate.");
+      }
+      final MigrationPlan plan = MigrationPlan.preview(source,
           selected == null ? Set.of() : selected);
       final UUID key = UUID.randomUUID();
       session.setAttribute(PREVIEW, new Preview(key, plan));
