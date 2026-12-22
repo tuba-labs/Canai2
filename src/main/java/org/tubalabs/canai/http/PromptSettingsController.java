@@ -104,7 +104,8 @@ class PromptSettingsController {
         .addObject("placeholders", placeholderHelp.forType(type))
         .addObject("sharedInstructions", catalog.instructions(type,
             scope.board() == null || settings.boardOverrides(scope.board()).showWhip()))
-        .addObject("answerPreview", contracts.preview(catalog.definition(type).reply()))
+        .addObject("answerPreview", type == PromptType.INVESTIGATION
+            ? contracts.discussionPreview() : contracts.preview(catalog.definition(type).reply()))
         .addObject("updates", updates)
         .addObject("review", review)
         .addObject("hasOverride", review.overrideText().isPresent())

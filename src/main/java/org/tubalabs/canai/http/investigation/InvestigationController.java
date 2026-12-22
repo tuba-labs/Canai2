@@ -54,7 +54,11 @@ import org.tubalabs.canai.board.investigation.InvestigationMessage;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.InvestigationTicket;
+import org.tubalabs.canai.board.investigation.KnowledgeDecisionDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.memories.InvestigationKnowledge.Target;
+import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.http.BoardBatchResponse;
@@ -339,6 +343,26 @@ class InvestigationController {
         principal == null ? "System" : principal.getName());
   }
 
+  @GetMapping("/{key}/knowledge/{exchange}")
+  @ResponseBody
+  List<Target> targets(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @PathVariable UUID exchange) throws IOException {
+    final KnowledgeRequest request = access.room(board, key).read().request(exchange)
+        .saveRequest().orElseThrow();
+    return memories.investigation(board).targets(request.kind());
+  }
+
+  @PostMapping("/{key}/knowledge")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void decide(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision, @RequestParam UUID exchange,
+      @RequestParam KnowledgeDecisionDbo.Action action, @RequestParam Optional<UUID> target,
+      @RequestParam(defaultValue = "") String expected) throws IOException {
+    final KnowledgeDecisionDbo decision = new KnowledgeDecisionDbo(exchange, action, target,
+        expected);
+    access.room(board, key).decide(revision, decision, memories.investigation(board));
+  }
+
   @PostMapping("/{key}/promote")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void promote(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
@@ -364,7 +388,8 @@ class InvestigationController {
     return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Investigation or file unavailable.");
   }
 
-  @ExceptionHandler({IllegalArgumentException.class, InvestigationConflict.class})
+  @ExceptionHandler({IllegalArgumentException.class, InvestigationConflict.class,
+      MemoryReviewConflict.class})
   ResponseEntity<String> invalid(RuntimeException failure) {
     final HttpStatus status = failure instanceof InvestigationConflict
         ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;

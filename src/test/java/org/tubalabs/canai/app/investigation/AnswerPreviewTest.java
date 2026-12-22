@@ -41,6 +41,14 @@ class AnswerPreviewTest {
   }
 
   @Test
+  void preservesOnlyTheAnswerWhileARequestStreams() {
+    final AnswerPreview preview = new AnswerPreview();
+    preview.append("{\"answer\":\"Done\", \"save");
+    preview.append("Request\":{\"summary\":\"Advice\"}}");
+    assertThat(preview.answer()).isEqualTo("Done");
+  }
+
+  @Test
   void suppressesOtherShapesMalformedStringsAndAmbiguousReplies() {
     for (final String json : List.of("{\"progress\":null,\"message\":\"test\"}",
         "{\"wrapper\":{\"answer\":\"wrong\"}}", "{\"answer\":\"a\",\"answer\":\"b\"}",
