@@ -1,0 +1,9 @@
+ticketId: "CA-261222-YQWS48"
+id: "9247f433-02c0-3bb2-a870-fdf1156d61b8"
+source: "d14401165f642b00aeea0ee3e73a1c7d53993fbb"
+inputs:
+  sourceBranch: "canai/CA-261222-YQWS48"
+  source: "d14401165f642b00aeea0ee3e73a1c7d53993fbb"
+  targetBranch: "test"
+  target: "6e457897996c0e2921f6da27e26843f35bfb589a"
+publicationIteration: 1

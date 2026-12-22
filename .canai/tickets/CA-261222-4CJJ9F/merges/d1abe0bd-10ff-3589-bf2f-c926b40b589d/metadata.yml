@@ -1,0 +1,9 @@
+ticketId: "CA-261222-4CJJ9F"
+id: "d1abe0bd-10ff-3589-bf2f-c926b40b589d"
+source: "54da46f53b9007bb57854516c240bdb10ccfd024"
+inputs:
+  sourceBranch: "canai/CA-261222-4CJJ9F"
+  source: "54da46f53b9007bb57854516c240bdb10ccfd024"
+  targetBranch: "test"
+  target: "6e457897996c0e2921f6da27e26843f35bfb589a"
+publicationIteration: 1
