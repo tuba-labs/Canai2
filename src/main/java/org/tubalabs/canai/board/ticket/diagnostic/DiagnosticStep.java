@@ -9,6 +9,9 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 @Accessors(fluent = true)
 @RequiredArgsConstructor
 enum DiagnosticStep {
+  CODE_HEALTH("Code health checks the pinned testing revision read-only.",
+      "retry the outstanding batch within the investigation budget.",
+      "Completed batches remain on this ticket."),
   DREAMING("The investigation engine reviews pinned evidence read-only.",
       "repeat the review with the same evidence.",
       "The review did not finish. Check Dreaming history for earlier findings."),
@@ -48,6 +51,7 @@ enum DiagnosticStep {
       return RELEASE;
     }
     return switch (ticket.ticketSubState().orElseThrow().name()) {
+      case "CODE_HEALTH" -> CODE_HEALTH;
       case "DREAMING" -> DREAMING;
       case "YOLO_PLAN", "YOLO_EXECUTE" -> YOLO;
       case "MAINTENANCE_PLAN", "MAINTENANCE_EXECUTE", "MAINTENANCE_VERIFY" -> MAINTENANCE;

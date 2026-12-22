@@ -8,6 +8,7 @@ import lombok.Builder;
 import lombok.NonNull;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.health.CodeHealthDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
 /** Core properties for the initial version of a ticket. */
@@ -28,7 +29,8 @@ public record TicketDraft(
     Optional<Maintenance> maintenance,
     TicketType type,
     Optional<CardColor> color,
-    Optional<TicketSubtype> subtype) {
+    Optional<TicketSubtype> subtype,
+    Optional<CodeHealthDbo> health) {
 
   public TicketDraft {
     if (type == TicketType.YOLO) {
@@ -40,6 +42,7 @@ public record TicketDraft(
       }
     }
     candidateId = Objects.requireNonNullElse(candidateId, Optional.empty());
+    health = Objects.requireNonNullElse(health, Optional.empty());
     subtype = Objects.requireNonNullElse(subtype, Optional.empty());
     color = Objects.requireNonNullElse(color, Optional.empty());
     maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
@@ -51,10 +54,13 @@ public record TicketDraft(
     } else {
       type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
     }
+    if ((type == TicketType.CODE_HEALTH) != health.isPresent()) {
+      throw new IllegalArgumentException("Code health requires a pinned review.");
+    }
     if (type == TicketType.MICRO_IMPLEMENTATION) {
       skipDesign = true;
     }
-    aiTests = aiTests && type == TicketType.IMPLEMENTATION;
+    aiTests = aiTests && type.standardImplementation();
     releaseTagSuggestedAt = Objects.requireNonNullElse(releaseTagSuggestedAt, Optional.empty());
   }
 
@@ -63,7 +69,7 @@ public record TicketDraft(
       Optional<TicketId> candidateId) {
     this(title, text, priority, ready, false, false, designEngine, implementationEngine, branchSuffix,
         candidateId, Optional.empty(), Optional.empty(), Optional.empty(),
-        TicketType.IMPLEMENTATION, Optional.empty(), Optional.empty());
+        TicketType.IMPLEMENTATION, Optional.empty(), Optional.empty(), Optional.empty());
   }
 
   public TicketDraft(String title, String text, TicketPriority priority, boolean ready,
@@ -84,19 +90,22 @@ public record TicketDraft(
         ? Optional.of(openedAt) : Optional.empty();
     return new TicketDraft(release.title(), "", TicketPriority.MEDIUM, false, false, false, design,
         implementation, "", Optional.of(candidateId), Optional.of(release), suggestedAt,
-        Optional.empty(), TicketType.RELEASE_CANDIDATE, Optional.empty(), Optional.empty());
+        Optional.empty(), TicketType.RELEASE_CANDIDATE, Optional.empty(), Optional.empty(),
+        Optional.empty());
   }
 
   public TicketDbo allocate(TicketId id, OffsetDateTime created) {
     final Optional<ReleaseCandidate> release = releaseTagSuggestedAt.isEmpty() ? releaseCandidate
         : releaseCandidate.map(fields -> fields.toBuilder().tagName(
             ReleaseCandidate.suggestTag(releaseTagSuggestedAt.orElseThrow(), id)).build());
-    final boolean dream = type == TicketType.DREAMING;
+    final boolean dream = type == TicketType.DREAMING || type == TicketType.CODE_HEALTH;
     return new TicketDbo(id, 1, release.map(ReleaseCandidate::title).orElse(title), text, priority,
         dream ? TicketStatus.RUNNING : TicketStatus.TODO,
-        dream ? Optional.of(TicketStatus.RUNNING.substate().DREAMING) : Optional.empty(),
+        type == TicketType.CODE_HEALTH ? Optional.of(TicketStatus.RUNNING.substate().CODE_HEALTH)
+            : dream ? Optional.of(TicketStatus.RUNNING.substate().DREAMING) : Optional.empty(),
         designEngine, implementationEngine, ready, skipDesign,
         aiTests, created, Optional.empty(), 0, TicketBranchName.fromSuffix(id, branchSuffix),
-        type(), release, maintenance, color, subtype);
+        type(), release, maintenance, color, subtype,
+        health);
   }
 }

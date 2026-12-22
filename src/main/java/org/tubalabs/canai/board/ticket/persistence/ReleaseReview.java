@@ -36,7 +36,8 @@ public record ReleaseReview(TicketGitRepoStorage store) {
     final List<Issue> blockers = new ArrayList<>();
     final List<Issue> warnings = new ArrayList<>();
     for (final TicketMetadata ticket : store.tickets().listActive()) {
-      if (ticket.type().implementation() && ticket.responseVersion() > 0) {
+      if (ticket.type().implementation() && ticket.health().filter(state -> state.noChanges())
+          .isEmpty() && ticket.responseVersion() > 0) {
         try {
           inspect(ticket.id(), Optional.empty(), blockers, warnings);
         } catch (final NoSuchElementException e) {

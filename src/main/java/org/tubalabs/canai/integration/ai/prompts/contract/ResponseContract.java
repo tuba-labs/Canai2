@@ -94,6 +94,7 @@ public final class ResponseContract {
       default -> switch (kind) {
         case REWRITE -> PromptReply.Rewrite.class;
         case DREAM_UPDATE -> PromptReply.DreamUpdate.class;
+        case CODE_HEALTH -> PromptReply.Health.class;
         case DREAMING -> PromptReply.Dream.class;
         case FACT -> PromptReply.Fact.class;
         case CATEGORY -> PromptReply.Category.class;

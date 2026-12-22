@@ -42,6 +42,10 @@ final class TicketPromptHistory {
   ArrayNode interviews() {
     final ArrayNode rows = NODES.arrayNode();
     for (final TicketInputService.Round round : store.input().transcript(id)) {
+      if (round.header().step().filter(TicketStatus.RUNNING.substate().CODE_HEALTH::equals)
+          .isPresent()) {
+        continue;
+      }
       final ArrayNode questions = rows.addObject().put("sequence", round.header().sequence())
           .put("status", TicketStatus.RUNNING.name())
           .put("ticketSubState", round.header().step().map(TicketSubState::name).orElse(null))

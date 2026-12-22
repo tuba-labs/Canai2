@@ -54,7 +54,8 @@ final class TicketWorkEligibility {
   }
 
   static boolean canContinue(TicketMetadata ticket, TicketSubState step, Set<String> available) {
-    if (step == STEPS.DESIGNING || step == STEPS.YOLO_PLAN || step == STEPS.MAINTENANCE_PLAN) {
+    if (step == STEPS.CODE_HEALTH
+        || step == STEPS.DESIGNING || step == STEPS.YOLO_PLAN || step == STEPS.MAINTENANCE_PLAN) {
       return available.contains(ticket.suggestedDesignEngine().harness());
     }
     return (step == STEPS.DREAMING || step == STEPS.YOLO_EXECUTE || step == STEPS.IMPLEMENTING

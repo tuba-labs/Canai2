@@ -133,6 +133,11 @@ class TicketDetailPage {
       if (ticket.type().implementation()) {
         reviews.ticketReviews(view, board, key);
       }
+      view.addObject("noHealthChanges", ticket.health().filter(state -> state.noChanges())
+          .isPresent());
+      view.addObject("canAcceptHealth", snapshot.feedback() != null
+          && !snapshot.feedback().goals().isEmpty()
+          && snapshot.feedback().goals().stream().allMatch(TestGoal::passed));
       view.addObject("failedTest", snapshot.feedback() != null
           && snapshot.feedback().goals().stream().anyMatch(TestGoal::failed));
       store.merges().find(key, TicketMergeDbo.key(key))
@@ -269,7 +274,7 @@ class TicketDetailPage {
       List<TicketTestableGoalDbo> goals) {
     final boolean manual = ticket.responseVersion() > 0
         && (ticket.status() == TicketStatus.TEST || ticket.status() == TicketStatus.DONE);
-    if (!manual && (ticket.type() != TicketType.IMPLEMENTATION
+    if (!manual && (!ticket.type().standardImplementation()
         || ticket.status() == TicketStatus.TODO)) {
       return List.of();
     }

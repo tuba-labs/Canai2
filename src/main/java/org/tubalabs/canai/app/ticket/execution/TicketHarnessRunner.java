@@ -21,6 +21,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.report.video.VideoCapture;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
 import org.tubalabs.canai.app.usage.Attempt;
+import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
@@ -131,7 +132,7 @@ public class TicketHarnessRunner {
     if ((access == Access.YOLO) != (request.type() == PromptType.YOLO_EXECUTE)) {
       throw new AgentException("Unrestricted access requires a YOLO execution request.");
     }
-    if ((request.type() == PromptType.DREAMING
+    if ((request.type() == PromptType.DREAMING || request.type() == PromptType.CODE_HEALTH
         || request.type() == PromptType.YOLO_PLAN || request.type() == PromptType.REPAIR
         || request.type().maintenance())
         && access != Access.READ_ONLY) {
@@ -145,7 +146,7 @@ public class TicketHarnessRunner {
     final String message = prompt.type() == PromptType.REPAIR
         ? repairResponse(prompt, result.response())
         : prompt.type().maintenance() || prompt.type().yolo()
-            ? privateResponse(prompt, result.response())
+            || prompt.type() == PromptType.CODE_HEALTH ? privateResponse(prompt, result.response())
         : result.response();
     if (!prompt.type().yolo()) {
       sessions.record(board.id(), request, result);
@@ -175,7 +176,7 @@ public class TicketHarnessRunner {
         final Harness harness = harnesses.find(request.requestedEngine().harness())
             .filter(Harness::enabled)
             .filter(candidate -> request.type() != PromptType.DREAMING
-                || candidate.supportsBoardMcp())
+                && request.type() != PromptType.CODE_HEALTH || candidate.supportsBoardMcp())
             .filter(candidate -> access != Access.REPOSITORY_CLEANUP
                 || candidate.supportsRepositoryCleanup())
             .orElseThrow(() -> new AgentException("The requested harness is unavailable."));
@@ -247,7 +248,9 @@ public class TicketHarnessRunner {
   private static String privateResponse(RenderedPrompt prompt, String message) {
     try {
       final PromptReply reply = prompt.validateReply(message);
-      if (reply.toString().equals(RepairEvidence.safe(reply.toString()))) {
+      final String filtered = prompt.type() == PromptType.CODE_HEALTH
+          ? EvidenceText.safe(reply.toString()) : RepairEvidence.safe(reply.toString());
+      if (reply.toString().equals(filtered)) {
         return message;
       }
       return "Sensitive response withheld.";

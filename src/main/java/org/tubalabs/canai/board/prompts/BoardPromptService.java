@@ -173,7 +173,8 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Advice requires a specific blocker and message.");
     }
     if (input instanceof PromptInput.Dream dream
-        && (kind == ReplyKind.DREAMING || kind == ReplyKind.DREAM_UPDATE && !dream.discovery())) {
+        && (kind == ReplyKind.DREAMING || (kind == ReplyKind.CODE_HEALTH
+            || kind == ReplyKind.DREAM_UPDATE) && !dream.discovery())) {
       if (settings.get().knowledgeDisabled()) {
         throw new IllegalStateException("Knowledge is disabled.");
       }
@@ -182,7 +183,8 @@ public final class BoardPromptService implements PromptGeneratorService {
           dream.discovery() ? contracts.discovery()
               : contracts.forRequest(kind, List.of(), List.of()));
     }
-    if (kind == ReplyKind.DREAMING || kind == ReplyKind.DREAM_UPDATE
+    if (kind == ReplyKind.DREAMING || kind == ReplyKind.CODE_HEALTH
+        || kind == ReplyKind.DREAM_UPDATE
         || input instanceof PromptInput.Dream) {
       throw new IllegalArgumentException("Dreaming requires a maintenance scope.");
     }

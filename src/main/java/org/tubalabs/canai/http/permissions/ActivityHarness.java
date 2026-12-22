@@ -15,7 +15,7 @@ record ActivityHarness(PromptType type, BoardSettingsDbo settings) {
       case TICKET_CLASSIFICATION -> settings.suggestedClassificationEngine();
       case TICKET_REWRITE, FACT_REWRITE, CATEGORY_DISCOVERY, DESIGN, YOLO_PLAN, MAINTENANCE_PLAN,
           ADVICE, INSTRUCTION_DRAFT -> settings.suggestedDesignEngine();
-      case DREAMING, DREAM_UPDATE, INVESTIGATION, INVESTIGATION_INTERVIEW,
+      case CODE_HEALTH, DREAMING, DREAM_UPDATE, INVESTIGATION, INVESTIGATION_INTERVIEW,
           INVESTIGATION_TO_TICKETS ->
           settings.suggestedInvestigationEngine();
       case MERGE, MERGE_RESUME, REVERT, REVERT_RESUME -> settings.suggestedMergeEngine()
@@ -37,7 +37,8 @@ record ActivityHarness(PromptType type, BoardSettingsDbo settings) {
     if (type.access() == Access.YOLO && !"codex".equals(harness.id())) {
       return Optional.of("YOLO execution requires Codex.");
     }
-    if (type == PromptType.DREAMING && !harness.supportsBoardMcp()) {
+    if ((type == PromptType.DREAMING || type == PromptType.CODE_HEALTH)
+        && !harness.supportsBoardMcp()) {
       return Optional.of("Dreaming requires board tools.");
     }
     return Optional.empty();

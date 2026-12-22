@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "components",
+    "coverage",
+    "findings"
+  ],
+  "properties": {
+    "components": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+        "maxLength": 240
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "FINDINGS",
+          "CLEAR",
+          "INAPPLICABLE",
+          "INSUFFICIENT"
+        ]
+      }
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "check",
+          "references",
+          "severity",
+          "confidence",
+          "evidence",
+          "impact",
+          "correction",
+          "tradeoffs"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,64}$"
+          },
+          "check": {
+            "type": "string",
+            "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+            "maxLength": 480
+          },
+          "references": {
+            "type": "string",
+            "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+            "maxLength": 480
+          },
+          "severity": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ]
+          },
+          "confidence": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+            "maxLength": 480
+          },
+          "impact": {
+            "type": "string",
+            "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+            "maxLength": 480
+          },
+          "correction": {
+            "type": "string",
+            "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+            "maxLength": 480
+          },
+          "tradeoffs": {
+            "type": "string",
+            "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+            "maxLength": 480
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "components": [
+        "src (Java)"
+      ],
+      "coverage": {},
+      "findings": []
+    }
+  ]
+}

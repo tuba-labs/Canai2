@@ -76,6 +76,7 @@ final class FileTicketCancellations implements TicketCancellationService {
       if (ticket.version() != version || ticket.responseVersion() > 0
           || ticket.releaseCandidate().isPresent() || ticket.maintenance().isPresent()
           || ticket.type() == TicketType.YOLO || ticket.type() == TicketType.DREAMING
+          || ticket.health().filter(state -> state.investigating()).isPresent()
           || blockers.apply(id).filter(current -> current.reference().equals(blocker)).isEmpty()) {
         throw changed();
       }

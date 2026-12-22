@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.health.HealthReviews;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 
@@ -22,6 +23,7 @@ public final class DreamWorker {
   private final BoardBaseService boards;
   private final RestartAdmission admission;
   private final DreamMaintenance maintenance;
+  private final HealthReviews health;
   private final Map<BoardBaseDbo, Instant> retry = new HashMap<>();
   private Thread worker;
   private Instant next = Instant.MIN;
@@ -53,6 +55,14 @@ public final class DreamWorker {
   private void scan(Permit permit) {
     try (permit) {
       for (final BoardBaseDbo board : boards.list()) {
+        if (Thread.currentThread().isInterrupted() || !admission.acceptingWork()) {
+          return;
+        }
+        try {
+          health.maintain(board, Clock.systemDefaultZone());
+        } catch (final IOException | RuntimeException failure) {
+          log.warn("Cannot schedule Code health for {}", board.id(), failure);
+        }
         if (Thread.currentThread().isInterrupted() || !admission.acceptingWork()) {
           return;
         }

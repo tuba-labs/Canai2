@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.ZoneId;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -23,11 +24,14 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.codebase.CodebaseMemory;
+import org.tubalabs.canai.app.health.HealthReviews;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
+import org.tubalabs.canai.app.settings.HealthSettingsDbo;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
+import org.tubalabs.canai.board.ticket.health.HealthCheck;
 import org.tubalabs.canai.http.mcp.BoardTools;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
@@ -43,6 +47,7 @@ class BoardSettingsController {
   private final BoardTools tools;
   private final JobRows jobRows;
   private final CodebaseMemory codebase;
+  private final HealthReviews health;
 
   @PostMapping("/codebase")
   String codebase(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
@@ -102,6 +107,46 @@ class BoardSettingsController {
     final ModelAndView page = settings(id, session);
     page.setStatus(status);
     return page.addObject("appearanceError", message);
+  }
+
+  @PostMapping("/health")
+  ModelAndView saveHealth(@PathVariable String id,
+      @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam(defaultValue = "false") boolean enabled,
+      @RequestParam String start, @RequestParam String end, @RequestParam String budget,
+      @RequestParam Optional<Set<HealthCheck>> checks, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    final BoardBaseDbo board = findBoard(id);
+    try {
+      settings.saveHealth(board, new HealthSettingsDbo(board.gitPath(), enabled, start, end,
+          Integer.parseInt(budget), checks.orElse(Set.of())));
+    } catch (final IllegalArgumentException e) {
+      return healthError(id, session, e instanceof NumberFormatException
+          ? "Enter a whole number of investigation runs." : e.getMessage());
+    }
+    redirect.addFlashAttribute("healthSaved", true);
+    return new ModelAndView("redirect:/r/{id}/settings#dreaming");
+  }
+
+  @PostMapping("/health/run")
+  ModelAndView startHealth(@PathVariable String id,
+      @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam Optional<Long> resume, HttpSession session) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    try {
+      return new ModelAndView("redirect:/r/{id}/tickets/"
+          + health.start(findBoard(id), resume).value());
+    } catch (final IllegalArgumentException | IllegalStateException e) {
+      return healthError(id, session, e.getMessage());
+    }
+  }
+
+  private ModelAndView healthError(String id, HttpSession session, String message)
+      throws IOException {
+    final ModelAndView page = settings(id, session);
+    page.setStatus(HttpStatus.BAD_REQUEST);
+    return page.addObject("healthError", message);
   }
 
   @PostMapping("/dreaming")
@@ -229,6 +274,9 @@ class BoardSettingsController {
         .addObject("codebase", codebase.status(board))
         .addObject("yolo", settings.yolo(board))
         .addObject("dream", settings.dreaming(board))
+        .addObject("health", settings.health(board))
+        .addObject("healthGroups", HealthCheck.groups())
+        .addObject("healthTicket", health.active(board).orElse(null))
         .addObject("zone", ZoneId.systemDefault().getId())
         .addObject("cacheForm", settings.cacheLifetimes(board))
         .addObject("cacheDefaults", CacheLifetimesDbo.DEFAULTS)

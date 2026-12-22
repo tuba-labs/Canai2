@@ -45,6 +45,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -81,17 +82,20 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.dream.DreamAgent;
 import org.tubalabs.canai.app.dream.DreamWorker;
+import org.tubalabs.canai.app.health.HealthReviews;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperation;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperations;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.prompts.AppPromptService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.app.report.ReportCapture;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 import org.tubalabs.canai.app.restart.WorkSettingsDbo;
 import org.tubalabs.canai.app.restart.WorkSettingsService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.HealthSettingsDbo;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
@@ -131,6 +135,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.evidence.TicketQueries;
+import org.tubalabs.canai.board.ticket.health.HealthCheck;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
@@ -202,6 +207,7 @@ import org.tubalabs.canai.integration.git.GitBranchSync;
 import org.tubalabs.canai.integration.git.GitBranchSync.Heads;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitFailure;
+import org.tubalabs.canai.integration.git.GitInvestigation;
 import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.GitMerges.Membership;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
@@ -299,6 +305,7 @@ class BoardTicketEngineTest {
         new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
         ignored -> {});
     final PromptCatalog catalog = new PromptCatalog(List.of(
+        new PromptDefinition(PromptType.CODE_HEALTH, ReplyKind.CODE_HEALTH),
         new PromptDefinition(PromptType.DREAMING, ReplyKind.DREAMING),
         new PromptDefinition(PromptType.CANCEL, ReplyKind.CANCEL),
         new PromptDefinition(PromptType.REPAIR, ReplyKind.REPAIR),
@@ -366,6 +373,7 @@ class BoardTicketEngineTest {
     final TicketWorkspace workspaces = new TicketWorkspace(runtime, git, attempts, hooks);
     workflow = new BoardTicketWorkflow(boards, new TicketMaintenance(attempts, operations, approvals),
         new TicketYolo(attempts, yolo, history), new TicketDreaming(attempts, dreams),
+        new TicketHealth(attempts, prompts, boards, settings),
         new TicketDesign(attempts, history, hooks),
         new TicketImplementation(workspaces, history, hooks, sources, handoff, knowledge, files),
         new TicketMicroImplementation(workspaces, history, hooks, sources, handoff),
@@ -946,6 +954,174 @@ class BoardTicketEngineTest {
       {"outcome":"completed","summary":"Saved and opened the spreadsheet.",
        "verification":"Checked both rows and the viewer argument."}
       """;
+
+  private static final String DISCOVER_HEALTH = """
+      {"components":["server (Java)","web (TypeScript)"],"coverage":{},"findings":[]}
+      """;
+  private static final String CLEAR_HEALTH = """
+      {"components":[],"coverage":{"SQL":"INAPPLICABLE","PRODUCT":"INSUFFICIENT",
+      "AUTH":"CLEAR"},"findings":[]}
+      """;
+  private static final String HEALTH_FINDINGS = """
+      {"components":[],"coverage":{"SQL":"CLEAR","PRODUCT":"FINDINGS","AUTH":"FINDINGS"},
+       "findings":[{"key":"lost-filter","check":"PRODUCT","references":"Server.java:12",
+       "severity":"HIGH","confidence":"HIGH","evidence":"Filters disappear on refresh",
+       "impact":"Wrong cards","correction":"Retain the filter","tradeoffs":"Extra state"},
+       {"key":"private-warning","check":"AUTH","references":"Rules.java:4",
+       "severity":"HIGH","confidence":"MEDIUM","evidence":"Inconsistent policy",
+       "impact":"Access drift","correction":"Share policy","tradeoffs":"Migration"}]}
+      """;
+
+  private HealthReviews healthReviews(int budget, boolean enabled) throws IOException {
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .suggestedInvestigationEngine(Optional.of(ENGINE))
+        .suggestedImplementationEngine(Optional.of(ENGINE)).aiTestsByDefault(true).build());
+    settings.saveHealth(board, new HealthSettingsDbo(board.gitPath(), enabled, "02:00", "04:00",
+        budget, Set.of(HealthCheck.SQL, HealthCheck.PRODUCT, HealthCheck.AUTH)));
+    when(harness.supportsBoardMcp()).thenReturn(true);
+    when(access.connect(eq(board), any())).thenReturn(Optional.of(mock(McpConnection.class)));
+    when(access.connectWrite(eq(board), any(), any(), any(), anyBoolean()))
+        .thenReturn(Optional.of(mock(McpConnection.class)));
+    final GitInvestigation reviewGit = mock(GitInvestigation.class);
+    when(reviewGit.refresh(any(), any(), eq("test"))).thenReturn(BASE, HEAD);
+    return new HealthReviews(boards, tickets, memories, settings,
+        new HarnessRegistry(List.of(harness)), reviewGit);
+  }
+
+  @Test
+  void healthResumesPinnedBatchesAndPublishesOnlySelectedFixes() throws IOException {
+    currentContracts();
+    final HealthReviews health = healthReviews(2, false);
+    final BoardSettingsManager fresh = createSettings(new CanaiRuntimeDirectory(home.toString(), ""),
+        boards, new HarnessRegistry(List.of(harness)));
+    assertThat(fresh.health(board).checks()).containsExactlyInAnyOrder(
+        HealthCheck.SQL, HealthCheck.PRODUCT, HealthCheck.AUTH);
+    assertThat(fresh.health(secondBoard()).checks()).hasSize(61);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = health.start(board, Optional.empty());
+    assertThat(health.start(board, Optional.empty())).isEqualTo(id);
+    final List<String> replies = new ArrayList<>(List.of(DISCOVER_HEALTH, HEALTH_FINDINGS,
+        CLEAR_HEALTH, HEALTH_FINDINGS));
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.access()).isEqualTo(Access.READ_ONLY);
+      assertThat(request.prompt()).contains(BASE, "Lessons", "per component");
+      return completed(replies.removeFirst());
+    });
+    run(next(""));
+    run(next(""));
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+    final TicketGitRepoStorage reopened = new TicketGitRepoStorage(store.checkout(),
+        new IdGenerator(), Clock.systemUTC(), () -> settings.loadTicketDefaults(board));
+    assertThat(reopened.metadata(id).health().orElseThrow().paused()).isTrue();
+    assertThat(reopened.description(id)).contains("Continue review", "next enabled",
+        "2 of 2 runs used", "2 remaining", "Server.java:12", "Pending");
+    assertThat(reopened.display().healthBatches().list(id)).hasSize(2);
+    tickets.refresh(board);
+    assertThat(health.start(board, Optional.of(store.metadata(id).version()))).isEqualTo(id);
+    settings.saveDreaming(board, true, "01:00", "05:00", true);
+    run(next(""));
+    run(next(""));
+    assertThat(replies).isEmpty();
+    assertThat(store.description(id)).contains("Possible regression", "Reviewed without findings",
+        "Inapplicable", "Insufficient evidence", "Confidence HIGH", "Severity HIGH",
+        "Wrong cards", "Retain the filter", "Extra state").doesNotContain("### F3");
+    assertThat(store.description(id).split("Server.java:12")).hasSize(2);
+    assertThat(new ReportCapture(board, settings, store).record(id)).isFalse();
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+    verifyNoInteractions(git);
+    final TicketInputDbo round = store.input().current(id).orElseThrow();
+    final List<TicketInputQuestionDbo> choices = store.inputQuestions().list(id, round.id());
+    assertThat(choices).hasSize(2);
+    store.input().answer(id, round.ticketVersion(), round.id(), Map.of(
+        choices.getFirst().id(), "Yes", choices.getLast().id(), "No"));
+    run(next(""));
+    assertThat(store.description(id)).contains("private-warning").endsWith("F1");
+    final UUID goal = store.goals().list(id, false).getFirst().id();
+    doAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.prompt()).contains("Recheck evidence", "lost-filter",
+          "Full regression test").doesNotContain("private-warning");
+      return publishGoals(request, """
+          {"goalId":"%s","verdict":"PASSED","comment":"Refreshed","observed":"Kept"}
+          """.formatted(goal));
+    }).when(harness).start(any());
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    verify(git).open(any(), any(), any(), eq(BASE), eq(true));
+    assertThat(store.tested(id, 1).orElseThrow().verified()).contains(HEAD);
+    assertThat(store.goals().list(id, false)).singleElement()
+        .satisfies(item -> assertThat(item.text()).isEqualTo("Full regression test"));
+    assertThat(store.tickets().listActive()).hasSize(1);
+    assertThat(new ReportCapture(board, settings, store).record(id)).isFalse();
+    store.testResponses().record(id, goal, 1, "Tester", TestResult.FAILED, "Still wrong");
+    TestResolution.FIX.queue(store, id, store.metadata(id).version(), 1);
+    doReturn(completed(failedGoal(goal))).when(harness).start(any());
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.RUNNING);
+    assertThat(store.blocker(id)).isPresent();
+  }
+
+  @Test
+  void healthWithholdsSensitiveEvidenceBeforePersistence() throws IOException {
+    final TicketId id = healthReviews(3, false).start(board, Optional.empty());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    when(harness.start(any())).thenReturn(completed(DISCOVER_HEALTH),
+        completed(HEALTH_FINDINGS.replace("Inconsistent policy", "token=example-fixture")));
+    run(next(""));
+    run(next(""));
+    final UUID exchange = store.prompts().history(id).getLast().request().id();
+    assertThat(store.promptResponses().find(id, exchange).orElseThrow().message())
+        .isEqualTo("Sensitive response withheld.");
+    assertThat(store.description(id)).doesNotContain("example-fixture");
+    assertThat(store.blocker(id)).isPresent();
+    verifyNoInteractions(git);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void healthScheduleContinuesOnceAndNoFixesGoToManualTest(boolean withFindings)
+      throws IOException {
+    final HealthReviews health = healthReviews(2, true);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final Clock first = Clock.fixed(Instant.parse("2099-01-01T03:00:00Z"), ZoneOffset.UTC);
+    final Clock second = Clock.offset(first, Duration.ofDays(1));
+    health.maintain(board, first);
+    final TicketId id = health.active(board).orElseThrow().id();
+    when(harness.start(any())).thenReturn(completed(DISCOVER_HEALTH),
+        completed(withFindings ? HEALTH_FINDINGS : CLEAR_HEALTH),
+        completed(CLEAR_HEALTH), completed(CLEAR_HEALTH));
+    run(next(""));
+    run(next(""));
+    health.maintain(board, first);
+    assertThat(store.metadata(id).health().orElseThrow().paused()).isTrue();
+    settings.knowledgeEnabled(board, false);
+    health.maintain(board, second);
+    assertThat(store.metadata(id).health().orElseThrow().paused()).isTrue();
+    settings.knowledgeEnabled(board, true);
+    health.maintain(board, second);
+    health.maintain(board, second);
+    run(next(""));
+    run(next(""));
+    if (withFindings) {
+      final TicketInputDbo round = store.input().current(id).orElseThrow();
+      final List<TicketInputQuestionDbo> choices = store.inputQuestions().list(id, round.id());
+      store.input().answer(id, round.ticketVersion(), round.id(), Map.of(
+          choices.getFirst().id(), "No", choices.getLast().id(), "No"));
+      run(next(""));
+    } else {
+      assertThat(store.description(id)).contains("No findings.");
+    }
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.prompts().history(id)).hasSize(4);
+    assertThat(store.tested(id, 1)).isEmpty();
+    assertThat(new ReleaseReview(store).pending().blockers()).isEmpty();
+    verifyNoInteractions(git);
+    final UUID goal = store.goals().list(id, false).getFirst().id();
+    store.testResponses().record(id, goal, 1, "Tester", TestResult.PASSED, "Reviewed");
+    TestResolution.ACCEPT.queue(store, id, store.metadata(id).version(), 1);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+  }
 
   @Test
   void runsDreamingThroughTheReadOnlyTicketWorkerAndArchivesTheExchange() throws IOException {

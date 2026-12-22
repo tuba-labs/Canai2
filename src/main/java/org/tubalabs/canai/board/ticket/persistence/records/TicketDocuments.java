@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.health.HealthBatchDbo;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
 import org.tubalabs.canai.board.ticket.history.TicketActivityDbo;
 import org.tubalabs.canai.board.ticket.history.TicketPreparationDbo;
@@ -48,8 +49,8 @@ import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 @Configuration
 public class TicketDocuments {
   public List<TicketDocument<?>> children() {
-    return List.of(dependencies(), origins(), recoveries(), maintenanceEvents(), releaseMembers(),
-        candidateTickets(), candidateGoals(), candidateEvents(),
+    return List.of(healthBatches(), dependencies(), origins(), recoveries(), maintenanceEvents(),
+        releaseMembers(), candidateTickets(), candidateGoals(), candidateEvents(),
         merges(), checkoutRefreshes(), dependencyReviews(),
         repairs(), reportImages(), ticketComments(), ticketAttachments(), ticketCategories(),
         ticketMemories(), ticketGoals(), testResponses(), aiTests(), aiReviews(),
@@ -58,6 +59,11 @@ public class TicketDocuments {
         diagnostics(), invalidReplies(), retryRequests(), workFailures(), publications(),
         ticketTimes(), preparations(), ticketTransitions(), cancellations(), interviewQuestions(),
         blockerMessages());
+  }
+
+  @Bean
+  public TicketDocument<HealthBatchDbo> healthBatches() {
+    return new TicketDocument<>(HealthBatchDbo.class, "healthBatches", "metadata.yml", Map.of());
   }
 
   @Bean

@@ -33,7 +33,7 @@ class TicketClassification {
   private final TicketHarnessRunner runner;
 
   void consider(TicketExecution execution, TicketDbo ticket, boolean implementation) {
-    if (!ticket.type().implementation()) {
+    if (!ticket.type().implementation() || ticket.health().isPresent()) {
       return;
     }
     try {

@@ -9,6 +9,7 @@ import lombok.NonNull;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.health.CodeHealthDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
 /**
@@ -35,12 +36,15 @@ public record TicketMetadata(
     Optional<ReleaseCandidate> releaseCandidate,
     Optional<Maintenance> maintenance,
     Optional<CardColor> color,
-    Optional<TicketSubtype> subtype) {
+    Optional<TicketSubtype> subtype,
+    Optional<CodeHealthDbo> health) {
 
   public TicketMetadata {
     branchName = TicketBranchName.validate(id, branchName);
     type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
-    aiTests = type == TicketType.IMPLEMENTATION && aiTests;
+    aiTests = type.standardImplementation() && aiTests;
+    health = Objects.requireNonNullElse(health, Optional.empty());
+    TicketFields.health(type, health, ticketSubState);
     subtype = Objects.requireNonNullElse(subtype, Optional.empty());
     color = Objects.requireNonNullElse(color, Optional.empty());
     maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
@@ -59,6 +63,7 @@ public record TicketMetadata(
     return new TicketDbo(id, version, title, text, priority, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine, ready, skipDesign, aiTests,
         created,
-        completed, responseVersion, branchName, type, releaseCandidate, maintenance, color, subtype);
+        completed, responseVersion, branchName, type, releaseCandidate, maintenance, color, subtype,
+        health);
   }
 }

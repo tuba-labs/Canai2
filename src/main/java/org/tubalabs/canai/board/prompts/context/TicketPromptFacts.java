@@ -10,6 +10,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.health.CodeHealthDbo.Phase;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
@@ -34,8 +35,7 @@ final class TicketPromptFacts {
     return switch (field) {
       case "id" -> NODES.textNode(id.value());
       case "title" -> NODES.textNode(draft == null ? header().title() : draft.title());
-      case "description" -> NODES.textNode(draft == null
-          ? store.description(id) : draft.text());
+      case "description" -> NODES.textNode(description());
       case "type" -> NODES.textNode(type().name());
       case "releaseCandidate" -> PromptYaml.YAML.valueToTree(
           draft == null ? header().releaseCandidate() : draft.releaseCandidate());
@@ -56,6 +56,17 @@ final class TicketPromptFacts {
           PromptEngineChoice.from(implementationEngine()));
       default -> throw new IllegalArgumentException("Unknown ticket field " + field);
     };
+  }
+
+  private String description() {
+    if (draft != null) {
+      return draft.text();
+    }
+    if (header().health().filter(state -> state.phase() == Phase.IMPLEMENT).isPresent()) {
+      return store.design().getDesignDocument(id).orElseThrow(() ->
+          new IllegalStateException("Missing human-selected Code health scope."));
+    }
+    return store.description(id);
   }
 
   EngineChoice designEngine() {

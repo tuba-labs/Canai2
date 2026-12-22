@@ -72,7 +72,8 @@ final class TicketDependencyFields {
               store.history().archiveMonths().stream().flatMap(month ->
                   store.history().listArchived(month).stream()))
           .filter(ticket -> ticket.type() != TicketType.RELEASE_CANDIDATE
-              && ticket.type() != TicketType.DREAMING).toList());
+              && ticket.health().filter(state -> state.investigating() || state.noChanges())
+                  .isEmpty() && ticket.type() != TicketType.DREAMING).toList());
     } catch (final IOException | TicketStorageException unavailable) {
       return view.addObject("dependenciesUnavailable", true);
     }

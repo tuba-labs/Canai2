@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.health.CodeHealthDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.tools.MetadataText;
 
@@ -58,6 +59,15 @@ public final class TicketFields {
     state(status, substate);
     ticketEngine(design);
     ticketEngine(implementation);
+  }
+
+  static void health(TicketType type, Optional<CodeHealthDbo> health,
+      Optional<TicketSubState> step) {
+    if ((type == TicketType.CODE_HEALTH) != health.isPresent()
+        || step.filter(value -> (value == TicketStatus.RUNNING.substate().CODE_HEALTH)
+            != health.filter(CodeHealthDbo::investigating).isPresent()).isPresent()) {
+      throw new IllegalArgumentException("Code health requires a pinned review.");
+    }
   }
 
   static void maintenance(TicketType type, Optional<Maintenance> maintenance, String branch,

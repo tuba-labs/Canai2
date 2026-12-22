@@ -96,7 +96,9 @@ public final class TicketDependencies {
       throw new IllegalArgumentException("Missing prerequisite on this board " + target);
     }
     final TicketMetadata ticket = board.at(target, board::metadata);
-    if (ticket.type() == TicketType.RELEASE_CANDIDATE || ticket.type() == TicketType.DREAMING) {
+    if (ticket.type() == TicketType.RELEASE_CANDIDATE || ticket.type() == TicketType.DREAMING
+        || ticket.health().filter(state -> state.investigating() || state.noChanges())
+            .isPresent()) {
       throw new IllegalArgumentException("Choose an implementation or maintenance ticket instead of " + target);
     }
     if (batches.pendingBatch(target).filter(id -> !batch.equals(Optional.of(id))).isPresent()) {

@@ -28,6 +28,7 @@ class BoardTicketWorkflow {
   private final TicketMaintenance maintenance;
   private final TicketYolo yolo;
   private final TicketDreaming dreaming;
+  private final TicketHealth health;
   private final TicketDesign design;
   private final TicketImplementation implementation;
   private final TicketMicroImplementation microImplementation;
@@ -89,9 +90,11 @@ class BoardTicketWorkflow {
       }
       ticket = claimed.orElseThrow();
       checkout = coding ? workspaces.open(execution, board, ticket, source.orElseThrow(),
-          expected.status() == TicketStatus.TODO) : Optional.empty();
+          starting(execution, expected)) : Optional.empty();
     }
-    if (ticket.type() == TicketType.DREAMING) {
+    if (ticket.ticketSubState().filter(STEPS.CODE_HEALTH::equals).isPresent()) {
+      health.run(execution, ticket);
+    } else if (ticket.type() == TicketType.DREAMING) {
       dreaming.run(execution, ticket);
     } else if (ticket.type() == TicketType.YOLO) {
       yolo.run(execution, ticket);
@@ -124,6 +127,13 @@ class BoardTicketWorkflow {
         integration.run(execution.preparation().next(execution), board);
       }
     }
+  }
+
+  private static boolean starting(TicketExecution execution, TicketMetadata expected) {
+    return expected.status() == TicketStatus.TODO
+        || expected.type() == TicketType.CODE_HEALTH && expected.responseVersion() == 0
+        && expected.ready() && expected.version() == TicketStepHistory.transition(execution)
+            .ticketVersion();
   }
 
   private static Optional<TicketDbo> begin(TicketExecution execution, TicketMetadata expected) {
