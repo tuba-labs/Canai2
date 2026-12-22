@@ -1,9 +1,9 @@
 ticketId: "CA-261222-G2XKXD"
 id: "7df7985f-a2e4-3e7b-81c9-d03d5abba89f"
-source: "c9474ea574a2a9b4baee8f91d6920dbd98776847"
+source: "61cc0cefc13a9efa3e070bcba750e974f6a7db8d"
 inputs:
   sourceBranch: "canai/CA-261222-G2XKXD"
-  source: "c9474ea574a2a9b4baee8f91d6920dbd98776847"
+  source: "61cc0cefc13a9efa3e070bcba750e974f6a7db8d"
   targetBranch: "test"
-  target: "896058b3bf7d4d5f8cc1cd28e9917a64e779ffbe"
+  target: "324b179a00e1b8c68225678e282bfe10b9b97b87"
 publicationIteration: 1
