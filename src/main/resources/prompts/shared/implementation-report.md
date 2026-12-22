@@ -13,10 +13,11 @@ Save media directly in CANAI_REPORT_DIR outside the checkout.
 - Reuse up to four useful verification screenshots. Return filename and descriptive alt text,
   or images=[] if none help. Unique ASCII names starting with a letter or digit, then letters,
   digits, underscores or hyphens. Use .png, .jpg or .jpeg. Max 10 MiB, 12 MP and 8192 px per side.
-- Optional video for initial work or corrections when motion helps. Reuse verification
+- Optional video for initial work or corrections when motion or sound helps. Reuse verification
   and existing tools. Record only the intended app surface with public fixtures.
-  No desktop, other windows, mic or audio. Skip unsafe capture. Use leases for intensive work. No extra model calls,
-  continuous frame inspection or retakes for polish. Never block implementation.
-- For video, save one silent VP8 demo.webm (max 30 s, 1280×720, 30 fps, 16 MiB). Use descriptive public
+  No desktop or other windows. Skip unsafe capture. Use leases for intensive work.
+  No extra model calls, continuous frame inspection or retakes for polish. Never block implementation.
+- Save one VP8 demo.webm with optional Opus app audio (one mono or stereo track at 48 kHz).
+  Keep within 30 s, 1280×720, 30 fps and 16 MiB including audio. Use descriptive public
   link text for report.video (max 100 characters, no angle brackets). Omit video without a clip.
   Canai handles enabled YouTube uploads. Never upload, request credentials or commit recordings.
