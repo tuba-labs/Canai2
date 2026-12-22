@@ -33,6 +33,10 @@
   <button formaction="/override">Override</button>
   <button>Save</button>
 </form>
+<form id="report" method="post" action="/report" data-download target="download">
+  <button name="download" value="true">Export</button>
+</form>
+<iframe hidden name="download"></iframe>
 <script type="module">
   import "/restart.js";
   import { setupTicketSelection } from "/board-selection.js";
@@ -76,6 +80,10 @@
   await save(submit);
   other.setAttribute("action", "");
   await save(submit);
+  await new Promise(resolve => {
+    document.querySelector("iframe").addEventListener("load", resolve, { once: true });
+    document.querySelector("#report button").click();
+  });
   other.setAttribute("action", "/conflict");
   submit.click();
 </script>

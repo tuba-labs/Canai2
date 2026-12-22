@@ -4,6 +4,8 @@ export function guardForms(mutate, refresh) {
   window.addEventListener("submit", async event => {
     const form = event.target;
     if (event.defaultPrevented || form.method !== "post") return;
+    // Let the browser handle attachments after the restart checks in the capture phase.
+    if (form.hasAttribute("data-download")) return;
     event.preventDefault();
     if (submitting) return;
     submitting = true;

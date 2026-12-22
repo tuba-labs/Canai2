@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="|${board.name} · Manual test statistics|"></title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --ink: light-dark(#1c302c, #e5eeea);
+      --muted: light-dark(#586d64, #acbfb7);
+      --line: light-dark(#d7dfd8, #394a45);
+      --accent: light-dark(#225442, #89dfba);
+      --highlight: light-dark(#e5eee6, #28483c);
+      background: light-dark(#fff, #101716);
+      color: var(--ink);
+      font: 100%/1.5 system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    body { max-width: 76rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); overflow-wrap: anywhere; }
+    h1 { font-size: clamp(1.6rem, 4vw, 2rem); margin: .2rem 0 1rem; }
+    h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+    p, code, dt, .metrics { color: var(--muted); font-size: .9rem; }
+    p { margin: .35rem 0; }
+    a, summary, .stat-summary dd { color: var(--accent); }
+    dl, dd, ol { margin: 0; padding: 0; }
+    dd, strong { font-weight: 600; }
+    .stat-summary { display: flex; flex-wrap: wrap; gap: .6rem 2.5rem; margin-bottom: .9rem; }
+    .stat-summary dd { font-size: 1.35rem; }
+    .test-comparisons, .usage { border-top: 1px solid var(--line); padding-top: 1rem; }
+    .test-comparisons {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+      gap: 1.75rem;
+      margin-block: 1.25rem;
+    }
+    li, dl:not(.stat-summary) div {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-block: .2rem;
+    }
+    li strong, .test-comparisons dd { flex: none; }
+    details { border-top: 1px solid var(--line); }
+    summary { cursor: pointer; padding: .8rem .25rem; font-weight: 600; }
+    summary:hover, summary:target, summary:focus-visible { background: var(--highlight); }
+    code { margin-inline-start: .6rem; font-weight: 400; }
+    .metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .25rem 1.5rem;
+      padding-left: 1.1rem;
+      font-weight: 400;
+    }
+    .metrics b { color: var(--ink); font-weight: 600; }
+    .breakdown { padding: 0 0 .9rem clamp(.5rem, 2vw, 1.4rem); }
+    .breakdown dl { max-width: 32rem; margin-block: .5rem; }
+    .breakdown dd { text-align: right; }
+    .breakdown summary { font-size: .95rem; }
+    .usage > p { margin-bottom: .9rem; }
+    @media print { :root { color-scheme: light; } }
+  </style>
+</head>
+<body>
+<main th:with="total=${report.total}, offline=true">
+  <p id="overview"><strong th:text="${board.name}"></strong> ·
+    <time th:datetime="${report.asOf}"
+          th:text="${#temporals.format(report.asOf, 'd MMM yyyy · HH:mm:ss z', 'UTC')}"></time>
+  </p>
+  <h1>Manual test statistics</h1>
+  <th:block th:replace="~{board/statistics :: overview}"></th:block>
+  <details th:unless="${total.usage.rows.isEmpty()}" th:with="usage=${total.usage}">
+    <summary>Token counts and costs for all selected tickets</summary>
+    <div class="breakdown">
+      <dl th:fragment="charges(usage)" th:unless="${usage.rows.isEmpty()}">
+        <div th:each="row : ${usage.rows}">
+          <dt th:text="${row.label}"></dt>
+          <dd th:text="|${row.tokens} · ${row.cost}|"></dd>
+        </div>
+      </dl>
+    </div>
+  </details>
+  <section class="usage">
+    <h2>Usage by ticket</h2>
+    <p>Expand a ticket for token costs, then a run for timing. Elapsed time starts at creation.
+      Active time includes queues and excludes pauses, human input and manual testing.</p>
+    <details th:each="ticket : ${report.tickets}" th:with="metrics=${ticket.totals}">
+      <summary th:id="${ticket.id.value}">
+        <span th:text="${ticket.title}"></span> <code th:text="${ticket.id.value}"></code>
+        <span class="metrics">
+          <span>Cost <b th:text="${metrics.cost()}"></b></span>
+          <span>Tokens <b th:text="${metrics.tokens()}"></b></span>
+          <span>Active <b th:text="${metrics.active}"></b></span>
+          <span>Elapsed <b th:text="${metrics.elapsed}"></b></span>
+        </span>
+      </summary>
+      <div class="breakdown" th:with="runs=${ticket.runs()}">
+        <dl th:replace="~{:: charges(${metrics.usage})}"></dl>
+        <p th:unless="${metrics.usage.note.isEmpty()}" th:text="${metrics.usage.note}"></p>
+        <p th:if="${runs.isEmpty()}">No runs recorded.</p>
+        <details th:each="run : ${runs}" th:with="timing=${run.timing.orElse(null)}">
+          <summary>
+            <span th:text="|Run ${runStat.count} · ${run.stage}|"></span>
+            <span class="metrics">
+              <span>Cost <b th:text="${run.usage.totalCost}"></b></span>
+              <span>Tokens <b th:text="${run.usage.totalTokens}"></b></span>
+              <span th:if="${timing != null}">Measured time <b th:text="${timing.elapsed}"></b></span>
+            </span>
+          </summary>
+          <div class="breakdown">
+            <dl th:replace="~{:: charges(${run.usage})}"></dl>
+            <p th:unless="${run.usage.note.isEmpty()}" th:text="${run.usage.note}"></p>
+            <p th:if="${timing == null}">Timing unavailable.</p>
+            <dl th:if="${timing != null}">
+              <div th:each="share : ${timing.shares}">
+                <dt th:text="${share.label}"></dt><dd th:text="${share.duration}"></dd>
+              </div>
+              <div th:if="${timing.inference != null}">
+                <dt>Provider inference (overlapping)</dt><dd th:text="${timing.inference}"></dd>
+              </div>
+            </dl>
+          </div>
+        </details>
+      </div>
+    </details>
+    <p><a href="#overview">Back to overview</a></p>
+  </section>
+</main>
+</body>
+</html>

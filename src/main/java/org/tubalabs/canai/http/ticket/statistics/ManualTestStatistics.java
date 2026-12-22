@@ -3,6 +3,8 @@ package org.tubalabs.canai.http.ticket.statistics;
 import static org.tubalabs.canai.http.ticket.TimingBreakdown.duration;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -21,10 +23,12 @@ import org.tubalabs.canai.http.ticket.statistics.SelectedTest.Snapshot;
 import org.tubalabs.canai.integration.ai.TokenCharges;
 
 record ManualTestStatistics(List<Row> tickets, Totals total, List<Row> highest, List<Row> lowest,
-                            Map<String, Integer> categories, long uncategorized, long unranked) {
+                            Map<String, Integer> categories, long uncategorized, long unranked,
+                            OffsetDateTime asOf) {
   static ManualTestStatistics from(List<SelectedTest> checks, TicketGitRepoStorage store,
       TicketCostEstimator estimator) {
-    final long now = StatisticsRun.millis(store.timeLog().now());
+    final OffsetDateTime asOf = store.timeLog().now();
+    final long now = StatisticsRun.millis(asOf);
     final List<Snapshot> selection = checks.stream()
         .map(check -> check.read(store, estimator, now)).toList();
     final List<Row> rows = selection.stream().map(Row::from).toList();
@@ -38,7 +42,8 @@ record ManualTestStatistics(List<Row> tickets, Totals total, List<Row> highest, 
     return new ManualTestStatistics(rows, total,
         priced.stream().sorted(cost.reversed()).limit(3).toList(),
         priced.stream().sorted(cost).limit(3).toList(),
-        categories(selection), uncategorized, rows.size() - priced.size());
+        categories(selection), uncategorized, rows.size() - priced.size(),
+        asOf.truncatedTo(ChronoUnit.SECONDS));
   }
 
   private static Map<String, Integer> categories(List<Snapshot> selection) {
@@ -55,11 +60,17 @@ record ManualTestStatistics(List<Row> tickets, Totals total, List<Row> highest, 
     return counts;
   }
 
-  record Row(TicketId id, String title, Totals totals, Optional<BigDecimal> price) {
+  record Row(TicketId id, String title, Totals totals, Optional<BigDecimal> price,
+             List<TicketRunEstimate> estimates) {
     static Row from(Snapshot item) {
       final TicketUsage usage = TicketUsage.summarize(item.runs());
       return new Row(item.id(), item.title(), Totals.from(List.of(item), usage),
-          usage.partial() ? Optional.empty() : usage.usd().map(TokenCharges::total));
+          usage.partial() ? Optional.empty() : usage.usd().map(TokenCharges::total), item.runs());
+    }
+
+    public List<ReportRun> runs() {
+      return estimates.stream().map(ReportRun::from)
+          .sorted(Comparator.comparing(ReportRun::started)).toList();
     }
   }
 
