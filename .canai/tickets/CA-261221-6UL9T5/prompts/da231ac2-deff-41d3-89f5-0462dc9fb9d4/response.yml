@@ -1,0 +1,20 @@
+ticketId: "CA-261221-6UL9T5"
+id: "da231ac2-deff-41d3-89f5-0462dc9fb9d4"
+successfullyCalled: true
+timestamp: "2026-12-22T01:19:30.3449015Z"
+tokenUse:
+  inputTokens: 11665451
+  cachedInputTokens: 11538648
+  outputTokens: 15667
+sessionId: "01a29b44-f97c-7182-b8d2-a0ad3da74dbc"
+timing:
+  elapsedMs: 1052126
+  testMs: 254248
+  commandMs: 84990
+  modelMs: 572867
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "6.25656320"

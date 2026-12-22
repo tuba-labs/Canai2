@@ -1,0 +1,10 @@
+ticketId: "CA-261221-6UL9T5"
+id: "90391e61-3303-4e84-8c7a-188bad53d5f8"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "da231ac2-deff-41d3-89f5-0462dc9fb9d4"
+interval:
+  startMs: 911716
+  endMs: 979430
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
