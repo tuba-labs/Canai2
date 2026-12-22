@@ -1,0 +1,1 @@
+The stopped interview preserves its conversation history, offers no Retry or resume action, and cannot be retried through the server.

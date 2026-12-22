@@ -1,0 +1,2 @@
+Ran active interview, failed assessment and reply, ordinary chat Stop and compaction regressions. Checked active Trash in Chrome.
+Observed: Active cards kept their indicators and deletion required a second warning. Failed interviews retried successfully. Stopped chat remained retryable and stopped compaction preserved the interview.

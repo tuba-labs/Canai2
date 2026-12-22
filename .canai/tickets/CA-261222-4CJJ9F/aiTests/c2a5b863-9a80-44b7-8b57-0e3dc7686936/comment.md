@@ -1,0 +1,2 @@
+Reopened both cases in new stores and loaded a saved stopped reply without an explicit end marker in a fresh JVM.
+Observed: History survived, the card and conversation were inactive, and retry was rejected without cleanup.

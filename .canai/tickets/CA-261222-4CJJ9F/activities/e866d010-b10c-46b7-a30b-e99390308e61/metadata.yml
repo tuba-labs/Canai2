@@ -1,0 +1,10 @@
+ticketId: "CA-261222-4CJJ9F"
+id: "e866d010-b10c-46b7-a30b-e99390308e61"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a0af3e00-f92c-4b52-81cd-0585a9b13bd8"
+interval:
+  startMs: 1710067
+  endMs: 1760202
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

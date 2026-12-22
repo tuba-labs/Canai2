@@ -1,0 +1,2 @@
+Compared history, checked Chrome controls and submitted retry, draft and reply requests.
+Observed: History and Stopped. remained visible. Retry and resume were absent. All three requests returned HTTP 409.
