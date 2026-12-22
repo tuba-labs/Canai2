@@ -1,0 +1,10 @@
+ticketId: "CA-261222-WZVY2N"
+id: "b7f3802d-221f-4e98-91b6-045b624b083c"
+type: "MICRO_IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-22T00:35:43.2177706Z"
+contextRevision: "6f2011c1d08ad8ab3658c0ba1f1290c0c3772032"

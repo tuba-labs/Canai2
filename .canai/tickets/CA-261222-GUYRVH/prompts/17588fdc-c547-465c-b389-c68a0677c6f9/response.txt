@@ -1,0 +1,1 @@
+{"outcome":"escalate","reason":"The active release panel only displays phase text. Adding a progress bar requires state-dependent rendering and accessible progress semantics, which exceed Micro scope. Standard implementation should reuse existing ticket progress reporting where available and preserve release actions and waiting states. No files changed or tests run."}

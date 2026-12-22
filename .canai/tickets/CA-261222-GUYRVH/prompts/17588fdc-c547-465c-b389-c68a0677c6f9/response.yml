@@ -1,0 +1,20 @@
+ticketId: "CA-261222-GUYRVH"
+id: "17588fdc-c547-465c-b389-c68a0677c6f9"
+successfullyCalled: true
+timestamp: "2026-12-22T00:35:18.0064604Z"
+tokenUse:
+  inputTokens: 119993
+  cachedInputTokens: 97926
+  outputTokens: 591
+sessionId: "01a29b2c-07c3-7993-b1ee-d815a1b99e9d"
+timing:
+  elapsedMs: 34580
+  testMs: 0
+  commandMs: 2328
+  modelMs: 25169
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.23934640"

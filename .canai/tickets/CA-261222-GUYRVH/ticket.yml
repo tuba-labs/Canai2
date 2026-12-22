@@ -1,9 +1,9 @@
 id: "CA-261222-GUYRVH"
-version: 2
+version: 4
 title: "Release candidate needs progressbar"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "MICRO_IMPLEMENTATION"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
