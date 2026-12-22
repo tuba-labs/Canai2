@@ -1,0 +1,20 @@
+ticketId: "CA-261222-QYS2ZJ"
+id: "f603e6c7-3dd6-4099-9d6b-827fbcfd2ef7"
+successfullyCalled: true
+timestamp: "2026-12-22T23:40:35.2661864Z"
+tokenUse:
+  inputTokens: 6790737
+  cachedInputTokens: 6687978
+  outputTokens: 14799
+sessionId: "01a2a013-b251-7920-9a63-4fcc70ff9f91"
+timing:
+  elapsedMs: 860468
+  testMs: 230124
+  commandMs: 56187
+  modelMs: 363863
+  resourceWaitMs: 93810
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "4.08922320"

@@ -1,0 +1,10 @@
+ticketId: "CA-261222-QYS2ZJ"
+id: "0345dd8b-1183-4c0c-8053-6609dd8bb2af"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "f603e6c7-3dd6-4099-9d6b-827fbcfd2ef7"
+interval:
+  startMs: 128124
+  endMs: 240314
+  activity: "CODING"
+  source: "REPORTED"
