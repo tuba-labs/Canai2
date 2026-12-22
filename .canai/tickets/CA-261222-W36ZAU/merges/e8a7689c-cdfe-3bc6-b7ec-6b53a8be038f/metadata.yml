@@ -1,0 +1,9 @@
+ticketId: "CA-261222-W36ZAU"
+id: "e8a7689c-cdfe-3bc6-b7ec-6b53a8be038f"
+source: "c335668096d9127752791a6e2a3b5027d2fc6f5b"
+inputs:
+  sourceBranch: "canai/CA-261222-W36ZAU"
+  source: "c335668096d9127752791a6e2a3b5027d2fc6f5b"
+  targetBranch: "test"
+  target: "9be635cf6be8ce86bde9c77300f93bb0482da4b5"
+publicationIteration: 1
