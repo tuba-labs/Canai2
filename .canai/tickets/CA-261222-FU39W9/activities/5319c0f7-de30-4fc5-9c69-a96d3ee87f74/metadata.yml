@@ -1,0 +1,10 @@
+ticketId: "CA-261222-FU39W9"
+id: "5319c0f7-de30-4fc5-9c69-a96d3ee87f74"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "915b47d1-056e-4618-939c-0a6120dd4b47"
+interval:
+  startMs: 578605
+  endMs: 630347
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

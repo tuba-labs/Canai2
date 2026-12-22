@@ -1,10 +1,9 @@
 id: "CA-261222-FU39W9"
-version: 4
+version: 6
 title: "The html report from statstics in test column should have from to date (from\
   \ first ticket created, to last ticket finsihes)"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -19,6 +18,6 @@ ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-22T17:05:20.8176166Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "MICRO_IMPLEMENTATION"

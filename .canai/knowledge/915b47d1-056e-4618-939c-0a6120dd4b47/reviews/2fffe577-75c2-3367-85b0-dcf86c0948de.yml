@@ -1,0 +1,15 @@
+id: "2fffe577-75c2-3367-85b0-dcf86c0948de"
+sequence: 79
+ticket: "CA-261222-FU39W9"
+proposal: !<create>
+  filename: "d055ebac-5ee6-3a42-9a4a-551309e9b187.md"
+  categories:
+  - "Board layout"
+  content: "Manual test HTML reports span the earliest selected ticket creation through\
+    \ the latest handoff to Manual test, in UTC. Show the generation time separately."
+origin:
+  ticketId: "CA-261222-FU39W9"
+  exchange: "915b47d1-056e-4618-939c-0a6120dd4b47"
+  source: "f154533577c1836490ef848c640449e941263fe1"
+summary: "Define the date range for exported Manual test statistics"
+entryId: "9e7addd4-f3e6-3bb5-be5c-32aec9874922"
