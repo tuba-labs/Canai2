@@ -1,0 +1,17 @@
+id: "05d0b1f4-23c6-3a02-a90c-d159f17f6c99"
+sequence: 82
+ticket: "CA-261222-TBDP2K"
+proposal: !<create>
+  filename: "f1967b85-7d0c-39c3-ba40-5431c22e3744.md"
+  categories:
+  - "workflow"
+  content: "Knowledge usage rates exclude missing reports and independent discoveries.\
+    \ Content or summary edits start fresh statistics and generality ratings. Metadata\
+    \ edits preserve both."
+origin:
+  ticketId: "CA-261222-TBDP2K"
+  exchange: "c5a8d6be-a32a-467e-8411-1d56bf29df6d"
+  source: "fd78da8542afd273016c0f1942f999f187d538f9"
+summary: "Interpret AI-reported knowledge usage independently of generality."
+entryId: "ed5efd6a-886f-3752-ae37-bcf20cfa7b1b"
+lesson: false
