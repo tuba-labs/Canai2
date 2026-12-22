@@ -9,12 +9,12 @@ function ticket(value, unapproved, replacements = 0) {
 }
 
 function approval(checks, mutate, id = "approve-tests") {
-  const buttons = ["all", "unanswered", "cancel", "done"].map(value => ({ value, focus() {} }));
+  const buttons = ["all", "unanswered", "cancel", "done", "retry"].map(value => ({ value, focus() {} }));
   const status = { after(node) { this.bar = node; } };
   const progress = { hidden: false, setAttribute(name, value) { this[name] = value; } };
   const issues = [];
   const nodes = { "h2": {}, "[role=status]": status, '[value="done"]': buttons[3],
-    ul: { append(item) { issues.push(item.textContent); } } };
+    ul: { set textContent(value) { issues.length = 0; }, append(item) { issues.push(item.textContent); } } };
   const dialog = {
     ownerDocument: { defaultView: new EventTarget(), createElement: tag => tag === "progress" ? progress : {} },
     addEventListener(type, handler) { this[type + "Handler"] = handler; },
@@ -23,15 +23,47 @@ function approval(checks, mutate, id = "approve-tests") {
     showModal() { this.open = true; },
     close() { this.open = false; this.closeHandler(); }
   };
-  const board = { addEventListener(type, handler) { this[type] = handler; }, querySelector: () => dialog };
+  const board = { addEventListener(type, handler) { this[type] = handler; }, querySelector: () => dialog,
+    querySelectorAll: () => checks.filter(card => !card.hidden) };
   setupBoardActions(board, mutate);
   const elements = Object.assign(checks, { ticketToken: { value: "token" } });
   const form = { id, getAttribute: () => "/submit", elements };
   const submit = (event = {}) => board.submit({ target: form, preventDefault() {}, ...event });
   const click = value => dialog.clickHandler({ target: { closest: () => buttons.find(b => b.value === value) } });
-  return { submit, click, dialog, status, progress, issues,
+  const retry = () => board.click({ target: { closest: () => ({ dataset: { url: "/retry" } }) } });
+  return { submit, click, retry, dialog, status, progress, issues,
     visible: () => buttons.filter(b => !b.hidden).map(b => b.value) };
 }
+
+test("retry keeps the confirmed attempts across polls and reports each outcome", async () => {
+  const card = id => ({ dataset: { retry: id + ":1:attempt", boardCard: id },
+    querySelector: () => ({ textContent: "Title " + id }) });
+  const cards = [card("A"), card("B"), card("C"), card("D"), { ...card("E"), hidden: true }];
+  const requests = [];
+  const result = { total: 3, queued: ["A"], skipped: 1, failed: 1,
+    issues: ["B skipped. Already queued.", "C failed. Check Problems."] };
+  const view = approval(cards, (url, { body }) => {
+    requests.push({ url, body });
+    return new Response(JSON.stringify({ type: "result", result }) + "\n",
+      { headers: { "Content-Type": "application/x-ndjson" } });
+  });
+  view.retry();
+  assert.match(view.status.textContent, /agent tokens/);
+  assert.deepEqual(view.issues, ["A · Title A", "B · Title B", "C · Title C", "D · Title D"]);
+  await view.click("cancel");
+  assert.equal(requests.length, 0);
+  view.retry();
+  cards[3].dataset.retry = "D:2:new";
+  cards[4].hidden = false;
+  await view.click("retry");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, "/retry");
+  assert.deepEqual(requests[0].body.getAll("selected"), ["A:1:attempt", "B:1:attempt", "C:1:attempt"]);
+  assert.equal(requests[0].body.has("approveAllGoals"), false);
+  assert.equal(view.status.textContent, "4 of 4 processed. 1 queued. 2 skipped. 1 failed.");
+  assert.deepEqual(view.issues, [...result.issues,
+    "D skipped. The ticket changed or is no longer visible.", "A queued."]);
+});
 
 test("statistics shows indeterminate progress and submits to its own action", () => {
   const view = approval([ticket("first:1", 2)], () => assert.fail("unexpected approval"));

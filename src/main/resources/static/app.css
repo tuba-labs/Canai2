@@ -1073,7 +1073,9 @@ textarea#interview-answer, .interview-comment textarea {
 }
 .lane-heading h2 { margin-bottom: 0; }
 .lane-heading [hidden] { display: none; }
-#candidate-filter {
+[data-stage="NEEDS_INPUT"] .lane-heading { flex-wrap: wrap; }
+#retry-failed:disabled { color: var(--muted); background: transparent; cursor: default; }
+#candidate-filter, #retry-failed {
   justify-content: center;
   min-width: 5rem;
   padding: .2rem .55rem;
