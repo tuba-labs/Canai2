@@ -6,6 +6,8 @@ timing:
   mode: "RESUMED"
   milliseconds:
     INVOCATION: 12660
+    STARTUP: 1966
+    MODEL_REQUEST: 14626
     FIRST_INVOCATION: 12660
     PROMPT: 427
     LAUNCH: 34

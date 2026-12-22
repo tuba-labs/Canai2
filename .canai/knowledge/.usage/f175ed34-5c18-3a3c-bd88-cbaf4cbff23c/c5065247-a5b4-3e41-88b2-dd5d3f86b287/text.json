@@ -1,0 +1,1 @@
+{"entry":"f175ed34-5c18-3a3c-bd88-cbaf4cbff23c","summary":"Include the YouTube demo in the first publication message.","content":"First publication notifications wait for an active YouTube upload and include its link in the first message. Article publication and unrelated ticket notifications proceed independently.","recorded":"2026-12-22T17:54:14.882358200Z"}

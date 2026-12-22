@@ -1,0 +1,13 @@
+ticketId: "CA-261222-3JCUQB"
+id: "304d6cb8-49da-460f-bf2e-1ed7c345e5e0"
+timing:
+  started: "2026-12-22T17:54:20.946931300Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    INVOCATION: 3966
+    STARTUP: 1903
+    MODEL_REQUEST: 5869
+    FIRST_INVOCATION: 3966
+    PROMPT: 159
+    LAUNCH: 22

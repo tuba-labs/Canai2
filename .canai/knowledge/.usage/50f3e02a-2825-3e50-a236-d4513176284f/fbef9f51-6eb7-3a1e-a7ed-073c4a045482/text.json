@@ -1,0 +1,1 @@
+{"entry":"50f3e02a-2825-3e50-a236-d4513176284f","summary":"Keep board themes independent of browser brightness and tab images","content":"Each board’s main view uses its saved palette in the browser’s light or dark mode. Home Base replaces legacy custom backgrounds. Theme changes preserve tab images.","recorded":"2026-12-22T17:54:15.781799200Z"}

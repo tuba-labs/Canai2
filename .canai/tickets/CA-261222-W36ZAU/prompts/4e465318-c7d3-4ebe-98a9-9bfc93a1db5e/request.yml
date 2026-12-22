@@ -1,0 +1,9 @@
+ticketId: "CA-261222-W36ZAU"
+id: "4e465318-c7d3-4ebe-98a9-9bfc93a1db5e"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-22T17:54:08.599361Z"

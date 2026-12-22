@@ -1,0 +1,1 @@
+{"entry":"268cb83b-cf05-3a21-a4e6-d1378d205fbf","summary":"Keep Dashboard machine resource history independent of board filters.","content":"Dashboard resource history covers the whole machine across boards. Only the selected period applies. Board filters must never imply that machine-wide consumption belongs exclusively to one board.","recorded":"2026-12-22T17:54:15.294940600Z"}

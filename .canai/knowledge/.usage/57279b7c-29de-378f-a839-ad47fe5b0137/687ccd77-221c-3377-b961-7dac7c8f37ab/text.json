@@ -1,0 +1,1 @@
+{"entry":"57279b7c-29de-378f-a839-ad47fe5b0137","summary":"Keep scheduled application deployments separate from immediate hooks.","content":"Scheduling pauses Begin manual test on that board. Only a successful script exit confirms its pinned testing revision. Busy and offline checks are skipped, and failures retry at the next check.","recorded":"2026-12-22T17:54:11.794496900Z"}

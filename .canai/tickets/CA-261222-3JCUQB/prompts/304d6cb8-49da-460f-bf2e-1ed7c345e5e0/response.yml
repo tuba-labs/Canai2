@@ -1,0 +1,18 @@
+ticketId: "CA-261222-3JCUQB"
+id: "304d6cb8-49da-460f-bf2e-1ed7c345e5e0"
+successfullyCalled: true
+timestamp: "2026-12-22T17:54:27.8909513Z"
+tokenUse:
+  inputTokens: 4508
+  cachedInputTokens: 0
+  outputTokens: 11
+timing:
+  elapsedMs: 2839
+  testMs: 0
+  commandMs: 0
+  modelMs: 731
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00045630"

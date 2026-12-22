@@ -1,9 +1,9 @@
 id: "CA-261222-3JCUQB"
-version: 2
+version: 4
 title: "Move YOLO tickets and investigations to agent permissions in board settings"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "MICRO_IMPLEMENTATION"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

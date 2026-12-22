@@ -1,0 +1,1 @@
+{"entry":"40d1ebb9-c478-3bcf-bb90-7dbfcc56b53b","summary":"Require human review before publishing repository skill changes.","content":"Repo skills are versioned on the testing branch. Confirm the reviewed file and branch before saving. Preserve the directory on rename and retain drafts when concurrent changes prevent publication.","recorded":"2026-12-22T17:54:14.022828200Z"}

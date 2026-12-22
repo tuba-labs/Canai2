@@ -1,0 +1,1 @@
+{"entry":"0e0bd3ad-ee86-36ce-8f0c-3ff12d316c5c","summary":"Allow alternative answers to constrained interview questions.","content":"Ticket and investigation interviews offer Other for constrained questions. Require a nonblank comment explaining the alternative. Preserve supplied choices and explicit skips.","recorded":"2026-12-22T17:54:13.490149400Z"}

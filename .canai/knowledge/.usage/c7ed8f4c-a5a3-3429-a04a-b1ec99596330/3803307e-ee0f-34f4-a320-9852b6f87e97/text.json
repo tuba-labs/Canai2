@@ -1,0 +1,1 @@
+{"entry":"c7ed8f4c-a5a3-3429-a04a-b1ec99596330","summary":"Keep board usage snapshots local and manually refreshed.","content":"Board usage history stays local to the installation. Dashboard snapshots update on opening, selection changes and Refresh. An idle dashboard performs no recurring requests.","recorded":"2026-12-22T17:54:15.540910500Z"}

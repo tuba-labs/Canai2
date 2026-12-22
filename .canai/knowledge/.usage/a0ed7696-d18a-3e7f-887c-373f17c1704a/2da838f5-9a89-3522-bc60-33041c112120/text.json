@@ -1,0 +1,1 @@
+{"entry":"a0ed7696-d18a-3e7f-887c-373f17c1704a","summary":"Preserve ticket links and destination settings during category removal.","content":"Deleting a category preserves ticket links so missing targets appear in Problems. Moving entries retains their IDs and leaves the destination category’s color and instructions unchanged.","recorded":"2026-12-22T17:54:12.716418700Z"}

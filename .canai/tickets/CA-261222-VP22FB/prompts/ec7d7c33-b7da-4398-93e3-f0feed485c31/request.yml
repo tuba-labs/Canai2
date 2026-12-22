@@ -1,0 +1,10 @@
+ticketId: "CA-261222-VP22FB"
+id: "ec7d7c33-b7da-4398-93e3-f0feed485c31"
+type: "IMPLEMENTATION_RESUME"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-22T17:54:10.3850054Z"
+contextRevision: "1e7cb0b7e176bc8ae36868c100c5ccf01a29b7ea"
