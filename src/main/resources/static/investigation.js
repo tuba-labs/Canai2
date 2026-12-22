@@ -277,8 +277,12 @@ byId("archive").onclick = async () => {
   if (await post("update", { title: chat.title, archived }) && archived) back();
 };
 byId("trash").onclick = async () => {
-  if (confirm("Delete this investigation, its messages and files? Created tickets will remain.")
-      && await post("trash")) {
+  if (!confirm("Delete this investigation, its messages and files? Created tickets will remain.")) {
+    return;
+  }
+  if (chat.interview && !confirm("An interview is in progress. "
+      + "You won't be able to resume it. Delete anyway?")) return;
+  if (await post("trash")) {
     forgetReplies(page.dataset.board, chatId);
     back();
   }

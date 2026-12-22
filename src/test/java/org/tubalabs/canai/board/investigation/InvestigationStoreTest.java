@@ -80,6 +80,19 @@ class InvestigationStoreTest {
   }
 
   @Test
+  void listingKeepsAnInterviewThroughCompactionUntilExplicitlyEnded() throws IOException {
+    final InvestigationDbo item = investigation("Report", 1);
+    turn(item, 1, Kind.CHAT, Status.COMPLETED, 2);
+    final TurnDbo request = turn(item, 2, Kind.CHAT, Status.COMPLETED, 3,
+        Optional.of(InterviewStep.SINGLE));
+    turn(item, 3, Kind.COMPACT, Status.COMPLETED, 4);
+    assertThat(store.list().getFirst().ongoingInterview()).isTrue();
+
+    store.save(item.toBuilder().endedInterview(Optional.of(request.id())).build());
+    assertThat(store.list().getFirst().ongoingInterview()).isFalse();
+  }
+
+  @Test
   void includesUnansweredAndLegacyEmptyInvestigationsInActivityOrder() throws IOException {
     final InvestigationDbo answered = investigation("Answered", 1);
     turn(answered, 1, Kind.CHAT, Status.COMPLETED, 2);
@@ -143,9 +156,14 @@ class InvestigationStoreTest {
 
   private TurnDbo turn(InvestigationDbo item, int sequence, Kind kind, Status status, long second)
       throws IOException {
+    return turn(item, sequence, kind, status, second, Optional.empty());
+  }
+
+  private TurnDbo turn(InvestigationDbo item, int sequence, Kind kind, Status status, long second,
+      Optional<InterviewStep> interview) throws IOException {
     final Instant time = Instant.ofEpochSecond(second);
     final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), sequence, kind, time,
-        Optional.empty());
+        Optional.empty(), interview);
     files.save(files.turn(turn).resolve("metadata.yml"), turn);
     final ExchangeDbo exchange = ExchangeDbo.begin(turn.id(), 1).toBuilder()
         .started(time).status(status)

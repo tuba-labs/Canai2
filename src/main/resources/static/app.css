@@ -576,6 +576,11 @@ h1 {
   box-shadow: inset 4px 0 light-dark(#288779, #5dccbc);
 }
 .investigation-card:hover { border-color: var(--focus-ring); }
+.investigation-card:has(> .ongoing-interview) {
+  --interview-accent: light-dark(#995218, #ffb970);
+  border: 2px solid var(--interview-accent);
+}
+.investigation-card .ongoing-interview { color: var(--interview-accent); font-weight: 600; }
 .investigation-card span, .chat-info, #typing { color: var(--muted); font-size: .86rem; }
 .investigation-card b { color: var(--green); font-size: .85rem; }
 .investigation {
