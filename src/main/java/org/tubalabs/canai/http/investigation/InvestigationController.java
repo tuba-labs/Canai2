@@ -37,6 +37,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.dream.DreamInvestigation;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Decision;
@@ -46,6 +47,7 @@ import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
+import org.tubalabs.canai.board.investigation.DreamSnapshot;
 import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
@@ -131,18 +133,23 @@ class InvestigationController {
   @GetMapping("/{key}")
   ModelAndView chat(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam(defaultValue = "false") boolean draft, @RequestParam Optional<String> ticket,
+      @RequestParam Optional<UUID> dreamRun, @RequestParam Optional<UUID> dreamReview,
       HttpSession session) throws IOException {
     final boolean unsaved = draft && !access.exists(board, key);
     final Conversation chat = unsaved ? new Conversation(InvestigationDbo.draft(key), List.of())
         : access.room(board, key).read();
     final TicketId source = unsaved && ticket.isPresent() ? access.source(board, ticket.get())
         : chat.header().sourceTicket().orElse(null);
+    final Optional<DreamSnapshot.Label> dream = unsaved
+        ? access.dream(board, dreamRun, dreamReview, ticket).map(DreamInvestigation::label)
+        : chat.header().sourceDream();
     final BoardSettingsDbo defaults = ticketDefaults(board);
     final YoloSettingsDbo policy = yoloPolicy(board);
     return new ModelAndView("board/investigation")
         .addObject("yolo", policy)
         .addObject("draft", unsaved)
         .addObject("sourceTicket", source)
+        .addObject("sourceDream", dream.orElse(null))
         .addObject("chat", chat.header())
         .addObject("categories", chat.header().yolo() ? List.of() : categories(board))
         .addObject("answerCount", chat.turns().stream()
@@ -205,6 +212,7 @@ class InvestigationController {
       @RequestParam MultiValueMap<String, String> fields,
       @RequestParam(defaultValue = "") String text,
       @RequestParam Optional<String> ticket,
+      @RequestParam Optional<UUID> dreamRun, @RequestParam Optional<UUID> dreamReview,
       @RequestParam(defaultValue = "false") boolean yolo,
       @RequestParam(required = false) Boolean planning,
       @RequestParam(required = false) List<String> categories,
@@ -220,9 +228,9 @@ class InvestigationController {
             .orElseThrow(() -> new IllegalArgumentException(
                 "Choose an investigation engine in settings."))
             .select(model, effort));
-    if (ticket.isPresent()
+    if ((ticket.isPresent() || dreamRun.isPresent() || dreamReview.isPresent())
         && (yolo || !"new".equals(revision) || kind != Kind.CHAT || interview.isPresent())) {
-      throw new IllegalArgumentException("Link a ticket only on the first read-only message.");
+      throw new IllegalArgumentException("Link a source only on the first read-only message.");
     }
     if (yolo) {
       if (kind != Kind.CHAT || interview.isPresent() || planning == null) {
@@ -246,6 +254,8 @@ class InvestigationController {
           TicketRegistrationChildren.uploads(attachments, attachmentIds), expertise);
       return;
     }
+    final Optional<DreamSnapshot> dream = access.dream(board, dreamRun, dreamReview, ticket)
+        .map(DreamInvestigation::snapshot);
     final Optional<InvestigationTicket> source = ticket.isPresent()
         ? Optional.of(access.snapshot(board, ticket.get())) : Optional.empty();
     final InvestigationRoom room = source.filter(InvestigationTicket::privateTicket).isPresent()
@@ -254,7 +264,7 @@ class InvestigationController {
         TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, expertise,
         interview, order.selection(harnesses,
             kind == Kind.SINGLE || interview.filter(InterviewStep.SINGLE::equals).isPresent()),
-        source));
+        source, dream));
   }
 
   @PostMapping("/{key}/review")

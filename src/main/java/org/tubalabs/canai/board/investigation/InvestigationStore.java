@@ -241,6 +241,9 @@ public final class InvestigationStore {
             .isPresent()) {
       throw new InvestigationConflict("Check the investigation ticket reference.");
     }
+    if (!item.sourceDream().equals(message.dream().map(DreamSnapshot::label))) {
+      throw new InvestigationConflict("Check the investigation dream reference.");
+    }
     final Conversation chat = new Conversation(item, List.of());
     validate(chat, message);
     messages.create(chat, message);
@@ -310,7 +313,10 @@ public final class InvestigationStore {
     return turn.message();
   }
 
-  public String ticketContext(InvestigationDbo item) throws IOException {
+  public String sourceContext(InvestigationDbo item) throws IOException {
+    if (item.sourceDream().isPresent()) {
+      return files.text(files.home(item.id()).resolve("dream.md"));
+    }
     return item.sourceTicket().isEmpty() ? ""
         : files.text(files.home(item.id()).resolve("ticket.md"));
   }

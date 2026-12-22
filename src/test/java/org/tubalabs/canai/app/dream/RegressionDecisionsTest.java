@@ -161,7 +161,8 @@ class RegressionDecisionsTest {
   }
 
   @Test
-  void investigationAndInvalidDismissalsLeaveFindingOpen() throws Exception {
+  void investigationAndInvalidDismissalsLeaveFindingOpen(@Autowired DreamReports reports)
+      throws Exception {
     final String html = page();
     assertThat(html).contains("Update knowledge", "Fix regression", "Start investigation",
         "Dismiss finding", "Invalid finding", "Already fixed").doesNotContain("Acknowledge");
@@ -170,9 +171,14 @@ class RegressionDecisionsTest {
     mvc.perform(choose("DISMISS").param("reason", "OTHER")).andExpect(status().isBadRequest());
     mvc.perform(choose("DISMISS").param("reason", "INVALID_FINDING").param("text", "Other"))
         .andExpect(status().isBadRequest());
-    final String message = (String) mvc.perform(choose("INVESTIGATE"))
-        .andExpect(status().is3xxRedirection()).andReturn().getFlashMap().get("initialMessage");
-    assertThat(message).contains(REQUIREMENT, EVIDENCE, "src/Board.java");
+    final String draft = mvc.perform(choose("INVESTIGATE"))
+        .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+    final String chat = mvc.perform(get(draft).session(session)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    assertThat(chat).contains("Dreaming · " + saved().finding().summary(), "#review-" + review)
+        .doesNotContain(REQUIREMENT, EVIDENCE, "src/Board.java");
+    assertThat(reports.investigation(board, run, review).snapshot().evidence())
+        .contains(REQUIREMENT, EVIDENCE, "src/Board.java");
     assertThat(saved().state()).isEqualTo(State.REGRESSION);
     assertThat(saved().decided()).isEmpty();
     mvc.perform(choose("DISMISS").param("reason", "ALREADY_FIXED"))

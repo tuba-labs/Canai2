@@ -17,6 +17,11 @@
            th:text="|Ticket ${sourceTicket}|"></a>
         <span th:if="${draft}" id="ticket-hint"> &middot; Ticket text included on first send</span>
       </div>
+      <div class="chat-info" th:if="${sourceDream != null}">
+        <a id="source-dream" th:href="@{/r/{id}/dreams(id=${board.id})} + '#review-' + ${sourceDream.review}"
+           th:text="|Dreaming · ${sourceDream.summary}|"></a>
+        <span th:if="${draft}" id="dream-hint"> &middot; Evidence included on first send</span>
+      </div>
       <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only <span id="revision"></span></div>
       <div id="yolo-warning" th:hidden="${!chat.yolo}" role="status">
         <strong>YOLO · Unrestricted server access</strong>
@@ -54,7 +59,11 @@
     <span id="chat-status" role="status">Connecting…</span>
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>
   </div>
-  <form id="composer" hidden th:with="message=${draft and initialMessage != null ? initialMessage : ''}">
+  <form id="composer" hidden>
+    <th:block th:if="${draft and sourceDream != null}">
+      <input type="hidden" name="dreamRun" th:value="${sourceDream.run}">
+      <input type="hidden" name="dreamReview" th:value="${sourceDream.review}">
+    </th:block>
     <input th:if="${draft and sourceTicket != null}" type="hidden" name="ticket" th:value="${sourceTicket}">
     <section id="interview" hidden th:unless="${chat.yolo}" aria-labelledby="interview-title">
       <div class="chat-actions">
@@ -79,9 +88,9 @@
       </div>
     </section>
     <div id="files"></div>
-    <th:block th:replace="~{fragments/markdown :: workspace('chat-message', ${message}, ~{::#chat-message})}">
+    <th:block th:replace="~{fragments/markdown :: workspace('chat-message', '', ~{::#chat-message})}">
       <textarea class="markdown-source" id="chat-message" name="text" aria-label="Message"
-                maxlength="100000" rows="3" th:text="${message}"
+                maxlength="100000" rows="3"
                 placeholder="Ask about this repository or describe an idea…"></textarea>
     </th:block>
     <div class="settings-row" id="investigation-expertise">
@@ -127,7 +136,7 @@
             </select>
           </span>
         </label>
-        <label th:if="${draft && yolo.enabled && sourceTicket == null}" class="yolo-choice">
+        <label th:if="${draft && yolo.enabled && sourceTicket == null && sourceDream == null}" class="yolo-choice">
           <input type="checkbox" id="yolo-mode" aria-describedby="yolo-warning" autocomplete="off"
                  th:disabled="${engine.suggested.harness != 'codex'}">
           YOLO<span th:if="${engine.suggested.harness != 'codex'}"> requires Codex</span>

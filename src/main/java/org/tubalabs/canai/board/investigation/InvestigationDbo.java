@@ -13,10 +13,12 @@ public record InvestigationDbo(@NonNull UUID id, @NonNull String title, boolean 
                                boolean yolo,
                                @NonNull Instant created, @NonNull Instant modified,
                                Optional<UUID> endedInterview,
-                               Optional<TicketId> sourceTicket, boolean privateTicket) {
+                               Optional<TicketId> sourceTicket, boolean privateTicket,
+                               Optional<DreamSnapshot.Label> sourceDream) {
   public InvestigationDbo(UUID id, String title, boolean archived, Instant created,
       Instant modified) {
-    this(id, title, archived, false, created, modified, Optional.empty(), Optional.empty(), false);
+    this(id, title, archived, false, created, modified, Optional.empty(), Optional.empty(), false,
+        Optional.empty());
   }
 
   public InvestigationDbo {
@@ -24,6 +26,10 @@ public record InvestigationDbo(@NonNull UUID id, @NonNull String title, boolean 
     sourceTicket = sourceTicket == null ? Optional.empty() : sourceTicket;
     if (privateTicket && sourceTicket.isEmpty() || yolo && sourceTicket.isPresent()) {
       throw new IllegalArgumentException("Invalid investigation ticket reference.");
+    }
+    sourceDream = sourceDream == null ? Optional.empty() : sourceDream;
+    if (sourceDream.isPresent() && (yolo || sourceTicket.isPresent())) {
+      throw new IllegalArgumentException("Invalid investigation dream reference.");
     }
     endedInterview = endedInterview == null ? Optional.empty() : endedInterview;
   }

@@ -2,11 +2,14 @@ package org.tubalabs.canai.http.investigation;
 
 import java.io.IOException;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.dream.DreamInvestigation;
+import org.tubalabs.canai.app.dream.DreamReports;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
@@ -14,13 +17,30 @@ import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
-/** Resolve ticket sources and route conversations to their board or local store. */
+/** Resolve sources and route conversations to their board or local store. */
 @Component
 @RequiredArgsConstructor
 class InvestigationAccess {
   private final InvestigationManager investigations;
   private final BoardTicketManager tickets;
   private final BoardPromptManager prompts;
+  private final DreamReports dreams;
+
+  Optional<DreamInvestigation> dream(BoardBaseDbo board, Optional<UUID> run,
+      Optional<UUID> review, Optional<String> ticket) throws IOException {
+    if (run.isEmpty() && review.isEmpty()) {
+      return Optional.empty();
+    }
+    if (run.isEmpty() || review.isEmpty() || ticket.isPresent()) {
+      throw new IllegalArgumentException("Choose one Dreaming finding or a ticket.");
+    }
+    try {
+      return Optional.of(dreams.investigation(board, run.get(), review.get()));
+    } catch (final NoSuchElementException | IllegalStateException unavailable) {
+      throw new IllegalArgumentException("This finding is unavailable. Reopen Dreaming.",
+          unavailable);
+    }
+  }
 
   TicketId source(BoardBaseDbo board, String value) throws IOException {
     final TicketId id = new TicketId(value);

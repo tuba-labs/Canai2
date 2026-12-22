@@ -309,8 +309,12 @@ class InvestigationControllerTest {
   }
 
   @Test
-  void dreamReviewOpensAnUnsentDraftWithoutDeciding(@Autowired MockMvc mvc,
-      @Autowired BoardBaseService boards, @Autowired InvestigationManager manager) throws Exception {
+  void dreamReviewLinksEvidenceWithoutFillingChatOrDeciding(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired InvestigationManager manager,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedInvestigationEngine(Optional.of(engine)).build());
     final UUID run = UUID.randomUUID();
     final UUID review = UUID.randomUUID();
     final Path folder = BlogLocation.directory(boards.sourceCheckoutDirectory(board), board)
@@ -339,22 +343,60 @@ class InvestigationControllerTest {
     final String draft = mvc.perform(post(action).session(session)
         .param("settingsToken", token).param("choice", "INVESTIGATE"))
         .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
-    assertThat(draft).startsWith(home + "investigations/").endsWith("?draft=true");
+    assertThat(draft).startsWith(home + "investigations/")
+        .endsWith("?draft=true&dreamRun=" + run + "&dreamReview=" + review);
+    path = draft.substring(0, draft.indexOf('?'));
+    final UUID key = UUID.fromString(path.substring(path.lastIndexOf('/') + 1));
     final String page = body(mvc.perform(get(draft).session(session))
         .andExpect(status().isOk()).andReturn());
-    assertThat(page).contains("data-draft=\"true\"", "data-yolo=\"false\"")
-        .containsSubsequence("id=\"chat-message\"", finding.summary(), FIRST, NEXT,
-            finding.reason(), finding.citation(), "Selection resets &lt;/textarea&gt;",
-            item.previous(), finding.content(), "</textarea>");
+    final String link = "href=\"" + history + "#review-" + review + "\"";
+    assertThat(page).contains("data-draft=\"true\"", link, "Dreaming · " + finding.summary(),
+            "Evidence included on first send", "name=\"dreamRun\"", "name=\"dreamReview\"",
+            "data-yolo=\"false\"")
+        .doesNotContain(finding.reason(), finding.citation(), "Selection resets", item.previous(),
+            finding.content(), "Investigate this Dreaming finding");
+    assertThat(page).containsPattern("id=\"chat-message\"[^>]*></textarea>");
     assertThat(Files.readAllBytes(file)).isEqualTo(TicketYaml.bytes(item));
     assertThat(manager.list(board)).hasSize(1);
     assertThat(pending).isEmpty();
+    final String question = "Which filters are affected?";
+    mvc.perform(local("messages", "new").param("dreamRun", run.toString())
+        .param("dreamReview", review.toString()).param("text", " "))
+        .andExpect(status().isBadRequest());
+    mvc.perform(local("messages", "new").param("dreamRun", run.toString()).param("text", question))
+        .andExpect(status().isBadRequest());
+    mvc.perform(task("new", true, question).param("dreamRun", run.toString())
+        .param("dreamReview", review.toString())).andExpect(status().isBadRequest());
+    mvc.perform(local("messages", "new").param("dreamRun", run.toString())
+        .param("dreamReview", review.toString()).param("text", question))
+        .andExpect(status().isAccepted());
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    first.complete("invalid", thread);
+    assertThat(first.request().prompt()).containsSubsequence("Begin Dreaming finding",
+        finding.summary(), FIRST, NEXT, finding.reason(), finding.citation(), finding.evidence(),
+        item.previous(), finding.content(), "End Dreaming finding", question);
+    room = manager.room(board, key);
+    final Conversation failed = finished();
+    assertThat(failed.turns().getFirst().text()).isEqualTo(question);
+    assertThat(Files.readAllBytes(file)).isEqualTo(TicketYaml.bytes(item));
     mvc.perform(post(action).session(session).param("settingsToken", token)
         .param("choice", "REJECT")).andExpect(redirectedUrl(history + "#review-" + review));
     assertThat(body(mvc.perform(get(history)).andReturn())).contains("Rejected")
         .doesNotContain("Start investigation");
     mvc.perform(post(action).session(session).param("settingsToken", token)
         .param("choice", "INVESTIGATE")).andExpect(status().isConflict());
+    assertThat(body(mvc.perform(get(draft)).andReturn())).contains(link, finding.summary());
+    mvc.perform(local("retry", failed.revision())).andExpect(status().isAccepted());
+    final Pending retry = pending.poll(5, TimeUnit.SECONDS);
+    retry.complete(ANSWER, thread);
+    assertThat(retry.request().prompt()).contains(finding.evidence(), question);
+    final Conversation saved = finished();
+    assertThat(body(mvc.perform(get(path)).andReturn())).contains(link, finding.summary())
+        .doesNotContain("Evidence included on first send", "name=\"dreamRun\"", finding.evidence());
+    mvc.perform(local("messages", saved.revision()).param("dreamRun", run.toString())
+        .param("dreamReview", review.toString()).param("text", question))
+        .andExpect(status().isBadRequest());
+    assertThat(question(mvc, "What about mobile?")).doesNotContain(finding.evidence());
   }
 
   private static final String LOCAL = "localhost:80";
