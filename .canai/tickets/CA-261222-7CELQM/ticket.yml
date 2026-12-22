@@ -1,8 +1,9 @@
 id: "CA-261222-7CELQM"
-version: 2
+version: 3
 title: "Let users guide running investigations through live conversation and attachments"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-22T22:13:48.8578675Z"

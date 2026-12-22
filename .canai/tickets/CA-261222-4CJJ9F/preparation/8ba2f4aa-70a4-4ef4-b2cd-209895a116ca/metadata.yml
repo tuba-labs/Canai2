@@ -1,0 +1,13 @@
+ticketId: "CA-261222-4CJJ9F"
+id: "8ba2f4aa-70a4-4ef4-b2cd-209895a116ca"
+timing:
+  started: "2026-12-22T22:21:58.760066600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 23485
+    LAUNCH: 26
+    STARTUP: 1832
+    PROMPT: 245
+    INVOCATION: 23485
+    MODEL_REQUEST: 25317

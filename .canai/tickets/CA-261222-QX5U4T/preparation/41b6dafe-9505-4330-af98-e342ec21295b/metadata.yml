@@ -1,0 +1,13 @@
+ticketId: "CA-261222-QX5U4T"
+id: "41b6dafe-9505-4330-af98-e342ec21295b"
+timing:
+  started: "2026-12-22T22:21:58.795186400Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 15527
+    LAUNCH: 21
+    STARTUP: 1814
+    PROMPT: 133
+    INVOCATION: 15527
+    MODEL_REQUEST: 17341
