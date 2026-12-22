@@ -51,6 +51,11 @@ class YouTubeController {
       final String callback = client.map(value -> value.redirectUri().toString())
           .orElseGet(() -> ServletUriComponentsBuilder.fromContextPath(request)
               .path("/r/{id}/settings/youtube/callback").buildAndExpand(id).toUriString());
+      client.map(ClientView::redirectUri)
+          .filter(uri -> "localhost".equalsIgnoreCase(uri.getHost())
+              || "127.0.0.1".equals(uri.getHost()) || "[::1]".equals(uri.getHost()))
+          .ifPresent(uri -> page.addObject("localSignInOrigin",
+              uri.getScheme() + "://" + uri.getRawAuthority()));
       return page.addObject("callback", callback).addObject("client", client.orElse(null));
     } catch (final IOException | RuntimeException e) {
       return page.addObject("error", "Check local blog and YouTube settings.");

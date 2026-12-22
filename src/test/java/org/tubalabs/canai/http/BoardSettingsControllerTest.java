@@ -2024,7 +2024,8 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(path));
     assertThat(Files.readString(file)).contains("first-secret").doesNotContain("bad-secret");
     final String saved = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
-    assertThat(saved).contains("Client saved", callback).doesNotContain("first-secret");
+    assertThat(saved).contains("Client saved", callback)
+        .doesNotContain("first-secret", "local-sign-in");
     assertThat(file.resolveSibling("checkout/youtube-client.yml")).doesNotExist();
     assertThat(file.resolveSibling("board/youtube-client.yml")).doesNotExist();
     when(youtube.authorize(any(), any(), any())).thenReturn(URI.create("https://example.test/"));
@@ -2037,6 +2038,14 @@ class BoardSettingsControllerTest {
     assertThatThrownBy(() -> videos.connect(board, "code", "verifier", current))
         .isInstanceOf(IOException.class);
     verify(youtube, never()).exchange(any(), any(), any());
+
+    final String local = "http://127.0.0.1:8081" + path;
+    videos.configure(board, videos.client(board).map(YouTubeSettings.ClientView::revision),
+        client, "", local + "/callback");
+    final String html = mvc.perform(get("https://canai.example" + path))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("On the computer running Canai", "<code>" + local + "</code>",
+        "aria-describedby=\"local-sign-in\"").doesNotContain("second-secret");
   }
 
   @Test
@@ -2066,7 +2075,8 @@ class BoardSettingsControllerTest {
     mvc.perform(get("/r/demo/settings/notifications"))
         .andExpect(content().string(containsString(path)));
     assertThat(page.getResponse().getContentAsString()).contains("Connect YouTube channel",
-        "Off", "YouTube Terms").doesNotContain("local-secret");
+        "Off", "YouTube Terms", "<code>http://localhost" + path + "</code>")
+        .doesNotContain("local-secret");
     final MockHttpSession session = (MockHttpSession) page.getRequest().getSession();
     mvc.perform(post(path + "/authorize").param("settingsToken", "bad"))
         .andExpect(status().isForbidden());
@@ -2092,7 +2102,7 @@ class BoardSettingsControllerTest {
     final String connection = videos.view(board).authorization().orElseThrow().toString();
     final String html = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
     assertThat(html).contains("Demo Lab", "Unlisted", "Private", "Public")
-        .doesNotContain("local-secret", "grant-token", "refresh-token");
+        .doesNotContain("local-secret", "grant-token", "refresh-token", "local-sign-in");
     for (final String consent : List.of("false", "true")) {
       mvc.perform(submit(page, path + "/enable").param("authorization", connection)
               .param("title", "{caption}").param("description", "Iteration {iteration}")
