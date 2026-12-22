@@ -19,11 +19,16 @@
 </section>
 <section class="lane" th:fragment="lane(stage, label, tickets)"
          th:attr="data-stage=${stage},aria-labelledby=${stage + '-title'}">
-  <div class="lane-heading" th:remove="${stage == 'MANUAL_TEST' ? 'none' : 'tag'}">
+  <div class="lane-heading"
+       th:remove="${stage == 'MANUAL_TEST' || stage == 'NEEDS_INPUT' ? 'none' : 'tag'}">
     <h2 th:id="${stage + '-title'}"
         th:text="|${label} (${tickets == null ? 0 : #lists.size(tickets)})|"></h2>
     <button th:if="${stage == 'MANUAL_TEST'}" id="candidate-filter" type="button"
             class="secondary-action" hidden>All</button>
+    <button th:if="${stage == 'NEEDS_INPUT'}" id="retry-failed" type="button"
+            class="secondary-action" hidden th:disabled="${retryCount == 0}"
+            th:attr="data-url=@{/r/{id}/tickets/retry-failed(id=${board.id})}"
+            th:text="|Retry failed (${retryCount})|"></button>
   </div>
   <div class="lane-toolbar" th:if="${stage == 'TODO'}" role="group" aria-label="To do actions">
     <a class="lane-icon" aria-label="Create Ticket" title="Create Ticket"
@@ -138,6 +143,7 @@
                data-tone=${attention != null ? attention.tone : (!manual && ticket.ready ? 'ready' : null)},
                data-ticket-id=${manual || attention != null ? ticket.id.value : null},
                data-blocker=${attention != null ? attention.notificationReference().orElse(null) : null},
+               data-retry=${boardRows.tickets.get(ticket.id).retry},
                data-response-version=${manual ? ticket.responseVersion : null}">
     <header class="ticket-card-header">
       <details th:replace="~{fragments/tickets :: ticketMenu(${ticket})}"></details>
