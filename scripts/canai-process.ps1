@@ -38,7 +38,7 @@ function Connect-App($app) {
     if ($app.Process.HasExited) { throw 'Canai exited before attachment.' }
     $start = [Diagnostics.ProcessStartInfo]::new()
     $start.FileName = $java
-    $start.Arguments = "--add-modules jdk.attach $(Quote-Argument (Join-Path $state 'StopCanai.java')) $($app.Process.Id) control"
+    $start.Arguments = "--add-modules jdk.attach $(Quote-Argument (Join-Path $PSScriptRoot 'StopCanai.java')) $($app.Process.Id) control"
     $start.CreateNoWindow = $true
     $start.UseShellExecute = $false
     $start.RedirectStandardInput = $true
@@ -94,13 +94,26 @@ function Assert-StandbySupport($jar) {
     } finally { $zip.Dispose() }
 }
 
-function Invoke-AgentControl($agent, $action) {
-    & $java --add-modules jdk.attach (Join-Path $state 'StopCanai.java') ([string]$agent.Process.Id) $action | Out-Host
+function Invoke-AgentControl($agent, $operation) {
+    & $java --add-modules jdk.attach (Join-Path $PSScriptRoot 'StopCanai.java') ([string]$agent.Process.Id) $operation | Out-Host
+    if ($operation -eq 'agent-check' -and $LASTEXITCODE -eq 3) {
+        if ($Action -eq 'upgrade-agent') { throw 'Replacement agent lacks required testing tools.' }
+        return
+    }
     if ($LASTEXITCODE) { throw 'Agent service control failed. Check agent.log and agent-errors.log.' }
+}
+
+function Assert-RunningAgent($app) {
+    $agent = Get-Managed $agentReceipt
+    if (!$agent -or $agent.info.protocol -ne 1 -or $agent.Process.Id -ne $app.info.agent) {
+        throw 'Agent unavailable or mismatched. Check agent.json and the service logs.'
+    }
+    Invoke-AgentControl $agent 'agent-check'
 }
 
 function Get-AgentService($release) {
     $agent = Get-Managed $agentReceipt
+    if ($agent -and $Action -eq 'upgrade-agent') { throw 'Previous agent is still running.' }
     if (!$agent) {
         $arguments = @('--add-modules', 'jdk.attach', '-jar', (Quote-Argument $release.Jar), '--agent-service')
         $process = Start-Process -FilePath $java -ArgumentList $arguments -WorkingDirectory $checkout `
@@ -146,11 +159,9 @@ function Start-Standby($release) {
     $app = $null
     try {
         $info = [pscustomobject]@{jar=$release.Jar; port=$number; publicPort=$Port; commit=$release.Commit; agent=$agent.Process.Id}
-        if ($managed) {
-            $info | Add-Member board $managed.board
-            $info | Add-Member branch $Branch
-            $info | Add-Member origin $managed.origin
-        }
+        $info | Add-Member branch $Branch
+        $info | Add-Member origin (Get-OriginDigest)
+        if ($managed) { $info | Add-Member board $managed.board }
         Save-Identity $pending $info $process
         $app = Get-Managed $pending
         $deadline = [DateTime]::UtcNow.AddMinutes(2)

@@ -6,11 +6,11 @@ const notice = document.getElementById("restart-notice");
 const state = notice.dataset;
 const tokens = ["ticketToken", "settingsToken", "connectionToken", "token"];
 const aiActions = '#ticket-rewrite, #model-pricing button[type=button], #send, #suggest, '
-  + '#ticket-options button[value=suggest], #ticket-options button[value=draft], #draft-now, '
+  + '#ticket-options button[value=suggest], #draft-now, '
   + '[data-retry-message], #compact-context, '
   + '[data-rewrite-fact], button[value=UPDATE_KNOWLEDGE], [data-ask], #category-discovery button';
 const writes = 'form[method=post] button[type=submit], #chat-menu button, #stop, #deploy-now, '
-  + '.ticket-proposals [data-register], [data-add-category]';
+  + '#upgrade-agent, .ticket-proposals [data-register], [data-add-category]';
 const diagnostics = connectionDiagnostics("Canai availability");
 let failures = 0;
 let lastCheck = -1;
@@ -227,7 +227,8 @@ export async function mutate(url, options, ai = false) {
   }
   if (blocked(ai)) {
     if (unavailable?.reason === "restart" || state.phase === "OFFLINE") throw unavailable;
-    throw new MutationBlocked("restart", notice.querySelector("span").textContent);
+    throw new MutationBlocked("restart", notice.querySelector("span").textContent ||
+      "New AI requests are paused. Try again when Canai is ready.");
   }
   const body = options.body;
   if (body instanceof FormData || body instanceof URLSearchParams) {

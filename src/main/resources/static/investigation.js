@@ -266,12 +266,8 @@ if (options) options.querySelector("form").onsubmit = async event => {
   options.close();
   if (byId("suggest").disabled || chat.interview) return;
   const form = new FormData(event.target);
-  if (event.submitter.value === "suggest") {
-    form.set("interview", form.get("kind"));
-    form.delete("kind");
-    const selection = new FormData(composer).getAll("categories");
-    for (const name of selection.length ? selection : [""]) form.append("categories", name);
-  }
+  const selection = new FormData(composer).getAll("categories");
+  for (const name of selection.length ? selection : [""]) form.append("categories", name);
   if (await post("messages", form)) {
     if (event.target.elements.automatic.checked) event.target.elements.automatic.click();
     pinned = true;
@@ -438,7 +434,7 @@ function show(next) {
     const labels = { SINGLE: "Suggest one ticket", BREAKDOWN: "Suggest a breakdown",
       PLAN: "Read-only planning", EXECUTE: "YOLO execution", REJECT: "Plan review" };
     const user = message("You", turn.inputHtml, turn.input, turn.interview
-      ? "Requirements interview" : labels[turn.kind]);
+      ? "Ticket requirements" : labels[turn.kind]);
     for (const file of turn.attachments) {
       const link = element("a", file.name, "file-link");
       link.href = base + "/files/" + file.id;

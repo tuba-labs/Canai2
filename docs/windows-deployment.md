@@ -149,10 +149,46 @@ ordinary deployment. Keep its release JAR and the service logs (`agent.log` and
 `agent-errors.log`) in place until the service exits. The agent has its own runtime
 lock. Standalone application starts retain in-process execution.
 
+### Check and upgrade the running agent
+
+Open **App settings → Board defaults → Agent service**. This is available for both
+**Begin manual test** hook installations and board-managed testing deployments.
+A standalone process has no separate agent. **Agent outdated** means the running
+service lacks required testing tools, including the ability to report support.
+An older build with those tools is compatible. An unavailable process or a failed
+capability check requires attention to the service logs or local JMX connection.
+
+**Upgrade agent** is also available for intentional updates to compatible agents.
+Confirm the interruption across **all boards**. New ticket starts pause immediately.
+Existing workers, interactive requests and local changes finish before shutdown.
+Canai builds the latest testing branch after that wait and checks again for changes.
+Both services restart from the same release, even at an unchanged commit. Open
+pages reconnect and renew their sessions. Queued tickets follow the existing worker
+limits and **Enable work again on start** setting. Leave the page open for progress.
+Only **Upgrade verified** confirms the running route, release and required tools.
+
+The app uses its bundled launcher with the existing installation directory and
+deployment lock. A hook installation needs no `managed.json` or scheduling change.
+For older receipts without a branch and origin, the dedicated checkout must match
+a registered repository and its testing branch. Keep the original working directory,
+launcher files, proxy and process receipts together. Rerun install in the same mode
+to update the installed scripts used by future external commands. Hook requests and
+managed checks skip unchanged commits. Neither those requests nor ordinary deployment
+will replace a running agent. An outdated service can keep implementations local
+until you explicitly upgrade it.
+
+If an upgrade fails before shutdown, check that the previous owner is serving.
+Inspect `upgrade-*.err`, `upgrade-*.log`, `upgrade.json` and release logs in the
+launcher directory. Check the checkout, branch, origin, owner and process receipts
+before retrying. After an interrupted stop, use the installed launcher's existing
+recovery procedure with the same settings. Never infer success from submission
+or delete receipts to bypass a busy deployment.
+
 Use `-Action stop` to finish admitted workers and interactive operations, shut down
 the application and drain the agent JVM. Use `-Action upgrade-agent` to perform that
-full stop followed by deployment. The command waits for any earlier deployment to
-finish before stopping the board. This maintenance operation causes downtime.
+full stop and replacement after building. The command waits for any earlier
+deployment to finish before stopping the board. Requests from App settings
+report a busy deployment immediately. This maintenance operation causes downtime.
 Use it for an intentional harness adapter update, including changes to the executable
 environment, and after installing a launcher for a new protocol. A protocol or runtime
 mismatch blocks activation. Do not delete a receipt or run an older application against
@@ -170,6 +206,12 @@ a runtime with outstanding work.
   revision and tool restrictions. A board read during the switch waits up to 45 seconds
   for the committed or restored application. Lease requests, timeouts and releases use
   the same service queue throughout. Local repair verification shares that queue.
+* A managed `refresh_testing` or `publish_testing` call can arrive after its ticket
+  worker detaches. The agent waits up to ten minutes for the same exchange to reattach
+  on the replacement or restored board. The wait ends if the run closes or its
+  credential expires. An admitted Git operation finishes before the board releases
+  ownership. If the reply is lost, use `refresh_testing` to check publication before
+  trying to publish again. This wait runs in the agent JVM and takes effect on agent upgrade.
 * Design, implementation, Micro, merge, revert, YOLO, maintenance planning and
   verification can detach. The application waits for any Git, recording and workflow
   mutations already in progress. The new owner adopts each reserved exchange with
@@ -212,12 +254,14 @@ Keep the local execution logs private.
 Run with Node.js 22 or newer and Chrome or Edge installed. An archive cached in
 `target` avoids a network download. The fixture uses a disposable local Git remote,
 legacy and managed handovers, a private runtime and a fresh browser profile per round.
-After migration the browser checks both settings pages, retries a failed manual
+The browser first upgrades an older service with no testing tools operation at
+the same hook revision. After migration it checks both settings pages, retries a failed manual
 deployment, verifies the retained selection and enables a one-minute schedule.
 The launcher checks two unchanged requests and batches two later commits.
 An offline Codex executable holds a resource lease through all replacements and
-rollback probes. The test then checks the original process, pinned MCP scope, lease
-release, response collection by the restored owner and shutdown of the service.
+rollback probes. The test checks the original process, pinned MCP scope, lease
+release and response collection with timing and usage. A managed upgrade then
+waits for active work and includes a commit published during that wait.
 
 ```powershell
 .\mvnw.cmd -Pmanual-integration '-Dtest=PowerShellDeploymentIT#waitsForWorkAndDeploysTheRevisionPublishedDuringDrain' test

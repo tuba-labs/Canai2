@@ -3,9 +3,11 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEvent;
@@ -24,6 +26,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 /** Real launcher, admission, agent JVM, Codex adapter and MCP. No Git workflow or model calls. */
@@ -34,6 +38,13 @@ record DeploymentAgentProbe(Path root) implements ApplicationListener<Applicatio
         && payload.getPayload() instanceof AdmissionOpened
         && event.getSource() instanceof ApplicationContext context) {
       final RestartAdmission admission = context.getBean(RestartAdmission.class);
+      if (!admission.acceptingWork()) {
+        return;
+      }
+      if (Files.exists(root.resolve("hold-work"))) {
+        holdWork(admission);
+        return;
+      }
       final RestartAdmission.Permit worker = admission.worker().orElseThrow();
       Thread.startVirtualThread(() -> {
         try (worker) {
@@ -55,6 +66,23 @@ record DeploymentAgentProbe(Path root) implements ApplicationListener<Applicatio
     }
   }
 
+  private void holdWork(RestartAdmission admission) {
+    final RestartAdmission.Permit worker = admission.worker().orElseThrow();
+    final RestartAdmission.Permit chat = admission.interactive(
+        RestartAdmission.Operation.INVESTIGATION);
+    Thread.startVirtualThread(() -> {
+      try (worker; chat) {
+        while (Files.exists(root.resolve("hold-work"))) {
+          Thread.sleep(100);
+        }
+        Files.writeString(root.resolve("completed-work"), "finished",
+            StandardOpenOption.CREATE_NEW);
+      } catch (final Exception failure) {
+        throw new IllegalStateException(failure);
+      }
+    });
+  }
+
   private void collect(ApplicationContext context) throws IOException {
     final AgentClient client = context.getBean(AgentClient.class);
     final Path id = root.resolve("run-id");
@@ -73,8 +101,18 @@ record DeploymentAgentProbe(Path root) implements ApplicationListener<Applicatio
           root.resolve("offline-run").toString(), Access.WORKSPACE_WRITE,
           Operation.PROMPT, Duration.ofMinutes(9)));
     }
-    final String response = run.collect().response();
-    Files.writeString(root.resolve("collected"), ProcessHandle.current().pid() + " " + response);
+    final HarnessResult result = run.collect();
+    // Codex exec reports tokens on completion. Incremental samples are optional.
+    final TokenUsage expected = new TokenUsage(9, OptionalLong.of(4), 2);
+    if (!client.testingTools() || !result.usage().orElseThrow().equals(expected)
+        || run.finished() == null || run.startup().isEmpty()
+        || run.measurement().orElseThrow().timing().elapsedMs() < 60_000
+        || run.usage().internal().getOrDefault("acquire_resource_lease", 0L) != 1
+        || run.usage().internal().getOrDefault("release_resource_lease", 0L) != 1) {
+      throw new IllegalStateException("Missing testing tools, timing or usage.");
+    }
+    Files.writeString(root.resolve("collected"), ProcessHandle.current().pid() + " "
+        + result.response(), StandardOpenOption.CREATE_NEW);
     client.acknowledge(UUID.fromString(Files.readString(id)));
   }
 }

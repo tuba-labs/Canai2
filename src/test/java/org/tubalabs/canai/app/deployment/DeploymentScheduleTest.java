@@ -112,6 +112,7 @@ class DeploymentScheduleTest {
     assertThat(deployment.request("other").available()).isFalse();
     assertThat(deployment.request("demo").message()).contains("requested");
     assertThat(deployment.request("demo").message()).contains("underway");
+    assertThat(deployment.reserveUpgrade()).isEmpty();
     when(timer.scheduleWithFixedDelay(any(), eq(1L), eq(1L), eq(TimeUnit.MINUTES)))
         .thenAnswer(invocation -> mock(ScheduledFuture.class));
     schedule.configure(new DeploymentInterval(1));
@@ -122,6 +123,11 @@ class DeploymentScheduleTest {
     assertThat(deployment.display(board, branch).orElseThrow().message()).contains("failed");
     deployment.request("demo");
     assertThat(deployment.display(board, branch).orElseThrow().message()).contains("up to date");
+    try (final RestartAdmission.Permit upgrade = deployment.reserveUpgrade().orElseThrow()) {
+      check.run();
+      assertThat(deployment.request("demo").available()).isFalse();
+      verify(launcher, times(2)).start();
+    }
     admission.beginPreparation();
     check.run();
     assertThat(deployment.request("demo").available()).isFalse();

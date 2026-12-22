@@ -1,10 +1,14 @@
 package org.tubalabs.canai.integration.git;
 
 import static org.tubalabs.canai.integration.git.LocalGitCommand.exact;
+import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -17,31 +21,88 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 @Component
 final class GitDocumentsCli implements GitDocuments {
   @Override
-  public Snapshot read(Target target) {
+  public Tree tree(Target target) {
     final Path root = target.checkout();
     synchronized (GitTestingCheckout.lock(root)) {
       final String tip = new GitPublication(root, target.remote()).fetch(target.branch());
-      final Map<String, String> files = new HashMap<>();
-      final Map<String, String> modes = new HashMap<>();
+      final Map<String, Blob> files = new HashMap<>();
       for (final String line : exact(root, "ls-tree", "-rz", tip).split("\0")) {
         if (line.isEmpty()) {
           continue;
         }
         final String[] parts = line.split("\t", 2);
         final String path = parts[1];
-        if (path.startsWith(CanaiDirectory.NAME + "/") || path.startsWith(".agents/skills/")
-            || path.startsWith(".codex/skills/") || !path.matches("(?is).*\\.(md|markdown|mdx)")) {
+        if (path.startsWith(CanaiDirectory.NAME + "/")) {
           continue;
         }
         final String[] info = parts[0].split(" ");
-        if (!info[0].matches("100(644|755)") || path.matches(".*[\\p{Cntrl}\\\\].*")
-            || path.equalsIgnoreCase("AGENTS.md") && !path.equals("AGENTS.md")) {
-          throw new GitCheckoutException("Check Markdown links, aliases and file names.");
+        final Blob blob = new Blob(info[0], info[2]);
+        if (path.equalsIgnoreCase("AGENTS.md") && (!path.equals("AGENTS.md") || !blob.regular())
+            || path.startsWith("AGENTS.md/")) {
+          throw new GitCheckoutException("Check root instruction aliases and links.");
         }
-        modes.put(path, info[0]);
-        files.put(path, exact(root, "cat-file", "blob", info[2]));
+        files.put(path, blob);
       }
-      return new Snapshot(tip, files, modes);
+      return new Tree(tip, files);
+    }
+  }
+
+  // An empty bare repository shares only Git objects. No checkout filters, project
+  // configuration, implicit AGENTS.md instructions or moving branch refs are involved.
+  @Override
+  public void prepare(Target target, String revision, Path workspace) throws IOException {
+    if (!MergeRefs.validCommit(revision)) {
+      throw new GitCheckoutException("Invalid testing revision.");
+    }
+    final String objects = run(target.checkout(), "rev-parse", "--path-format=absolute",
+        "--git-path", "objects").require("Locate testing objects");
+    Files.createDirectory(workspace);
+    run(workspace, "init", "--bare", "--template=",
+        "--object-format=" + (revision.length() == 40 ? "sha1" : "sha256"))
+        .require("Prepare read-only repository");
+    Files.writeString(workspace.resolve("objects/info/alternates"), objects + "\n");
+    run(workspace, "update-ref", "--no-deref", "HEAD", revision).require("Pin testing revision");
+    run(workspace, "cat-file", "-e", "HEAD^{tree}").require("Verify testing revision");
+  }
+
+  @Override
+  public Snapshot read(Target target, Tree tree, Set<String> paths, Set<String> linkTargets) {
+    final Path root = target.checkout();
+    final Set<String> selected = new HashSet<>(paths);
+    for (final String path : linkTargets) {
+      references(root, tree, path, selected);
+    }
+    final Map<String, String> files = new HashMap<>();
+    final Map<String, String> modes = new HashMap<>();
+    for (final String path : selected) {
+      final Blob blob = tree.files().get(path);
+      if (blob == null || !blob.regular() || path.matches("(?s).*[\\p{Cntrl}\\\\].*")) {
+        throw new GitCheckoutException("Invalid document path.");
+      }
+      modes.put(path, blob.mode());
+      files.put(path, exact(root, "cat-file", "blob", blob.id()));
+    }
+    return new Snapshot(tree.revision(), files, modes);
+  }
+
+  private void references(Path root, Tree tree, String path, Set<String> selected) {
+    final String name = path.substring(path.lastIndexOf('/') + 1);
+    final LocalGitCommand.Result result = run(root, "grep", "-Ilz", "-F", "-e", name,
+        "-e", name.replace(" ", "%20"), tree.revision(), "--", ":(icase)*.md",
+        ":(icase)*.markdown", ":(icase)*.mdx");
+    if (result.exit() == 1) {
+      return;
+    }
+    final String prefix = tree.revision() + ":";
+    for (final String match : result.require("Find incoming links").split("\0")) {
+      if (!match.startsWith(prefix)) {
+        throw new GitCheckoutException("Invalid link source.");
+      }
+      final String file = match.substring(prefix.length());
+      if (tree.files().containsKey(file) && !file.startsWith(".agents/skills/")
+          && !file.startsWith(".codex/skills/")) {
+        selected.add(file);
+      }
     }
   }
 

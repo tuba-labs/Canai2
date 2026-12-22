@@ -24,6 +24,34 @@ class RestartAdmissionTest {
   private final RestartAdmission admission = new RestartAdmission();
 
   @Test
+  void upgradeReservesAllWorkerStartsAndWaitsWithoutDetaching() throws Exception {
+    final Permit worker = admission.worker().orElseThrow();
+    final Permit chat = admission.interactive(Operation.INVESTIGATION);
+    final Permit upgrade = admission.reserveUpgrade().orElseThrow();
+    assertThat(admission.reserveUpgrade()).isEmpty();
+    assertThat(admission.worker()).isEmpty();
+    assertThat(admission.recovery()).isEmpty();
+    assertThat(admission.background()).isEmpty();
+    try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<?> drain = threads.submit(() -> {
+        admission.prepare(false);
+        return null;
+      });
+      await().until(() -> admission.status().phase() == Phase.TICKETS);
+      assertThat(admission.detaching()).isFalse();
+      worker.close();
+      assertThat(drain.isDone()).isFalse();
+      chat.close();
+      drain.get(2, TimeUnit.SECONDS);
+    }
+    admission.configure(new WorkSettingsDbo(true, false, "Maintenance"));
+    admission.open();
+    upgrade.close();
+    assertThat(admission.worker()).isEmpty();
+    assertThat(admission.status().reason()).isEqualTo("Maintenance");
+  }
+
+  @Test
   void managedHandoverClosesNewOperationsEvenIfAnInteractiveRequestIsStillRunning()
       throws Exception {
     final Permit worker = admission.worker().orElseThrow();

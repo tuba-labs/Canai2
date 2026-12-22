@@ -391,7 +391,7 @@ public final class InvestigationRoom {
         send(chat.revision(), interview.draft());
       }
     } catch (final IOException | RuntimeException failure) {
-      // Admission can close during restart. The saved assessment still offers Draft now.
+      // Admission can close during restart. The saved assessment still allows resuming.
       log.warn("Could not start suggestions for investigation {}", id, failure);
     }
   }
