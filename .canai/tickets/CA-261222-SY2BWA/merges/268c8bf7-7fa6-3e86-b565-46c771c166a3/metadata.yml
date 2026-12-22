@@ -1,10 +1,9 @@
 ticketId: "CA-261222-SY2BWA"
 id: "268c8bf7-7fa6-3e86-b565-46c771c166a3"
-source: "3feb4d2bfdb12af2ded9b80568f7a930d7c55651"
+source: "9041c1f5f75129d6eaa56c6d38c786fd27364f24"
 inputs:
   sourceBranch: "canai/CA-261222-SY2BWA"
-  source: "3feb4d2bfdb12af2ded9b80568f7a930d7c55651"
+  source: "9041c1f5f75129d6eaa56c6d38c786fd27364f24"
   targetBranch: "test"
-  target: "a7970804cd601f5dccc59650a8e4e32a3803fa07"
-verified: "369509038c0a2d606750865f5246e72c6394f442"
+  target: "7daf61b8a29e0b6654f965dc982e3467e56c7ebd"
 publicationIteration: 1
