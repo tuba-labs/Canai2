@@ -1,6 +1,5 @@
 package org.tubalabs.canai.app.codebase;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -18,7 +17,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 
-/** CBM admits one cache root per account. Serialize native work and serve Lens from a copy. */
+/** Serve the bundled Lens UI from a disposable copy, bound to one board until idle. */
 @Component
 class LensSession {
   private final HttpClient client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
@@ -27,17 +26,6 @@ class LensSession {
   private Process process;
   private URI address;
   private volatile long lastUse;
-
-  synchronized void index(CodebaseProject project, CodebaseCli cli) throws IOException {
-    stop();
-    cli.index(project);
-  }
-
-  synchronized JsonNode query(CodebaseProject project, CodebaseCli cli, GraphQuery query)
-      throws IOException {
-    stop();
-    return cli.query(project, query);
-  }
 
   synchronized byte[] read(BoardBaseDbo board, CodebaseProject project, String route, byte[] body)
       throws IOException {

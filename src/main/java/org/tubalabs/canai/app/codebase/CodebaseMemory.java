@@ -4,8 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
@@ -28,8 +26,7 @@ public class CodebaseMemory {
   private final BoardSettingsManager settings;
   private final CodebaseExecutable executable;
   private final TestingSnapshot git;
-  private final CodebaseCli cli;
-  private final LensSession lens;
+  private final CodebaseRuntime runtime;
   private final Map<BoardBaseDbo, State> states = new ConcurrentHashMap<>();
 
   @EventListener(OwnershipAcquired.class)
@@ -40,7 +37,7 @@ public class CodebaseMemory {
   public void enable(BoardBaseDbo board, boolean enabled) throws IOException {
     settings.codebaseEnabled(board, enabled);
     states.remove(board);
-    lens.close(board);
+    runtime.close(board);
   }
 
   public CodebaseStatus status(BoardBaseDbo board) {
@@ -75,12 +72,12 @@ public class CodebaseMemory {
     try {
       if (!settings.codebaseEnabled(board) || executable.find().isEmpty()) {
         states.remove(board);
-        lens.close(board);
+        runtime.close(board);
         return;
       }
       branch = settings.loadBranches(board).testingBranch().orElseThrow();
       final Path source = boards.sourceCheckoutDirectory(board);
-      final String tip = git.fetch(source, boards.workflowRemote(board), branch);
+      final String tip = git.fetch(source, boards.remote(board), branch);
       final State previous = states.get(board);
       final CodebaseProject project = executable.project(source);
       if (previous != null && previous.matches(branch, tip, project) && project.indexed()) {
@@ -89,19 +86,13 @@ public class CodebaseMemory {
       final State pending = new State(branch, "", project, "Indexing");
       states.put(board, pending);
       advice = "Check disk space and permissions for the local source snapshot.";
-      if (!Files.exists(project.root(), LinkOption.NOFOLLOW_LINKS)) {
-        Files.createDirectory(project.root());
-      }
-      if (!project.root().toRealPath().equals(project.root())
-          || Files.isSymbolicLink(project.cache())) {
-        throw new IOException("Invalid index directory.");
-      }
-      lens.close(board);
+      project.prepare();
+      runtime.close(board);
       git.export(source, tip, project.snapshot());
       advice = "Check Codebase Memory " + CodebaseExecutable.VERSION
           + ", free space and private cache permissions. Close conflicting native sessions.";
       if (current(board, pending)) {
-        lens.index(project, cli);
+        runtime.index(board, project);
         if (current(board, pending) && tip.equals(git.tracked(source, branch))) {
           states.replace(board, pending, new State(branch, tip, project, "Indexed"));
           return;
@@ -112,7 +103,7 @@ public class CodebaseMemory {
       log.warn("Codebase Memory refresh failed for {}. {}", board.id(), advice, failure);
       states.put(board, new State(branch, "", null, "Refresh failed. " + advice
           + " Canai retries automatically."));
-      lens.close(board);
+      runtime.close(board);
     }
   }
 
@@ -137,7 +128,7 @@ public class CodebaseMemory {
     final ObjectNode response = JsonNodeFactory.instance.objectNode()
         .put("branch", state.branch).put("revision", state.revision);
     if (!query.mode().equals("status")) {
-      final JsonNode result = lens.query(state.project, cli, query);
+      final JsonNode result = runtime.query(state.project, query);
       response.set("result", result);
     }
     if (ready(board) != state) {
@@ -148,9 +139,9 @@ public class CodebaseMemory {
 
   public byte[] explore(BoardBaseDbo board, String route, byte[] body) throws IOException {
     final State state = ready(board);
-    final byte[] result = lens.read(board, state.project, route, body);
+    final byte[] result = runtime.read(board, state.project, route, body);
     if (ready(board) != state) {
-      lens.close(board);
+      runtime.close(board);
       throw new IOException("Index changed.");
     }
     return result;

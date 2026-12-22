@@ -12,6 +12,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.restart.RestartPendingException;
 
 @Component
 @RequiredArgsConstructor
@@ -37,12 +38,13 @@ class CodebaseSchedule {
         Thread.startVirtualThread(() -> {
           try {
             for (final BoardBaseDbo board : registered) {
-              final Optional<Permit> next = admission.background();
-              if (next.isEmpty()) {
-                return;
-              }
-              try (final Permit task = next.orElseThrow()) {
+              try (final Permit task = admission.interruptibleBackground()) {
                 memory.refresh(board);
+                if (Thread.currentThread().isInterrupted()) {
+                  return;
+                }
+              } catch (final RestartPendingException preparing) {
+                return;
               }
             }
           } finally {

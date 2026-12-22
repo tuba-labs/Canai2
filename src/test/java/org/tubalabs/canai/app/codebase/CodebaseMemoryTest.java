@@ -30,8 +30,8 @@ class CodebaseMemoryTest {
     final CodebaseExecutable executable = mock(CodebaseExecutable.class);
     final TestingSnapshot git = mock(TestingSnapshot.class);
     final CodebaseCli cli = mock(CodebaseCli.class);
-    final CodebaseMemory memory = new CodebaseMemory(boards, settings, executable, git, cli,
-        new LensSession());
+    final CodebaseMemory memory = new CodebaseMemory(boards, settings, executable, git,
+        new CodebaseRuntime(cli, new LensSession()));
     final BoardBaseDbo board = new BoardBaseDbo("one", "One", "example", null);
     final Path source = home.resolve("checkout");
     final CodebaseProject project = new CodebaseProject(home.resolve("index"), home.resolve("cbm"));
