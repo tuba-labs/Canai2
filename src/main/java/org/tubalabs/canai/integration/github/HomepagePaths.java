@@ -50,8 +50,13 @@ final class HomepagePaths {
       throw new GitHubAppException("Setup skipped. Existing website/ or canai-pages.yml "
           + "conflicts with creation. Review replacement or merge the download manually.");
     }
-    return sources.entrySet().stream().map(entry -> new File(entry.getKey(),
-        change(existing.get(entry.getKey()), entry.getValue()))).toList();
+    return sources.entrySet().stream().map(entry -> {
+      final String blob = blob(entry.getValue());
+      final String previous = existing.get(entry.getKey());
+      final Change change = previous == null ? Change.CREATE
+          : previous.equals(blob) ? Change.IDENTICAL : Change.OVERWRITE;
+      return new File(entry.getKey(), change, blob);
+    }).toList();
   }
 
   private static GitHubAppException unsafe(String path) {
@@ -59,16 +64,12 @@ final class HomepagePaths {
         + "file modes and symbolic links. Resolve the conflict on GitHub first.");
   }
 
-  private static Change change(String sha, String content) {
-    if (sha == null) {
-      return Change.CREATE;
-    }
+  private static String blob(String content) {
     final byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
     try {
       final MessageDigest git = MessageDigest.getInstance("SHA-1");
       git.update(("blob " + bytes.length + "\0").getBytes(StandardCharsets.US_ASCII));
-      return HexFormat.of().formatHex(git.digest(bytes)).equals(sha)
-          ? Change.IDENTICAL : Change.OVERWRITE;
+      return HexFormat.of().formatHex(git.digest(bytes));
     } catch (final NoSuchAlgorithmException failure) {
       throw new IllegalStateException(failure);
     }

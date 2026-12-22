@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import lombok.extern.slf4j.Slf4j;
@@ -90,20 +89,7 @@ final class ReportSchedule {
 
   private void publish(BoardBaseDbo board) {
     try {
-      final ReportJournal journal = new ReportJournal(boards.sourceCheckoutDirectory(board), board);
-      final Optional<Instant> retry = journal.retryAt();
-      if (retry.filter(due -> due.isAfter(clock.instant())).isPresent()) {
-        return;
-      }
-      try {
-        reports.deliver(board);
-      } catch (final IOException | RuntimeException failure) {
-        journal.retryAt(clock.instant().plusSeconds(60));
-        throw failure;
-      }
-      if (retry.isPresent()) {
-        journal.clearRetry();
-      }
+      reports.scheduled(board, clock);
     } catch (final IOException | RuntimeException failure) {
       log.warn("Blog publication for {} will retry", board.id(), failure);
     }

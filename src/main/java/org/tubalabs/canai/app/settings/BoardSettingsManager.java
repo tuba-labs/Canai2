@@ -37,6 +37,7 @@ public class BoardSettingsManager {
   private static final BoardSettingsDbo EMPTY = BoardSettingsDbo.builder().build();
 
   private final BoardSettingsStore store;
+  private final BlogSettingsStore blogs;
   private final BoardSettingsResolver resolver;
   private final ApplicationEventPublisher events;
   private final ConcurrentMap<String, Object> branchLocks = new ConcurrentHashMap<>();
@@ -190,7 +191,7 @@ public class BoardSettingsManager {
   }
 
   public BlogSettingsDbo blog(BoardBaseDbo board) throws IOException {
-    return store.readBlog(board).orElseGet(() ->
+    return blogs.read(board).orElseGet(() ->
         new BlogSettingsDbo(board.gitPath(), false, false, true, Optional.empty()));
   }
 
@@ -203,39 +204,52 @@ public class BoardSettingsManager {
       boolean integrate, Optional<String> publicUrl) throws IOException {
     synchronized (branchLock(board)) {
       final BlogSettingsDbo saved = blog(board);
-      final boolean integrated = saved.integrated() || integrate;
-      if (publish) {
+      savePublishing(board, saved.toBuilder().publish(publish).details(details)
+          .integrated(saved.integrated() || integrate).publicUrl(publicUrl.or(saved::publicUrl))
+          .build());
+    }
+  }
+
+  public void savePublishing(BoardBaseDbo board, BlogSettingsDbo proposed) throws IOException {
+    synchronized (branchLock(board)) {
+      final BoardSettingsDbo branches = boardOverrides(board);
+      if (proposed.publish() && proposed.separateRepository().isEmpty()) {
         if (board.gitPath() == null || GitHubRepository.fromCloneUrl(board.gitPath()).isEmpty()) {
           throw new IllegalArgumentException("Publishing requires a registered GitHub repository.");
         }
-        final BoardSettingsDbo branches = boardOverrides(board);
-        BoardSettingsResolver.validateBlogBranches(branches, "gh-pages");
-        if (integrated) {
-          BoardSettingsResolver.validateBlogBranches(branches, "canai-blog");
-        }
+        validateBranches(branches, proposed);
       }
-      final Optional<String> url = publicUrl.or(saved::publicUrl).map(String::strip)
+      if (proposed.homepageLink() == HomepageLink.TESTING && branches.testingBranch().isEmpty()) {
+        throw new IllegalArgumentException("Set a testing branch in Board settings first.");
+      }
+      final Optional<String> url = proposed.publicUrl().map(String::strip)
           .filter(value -> !value.isEmpty()).map(PublicBlogUrl::normalize);
-      if (!integrated && url.isPresent()) {
+      if (!proposed.integrated() && url.isPresent()) {
         throw new IllegalArgumentException("Switch to integrated publishing for a custom URL.");
       }
-      store.saveBlog(board, saved.toBuilder().publish(publish).details(details)
-          .integrated(integrated).publicUrl(url).build());
-      if (publish) {
+      blogs.save(board, proposed.toBuilder().publicUrl(url).build());
+      if (proposed.publish()) {
         events.publishEvent(new ReportReady(board));
       }
     }
   }
 
   BoardSettingsDbo validateOverrides(BoardBaseDbo board, BoardSettingsDbo scoped) {
-    final Optional<BlogSettingsDbo> active = store.blog(board).filter(BlogSettingsDbo::publish);
+    final Optional<BlogSettingsDbo> active = blogs.available(board).filter(BlogSettingsDbo::publish);
     final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(scoped).toBuilder()
         .publishBlog(active.isPresent()).build();
-    if (active.filter(BlogSettingsDbo::integrated).isPresent()) {
-      BoardSettingsResolver.validateBlogBranches(overrides, "canai-blog");
-    }
+    active.ifPresent(blog -> validateBranches(overrides, blog));
     resolver.validate(overrides, false);
     return overrides;
+  }
+
+  private static void validateBranches(BoardSettingsDbo branches, BlogSettingsDbo blog) {
+    if (blog.separateRepository().isEmpty()) {
+      BoardSettingsResolver.validateBlogBranches(branches, "gh-pages");
+      if (blog.integrated()) {
+        BoardSettingsResolver.validateBlogBranches(branches, "canai-blog");
+      }
+    }
   }
 
   public Object branchLock(BoardBaseDbo board) {
@@ -266,6 +280,9 @@ public class BoardSettingsManager {
   public BoardSettingsDbo loadEffectiveSettings(BoardBaseDbo board) throws IOException {
     final BoardSettingsDbo effective = loadTicketDefaults(board);
     try {
+      if (effective.publishBlog()) {
+        validateBranches(effective, blog(board));
+      }
       resolver.validate(effective, true);
     } catch (final IllegalArgumentException e) {
       throw new IllegalStateException(e.getMessage(), e);

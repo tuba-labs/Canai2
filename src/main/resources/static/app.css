@@ -2271,7 +2271,8 @@ details.dependency-review { margin-block: .6rem; }
   cursor: pointer;
 }
 
-.settings-toggle input[type="checkbox"] { margin: 0; accent-color: var(--green); }
+.settings-toggle input[type="checkbox"],
+#publishing input[type="radio"] { margin: 0; accent-color: var(--green); }
 .notification-settings:not(.board-settings-page) { max-width: 56rem; margin-inline: auto; }
 .notification-settings [hidden] { display: none; }
 .matrix-devices .settings-control { padding-block: .32rem; overflow-wrap: anywhere; }

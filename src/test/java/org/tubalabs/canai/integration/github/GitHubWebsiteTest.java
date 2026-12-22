@@ -160,6 +160,18 @@ class GitHubWebsiteTest {
   }
 
   @Test
+  void rejectsChangedHomepageLinksEvenWhenTheBranchAndOverwriteListMatch() {
+    inspect(HEAD, complete(NEXT));
+    inspect(HEAD, complete(NEXT));
+    final HomepageReview review = website.review(REPO, FILES);
+    final Map<String, String> changed = new LinkedHashMap<>(FILES);
+    changed.put("website/index.html", "Different links");
+    assertThatThrownBy(() -> website.install(REPO, changed, Optional.of(review)))
+        .hasMessageContaining("Review");
+    server.verify();
+  }
+
+  @Test
   void rejectsStaleReviewAndUnsafePathsWithoutWriting() {
     inspect(HEAD, "");
     inspect(NEXT, "");

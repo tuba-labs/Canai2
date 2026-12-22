@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.BlogPreview;
 import org.tubalabs.canai.tools.RepositoryFiles;
@@ -36,10 +37,14 @@ final class BlogScreenshots implements BlogPreview {
         return Optional.empty();
       }
       final Path checkout = boards.boardCheckoutDirectory(board.get());
-      final Path site = BlogLocation.site(checkout, board.get());
+      final String prefix = post.imagePrefix();
+      final TicketId ticket = new TicketId(prefix.substring(prefix.lastIndexOf('/') + 1)
+          .replaceFirst("-[0-9]+-$", ""));
+      final Path site = BlogLocation.destination(BlogLocation.directory(checkout, board.get()),
+          new BlogReceipts(checkout, board.get()).publication(ticket)
+              .flatMap(PublicationDbo::separateRepository)).resolve("site");
       final RepositoryFiles files = new RepositoryFiles(checkout.getParent());
       final List<byte[]> images = new ArrayList<>();
-      final String prefix = post.imagePrefix();
       final String folder = prefix.substring(0, prefix.lastIndexOf('/') + 1);
       for (final String name : post.images()) {
         try (final InputStream input = files.input(site.resolve(folder).resolve(name))) {
@@ -52,7 +57,7 @@ final class BlogScreenshots implements BlogPreview {
       }
       return digest(images.stream()).equals(post.imageDigest())
           ? Optional.of(ScreenshotGrid.png(images)) : Optional.empty();
-    } catch (final IOException unavailable) {
+    } catch (final IOException | IllegalArgumentException unavailable) {
       return Optional.empty();
     }
   }

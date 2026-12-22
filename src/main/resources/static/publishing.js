@@ -4,7 +4,9 @@ const saved = document.querySelector("#saved-announcements");
 const choices = document.querySelector("#announcement-choices");
 const levels = document.querySelector("#announcement-levels");
 const warning = document.querySelector("#announcement-warning");
-const options = () => form.querySelectorAll('input[type="checkbox"]');
+const repository = form.elements.repositoryUrl;
+const destination = form.elements.blogDestination;
+const download = document.querySelector("#homepage-download");
 const url = form.elements.publicUrl;
 const homepage = document.querySelector("#homepage");
 const delivery = form.querySelector("#blog-delivery");
@@ -21,23 +23,51 @@ function updateWarnings() {
 
 // Keep the destination draft in the browser, including any unsaved connection fields.
 form.dataset.saveInPlace = "";
-form.addEventListener("input", () => {
-  const changed = url.value !== url.defaultValue ||
-    [...options()].some(option => option.checked !== option.defaultChecked);
-  if (form.elements.integrate) {
-    form.querySelector("#blog-location").hidden = !form.elements.integrate.checked;
-    url.disabled = !form.elements.integrate.checked;
+function showField(field, visible) {
+  field.closest(".settings-row").hidden = !visible;
+  field.disabled = !visible;
+}
+
+function values() {
+  const data = new FormData(form);
+  data.delete("settingsToken");
+  return new URLSearchParams(data).toString();
+}
+
+function updateFields() {
+  showField(repository, destination.value === "SEPARATE");
+  showField(form.elements.otherUrl, form.elements.homepageLink.value === "OTHER");
+  const migration = form.elements.integrate;
+  if (migration) {
+    const switching = destination.value !== savedDestination ||
+      (!repository.disabled && repository.value !== savedRepository);
+    showField(migration, !switching);
+    if (switching) migration.checked = false;
+    showField(url, migration.checked);
   }
-  status.textContent = changed ? "Unsaved changes" : "";
+}
+
+let savedDestination = destination.value;
+let savedRepository = repository.value;
+updateFields();
+let baseline = values();
+form.addEventListener("input", () => {
+  updateFields();
+  updateHomepage();
+  status.textContent = values() !== baseline ? "Unsaved changes" : "";
 });
 form.addEventListener("canai-saved", ({ detail }) => {
-  for (const option of options()) option.defaultChecked = detail.has(option.name);
-  if (detail.has("publicUrl")) url.defaultValue = detail.get("publicUrl");
+  form.elements.publishBlog.defaultChecked = detail.has("publishBlog");
+  savedDestination = destination.value;
+  savedRepository = repository.value;
   if (detail.has("integrate")) {
     form.querySelector("#integration-choice").remove();
     form.querySelector("#standalone-help").hidden = true;
     form.querySelector("#integrated-help").hidden = false;
   }
+  updateFields();
+  baseline = values();
+  notice.textContent = "";
   const enabled = detail.has("publishBlog");
   updateHomepage();
   delivery.hidden = !enabled;
@@ -54,7 +84,10 @@ let confirmation;
 
 function updateHomepage() {
   const available = form.elements.publishBlog.defaultChecked && !form.elements.integrate;
-  create.disabled = review.disabled = busy || !available;
+  const changed = values() !== baseline;
+  create.disabled = review.disabled = busy || !available || changed;
+  download.hidden = changed;
+  homepage.querySelector("#homepage-save").hidden = !changed;
   homepage.querySelector("#homepage-enable").hidden = available;
 }
 

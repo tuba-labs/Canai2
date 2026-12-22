@@ -35,7 +35,8 @@ class HomepageBuildIT {
   @Test
   void buildsProjectAndBlogSeparatelyWithoutPublishingCheckoutFiles(@TempDir Path root)
       throws Exception {
-    final Map<String, String> sources = Homepage.sources(new GitHubRepository("team", "Summit"));
+    final Map<String, String> sources =
+        Homepage.sources(new GitHubRepository("team", "Summit"), "");
     for (final Map.Entry<String, String> source : sources.entrySet()) {
       final Path path = root.resolve(source.getKey());
       Files.createDirectories(path.getParent());

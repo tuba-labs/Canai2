@@ -21,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.report.BlogLocation;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
@@ -151,6 +152,48 @@ class BoardSettingsManagerTest {
     assertThat(settings.blog(board).publicUrl()).contains("https://example.org/updates/");
     assertThatThrownBy(() -> settings.saveBoardSettings(board, BoardSettingsDbo.builder()
         .testingBranch(Optional.of("canai-blog")).build())).hasMessageContaining("canai-blog");
+  }
+
+  @Test
+  void remembersSeparateSiteAcrossRestartAndReservesItForOneBoard() throws IOException {
+    final BoardBaseDbo one = registered("alpha");
+    final BoardBaseDbo two = registered("beta");
+    final BlogSettingsDbo site = settings.blog(one).toBuilder().publish(true).details(true)
+        .separateRepository(Optional.of("https://github.com/Web/News.git"))
+        .homepageLink(HomepageLink.NONE).build();
+    settings.savePublishing(one, site);
+    settings = createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(settings.blog(one)).isEqualTo(site);
+    final BlogSettingsDbo original = settings.blog(two);
+    assertThatThrownBy(() -> settings.savePublishing(two, original.toBuilder()
+        .separateRepository(Optional.of("git@github.com:web/NEWS.git")).build()))
+        .hasMessageContaining("alpha");
+    assertThat(settings.blog(two)).isEqualTo(original);
+    assertThatThrownBy(() -> settings.savePublishing(one, site.toBuilder()
+        .separateRepository(Optional.of(two.gitPath())).build())).hasMessageContaining("beta");
+    assertThat(settings.blog(one)).isEqualTo(site);
+    settings.saveBoardSettings(one, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("canai-blog")).build());
+    assertThat(settings.loadBranches(one).testingBranch()).contains("canai-blog");
+    assertThat(boards.remote(one).url()).isEqualTo(one.gitPath());
+    assertThat(boards.publicationRemote(one).url()).isEqualTo(one.gitPath());
+
+    final Path root = BlogLocation.directory(boards.sourceCheckoutDirectory(one), one);
+    Files.createDirectories(BlogLocation.destination(root, site.separateRepository())
+        .resolve("site"));
+    final BlogSettingsDbo next = site.toBuilder()
+        .separateRepository(Optional.of("https://github.com/Web/Next.git")).build();
+    settings.savePublishing(one, next);
+    assertThatThrownBy(() -> settings.savePublishing(one, site)).hasMessageContaining("retired");
+    assertThat(settings.blog(one)).isEqualTo(next);
+  }
+
+  private BoardBaseDbo registered(String id) throws IOException {
+    final BoardBaseDbo item = board(id).toBuilder()
+        .gitPath("https://github.com/team/" + id + ".git").build();
+    Files.writeString(boards.sourceCheckoutDirectory(item).resolveSibling("settings.yml"),
+        "id: " + id + "\nname: " + id + "\ngitPath: " + item.gitPath());
+    return item;
   }
 
   @Test
