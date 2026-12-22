@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -22,10 +23,14 @@ import org.tubalabs.canai.http.mcp.AgentBoardMBean.Request;
 @Slf4j
 public final class AgentBoardRoute implements BoardToolSet, ToolUsage, AutoCloseable {
   private volatile LocalJmx<AgentBoardMBean> owner;
+  private final ManagedTestingCalls testing = new ManagedTestingCalls(
+      () -> Optional.ofNullable(owner).map(LocalJmx::api));
 
-  public synchronized void bind(long pid) throws IOException {
-    final LocalJmx<AgentBoardMBean> next =
-        LocalJmx.open(pid, AgentBoardMBean.NAME, AgentBoardMBean.class);
+  public void bind(long pid) throws IOException {
+    bind(LocalJmx.open(pid, AgentBoardMBean.NAME, AgentBoardMBean.class));
+  }
+
+  synchronized void bind(LocalJmx<AgentBoardMBean> next) {
     close();
     owner = next;
   }
@@ -57,14 +62,12 @@ public final class AgentBoardRoute implements BoardToolSet, ToolUsage, AutoClose
               ? CallToolResult.builder().isError(true).addTextContent("UNAVAILABLE").build()
               : AgentJson.decode(result, CallToolResult.class);
         }));
-    final List<BoardTool> testing = TestingTools.definitions((call, expiry) ->
-        await(api -> api.integrate(AgentJson.encode(call)), String::isEmpty,
-            "UNAVAILABLE", expiry));
-    return Stream.concat(reads, testing.stream()).toList();
+    return Stream.concat(reads, TestingTools.definitions(testing::invoke).stream()).toList();
   }
 
   @Override
-  public void record(String board, String name, Origin origin, Instant invocation, boolean success) {
+  public void record(String board, String name, Origin origin, Instant invocation,
+      boolean success) {
     final String event = AgentJson.encode(new Observation(board, name, invocation, success));
     // Usage delivery cannot hold up a resource grant during handover.
     Thread.startVirtualThread(() ->

@@ -206,6 +206,12 @@ a runtime with outstanding work.
   revision and tool restrictions. A board read during the switch waits up to 45 seconds
   for the committed or restored application. Lease requests, timeouts and releases use
   the same service queue throughout. Local repair verification shares that queue.
+* A managed `refresh_testing` or `publish_testing` call can arrive after its ticket
+  worker detaches. The agent waits up to ten minutes for the same exchange to reattach
+  on the replacement or restored board. The wait ends if the run closes or its
+  credential expires. An admitted Git operation finishes before the board releases
+  ownership. If the reply is lost, use `refresh_testing` to check publication before
+  trying to publish again. This wait runs in the agent JVM and takes effect on agent upgrade.
 * Design, implementation, Micro, merge, revert, YOLO, maintenance planning and
   verification can detach. The application waits for any Git, recording and workflow
   mutations already in progress. The new owner adopts each reserved exchange with

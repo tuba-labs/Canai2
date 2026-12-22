@@ -3,13 +3,13 @@ package org.tubalabs.canai.http.mcp;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
 import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.ticket.execution.TestingOperations;
 
@@ -25,10 +25,10 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
 
   @Override
   public List<BoardTool> tools(BoardBaseDbo board) {
-    return definitions((call, expiry) -> call.execute(operations).orElse("RUN_CLOSED"));
+    return definitions((call, run) -> call.execute(operations).orElse("RUN_CLOSED"));
   }
 
-  static List<BoardTool> definitions(BiFunction<Call, Instant, String> execute) {
+  static List<BoardTool> definitions(BiFunction<Call, Run, String> execute) {
     final Map<String, String> commit = Map.of("type", "string",
         "pattern", "^[0-9a-f]{40}([0-9a-f]{24})?$");
     return List.of(
@@ -44,7 +44,7 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
   }
 
   private static BoardTool tool(String name, String help, Map<String, Object> fields,
-      BiFunction<Call, Instant, String> execute) {
+      BiFunction<Call, Run, String> execute) {
     final List<String> required = fields.keySet().stream()
         .filter(field -> !field.equals("goalResults")).toList();
     final Tool tool = Tool.builder(name, Map.<String, Object>of("type", "object",
@@ -63,7 +63,8 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
         return execute.apply(new Call(scope.board(), scope.implementation().orElseThrow(),
             Optional.ofNullable((String) args.get("source")),
             Optional.ofNullable((String) args.get("target")), reviewed,
-            args.get("goalResults") instanceof List<?> goals ? goals : List.of()), scope.expires());
+            args.get("goalResults") instanceof List<?> goals ? goals : List.of()),
+            scope.run().orElseThrow());
       }).orElse("NOT_AUTHORIZED");
       return CallToolResult.builder().addTextContent(result).isError(result.startsWith("BLOCKED")
           || result.equals("NOT_AUTHORIZED") || result.equals("INVALID_INPUT")

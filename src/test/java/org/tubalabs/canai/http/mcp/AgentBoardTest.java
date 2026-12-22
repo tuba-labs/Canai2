@@ -1,6 +1,7 @@
 package org.tubalabs.canai.http.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -10,6 +11,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.app.agent.AgentJson;
@@ -19,6 +28,44 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.ticket.execution.TestingOperations;
 
 class AgentBoardTest {
+  @Test
+  @Timeout(10)
+  void admittedPublicationFinishesBeforeHandover() throws Exception {
+    final BoardBaseDbo board = new BoardBaseDbo("demo", "Demo", "fixture", null);
+    final UUID exchange = UUID.randomUUID();
+    final RestartAdmission admission = new RestartAdmission();
+    final TestingOperations testing = mock(TestingOperations.class);
+    final AgentBoard listener = new AgentBoard(admission, id -> Optional.of(board),
+        null, null, null, testing);
+    final TestingTools.Call call = new TestingTools.Call(board, exchange,
+        Optional.of("a".repeat(40)), Optional.of("b".repeat(40)), List.of(), List.of());
+    final CountDownLatch publishing = new CountDownLatch(1);
+    final CountDownLatch finish = new CountDownLatch(1);
+    when(testing.invoke(board, exchange, call.source(), call.target(), List.of(), List.of()))
+        .thenAnswer(invocation -> {
+          publishing.countDown();
+          assertThat(finish.await(5, TimeUnit.SECONDS)).isTrue();
+          return Optional.of("PUBLISHED");
+        });
+    try (final ExecutorService tasks = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<String> result = tasks.submit(() -> listener.integrate(AgentJson.encode(call)));
+      assertThat(publishing.await(5, TimeUnit.SECONDS)).isTrue();
+      admission.beginPreparation();
+      final Future<Void> prepared = tasks.submit(() -> {
+        admission.awaitPrepared();
+        return null;
+      });
+      try {
+        assertThatThrownBy(() -> prepared.get(100, TimeUnit.MILLISECONDS))
+            .isInstanceOf(TimeoutException.class);
+      } finally {
+        finish.countDown();
+      }
+      assertThat(result.get(2, TimeUnit.SECONDS)).isEqualTo("PUBLISHED");
+      prepared.get(2, TimeUnit.SECONDS);
+    }
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void managedPublicationChecksRegistrationAndWaitsForTheNextOwnerAtHandover(boolean micro) {
