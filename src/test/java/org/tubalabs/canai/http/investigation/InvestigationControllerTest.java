@@ -292,7 +292,7 @@ class InvestigationControllerTest {
     final Pending first = pending.poll(5, TimeUnit.SECONDS);
     first.complete(ANSWER, thread);
     assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
-    assertThat(first.request().prompt()).contains("Check disk space");
+    assertThat(first.request().prompt()).contains("Check disk space").doesNotContain("saveRequest");
     assertThat(first.request().mcp()).isEmpty();
     assertThat(manager.privateChat(board, key)).isTrue();
     room = manager.room(board, key, true);
@@ -540,7 +540,11 @@ class InvestigationControllerTest {
         .andExpect(status().isBadRequest());
     final MvcResult feed = mvc.perform(get(path + "/events").with(remote()))
         .andExpect(status().isOk()).andReturn();
-    events(feed, "event:conversation", "Inspect uptime.");
+    try {
+      events(feed, "event:conversation", "Inspect uptime.");
+    } finally {
+      feed.getRequest().getAsyncContext().complete();
+    }
     verify(harness).start(any());
     mvc.perform(decision(plan, "APPROVE").with(remote())).andExpect(status().isAccepted());
     standalone(HarnessRequest.Access.YOLO).complete(ANSWER, thread);
