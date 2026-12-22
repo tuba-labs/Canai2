@@ -61,7 +61,10 @@ test("guarded browser submissions preserve To do selections, overrides and page 
   ], { windowsHide: true, timeout: 30000 });
 
   assert.deepEqual(posts.map(post => post.url),
-    [endpoint, endpoint, endpoint, "/override", page, page, "/conflict"]);
+    [endpoint, endpoint, endpoint, "/override", page, page, "/report", "/conflict"]);
+  const download = posts.find(post => post.url === "/report");
+  assert.equal(download.guard, undefined);
+  assert.equal(download.data.get("download"), "true");
   const actions = ["READY", "UNREADY", "DELETE"];
   for (const [index, action] of actions.entries()) {
     const { data, guard } = posts[index];

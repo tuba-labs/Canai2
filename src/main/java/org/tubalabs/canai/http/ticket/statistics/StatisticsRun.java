@@ -25,7 +25,10 @@ record StatisticsRun(TicketRunEstimate estimate, AgentAttempt attempt, boolean p
   }
 
   String stage() {
-    final PromptType type = attempt.request().type();
+    return stage(attempt.request().type());
+  }
+
+  static String stage(PromptType type) {
     return switch (type) {
       case TICKET_CLASSIFICATION -> "Classification";
       case IMPLEMENTATION, IMPLEMENTATION_RESUME, MICRO_IMPLEMENTATION -> "Implementation";

@@ -1865,9 +1865,14 @@ class TicketRegistrationControllerTest {
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).containsSubsequence("manual-test-menu",
         "formaction=\"" + action + "\"", "Statistics</button>");
-    final String html = mvc.perform(withToken(post(action), page).param("selected",
+    final MvcResult statistics = mvc.perform(withToken(post(action), page).param("selected",
         first + ":1", third + ":1", fourth + ":1", second + ":1", first + ":1"))
-        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        .andExpect(status().isOk()).andReturn();
+    final String html = statistics.getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("data-download", "action=\"" + action + "\"",
+        "name=\"ticketToken\"", first + ":1", third + ":1", fourth + ":1", second + ":1",
+        "Export HTML report")
+        .containsOnlyOnce(first + ":1");
     assertThat(html).containsSubsequence("Selected tickets", ">4<", "$10.02", "10,016,000",
         "Active", "10m 0s", "Most expensive", "Export filtered results", "$4.00",
         "Preview before printing", "$3.00", "Keep headings in CSV files", "$2.00",
@@ -1880,6 +1885,22 @@ class TicketRegistrationControllerTest {
         .doesNotContain("Remember export folder");
     assertThat(html.substring(html.indexOf("Cheapest"), html.indexOf("Tickets by category")))
         .doesNotContain("Export filtered results");
+    final String report = mvc.perform(withToken(post(action), statistics).param("download", "true")
+            .param("selected", first + ":1", third + ":1", fourth + ":1", second + ":1"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Content-Disposition",
+            "attachment; filename=\"manual-test-statistics.html\""))
+        .andExpect(content().contentTypeCompatibleWith("text/html"))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(report).containsSubsequence("Workshop", "Selected tickets", ">4<", "$10.02",
+        "10,016,000", "10m 0s", "Most expensive", "href=\"#" + fourth + "\"", "Cheapest",
+        "Tickets by category", "Exports", ">3<", "Uncategorized", "10,000,000",
+        "Usage by ticket", "<details", "id=\"" + first + "\"", "Remember export folder",
+        "1,004,000", "Uncached input", "1,000,000", "<details", "Run 1", "Implementation",
+        "Test commands", "15s", "id=\"" + fourth + "\"")
+        .doesNotContain("Excluded ticket", "Private prompt", "Reply", "<script", "<link",
+            "<form", "ticketToken", path, (String) page.getModelAndView().getModel()
+                .get("ticketToken"));
     assertThat(store.metadata(first).status()).isEqualTo(TicketStatus.TEST);
   }
 
@@ -1897,7 +1918,9 @@ class TicketRegistrationControllerTest {
     final TokenCost rates = TokenCost.perMillion(BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE);
     start.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, "Reply",
         request.timestamp().plusMinutes(minutes), Optional.empty(), Optional.of(usage),
-        Optional.empty(), Optional.empty(), Optional.of(new PromptPricing(rates, usage))));
+        Optional.empty(), Optional.of(new RunTiming(minutes * 60000L, 15000, 0,
+            OptionalLong.empty(), OptionalLong.empty())),
+        Optional.of(new PromptPricing(rates, usage))));
     at(store, minutes * 60).tickets().saveTicket(ready.toBuilder().ready(false)
         .status(TicketStatus.TEST).build());
     return id;
@@ -1913,11 +1936,13 @@ class TicketRegistrationControllerTest {
     all.refresh(board);
     store.prompts().create(partial, PromptType.DESIGN, new EngineChoice("codex", null, null),
         "No response", Optional.empty());
-    final TicketDbo missing = manualTicket(store, "No usage");
+    final TicketDbo missing = manualTicket(store, "No usage <script>test</script>");
     final String path = "/r/partial/";
     final String action = path + "tickets/statistics";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     mvc.perform(post(action).param("selected", partial + ":1")).andExpect(status().isForbidden());
+    mvc.perform(post(action).param("selected", partial + ":1").param("download", "true"))
+        .andExpect(status().isForbidden());
     mvc.perform(withToken(post(action), page)).andExpect(redirectedUrl(path));
     mvc.perform(withToken(post(action), page).param("selected", "bad:1"))
         .andExpect(status().isBadRequest());
@@ -1928,6 +1953,15 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("No fully priced tickets")))
         .andExpect(content().string(containsString("Unavailable")));
     assertThat(ManualTestResults.read(store, missing.metadata()).passed()).isZero();
+    final String report = mvc.perform(withToken(post(action), page).param("download", "true")
+            .param("selected", partial + ":1", missing.id() + ":1"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(report).contains("$1.00 partial", "1,004,000 partial", "No fully priced tickets",
+        "Run 2", "No response", "Timing unavailable", "No runs recorded", "Unavailable",
+        "No usage &lt;script&gt;test&lt;/script&gt;").doesNotContain("<script>");
+    mvc.perform(withToken(post(action), page).param("download", "true")
+            .param("selected", partial + ":1", missing.id() + ":2"))
+        .andExpect(redirectedUrl(path)).andExpect(header().doesNotExist("Content-Disposition"));
     mvc.perform(withToken(post(action), page)
             .param("selected", partial + ":1", missing.id() + ":2"))
         .andExpect(redirectedUrl(path));

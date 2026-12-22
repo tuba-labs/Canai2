@@ -1,10 +1,12 @@
 package org.tubalabs.canai.http.ticket.statistics;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.List;
 import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -35,6 +37,7 @@ class ManualTestStatisticsController {
   @PostMapping("/r/{id}/tickets/statistics")
   String statistics(@PathVariable String id, @RequestParam(required = false) List<String> selected,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
+      @RequestParam(defaultValue = "false") boolean download, HttpServletResponse response,
       Model model, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the board before viewing statistics.");
     if (!startup.ready()) {
@@ -52,6 +55,13 @@ class ManualTestStatisticsController {
     try {
       model.addAttribute("board", board);
       model.addAttribute("report", ManualTestStatistics.from(checks, store, estimator));
+      if (download) {
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+            "attachment; filename=\"manual-test-statistics.html\"");
+        return "board/statistics-report";
+      }
+      model.addAttribute("ticketToken", token);
+      model.addAttribute("checks", checks);
       return "board/statistics";
     } catch (final NoSuchElementException | TicketOptimisticLockingException e) {
       redirect.addFlashAttribute("ticketActionError",
