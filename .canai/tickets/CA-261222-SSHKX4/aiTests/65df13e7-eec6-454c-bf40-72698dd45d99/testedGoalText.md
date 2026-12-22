@@ -1,0 +1,1 @@
+With a supported executable installed, enabling Codebase Memory builds an index of the configured testing branch and displays its status and indexed revision.

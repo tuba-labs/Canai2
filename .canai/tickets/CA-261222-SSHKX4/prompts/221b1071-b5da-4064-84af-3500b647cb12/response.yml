@@ -1,0 +1,20 @@
+ticketId: "CA-261222-SSHKX4"
+id: "221b1071-b5da-4064-84af-3500b647cb12"
+successfullyCalled: true
+timestamp: "2026-12-22T12:36:45.6394033Z"
+tokenUse:
+  inputTokens: 35375018
+  cachedInputTokens: 35152993
+  outputTokens: 50190
+sessionId: "01a29d91-7e23-7080-8221-18774eb89439"
+timing:
+  elapsedMs: 3118251
+  testMs: 1571740
+  commandMs: 248123
+  modelMs: 1136884
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "17.84499720"

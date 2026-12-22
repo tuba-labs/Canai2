@@ -1,0 +1,2 @@
+Compared MCP status to the exported testing tree and ticket checkout. Exercised unavailable and failed refreshes and existing engine and demo scenarios.
+Observed: Status identified the indexed commit. Ticket-only files remained available directly outside that snapshot. Missing or failed indexing withheld results, and normal workflows ran with indexing off.

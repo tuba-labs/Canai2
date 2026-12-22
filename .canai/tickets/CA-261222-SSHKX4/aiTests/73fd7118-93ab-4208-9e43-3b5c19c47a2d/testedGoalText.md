@@ -1,0 +1,1 @@
+Advancing the testing branch automatically refreshes the index, and changing the configured testing branch updates the indexed source accordingly. Changes exclusive to ticket checkouts and board data are excluded.

@@ -1,0 +1,2 @@
+Checked the missing-executable state in Chrome at desktop and mobile widths and opened both shortcuts with local authorization.
+Observed: Settings showed manual installation guidance and two editable drafts. Enabling alone left the executable missing and created no ticket.

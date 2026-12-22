@@ -1,0 +1,2 @@
+Ran BoardSettingsManagerTest and settings controller and browser checks.
+Observed: Two registrations started disabled. Recreating the settings service retained opt-in on only the selected board. The controls saved and disabled it independently.

@@ -1,0 +1,10 @@
+ticketId: "CA-261222-SSHKX4"
+id: "6bcf490b-7aa7-4571-9ff7-56844c18271e"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "221b1071-b5da-4064-84af-3500b647cb12"
+interval:
+  startMs: 7117
+  endMs: 398567
+  activity: "RESEARCHING"
+  source: "REPORTED"
