@@ -20,6 +20,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketProblems;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.compatibility.InstructionReview;
+import org.tubalabs.canai.app.compatibility.InstructionReview.Result;
 import org.tubalabs.canai.app.deployment.DeploymentLogs;
 import org.tubalabs.canai.app.jobs.BoardJob;
 import org.tubalabs.canai.app.jobs.JobHistory;
@@ -58,9 +59,11 @@ class BoardProblemsController {
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
     final Status status = mcp.cached(board);
     final boolean disabled = settings.knowledgeDisabled(board);
+    final Result current = disabled ? null : instructions.latest(board);
     return new ModelAndView("board/problems").addObject("board", board)
         .addObject("knowledgeDisabled", disabled)
-        .addObject("compatibility", disabled ? null : instructions.latest(board))
+        .addObject("compatibility", current)
+        .addObject("migration", MigrationSelection.find(session, current).orElse(null))
         .addObject("checks", history.forJob(board, BoardJob.COMPATIBILITY).list())
         .addObject("mcpProblem", status.result().state() == State.CURRENT ? null : status)
         .addObject("branchProblems", readiness.problems(board))

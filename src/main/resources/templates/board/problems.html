@@ -19,12 +19,36 @@
       <p th:if="${knowledgeDisabled}">Knowledge is disabled.</p>
       <div th:unless="${knowledgeDisabled}">
         <p th:if="${!checks.empty and checks[0].status == 'Failed'}" class="field-error">
-          Inspection failed. Check branch access and the text-only design engine. Any result below may be incomplete or from an earlier run.
+          Inspection failed. <span th:text="${checks[0].message}"></span>
         </p>
         <p th:if="${compatibility == null and checks.empty}">Awaiting inspection</p>
         <div th:if="${compatibility != null}" th:with="result=${compatibility.assessment}">
           <h3 th:text="${result.warning() ? 'Competing sources of truth' : 'Instructions compatible'}"></h3>
+          <p class="settings-note" th:if="${compatibility.reused}">Reused assessment. Monitored inputs are unchanged.</p>
           <p th:text="${result.explanation}"></p>
+          <div class="settings-row" th:each="part : ${result.sections}">
+            <div class="settings-label">
+              <strong th:text="${part.file}"></strong>
+              <p class="settings-note" th:text="${part.kind}"></p>
+            </div>
+            <div class="settings-control">
+              <pre th:text="${part.excerpt}"></pre>
+              <p th:text="${part.reason}"></p>
+              <div th:if="${!part.entry.empty}" th:with="entry=${part.existing(compatibility.inputs.entries)}">
+                <strong th:text="|Approved Knowledge · ${entry.title}|"></strong>
+                <blockquote th:text="${entry.memory}"></blockquote>
+              </div>
+            </div>
+          </div>
+          <details>
+            <summary>Review scope</summary>
+            <p>Testing commit <code th:text="${compatibility.source.revision}"></code></p>
+            <p>Examined files</p>
+            <ul><li th:each="path : ${result.examined}" th:text="${path}"></li></ul>
+            <p>Monitored directories</p>
+            <ul><li th:each="path : ${result.locations}" th:text="${path}"></li></ul>
+            <p class="settings-note">New agent instruction files are checked throughout the repository.</p>
+          </details>
           <div th:if="${result.warning()}">
             <p class="settings-note">Product rules in separate documents can diverge from approved Knowledge.
               Keep technical instructions and explanatory documentation in the repository.</p>
@@ -34,11 +58,22 @@
               <button class="secondary-action">Update AGENTS.md</button>
               <span class="settings-note">Preview instructions only. Keep all existing documents.</span>
             </form>
-            <h3>Migrate to CanAI Knowledge</h3>
-            <form method="post" th:action="@{/r/{id}/settings/jobs/preview(id=${board.id})}">
+            <form method="post" th:if="${migration == null}"
+                  th:action="@{/r/{id}/settings/jobs/migration(id=${board.id})}">
               <input type="hidden" name="settingsToken" th:value="${settingsToken}">
               <input type="hidden" name="assessmentId" th:value="${compatibility.id}">
-              <div class="settings-row" th:each="part,n : ${result.sections}">
+              <p class="settings-note">Section analysis uses additional AI allowance. Nothing changes until you approve the preview.</p>
+              <button class="secondary-action">Migrate to CanAI Knowledge</button>
+              <span class="migration-progress" role="status">Analyzing documents and approved Knowledge…</span>
+            </form>
+            <form method="post" th:if="${migration != null}"
+                  th:action="@{/r/{id}/settings/jobs/preview(id=${board.id})}">
+              <h3>Migrate to CanAI Knowledge</h3>
+              <p th:text="${migration.assessment.explanation}"></p>
+              <input type="hidden" name="migrationId" th:value="${migration.id}">
+              <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+              <input type="hidden" name="assessmentId" th:value="${compatibility.id}">
+              <div class="settings-row" th:each="part,n : ${migration.assessment.sections}">
                 <div class="settings-label">
                   <strong th:text="${part.file}"></strong>
                   <p th:text="${part.kind}"></p>
@@ -47,7 +82,7 @@
                   <pre th:text="${part.excerpt}"></pre>
                   <p th:text="${part.reason}"></p>
                   <blockquote th:if="${!part.entry.empty}"
-                              th:text="${part.existing(compatibility.inputs.entries).memory}"></blockquote>
+                              th:text="${part.existing(migration.inputs.entries).memory}"></blockquote>
                   <label th:if="${part.selectable()}"><input type="checkbox" name="selected"
                       th:value="${n.index}"> Migrate this section</label>
                   <span th:unless="${part.selectable()}">Retain for review</span>

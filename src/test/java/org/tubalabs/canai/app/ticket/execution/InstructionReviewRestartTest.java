@@ -24,13 +24,14 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.compatibility.InstructionReview;
+import org.tubalabs.canai.app.compatibility.RepositoryDiscovery;
 import org.tubalabs.canai.app.jobs.BoardJob;
 import org.tubalabs.canai.app.jobs.BoardJobs;
 import org.tubalabs.canai.app.jobs.JobHistory;
-import org.tubalabs.canai.app.prompts.TextOnlyDesign;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -52,7 +53,8 @@ class InstructionReviewRestartTest {
   private final BoardBaseDbo board = new BoardBaseDbo("shop", "Shop", "git", null);
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
   private final RestartAdmission admission = new RestartAdmission();
-  private final HarnessRunManager runs = new HarnessRunManager(settings);
+  private final BoardMcpAccess access = new BoardMcpAccess(id -> Optional.of(board), null, null);
+  private final HarnessRunManager runs = new HarnessRunManager(settings, Optional.of(access));
   private final JobHistory history = new JobHistory();
   private final Harness harness = mock(Harness.class);
   private final HarnessRun run = mock(HarnessRun.class);
@@ -113,15 +115,16 @@ class InstructionReviewRestartTest {
     when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.DEFAULTS);
     when(memories.forBoard(board)).thenReturn(MemoryService.products(home));
     when(skills.testing(board)).thenReturn(new Target(home, null, "test"));
-    when(git.read(any())).thenReturn(new GitDocuments.Snapshot("one",
-        Map.of("AGENTS.md", "Review this"), Map.of()));
+    access.listening(8080);
+    when(git.tree(any())).thenReturn(new GitDocuments.Tree("a".repeat(40),
+        Map.of("AGENTS.md", new GitDocuments.Blob("100644", "123"))));
     when(harness.id()).thenReturn(engine.harness());
     when(harness.enabled()).thenReturn(true);
-    when(harness.supportsTextOnly()).thenReturn(true);
+    when(harness.supportsBoardMcp()).thenReturn(true);
     when(harness.runTimeout()).thenReturn(Duration.ofHours(10));
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", home.toString());
-    final TextOnlyDesign design = new TextOnlyDesign(settings, null,
-        new HarnessRegistry(List.of(harness)), runtime, runs);
-    return new InstructionReview(skills, settings, memories, git, design, admission);
+    final RepositoryDiscovery discovery = new RepositoryDiscovery(admission,
+        new HarnessRegistry(List.of(harness)), runtime, runs, git);
+    return new InstructionReview(skills, settings, memories, git, discovery);
   }
 }
