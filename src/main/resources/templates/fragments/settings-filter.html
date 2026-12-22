@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="filter" class="settings-filter" hidden>
+  <label class="settings-label" for="settings-search">Filter settings</label>
+  <input type="search" id="settings-search" autocomplete="off" placeholder="Search all tabs"
+         aria-controls="settings-results">
+  <button class="secondary-action" type="button" id="clear-filter" hidden>Clear</button>
+</div>
+<section th:fragment="results" id="settings-results" aria-label="Matching settings" hidden>
+  <p role="status"></p>
+  <ul></ul>
+  <script type="module" th:src="@{/settings-nav.js}"></script>
+</section>
+</body>
+</html>
