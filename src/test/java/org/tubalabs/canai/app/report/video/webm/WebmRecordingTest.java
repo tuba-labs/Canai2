@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 
@@ -36,7 +37,8 @@ class WebmRecordingTest {
     clip[head + 12] = 1;
     final WebmRecording sanitizer = new WebmRecording();
     final byte[] clean = sanitizer.sanitize(clip);
-    assertThat(clean[head + 12]).isZero();
+    assertThat(ByteBuffer.wrap(clean).order(ByteOrder.LITTLE_ENDIAN).getInt(head + 12))
+        .isEqualTo(48000);
     assertThat(ByteBuffer.wrap(clean).getDouble(index(clean, "448988") + 3)).isEqualTo(180);
     assertThat(HexFormat.of().formatHex(clean)).contains("82000080ff03fffefffefffe",
         "82007880ff03fffefffefffe", "4f707573486561640102380180bb0000000000");
