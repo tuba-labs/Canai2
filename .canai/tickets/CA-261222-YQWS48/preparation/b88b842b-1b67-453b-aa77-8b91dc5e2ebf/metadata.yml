@@ -1,0 +1,16 @@
+ticketId: "CA-261222-YQWS48"
+id: "b88b842b-1b67-453b-aa77-8b91dc5e2ebf"
+timing:
+  started: "2026-12-22T23:26:16.222077800Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    CLASSIFICATION: 197
+    CHECKOUT: 827
+    LAUNCH: 17
+    SCHEDULING: 0
+    FIRST_INVOCATION: 6813
+    FETCH: 1850
+    INVOCATION: 6813
+    WORKSPACE: 305
+    PROMPT: 440

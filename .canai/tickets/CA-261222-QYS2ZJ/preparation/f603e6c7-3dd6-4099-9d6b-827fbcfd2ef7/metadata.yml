@@ -1,0 +1,16 @@
+ticketId: "CA-261222-QYS2ZJ"
+id: "f603e6c7-3dd6-4099-9d6b-827fbcfd2ef7"
+timing:
+  started: "2026-12-22T23:26:08.914984Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    CLASSIFICATION: 92
+    CHECKOUT: 535
+    LAUNCH: 21
+    SCHEDULING: 0
+    FIRST_INVOCATION: 5877
+    FETCH: 1733
+    INVOCATION: 5877
+    WORKSPACE: 333
+    PROMPT: 280
