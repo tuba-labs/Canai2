@@ -1,4 +1,4 @@
-import { checkedSelection } from "./board-selection.js";
+import { checkedSelection, visibleFailures } from "./board-selection.js";
 import { forgetReplies } from "./investigation-visibility.js";
 import { readOperation } from "./operation-stream.js";
 import { askApproval } from "./test-approval.js";
@@ -9,7 +9,8 @@ const labels = {
   DELETE: ["Deleting tickets", "deleted"],
   ARCHIVE: ["Archiving investigations", "archived"],
   TRASH: ["Trashing investigations", "trashed"],
-  APPROVE: ["Approving goals", "with all goals passed"]
+  APPROVE: ["Approving goals", "with all goals passed"],
+  RETRY: ["Queuing retries", "queued"]
 };
 
 // The dialog and request snapshot survive replacement of the board lanes.
@@ -26,6 +27,33 @@ export function setupBoardActions(board, mutate) {
   function actions(...values) {
     for (const button of buttons) button.hidden = !values.includes(button.value);
   }
+
+  function list(messages) {
+    issues.textContent = "";
+    for (const message of messages) {
+      const item = dialog.ownerDocument.createElement("li");
+      item.textContent = message;
+      issues.append(item);
+    }
+    issues.hidden = !messages.length;
+  }
+
+  board.addEventListener("click", event => {
+    const button = event.target.closest("#retry-failed");
+    if (!button || button.disabled || dialog.open) return;
+    const cards = visibleFailures(board);
+    if (!cards.length) return;
+    const body = new URLSearchParams({ ticketToken: "" });
+    for (const card of cards) body.append("selected", card.dataset.retry);
+    pending = { action: "RETRY", url: button.dataset.url, body, count: cards.length };
+    title.textContent = cards.length === 1 ? "Retry 1 failed ticket?"
+      : `Retry ${cards.length} failed tickets?`;
+    status.textContent = "Retries may consume agent tokens. Changed tickets will be skipped.";
+    list(Array.from(cards, card =>
+      `${card.dataset.boardCard} · ${card.querySelector("h3 a").textContent}`));
+    actions("cancel", "retry");
+    dialog.showModal();
+  });
 
   function bar(label) {
     const progress = dialog.ownerDocument.createElement("progress");
@@ -86,6 +114,7 @@ export function setupBoardActions(board, mutate) {
   });
   dialog.addEventListener("close", () => {
     pending = null;
+    list([]);
     if (reload) location.reload();
   });
   dialog.addEventListener("click", event => {
@@ -95,7 +124,9 @@ export function setupBoardActions(board, mutate) {
       dialog.close();
       return;
     }
-    pending.body.set("approveAllGoals", String(button.value === "all"));
+    if (pending.action === "APPROVE") {
+      pending.body.set("approveAllGoals", String(button.value === "all"));
+    }
     return run();
   });
 
@@ -107,6 +138,7 @@ export function setupBoardActions(board, mutate) {
     dialog.closedBy = "none";
     reload = true;
     actions();
+    list([]);
     const [heading, outcome] = labels[action];
     title.textContent = heading;
     status.textContent = `0 of ${count} processed`;
@@ -115,24 +147,21 @@ export function setupBoardActions(board, mutate) {
     progress.max = 100;
     progress.value = 0;
     try {
-      const response = await mutate(url, {
-        method: "POST", body, localProgress: true, headers: { Accept: "application/x-ndjson" }
-      });
-      const result = await readOperation(response, (percent, message) => {
-        progress.value = percent;
-        status.textContent = message;
-      });
+      const skipped = action === "RETRY" ? excludeHidden(board, body) : [];
+      const result = skipped.length === count ? { queued: [], issues: [], skipped: 0, failed: 0 }
+        : await submit(url, body, progress);
       for (const id of result.trashed ?? []) forgetReplies(board.dataset.boardId, id);
-      const succeeded = result.succeeded ?? result.total - result.issues.length;
-      title.textContent = result.issues.length ? "Completed with issues" : "Complete";
+      const succeeded = result.queued?.length ?? result.succeeded ?? result.total - result.issues.length;
+      title.textContent = result.issues.length || skipped.length ? "Completed with issues" : "Complete";
       progress.value = 100;
-      status.textContent = `${result.total} of ${result.total} processed. ${succeeded} ${outcome}.`;
-      for (const message of result.issues) {
-        const item = dialog.ownerDocument.createElement("li");
-        item.textContent = message;
-        issues.append(item);
+      const total = action === "RETRY" ? count : result.total;
+      status.textContent = `${total} of ${total} processed. ${succeeded} ${outcome}.`;
+      if (action === "RETRY") {
+        status.textContent += ` ${result.skipped + skipped.length} skipped. ${result.failed} failed.`;
+        list([...result.issues, ...skipped, ...result.queued.map(id => id + " queued.")]);
+      } else {
+        list(result.issues);
       }
-      issues.hidden = !result.issues.length;
     } catch {
       progress.hidden = true;
       title.textContent = "Action interrupted";
@@ -144,4 +173,27 @@ export function setupBoardActions(board, mutate) {
       dialog.querySelector('[value="done"]').focus();
     }
   }
+
+  async function submit(url, body, progress) {
+    const response = await mutate(url, {
+      method: "POST", body, localProgress: true, headers: { Accept: "application/x-ndjson" }
+    });
+    return readOperation(response, (percent, message) => {
+      progress.value = percent;
+      status.textContent = message;
+    });
+  }
+}
+
+// Polling can hide or replace a card while the confirmation is open.
+function excludeHidden(board, body) {
+  const visible = new Set(Array.from(visibleFailures(board), card => card.dataset.retry));
+  const skipped = [];
+  for (const value of body.getAll("selected")) {
+    if (!visible.has(value)) {
+      body.delete("selected", value);
+      skipped.push(value.split(":")[0] + " skipped. The ticket changed or is no longer visible.");
+    }
+  }
+  return skipped;
 }

@@ -1,6 +1,5 @@
 package org.tubalabs.canai.app.maintenance;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -8,8 +7,6 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.codebase.CodebaseExecutable;
@@ -39,7 +36,7 @@ class CodebaseInstaller {
   }
 
   String install(Path target) throws IOException {
-    final byte[] binary = binary(distribution.download());
+    final byte[] binary = distribution.archive().binary();
     if (!plan(false).target().equals(target) || Thread.currentThread().isInterrupted()) {
       throw new IOException("Installation interrupted or destination changed.");
     }
@@ -64,16 +61,8 @@ class CodebaseInstaller {
     }
   }
 
-  static byte[] binary(byte[] archive) throws IOException {
-    try (final ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(archive))) {
-      for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
-        if (!entry.isDirectory() && Path.of(entry.getName()).getFileName().toString()
-            .equals(CodebaseExecutable.NAME)) {
-          return zip.readAllBytes();
-        }
-      }
-    }
-    throw new IOException("Missing Codebase Memory executable.");
+  String verifyInstalled() throws IOException {
+    return distribution.archive().verifyInstalled(executable.destination());
   }
 
   private static void verify(Path file) throws IOException {
