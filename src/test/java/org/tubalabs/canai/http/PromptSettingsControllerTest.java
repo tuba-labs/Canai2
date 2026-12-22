@@ -183,7 +183,7 @@ class PromptSettingsControllerTest {
         "data-active-tab=\"permissions\"", "data-settings-panel=\"permissions\"",
         "Enabled · Planning off", "href=\"#yolo-title\"", "id=\"yolo-title\"",
         "action=\"/r/studio/settings/permissions/yolo\"", "name=\"settingsToken\"",
-        "Anyone with board access", "server account", "restart the server")
+        "Anyone with board access", "server account", "restart the server", "canai-logs branch")
         .doesNotContain("client certificate", "confidential-repository", "Private template",
             runtime.toString());
     assertThat(page(mvc, board + "/permissions", PromptType.DESIGN))
