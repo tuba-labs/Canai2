@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.integration.git.LocalGitCommand.Result;
 
@@ -108,9 +110,30 @@ final class GitMergeCli implements GitMerges {
   }
 
   @Override
-  public void deploy(Path board, GitRemote remote, MergeRefs refs) {
+  public void candidate(Path board, GitRemote remote, MergeRefs refs) {
     requireRelease(board, refs);
-    new GitPublication(board, remote).advance(refs, refs.source());
+    final GitPublication publication = new GitPublication(board, remote);
+    final String ref = "refs/heads/" + refs.targetBranch();
+    final String current = publication.read(Set.of(ref)).get(ref);
+    if (current == null && refs.targetBranch().startsWith("canai-rc/")) {
+      try {
+        publication.create(Map.of(ref, refs.source()));
+      } catch (final IllegalArgumentException e) {
+        throw new GitCheckoutException("Candidate branch already exists.", e);
+      }
+    } else if (!refs.source().equals(current)) {
+      throw new GitCheckoutException("Candidate branch changed.");
+    }
+  }
+
+  @Override
+  public void report(Path board, GitRemote remote, MergeRefs refs, boolean approved,
+      String filename, String markdown) {
+    requireRelease(board, refs);
+    synchronized (GitTestingCheckout.lock(board)) {
+      new GitDecision(board, new GitPublication(board, remote))
+          .publish(refs, approved, filename, markdown);
+    }
   }
 
   @Override
@@ -260,7 +283,7 @@ final class GitMergeCli implements GitMerges {
   @Override
   public void publish(Path board, GitRemote remote, MergeRefs refs, String result) {
     if (refs.tag().isPresent()) {
-      throw new GitCheckoutException("Use the deployment and approval steps for releases.");
+      throw new GitCheckoutException("Use candidate preparation and approval for releases.");
     }
     new MergeVerification(board, refs).check(result);
     GitTestingCheckout.publish(board, remote, refs, result);

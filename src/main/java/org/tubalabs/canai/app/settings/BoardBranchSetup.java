@@ -21,11 +21,10 @@ public final class BoardBranchSetup {
     return git.heads(boards.sourceCheckoutDirectory(board), boards.remote(board));
   }
 
-  public BranchPlan review(BoardBaseDbo board, String testing, String deployment, String source)
+  public BranchPlan review(BoardBaseDbo board, String testing, String source)
       throws IOException {
     final BoardSettingsDbo current = settings.boardOverrides(board);
-    final BranchPlan plan = BranchPlan.review(current.branches(), heads(board), testing,
-        deployment, source);
+    final BranchPlan plan = BranchPlan.review(current.branches(), heads(board), testing, source);
     validate(board, current, plan);
     return plan;
   }
@@ -42,8 +41,8 @@ public final class BoardBranchSetup {
         git.create(boards.sourceCheckoutDirectory(board), boards.publicationRemote(board),
             plan.source(), plan.commit(), plan.missing());
         final Map<String, String> confirmed = heads(board);
-        if (!confirmed.containsKey(plan.testing()) || !confirmed.containsKey(plan.deployment())) {
-          throw new IllegalArgumentException("Could not confirm both branches. Check the remote.");
+        if (!confirmed.containsKey(plan.testing())) {
+          throw new IllegalArgumentException("Could not confirm the testing branch. Check the remote.");
         }
       }
       if (!updated.branches().equals(current.branches())) {
@@ -55,7 +54,7 @@ public final class BoardBranchSetup {
   private BoardSettingsDbo validate(BoardBaseDbo board, BoardSettingsDbo current,
       BranchPlan plan) {
     final BoardSettingsDbo updated = current.toBuilder()
-        .testingBranch(Optional.of(plan.testing())).deploymentBranch(Optional.of(plan.deployment()))
+        .testingBranch(Optional.of(plan.testing()))
         .build();
     return settings.validateOverrides(board, updated);
   }

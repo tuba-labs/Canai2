@@ -41,11 +41,10 @@ class BoardMcpSettingsController {
   Status install(@PathVariable String id,
       @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam(defaultValue = "") String testing,
-      @RequestParam(defaultValue = "") String deployment,
       @RequestParam(defaultValue = "") String revision,
       HttpSession session) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Board settings.");
-    return installation.install(board(id), testing, deployment, revision);
+    return installation.install(board(id), testing, revision);
   }
 
   private BoardBaseDbo board(String id) throws IOException {

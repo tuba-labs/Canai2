@@ -31,7 +31,7 @@ class BoardMcpInstallationTest {
   private static final BoardBaseDbo BOARD = new BoardBaseDbo("team", "Team", "remote", null);
   private static final String HEAD = "a".repeat(40);
   private static final BoardBranches BRANCHES =
-      new BoardBranches(Optional.of("test"), Optional.of("deploy"));
+      new BoardBranches(Optional.of("test"));
   private final BoardBaseService boards = mock(BoardBaseService.class);
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
   private final GitMcpInstallation git = mock(GitMcpInstallation.class);
@@ -74,12 +74,12 @@ class BoardMcpInstallationTest {
   }
 
   @Test
-  void neverTargetsUnsetDeploymentOrTicketBranches() throws IOException {
-    for (final String name : List.of("", "DEPLOY", "canai/ticket")) {
+  void neverTargetsUnsetOrTicketBranches() throws IOException {
+    for (final String name : List.of("", "canai/ticket")) {
       final Optional<String> testing = Optional.of(name).filter(value -> !value.isEmpty());
       when(settings.loadBranches(BOARD))
-          .thenReturn(new BoardBranches(testing, Optional.of("deploy")));
-      assertThat(installation.install(BOARD, name, "deploy", HEAD).result().state())
+          .thenReturn(new BoardBranches(testing));
+      assertThat(installation.install(BOARD, name, HEAD).result().state())
           .isEqualTo(State.ATTENTION);
     }
     verifyNoInteractions(git);
@@ -98,10 +98,10 @@ class BoardMcpInstallationTest {
   }
 
   @Test
-  void checksBothBranchesAgainBeforeObtainingWriteAccess() throws IOException {
+  void checksTestingBranchAgainBeforeObtainingWriteAccess() throws IOException {
     when(settings.loadBranches(BOARD)).thenReturn(BRANCHES, BoardBranches.unset());
     requestPublication();
-    final Result result = installation.install(BOARD, "test", "deploy", HEAD).result();
+    final Result result = installation.install(BOARD, "test", HEAD).result();
     assertThat(result.message()).contains("branches changed");
     verify(boards, never()).publicationRemote(any());
   }
@@ -110,7 +110,7 @@ class BoardMcpInstallationTest {
   void reportsDeniedAccessWithoutProviderDetails() {
     when(boards.publicationRemote(BOARD)).thenThrow(new GitHubAppException("secret"));
     requestPublication();
-    final Result result = installation.install(BOARD, "test", "deploy", HEAD).result();
+    final Result result = installation.install(BOARD, "test", HEAD).result();
     assertThat(result.state()).isEqualTo(State.ATTENTION);
     assertThat(result.message()).contains("permissions").doesNotContain("secret");
   }

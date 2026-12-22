@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
@@ -23,6 +25,9 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryFailure;
+import org.tubalabs.canai.board.ticket.release.CandidateBoard;
+import org.tubalabs.canai.board.ticket.release.CandidateEventDbo;
+import org.tubalabs.canai.board.ticket.release.CandidateEventDbo.Kind;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
@@ -36,6 +41,31 @@ public final class FileReleases {
   private final FileTickets tickets;
   private final TicketGitRepoStorage store;
   private final ChildRecords<ReleaseMemberDbo> records;
+
+  // Called under the member lock. Never acquire the release lock in reverse order.
+  void requireWritable(TicketId id) {
+    if (board.indexed(() -> {
+      if (!board.files().regular(pointer())) {
+        return false;
+      }
+      final TicketId release = read().ticketId();
+      return !id.equals(release) && board.files().directory(board.files().activeTickets()
+          .resolve(release.value()).resolve(records.document().folder())
+          .resolve(ReleaseMemberDbo.key(release, id).toString()));
+    })) {
+      throw new TicketOptimisticLockingException("Open the release candidate to test this ticket.");
+    }
+  }
+
+  public TicketDbo archiveMember(ReleaseMemberDbo member, TicketDbo ticket) {
+    final TicketMetadata release = store.metadata(member.ticketId());
+    if (!release.ticketSubState().equals(Optional.of(STEPS.ARCHIVING))
+        || !member.included().equals(ticket.id())
+        || !historicalMember(release.id(), ticket.id()).equals(Optional.of(member))) {
+      throw new TicketOptimisticLockingException("Release archive changed.");
+    }
+    return tickets.archiveMember(ticket);
+  }
 
   private Path pointer() {
     return board.files().root().resolve("active-release.yml");
@@ -86,6 +116,22 @@ public final class FileReleases {
         .filter(member -> member.included().equals(included));
   }
 
+  public record HistoryEntry(TicketId id, String label) {
+  }
+
+  public List<HistoryEntry> history(TicketId id) {
+    final Stream<TicketMetadata> history = board.view == null
+        ? store.history().allIds().stream().map(store::metadata)
+        : board.view.archive().values().stream().map(CachedTicket::header);
+    return history.filter(ticket -> ticket.type() == TicketType.RELEASE_CANDIDATE
+            && ticket.status() == TicketStatus.DONE)
+        .filter(ticket -> historicalMember(ticket.id(), id).isPresent())
+        .flatMap(ticket -> store.candidateTests().decision(ticket.id()).stream()
+            .map(event -> new HistoryEntry(ticket.id(), event.kind() == Kind.APPROVE
+                ? "Released " + ticket.releaseCandidate().orElseThrow().tagName()
+                : "Rejected candidate"))).toList();
+  }
+
   public List<ReleaseMemberDbo> historicalMembers(TicketId release) {
     return records.list(release);
   }
@@ -116,6 +162,7 @@ public final class FileReleases {
     final ReleaseCandidate draft = ticket.releaseCandidate().orElseThrow();
     if (!draft.sourceBranch().equals(refs.sourceBranch())
         || !draft.targetBranch().equals(refs.targetBranch())
+        && !refs.targetBranch().equals("canai-rc/" + id.value())
         || refs.tag().filter(draft.tagName()::equals).isEmpty()) {
       throw new TicketOptimisticLockingException("Check the release branches and tag.");
     }
@@ -123,7 +170,8 @@ public final class FileReleases {
         new ReleaseMembership(board, store).capture(id, contains);
     final TicketDbo next = ticket.toBuilder().status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(STEPS.PREPARING_RELEASE)).ready(true)
-        .releaseCandidate(Optional.of(draft.toBuilder().commitId(refs.source()).build())).build();
+        .releaseCandidate(Optional.of(draft.toBuilder().commitId(refs.source())
+            .targetBranch(refs.targetBranch()).build())).build();
     final TicketMergeDbo checkpoint = new TicketMergeDbo(id, TicketMergeDbo.key(id),
         refs.source(), Optional.of(refs), Optional.empty());
     new ReleaseReview(store).whenReady(members, () -> {
@@ -137,6 +185,7 @@ public final class FileReleases {
         store.merges().stage(write, checkpoint, Optional.empty());
         for (final ReleaseMemberDbo member : members) {
           records.stage(write, member, Optional.empty());
+          store.candidateTests().capture(write, member);
         }
       });
     });
@@ -148,31 +197,45 @@ public final class FileReleases {
 
   public synchronized void decide(TicketId id, long version, boolean accept, String commit,
       String confirmation) {
+    decide(id, version, accept, commit, confirmation, 0, "");
+  }
+
+  public synchronized void decide(TicketId id, long version, boolean accept, String commit,
+      String confirmation, int sequence, String comment) {
     final TicketDbo ticket = require(id, version);
     if (active().filter(item -> item.id().equals(id)).isEmpty()) {
       throw new TicketOptimisticLockingException("The release is unavailable.");
     }
     final TicketSubState step = ticket.ticketSubState().orElseThrow();
-    if (accept) {
-      if (step != STEPS.AWAITING_ACCEPTANCE
-          || !ticket.releaseCandidate().orElseThrow().commitId().equals(commit)) {
-        throw new TicketOptimisticLockingException("The release changed before acceptance.");
-      }
-      new ReleaseReview(store).whenReady(members(id), () -> store.readConsistently(id, () -> {
-        final TicketDbo next = ticket.toBuilder().ticketSubState(Optional.of(STEPS.RELEASING))
-            .ready(true).build();
-        return RecoveryFailure.current(store, ticket.metadata())
-            .map(failure -> store.recoveries().retry(id, failure.attempt(), confirmation,
-                () -> tickets.saveTicket(next)))
-            .orElseGet(() -> tickets.saveTicket(next));
-      }));
-    } else {
-      if (step != STEPS.AWAITING_ACCEPTANCE && step != STEPS.PREPARATION_FAILED) {
-        throw new TicketOptimisticLockingException("Wait for release publication to finish.");
-      }
+    if (!accept && step == STEPS.PREPARATION_FAILED) {
       tickets.saveTicket(ticket.toBuilder().status(TicketStatus.DONE)
-          .ticketSubState(Optional.empty()).ready(false).text("Release abandoned.").build());
+          .ticketSubState(Optional.empty()).ready(false).text("Preparation canceled.").build());
+      return;
     }
+    if (step != STEPS.AWAITING_ACCEPTANCE
+        || !ticket.releaseCandidate().orElseThrow().commitId().equals(commit)) {
+      throw new TicketOptimisticLockingException("The release changed before acceptance.");
+    }
+    final CandidateTests tests = store.candidateTests();
+    final CandidateBoard current = tests.view(id);
+    final Optional<CandidateEventDbo> previous = current.decision();
+    if (previous.isEmpty()) {
+      tests.require(id, version, sequence);
+    } else if ((previous.get().kind() == Kind.APPROVE) != accept) {
+      throw new TicketOptimisticLockingException("Retry the recorded release decision.");
+    }
+    new ReleaseReview(store).whenReady(members(id), () -> store.readConsistently(id, () -> {
+      final TicketDbo next = ticket.toBuilder().ticketSubState(Optional.of(STEPS.RELEASING))
+          .ready(true).text("").build();
+      final Supplier<TicketDbo> save = () -> tickets.saveWithChildren(next, (saved, write) -> {
+        if (previous.isEmpty()) {
+          tests.decide(write, current, accept, comment);
+        }
+      });
+      return RecoveryFailure.current(store, ticket.metadata())
+          .map(failure -> store.recoveries().retry(id, failure.attempt(), confirmation, save))
+          .orElseGet(save);
+    }));
   }
 
   public synchronized void retryPreparation(TicketId id, long version, String confirmation) {

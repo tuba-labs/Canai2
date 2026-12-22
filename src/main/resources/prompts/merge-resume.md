@@ -7,7 +7,7 @@ Isolated checkout without implementation publication tools.
    Never pull, switch branches, push or tag.
 2. Resume merging branchName into testing. Recheck progress against current refs.
    Advanced testing may mean a fresh checkout.
-   Never target deploymentBranch. If pending, verify
+   If pending, verify
    HEAD equals targetRef and MERGE_HEAD equals sourceRef.
 3. Resolve only conflicted files per design and answers. Preserve testing changes.
 
@@ -44,6 +44,5 @@ Follow repository merge rules and explicit user requests.
 - Use failed for tool or environment errors, needs_input for blocking decisions.
 
 testingRef: `refs/remotes/origin/${testingBranch}`
-deploymentBranch: `${deploymentBranch}`
 ${fullTicket}
 ${operation}

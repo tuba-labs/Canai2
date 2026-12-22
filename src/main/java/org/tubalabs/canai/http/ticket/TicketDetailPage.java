@@ -87,6 +87,9 @@ class TicketDetailPage {
             HttpStatus.OK, store)
         : page.existing(board, session, ticket, snapshot.children(), store);
     view.addObject("exchangeCount", snapshot.history().size());
+    if (ticket.type().implementation() && ticket.responseVersion() > 0) {
+      view.addObject("releaseHistory", store.releases().history(key));
+    }
     new TicketRecoveryPanel(store, ticket).show(view);
     store.origins().list(key).stream().findFirst()
         .filter(origin -> investigations.exists(board, origin.investigationId()))

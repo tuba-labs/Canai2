@@ -1,6 +1,7 @@
 package org.tubalabs.canai.http.ticket;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
@@ -95,6 +96,7 @@ import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.TicketType;
@@ -530,13 +532,13 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void registersReleaseCandidateFromTheTestingHeadAndDeploymentBranch(@Autowired MockMvc mvc,
+  void registersReleaseCandidateFromTheTestingHeadAndUniqueBranch(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings) throws Exception {
     registerBoard("delivery", "Delivery", true);
     final BoardBaseDbo board = boards.find("delivery").orElseThrow();
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder().testingBranch(Optional.of("test"))
-        .deploymentBranch(Optional.of("production/main")).build();
+        .build();
     settings.saveBoardSettings(board, defaults);
     final String head = "ab".repeat(20);
     when(git.remoteBranchHead(board.gitPath(), Optional.empty(), "test"))
@@ -553,7 +555,7 @@ class TicketRegistrationControllerTest {
     final ReleaseCandidateForm form = (ReleaseCandidateForm) page.getModelAndView().getModel()
         .get("releaseForm");
     assertThat(form.commitId()).isEqualTo(head);
-    assertThat(form.targetBranch()).isEqualTo("production/main");
+    assertThat(form.targetBranch()).startsWith("canai-rc/CA-");
     assertThat(form.tagName()).matches("[0-9]{8}-[0-9]{4}-[A-Z2-9]{6}");
 
     settings.saveBoardSettings(board, defaults.toBuilder().testingBranch(Optional.of("next-test"))
@@ -571,7 +573,7 @@ class TicketRegistrationControllerTest {
     final TicketDbo ticket = service.find(id).orElseThrow();
     assertThat(ticket.type()).isSameAs(TicketType.RELEASE_CANDIDATE);
     assertThat(ticket.releaseCandidate()).contains(new ReleaseCandidate(head, "test",
-        "production/main", form.tagName()));
+        "canai-rc/" + id, form.tagName()));
     assertThat(form.tagName()).endsWith("-" + id.shortId());
     mvc.perform(get("/r/delivery/tickets/" + id))
         .andExpect(status().isOk())
@@ -949,7 +951,7 @@ class TicketRegistrationControllerTest {
     final String detail = "/r/deploy/tickets/" + id;
     final MvcResult page = mvc.perform(get(detail)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Draft recovery ticket")))
-        .andExpect(content().string(containsString("Retry deployment preparation"))).andReturn();
+        .andExpect(content().string(containsString("Retry candidate preparation"))).andReturn();
     assertThat(store.metadata(id).ready()).isFalse();
     mvc.perform(withToken(post(detail + "/release-candidate/retry"), page)
         .param("version", Long.toString(failed.version()))).andExpect(redirectedUrl("/r/deploy/"));
@@ -1335,7 +1337,7 @@ class TicketRegistrationControllerTest {
               idle.getModelAndView().getModel().get("boardRevision")))
           .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
       if (step == steps.PREPARATION_FAILED || step == steps.AWAITING_ACCEPTANCE) {
-        assertThat(html).contains("Abandon release").doesNotContain("<progress");
+        assertThat(html).contains("Open release candidate").doesNotContain("<progress");
       } else {
         assertThat(html).containsSubsequence("id=\"release-phase\"",
             "<progress aria-labelledby=\"release-phase\"></progress>", "Refresh status");
@@ -1350,7 +1352,7 @@ class TicketRegistrationControllerTest {
     registerBoard("snapshot", "Snapshot", true);
     final BoardBaseDbo board = boards.find("snapshot").orElseThrow();
     settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("test"))
-        .deploymentBranch(Optional.of("main")).build());
+        .build());
     final String head = "ab".repeat(20);
     when(git.remoteBranchHead(board.gitPath(), Optional.empty(), "test"))
         .thenReturn(Optional.of(head));
@@ -1371,7 +1373,7 @@ class TicketRegistrationControllerTest {
     assertThat(reopened.tickets().find(id).orElseThrow().releaseCandidate()
         .orElseThrow().commitId()).isEqualTo(captured);
     final String boardHtml = mvc.perform(get("/r/snapshot/")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Waiting for deployment preparation")))
+        .andExpect(content().string(containsString("Waiting for candidate preparation")))
         .andExpect(content().string(containsString("Create Ticket")))
         .andExpect(content().string(containsString("Running: 0 · Queued: 0")))
         .andReturn().getResponse().getContentAsString();
@@ -1383,7 +1385,7 @@ class TicketRegistrationControllerTest {
             + Pattern.quote(releaseLink));
     when(workers.activeTickets("snapshot")).thenReturn(Set.of(id));
     mvc.perform(get("/r/snapshot/"))
-        .andExpect(content().string(containsString("Preparing deployment")))
+        .andExpect(content().string(containsString("Preparing candidate branch")))
         .andExpect(content().string(containsString("Running: 0 · Queued: 0")));
     mvc.perform(submit(page, "snapshot").param("title", "Late").param("priority", "MEDIUM"))
         .andExpect(redirectedUrl("/r/snapshot/"));
@@ -1396,13 +1398,16 @@ class TicketRegistrationControllerTest {
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE))
         .ready(false).build());
     mvc.perform(get("/r/snapshot/")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Abandon release")));
+        .andExpect(content().string(containsString("Open release candidate")));
     mvc.perform(withToken(post(actions + "accept"), page).param("version", "3")
         .param("commit", head)).andExpect(redirectedUrl("/r/snapshot/"));
     assertThat(store.metadata(id).version()).isEqualTo(3);
-    mvc.perform(withToken(post(actions + "abandon"), page).param("version", "3"))
-        .andExpect(redirectedUrl("/r/snapshot/"));
-    assertThat(store.releases().active()).isEmpty();
+    mvc.perform(withToken(post("/r/snapshot/tickets/" + id + "/candidate"), page)
+        .param("version", "3").param("sequence", "0").param("commit", captured)
+        .param("command", "REJECT").param("comment", "Review first"))
+        .andExpect(status().is3xxRedirection());
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().RELEASING);
     mvc.perform(submit(page, "snapshot").param("title", "Allowed").param("priority", "MEDIUM"))
         .andExpect(redirectedUrl("/r/snapshot/"));
   }
@@ -1613,7 +1618,7 @@ class TicketRegistrationControllerTest {
     registerBoard("exports", "Exports", true);
     final BoardBaseDbo board = boards.find("exports").orElseThrow();
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
-        .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
+        .testingBranch(Optional.of("test")).build());
     final Path source = boards.sourceCheckoutDirectory(board);
     final TicketGitRepoStorage store = all.forBoard(board);
     final String included = "a".repeat(40);
@@ -2352,7 +2357,7 @@ class TicketRegistrationControllerTest {
         initial.getModelAndView().getModel().get("boardRevision"))).andExpect(status().isOk())
         .andReturn();
     assertThat(started.getResponse().getContentAsString())
-        .contains("Accept release candidate", "Included tickets (1)",
+        .contains("Open release candidate", "Included tickets (1)",
             "data-board-card=\"" + member.id() + "\"").containsOnlyOnce("In release candidate");
     final TicketDbo late = manualTicket(store, "Export column totals");
     testedMerge(store, late, "cd".repeat(20));
@@ -2364,14 +2369,16 @@ class TicketRegistrationControllerTest {
             "data-board-card=\"" + late.id() + "\"")
         .doesNotContain("In release candidate");
 
-    store.releases().decide(id, awaiting.version(), false, "");
+    store.releases().decide(id, awaiting.version(), false, commit);
+    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
+        .status(TicketStatus.DONE).ticketSubState(Optional.empty()).ready(false).build());
     final MvcResult abandoned = mvc.perform(get(path).session(session).header(header,
         updated.getModelAndView().getModel().get("boardRevision"))).andExpect(status().isOk())
         .andReturn();
     assertThat(abandoned.getResponse().getContentAsString())
         .contains("data-board-card=\"" + member.id() + "\"",
             "data-reuse-card=\"" + late.id() + "\"")
-        .doesNotContain("In release candidate", "Accept release candidate");
+        .doesNotContain("In release candidate", "Open release candidate");
     assertThat(store.tickets().find(member.id())).contains(member);
   }
 
@@ -2382,7 +2389,7 @@ class TicketRegistrationControllerTest {
     registerBoard("exports-review", "Exports", true);
     final BoardBaseDbo board = boards.find("exports-review").orElseThrow();
     settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("test"))
-        .deploymentBranch(Optional.of("main")).build());
+        .build());
     final TicketGitRepoStorage store = all.forBoard(board);
     final String head = "ab".repeat(20);
     when(git.remoteBranchHead(board.gitPath(), Optional.empty(), "test"))
@@ -2419,23 +2426,24 @@ class TicketRegistrationControllerTest {
     final MockHttpSession session = new MockHttpSession();
     final MvcResult before = mvc.perform(get(root).session(session))
         .andExpect(content().string(containsString("Manual testing is incomplete"))).andReturn();
-    final Object revision = before.getModelAndView().getModel().get("boardRevision");
-    store.testResponses().record(ticket.id(), goal, 1, "Tester", TestResult.FAILED, "Empty file");
-    final String after = mvc.perform(get(root).session(session)
-        .header("X-Canai-Board-Revision", revision)).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString();
-    mvc.perform(get(path + "/review").param("candidate", id.value()))
-        .andExpect(content().string(containsString("Manual testing failed")));
-    mvc.perform(get(root + "tickets/" + id))
-        .andExpect(content().string(containsString("Manual testing failed")));
-    assertThat(after).contains("Manual testing failed", "Accept release candidate")
-        .doesNotContain("Manual testing is incomplete")
-        .doesNotContainPattern("<button[^>]*disabled[^>]*>Accept release candidate");
-    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.RUNNING)
-        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
-    assertThat(mvc.perform(get(root)).andReturn().getResponse().getContentAsString())
-        .contains("Work is still running", "Resolve these tickets")
-        .containsPattern("<button[^>]*disabled[^>]*>Accept release candidate");
+    assertThat(before.getResponse().getContentAsString()).contains("Open release candidate");
+    assertThatThrownBy(() -> store.testResponses().record(ticket.id(), goal, 1, "Tester",
+        TestResult.FAILED, "Empty file")).isInstanceOf(TicketOptimisticLockingException.class);
+    final String candidate = root + "tickets/" + id + "/candidate";
+    final MvcResult initial = mvc.perform(get(candidate)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("2 incomplete goals"))).andReturn();
+    mvc.perform(withToken(post(candidate), initial).param("command", "FAIL")
+        .param("version", Long.toString(store.metadata(id).version())).param("sequence", "0")
+        .param("member", ticket.id().value()).param("goal", goal.toString())
+        .param("comment", "Empty file")).andExpect(redirectedUrl(candidate));
+    final String after = mvc.perform(get(candidate)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(after).contains("Empty file", "1 failed goal", "1 incomplete goal",
+        "Approve RC", "Reject RC").doesNotContain("disabled>Approve RC");
+    assertThatThrownBy(() -> store.tickets().saveTicket(ticket.toBuilder()
+        .status(TicketStatus.RUNNING).ticketSubState(Optional.of(
+            TicketStatus.RUNNING.substate().IMPLEMENTING)).build()))
+        .isInstanceOf(TicketOptimisticLockingException.class);
   }
 
   @Test
@@ -2629,7 +2637,7 @@ class TicketRegistrationControllerTest {
     registerBoard("checkout", "Development", true);
     final BoardBaseDbo board = boards.find("checkout").orElseThrow();
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
-        .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
+        .testingBranch(Optional.of("test")).build());
     final TicketGitRepoStorage store = all.forBoard(board);
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final TicketDraft draft = new TicketDraft("Update keyboard shortcuts", "",
@@ -2649,8 +2657,8 @@ class TicketRegistrationControllerTest {
     final TicketDbo running = store.tickets().saveTicket(child.toBuilder()
         .status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
-    when(sync.refresh(any(), any(), eq("test"), eq("main")))
-        .thenReturn(new GitBranchSync.Heads(Optional.of(tip), Optional.of(before)));
+    when(sync.refresh(any(), any(), eq("test")))
+        .thenReturn(new GitBranchSync.Heads(Optional.of(tip)));
     when(merges.testing(any(), eq(tip), eq(before), eq(tip)))
         .thenThrow(new GitCheckoutException("Cannot verify prerequisite"));
     when(workspace.pins(any(), any(), any(), any()))

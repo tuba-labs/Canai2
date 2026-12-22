@@ -69,7 +69,7 @@ class BoardDeploymentTest {
     when(boards.sourceCheckoutDirectory(board)).thenReturn(source);
     when(boards.remote(board)).thenReturn(remote);
     when(settings.loadBranches(board)).thenReturn(
-        new BoardBranches(Optional.of("test"), Optional.empty()));
+        new BoardBranches(Optional.of("test")));
     when(git.fetch(source, remote, "test")).thenAnswer(call -> tip);
     when(git.includes(source, later, first)).thenReturn(true);
     when(checkout.hasMerge(source, first, later)).thenReturn(true);

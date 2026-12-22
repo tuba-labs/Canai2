@@ -153,6 +153,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final BlockerMessages blockerMessages;
   private final TicketCancellationService cancellations;
   private final FileTicketLeases leases;
+  private final CandidateTests candidateTests;
   private final FileReleases releases;
   private final FileTicketDeletion deletion;
   private final PromotionBatches batches;
@@ -247,8 +248,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.interviewQuestions()), attachments, prompts);
     input = interviews;
     inputQuestions = interviews.questions();
+    candidateTests = new CandidateTests(board, this, attachments,
+        new ChildRecords<>(board, documents.candidateTickets()),
+        new ChildRecords<>(board, documents.candidateGoals()),
+        new ChildRecords<>(board, documents.candidateEvents()));
     releases = new FileReleases(board, core, this,
         new ChildRecords<>(board, documents.releaseMembers()));
+    board.beforeWrite = releases::requireWritable;
     deletion = new FileTicketDeletion(board, leases, releases, dependencies);
     cancellations = new FileTicketCancellations(board, core,
         new ChildRecords<>(board, documents.cancellations()), prompts, retries, diagnostics,

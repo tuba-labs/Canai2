@@ -96,7 +96,7 @@ class BoardSettingsManagerTest {
     final BoardSettingsDbo enabled = BoardSettingsDbo.builder().publishBlog(true)
         .includeBlogDetails(true).build();
     assertThatThrownBy(() -> settings.saveBoardSettings(board, BoardSettingsDbo.builder()
-        .deploymentBranch(Optional.of("gh-pages")).build()))
+        .testingBranch(Optional.of("gh-pages")).build()))
         .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("gh-pages");
     settings.saveBoardSettings(board, BoardSettingsDbo.builder().build());
     assertThat(settings.boardOverrides(board)).isEqualTo(enabled);

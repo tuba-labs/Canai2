@@ -422,8 +422,7 @@ class GitMergeIT {
     final String original = refs.target();
     git(board, "push", server.toString(), "main:refs/heads/deploy",
         "canai/ticket:refs/heads/test");
-    final GitBranchSync.Heads heads = sync.refresh(board, remote, "test", "deploy");
-    assertThat(heads.deployment()).contains(original);
+    final GitBranchSync.Heads heads = sync.refresh(board, remote, "test");
     assertThat(heads.testing()).contains(refs.source());
     assertThat(git(board, "rev-parse", "refs/remotes/origin/test")).isEqualTo(refs.source());
     final String branch = "canai/CA-261216-ABC123";
@@ -436,7 +435,7 @@ class GitMergeIT {
     assertThat(Files.readAllLines(board.resolve("feature.txt"))).containsExactly("old");
 
     git(server, "update-ref", "refs/heads/test", original);
-    final String newer = sync.refresh(board, remote, "test", "deploy")
+    final String newer = sync.refresh(board, remote, "test")
         .testing().orElseThrow();
     assertThat(newer).isEqualTo(original);
     assertThat(tickets.open(board, workspace, branch, newer, false)).isEqualTo(design);
@@ -445,8 +444,8 @@ class GitMergeIT {
     assertThat(tickets.open(board, root.resolve("another"), "canai/next", newer, true).head())
         .isEqualTo(newer);
     git(server, "update-ref", "-d", "refs/heads/deploy");
-    assertThat(sync.refresh(board, remote, "test", "deploy").deployment()).isEmpty();
-    assertThat(sync.refresh(board, remote, "absent", "main").testing()).isEmpty();
+    assertThat(sync.refresh(board, remote, "test").testing()).contains(newer);
+    assertThat(sync.refresh(board, remote, "absent").testing()).isEmpty();
   }
 
   @Test
@@ -639,24 +638,38 @@ class GitMergeIT {
     assertThat(git(board, "rev-parse", "HEAD")).isEqualTo(merged);
     assertThat(git(server, "show", "test:feature.txt")).isEqualTo("new");
     assertThat(git(server, "rev-parse", "main")).isEqualTo(refs.target());
-    final MergeRefs release = new MergeRefs("test", merged, "main", refs.target(),
+    final MergeRefs release = new MergeRefs("test", merged, "canai-rc/one", merged,
         Optional.of("v1"));
     final Path promotion = root.resolve("promotion");
     merges.open(board, promotion, release);
     assertThat(merges.verify(board, promotion, release, List.of(merged))).isEqualTo(merged);
-    merges.deploy(board, remote, release);
-    merges.deploy(board, remote, release);
-    assertThat(git(server, "rev-parse", "main")).isEqualTo(merged);
+    merges.candidate(board, remote, release);
+    merges.candidate(board, remote, release);
+    assertThat(git(server, "rev-parse", "main")).isEqualTo(refs.target());
+    assertThat(git(server, "rev-parse", "canai-rc/one")).isEqualTo(merged);
     assertThat(git(server, "tag", "--list")).isEmpty();
     git(board, "switch", "-c", "next", merged);
     git(board, "commit", "--allow-empty", "-m", "Later ticket");
     git(board, "push", server.toString(), "HEAD:refs/heads/test");
     merges.publish(board, remote, refs, merged);
     assertThat(git(board, "rev-parse", "origin/test")).isEqualTo(git(board, "rev-parse", "HEAD"));
-    merges.tag(board, remote, release);
-    merges.tag(board, remote, release);
+    final String note = "canai_release_note_v1.md";
+    merges.report(board, remote, release, true, note, "Approved\n");
+    merges.report(board, remote, release, true, note, "Approved\n");
+    final String first = git(server, "rev-parse", "canai-reports");
+    assertThatThrownBy(() -> merges.report(board, remote, release, true, note, "Changed"))
+        .isInstanceOf(GitCheckoutException.class);
+    final MergeRefs rejected = new MergeRefs("test", merged, "canai-rc/two", merged,
+        Optional.of("v2"));
+    merges.candidate(board, remote, rejected);
+    merges.report(board, remote, rejected, false, "rejected_rc_two.md", "Rejected\n");
+    assertThat(git(server, "rev-parse", "canai-reports^")).isEqualTo(first);
+    assertThat(git(server, "show", "canai-reports:" + note)).isEqualTo("Approved");
+    assertThat(git(server, "show", "canai-reports:rejected_rc_two.md")).isEqualTo("Rejected");
+    assertThat(git(server, "tag", "--list", "v2*")).isEmpty();
+    assertThat(git(server, "rev-parse", "canai-rc/two")).isEqualTo(merged);
     assertThat(git(server, "rev-parse", "test")).isEqualTo(git(board, "rev-parse", "HEAD"));
-    for (final String name : List.of("main", "refs/tags/v1", "refs/tags/v1-source")) {
+    for (final String name : List.of("canai-rc/one", "refs/tags/v1", "refs/tags/v1-source")) {
       assertThat(git(server, "rev-parse", name)).isEqualTo(merged);
     }
     assertThat(git(board, "status", "--porcelain")).isEmpty();
@@ -725,13 +738,13 @@ class GitMergeIT {
     final String verified = merges.verify(board, workspace, conflict, List.of());
     merges.publish(board, remote, conflict, verified);
     assertThat(git(server, "show", "test:feature.txt")).isEqualTo("combined");
-    final MergeRefs stale = new MergeRefs("test", conflict.target(), "main", refs.target(),
+    final MergeRefs stale = new MergeRefs("test", conflict.target(), "canai-rc/stale", conflict.target(),
         Optional.of("v2"));
-    merges.deploy(board, remote, stale);
-    git(board, "push", server.toString(), verified + ":refs/heads/main");
+    merges.candidate(board, remote, stale);
+    git(board, "push", server.toString(), verified + ":refs/heads/canai-rc/stale");
     assertThatThrownBy(() -> merges.tag(board, remote, stale))
-        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("deployed");
-    assertThat(git(server, "rev-parse", "main")).isEqualTo(verified);
+        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("candidate");
+    assertThat(git(server, "rev-parse", "canai-rc/stale")).isEqualTo(verified);
     assertThat(git(server, "tag", "--list")).isEmpty();
   }
 

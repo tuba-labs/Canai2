@@ -18,6 +18,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
+import org.tubalabs.canai.board.ticket.release.CandidateReport;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
@@ -51,14 +52,27 @@ class ReleasePreparation {
       final MergeRefs refs = TicketMergePlan.approved(branches,
           ticket.releaseCandidate().orElseThrow(), merge);
       if (step == STEPS.PREPARING_RELEASE) {
-        deploy(execution, board, ticket, refs);
+        prepare(execution, board, ticket, refs);
       } else if (step == STEPS.RELEASING) {
+        execution.store().candidateTests().resumeLegacy(ticket.id());
         new ReleaseReview(execution.store()).whenReady(members, () -> {
           TicketExecution.checkInterrupted();
           execution.owned(() -> null);
-          git.tag(board, boards.publicationRemote(execution.board()), refs);
-          transition(execution, ticket, STEPS.ARCHIVING, "Accepted " + refs.source());
-          new ReleaseArchive(execution, members).finish();
+          final CandidateReport report = new CandidateReport(
+              execution.store().candidateTests().view(ticket.id()));
+          git.report(board, boards.publicationRemote(execution.board()), refs, report.approved(),
+              report.filename(), report.markdown());
+          if (report.approved()) {
+            if (refs.targetBranch().startsWith("canai-rc/")) {
+              deploy(execution, board, ticket, refs);
+            }
+            transition(execution, ticket, STEPS.ARCHIVING, "Accepted " + refs.source());
+            new ReleaseArchive(execution, members).finish();
+          } else {
+            execution.owned(() -> execution.store().tickets().saveTicket(ticket.toBuilder()
+                .ticketSubState(Optional.empty()).ready(false).status(TicketStatus.DONE)
+                .text("Rejected " + refs.source()).build()));
+          }
         });
       }
     } catch (final GitCheckoutException | GitHubAppException | TicketOptimisticLockingException e) {
@@ -71,29 +85,38 @@ class ReleasePreparation {
         final String reason = e instanceof GitHubRepositoryAccessException denied
             && denied.reason() == GitHubRepositoryAccessException.Reason.WORKFLOWS
             ? "Grant and approve GitHub App Contents and Workflows write permissions, then retry."
-            : "Could not verify deployment. Check branch history and push permissions.";
+            : "Check the candidate branch, history and push permissions.";
         transition(execution, ticket, STEPS.PREPARATION_FAILED, reason);
       } else {
         transition(execution, ticket, STEPS.AWAITING_ACCEPTANCE,
-            "Approval failed. Review the included tickets, deployment head and release tags.");
+            "Publication unconfirmed. Review the candidate branch, reports and tags.");
       }
     }
   }
 
-  private void deploy(TicketExecution execution, Path board, TicketDbo ticket, MergeRefs refs) {
-    final Path directory = runtime.path().resolve("runs").resolve(execution.board().id())
+  private Path directory(TicketExecution execution, TicketDbo ticket) {
+    return runtime.path().resolve("runs").resolve(execution.board().id())
         .resolve(ticket.id().value()).resolve("candidate");
+  }
+
+  private void prepare(TicketExecution execution, Path board, TicketDbo ticket, MergeRefs refs) {
+    final Path directory = directory(execution, ticket);
     git.open(board, directory, refs);
     git.verify(board, directory, refs, List.of(refs.source()));
     TicketExecution.checkInterrupted();
     execution.owned(() -> null);
-    final TicketMergePlan plan = new TicketMergePlan(execution, board, boards, git);
-    git.deploy(board, plan.writer(refs, refs.source()), refs);
+    git.candidate(board, boards.publicationRemote(execution.board()), refs);
+    transition(execution, ticket, STEPS.AWAITING_ACCEPTANCE, "");
+  }
+
+  private void deploy(TicketExecution execution, Path board, TicketDbo ticket, MergeRefs refs) {
+    final Path directory = directory(execution, ticket);
+    git.open(board, directory, refs);
+    git.verify(board, directory, refs, List.of(refs.source()));
     final PromptWork work = PromptWork.builder().sourceRef(Optional.of(refs.source()))
         .targetRef(Optional.of(refs.target())).build();
     hooks.run(execution, TicketHook.BEGIN_RELEASE_CANDIDATE, ticket.version(), directory, work);
     TicketExecution.checkInterrupted();
-    transition(execution, ticket, STEPS.AWAITING_ACCEPTANCE, "");
   }
 
   private void transition(TicketExecution execution, TicketDbo ticket, TicketSubState step,

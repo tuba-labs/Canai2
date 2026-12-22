@@ -166,8 +166,6 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
   static String testingBranch(BoardBranches branches, TicketDbo ticket) {
     return branches.testingBranch()
         .filter(name -> !name.equals(TicketBranchName.forTicket(ticket.metadata())))
-        .filter(name -> branches.deploymentBranch()
-            .filter(TicketBranchName.forTicket(ticket.metadata())::equals).isEmpty())
         .orElseThrow(GitFailure.TEST_BRANCH_INVALID::failure);
   }
 
@@ -185,8 +183,7 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
         && refs.sourceBranch().equals(release.sourceBranch())
         && refs.targetBranch().equals(release.targetBranch())
         && refs.tag().filter(release.tagName()::equals).isPresent()
-        && branches.testingBranch().filter(refs.sourceBranch()::equals).isPresent()
-        && branches.deploymentBranch().filter(refs.targetBranch()::equals).isPresent())
+        && branches.testingBranch().filter(refs.sourceBranch()::equals).isPresent())
         .orElseThrow(() -> new GitCheckoutException("The release inputs have changed."));
   }
 }

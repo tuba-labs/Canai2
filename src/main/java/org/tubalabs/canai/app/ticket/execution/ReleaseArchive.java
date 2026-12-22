@@ -24,7 +24,7 @@ record ReleaseArchive(TicketExecution execution, List<ReleaseMemberDbo> members)
                 .flatMap(TicketMergeDbo::verified).filter(member.commit()::equals).isEmpty()) {
           throw new TicketOptimisticLockingException("Released ticket changed during archival.");
         }
-        return close(ticket);
+        return execution.store().releases().archiveMember(member, ticket);
       });
     }
     execution.owned(() -> close(execution.ticket()));

@@ -6,6 +6,8 @@
 <main class="settings-page ticket-registration release-candidate">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <h1>Release Candidate</h1>
+  <a class="primary-action" th:if="${editorTicket != null && writeProtected && editorTicket.releaseCandidate.get().targetBranch.startsWith('canai-rc/')}"
+     th:href="@{/r/{id}/tickets/{key}/candidate(id=${board.id},key=${editorTicket.id.value})}">Open release candidate</a>
   <p class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
     <code th:text="${editorTicket.id.value}"></code>
     <span th:if="${feedback != null && !#strings.isEmpty(feedback.stage)}"
@@ -17,8 +19,8 @@
        th:remove="${editorTicket == null ? 'tag' : 'none'}">
   <p th:replace="~{fragments/tickets :: actionError}"></p>
   <p class="settings-note" th:unless="${writeProtected}">
-    Start release captures the latest testing commit and pushes it to the deployment branch.
-    Choose Accept release candidate to tag that commit and archive its tickets with their test results.
+    Start release captures the latest testing commit on a permanent candidate branch.
+    Choose Approve RC to tag that commit and archive its tickets with their test results.
     Later merges stay in Manual test for the next release.
   </p>
   <p class="ticket-notice" th:if="${editorTicket != null && !#strings.isEmpty(editorTicket.text)}"
@@ -76,14 +78,14 @@
           </div>
         </div>
         <div class="settings-row" th:with="invalid=${#fields.hasErrors('targetBranch')}">
-          <label class="settings-label" for="targetBranch">Target branch</label>
+          <label class="settings-label" for="targetBranch">Candidate branch</label>
           <div class="settings-control ticket-wide-control">
-            <input type="text" th:field="*{targetBranch}" required
+            <input type="text" th:field="*{targetBranch}" required readonly
                    autocapitalize="none" autocomplete="off" spellcheck="false"
                    th:attr="aria-invalid=${invalid ? 'true' : null},
                      aria-describedby=${invalid ? 'targetBranch-error' : null}">
             <p class="settings-note" th:unless="${writeProtected}">
-              Use the deployment branch configured in Board settings to start a release.
+              Canai assigns a unique branch when the candidate starts.
             </p>
             <p class="settings-note field-error" id="targetBranch-error" role="alert"
                th:if="${invalid}" th:errors="*{targetBranch}"></p>

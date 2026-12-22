@@ -226,8 +226,20 @@ final class FileTickets implements TicketService, TicketHistoryService {
     }
   }
 
+  TicketDbo archiveMember(TicketDbo ticket) {
+    final TicketDbo done = ticket.toBuilder().status(TicketStatus.DONE)
+        .ticketSubState(Optional.empty()).ready(false).build();
+    return board.at(ticket.id(), directory -> save(directory, done, board.headers.read(directory),
+        (saved, write) -> {}, Optional.empty(), true));
+  }
+
   private TicketDbo save(Path directory, TicketDbo input, TicketMetadata current,
       InitialChildren children, Optional<FailedRun> failedRun) throws IOException {
+    return save(directory, input, current, children, failedRun, false);
+  }
+
+  private TicketDbo save(Path directory, TicketDbo input, TicketMetadata current,
+      InitialChildren children, Optional<FailedRun> failedRun, boolean release) throws IOException {
     if (input.type() == TicketType.YOLO && input.status() == TicketStatus.DONE) {
       throw new IllegalArgumentException("Approve YOLO results from Test to delete the ticket.");
     }
@@ -270,7 +282,8 @@ final class FileTickets implements TicketService, TicketHistoryService {
     final Path destination = board.headers.location(updated.metadata());
     final boolean moved = current.status() != updated.status()
         || !current.ticketSubState().equals(updated.ticketSubState());
-    try (final TicketWrite write = board.writes().begin(input.id(), directory)) {
+    try (final TicketWrite write = release ? board.writes().beginArchive(input.id(), directory)
+        : board.writes().begin(input.id(), directory)) {
       write.yaml("ticket.yml", updated.metadata());
       if (!description(directory).equals(updated.text())) {
         write.text("description.md", updated.text());

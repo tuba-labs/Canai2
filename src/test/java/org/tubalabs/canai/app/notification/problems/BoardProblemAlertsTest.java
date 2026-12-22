@@ -67,7 +67,7 @@ class BoardProblemAlertsTest {
     settings = NotificationFixture.settings(runtime, yaml, provider);
     alerts = new BoardProblemAlerts(settings, new BoardProblemSource(tickets, branches, mcp),
         new ProblemWatchRepository(runtime, yaml), queue);
-    when(mcp.cached(BOARD)).thenReturn(new Status("test", "main",
+    when(mcp.cached(BOARD)).thenReturn(new Status("test",
         new Result("private", State.CURRENT, "")));
   }
 
@@ -231,7 +231,7 @@ class BoardProblemAlertsTest {
     alerts.scan(BOARD);
     when(tickets.forBoard(BOARD)).thenReturn(List.of(problem("board-history")));
     when(branches.problems(BOARD)).thenReturn(List.of("private branch failure"));
-    when(mcp.cached(BOARD)).thenReturn(new Status("test", "main",
+    when(mcp.cached(BOARD)).thenReturn(new Status("test",
         Result.attention("revision", "private details")));
     alerts.scan(BOARD);
     when(tickets.forBoard(BOARD)).thenReturn(List.of());

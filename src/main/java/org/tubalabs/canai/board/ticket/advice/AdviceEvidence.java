@@ -91,8 +91,7 @@ record AdviceEvidence(TicketGitRepoStorage store, TicketMetadata ticket, BoardBr
         .append("\nTicket: ").append(compact(ticket.title()))
         .append("\nDescription: ").append(compact(store.description(ticket.id())))
         .append("\nTicket branch: ").append(ticket.branchName())
-        .append("\nTesting branch: ").append(branches.testingBranch().orElse("unset"))
-        .append("\nDeployment branch: ").append(branches.deploymentBranch().orElse("unset"));
+        .append("\nTesting branch: ").append(branches.testingBranch().orElse("unset"));
     ticket.releaseCandidate().ifPresent(release ->
         text.append("\nRelease commit: ").append(release.commitId()));
     return text.append("\n");

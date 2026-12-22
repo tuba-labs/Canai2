@@ -45,7 +45,7 @@ class DeploymentScheduleTest {
     when(launcher.installed()).thenReturn(true);
     when(launcher.confirmed(board, "test")).thenReturn(Optional.of("a".repeat(40)));
     when(boards.find(board.id())).thenReturn(Optional.of(board));
-    when(settings.loadBranches(board)).thenReturn(new BoardBranches(branch, Optional.empty()));
+    when(settings.loadBranches(board)).thenReturn(new BoardBranches(branch));
     when(settings.loadScheduling()).thenReturn(BoardSettingsDbo.builder().build());
   }
 

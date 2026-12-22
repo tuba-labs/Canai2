@@ -85,6 +85,15 @@ class TicketStageHooks {
     final Map<String, String> values = values(execution, work, command.variables());
     final ProcessBuilder builder = command.process(values).directory(workspace.toFile())
         .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(logFile.toFile()));
+    if (hook == TicketHook.BEGIN_RELEASE_CANDIDATE) {
+      execution.ticket().releaseCandidate().ifPresent(release -> {
+        builder.environment().put("CANAI_RC_BRANCH", release.targetBranch());
+        builder.environment().put("CANAI_TESTING_BRANCH", release.sourceBranch());
+        builder.environment().put("CANAI_RELEASE_TAG", release.tagName());
+        builder.environment().put("CANAI_RELEASE_COMMIT", release.commitId());
+        builder.environment().put("CANAI_RC_ID", execution.id().value());
+      });
+    }
     final Optional<String> failure = execute(execution, builder, settings.hookTimeout(),
         hook == TicketHook.BEGIN_MANUAL_TEST ? Optional.of(timing) : Optional.empty());
     if (failure.isEmpty()) {

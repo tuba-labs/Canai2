@@ -113,7 +113,7 @@ final class RepositoryDiagnosis {
             + " version of testing."
         : "The verified result is saved against the previous " + branch + " revision.";
     return new Diagnosis(problem, state, step == DiagnosticStep.RELEASE
-        ? "Check the deployment branch against the approved release before retrying." : "");
+        ? "Check the candidate branch against the approved release before retrying." : "");
   }
 
   private static Diagnosis uncertain(DiagnosticStep step, String problem) {
