@@ -1,0 +1,16 @@
+ticketId: "CA-261222-L5DRV2"
+id: "e3a0bab2-4ee1-4a2b-a775-d9c4574e9854"
+timing:
+  started: "2026-12-22T17:30:30.887121Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 8456
+    WORKSPACE: 5304
+    CLASSIFICATION: 3528
+    LAUNCH: 15
+    FETCH: 2209
+    SCHEDULING: 0
+    PROMPT: 385
+    CHECKOUT: 488
+    INVOCATION: 12849

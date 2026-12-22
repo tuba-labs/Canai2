@@ -1,0 +1,9 @@
+ticketId: "CA-261222-NPG3HQ"
+id: "c00d1733-0830-31e3-bb3d-a5dfe25632fb"
+source: "d537b760316d9080399dc5223b6774086f868909"
+inputs:
+  sourceBranch: "canai/CA-261222-NPG3HQ"
+  source: "d537b760316d9080399dc5223b6774086f868909"
+  targetBranch: "test"
+  target: "7492cb2745eb1ec817085bc5e5efbc05f415155b"
+publicationIteration: 1
