@@ -170,6 +170,7 @@ class BoardController {
     final Map<TicketId, ManualTestCard> manual = new HashMap<>();
     final Set<TicketId> hookSucceeded = new HashSet<>();
     final Map<TicketId, String> mergeRetries = new HashMap<>();
+    final Map<TicketId, String> retries = new HashMap<>();
     for (final BoardCard card : cards) {
       final TicketMetadata ticket = card.ticket();
       card.mergeRetry().ifPresent(label -> mergeRetries.put(ticket.id(), label));
@@ -178,11 +179,18 @@ class BoardController {
       if (card.tested().filter(covered).isPresent()) {
         hookSucceeded.add(ticket.id());
       }
-      if (!card.dependencies().needsCheck() || workers.contains(ticket.id())) {
+      if (workers.contains(ticket.id())) {
+        continue;
+      }
+      if (card.retry().isPresent() && repository.leases().current(ticket.id()).isEmpty()) {
+        retries.put(ticket.id(), card.retry().get().value());
+      }
+      if (!card.dependencies().needsCheck()) {
         continue;
       }
       final DependencyGate.Decision decision = snapshot.forCard(ticket);
       if (!decision.allowed()) {
+        retries.remove(ticket.id());
         waiting.put(ticket.id(), decision);
         if (ticket.status() == TicketStatus.RUNNING && decision.needsInput()) {
           attention.putIfAbsent(ticket.id(), TicketAttentionView.dependency(ticket));
@@ -203,6 +211,7 @@ class BoardController {
     model.addAttribute("ticketRepairs", cards.stream().collect(Collectors.toMap(
         card -> card.ticket().id(), BoardCard::repair)));
     model.addAttribute("ticketAttention", attention);
+    model.addAttribute("retryCount", retries.size());
     model.addAttribute("mergeRetries", mergeRetries);
     model.addAttribute("dependencyBlocks", waiting);
     model.addAttribute("prerequisiteTitles", titles);
@@ -225,7 +234,8 @@ class BoardController {
         lanes.getOrDefault("RUNNING", List.of()), workers, waiting);
     model.addAttribute("runningTickets", running);
     model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
-        waiting, titles, promoting, hookSucceeded, included, memories.categoryColors(board)));
+        waiting, titles, promoting, hookSucceeded, included, memories.categoryColors(board),
+        retries));
     model.addAttribute("ticketsByStatus", lanes);
   }
 

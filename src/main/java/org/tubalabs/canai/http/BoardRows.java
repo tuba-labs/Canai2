@@ -18,7 +18,8 @@ record BoardRows(Map<TicketId, Row> tickets) {
   static BoardRows from(List<BoardCard> cards, RunningTickets running,
       Map<String, Estimate> estimates, Map<TicketId, Counts> reviews,
       Map<TicketId, Decision> waiting, Map<TicketId, String> titles, List<TicketId> promoting,
-      Set<TicketId> hookSucceeded, Set<TicketId> included, Map<String, CardColor> colors) {
+      Set<TicketId> hookSucceeded, Set<TicketId> included, Map<String, CardColor> colors,
+      Map<TicketId, String> retries) {
     final Map<TicketId, Row> rows = new HashMap<>();
     for (final BoardCard card : cards) {
       final TicketId id = card.ticket().id();
@@ -27,7 +28,7 @@ record BoardRows(Map<TicketId, Row> tickets) {
           .map(blocker -> titles.get(blocker.id())).toList();
       rows.put(id, new Row(card, running.queued().get(id), estimates.get(id.value()),
           reviews.get(id), decision, prerequisites, promoting.contains(id),
-          hookSucceeded.contains(id), included.contains(id), card.color(colors)));
+          hookSucceeded.contains(id), included.contains(id), card.color(colors), retries.get(id)));
     }
     return new BoardRows(Map.copyOf(rows));
   }
@@ -46,6 +47,6 @@ record BoardRows(Map<TicketId, Row> tickets) {
 
   record Row(BoardCard card, String queue, Estimate progress, Counts reviews, Decision waiting,
              List<String> prerequisiteTitles, boolean promoting, boolean hookSucceeded,
-             boolean inCandidate, Optional<CardColor> color) {
+             boolean inCandidate, Optional<CardColor> color, String retry) {
   }
 }

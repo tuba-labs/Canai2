@@ -8,14 +8,22 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Locale;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.codebase.CodebaseExecutable;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 
 /** Only release assets pinned here can be installed. MCP bundles are ZIP archives. */
 @Component
+@RequiredArgsConstructor
 class CodebaseDistribution {
   private static final String BASE = "https://github.com/DeusData/codebase-memory-mcp/"
       + "releases/download/v" + CodebaseExecutable.VERSION + "/codebase-memory-mcp-";
+  private final CanaiRuntimeDirectory runtime;
+
+  CodebaseArchive archive() {
+    return new CodebaseArchive(runtime.path(), sha256(), this::download);
+  }
 
   static String asset() {
     final String arch = switch (System.getProperty("os.arch")) {
@@ -60,7 +68,7 @@ class CodebaseDistribution {
         + "\nVerify archive, installed bytes and executable version. PATH and agents unchanged.";
   }
 
-  byte[] download() throws IOException {
+  private byte[] download() throws IOException {
     final HttpRequest request = HttpRequest.newBuilder(URI.create(BASE + asset()))
         .timeout(Duration.ofMinutes(3)).build();
     try (final HttpClient client = HttpClient.newBuilder()
@@ -68,11 +76,10 @@ class CodebaseDistribution {
       final HttpResponse<InputStream> response =
           client.send(request, HttpResponse.BodyHandlers.ofInputStream());
       try (final InputStream input = response.body()) {
-        final byte[] archive = input.readNBytes(64000000);
-        if (response.statusCode() != 200 || !sha256().equals(MaintenanceTarget.digest(archive))) {
-          throw new IOException("Codebase Memory unavailable or integrity check failed.");
+        if (response.statusCode() != 200) {
+          throw new IOException("Codebase Memory release unavailable.");
         }
-        return archive;
+        return input.readNBytes(CodebaseArchive.LIMIT);
       }
     } catch (final InterruptedException interrupted) {
       Thread.currentThread().interrupt();
