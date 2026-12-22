@@ -29,7 +29,7 @@ export function bindKnowledgeText(editor, mutate) {
     const appended = scope.querySelector("[data-knowledge-appended]").textContent;
     const proposed = scope.querySelector("[data-knowledge-proposed]").textContent;
     let previous = mode.value;
-    let draft = editor.value;
+    let draft = previous === "MERGE" ? editor.value : appended;
     editor.readOnly = previous !== "MERGE";
 
     mode.addEventListener("change", () => {

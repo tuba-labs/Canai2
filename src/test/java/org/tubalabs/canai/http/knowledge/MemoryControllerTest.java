@@ -243,6 +243,7 @@ class MemoryControllerTest {
     mvc.perform(get(KNOWLEDGE)).andExpect(status().isOk())
         .andExpect(content().string(containsString("✓ Fact")));
     final MvcResult review = mvc.perform(get(KNOWLEDGE + "/proposals")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("value=\"REPLACE\" selected=\"selected\"")))
         .andExpect(content().string(containsString("Replace and Merge overwrite")))
         .andExpect(content().string(containsString("Build")))
         .andExpect(content().string(containsString("Saving the text keeps the current category.")))
@@ -294,9 +295,10 @@ class MemoryControllerTest {
         .andReturn().getResponse().getContentAsString();
     assertThat(html).contains("Product knowledge reviewed 0/2", "One-off note.", "Existing text.",
         "Proposed &lt;filter&gt; rule.", "Change category to UX", "knowledge-body-" + reject,
-        "knowledge-body-" + accept,
+        "knowledge-body-" + accept, "value=\"REPLACE\" selected=\"selected\"",
         "action=\"" + actions + accept + "/accept\"", "name=\"ticket\"",
-        "data-rewrite-url=\"" + actions + accept + "/rewrite\"", "Rewrite to fact");
+        "data-rewrite-url=\"" + actions + accept + "/rewrite\"", "Rewrite to fact")
+        .containsPattern("<textarea[^>]*>\\s*Proposed &lt;filter&gt; rule\\.</textarea>");
     doReturn(true).when(harness).enabled();
     doReturn(completed("Keep filters.")).when(harness).start(any());
     mvc.perform(post(actions + accept + "/rewrite").session(session)
