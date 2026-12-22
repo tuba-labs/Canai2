@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -27,9 +28,42 @@ import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketTransactions;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 
 class FileTicketsTest extends TicketRepositoryFixture {
+  @Test
+  void maintenanceUsesLocalArchiveAlongsideExistingBoardHistory(@TempDir Path registration)
+      throws IOException {
+    checkout = Files.createDirectory(registration.resolve("board"));
+    open();
+    final TicketFiles files = new TicketFiles(checkout);
+    final TicketDbo ordinary = create();
+    store.tickets().saveTicket(ordinary.toBuilder().status(TicketStatus.DONE).build());
+    final TicketDraft draft = new TicketDraft("Inspect", "Local check", TicketPriority.HIGH,
+        false, ENGINE, ENGINE).toBuilder().type(TicketType.MAINTENANCE)
+        .maintenance(Optional.of(new Maintenance(Maintenance.Scope.READ_ONLY, ""))).build();
+    final TicketDbo task = store.tickets().createTicket(draft);
+    final TicketDbo done = store.tickets().saveTicket(task.toBuilder()
+        .status(TicketStatus.DONE).build());
+    final Path local = files.maintenanceArchive().resolve("2026-11").resolve(task.id().value());
+    assertThat(local.resolve("description.md")).hasContent("Local check");
+    assertThat(active(task.id())).doesNotExist();
+    assertThat(archived(task.id())).doesNotExist();
+    open();
+    store.reloadTickets(true);
+    assertThat(store.history().archiveMonths()).containsExactly(YearMonth.of(2026, 11));
+    assertThat(store.history().listArchived(YearMonth.of(2026, 11)))
+        .extracting(ticket -> ticket.id()).containsExactlyInAnyOrder(task.id(), ordinary.id());
+    assertThat(store.display().tickets().find(task.id())).contains(done);
+    assertThat(store.display().timeLog().history(task.id())).isNotEmpty();
+    assertThat(store.tickets().find(task.id())).contains(done);
+    Files.move(local, archived(task.id()));
+    open();
+    assertThat(store.tickets().find(task.id())).contains(done);
+    assertThat(store.problems()).isEmpty();
+  }
+
   @Test
   void interruptedAcceptanceKeepsTheLocalTicketAndBlocksDependencyEvidence(
       @TempDir Path registration) throws IOException {
@@ -39,10 +73,13 @@ class FileTicketsTest extends TicketRepositoryFixture {
     Files.writeString(local.resolve("description.md"), "Private task");
     Files.createDirectories(files.acceptance(id));
     final TicketTransactions writes = new TicketTransactions(files);
-    assertThatThrownBy(() -> writes.accept(id, List.of()))
-        .isInstanceOf(java.nio.file.FileAlreadyExistsException.class);
+    assertThatThrownBy(() -> {
+      try (final TicketWrite write = writes.beginAcceptance(id)) {
+        write.accept(List.of());
+      }
+    }).isInstanceOf(java.nio.file.FileAlreadyExistsException.class);
     final Path pending = writes.privateWork().resolve(id.value());
-    assertThat(pending.resolve("old/description.md")).hasContent("Private task");
+    assertThat(files.yoloArchive(id).resolve("description.md")).hasContent("Private task");
     assertThat(pending.resolve("committed")).doesNotExist();
     assertThat(pending.resolve("plan.yml")).content().contains("accepted/" + id);
     final TicketGitRepoStorage recovered = new TicketGitRepoStorage(registration.resolve("board"),

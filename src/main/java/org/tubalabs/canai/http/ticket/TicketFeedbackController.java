@@ -86,7 +86,7 @@ class TicketFeedbackController {
       @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     requireYolo(id, request, session, ticketToken);
-    return change(id, ticketId, "", "YOLO ticket accepted and deleted.", redirect,
+    return change(id, ticketId, "", "YOLO ticket approved and archived locally.", redirect,
         (store, key) -> {
           if (store.metadata(key).type() != TicketType.YOLO) {
             throw new IllegalArgumentException("Expected a YOLO ticket.");

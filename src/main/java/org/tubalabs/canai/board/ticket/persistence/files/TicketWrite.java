@@ -114,6 +114,24 @@ public final class TicketWrite implements AutoCloseable {
   }
 
   public void update(Path destination) throws IOException {
+    update(destination, Optional.empty());
+  }
+
+  /** Publish the receipt only after the private ticket has moved to the local archive. */
+  public void accept(List<TicketId> parents) throws IOException {
+    if (!entity.equals(files.privateTickets().resolve(ticket.value()))) {
+      throw new IOException("Expected a private ticket for acceptance.");
+    }
+    final Path receipt = files.acceptance(ticket);
+    files.createDirectories(receipt.getParent());
+    final Path links = Files.createDirectory(work.resolve("receipt"));
+    for (final TicketId parent : parents) {
+      Files.createFile(links.resolve(parent.value()));
+    }
+    update(files.yoloArchive(ticket), Optional.of(receipt));
+  }
+
+  private void update(Path destination, Optional<Path> receipt) throws IOException {
     files.requireDirectory(entity);
     if (!destination.equals(entity)) {
       files.requireTicketPath(ticket, destination);
@@ -131,7 +149,7 @@ public final class TicketWrite implements AutoCloseable {
     if (changed.isEmpty() && removals.isEmpty() && destination.equals(entity)) {
       return;
     }
-    manifest("update", destination, changed);
+    manifest(receipt.isPresent() ? "accept" : "update", destination, changed);
     for (final String name : removals) {
       TicketFiles.move(entity.resolve(name), previous.resolve(name));
     }
@@ -142,7 +160,12 @@ public final class TicketWrite implements AutoCloseable {
     if (!destination.equals(entity)) {
       TicketFiles.move(entity, destination);
     }
-    published(Optional.of(files.requireTicketPath(ticket, destination)));
+    if (receipt.isPresent()) {
+      TicketFiles.move(work.resolve("receipt"), receipt.orElseThrow());
+      published(Optional.empty());
+    } else {
+      published(Optional.of(files.requireTicketPath(ticket, destination)));
+    }
   }
 
   private List<String> prepareFiles() throws IOException {
@@ -175,18 +198,6 @@ public final class TicketWrite implements AutoCloseable {
     }
   }
 
-  void accept(List<TicketId> parents) throws IOException {
-    final Path receipt = files.acceptance(ticket);
-    files.createDirectories(receipt.getParent());
-    for (final TicketId parent : parents) {
-      Files.createFile(staged.resolve(parent.value()));
-    }
-    manifest("accept", receipt, parents.stream().map(TicketId::value).toList());
-    TicketFiles.move(entity, previous);
-    TicketFiles.move(staged, receipt);
-    published(Optional.empty());
-  }
-
   void delete() throws IOException {
     files.requireDirectory(entity);
     manifest("delete", entity, List.of());
@@ -216,17 +227,21 @@ public final class TicketWrite implements AutoCloseable {
   private void manifest(String operation, Path destination,
       List<String> writes) throws IOException {
     final Path source = files.requireTicketPath(ticket, entity);
-    if (!operation.equals("accept") && !(operation.equals("delete") && source.equals(entity))
+    if (!(operation.equals("delete") && source.equals(entity))
         && TicketActivityFile.stage(files, work, source, OffsetDateTime.now(clock))) {
       activity = files.requireTicketPath(ticket, destination).resolve(TicketActivityFile.NAME);
     }
     final Plan plan = new Plan(operation, relative(entity), relative(destination), writes,
-        removals, activity == null ? null : relative(activity));
+        removals, activity == null ? null : relative(activity),
+        operation.equals("accept") ? relative(files.acceptance(ticket)) : null);
     Files.write(work.resolve("plan.yml"), TicketYaml.bytes(plan), CREATE_NEW);
     committing = true;
   }
 
   private String relative(Path path) {
+    if (path.startsWith(files.logs())) {
+      return "logs/" + files.logs().relativize(path).toString().replace('\\', '/');
+    }
     final Path root = path.startsWith(files.local()) ? files.local() : files.root();
     return root.relativize(path).toString().replace('\\', '/');
   }
@@ -247,7 +262,7 @@ public final class TicketWrite implements AutoCloseable {
   }
 
   private record Plan(String operation, String source, String destination, List<String> writes,
-                      List<String> removals, String activityFile) {
+                      List<String> removals, String activityFile, String receipt) {
   }
 
   public final class Staged {

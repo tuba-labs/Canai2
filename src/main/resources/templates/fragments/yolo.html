@@ -47,8 +47,8 @@
   </form>
 </section>
 <div th:fragment="acceptance" class="ticket-feedback-item">
-  <p>Pass all goals to approve. Approval permanently deletes the server’s ticket, attachments and
-    execution history. Only dependency IDs remain. Outputs saved elsewhere are kept.</p>
+  <p>Pass all goals to approve. Approval removes the ticket from the board and keeps the ticket,
+    attachments and execution history in the server’s local archive. Canai never pushes this archive.</p>
   <form method="post" th:if="${failedTest || canAcceptYolo}"
         th:action="${failedTest} ? @{/r/{id}/tickets/{key}/failed-test/fix(id=${board.id},key=${editorTicket.id.value})}
                     : @{/r/{id}/tickets/{key}/yolo/accept(id=${board.id},key=${editorTicket.id.value})}">
@@ -56,7 +56,7 @@
     <input type="hidden" name="version" th:value="${editorVersion}">
     <input type="hidden" name="responseVersion" th:value="${editorTicket.responseVersion}">
     <button type="submit" class="primary-action"
-            th:text="${failedTest ? 'Return to To do for rework' : 'Approve and delete ticket'}"></button>
+            th:text="${failedTest ? 'Return to To do for rework' : 'Approve and archive'}"></button>
   </form>
 </div>
 </body>

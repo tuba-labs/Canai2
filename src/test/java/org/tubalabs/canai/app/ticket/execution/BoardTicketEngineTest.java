@@ -117,6 +117,7 @@ import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketSubtype;
@@ -137,6 +138,7 @@ import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
@@ -973,7 +975,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  void yoloPlansExecutesAndDeletesOnLocalAcceptance(@TempDir Path local) throws IOException {
+  void yoloPlansExecutesAndArchivesOnLocalAcceptance(@TempDir Path local) throws IOException {
     assertThat(settings.yolo(board).enabled()).isFalse();
     assertThat(settings.yolo(board).planningRequired()).isTrue();
     settings.saveYolo(board, true, true);
@@ -1045,8 +1047,17 @@ class BoardTicketEngineTest {
     TestResolution.ACCEPT.queue(store, id, store.metadata(id).version(), 1);
     assertThat(store.tickets().find(id)).isEmpty();
     assertThat(reopened().tickets().find(id)).isEmpty();
-    assertThat(sent.getLast().workspace()).doesNotExist();
+    assertThat(sent.getLast().workspace()).isDirectory();
     assertThat(attachment).doesNotExist();
+    final TicketFiles files = new TicketFiles(store.checkout());
+    final Path archive = files.yoloArchive(id);
+    final Path relative = files.privateTickets().resolve(id.value()).relativize(attachment);
+    assertThat(archive.resolve(relative)).hasContent("one");
+    assertThat(archive.resolve("description.md")).content().contains("Check npm");
+    assertThat(files.entries(archive.resolve("prompts"))).hasSize(3);
+    assertThat(TicketYaml.read(files, archive.resolve("ticket.yml"), TicketMetadata.class)
+        .status()).isEqualTo(TicketStatus.DONE);
+    assertThat(archive.startsWith(store.checkout())).isFalse();
     assertThat(store.display().tickets().find(id)).isEmpty();
     assertThat(sheet).exists();
     assertThat(eligible()).containsExactly(waiting);

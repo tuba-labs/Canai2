@@ -85,7 +85,10 @@ final class TicketHeaders {
       fields.put("skipDesign", false);
     }
     final TicketMetadata data = TicketYaml.bind(fields, TicketMetadata.class);
-    if (!directory.equals(location(data))) {
+    // Older completed maintenance records stay readable in the original board archive.
+    if (!directory.equals(location(data)) && !(data.maintenance().isPresent()
+        && data.completed().map(date -> locations.archive(data.id(), YearMonth.from(date), false))
+            .filter(directory::equals).isPresent())) {
       throw new IOException("Ticket ID or completion date differs from its directory.");
     }
     return new Header(data, missingDesign || missingImplementation);
@@ -112,7 +115,8 @@ final class TicketHeaders {
       return files.privateTickets().resolve(ticket.id().value());
     }
     return ticket.completed()
-        .map(date -> locations.archive(ticket.id(), YearMonth.from(date)))
+        .map(date -> locations.archive(ticket.id(), YearMonth.from(date),
+            ticket.maintenance().isPresent()))
         .orElseGet(() -> locations.active(ticket.id()));
   }
 

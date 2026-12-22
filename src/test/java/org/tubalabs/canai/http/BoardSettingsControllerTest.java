@@ -230,7 +230,8 @@ class BoardSettingsControllerTest {
     registerBoard();
     final MvcResult page = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk()).andReturn();
     final String html = page.getResponse().getContentAsString();
-    assertThat(html).doesNotContain("board-background", "themeBackground", "Use theme default");
+    assertThat(html).contains("canai-logs branch").doesNotContain("board-background",
+        "themeBackground", "Use theme default");
     assertThat(html.split("name=\"theme\"", -1)).hasSize(11);
     for (final BoardTheme theme : BoardTheme.values()) {
       assertThat(html).contains(">" + theme.getLabel() + "<");

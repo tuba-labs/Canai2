@@ -13,11 +13,15 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 /** Only the durable ticket and knowledge trees may enter board history. */
-record BoardTree(Path checkout) {
+record BoardTree(Path checkout, Set<String> folders) {
   private static final long MAX_BLOB = 50L * 1024 * 1024;
   private static final Set<String> DURABLE = Set.of("tickets", "tickets_done",
       "promotion-batches", "active-release.yml", "memories", "memory-suggestions",
       "lessons", "knowledge");
+
+  BoardTree(Path checkout) {
+    this(checkout, DURABLE);
+  }
 
   void check(boolean updating) throws IOException {
     final RepositoryFiles files = new RepositoryFiles(checkout);
@@ -29,7 +33,7 @@ record BoardTree(Path checkout) {
       }
     }
     for (final Path path : files.entries(root)) {
-      if (DURABLE.contains(path.getFileName().toString())) {
+      if (folders.contains(path.getFileName().toString())) {
         checkFiles(path);
       }
     }
@@ -55,18 +59,30 @@ record BoardTree(Path checkout) {
       final String[] fields = entry.split("\t", 2);
       final String[] parts = fields[0].split(" +");
       final String[] path = fields.length == 2 ? fields[1].split("/") : new String[0];
-      if (path.length < 2 || !CanaiDirectory.NAME.equals(path[0]) || !DURABLE.contains(path[1])
+      if (path.length < 2 || !CanaiDirectory.NAME.equals(path[0]) || !folders.contains(path[1])
           || List.of(path).contains(".tmp") || !parts[0].equals("100644")
           || !parts[1].equals("blob") || Long.parseLong(parts[3]) > MAX_BLOB) {
-        throw new GitCheckoutException("Review unexpected or oversized content on canai-board.");
+        throw new GitCheckoutException("Review unexpected or oversized ticket or board content.");
       }
     }
   }
 
-  void stage() throws IOException {
+  void commit(String message) throws IOException {
+    stage();
+    validate(run(checkout, "write-tree").require("Check staged data"));
+    final LocalGitCommand.Result diff = run(checkout, "diff", "--cached", "--quiet");
+    if (diff.exit() == 1) {
+      run(checkout, "-c", "user.name=Canai", "-c", "user.email=canai@localhost", "commit",
+          "--no-gpg-sign", "-m", message).require("Checkpoint board history");
+    } else {
+      diff.require("Compare board changes");
+    }
+  }
+
+  private void stage() throws IOException {
     final String root = CanaiDirectory.NAME;
     final RepositoryFiles files = new RepositoryFiles(checkout);
-    for (final String name : DURABLE) {
+    for (final String name : folders) {
       final String path = root + "/" + name;
       if (files.occupied(checkout.resolve(path)) || !run(checkout, "ls-files", "--", path)
           .require("Inspect tracked data").isEmpty()) {

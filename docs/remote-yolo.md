@@ -89,9 +89,15 @@ reject it or approve one attempt. With planning off, Ready authorizes one
 attempt. A plan provides oversight but cannot enforce limits once Codex runs.
 
 Ticket records stay on the Canai server, outside synchronized board history
-and development reports. Save any needed outputs separately before accepting
-in Test. Acceptance deletes the ticket, attachments and execution history,
-keeping only the identifiers needed for dependencies.
+and development reports. **Approve and archive** in Test removes the ticket
+from the board and keeps its records, attachments and execution exchanges in
+the local archive. Dependency checks continue to use a local receipt. Run
+directories and separately saved outputs stay in place.
+
+Canai checkpoints completed YOLO and maintenance tickets on the **canai-logs**
+branch in the registration’s separate `.board-logs` repository. It has no
+remote. Sharing board history never publishes this branch. Protect the local
+archive and run directories as sensitive data.
 
 ## Run a task in an investigation
 
