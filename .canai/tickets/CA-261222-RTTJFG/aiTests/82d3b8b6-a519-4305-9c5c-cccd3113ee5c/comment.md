@@ -1,0 +1,2 @@
+Ran ReportDeliveryTest and HomepageBuildIT, then opened standalone and integrated ticket and accepted finding pages in Chrome.
+Observed: Each post had one visible Created with Canai credit in its footer.

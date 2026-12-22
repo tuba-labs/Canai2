@@ -1,0 +1,1 @@
+The development log index, ticket details pages and project homepage do not gain the credit.

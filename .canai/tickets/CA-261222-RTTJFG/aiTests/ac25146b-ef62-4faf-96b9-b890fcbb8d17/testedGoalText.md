@@ -1,0 +1,1 @@
+Publishing or updating another post leaves previously published, untouched articles unchanged. No historical posts are republished solely to add the credit.

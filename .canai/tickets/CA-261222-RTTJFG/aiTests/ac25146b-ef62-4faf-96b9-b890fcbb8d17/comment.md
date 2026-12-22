@@ -1,0 +1,2 @@
+Compared historical HTML bytes after creating and updating another post. Ran GitPagesBranchIT with existing findings in both modes and ReportDeliveryTest with multiple tickets.
+Observed: Untouched articles remained byte-identical and absent from unrelated ticket renders. Existing findings kept their original content in both publication trees.

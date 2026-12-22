@@ -1,0 +1,2 @@
+Checked visibility, fit and row placement in Chrome at 1100, 390 and 320 CSS pixels. Clicked both navigation links in each mode at each width.
+Observed: The credit fit between the links on desktop and below them on mobile without overlap. Back to top scrolled to zero and All updates opened the correct log index.

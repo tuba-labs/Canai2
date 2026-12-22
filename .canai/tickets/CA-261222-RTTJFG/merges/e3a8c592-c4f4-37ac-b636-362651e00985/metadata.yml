@@ -1,0 +1,14 @@
+ticketId: "CA-261222-RTTJFG"
+id: "e3a8c592-c4f4-37ac-b636-362651e00985"
+source: "f1584b5bfde4718b7366945b6cc54e289a76c76b"
+inputs:
+  sourceBranch: "canai/CA-261222-RTTJFG"
+  source: "f1584b5bfde4718b7366945b6cc54e289a76c76b"
+  targetBranch: "test"
+  target: "8b062aca986e822ccbac37a52151c2f1f6853b24"
+verified: "457969316e45c044249b105d8cb95f9196ec53e6"
+reportExchange: "9cc30027-a36c-44e6-a9a6-f0add6e442d2"
+implementation:
+  exchange: "9cc30027-a36c-44e6-a9a6-f0add6e442d2"
+  source: "f1584b5bfde4718b7366945b6cc54e289a76c76b"
+publicationIteration: 1

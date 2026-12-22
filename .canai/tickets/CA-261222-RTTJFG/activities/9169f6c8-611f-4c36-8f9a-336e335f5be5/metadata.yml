@@ -1,0 +1,10 @@
+ticketId: "CA-261222-RTTJFG"
+id: "9169f6c8-611f-4c36-8f9a-336e335f5be5"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9cc30027-a36c-44e6-a9a6-f0add6e442d2"
+interval:
+  startMs: 127793
+  endMs: 144820
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

@@ -1,0 +1,1 @@
+The credit is readable on desktop and mobile layouts, and the existing “All updates” and “Back to top” links remain usable.
