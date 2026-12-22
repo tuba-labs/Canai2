@@ -1,0 +1,13 @@
+ticketId: "CA-261222-SY2BWA"
+id: "9a3d0418-a5bb-4b64-b72f-dcdce72e619a"
+timing:
+  started: "2026-12-22T19:32:20.601675100Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 7953
+    FIRST_INVOCATION: 7953
+    MODEL_REQUEST: 9879
+    STARTUP: 1926
+    PROMPT: 157
+    LAUNCH: 25
