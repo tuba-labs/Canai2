@@ -1,0 +1,10 @@
+ticketId: "CA-261222-VP22FB"
+id: "d9f4f707-1601-410c-8c92-683b553f5fa6"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "414c89ed-145d-4955-8210-6ddcbfdcec45"
+interval:
+  startMs: 1468257
+  endMs: 1471772
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

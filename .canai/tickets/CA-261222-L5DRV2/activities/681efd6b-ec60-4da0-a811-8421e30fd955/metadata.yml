@@ -1,0 +1,10 @@
+ticketId: "CA-261222-L5DRV2"
+id: "681efd6b-ec60-4da0-a811-8421e30fd955"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "e3a0bab2-4ee1-4a2b-a775-d9c4574e9854"
+interval:
+  startMs: 556839
+  endMs: 622596
+  activity: "OTHER"
+  source: "REPORTED"

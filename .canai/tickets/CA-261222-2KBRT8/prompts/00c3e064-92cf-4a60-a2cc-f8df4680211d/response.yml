@@ -1,0 +1,20 @@
+ticketId: "CA-261222-2KBRT8"
+id: "00c3e064-92cf-4a60-a2cc-f8df4680211d"
+successfullyCalled: true
+timestamp: "2026-12-22T17:40:29.0620304Z"
+tokenUse:
+  inputTokens: 5652794
+  cachedInputTokens: 5568599
+  outputTokens: 14607
+sessionId: "01a29ec7-91a2-7df3-8fe9-d5aad4846b62"
+timing:
+  elapsedMs: 1020582
+  testMs: 319732
+  commandMs: 33829
+  modelMs: 422368
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "3.48527960"

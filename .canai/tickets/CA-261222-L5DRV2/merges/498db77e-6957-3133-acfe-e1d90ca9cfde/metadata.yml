@@ -1,10 +1,15 @@
 ticketId: "CA-261222-L5DRV2"
 id: "498db77e-6957-3133-acfe-e1d90ca9cfde"
-source: "d1e6e1f88c6750a8f63af95f09ce7c9e1388ff6d"
+source: "857f2f11b34f42590c9b055b144dd84606060285"
 inputs:
   sourceBranch: "canai/CA-261222-L5DRV2"
-  source: "d1e6e1f88c6750a8f63af95f09ce7c9e1388ff6d"
+  source: "857f2f11b34f42590c9b055b144dd84606060285"
   targetBranch: "test"
-  target: "7492cb2745eb1ec817085bc5e5efbc05f415155b"
-verified: "2f34cdc979a02d23ff0f927261d43a0f5594d649"
+  target: "5c7e93a3cba6042bae19f0f34a90be433472f9f1"
+verified: "2413dca8096d186b39f212606fa0b9d734bda517"
+knowledgeExchange: "e3a0bab2-4ee1-4a2b-a775-d9c4574e9854"
+reportExchange: "e3a0bab2-4ee1-4a2b-a775-d9c4574e9854"
+implementation:
+  exchange: "e3a0bab2-4ee1-4a2b-a775-d9c4574e9854"
+  source: "857f2f11b34f42590c9b055b144dd84606060285"
 publicationIteration: 1

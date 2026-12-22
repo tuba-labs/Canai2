@@ -1,0 +1,13 @@
+entryId: "ff4914ba-cbd1-3647-8f4e-da4a1a6d52d9"
+summary: "Preserve temporary button hints across cloned board cards."
+content: "Board polling can clone existing cards while temporary restrictions are\
+  \ active. Keep the original tooltip on the element so cloned buttons can restore\
+  \ it when restrictions lift. Test newly inserted and cloned controls across pause\
+  \ transitions and recovery."
+categories:
+- "Board layout"
+origin:
+  ticketId: "CA-261222-L5DRV2"
+  exchange: "e3a0bab2-4ee1-4a2b-a775-d9c4574e9854"
+  source: "857f2f11b34f42590c9b055b144dd84606060285"
+revision: "e3a0bab2-4ee1-4a2b-a775-d9c4574e9854"
