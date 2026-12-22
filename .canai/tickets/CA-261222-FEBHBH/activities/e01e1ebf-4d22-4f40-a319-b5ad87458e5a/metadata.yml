@@ -1,0 +1,10 @@
+ticketId: "CA-261222-FEBHBH"
+id: "e01e1ebf-4d22-4f40-a319-b5ad87458e5a"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "308fde73-8d52-4399-8880-8ac44b6fc766"
+interval:
+  startMs: 217139
+  endMs: 218399
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
