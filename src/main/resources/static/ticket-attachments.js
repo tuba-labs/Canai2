@@ -1,4 +1,5 @@
 import { offsetAtDrop } from "./attachment-text-drop.js";
+import { onFilePaste } from "./attachment-paste.js";
 
 const transferType = "application/x-canai-draft-attachment";
 const reference = id => "$" + "{attachment:" + id + "}";
@@ -125,6 +126,12 @@ if (dropArea && window.FormDataEvent) {
       && field.matches(":enabled:not([readonly])");
   }
 
+  function insertReferences(field, ids, start, end) {
+    field.setRangeText(ids.map(reference).join(" "), start, end, "end");
+    field.focus();
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
   document.addEventListener("focusin", ({ target: field }) => {
     if (editable(field) || (field.closest(".answer-field") && forms.has(field.form))) {
       activeForm = field.form;
@@ -177,14 +184,15 @@ if (dropArea && window.FormDataEvent) {
     if (offset !== null && ids.length) {
       const include = entry?.row.querySelector('input[type=checkbox][name=retainedAttachments]');
       if (include) include.checked = true;
-      field.setRangeText(ids.map(reference).join(" "), offset, offset, "end");
-      field.focus();
-      field.dispatchEvent(new Event("input", { bubbles: true }));
+      insertReferences(field, ids, offset, offset);
     }
   });
   document.addEventListener("dragend", () => mark(null));
 
   for (const form of forms) {
+    onFilePaste(form, (files, field) => {
+      insertReferences(field, addFiles(files, form), field.selectionStart, field.selectionEnd);
+    });
     const drafts = () => [...entries.values()].filter(entry =>
       !entry.saved && (entry.form === form || references(form, entry.id)));
     form.addEventListener("submit", event => {
