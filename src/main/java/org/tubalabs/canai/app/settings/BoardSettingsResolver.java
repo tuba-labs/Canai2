@@ -43,9 +43,6 @@ class BoardSettingsResolver {
   void validate(BoardSettingsDbo settings, boolean requireHarness) {
     validateScheduling(settings);
     settings.branches();
-    if (settings.publishBlog()) {
-      validateBlogBranches(settings, "gh-pages");
-    }
     engines.validate(settings, requireHarness);
   }
 

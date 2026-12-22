@@ -25,6 +25,35 @@
         </div>
       </div>
     </div>
+    <div class="settings-row">
+      <span class="settings-label" id="destination-label">Publishing destination</span>
+      <div class="settings-control" role="radiogroup" aria-labelledby="destination-label"
+           aria-describedby="destination-help">
+        <label class="settings-toggle">
+          <input type="radio" name="blogDestination" value="SOURCE"
+                 th:checked="${blog.separateRepository.empty}"> Source repository
+        </label>
+        <label class="settings-toggle">
+          <input type="radio" name="blogDestination" value="SEPARATE"
+                 th:checked="${blog.separateRepository.present}"> Separate repository
+        </label>
+        <p data-search-description class="settings-note" id="destination-help">
+          Switching leaves the old site unchanged permanently. Previously published tickets
+          stay there, even after corrections. Only unpublished tickets can join the new site.</p>
+      </div>
+    </div>
+    <div class="settings-row" th:hidden="${blog.separateRepository.empty}">
+      <label class="settings-label" for="repositoryUrl">GitHub repository URL</label>
+      <div class="settings-control">
+        <input type="text" id="repositoryUrl" name="repositoryUrl" maxlength="512"
+               th:value="${blog.separateRepository.orElse('')}" required
+               th:disabled="${blog.separateRepository.empty}" aria-describedby="repository-help"
+               placeholder="https://github.com/owner/website" spellcheck="false">
+        <p data-search-description class="settings-note" id="repository-help">
+          Use an existing repository dedicated to this board. Grant the GitHub App Contents
+          write access there. Testing and board history stay in the source repository.</p>
+      </div>
+    </div>
     <div class="settings-row" id="integration-choice" th:unless="${blog.integrated}">
       <span class="settings-label">Website integration</span>
       <div class="settings-control">
@@ -42,7 +71,8 @@
         <input type="url" id="publicUrl" name="publicUrl" maxlength="1024"
                th:value="${blog.publicUrl.orElse('')}" placeholder="https://example.org/devblog/"
                aria-describedby="blog-url-help">
-        <p data-search-description class="settings-note" id="blog-url-help">Leave blank for the project's GitHub Pages
+        <p data-search-description class="settings-note" id="blog-url-help">
+          Leave blank for the publishing repository's GitHub Pages
           URL under <code>/devblog/</code>. For your own site, enter its HTTPS blog directory.
           New announcements and video descriptions use this address.</p>
       </div>
@@ -69,6 +99,27 @@
           Automatic uploads stay off until you enable them.</p>
       </div>
     </div>
+    <div class="settings-row">
+      <label class="settings-label" for="homepageLink">Homepage links</label>
+      <div class="settings-control">
+        <select name="homepageLink" id="homepageLink" aria-describedby="link-help">
+          <option th:each="link : ${homepageLinks}" th:value="${link.name()}"
+                  th:selected="${link == blog.homepageLink}" th:text="${link.label}"></option>
+        </select>
+        <p data-search-description class="settings-note" id="link-help">
+          Choose where repository links point in new homepage setup files. The blog always
+          stays linked. Save first, then create, replace or download the homepage.</p>
+      </div>
+    </div>
+    <div class="settings-row" th:hidden="${blog.homepageLink.name() != 'OTHER'}">
+      <label class="settings-label" for="otherUrl">Custom link URL</label>
+      <div class="settings-control">
+        <input type="url" id="otherUrl" name="otherUrl" maxlength="2048" required
+               th:value="${blog.otherUrl.orElse('')}" placeholder="https://example.org/project"
+               th:disabled="${blog.homepageLink.name() != 'OTHER'}" aria-describedby="other-help">
+        <p class="settings-note" id="other-help">Enter a public HTTP or HTTPS address.</p>
+      </div>
+    </div>
     <div class="settings-actions">
       <span role="status" id="publishing-status"></span>
       <button class="primary-action" type="submit">Save publishing settings</button>
@@ -91,11 +142,12 @@
           <button class="secondary-action" type="button" id="homepage-review"
                   th:disabled="${!blog.integrated or !blog.publish}"
                   aria-haspopup="dialog" aria-describedby="homepage-help">Replace default homepage…</button>
-          <a th:href="|${path}/homepage.zip|">Download setup files</a>
+          <a id="homepage-download" th:href="|${path}/homepage.zip|">Download setup files</a>
         </div>
         <div data-search-description class="settings-note" id="homepage-help">
           <p id="homepage-enable" th:hidden="${blog.integrated and blog.publish}">Requires integrated publishing.
             Enable publishing, switch from standalone if needed and save first.</p>
+          <p id="homepage-save" hidden>Save publishing settings before using homepage setup.</p>
           <p>Create keeps existing files. Replace lets you review five files on the default branch.
             Deploying can replace the entire live Pages site.</p>
           <p>For setup, grant the GitHub App Contents and Workflows write access.

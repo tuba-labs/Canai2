@@ -21,12 +21,18 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 /** Local outbox. One writer per ticket under its lock. A rename exposes a complete revision. */
 final class ReportJournal {
   private final Path root;
+  private final Path destination;
   private final RepositoryFiles files;
   private final ReportGoals goals;
   private final BlogReceipts receipts;
 
   ReportJournal(Path checkout, BoardBaseDbo board) throws IOException {
+    this(checkout, board, Optional.empty());
+  }
+
+  ReportJournal(Path checkout, BoardBaseDbo board, Optional<String> separate) throws IOException {
     root = directory(checkout, board);
+    destination = BlogLocation.destination(root, separate);
     files = new RepositoryFiles(root.getParent());
     goals = new ReportGoals(files);
     receipts = new BlogReceipts(root, files);
@@ -141,33 +147,33 @@ final class ReportJournal {
   }
 
   Optional<Instant> retryAt() throws IOException {
-    final Path path = root.resolve("retry.yml");
+    final Path path = destination.resolve("retry.yml");
     return files.regular(path)
         ? Optional.of(TicketYaml.read(files, path, PublicationRetryDbo.class).due())
         : Optional.empty();
   }
 
   void retryAt(Instant due) throws IOException {
-    files.writeText(root.resolve("retry.yml"),
+    files.writeText(destination.resolve("retry.yml"),
         new String(TicketYaml.bytes(new PublicationRetryDbo(due)), StandardCharsets.UTF_8));
   }
 
   void clearRetry() throws IOException {
-    Files.deleteIfExists(root.resolve("retry.yml"));
+    Files.deleteIfExists(destination.resolve("retry.yml"));
   }
 
   void attempting(PublicationDbo article) throws IOException {
-    files.writeText(root.resolve("attempt.yml"),
+    files.writeText(destination.resolve("attempt.yml"),
         new String(TicketYaml.bytes(article), StandardCharsets.UTF_8));
   }
 
   Optional<PublicationDbo> attempt() throws IOException {
-    final Path path = root.resolve("attempt.yml");
+    final Path path = destination.resolve("attempt.yml");
     return files.regular(path)
         ? Optional.of(TicketYaml.read(files, path, PublicationDbo.class)) : Optional.empty();
   }
 
   void clearAttempt() throws IOException {
-    Files.deleteIfExists(root.resolve("attempt.yml"));
+    Files.deleteIfExists(destination.resolve("attempt.yml"));
   }
 }

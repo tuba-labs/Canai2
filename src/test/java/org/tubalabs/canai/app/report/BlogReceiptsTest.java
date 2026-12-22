@@ -21,7 +21,8 @@ class BlogReceiptsTest {
     final ReportJournal journal = new ReportJournal(root.resolve("board"), board);
     final TicketId ticket = new TicketId("CA-261220-ABC234");
     final PublicationDbo first = new PublicationDbo(ticket, 3, "Title", Status.TESTING,
-        OffsetDateTime.now(), false, Optional.empty(), Optional.empty(), Optional.empty());
+        OffsetDateTime.now(), false, Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty());
     journal.confirm(first);
     final BlogReceipts log = journal.receipts();
     assertThat(log.history(ticket)).singleElement().satisfies(row -> {

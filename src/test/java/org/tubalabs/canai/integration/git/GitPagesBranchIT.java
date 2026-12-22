@@ -14,10 +14,47 @@ import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.app.report.BlogLocation;
 import org.tubalabs.canai.integration.git.PagesBranch.Target;
 
 @Tag("manual-integration")
 class GitPagesBranchIT {
+  @Test
+  void switchingSitesKeepsOldBuildAndGitHistoryIsolated(@TempDir Path root) throws IOException {
+    final Path application = Files.createDirectory(root.resolve("application"));
+    final Path website = Files.createDirectory(root.resolve("website"));
+    run(application, "init", "--bare", "-b", "main").require("Initialize");
+    run(website, "init", "--bare", "-b", "main").require("Initialize");
+    final GitRemote source = new GitRemote(application.toString(), Optional.empty(),
+        Optional.empty());
+    final GitRemote separate = new GitRemote(website.toString(), Optional.empty(),
+        Optional.empty());
+    final Path journal = root.resolve(".blog-original");
+    final Path first = BlogLocation.destination(journal, Optional.empty()).resolve("site");
+    final String url = "https://github.com/Web/News.git";
+    final Path second = BlogLocation.destination(journal, Optional.of(url)).resolve("site");
+    final Map<String, byte[]> empty = Map.of("index.html", new byte[0]);
+    final PagesBranch pages = new GitPagesBranch();
+    pages.initialize(first, source, empty, false);
+    final String article = "CA-261219-3NYFXR.html";
+    pages.publish(first, source, Target.INTEGRATED, "Old", Map.of(article, new byte[0]));
+    final String before = run(application, "show-ref").require("Source refs");
+    assertThat(pages.pendingBuild(first)).isPresent();
+
+    final PagesBranch restarted = new GitPagesBranch();
+    restarted.initialize(second, separate, empty, false);
+    restarted.publish(second, separate, Target.INTEGRATED, "Fresh",
+        Map.of("CA-261220-ABCD23.html", new byte[0]));
+    restarted.requested(second, restarted.pendingBuild(second).orElseThrow());
+    assertThat(restarted.pendingBuild(second)).isEmpty();
+    assertThat(restarted.pendingBuild(first)).isPresent();
+    assertThat(run(application, "show-ref").require("Source refs")).isEqualTo(before);
+    assertThat(run(website, "ls-tree", "-r", "--name-only", "canai-blog").output().lines())
+        .containsExactly("CA-261220-ABCD23.html", "index.html");
+    assertThat(run(website, "log", "--format=%s", "canai-blog").output().lines())
+        .containsExactly("Fresh", "Initialize integrated development log");
+  }
+
   @Test
   void initializesOnceAndRecoversAfterLostAcknowledgements(@TempDir Path root) throws IOException {
     final Path repository = Files.createDirectory(root.resolve("remote"));

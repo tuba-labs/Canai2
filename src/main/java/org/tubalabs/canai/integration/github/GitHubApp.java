@@ -78,6 +78,10 @@ public class GitHubApp {
               ? GitHubFailure.WORKFLOWS
               : "request Contents " + permissions.get("contents") + " access");
       final String token = access.path("token").textValue();
+      if ("write".equals(permissions.get("contents")) && access.has("permissions")
+          && !"write".equals(access.path("permissions").path("contents").asText())) {
+        throw new GitHubAppException("Grant the GitHub App Contents write access and retry.");
+      }
       if (permissions.containsKey("workflows") && access.has("permissions")
           && !"write".equals(access.path("permissions").path("workflows").asText())) {
         throw new GitHubRepositoryAccessException(
