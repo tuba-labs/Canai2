@@ -51,6 +51,49 @@ class PromptContractsTest {
   }
 
   @Test
+  void requiresOneGeneralityRatingPerCheckedEntryAndRestoresPreviousReviews() throws IOException {
+    final UUID id = UUID.randomUUID();
+    final String old = """
+        {"examined":"Testing","checked":["%s"],"tickets":[],"findings":[]}
+        """.formatted(id).strip();
+    final String prompt = "## Final reply (dreaming-v1)\n" + ReplySchema.read("dreaming-v1").json();
+    assertThat(contracts.forSavedWorkflow(ReplyKind.DREAMING, prompt).validate(old))
+        .isInstanceOf(PromptReply.Dream.class);
+    final String current = old.substring(0, old.length() - 1)
+        + ",\"generality\":{\"" + id + "\":5}}";
+    final ResponseContract dream = contract(ReplyKind.DREAMING);
+    assertThat(dream.validate(current)).isInstanceOfSatisfying(PromptReply.Dream.class,
+        reply -> assertThat(reply.generality()).containsEntry(id, 5));
+    rejects(dream, old, current.replace(":5", ":6"), current.replace(":5", ":0"),
+        current.replace("{\"" + id + "\":5}", "{}"));
+  }
+
+  @Test
+  void restoresTheTypedGoalContractFromBeforeUsageReports() throws IOException {
+    final ReplySchema questions = ReplySchema.read("questions-v1")
+        .withQuestionItems(ReplySchema.read("question-v2"));
+    final ReplySchema previous = ReplySchema.read("implementation-v10")
+        .withWorkflowOutcomes(questions, ReplySchema.read("failure-v1"));
+    final ResponseContract old = GoalContract.build(ReplyKind.IMPLEMENTATION, previous.json(),
+        Map.of(UUID.randomUUID(), "Save"));
+    final String prompt = "## Final reply (" + old.version() + ")\n" + old.schema();
+    assertThat(contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt).schema())
+        .isEqualTo(old.schema());
+  }
+
+  @Test
+  void onlyDiscussionCanAskForPermissionAndCannotAuthorizeWrites() {
+    final ResponseContract discussion = contracts.discussion(true);
+    final List<String> examples = contracts.discussionPreview().examples();
+    examples.forEach(discussion::validate);
+    final String request = examples.getLast();
+    rejects(contracts.discussion(false), request);
+    rejects(discussion, request.replace("PRODUCT", "OTHER"),
+        request.replace("Board", "Board, Other"),
+        request.replace("\"kind\"", "\"approve\":true,\"kind\""));
+  }
+
+  @Test
   void instructionRepliesContainOnlyANonemptyMarkdownBody() {
     final ResponseContract draft = contract(ReplyKind.INSTRUCTION_DRAFT);
     assertThat(draft.validate("{\"markdown\":\"# Review\\n\\n- Verify focus.\"}"))

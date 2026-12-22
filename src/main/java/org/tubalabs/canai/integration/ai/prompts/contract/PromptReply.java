@@ -1,10 +1,13 @@
 package org.tubalabs.canai.integration.ai.prompts.contract;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.ticket.TicketFields;
@@ -17,7 +20,18 @@ public sealed interface PromptReply {
   }
 
   record Dream(String examined, List<UUID> checked, List<String> tickets,
-               List<DreamFinding> findings) implements PromptReply {
+               List<DreamFinding> findings, Map<UUID, Integer> generality) implements PromptReply {
+    public Dream(String examined, List<UUID> checked, List<String> tickets,
+        List<DreamFinding> findings) {
+      this(examined, checked, tickets, findings, null);
+    }
+
+    public Dream {
+      if (generality != null && !generality.keySet().equals(Set.copyOf(checked))) {
+        throw new IllegalArgumentException("Rate each checked entry once.");
+      }
+      generality = generality == null ? Map.of() : Map.copyOf(generality);
+    }
   }
 
   record Rewrite(String title, String text, PromptEngineChoice designEngine,
@@ -78,7 +92,10 @@ public sealed interface PromptReply {
   record Replacement(String path, String before, String after) {
   }
 
-  record Answer(String answer) implements PromptReply {
+  record Answer(String answer, KnowledgeRequest saveRequest) implements PromptReply {
+    public Answer(String answer) {
+      this(answer, null);
+    }
   }
 
   record Interview(String answer, List<InputQuestion> questions) implements PromptReply {

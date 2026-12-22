@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.ai.prompts;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.contract.ResponseContract;
@@ -9,9 +10,16 @@ import org.tubalabs.canai.integration.ai.prompts.contract.ResponseContract;
 /** Exact outgoing text and the matching versioned, request-specific response schema. */
 public record RenderedPrompt(PromptType type, String text, ResponseContract contract,
                              Map<UUID, String> knowledgeRevisions,
-                             Optional<String> contextRevision) {
+                             Optional<String> contextRevision,
+                             Optional<Set<UUID>> suppliedKnowledge) {
+  public RenderedPrompt(PromptType type, String text, ResponseContract contract,
+      Map<UUID, String> knowledgeRevisions, Optional<String> contextRevision) {
+    this(type, text, contract, knowledgeRevisions, contextRevision, Optional.empty());
+  }
+
   public RenderedPrompt {
     knowledgeRevisions = Map.copyOf(knowledgeRevisions);
+    suppliedKnowledge = suppliedKnowledge.map(Set::copyOf);
   }
 
   public RenderedPrompt(PromptType type, String text, ResponseContract contract) {

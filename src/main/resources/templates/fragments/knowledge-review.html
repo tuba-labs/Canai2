@@ -17,6 +17,7 @@
                   body=${manual ? edit.body() : (saved == null or selected == 'REPLACE' ? proposal.content() : review.appendedBody())},
                   summary=${review.resultSummary().orElse('')}">
   <h2 th:text="${saved != null ? saved.title() : suggestion.summary().orElse(proposal.filename())}"></h2>
+  <p class="settings-note" th:if="${suggestion.lesson()}">Lesson · Saved as engineering advice on approval.</p>
   <p class="settings-note" th:if="${returnTicket == null and suggestion.ticket().isPresent()}">
     From ticket
     <th:block th:replace="~{fragments/knowledge :: ticket(${suggestion.ticket().orElseThrow()})}"></th:block>
@@ -77,8 +78,16 @@
           </div>
         </div>
       </div>
-      <div th:replace="~{fragments/knowledge :: text('Result', ${body}, ${summary}, ${'-' + suggestion.id()}, ${manual and body.isBlank()})}"></div>
-      <div class="settings-row fact-rewrite" hidden
+      <div class="settings-row" th:if="${suggestion.lesson()}">
+        <label class="settings-label" for="lesson-result">Advice</label>
+        <div class="settings-control">
+          <textarea id="lesson-result" name="body" required rows="8" th:text="${body}"></textarea>
+        </div>
+      </div>
+      <th:block th:unless="${suggestion.lesson()}">
+        <div th:replace="~{fragments/knowledge :: text('Result', ${body}, ${summary}, ${'-' + suggestion.id()}, ${manual and body.isBlank()})}"></div>
+      </th:block>
+      <div class="settings-row fact-rewrite" th:unless="${suggestion.lesson()}" hidden
            th:data-rewrite-url="@{/r/{id}/knowledge/proposals/{proposal}/rewrite(id=${board.id},proposal=${suggestion.id()})}">
         <span class="settings-label">AI suggestion</span>
         <div>
@@ -116,6 +125,7 @@
                   publication=${item.publication().orElse(null)}, ticket=${item.ticket().orElse(null)}">
   <h2 th:text="${publication != null ? publication.result().title() : item.summary().orElse(proposal.filename())}"></h2>
   <p class="settings-note">
+    <span th:if="${item.lesson()}">Lesson · </span>
     <strong th:text="${decision.outcome().name() == 'ACCEPTED' ? 'Accepted' : 'Rejected'}"></strong>
     <time th:datetime="${decision.timestamp()}"
           th:text="|${#temporals.format(decision.timestamp(), 'uuuu-MM-dd HH:mm:ss', 'UTC')} UTC|"></time>

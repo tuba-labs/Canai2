@@ -17,8 +17,8 @@ const browser = process.env.CHROME_BIN || [
 const page = "/r/fixture/?filter=open";
 const endpoint = "/r/fixture/tickets/todo-actions";
 
-function fixture(posts) {
-  const html = readFileSync(new URL("restart-forms.html", import.meta.url));
+function fixture(posts, file) {
+  const html = readFileSync(new URL(file, import.meta.url));
   return createServer(async (request, response) => {
     const url = request.url;
     if (request.method === "POST") {
@@ -45,11 +45,8 @@ function fixture(posts) {
   });
 }
 
-test("guarded browser submissions preserve To do selections, overrides and page fallbacks", {
-  skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge"
-}, async t => {
-  const posts = [];
-  const server = fixture(posts).listen(0, "127.0.0.1");
+async function runBrowser(t, file, posts) {
+  const server = fixture(posts, file).listen(0, "127.0.0.1");
   t.after(() => server.close());
   await once(server, "listening");
   const profile = mkdtempSync(join(tmpdir(), "canai-forms-"));
@@ -59,7 +56,19 @@ test("guarded browser submissions preserve To do selections, overrides and page 
     "--user-data-dir=" + profile, "--dump-dom", "--virtual-time-budget=5000",
     "http://127.0.0.1:" + server.address().port + page
   ], { windowsHide: true, timeout: 30000 });
+  return stdout;
+}
 
+const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
+
+test("button hints explain pauses and recover with the service", options, async t => {
+  const stdout = await runBrowser(t, "restart-buttons.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
+test("guarded submissions preserve To do selections, overrides and fallbacks", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "restart-forms.html", posts);
   assert.deepEqual(posts.map(post => post.url),
     [endpoint, endpoint, endpoint, "/override", page, page, "/report", "/conflict"]);
   const download = posts.find(post => post.url === "/report");

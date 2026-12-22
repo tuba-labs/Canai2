@@ -22,6 +22,15 @@ record ReplySchema(ObjectNode json, List<String> examples) {
     }
   }
 
+  ReplySchema withUsage() {
+    final ObjectNode updated = json.deepCopy();
+    updated.withArray("oneOf").forEach(outcome -> ((ObjectNode) outcome)
+        .withObject("/properties").putObject("usedKnowledge").put("type", "array")
+        .put("uniqueItems", true).putObject("items").put("type", "string")
+        .put("pattern", "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"));
+    return new ReplySchema(updated, examples);
+  }
+
   ReplySchema withQuestionItems(ReplySchema items) {
     final ObjectNode updated = json.deepCopy();
     updated.withObject("/properties/questions").set("items", items.json);

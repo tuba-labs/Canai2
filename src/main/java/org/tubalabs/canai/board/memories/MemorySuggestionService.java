@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -26,6 +27,8 @@ public interface MemorySuggestionService {
 
   List<UUID> submitAll(List<MemoryProposal> proposals, Optional<TicketId> ticket)
       throws IOException;
+
+  void propose(UUID exchange, KnowledgeRequest request) throws IOException;
 
   KnowledgeSnapshot snapshot() throws IOException;
 

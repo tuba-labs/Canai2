@@ -74,7 +74,7 @@ class DreamWorkflowTest {
     final DreamScope scope = plan();
     final Dream reply = (Dream) new PromptContracts()
         .forRequest(ReplyKind.DREAMING, List.of(), List.of()).validate("""
-            {"examined":"Two corrections","checked":[],
+            {"examined":"Two corrections","checked":[],"generality":{},
             "tickets":["CA-261218-ABC234","CA-261219-ABC235"],
             "findings":[{"action":"CREATE","kind":"LESSON","summary":"Keep filters",
             "category":"Workflow","content":"Check active filters after refresh.",

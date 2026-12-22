@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<div id="restart-notice" data-phase="NORMAL" data-ai-paused="true" data-instance="fixture"
+     data-status="/status" hidden><strong></strong><span></span></div>
+<main>
+  <form method="post">
+    <button id="ticket-rewrite" type="button" title="Rewrite draft">AI Rewrite</button>
+    <button id="save">Save</button>
+    <button id="local" type="button" title="Edit draft">Edit</button>
+    <button type="submit" disabled title="Select tickets">Approve</button>
+  </form>
+  <button id="deploy-now" disabled aria-describedby="deployment-status">Deploy now</button>
+  <span id="deployment-status">Deployment already underway.</span>
+  <button id="upgrade-agent" disabled>Upgrade agent</button>
+  <p id="upgrade-progress">Waiting for active work to finish.</p>
+  <output></output>
+</main>
+<script type="module">
+  window.addEventListener("pageshow", async () => {
+    const result = document.querySelector("output");
+    function check(condition, failure) {
+      result.textContent = failure;
+      if (!condition) throw new Error(failure);
+    }
+
+    // Drive the real status poll without waiting for its retry delays.
+    let poll;
+    window.setTimeout = callback => { poll = callback; };
+    window.BroadcastChannel = undefined;
+    async function status(phase) {
+      window.fetch = async () => phase
+        ? Response.json({ status: { phase, instance: "fixture" }, heading: "", detail: "" })
+        : new Response(null, { status: 503 });
+      await poll();
+    }
+    await import("/restart.js");
+    const ai = document.querySelector("#ticket-rewrite");
+    const save = document.querySelector("#save");
+    const local = document.querySelector("#local");
+    const approve = document.querySelector("[type=submit]");
+    const deploy = document.querySelector("#deploy-now");
+    const progress = document.querySelector("#deployment-status");
+    const upgrade = document.querySelector("#upgrade-agent");
+    let clicks = 0;
+    document.addEventListener("click", () => clicks++);
+    ai.click();
+    check(!clicks && ai.title.includes("AI requests are paused"), "Silent AI pause");
+    check(!save.title && deploy.title === progress.textContent, "Only AI blocked");
+    await status("RESTARTING");
+    save.focus();
+    save.click();
+    local.click();
+    check(clicks === 1 && local.title === "Edit draft", "Local editing stays available");
+    check(save.matches(":focus") && save.ariaDisabled === "true"
+      && save.title.includes("restarting"),
+      "Focused submit button explains restart");
+    check(ai.title === save.title && deploy.title === save.title, "Restart takes precedence");
+
+    const copy = ai.cloneNode(true);
+    ai.replaceWith(copy);
+    const retry = document.createElement("button");
+    retry.dataset.retryMessage = "";
+    document.querySelector("main").append(retry);
+    await Promise.resolve();
+    check(retry.title === save.title, "Newly inserted action");
+    await status("AI");
+    check(!save.hasAttribute("title") && !save.hasAttribute("aria-disabled"), "Writes resumed");
+    check(copy.title.includes("AI requests") && deploy.title === progress.textContent, "AI only");
+    await status(null);
+    await status(null);
+    check(save.title.includes("reconnect") && copy.title === save.title, "Connection lost");
+    await status("NORMAL");
+    copy.click();
+    check(clicks === 2 && copy.title === "Rewrite draft" && !retry.hasAttribute("title"),
+      "Cloned and inserted actions restored");
+    check(approve.disabled && approve.title === "Select tickets", "Local validation preserved");
+    check(upgrade.title.includes("Waiting for active work"), "Upgrade still busy");
+    document.querySelector("#upgrade-progress").textContent = "Building Canai and the agent.";
+    deploy.disabled = false;
+    progress.textContent = "Deployed.";
+    await Promise.resolve();
+    check(!deploy.hasAttribute("title"), "Deployment finished");
+    check(upgrade.title.includes("Building"), "Upgrade status refreshed");
+    result.textContent = "Passed";
+  });
+</script>

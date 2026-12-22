@@ -100,11 +100,18 @@ public final class PromptCatalog {
         ? common + "\n\n" + resourceLease : common;
     final String workflow = type.integratesTesting()
         ? instructionsForRun + "\n\n" + testing : instructionsForRun;
-    return switch (definition(type).reply()) {
+    final String guidance = switch (definition(type).reply()) {
       case IMPLEMENTATION -> workflow + "\n\n" + mediaCapture + "\n\n" + implementationReport;
       case MICRO_IMPLEMENTATION, MERGE -> workflow + "\n\n" + mediaCapture;
       default -> workflow;
     };
+    return type.tracksKnowledge() ? guidance + """
+
+
+        ## Knowledge usage
+        Include usedKnowledge in every outcome. List stable IDs of Product knowledge and Lessons
+        actually used, including independent MCP discoveries. Omit entries merely read or relevant.
+        Return [] for none. Give no ratings or explanations.""" : guidance;
   }
 
   public List<PromptType> types() {

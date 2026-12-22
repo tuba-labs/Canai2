@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -21,10 +22,12 @@ import org.tubalabs.canai.app.report.DreamLog;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.DreamSettingsDbo;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
+import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
 import org.tubalabs.canai.board.memories.DreamCatalog;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public final class DreamReports {
   private final BoardBaseService boards;
@@ -120,6 +123,14 @@ public final class DreamReports {
       final DreamRunDbo run = new DreamRunDbo(scope.id(), scope.at(), scope.testing(),
           scope.base(), scope.history(), scope.after(), scope.catalog().revision(),
           scope.description(), reply.examined(), automatic, scope.discovery());
+      if (scope.discovery().isEmpty() && !reply.generality().isEmpty()) {
+        try {
+          new KnowledgeStatistics(scope.board()).rate(scope.catalog().snapshot(), scope.id(),
+              reply.generality());
+        } catch (final IOException | RuntimeException e) {
+          log.warn("Could not save generality ratings for review {}", scope.id(), e);
+        }
+      }
       journal.record(run, scope.checks(), reviews);
       finish(board, journal, run);
     }

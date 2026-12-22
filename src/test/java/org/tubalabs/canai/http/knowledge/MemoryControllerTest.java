@@ -16,8 +16,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Tag;
@@ -44,7 +47,9 @@ import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.categories.CategoryReview;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
 import org.tubalabs.canai.board.memories.CategoryConsolidation;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
@@ -59,6 +64,7 @@ import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
@@ -511,6 +517,56 @@ class MemoryControllerTest {
     assertThat(reviews.history()).isEmpty();
     assertThat(reviews.counts().get(ticket.id()).total()).isEqualTo(1);
     mvc.perform(get(lessons)).andExpect(content().string(containsString("Origin unavailable.")));
+  }
+
+  @Test
+  void comparesKnowledgeVersionsAndKeepsHistoryReadableWhenDisabled(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "filters");
+    final MemoryService products = knowledge.forBoard(board);
+    final MemoryDbo product = products.createProduct("Saved filters", List.of("Board"),
+        "Remember the selected category.");
+    final LessonService lessons = knowledge.lessonsForBoard(board);
+    final LessonDbo lesson = lessons.create("Test filter changes", "Use a controlled clock.",
+        List.of("Board"), Optional.empty());
+    final KnowledgeVersion pin = knowledge.current(board);
+    final KnowledgeStatistics stats = new KnowledgeStatistics(boards.boardCheckoutDirectory(board));
+    final Set<UUID> both = Set.of(product.entryId(), lesson.entryId());
+    stats.rate(pin.snapshot(), UUID.randomUUID(), Map.of(product.entryId(), 4, lesson.entryId(), 2));
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketId ticket = new TicketId("CA-261220-ABC234");
+    final OffsetDateTime at = OffsetDateTime.parse("2026-12-20T10:15Z");
+    for (int i = 0; i < 3; i++) {
+      final TicketPromptRequestDbo request = new TicketPromptRequestDbo(ticket, UUID.randomUUID(),
+          i == 0 ? PromptType.DESIGN : PromptType.IMPLEMENTATION, "Prompt", engine,
+          at.plusMinutes(i), Optional.of(pin.revision()));
+      final String message = i == 0 ? "{}" : i == 1 ? "{\"usedKnowledge\":[]}"
+          : "{\"usedKnowledge\":[\"" + product.entryId() + "\",\"" + lesson.entryId() + "\"]}";
+      final TicketPromptResponseDbo response = new TicketPromptResponseDbo(ticket, request.id(),
+          true, message, request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty());
+      stats.observe(pin, both, request, Optional.of(response));
+    }
+    products.saveMemory(product.toBuilder().memorySummary("Keep board filters")
+        .memory("Restore the selected category when the board reopens.").build());
+    lessons.update(lesson.entryId(), "Verify filter changes", lesson.content(), lesson.categories());
+    final String path = "/r/filters/knowledge";
+    for (final UUID id : both) {
+      final String editor = path + (id.equals(product.entryId()) ? "" : "/lessons");
+      final String url = path + "/usage/" + id;
+      mvc.perform(get(editor)).andExpect(status().isOk())
+          .andExpect(content().string(containsString(url)));
+      final String html = mvc.perform(get(url)).andExpect(status().isOk()).andReturn()
+          .getResponse().getContentAsString();
+      assertThat(html).contains("Previous 1", "Unrated", "Insufficient data", "50%",
+          "Usage history (3)", "no report", "unused", ticket.value(), "codex",
+          id.equals(product.entryId()) ? "4 / 5" : "2 / 5");
+    }
+    settings.knowledgeEnabled(board, false);
+    mvc.perform(get(path + "/usage/" + product.entryId())).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Collection is paused")))
+        .andExpect(content().string(containsString("50%")));
   }
 
   private BoardBaseDbo register(BoardBaseService boards, String id) throws Exception {

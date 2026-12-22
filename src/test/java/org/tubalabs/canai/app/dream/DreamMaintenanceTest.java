@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,11 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
+import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.knowledge.usage.EntryVersionDbo;
+import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
 import org.tubalabs.canai.board.memories.LessonService;
+import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -126,7 +131,12 @@ class DreamMaintenanceTest {
     final DreamFinding change = new DreamFinding(Action.CREATE, Kind.PRODUCT, Optional.empty(),
         Optional.empty(), "Filters", "Workflow", "Keep selections", ticket,
         "Confirmed by tester", "Prevent lost work");
-    final Dream reply = new Dream("Reviewed", List.of(), List.of(ticket), List.of(change));
+    final MemoryDbo product = products.createProduct("Colors", List.of("UI"), "Use blue.");
+    final LessonService lessons = memories.lessonsForBoard(BOARD);
+    final LessonDbo lesson = lessons.create("Colors", "Check contrast.", List.of("UI"),
+        Optional.empty());
+    final Dream reply = new Dream("Reviewed", List.of(product.entryId(), lesson.entryId()),
+        List.of(ticket), List.of(change), Map.of(product.entryId(), 5, lesson.entryId(), 2));
     final Harness harness = mock(Harness.class);
     when(harnesses.find("fixture")).thenReturn(Optional.of(harness));
     when(harness.enabled()).thenReturn(true);
@@ -153,7 +163,13 @@ class DreamMaintenanceTest {
         List.of()))).isInstanceOf(IllegalArgumentException.class);
     assertThat(reports.history(BOARD)).isEmpty();
     when(git.head(board)).thenReturn("c".repeat(40));
+    final LessonDbo edited = lessons.update(lesson.entryId(), "Contrast", lesson.content(),
+        lesson.categories());
     agent.open(BOARD, id).orElseThrow().record(reply);
+    final KnowledgeStatistics stats = new KnowledgeStatistics(board);
+    assertThat(stats.compare(EntryVersionDbo.product(product)).getFirst().generality()).contains(5);
+    assertThat(stats.compare(EntryVersionDbo.lesson(edited)).getFirst().generality()).isEmpty();
+    assertThat(stats.compare(EntryVersionDbo.lesson(edited)).getLast().generality()).contains(2);
     assertThat(agent.open(BOARD, id)).isEmpty();
     real.tickets().saveTicket(queued.toBuilder().status(TicketStatus.DONE)
         .ticketSubState(Optional.empty()).ready(false).build());
@@ -163,6 +179,6 @@ class DreamMaintenanceTest {
       assertThat(report.complete()).isTrue();
       assertThat(report.reviews().getFirst().state()).isEqualTo(DreamReviewDbo.State.AUTOMATIC);
     });
-    assertThat(products.getMemories()).hasSize(1);
+    assertThat(products.getMemories()).hasSize(2);
   }
 }

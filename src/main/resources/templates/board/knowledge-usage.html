@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Usage and versions')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page knowledge-page knowledge-usage">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1>Usage and versions</h1>
+  <a th:href="${product} ? @{/r/{id}/knowledge(id=${board.id},entry=${entry})}
+                         : @{/r/{id}/knowledge/lessons(id=${board.id},lesson=${entry})}"
+     th:text="|${product ? 'Product knowledge' : 'Lessons'} / ${title}|"></a>
+  <p th:if="${knowledgeDisabled == true}" role="status">Knowledge is disabled. Collection is paused.</p>
+  <section class="settings-shell">
+    <div class="settings-pane">
+      <h2>AI-reported usage</h2>
+      <p class="settings-note">The rate counts uses among supplies with a valid report. Missing reports are excluded.
+        Independent discoveries are counted separately. Tickets and last use include both sources.</p>
+      <div class="usage-table" tabindex="0" role="region" aria-label="Version comparison">
+        <table>
+          <thead>
+            <tr>
+              <th>Version</th><th>Supplied</th><th>Reports</th><th>Used</th><th>Use rate</th>
+              <th>Discovered</th><th>Distinct tickets</th><th>Last use (UTC)</th><th>Generality</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="v, i : ${versions}">
+              <th scope="row"><a th:href="|#version-${i.index}|"
+                  th:text="${i.first ? 'Current' : 'Previous ' + i.index}"></a></th>
+              <td th:text="${v.supplied()}"></td>
+              <td th:text="${v.reports()}"></td>
+              <td th:text="${v.used()}"></td>
+              <td th:text="${v.percentage().isPresent() ? v.percentage().get() + '%' : 'Insufficient data'}"></td>
+              <td th:text="${v.discovered()}"></td>
+              <td th:text="${v.tickets()}"></td>
+              <td th:text="${v.lastUse().isPresent() ? #temporals.format(v.lastUse().get(), 'yyyy-MM-dd HH:mm') : 'None'}"></td>
+              <td th:text="${v.generality().isPresent() ? v.generality().get() + ' / 5' : 'Unrated'}"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="settings-note">Dreaming rates generality independently. 1 means obvious to a competent AI.
+        5 means specialized and difficult to infer from the repository.</p>
+      <section class="usage-version" th:each="v, i : ${versions}" th:id="|version-${i.index}|">
+        <h2 th:text="${i.first ? 'Current version' : 'Previous ' + i.index}"></h2>
+        <dl>
+          <dt>Summary</dt><dd th:text="${v.text().summary()}"></dd>
+          <dt>Content</dt><dd th:text="${v.text().content()}"></dd>
+        </dl>
+        <p class="settings-note" th:if="${v.history().isEmpty()}">No recorded invocations.</p>
+        <details th:unless="${v.history().isEmpty()}">
+          <summary th:text="|Usage history (${v.history().size()})|"></summary>
+          <div class="usage-table" tabindex="0" role="region" aria-label="Invocation history">
+            <table>
+              <thead>
+                <tr><th>Ticket</th><th>Started (UTC)</th><th>Workflow</th><th>Engine</th><th>AI report</th><th>Exchange</th></tr>
+              </thead>
+              <tbody>
+                <tr th:each="item : ${v.history()}" th:with="engine=${item.engine()}">
+                  <td th:text="${item.ticket()}"></td>
+                  <td th:text="${#temporals.format(item.at(), 'yyyy-MM-dd HH:mm:ss')}"></td>
+                  <td th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(item.workflow().name(), '_', ' ')))}"></td>
+                  <td th:text="|${engine.harness() ?: ''} ${engine.mode()?.modelName() ?: ''} ${engine.effort() ?: ''}|"></td>
+                  <td th:switch="${item.result().name()}">
+                    <span th:case="'USED'">Supplied &middot; used</span>
+                    <span th:case="'OMITTED'">Supplied &middot; unused</span>
+                    <span th:case="'UNKNOWN'">Supplied &middot; no report</span>
+                    <span th:case="'DISCOVERED'">Discovered &middot; used</span>
+                  </td>
+                  <td><code th:text="${item.exchange()}"></code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -5,6 +5,8 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -115,13 +117,29 @@ public final class BoardPromptService implements PromptGeneratorService {
         + fields.get("allCategories") + "\n" + input.message();
   }
 
-  RenderedPrompt investigationFollowUp(PromptInput.Investigation input, boolean afterInterview)
-      throws IOException {
-    final ResponseContract contract = contracts.forRequest(ReplyKind.INVESTIGATION, List.of(),
-        List.of());
+  private static final String REQUEST = """
+      Write answer first. Only for a durable finding worth retaining, optionally include one
+      saveRequest after answer. Use PRODUCT for a confirmed product rule or LESSON for reusable
+      engineering advice. Supply a short summary, one category and complete standalone content.
+      Avoid duplicates and private data. Never write or claim it was saved. The user decides.
+      """;
+
+  RenderedPrompt discussion(PromptInput.Investigation input, boolean privateChat,
+      boolean resume, boolean afterInterview) throws IOException {
+    final boolean disabled = settings.get().knowledgeDisabled();
+    final boolean requests = !disabled && !privateChat;
+    final ResponseContract contract = contracts.discussion(requests);
+    final String instruction = requests ? REQUEST : "";
+    if (!resume) {
+      final PromptTemplate original = templates.get(PromptType.INVESTIGATION);
+      final PromptTemplate template = disabled ? withoutKnowledge(original) : original;
+      final RenderedPrompt base = assemble(template, InvestigationContext.fields(input, List.of()),
+          contract);
+      return new RenderedPrompt(base.type(), instruction + base.text(), contract);
+    }
     final String reset = afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
         + replyFormat(contract) + "\n\n" : "";
-    final String text = (settings.get().knowledgeDisabled() ? DISABLED : "")
+    final String text = (disabled ? DISABLED : instruction)
         + catalog.investigationProgress() + "\n\n" + reset
         + InvestigationContext.followUp(input);
     return new RenderedPrompt(PromptType.INVESTIGATION, text, contract);
@@ -251,7 +269,7 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     return new RenderedPrompt(rendered.type(), rendered.text(), rendered.contract(),
         kind == ReplyKind.IMPLEMENTATION ? values.version().snapshot().revisions() : Map.of(),
-        Optional.of(values.version().revision()));
+        Optional.of(values.version().revision()), values.supplied());
   }
 
   private TicketValues collect(PromptTemplate template, ReplyKind kind, PromptInput input,
@@ -276,7 +294,8 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     return new TicketValues(context.values(variables),
         kind == ReplyKind.REWRITE ? context.engines() : List.of(), version,
-        GoalVerification.read(store, input, kind));
+        GoalVerification.read(store, input, kind), template.type().tracksKnowledge()
+            ? Optional.of(context.supplied(variables)) : Optional.empty());
   }
 
   private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
@@ -294,7 +313,8 @@ public final class BoardPromptService implements PromptGeneratorService {
   static final String DISABLED = """
       Board Knowledge is disabled. Repository documentation governs product requirements.
       Ignore earlier Knowledge and Lessons and any requests to consult or generate them.
-      Leave required knowledge proposal and lesson arrays empty. Keep category instructions.
+      Leave any required knowledge proposal, lesson and usage arrays empty.
+      Keep category instructions.
       """;
 
   private static PromptTemplate withoutKnowledge(PromptTemplate template) {
@@ -312,6 +332,7 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   private record TicketValues(Map<String, String> fields, List<EngineChoice> engines,
-                              KnowledgeVersion version, Optional<GoalVerification> tests) {
+                              KnowledgeVersion version, Optional<GoalVerification> tests,
+                              Optional<Set<UUID>> supplied) {
   }
 }

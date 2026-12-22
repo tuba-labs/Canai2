@@ -45,6 +45,7 @@
   <th:block th:replace="~{fragments/knowledge :: currentFilter}"></th:block>
   <input type="hidden" th:if="${!advice and !creating}" name="entry" th:value="${selected.entryId()}">
   <h2 th:text="${advice ? 'Edit lesson' : (creating ? 'New entry' : 'Edit entry')}"></h2>
+  <a th:if="${selected != null}" th:href="@{/r/{id}/knowledge/usage/{key}(id=${board.id},key=${selected.entryId()})}">Usage and versions</a>
   <details class="knowledge-warning" th:if="${stale == true}" open>
     <summary>Current saved version</summary>
     <p th:unless="${advice}" th:text="${selected.title()}"></p>
