@@ -57,6 +57,9 @@ final class FixtureServer {
     send("{\"id\":3,\"result\":{\"turn\":{\"id\":\"current\"}}}");
     send("{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"" + THREAD
         + "\",\"turn\":{\"id\":\"other\",\"status\":\"failed\"}}}");
+    if (mode.equals("server-steer")) {
+      steer();
+    }
     messages(mode);
     if (mode.equals("server-cancel") || mode.equals("server-stuck")) {
       read();
@@ -100,6 +103,22 @@ final class FixtureServer {
         ? marker.replace("compact", "other") : marker);
     event("turn/completed", SCOPE, "\"turn\":{\"id\":\"other\",\"status\":\"failed\"}");
     finish(mode.equals("server-failed") ? "failed" : "completed");
+  }
+
+  private void steer() throws IOException {
+    for (final String outcome : new String[] {
+        "\"result\":{\"turnId\":\"current\"}", "\"error\":{\"code\":-32601}",
+        "\"result\":{\"turnId\":\"other\"}", "\"error\":{\"code\":-32602}",
+        "\"result\":{\"turnId\":\"current\"}"}) {
+      final String request = read();
+      final int start = request.indexOf("\"id\":\"") + 6;
+      final String id = request.substring(start, start + 36);
+      send("{\"id\":\"ignored\",\"result\":{\"turnId\":\"current\"}}");
+      send("{\"id\":\"" + id + "\"," + outcome + "}");
+    }
+    item("started", "reply", "commentary", "");
+    item("completed", "reply", "commentary", "{\\\"reply\\\":\\\"I will check that.\\\"}");
+    read(); // no receipt before completion
   }
 
   private void messages(String mode) {

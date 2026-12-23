@@ -203,6 +203,31 @@ class InvestigationController {
     return stream.open(access.feed(board, key), legacy.forRequest(request));
   }
 
+  private static void validateUploads(List<MultipartFile> attachments) {
+    if (attachments != null && (attachments.size() > 20
+        || attachments.stream().mapToLong(MultipartFile::getSize).sum() > 50L * 1024 * 1024)) {
+      throw new IllegalArgumentException("Attach up to 20 files totaling at most 50 MB.");
+    }
+  }
+
+  @PostMapping("/{key}/steer")
+  ResponseEntity<String> steer(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision, @RequestParam UUID submission,
+      @RequestParam(defaultValue = "") String text,
+      @RequestParam(required = false) List<MultipartFile> attachments,
+      @RequestParam(required = false) String[] attachmentIds) throws IOException {
+    validateUploads(attachments);
+    return switch (access.room(board, key).steer(revision, submission, text,
+        TicketRegistrationChildren.uploads(attachments, attachmentIds))) {
+      case ACCEPTED -> ResponseEntity.accepted().build();
+      case UNCONFIRMED -> ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
+      case UNSUPPORTED -> ResponseEntity.unprocessableEntity()
+          .body("This engine does not support live input. Your message was not sent.");
+      case REJECTED -> ResponseEntity.status(HttpStatus.CONFLICT)
+          .body("The engine rejected this message. Check the current attempt.");
+    };
+  }
+
   @PostMapping("/{key}/messages")
   @ResponseStatus(HttpStatus.ACCEPTED)
   void send(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
@@ -219,10 +244,7 @@ class InvestigationController {
       @RequestParam(required = false) String model, @RequestParam(required = false) String effort,
       @RequestParam(required = false) List<MultipartFile> attachments,
       @RequestParam(required = false) String[] attachmentIds) throws IOException {
-    if (attachments != null && (attachments.size() > 20
-        || attachments.stream().mapToLong(MultipartFile::getSize).sum() > 50L * 1024 * 1024)) {
-      throw new IllegalArgumentException("Attach up to 20 files totaling at most 50 MB.");
-    }
+    validateUploads(attachments);
     final Optional<EngineChoice> selected = model == null && effort == null ? Optional.empty()
         : Optional.of(engine(settings.loadTicketDefaults(board))
             .orElseThrow(() -> new IllegalArgumentException(

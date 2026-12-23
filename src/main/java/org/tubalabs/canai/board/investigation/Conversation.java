@@ -110,11 +110,15 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   }
 
   public Stream<InvestigationFileDbo> files() {
-    return turns.stream().flatMap(turn -> turn.attachments().stream());
+    return turns.stream().flatMap(turn -> Stream.concat(turn.attachments().stream(),
+        turn.live().stream().flatMap(entry -> entry.attachments().stream())));
   }
 
   public InvestigationFileDbo file(UUID id) {
     return files().filter(item -> item.id().equals(id)).findFirst().orElseThrow();
+  }
+
+  public record LiveEntry(LiveEntryDbo item, String text, List<InvestigationFileDbo> attachments) {
   }
 
   public record Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
@@ -122,12 +126,12 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
                      List<PromotionDbo> promotions,
                      List<InvestigationPromotion.Selection> pending, List<ExchangeDbo> attempts,
                      List<String> categories, Optional<Interview> assessment,
-                     Optional<KnowledgeRequest> saveRequest) {
+                     Optional<KnowledgeRequest> saveRequest, List<LiveEntry> live) {
     public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
         ExchangeDbo attempt, String answer, List<Proposal> proposals,
         List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
       this(message, text, attachments, attempt, answer, proposals, promotions, pending,
-          List.of(attempt), List.of(), Optional.empty(), Optional.empty());
+          List.of(attempt), List.of(), Optional.empty(), Optional.empty(), List.of());
     }
 
     public Proposal proposal(int number) {

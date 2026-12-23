@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,8 @@ import org.tubalabs.canai.integration.ai.ForkUnavailableException;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessSteering;
+import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.HarnessThread;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
@@ -49,6 +52,8 @@ class CodexServerRunTest {
   Path root;
   private HarnessRequest request;
   private Path response;
+  private final CompletableFuture<HarnessSteering> input = new CompletableFuture<>();
+  private final List<String> replies = new CopyOnWriteArrayList<>();
 
   private HarnessRun start(String mode, Optional<UUID> thread) {
     final EngineChoice choice = new EngineChoice("codex", new AIModel("fixture"),
@@ -56,12 +61,56 @@ class CodexServerRunTest {
     request = new HarnessRequest(choice, "Follow up\né", root, root.resolve("logs"),
         HarnessRequest.Access.READ_ONLY, update -> progress.add(update.message()),
         thread.map(id -> new HarnessThread(id, mode.startsWith("server-fork"))),
-        Optional.of((id, delta) -> deltas.add(id + ":" + delta)));
+        Optional.of(new HarnessRequest.ResponseText() {
+          @Override
+          public void append(String id, String delta) {
+            deltas.add(id + ":" + delta);
+          }
+
+          @Override
+          public void steering(HarnessSteering steering) {
+            input.complete(steering);
+          }
+
+          @Override
+          public void reply(String text) {
+            replies.add(text);
+          }
+        }));
     response = request.runDirectory().resolve("response.txt");
     when(cli.appServer()).thenReturn(FixtureCodex.command(mode, request.runDirectory()));
     when(cli.process(eq(request), eq(response), anyList()))
         .thenReturn(FixtureCodex.command("complete", response));
     return harness.start(request);
+  }
+
+  @Test
+  void routesReceiptsOnOneTurnAndSeparatesRepliesFromTheAnswer() throws Exception {
+    final HarnessRun run = start("server-steer", Optional.empty());
+    final HarnessSteering steering = input.get(8, TimeUnit.SECONDS);
+    for (final Delivery expected : List.of(Delivery.ACCEPTED, Delivery.UNSUPPORTED,
+        Delivery.UNCONFIRMED, Delivery.REJECTED, Delivery.ACCEPTED, Delivery.UNCONFIRMED)) {
+      final CompletableFuture<Delivery> receipt = new CompletableFuture<>();
+      steering.send("Check the cache", receipt::complete);
+      assertThat(receipt.get(8, TimeUnit.SECONDS)).isEqualTo(expected);
+    }
+    assertThat(HarnessRun.await(run, Duration.ofSeconds(8)).response())
+        .isEqualTo("{\"answer\":\"final\"}");
+    assertThat(replies).containsExactly("I will check that.");
+    assertThat(progress).containsExactly("Checking callers");
+    final List<String> requests = Files.readAllLines(root.resolve("logs/requests"));
+    assertThat(requests).hasSize(10);
+    for (final String line : requests.subList(4, 10)) {
+      final JsonNode request = json.readTree(line);
+      assertThat(request.path("method").asText()).isEqualTo("turn/steer");
+      assertThat(request.path("params")).isEqualTo(json.readTree("""
+          {"threadId":"%s","expectedTurnId":"current",
+           "input":[{"type":"text","text":"Check the cache"}]}
+          """.formatted(THREAD)));
+    }
+    final CompletableFuture<Delivery> late = new CompletableFuture<>();
+    steering.send("late", late::complete);
+    assertThat(late.join()).isEqualTo(Delivery.REJECTED);
   }
 
   @ParameterizedTest

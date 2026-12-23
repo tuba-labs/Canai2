@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -40,6 +41,8 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
+import org.tubalabs.canai.integration.ai.HarnessRequest.ResponseText;
+import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
@@ -66,6 +69,7 @@ public final class InvestigationRoom {
   private long snapshot;
   private HarnessProgress progress = new HarnessProgress(OptionalInt.empty(), "");
   private UUID attempt;
+  private LiveDiscussion discussion;
   private String messageId;
   private AnswerPreview preview;
   private long previewRevision;
@@ -113,6 +117,34 @@ public final class InvestigationRoom {
     final Operation operation = message.kind() == Kind.CHAT
         ? Operation.INVESTIGATION : Operation.SUGGESTION;
     start(operation, revision, message);
+  }
+
+  public Delivery steer(String revision, UUID submission, String text,
+      List<TicketAttachmentUpload> uploads) throws IOException {
+    try (final Permit ignored = admission.interactive(Operation.INVESTIGATION)) {
+      final CompletableFuture<Delivery> receipt;
+      synchronized (this) {
+        final Conversation chat = read();
+        if (discussion == null || stopping || !chat.revision().equals(revision)
+            || chat.header().archived() || chat.interview().isPresent()
+            || !chat.latest().orElseThrow().attempt().id().equals(attempt)) {
+          throw new InvestigationConflict("This attempt no longer accepts live input.");
+        }
+        discussion.requireAvailable();
+        if (store.local() && !text.equals(EvidenceText.withoutCredentials(text))) {
+          throw new IllegalArgumentException("Remove credentials before sending.");
+        }
+        final InvestigationMessage message = new InvestigationMessage(Kind.CHAT, text, uploads,
+            Optional.empty(), Optional.empty());
+        receipt = discussion.send(submission, store.stageInput(chat, submission, message));
+      }
+      return receipt.join();
+    }
+  }
+
+  void liveChanged() {
+    snapshot++;
+    update(progress);
   }
 
   public void compact(String revision) throws IOException {
@@ -259,7 +291,12 @@ public final class InvestigationRoom {
       continueChat(revision, message, retry);
     }
     final Conversation current = store.read(id);
-    attempt = current.turns().getLast().attempt().id();
+    final Conversation.Turn latest = current.turns().getLast();
+    attempt = latest.attempt().id();
+    if (latest.message().kind() == Kind.CHAT && latest.message().interview().isEmpty()
+        && !current.header().yolo()) {
+      discussion = new LiveDiscussion(this, store.live(), latest);
+    }
     preview = new AnswerPreview();
     publish(switch (kind) {
       case PLAN -> "Preparing a read-only plan…";
@@ -313,12 +350,13 @@ public final class InvestigationRoom {
       Optional<YoloInvestigation.Attempt> authorization) {
     final Conversation.Turn latest = current.turns().getLast();
     final UUID exchange = latest.attempt().id();
+    final ResponseText listener = discussion != null ? discussion : (key, delta) -> {
+      if (latest.message().interview().isEmpty()) {
+        append(exchange, key, delta);
+      }
+    };
     final InvestigationRunner.Updates updates = new InvestigationRunner.Updates(
-        report -> progress(exchange, report), (key, delta) -> {
-          if (latest.message().interview().isEmpty()) {
-            append(exchange, key, delta);
-          }
-        }, () -> discard(exchange), timer);
+        report -> progress(exchange, report), listener, () -> discard(exchange), timer);
     Optional<UUID> thread = Optional.empty();
     String error = "Operation interrupted.";
     try {
@@ -373,6 +411,10 @@ public final class InvestigationRoom {
       log.error("Could not save investigation response {}", id, e);
       return;
     } finally {
+      if (discussion != null) {
+        discussion.close();
+        discussion = null;
+      }
       worker = null;
       stopping = false;
       discard(attempt);
@@ -509,12 +551,13 @@ public final class InvestigationRoom {
   }
 
   private synchronized void progress(UUID exchange, HarnessProgress report) {
-    if (exchange.equals(attempt) && preview != null) {
+    if (exchange.equals(attempt) && preview != null
+        && (discussion == null || discussion.progress(report))) {
       update(report);
     }
   }
 
-  private synchronized void append(UUID exchange, String key, String delta) {
+  synchronized void append(UUID exchange, String key, String delta) {
     if (!exchange.equals(attempt) || preview == null) {
       return;
     }
@@ -531,6 +574,9 @@ public final class InvestigationRoom {
 
   private synchronized void discard(UUID exchange) {
     if (exchange.equals(attempt) && preview != null) {
+      if (discussion != null) {
+        discussion.close();
+      }
       messageId = null;
       preview = null;
       previewRevision++;

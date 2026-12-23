@@ -85,7 +85,7 @@ final class CodexProgress {
     return message(json.readTree(text));
   }
 
-  private boolean message(JsonNode update) {
+  boolean message(JsonNode update) {
     if (update == null || !update.isObject() || !update.has("progress")) {
       return false;
     }

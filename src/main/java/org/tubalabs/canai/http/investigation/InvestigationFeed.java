@@ -53,7 +53,10 @@ record InvestigationFeed(BoardBaseDbo board, InvestigationRoom room) {
       } else if (update.chat().isPresent()) {
         snapshot = update.snapshot();
         send(emitter, key, "conversation", view.snapshot(board, update));
-      } else {
+      }
+      // Preserve incremental events for existing consumers even when history also changed.
+      if (update.version() != seen && (update.chat().isEmpty()
+          || seen != -1 && update.preview().attempt().isPresent())) {
         if (!update.progress().equals(progress)) {
           send(emitter, key, "progress", view.progress(update.progress(), update.preview()));
         }
