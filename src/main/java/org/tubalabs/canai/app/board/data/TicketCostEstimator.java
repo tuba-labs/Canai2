@@ -12,6 +12,7 @@ import org.tubalabs.canai.board.ticket.prompts.PromptPricing;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.TokenCharges;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
@@ -33,6 +34,22 @@ public final class TicketCostEstimator implements TicketPromptResponseService.Pr
   @Override
   public Optional<PromptPricing> estimate(EngineChoice requested, Optional<EngineChoice> actual,
       TokenUsage usage) {
+    return rate(requested, actual, usage).map(rate -> new PromptPricing(rate, usage));
+  }
+
+  /** Investigations have recorded engines and usage but no saved price snapshots. */
+  public Optional<TokenCharges> charges(Optional<EngineChoice> engine, Optional<TokenUsage> usage) {
+    try {
+      return usage.flatMap(tokens -> engine
+          .flatMap(choice -> rate(choice, Optional.empty(), tokens))
+          .map(rate -> rate.breakdown(tokens)));
+    } catch (final IllegalArgumentException unavailable) {
+      return Optional.empty();
+    }
+  }
+
+  private Optional<TokenCost> rate(EngineChoice requested, Optional<EngineChoice> actual,
+      TokenUsage usage) {
     if (usage.uncachedInputTokens() < 0) {
       return Optional.empty();
     }
@@ -40,7 +57,7 @@ public final class TicketCostEstimator implements TicketPromptResponseService.Pr
     final EngineChoice key = new EngineChoice(
         used.harness() == null ? requested.harness() : used.harness(),
         used.mode() == null ? requested.mode() : used.mode(), null);
-    return rates.computeIfAbsent(key, this::load).map(rate -> new PromptPricing(rate, usage));
+    return rates.computeIfAbsent(key, this::load);
   }
 
   public List<TicketRunEstimate> estimateRuns(List<TicketPromptExchange> history) {

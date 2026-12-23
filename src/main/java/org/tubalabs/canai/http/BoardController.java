@@ -127,6 +127,7 @@ class BoardController {
       }
       model.addAttribute("investigations", chats);
       model.addAttribute("interviewUsage", overview.interviewUsage());
+      model.addAttribute("investigationCosts", overview.investigationCosts());
       model.addAttribute("investigationProgress", activity);
     } else {
       model.addAttribute("investigationError", true);

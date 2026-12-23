@@ -510,10 +510,12 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(path));
     mvc.perform(submit(page, caching).param("backgroundStatus", "12").param("tickets", "120")
             .param("lessons", "45").param("knowledge", "60").param("reviews", "")
-            .param("skills", "90"))
+            .param("skills", "90").param("problems", "600"))
         .andExpect(redirectedUrl(path + "#caching"));
     final CacheLifetimesDbo expected = CacheLifetimesDbo.builder().backgroundStatus(12).tickets(120)
-        .lessons(45).knowledge(60).skills(90).build();
+        .lessons(45).knowledge(60).skills(90).problems(600).build();
+    assertThat(mvc.perform(get(path)).andReturn().getResponse().getContentAsString())
+        .containsSubsequence("name=\"problems\"", "value=\"600\"");
     assertThat(settings.boardOverrides(board).testingBranch()).contains("test");
     assertThat(settings.cacheLifetimes(board)).isEqualTo(expected);
     mvc.perform(submit(page, path).param("testingBranch", "new"))
@@ -548,11 +550,16 @@ class BoardSettingsControllerTest {
       mvc.perform(submit(page, caching).param("skills", invalid))
           .andExpect(status().isBadRequest())
           .andExpect(content().string(containsString("data-active-tab=\"caching\"")));
+      mvc.perform(submit(page, caching).param("problems", invalid))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("data-active-tab=\"caching\"")));
     }
     assertThat(settings.boardOverrides(board).cacheSeconds()).contains(expected);
     mvc.perform(get(path)).andExpect(content().string(containsString("value=\"120\"")));
-    mvc.perform(submit(page, caching).param("skills", ""))
+    mvc.perform(submit(page, caching).param("skills", "").param("problems", "300"))
         .andExpect(redirectedUrl(path + "#caching"));
+    assertThat(mvc.perform(get(path)).andReturn().getResponse().getContentAsString())
+        .containsSubsequence("name=\"problems\"", "value=\"300\"");
     assertThat(settings.cacheLifetimes(board).skills()).isEqualTo(3600);
   }
 
