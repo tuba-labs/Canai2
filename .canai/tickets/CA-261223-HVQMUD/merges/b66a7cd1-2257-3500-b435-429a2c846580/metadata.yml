@@ -1,0 +1,9 @@
+ticketId: "CA-261223-HVQMUD"
+id: "b66a7cd1-2257-3500-b435-429a2c846580"
+source: "91846525ae296a629743747a9b846e309e02ffc6"
+inputs:
+  sourceBranch: "canai/CA-261223-HVQMUD"
+  source: "91846525ae296a629743747a9b846e309e02ffc6"
+  targetBranch: "test"
+  target: "cd38aa20c7a80e7712a838c7ff47273e25070c26"
+publicationIteration: 1

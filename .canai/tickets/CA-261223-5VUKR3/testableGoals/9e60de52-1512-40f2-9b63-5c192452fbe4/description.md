@@ -1,0 +1,1 @@
+Verify that historical token values are presented as interval totals, with cached input distinguished where available, and that no live tokens-per-minute readings or recent client IPs appear.

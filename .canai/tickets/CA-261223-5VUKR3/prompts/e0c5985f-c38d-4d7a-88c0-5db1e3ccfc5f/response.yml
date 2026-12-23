@@ -1,0 +1,18 @@
+ticketId: "CA-261223-5VUKR3"
+id: "e0c5985f-c38d-4d7a-88c0-5db1e3ccfc5f"
+successfullyCalled: true
+timestamp: "2026-12-23T15:41:31.4131463Z"
+tokenUse:
+  inputTokens: 5083
+  cachedInputTokens: 3072
+  outputTokens: 12
+timing:
+  elapsedMs: 3569
+  testMs: 0
+  commandMs: 0
+  modelMs: 1157
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00023782"

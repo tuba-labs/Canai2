@@ -1,0 +1,13 @@
+ticketId: "CA-261223-JJYXLH"
+id: "34d91902-84ce-44fe-b7a0-602022a04391"
+timing:
+  started: "2026-12-23T15:41:00.256627400Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 8896
+    INVOCATION: 8896
+    STARTUP: 1858
+    MODEL_REQUEST: 10754
+    PROMPT: 273
+    LAUNCH: 25

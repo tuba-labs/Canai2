@@ -1,0 +1,1 @@
+Verify that background collection continues while Metrics is closed and that the board dashboard retains its existing resource and board-specific usage behaviour.

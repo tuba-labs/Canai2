@@ -1,0 +1,16 @@
+ticketId: "CA-261223-BS36FM"
+id: "170a0935-c6c1-44fa-add2-5e13490caedf"
+timing:
+  started: "2026-12-23T15:39:44.993157300Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 23190
+    LAUNCH: 15
+    FETCH: 1945
+    SCHEDULING: 0
+    WORKSPACE: 5953
+    CHECKOUT: 368
+    PROMPT: 572
+    FIRST_INVOCATION: 18183
+    CLASSIFICATION: 4140

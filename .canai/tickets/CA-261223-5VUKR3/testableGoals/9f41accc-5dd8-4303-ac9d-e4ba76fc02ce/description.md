@@ -1,0 +1,1 @@
+With usage recorded on multiple boards, verify that token totals and trends equal the combined persisted usage for the selected period and that machine-wide measurements are counted only once.

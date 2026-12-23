@@ -1,0 +1,1 @@
+Leave Metrics open while new measurements are recorded. Verify that no recurring refresh requests occur and that the displayed snapshot remains unchanged until Refresh is pressed or the period changes.

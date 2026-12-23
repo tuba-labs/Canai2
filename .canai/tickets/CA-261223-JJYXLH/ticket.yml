@@ -1,0 +1,24 @@
+id: "CA-261223-JJYXLH"
+version: 3
+title: "Approve the complete Codebase Memory installation once and prevent repeated\
+  \ permission requests"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T15:40:56.4512443Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

@@ -1,0 +1,1 @@
+Successful installation preserves checksum and executable version verification and leaves agent configuration and automatic indexing unchanged.

@@ -1,0 +1,1 @@
+Open app-level Metrics after restarting Canai and verify that previously persisted resource and token history remains visible for the selected period.

@@ -1,0 +1,1 @@
+Press Refresh and verify that the selected period is retained, newly persisted measurements appear and the snapshot timestamp updates.

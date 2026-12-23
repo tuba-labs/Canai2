@@ -1,0 +1,1 @@
+One approval allows the current Codebase Memory distribution to be downloaded, installed and verified exactly once before the ticket enters Test for human acceptance.

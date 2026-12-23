@@ -1,0 +1,1 @@
+An interruption before installation begins does not unnecessarily consume a still-valid approval or cause an identical plan to be presented repeatedly.
