@@ -1,0 +1,9 @@
+ticketId: "CA-261223-Y7X3FU"
+id: "a8ca4e37-c7bd-3942-bc29-15587f529a04"
+source: "7875f4817c645bf694d04a2e7c05457dc2dd238b"
+inputs:
+  sourceBranch: "canai/CA-261223-Y7X3FU"
+  source: "7875f4817c645bf694d04a2e7c05457dc2dd238b"
+  targetBranch: "test"
+  target: "8f1baf881dbf3938ae9e2469e7420c1b9bd0f89d"
+publicationIteration: 1
