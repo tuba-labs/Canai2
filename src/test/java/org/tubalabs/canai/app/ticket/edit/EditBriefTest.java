@@ -5,10 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.tubalabs.canai.board.investigation.DraftRequirements;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 
@@ -19,10 +19,22 @@ class EditBriefTest {
       List.of());
   private final EditBrief brief = new EditBrief("", List.of(new DraftText(2, "Pinned",
       "Read " + reference, List.of("Required", "Export", "Also export"))),
-      new DraftRequirements(template), true, Set.of(2));
+      template, true, Set.of(2));
   private final String edit = """
       [{"number":2,"title":"Pinned","text":"See %s","goals":["Export"]}]
       """.formatted(reference);
+
+  @Test
+  void restoresTheFilledRequirementsAfterAnIndependentEdit() throws IOException {
+    final TicketTemplate views = new TicketTemplate(template.fields().toBuilder()
+        .description("Open ${url}").build(), List.of("Reload ${url}"), List.of());
+    final DraftText original = new DraftText(2, "Pinned", "Read " + reference,
+        List.of("Reload /settings", "Export"), Map.of("url", "/settings"));
+    final DraftText revised = new EditBrief("", List.of(original), views, true, Set.of(2))
+        .drafts(edit).getFirst();
+    assertThat(revised.text()).contains("Open /settings").doesNotContain("${url}");
+    assertThat(revised.goals()).containsExactly("Reload /settings", "Export");
+  }
 
   @Test
   void keepsRequiredGoalsAndTemplateTextWhileDroppingRedundancy() throws IOException {

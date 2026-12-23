@@ -9,11 +9,33 @@ import java.util.stream.Stream;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.TicketWork;
+import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 
 /** Enforce the saved minimum even when a model omits it or a batch is replayed. */
-public record DraftRequirements(TicketTemplate template) {
+public final class DraftRequirements {
+  private final TicketTemplate template;
+  private final Map<String, String> values = new LinkedHashMap<>();
+  private final TemplateText required;
+
+  public DraftRequirements(TicketTemplate template, Map<String, String> supplied) {
+    this.template = template;
+    if (template == null) {
+      required = null;
+      return;
+    }
+    final TemplateText patterns = TemplateText.from(template);
+    for (final String name : patterns.names()) {
+      values.put(name, supplied.getOrDefault(name, ""));
+    }
+    required = patterns.fill(values);
+  }
+
+  public String title(String title) {
+    return values.isEmpty() ? title : TemplateText.substitute(title, values);
+  }
+
   TicketWork work(TicketWork proposed) {
     if (template == null) {
       return proposed;
@@ -30,17 +52,18 @@ public record DraftRequirements(TicketTemplate template) {
     return new TicketWork(type, scope, resource);
   }
 
-  public String text(String title, String text) {
+  public String text(String title, String proposed) {
     if (template == null) {
-      return text;
+      return proposed;
     }
+    final String text = TemplateText.substitute(proposed, values);
     final List<String> missing = new ArrayList<>();
-    final String heading = template.fields().title();
+    final String heading = required.title();
     if (heading != null && !heading.isBlank() && !title.contains(heading)
         && !text.contains(heading)) {
       missing.add(heading);
     }
-    final String description = template.fields().description();
+    final String description = required.description();
     if (description != null && !description.isBlank() && !text.contains(description)) {
       missing.add(description);
     }
@@ -49,8 +72,12 @@ public record DraftRequirements(TicketTemplate template) {
   }
 
   public List<String> goals(List<String> suggested) {
-    return template == null ? suggested
-        : Stream.concat(template.goals().stream(), suggested.stream()).distinct().toList();
+    if (template == null) {
+      return suggested;
+    }
+    return Stream.concat(required.goals().stream(), suggested.stream()
+        .map(goal -> TemplateText.substitute(goal, values)))
+        .filter(goal -> !goal.isBlank()).distinct().toList();
   }
 
   List<String> categories(List<String> suggested) {

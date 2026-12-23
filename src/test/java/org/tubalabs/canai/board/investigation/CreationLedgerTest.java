@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -165,6 +166,36 @@ class CreationLedgerTest extends TicketRepositoryFixture {
   private static Draft linked(int number, String title, TicketId... ids) {
     return new Draft(number, title, "Model", List.of("Four seasons"), List.of(), List.of(),
         number == 1 ? List.of() : List.of(1), TicketWork.IMPLEMENTATION, List.of(ids));
+  }
+
+  @Test
+  void recoversFilledRequirementsOnceForEachTicket() throws IOException {
+    final TicketTemplateDbo fields = TicketTemplateDbo.builder().id(UUID.randomUUID())
+        .revision(UUID.randomUUID()).name("Views").title("Visit ${url}")
+        .description("Check ${url}").goals(2).build();
+    final TicketTemplate template = new TicketTemplate(fields,
+        List.of("Reload ${url}", "Keyboard works"), List.of());
+    final TicketCreation creation = order(new TicketOrder(true, 2, false, true, true, ENGINE,
+        CODER, fields.revision(), template));
+    final CreationLedger ledger = creation.ledger(store);
+    final CreationStateDbo state = creation.read();
+    ledger.stage(state, batch(
+        new Draft(1, "Visit /settings", "Check /settings", List.of("Reload /settings"),
+            List.of(), List.of(), List.of(), null, List.of(), Map.of("url", "/settings")),
+        new Draft(2, "Visit ${url}", "Extra", List.of("Reload ${url}"),
+            List.of(), List.of(), List.of(), null, List.of(), Map.of("url", "/reports"))));
+    open();
+    final CreationLedger recovered = new InvestigationStore(checkout).creation(chat, turn)
+        .ledger(store);
+    assertThat(recovered.recover(state)).isTrue();
+    assertThat(recovered.page(1)).hasSize(2).allSatisfy(entry -> {
+      final String url = entry.number() == 1 ? "/settings" : "/reports";
+      assertThat(entry.title()).isEqualTo("Visit " + url);
+      assertThat(store.description(entry.id())).containsOnlyOnce("Check " + url)
+          .doesNotContain("${url}");
+      assertThat(store.children(entry.id()).goals()).extracting(goal -> goal.text())
+          .containsExactly("Reload " + url, "Keyboard works");
+    });
   }
 
   @Test

@@ -234,7 +234,7 @@ public final class CreationLedger {
       final Selection edit = item.selection();
       final Draft draft = new Draft(edit.number(), edit.title(), edit.text(), edit.goals(),
           edit.categories(), List.copyOf(edit.attachmentIds()), edit.dependsOn(), edit.work(),
-          edit.dependsOnTicketIds());
+          edit.dependsOnTicketIds(), edit.templateValues());
       assignments.check(edit);
       if (item.editor().isPresent() || !draft.selection(creation.order, expected++).equals(edit)) {
         throw new InvestigationConflict("Review changed registration options before resuming.");

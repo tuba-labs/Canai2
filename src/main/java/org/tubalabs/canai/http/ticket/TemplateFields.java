@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
@@ -121,10 +122,10 @@ record TemplateFields(List<String> included) {
         .orElseThrow(() -> new IllegalArgumentException("Choose a valid engine.")) : null;
   }
 
-  static TicketRegistrationForm apply(TicketTemplate template, Choices choices) {
+  static TicketRegistrationForm apply(TicketTemplate template, TemplateText text, Choices choices) {
     final TicketRegistrationForm base = TicketRegistrationForm.empty(choices);
     final TicketTemplateDbo fields = template.fields();
-    return new TicketRegistrationForm(fields.title(), fields.description(), fields.branchSuffix(),
+    return new TicketRegistrationForm(text.title(), text.description(), fields.branchSuffix(),
         Objects.toString(fields.priority(), base.priority()), fields.color(),
         Objects.toString(fields.ready(), base.ready()),
         Objects.toString(fields.skipDesign(), base.skipDesign()),

@@ -214,6 +214,47 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void fillsTemplateOnceBeforeEditingAndKeepsSavedPatterns(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets) throws Exception {
+    registerBoard("views", "Views", true);
+    final String catalog = "/r/views/ticket-templates";
+    final String create = "/r/views/tickets/new";
+    final MvcResult empty = mvc.perform(get(catalog)).andReturn();
+    final String saved = mvc.perform(withToken(post(catalog), empty)
+        .param("templateName", "View change").param("included", "title", "description", "goals")
+        .param("title", "In view at ${url}").param("description", "Change [${detail}] at ${url}")
+        .param("goals", "Open ${url} and reload ${url}")).andExpect(status().is3xxRedirection())
+        .andReturn().getResponse().getRedirectedUrl();
+    final MvcResult template = mvc.perform(get(saved)).andReturn();
+    final Map<String, Object> data = template.getModelAndView().getModel();
+    final String id = data.get("templateId").toString();
+    final MvcResult prompt = mvc.perform(get(create).param("template", id))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(prompt.getResponse().getContentAsString()).containsOnlyOnce("name=\"value.url\"")
+        .containsOnlyOnce("name=\"value.detail\"").doesNotContain("Register ticket");
+    final MvcResult filled = mvc.perform(withToken(post(create + "/template"), prompt)
+        .param("template", id).param("revision", data.get("revision").toString())
+        .param("value.url", "/settings").param("value.detail", ""))
+        .andExpect(status().is3xxRedirection()).andReturn();
+    final String location = filled.getResponse().getRedirectedUrl();
+    assertThat(location).doesNotContain("settings");
+    final MvcResult editor = mvc.perform(get(location).session(
+        (MockHttpSession) filled.getRequest().getSession())).andExpect(status().isOk()).andReturn();
+    assertThat(editor.getResponse().getContentAsString()).contains("In view at /settings",
+        "Change [] at /settings", "Open /settings and reload /settings", "Register ticket");
+    mvc.perform(withToken(post("/r/views/tickets"), editor).param("title", "In view at /settings")
+        .param("description", "Edited /settings").param("priority", "LOW")
+        .param("implementationEngine.harness", "codex").param("designEngine.harness", "codex"))
+        .andExpect(status().is3xxRedirection());
+    final TicketGitRepoStorage store = tickets.forBoard(boards.find("views").orElseThrow());
+    assertThat(store.description(store.tickets().listActive().getFirst().id()))
+        .isEqualTo("Edited /settings");
+    mvc.perform(get(saved))
+        .andExpect(content().string(containsString("Change [${detail}] at ${url}")))
+        .andExpect(content().string(containsString("Open ${url} and reload ${url}")));
+  }
+
+  @Test
   void categoryTemplateAppliesOnlyOnceAndCanBeRenamedAndDeleted(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets,
       @Autowired BoardSettingsManager settings) throws Exception {

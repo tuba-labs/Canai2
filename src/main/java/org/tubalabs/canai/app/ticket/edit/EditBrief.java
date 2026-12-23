@@ -9,9 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.tubalabs.canai.app.agent.AgentJson;
-import org.tubalabs.canai.board.investigation.DraftRequirements;
+import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 
-record EditBrief(String context, List<DraftText> original, DraftRequirements required,
+record EditBrief(String context, List<DraftText> original, TicketTemplate required,
                  boolean automatic, Set<Integer> fixedTitles) {
   private static final JsonMapper JSON = JsonMapper.builder()
       .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
