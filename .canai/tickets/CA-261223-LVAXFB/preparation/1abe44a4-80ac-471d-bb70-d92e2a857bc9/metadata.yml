@@ -1,0 +1,16 @@
+ticketId: "CA-261223-LVAXFB"
+id: "1abe44a4-80ac-471d-bb70-d92e2a857bc9"
+timing:
+  started: "2026-12-23T22:54:09.737248100Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    WORKSPACE: 4375
+    CLASSIFICATION: 3216
+    INVOCATION: 10944
+    CHECKOUT: 671
+    PROMPT: 399
+    FETCH: 1811
+    FIRST_INVOCATION: 6719
+    SCHEDULING: 0
+    LAUNCH: 16

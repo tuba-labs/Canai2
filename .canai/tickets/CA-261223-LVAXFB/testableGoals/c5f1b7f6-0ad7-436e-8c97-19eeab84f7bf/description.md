@@ -1,0 +1,1 @@
+A failed automated rewrite leaves the valid draft available for review and editing.

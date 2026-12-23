@@ -1,0 +1,1 @@
+Dedicated Create with AI discovery, ordinary Implementation drafts that mention subtasks and separate-ticket breakdowns still produce the intended ticket types and respect existing template constraints and review permissions.

@@ -1,0 +1,13 @@
+ticketId: "CA-261223-LVAXFB"
+id: "e75ef81f-9b98-42d0-99a9-be357eaca824"
+timing:
+  started: "2026-12-23T22:54:09.737248100Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 6719
+    PROMPT: 177
+    INVOCATION: 6719
+    STARTUP: 1846
+    MODEL_REQUEST: 8565
+    LAUNCH: 14

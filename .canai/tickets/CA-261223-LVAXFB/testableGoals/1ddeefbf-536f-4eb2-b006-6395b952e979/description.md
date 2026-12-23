@@ -1,0 +1,1 @@
+A valid SEQUENTIAL proposal with empty scope and resource passes the advertised stage_ticket_drafts MCP schema in an ordinary Investigation.

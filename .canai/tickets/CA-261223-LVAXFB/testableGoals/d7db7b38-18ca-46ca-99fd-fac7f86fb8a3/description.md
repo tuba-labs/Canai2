@@ -1,0 +1,1 @@
+The rendered guidance for ordinary chat, follow-ups and reviewed Create tickets requests distinguishes a Sequential subtasks ticket from an Implementation ticket that mentions subtasks and a breakdown into independent tickets.
