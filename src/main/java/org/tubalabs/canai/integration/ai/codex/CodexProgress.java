@@ -3,6 +3,8 @@ package org.tubalabs.canai.integration.ai.codex;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectReader;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -60,14 +62,32 @@ final class CodexProgress {
       return;
     }
     final Optional<String> status = description(update.path(paired ? "message" : "status"), 120);
-    final Optional<WhipReaction> whip = description(update.path("whip"), 140)
-        .map(text -> new WhipReaction(run, ++reactionSequence, text));
     final Optional<AgentActivity> reported = paired ? Optional.of(AgentActivity.OTHER)
         : AgentActivity.parse(update.path("activity").textValue());
     reported.ifPresent(activity -> {
-      timing.report(activity, status, whip, time);
+      timing.report(activity, status, reaction(update.path("whip")), time);
       latest = OptionalInt.of(value.intValue());
     });
+  }
+
+  private Optional<WhipReaction> reaction(JsonNode field) {
+    // In-flight prompts from before the upgrade request a single string.
+    if (field.isTextual()) {
+      return description(field, 140)
+          .map(line -> new WhipReaction(run, ++reactionSequence, List.of(line)));
+    }
+    if (!field.isArray() || field.isEmpty() || field.size() > 3) {
+      return Optional.empty();
+    }
+    final List<String> lines = new ArrayList<>();
+    for (final JsonNode item : field) {
+      final Optional<String> line = description(item, 140);
+      if (line.isEmpty()) {
+        return Optional.empty();
+      }
+      lines.add(line.get());
+    }
+    return Optional.of(new WhipReaction(run, ++reactionSequence, lines));
   }
 
   private static Optional<String> description(JsonNode field, int limit) {

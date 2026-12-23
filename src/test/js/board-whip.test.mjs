@@ -12,7 +12,8 @@ globalThis.document = {
     return {
       classList: { toggle() {} },
       setAttribute() {},
-      append(message, close) { this.message = message.textContent; this.close = close; },
+      append(message, close) { this.firstElementChild = message; this.close = close; },
+      get message() { return this.firstElementChild.textContent; },
       remove() { this.card.bubble = null; }
     };
   }
@@ -53,7 +54,7 @@ test("strikes respect reduced motion and stop when their bubble is dismissed", t
   assert.equal(overlay, null);
 });
 
-test("repeat strikes replay the latest reaction across card replacement, waits and retries", t => {
+test("each report advances independently through refreshes, waits and dismissal", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const toggle = {
     closest: selector => selector === "#whip-toggle",
@@ -74,50 +75,58 @@ test("repeat strikes replay the latest reaction across card replacement, waits a
     board.click(event);
     return event.prevented;
   }
-  const a = card("a", "first", "1", "New boots!");
-  const b = card("b", "other", "1", "More ink!");
+  const lines = "EEP! Tests!|My fan is racing!|I AM THE TEST!";
+  const a = card("a", "first", "1", lines);
+  const b = card("b", "other", "1", "Beep!|My map!|I LOST NORTH!");
   click(toggle);
   assert.equal(click(a), true);
-  assert.equal(a.bubble.message, "New boots!");
+  assert.equal(a.bubble.message, "EEP! Tests!");
   click(b);
-  assert.equal(b.bubble.message, "More ink!");
+  assert.equal(b.bubble.message, "Beep!");
   t.mock.timers.tick(4000);
   const first = a.bubble;
   click(a);
   assert.equal(a.bubble, first);
-  assert.equal(a.bubble.message, "New boots!");
-  const updated = card("a", "first", "2", "A quill!");
+  assert.equal(a.bubble.message, "My fan is racing!");
+  const updated = card("a", "first", "1", lines);
   board.cards = [updated, b];
   refresh();
-  assert.equal(updated.bubble.message, "New boots!");
+  assert.equal(updated.bubble.message, "My fan is racing!");
   t.mock.timers.tick(1000);
   assert.equal(b.bubble, null);
   assert.equal(updated.bubble, first);
-  click(updated);
-  assert.equal(updated.bubble.message, "A quill!");
-  t.mock.timers.tick(5000);
-  assert.equal(updated.bubble, null);
-  click(updated);
-  assert.equal(updated.bubble.message, "A quill!");
+  click(b);
+  assert.equal(b.bubble.message, "My map!");
   updated.bubble.close.onclick();
   assert.equal(updated.bubble, null);
+  click(updated);
+  assert.equal(updated.bubble.message, "I AM THE TEST!");
+  click(updated);
+  assert.equal(updated.bubble.message, "I AM THE TEST!");
+  const next = card("a", "first", "2", lines);
+  board.cards = [next];
+  refresh();
+  assert.equal(updated.bubble, null);
+  assert.equal(b.bubble, null);
+  click(next);
+  assert.equal(next.bubble.message, "EEP! Tests!");
   const waiting = card("a");
   board.cards = [waiting];
   refresh();
   assert.equal(click(waiting), true);
   assert.equal(waiting.bubble, undefined);
-  const restored = card("a", "first", "2", "A quill!");
+  const restored = card("a", "first", "2", lines);
   board.cards = [restored];
   refresh();
   click(restored);
-  assert.equal(restored.bubble.message, "A quill!");
-  const retry = card("a", "retry", "2", "A new quill!");
+  assert.equal(restored.bubble.message, "My fan is racing!");
+  const retry = card("a", "retry", "2", lines);
   board.cards = [retry];
   refresh();
   assert.equal(restored.bubble, null);
   assert.equal(retry.bubble, undefined);
   click(retry);
-  assert.equal(retry.bubble.message, "A new quill!");
+  assert.equal(retry.bubble.message, "EEP! Tests!");
   document.keydown({ key: "Escape" });
   assert.equal(toggle["aria-pressed"], "false");
   assert.equal(click(retry), undefined);
