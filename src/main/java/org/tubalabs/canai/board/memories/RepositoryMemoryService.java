@@ -298,6 +298,27 @@ final class RepositoryMemoryService implements MemoryService {
   @Override
   public synchronized void saveCategory(String category, String revision, String expectedColor,
       String markdown, String color) throws IOException {
+    final CategoryInstructionsDbo current = reviewedCategory(category, revision, expectedColor);
+    final CategoryEditDbo edit = new CategoryEditDbo(current, markdown, expectedColor,
+        CardTint.fromRgb(color).map(CardTint::rgb).orElse(""));
+    invalidate();
+    instructionFiles.edits().prepare(edit);
+    refresh();
+  }
+
+  @Override
+  public synchronized void mergeCategory(String category, String revision, String expectedColor,
+      String destination) throws IOException {
+    final CategoryInstructionsDbo retired = reviewedCategory(category, revision, expectedColor);
+    if (!listCategories().contains(destination)) {
+      throw new MemoryReviewConflict("Choose an existing category. Reload the category list.");
+    }
+    final CategoryInstructionsDbo survivor = categoryInstructions(List.of(destination)).getFirst();
+    consolidate(new CategoryMergeDbo(retired, survivor, survivor.markdown(), null, expectedColor));
+  }
+
+  private CategoryInstructionsDbo reviewedCategory(String category, String revision,
+      String expectedColor) throws IOException {
     requireWritable();
     refresh();
     final String key = MemoryCategoryName.key(category);
@@ -309,11 +330,7 @@ final class RepositoryMemoryService implements MemoryService {
       throw new MemoryReviewConflict(
           "Category changed. Compare your draft with the saved values before trying again.");
     }
-    final CategoryEditDbo edit = new CategoryEditDbo(current, markdown, rgb,
-        CardTint.fromRgb(color).map(CardTint::rgb).orElse(""));
-    invalidate();
-    instructionFiles.edits().prepare(edit);
-    refresh();
+    return current;
   }
 
   @Override

@@ -26,14 +26,14 @@ import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.http.FormToken;
 
 @Controller
-@RequestMapping("/r/{id}/knowledge/categories")
+@RequestMapping("/r/{id}/knowledge")
 @RequiredArgsConstructor
 @Slf4j
 class CategoryInstructionsController {
   private final KnowledgePage page;
   private final BoardMemoryManager knowledge;
 
-  @GetMapping
+  @GetMapping("/categories")
   ModelAndView editor(@PathVariable("id") String id, HttpSession session,
       @RequestParam(name = "category", defaultValue = "") String category) throws IOException {
     final BoardBaseDbo board = page.board(id);
@@ -61,7 +61,30 @@ class CategoryInstructionsController {
     }
   }
 
-  @PostMapping
+  @PostMapping("/merges/manual")
+  ModelAndView merge(@PathVariable String id, HttpSession session, RedirectAttributes redirect,
+      @RequestParam String token, @RequestParam String category, @RequestParam String revision,
+      @RequestParam String expectedColor, @RequestParam String destination) throws IOException {
+    FormToken.require(session, token, "Reopen the category editor.");
+    final BoardBaseDbo board = page.board(id);
+    try {
+      knowledge.forBoard(board).mergeCategory(category, revision, expectedColor, destination);
+    } catch (final MemoryReviewConflict e) {
+      return KnowledgePage.error(editor(id, session, category), HttpStatus.CONFLICT,
+          e.getMessage());
+    } catch (final IllegalArgumentException e) {
+      return KnowledgePage.error(editor(id, session, category), HttpStatus.BAD_REQUEST,
+          e.getMessage());
+    } catch (final IOException | UncheckedIOException e) {
+      return KnowledgePage.unavailable(page.view(board, session, "categories"), e);
+    }
+    redirect.addAttribute("category", destination);
+    redirect.addFlashAttribute("knowledgeNotice",
+        "Merged “" + category + "” into “" + destination + "”.");
+    return new ModelAndView("redirect:/r/{id}/knowledge/categories");
+  }
+
+  @PostMapping("/categories")
   ModelAndView save(@PathVariable("id") String id, HttpSession session, RedirectAttributes redirect,
       @RequestParam("token") String token, @RequestParam("category") String category,
       @RequestParam("revision") String revision, @RequestParam("instructions") String instructions,
