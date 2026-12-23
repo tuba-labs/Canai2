@@ -1,0 +1,10 @@
+ticketId: "CA-261223-67VPSH"
+id: "5e4d0242-23a5-4320-883e-2de857533162"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+timestamp: "2026-12-23T01:18:24.2188289Z"
+contextRevision: "ea0100829fa61bfd409f7cb260b72e46a8c76473"

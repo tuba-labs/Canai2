@@ -1,10 +1,10 @@
 id: "CA-261223-67VPSH"
-version: 3
+version: 5
 title: "Enable MCP-driven investigations with approved plans for board information,\
   \ suggestions and backlog management"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "DESIGNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
