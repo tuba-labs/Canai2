@@ -26,6 +26,7 @@ import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
+import org.tubalabs.canai.board.investigation.InvestigationHistory;
 import org.tubalabs.canai.board.investigation.InvestigationMessage;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Review;
@@ -35,6 +36,8 @@ import org.tubalabs.canai.board.investigation.KnowledgeDecisionDbo;
 import org.tubalabs.canai.board.investigation.RequirementsInterview;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.memories.CategoryApplication;
+import org.tubalabs.canai.board.memories.CategoryDecisionDbo;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
@@ -80,6 +83,13 @@ public final class InvestigationRoom {
 
   synchronized Optional<HarnessProgress> activeProgress() {
     return running() ? Optional.of(progress) : Optional.empty();
+  }
+
+  public synchronized InvestigationHistory history(String revision) throws IOException {
+    if (running()) {
+      throw new InvestigationConflict("Wait for the investigation to finish.");
+    }
+    return store.history(id, revision);
   }
 
   public synchronized Conversation read() throws IOException {
@@ -282,6 +292,7 @@ public final class InvestigationRoom {
     if (!retry && (kind == Kind.CHAT || kind.yolo()) && "new".equals(revision)) {
       final InvestigationDbo draft = InvestigationDbo.draft(id).toBuilder()
           .yolo(kind.yolo()).sourceTicket(message.ticket().map(InvestigationTicket::id))
+          .sourceCategory(message.sourceCategory())
           .sourceDream(message.dream().map(DreamSnapshot::label))
           .privateTicket(message.ticket().filter(InvestigationTicket::privateTicket).isPresent())
           .build();
@@ -458,6 +469,14 @@ public final class InvestigationRoom {
     final Conversation chat = check(revision);
     store.requireIdle(chat);
     save(chat.header().toBuilder().title(title.strip()).archived(archived).build());
+  }
+
+  public synchronized void apply(CategoryDecisionDbo choice, CategoryApplication catalog)
+      throws IOException {
+    final Conversation chat = read();
+    store.requireIdle(chat);
+    store.apply(chat, choice, catalog);
+    save(chat.header());
   }
 
   public synchronized void decide(KnowledgeDecisionDbo decision, InvestigationKnowledge catalog)

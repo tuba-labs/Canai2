@@ -96,9 +96,11 @@ import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.investigation.InvestigationMessage;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.PromotionPlan;
+import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
@@ -877,6 +879,138 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void reviewsCategoryAcrossTurnsAndChecksBothSidesBeforeMerging(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired InvestigationManager manager,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    catalog.createProduct("Focus", List.of("Interface"), "Keep keyboard focus.");
+    catalog.createCategory("Layout");
+    catalog.createCategory("Accessibility");
+    memories.lessonsForBoard(board).create("Verify", "Measure contrast.", List.of("Layout"),
+        Optional.empty());
+    catalog.saveCategory("Layout", "", "", "Check layout.", "#137abc");
+    catalog.saveCategory("Interface", "", "", "Review navigation.", "");
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedInvestigationEngine(Optional.of(engine)).build());
+    final UUID key = UUID.randomUUID();
+    path = "/r/" + board.id() + "/investigations/" + key;
+    final String draft = body(mvc.perform(post(path + "?draft=true").session(session)
+        .param("ticketToken", token).param("category", "Layout").param("color", "#137abc")
+        .param("instructions", "Check spacing.")).andExpect(status().isOk()).andReturn());
+    assertThat(draft).contains("source-category", "Check spacing.")
+        .doesNotContain("id=\"yolo-mode");
+    assertThat(manager.exists(board, key)).isFalse();
+    assertThat(pending).isEmpty();
+    mvc.perform(local("messages", "new").param("sourceCategory", "Layout")
+        .param("categoryColor", "#137abc").param("categoryInstructions", "Check spacing.")
+        .param("categories", "Accessibility").param("text", "Are these categories related?"))
+        .andExpect(status().isAccepted());
+    room = manager.room(board, key);
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(first.request().prompt()).contains("Check spacing.", "Check layout.", "#137abc",
+        "Measure contrast.", "Interface", "categoryChange", "Accessibility");
+    first.complete("""
+        {"answer":"Should both cover navigation?"}
+        """, thread);
+    final Conversation asked = finished();
+    assertThat(asked.categories()).containsExactly("Accessibility");
+    mvc.perform(local("messages", asked.revision()).param("text", "Yes, combine them."))
+        .andExpect(status().isAccepted());
+    final Pending follow = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(follow.request().prompt()).contains("Check layout.", "categoryChange");
+    follow.complete("""
+        {"answer":"One category can cover spacing and navigation.","categoryChange":{
+        "action":"MERGE","other":"Interface","survivor":"Interface","color":"#318fbe",
+        "instructions":"Check spacing and navigation.","reason":"Both cover interface changes."}}
+        """, thread);
+    final Conversation reviewed = finished();
+    final String exchange = reviewed.lastAnswer().orElseThrow().id().toString();
+    final String expected = preview(mvc, exchange);
+    assertThat(catalog.listCategories()).contains("Layout", "Interface");
+    question(mvc, "Why keep Interface?");
+    assertThat(room.read().categories()).containsExactly("Accessibility");
+    assertThat(body(mvc.perform(get(path)).andReturn())).contains("source-category", "Layout");
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.history[1].categoryChange.action").value("MERGE"));
+    assertThat(preview(mvc, exchange)).isEqualTo(expected);
+    assertThat(pending).isEmpty();
+    confirmMerge(mvc, catalog, exchange, expected);
+  }
+
+  private String preview(MockMvc mvc, String exchange) throws Exception {
+    final String json = body(mvc.perform(get(path + "/category/" + exchange))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.conflict").value(true)).andReturn());
+    return new JsonMapper().readTree(json).get("expected").asText();
+  }
+
+  private void confirmMerge(MockMvc mvc, MemoryService catalog, String exchange, String expected)
+      throws Exception {
+    final String revision = catalog.categoryInstructions(List.of("Interface"))
+        .getFirst().revision();
+    catalog.saveCategory("Interface", revision, "", "Use keyboard navigation.", "#663344");
+    mvc.perform(local("category", "").param("exchange", exchange).param("expected", expected)
+        .param("survivor", "Interface").param("resolution", "Stale"))
+        .andExpect(status().isBadRequest());
+    final String renewed = preview(mvc, exchange);
+    mvc.perform(local("category", "").param("exchange", exchange).param("expected", renewed)
+        .param("survivor", "Interface")).andExpect(status().isBadRequest());
+    final MockHttpServletRequestBuilder approval = local("category", "")
+        .param("exchange", exchange).param("expected", renewed).param("survivor", "Interface")
+        .param("resolution", "Check spacing and navigation.");
+    mvc.perform(approval).andExpect(status().isNoContent());
+    mvc.perform(approval).andExpect(status().isConflict());
+    catalog.refresh();
+    assertThat(catalog.aliases().canonical("Layout")).isEqualTo("Interface");
+    assertThat(catalog.categoryColors().get("INTERFACE").rgb()).isEqualTo("#318fbe");
+    assertThat(catalog.categoryInstructions(List.of("Interface")).getFirst().markdown())
+        .isEqualTo("Check spacing and navigation.");
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.history[1].categoryChange").doesNotExist());
+  }
+
+  @Test
+  void disabledKnowledgeAllowsOnlyCategoryEdits(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired InvestigationManager manager,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    catalog.createProduct("Layout rule", List.of("Layout"), "Hidden product.");
+    memories.lessonsForBoard(board).create("Verify", "Hidden lesson.", List.of("Layout"),
+        Optional.empty());
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedInvestigationEngine(Optional.of(engine)).build());
+    settings.knowledgeEnabled(board, false);
+    final String editor = "/r/" + board.id() + "/knowledge/categories";
+    assertThat(body(mvc.perform(get(editor)).andExpect(status().isOk()).andReturn()))
+        .contains("Write with AI").doesNotContain("Delete category");
+    final UUID key = UUID.randomUUID();
+    path = "/r/" + board.id() + "/investigations/" + key;
+    mvc.perform(local("messages", "new").param("sourceCategory", "Layout")
+        .param("categoryColor", "").param("categoryInstructions", "Review spacing.")
+        .param("text", "Help with spacing.")).andExpect(status().isAccepted());
+    room = manager.room(board, key);
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(first.request().prompt()).contains("Review spacing.", "categoryChange")
+        .doesNotContain("Hidden product.", "Hidden lesson.", "saveRequest");
+    first.complete("""
+        {"answer":"Check gutters.","categoryChange":{"action":"EDIT","color":"#236afe",
+        "instructions":"Review gutters.","reason":"Keep layouts consistent."}}
+        """, thread);
+    final String exchange = finished().lastAnswer().orElseThrow().id().toString();
+    final String data = body(mvc.perform(get(path + "/category/" + exchange))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(data).doesNotContain("Hidden product.", "Hidden lesson.");
+    final String expected = new JsonMapper().readTree(data).get("expected").asText();
+    mvc.perform(local("category", "").param("expected", expected).param("exchange", exchange))
+        .andExpect(status().isNoContent());
+    assertThat(catalog.categoryColors().get("LAYOUT").rgb()).isEqualTo("#236afe");
+    assertThat(catalog.categoryInstructions(List.of("Layout")).getFirst().markdown())
+        .isEqualTo("Review gutters.");
+  }
+
+  @Test
   void waitsForPermissionAndRejectsReplay(@Autowired MockMvc mvc,
       @Autowired BoardMemoryManager memories) throws Exception {
     final Conversation chat = saveRequest(mvc, "PRODUCT");
@@ -1062,6 +1196,105 @@ class InvestigationControllerTest {
       assertThat(question(mvc, "Unchanged")).doesNotContain(lesson.entryId().toString());
     } finally {
       access.listening(0);
+    }
+  }
+
+  @Test
+  void reportsSelectedInvestigationsAndExportsAttempts(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards) throws Exception {
+    final InvestigationStore store = new InvestigationStore(boards.sourceCheckoutDirectory(board));
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), null);
+    when(harness.cost(engine)).thenReturn(Optional.of(TokenCost.perMillion(
+        BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE)));
+    final Conversation first = pricedChat(store, engine, "Search suggestions", 1,
+        List.of("Search", "Interface"));
+    final Conversation second = pricedChat(store, engine, "Filter by date", 2, List.of("Search"));
+    final Conversation third = pricedChat(store, engine, "Keyboard navigation", 3,
+        List.of("Interface"));
+    final Conversation last = pricedChat(store, engine, "Index refresh", 4, List.of());
+    final String home = "/r/" + board.id() + "/";
+    final String action = home + "investigations/statistics";
+    final String page = body(mvc.perform(get(home).session(session)).andReturn());
+    assertThat(page).containsSubsequence("investigation-actions", "formaction=\"" + action + "\"",
+        "Statistics</button>");
+    final String[] selected = {selection(first), selection(second), selection(third),
+        selection(last), selection(first)};
+    final String html = body(mvc.perform(post(action).session(session).param("ticketToken", token)
+        .param("selected", selected)).andExpect(status().isOk()).andReturn());
+    assertThat(html).containsOnlyOnce(selection(first)).containsSubsequence(
+        "Investigation statistics", "data-download", "action=\"" + action + "\"",
+        selection(second), "Export HTML report", "Selected investigations", ">4<", "$10.02",
+        "10,016,000", "Active", "Elapsed", "Most expensive", "Index refresh", "$4.00",
+        "Keyboard navigation", "Filter by date", "Cheapest", "Search suggestions", "$1.00",
+        "Filter by date", "Keyboard navigation", "Investigations by category", "Interface",
+        ">2<", "Search", ">2<", "Uncategorized", ">1<", "Usage by investigation",
+        home + "investigations/" + first.header().id(), "1,000,000", "3,000", "1,000",
+        "1,004,000", "Total", "$10.02")
+        .doesNotContain("Questions", "Private question", "Private prompt", "Private reply");
+    final String report = body(mvc.perform(post(action).session(session).param("ticketToken", token)
+            .param("selected", selected).param("download", "true"))
+        .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith("text/html"))
+        .andExpect(header().string("Content-Disposition",
+            "attachment; filename=\"investigation-statistics.html\"")).andReturn());
+    assertThat(report).containsSubsequence("Generated", "Investigation statistics", "UTC",
+        "Selected investigations", "$10.02", "10,016,000", "Most expensive",
+        "href=\"#" + last.header().id() + "\"", "Cheapest", "Investigations by category",
+        "Usage by investigation", "id=\"" + first.header().id() + "\"", "Search suggestions",
+        "Uncached input", "1,000,000", "Run 1", "Chat", "Attempt 1", "Failed", "Started",
+        "Finished", "Run 2", "Attempt 2", "Cached input", "3,000")
+        .doesNotContain("Questions", "Private question", "Private prompt", "Private reply",
+            "Private error", token, "ticketToken", "<script", "<link", "<form", home);
+    assertThat(store.read(first.header().id())).isEqualTo(first);
+  }
+
+  private Conversation pricedChat(InvestigationStore store, EngineChoice engine, String title,
+      int units, List<String> categories) throws IOException {
+    final UUID id = store.create(title).id();
+    final TurnDbo turn = store.begin(store.read(id), new InvestigationMessage(Kind.CHAT,
+        "Private question", List.of(), Optional.of(engine), Optional.of(categories)));
+    if (units == 1) {
+      store.exchanges().record(turn, new HarnessResult("Private reply", Optional.of(engine),
+          Optional.of(new TokenUsage(1000, OptionalLong.of(0), 0))));
+      store.exchanges().finish(turn, Status.FAILED, Optional.empty(), Optional.of("Private error"));
+      store.retry(store.read(id));
+    }
+    store.exchanges().prepare(turn, "test", FIRST, engine, "Private prompt", Optional.empty());
+    final long input = units * 1_000_000L + (units == 1 ? 2000 : 3000);
+    final TokenUsage usage = new TokenUsage(input, OptionalLong.of(3000), 1000);
+    store.exchanges().record(turn, new HarnessResult("{\"answer\":\"Private reply\"}",
+        Optional.of(engine), Optional.of(usage)));
+    store.exchanges().finish(turn, Status.COMPLETED, Optional.of(thread), Optional.empty());
+    return store.read(id);
+  }
+
+  @Test
+  void guardsInvestigationStatisticsAndLabelsMissingUsage(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards) throws Exception {
+    final String home = "/r/" + board.id() + "/";
+    final String action = home + "investigations/statistics";
+    final String empty = selection(room.read());
+    final InvestigationStore store = new InvestigationStore(boards.sourceCheckoutDirectory(board));
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("unpriced"), null);
+    final Conversation chat = pricedChat(store, engine, "Review <script>", 2, List.of());
+    mvc.perform(post(action).session(session).param("selected", empty).param("download", "true"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(action).session(session).param("ticketToken", token))
+        .andExpect(redirectedUrl(home));
+    mvc.perform(post(action).session(session).param("ticketToken", token).param("selected", "bad"))
+        .andExpect(status().isBadRequest());
+    final String html = body(mvc.perform(post(action).session(session).param("ticketToken", token)
+            .param("selected", empty, selection(chat)).param("download", "true"))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(html).contains("No fully priced investigations", "2,004,000 partial",
+        "Model pricing unavailable", "No runs recorded", "Review &lt;script&gt;")
+        .doesNotContain("<script>");
+    room.archive(room.read().revision());
+    final List<String> stale = List.of(empty, selection(room.read()), UUID.randomUUID() + ":gone");
+    for (final String invalid : stale) {
+      mvc.perform(post(action).session(session).param("ticketToken", token)
+              .param("selected", selection(chat), invalid).param("download", "true"))
+          .andExpect(redirectedUrl(home)).andExpect(header().doesNotExist("Content-Disposition"))
+          .andExpect(flash().attribute("ticketActionError", containsString("selection changed")));
     }
   }
 
@@ -1296,7 +1529,7 @@ class InvestigationControllerTest {
         .getResponse().getContentAsString(StandardCharsets.UTF_8);
     assertThat(html).contains("name=\"interview\" value=\"SINGLE\"",
         "name=\"interview\" value=\"BREAKDOWN\"", "value=\"suggest\"")
-        .doesNotContain("value=\"draft\"", "name=\"kind\"");
+        .doesNotContain("value=\"draft\"", "name=\"kind\"", "id=\"order-yolo-warning\"");
     assertThat(html).contains("name=\"aiTests\" checked=\"checked\"");
     assertThat(html).contains("id=\"ticket-proposal\"", "class=\"ticket-card\"",
         "aria-haspopup=\"dialog\"", "data-priority=\"MEDIUM\"", "<code></code>",
@@ -2886,6 +3119,10 @@ class InvestigationControllerTest {
         .revision(UUID.randomUUID()).name("Server").ticketType(TicketType.YOLO)
         .implementationEngine(new EngineChoice("codex", null, null)).ready(true).build();
     templates.save(board, new TicketTemplate(fields, List.of(), List.of()), Optional.empty());
+    final String page = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
+    assertThat(page).contains("data-type=\"YOLO\"",
+            "Each attempt requires separate human authorization.")
+        .containsPattern("id=\"order-yolo-warning\"[^>]*\\bhidden\\b");
     question(mvc, "Server work");
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
         .param("revision", finished().revision()).param("interview", "SINGLE")

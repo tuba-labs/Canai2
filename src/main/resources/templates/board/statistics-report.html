@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:with="heading=${investigation ? 'Investigation statistics' : 'Ready for RC statistics'},
+               noun=${investigation ? 'investigation' : 'ticket'}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="|${board.name} · Ready for RC statistics|"></title>
+  <title th:text="|${board.name} · ${heading}|"></title>
   <style>
     :root {
       color-scheme: light dark;
@@ -69,18 +71,19 @@
     <time th:datetime="${report.asOf}"
           th:text="${#temporals.format(report.asOf, 'd MMM yyyy · HH:mm:ss z', 'UTC')}"></time>
   </p>
-  <h1>Ready for RC statistics</h1>
+  <h1 th:text="${heading}"></h1>
   <p class="period" th:with="start=${report.period.firstCreated},
-                             end=${report.period.lastManualTest.orElse(null)}">
+                             end=${report.period.lastActivity.orElse(null)}">
     From <time th:datetime="${start}" th:text="${#temporals.format(start, 'd MMM yyyy')}"></time>
     <span th:if="${end != null}">to
       <time th:datetime="${end}" th:text="${#temporals.format(end, 'd MMM yyyy')}"></time>
-    </span> UTC · First ticket creation to latest handoff to Ready for RC
+    </span> UTC · <span th:text="${investigation ? 'First investigation creation to latest run'
+        : 'First ticket creation to latest handoff to Ready for RC'}"></span>
     <span th:if="${end == null}">(end date unavailable)</span>
   </p>
   <th:block th:replace="~{board/statistics :: overview}"></th:block>
   <details th:unless="${total.usage.rows.isEmpty()}" th:with="usage=${total.usage}">
-    <summary>Token counts and costs for all selected tickets</summary>
+    <summary th:text="|Token counts and costs for all selected ${noun}s|"></summary>
     <div class="breakdown">
       <dl th:fragment="charges(usage)" th:unless="${usage.rows.isEmpty()}">
         <div th:each="row : ${usage.rows}">
@@ -91,12 +94,14 @@
     </div>
   </details>
   <section class="usage">
-    <h2>Usage by ticket</h2>
-    <p>Expand a ticket for token costs, then a run for timing. Elapsed time starts at creation.
+    <h2 th:text="|Usage by ${noun}|"></h2>
+    <p th:if="${investigation}">Expand an investigation for token costs, then a run for timing.
+      <span th:replace="~{board/statistics :: investigationTime}"></span></p>
+    <p th:unless="${investigation}">Expand a ticket for token costs, then a run for timing. Elapsed time starts at creation.
       Active time includes queues and excludes pauses, human input and time in Ready for RC.</p>
-    <details th:each="ticket : ${report.tickets}" th:with="metrics=${ticket.totals}">
-      <summary th:id="${ticket.id.value}">
-        <span th:text="${ticket.title}"></span> <code th:text="${ticket.id.value}"></code>
+    <details th:each="item : ${report.items}" th:with="metrics=${item.totals}">
+      <summary th:id="${item.id}">
+        <span th:text="${item.title}"></span> <code th:text="${item.id}"></code>
         <span class="metrics">
           <span>Cost <b th:text="${metrics.cost()}"></b></span>
           <span>Tokens <b th:text="${metrics.tokens()}"></b></span>
@@ -104,23 +109,28 @@
           <span>Elapsed <b th:text="${metrics.elapsed}"></b></span>
         </span>
       </summary>
-      <div class="breakdown" th:with="runs=${ticket.runs()}">
+      <div class="breakdown" th:with="runs=${item.runs}">
         <dl th:replace="~{:: charges(${metrics.usage})}"></dl>
         <p th:unless="${metrics.usage.note.isEmpty()}" th:text="${metrics.usage.note}"></p>
         <p th:if="${runs.isEmpty()}">No runs recorded.</p>
-        <details th:each="run : ${runs}" th:with="timing=${run.timing.orElse(null)}">
+        <details th:each="run : ${runs}" th:with="timing=${run.timing.orElse(null)}, charges=${run.usage}">
           <summary>
             <span th:text="|Run ${runStat.count} · ${run.stage}|"></span>
             <span class="metrics">
-              <span>Cost <b th:text="${run.usage.totalCost}"></b></span>
-              <span>Tokens <b th:text="${run.usage.totalTokens}"></b></span>
+              <span>Cost <b th:text="${charges.totalCost}"></b></span>
+              <span>Tokens <b th:text="${charges.totalTokens}"></b></span>
+              <span th:if="${investigation}">Active <b th:text="${run.duration()}"></b></span>
               <span th:if="${timing != null}">Measured time <b th:text="${timing.elapsed}"></b></span>
             </span>
           </summary>
           <div class="breakdown">
-            <dl th:replace="~{:: charges(${run.usage})}"></dl>
-            <p th:unless="${run.usage.note.isEmpty()}" th:text="${run.usage.note}"></p>
-            <p th:if="${timing == null}">Timing unavailable.</p>
+            <dl th:replace="~{:: charges(${charges})}"></dl>
+            <p th:unless="${charges.note.isEmpty()}" th:text="${charges.note}"></p>
+            <dl th:if="${investigation}">
+              <div><dt>Started</dt><dd th:text="${#temporals.format(run.started, 'd MMM yyyy · HH:mm:ss z', 'UTC')}"></dd></div>
+              <div><dt>Finished</dt><dd th:text="${#temporals.format(run.completed.get(), 'd MMM yyyy · HH:mm:ss z', 'UTC')}"></dd></div>
+            </dl>
+            <p th:if="${!investigation && timing == null}">Timing unavailable.</p>
             <dl th:if="${timing != null}">
               <div th:each="share : ${timing.shares}">
                 <dt th:text="${share.label}"></dt><dd th:text="${share.duration}"></dd>

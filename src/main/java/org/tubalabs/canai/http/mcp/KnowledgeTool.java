@@ -8,10 +8,13 @@ import java.util.Locale;
 import java.util.Map;
 
 enum KnowledgeTool {
-  GET_PRODUCT_KNOWLEDGE("Read one complete, approved Product knowledge entry by ID."),
-  GET_LESSON("Read a complete advisory Lesson by ID. Lessons never override product requirements."),
+  GET_PRODUCT_KNOWLEDGE("Read one complete, approved Product knowledge entry by ID. "
+      + "It describes durable product behaviour, requirements and their rationale."),
+  GET_LESSON("Read one complete advisory Lesson by ID. Lessons capture reusable engineering "
+      + "discoveries, techniques and pitfalls. They never override product requirements."),
   LIST_CATEGORIES("Discover all knowledge categories for this board."),
-  SEARCH_KNOWLEDGE("Search approved products and advisory Lessons by text, category and kind.");
+  SEARCH_KNOWLEDGE("Search approved Product knowledge (product behaviour, requirements and "
+      + "rationale) and advisory engineering Lessons by text, category and kind.");
 
   private final String description;
 

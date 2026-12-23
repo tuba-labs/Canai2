@@ -101,6 +101,18 @@ test("AI-only tickets stay selectable for statistics and never enter approval re
   assert.ok(statistics.dialog.open);
 });
 
+test("investigation statistics navigates without archiving the selection", () => {
+  const view = approval([ticket("a"), ticket("b")], () => assert.fail("unexpected archive"),
+    "investigation-actions");
+  let stopped = false;
+  view.submit({ submitter: { value: "statistics" },
+    preventDefault() { assert.fail("statistics blocked"); },
+    stopPropagation() { stopped = true; } });
+  assert.ok(stopped);
+  assert.equal(view.status.textContent, "2 selected investigations");
+  assert.equal(view.status.bar, view.progress);
+});
+
 test("empty, complete and cancelled selections send no approval", async () => {
   const checks = [];
   const view = approval(checks, () => assert.fail("unexpected request"));

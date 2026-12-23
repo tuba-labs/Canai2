@@ -1,22 +1,26 @@
 <!doctype html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head('Ready for RC statistics')}"></head>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:with="heading=${investigation ? 'Investigation statistics' : 'Ready for RC statistics'},
+               noun=${investigation ? 'investigation' : 'ticket'}">
+<head th:replace="~{layout :: head(${heading})}"></head>
 <body>
 <header th:replace="~{layout :: nav('statistics')}"></header>
 <main class="settings-page test-statistics" th:with="total=${report.total}, offline=false">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <div class="board-heading">
-    <h1>Ready for RC statistics</h1>
-    <form method="post" data-download th:action="@{/r/{id}/tickets/statistics(id=${board.id})}">
+    <h1 th:text="${heading}"></h1>
+    <form method="post" data-download th:action="${investigation}
+          ? @{/r/{id}/investigations/statistics(id=${board.id})}
+          : @{/r/{id}/tickets/statistics(id=${board.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="selected" th:each="check : ${checks}"
-             th:value="|${check.id.value}:${check.iteration}|">
+             th:value="${check}">
       <button class="secondary-action" name="download" value="true" type="submit">Export HTML report</button>
     </form>
   </div>
   <th:block th:fragment="overview">
     <dl class="stat-summary">
-      <div><dt>Selected tickets</dt><dd th:text="${report.tickets.size()}"></dd></div>
+      <div><dt th:text="|Selected ${noun}s|"></dt><dd th:text="${report.items.size()}"></dd></div>
       <div><dt>Estimated cost</dt><dd th:text="${total.cost()}"></dd></div>
       <div><dt>Tokens</dt><dd th:text="${total.tokens()}"></dd></div>
       <div><dt>Active</dt><dd th:text="${total.active}"></dd></div>
@@ -25,22 +29,23 @@
     <p class="settings-note">Estimates sum known USD charges before rounding. Actual billing may differ.</p>
     <p class="settings-note" th:if="${!total.usage.note.isEmpty()}" th:text="${total.usage.note}"></p>
     <p class="settings-note" th:if="${report.unranked > 0}"
-       th:text="|${report.unranked} of ${report.tickets.size()} tickets lack complete pricing. Only fully priced tickets appear in the rankings.|"></p>
+       th:text="|${report.unranked} of ${report.items.size()} ${noun}s lack complete pricing. Only fully priced ${noun}s appear in the rankings.|"></p>
     <div class="settings-group test-comparisons">
       <section th:each="ranking, position : ${ {report.highest, report.lowest} }">
         <h2 th:text="${position.first ? 'Most expensive' : 'Cheapest'}"></h2>
         <ol>
-          <li th:each="ticket : ${ranking}">
-            <a th:href="${offline} ? |#${ticket.id.value}|
-                   : @{/r/{id}/tickets/{key}#ticket-statistics(id=${board.id},key=${ticket.id.value})}"
-               th:text="${ticket.title}" th:title="${ticket.id.value}"></a>
-            <strong th:text="${ticket.totals.cost()}"></strong>
+          <li th:each="item : ${ranking}">
+            <a th:fragment="itemLink" th:href="${offline} ? |#${item.id}|
+                   : (${investigation} ? @{/r/{id}/investigations/{key}(id=${board.id},key=${item.id})}
+                   : @{/r/{id}/tickets/{key}#ticket-statistics(id=${board.id},key=${item.id})})"
+               th:text="${item.title}" th:title="${item.id}"></a>
+            <strong th:text="${item.totals.cost()}"></strong>
           </li>
         </ol>
-        <p th:if="${ranking.isEmpty()}" class="settings-note">No fully priced tickets</p>
+        <p th:if="${ranking.isEmpty()}" class="settings-note" th:text="|No fully priced ${noun}s|"></p>
       </section>
       <section>
-        <h2>Tickets by category</h2>
+        <h2 th:text="${investigation ? 'Investigations by category' : 'Tickets by category'}"></h2>
         <dl>
           <div th:each="category : ${report.categories}">
             <dt th:text="${category.key}"></dt><dd th:text="${category.value}"></dd>
@@ -49,30 +54,33 @@
             <dt>Uncategorized</dt><dd th:text="${report.uncategorized}"></dd>
           </div>
         </dl>
-        <p class="settings-note">A ticket counts once in each of its categories.</p>
+        <p class="settings-note" th:if="${investigation}">Each investigation counts once per current expertise category.</p>
+        <p class="settings-note" th:unless="${investigation}">A ticket counts once in each of its categories.</p>
       </section>
     </div>
   </th:block>
   <section class="settings-group">
-    <h2 id="by-ticket">Usage by ticket</h2>
-    <p class="settings-note">Select a ticket to see its activity. Elapsed time runs from creation to this report.
+    <h2 id="by-item" th:text="|Usage by ${noun}|"></h2>
+    <p class="settings-note" th:if="${investigation}">Select an investigation to open its conversation.
+      <span th:fragment="investigationTime">Elapsed time runs from creation to the last run.
+        Active time adds up all attempts, including retries, and excludes gaps between them.</span></p>
+    <p class="settings-note" th:unless="${investigation}">Select a ticket to see its activity. Elapsed time runs from creation to this report.
       Active time includes queues and excludes pauses, human input and time in Ready for RC.</p>
     <div class="stat-scroll">
-      <table class="work-table statistics" aria-labelledby="by-ticket">
+      <table class="work-table statistics" aria-labelledby="by-item">
         <thead>
         <tr>
-          <th scope="col">Ticket</th><th scope="col">Elapsed</th><th scope="col">Active</th>
+          <th scope="col" th:text="${investigation ? 'Investigation' : 'Ticket'}"></th><th scope="col">Elapsed</th><th scope="col">Active</th>
           <th scope="col" title="Uncached input tokens">Input</th>
           <th scope="col" title="Cached input tokens">Cached</th>
           <th scope="col">Output</th><th scope="col">Tokens</th><th scope="col">Cost</th>
         </tr>
         </thead>
         <tbody>
-        <tr th:each="ticket : ${report.tickets}" th:with="metrics=${ticket.totals}">
+        <tr th:each="item : ${report.items}" th:with="metrics=${item.totals}">
           <th scope="row">
-            <a th:href="@{/r/{id}/tickets/{key}#ticket-statistics(id=${board.id},key=${ticket.id.value})}"
-               th:text="${ticket.title}"></a>
-            <code th:text="${ticket.id.value}"></code>
+            <a th:replace="~{:: itemLink}"></a>
+            <code th:unless="${investigation}" th:text="${item.id}"></code>
           </th>
           <th:block th:fragment="values">
             <td th:text="${metrics.elapsed}"></td><td th:text="${metrics.active}"></td>

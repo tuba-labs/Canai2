@@ -2,6 +2,7 @@ package org.tubalabs.canai.http.ticket.statistics;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayDeque;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,10 @@ import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Request;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Response;
+import org.tubalabs.canai.http.statistics.ReportItem;
+import org.tubalabs.canai.http.statistics.ReportRun;
 
 record SelectedTest(TicketId id, int iteration) {
   static SelectedTest parse(String value) {
@@ -32,7 +37,7 @@ record SelectedTest(TicketId id, int iteration) {
     }
   }
 
-  Snapshot read(TicketGitRepoStorage store, TicketCostEstimator estimator, long now) {
+  ReportItem read(TicketGitRepoStorage store, TicketCostEstimator estimator, long now) {
     return store.readSnapshot(id, () -> {
       final TicketMetadata ticket = store.metadata(id);
       if (ticket.status() != TicketStatus.TEST || ticket.responseVersion() != iteration) {
@@ -47,8 +52,9 @@ record SelectedTest(TicketId id, int iteration) {
       // Runs partition the windows on the detail page but do not affect their totals.
       final long active = events.isEmpty() && changes.isEmpty() ? -1
           : ElapsedLedger.measure(windows, new ArrayDeque<>(), now, false).active();
-      return new Snapshot(id, ticket.title(), categories,
-          estimator.estimateRuns(store.prompts().history(id)),
+      final List<ReportRun> runs = estimator.estimateRuns(store.prompts().history(id)).stream()
+          .map(SelectedTest::run).sorted(Comparator.comparing(ReportRun::started)).toList();
+      return new ReportItem(id.value(), ticket.title(), categories, runs,
           Math.max(0, now - windows.getFirst().start()), active, ticket.created(),
           manualTestEntry(changes, events));
     });
@@ -65,8 +71,14 @@ record SelectedTest(TicketId id, int iteration) {
     return Optional.empty();
   }
 
-  record Snapshot(TicketId id, String title, List<String> categories, List<TicketRunEstimate> runs,
-                  long elapsed, long active, OffsetDateTime created,
-                  Optional<OffsetDateTime> manualTest) {
+  private static ReportRun run(TicketRunEstimate estimate) {
+    final Request request = estimate.exchange().request();
+    final Optional<Response> response = estimate.exchange().response();
+    final String stage = StatisticsRun.stage(request.type());
+    final String suffix = response.map(item -> item.successfullyCalled() ? "" : " · Failed")
+        .orElse(" · No response");
+    return new ReportRun(stage + suffix, request.timestamp(), estimate.tokens(), estimate.usd(),
+        estimate.retrospective(), response.flatMap(Response::timing),
+        response.map(Response::timestamp));
   }
 }

@@ -99,6 +99,51 @@ class MemoryControllerTest {
   }
 
   @Test
+  void rewritesAnExistingEntryDraftWithoutSavingIt(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings, @Autowired BoardPromptManager prompts)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "library");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().maxFactCharacters(Optional.of(80))
+        .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, null))).build());
+    prompts.forBoard(board).templates().save(PromptType.FACT_REWRITE,
+        "Shorten to ${maxFactCharacters}\n${entryText}");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo saved = catalog.createProduct("Board filters", List.of("Board"),
+        "Keep filters when the board refreshes.\n"
+            + "People monitoring a busy board should always see the same category after a refresh.");
+    final String path = "/r/library/knowledge/entries";
+    final String url = path + "/rewrite";
+    final String entry = saved.entryId().toString();
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String html = mvc.perform(get(path).session(session).param("entry", entry))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("data-rewrite-url=\"" + url + "\"", "data-fact-limit=\"80\"",
+        "Rewrite to fact", "Use in entry", "Save entry");
+    doReturn(true).when(harness).enabled();
+    doReturn(completed("Keep category and search filters on refresh.")).when(harness).start(any());
+    final String body = saved.memory() + " Keep the search filter too.";
+    mvc.perform(post(url).session(session).param("token", "wrong").param("entry", entry)
+        .param("revision", saved.revision()).param("body", body)).andExpect(status().isForbidden());
+    mvc.perform(post(url).session(session).param("token", token).param("entry", entry)
+        .param("revision", "stale").param("body", body)).andExpect(status().isConflict());
+    mvc.perform(post(url).session(session).param("token", token).param("entry", entry)
+        .param("revision", saved.revision()).param("body", body))
+        .andExpect(status().isOk())
+        .andExpect(content().json("{\"fact\":\"Keep category and search filters on refresh.\"}"));
+    final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(request.capture());
+    assertThat(request.getValue().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(request.getValue().prompt()).endsWith("Shorten to 80\n" + body);
+    assertThat(catalog.find(saved.entryId())).contains(saved);
+    settings.knowledgeEnabled(board, false);
+    mvc.perform(post(url).session(session).param("token", token).param("entry", entry)
+        .param("revision", saved.revision()).param("body", body)).andExpect(status().isConflict());
+  }
+
+  @Test
   void rewritesOnlyPendingResultsWithoutPublishingOrReplacingEdits(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
       @Autowired BoardSettingsManager settings, @Autowired BoardPromptManager prompts)
@@ -122,8 +167,9 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("data-rewrite-url=\"" + url + "\"")))
         .andExpect(content().string(containsString("data-fact-limit=\"4\"")))
         .andExpect(content().string(containsString("17 characters")));
-    mvc.perform(get(path + "/new")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("data-fact-limit=\"4\"")));
+    final String create = mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(create).contains("data-fact-limit=\"4\"").doesNotContain("data-rewrite-fact");
     mvc.perform(post(url).session(session).param("token", "wrong").param("body", "Draft"))
         .andExpect(status().isForbidden());
     mvc.perform(post(url).session(session).param("token", token).param("body", "Draft")
@@ -158,7 +204,17 @@ class MemoryControllerTest {
     final MemoryService catalog = knowledge.forBoard(board);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     catalog.createProduct("Template variables", List.of("prompts"), "Expand variables once.");
+    final String path = "/r/templates/knowledge/merges";
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(model().attribute("canDiscover", false))
+        .andExpect(content().string(containsString("Add at least two categories")));
     catalog.createCategory("workflow");
+    final String html = mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(model().attribute("canDiscover", true))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("data-submit-progress=\"category-discovery-progress\"",
+        "</form>", "role=\"status\"", "id=\"category-discovery-progress\" hidden",
+        "aria-label=\"Category comparison\"", "Comparing categories…");
     knowledge.lessonsForBoard(board).create("Test literal placeholders", "Try nested variables.",
         List.of("prompt"), Optional.empty());
     catalog.saveCategoryInstructions("prompts", "Keep template examples current.", "");
@@ -170,7 +226,6 @@ class MemoryControllerTest {
     final RenderedPrompt before = prompts.forBoard(board).render(PromptType.DESIGN, input);
     final TicketPromptRequestDbo saved = store.prompts().create(id, PromptType.DESIGN, engine,
         before.text(), before.contextRevision());
-    final String path = "/r/templates/knowledge/merges";
     final MockHttpSession session = new MockHttpSession();
     final String token = FormToken.forSession(session);
     final String reply = """
@@ -482,7 +537,7 @@ class MemoryControllerTest {
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(html).contains("Delayed response", "Use a fake clock.", origin.source(),
         origin.exchange().toString(), "/r/advice/tickets/" + ticket.id(), "cannot override")
-        .doesNotContain("Another lesson");
+        .doesNotContain("Another lesson", "data-rewrite-fact");
     final String action = lessons + "/" + lesson.entryId();
     final MockHttpSession session = new MockHttpSession();
     final String token = FormToken.forSession(session);
@@ -652,17 +707,26 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("No category takes priority")));
     final MockHttpSession session = new MockHttpSession();
     final String token = FormToken.forSession(session);
-    mvc.perform(post(path + "/color").session(session).param("token", token)
-        .param("category", "UI").param("expectedColor", "").param("color", "BLUE"))
+    mvc.perform(post(path).session(session).param("token", token)
+        .param("category", "UI").param("expectedColor", "").param("color", "#123abc")
+        .param("revision", "").param("instructions", "Test menus."))
         .andExpect(redirectedUrl(path + "?category=UI"));
     final String html = mvc.perform(get(path).param("category", "UI")).andReturn()
         .getResponse().getContentAsString();
-    assertThat(html).contains("name=\"expectedColor\" value=\"BLUE\"");
-    mvc.perform(post(path + "/color").session(session).param("token", token)
-        .param("category", "UI").param("expectedColor", "").param("color", "GREEN"))
-        .andExpect(status().isConflict());
-    mvc.perform(post(path + "/color").session(session).param("token", token)
-        .param("category", "UI").param("expectedColor", "BLUE").param("color", ""))
+    assertThat(html).contains("name=\"expectedColor\" value=\"#123abc\"", "type=\"color\"",
+        "Test menus.", "No color", "Write with AI").containsOnlyOnce(">Save</button>")
+        .doesNotContain("Save instructions", "Save color", "Clear field", "Ask AI");
+    final String saved = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
+    mvc.perform(post(path).session(session).param("token", token)
+        .param("category", "UI").param("expectedColor", "").param("color", "#abcdef")
+        .param("revision", saved).param("instructions", "My draft"))
+        .andExpect(status().isConflict())
+        .andExpect(content().string(containsString("My draft")))
+        .andExpect(content().string(containsString("<p>#123abc</p>")))
+        .andExpect(content().string(containsString("#abcdef")));
+    mvc.perform(post(path).session(session).param("token", token)
+        .param("category", "UI").param("expectedColor", "#123abc").param("noColor", "true")
+        .param("revision", saved).param("instructions", ""))
         .andExpect(redirectedUrl(path + "?category=UI"));
     assertThat(catalog.categoryColors()).isEmpty();
     mvc.perform(post(path).session(session).param("token", "wrong").param("category", "UI")
@@ -772,6 +836,27 @@ class MemoryControllerTest {
   }
 
   @Test
+  void showsAllAndTheCurrentCategoryAsRadioChoices(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "choices");
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createProduct("Dialogs", List.of("UI"), "Restore focus.");
+    catalog.createCategory("Testing");
+    final String path = "/r/choices/knowledge/entries";
+    final String radio = "type=\"radio\" name=\"category\" value=\"";
+    final String all = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(all).contains("role=\"radiogroup\"", radio + "\" checked=\"checked\"> All",
+        radio + "Testing\"", radio + "UI\"").doesNotContain("knowledge-filter-category",
+        ">Filter</button>");
+    final String missing = mvc.perform(get(path).param("category", "Former"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(missing).contains(radio + "Former\" checked", "No entries match")
+        .doesNotContain(radio + "\" checked");
+  }
+
+  @Test
   void combinesTextAndCategoryAndKeepsOnlyMatchingFiltersAfterEdits(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {
@@ -786,7 +871,8 @@ class MemoryControllerTest {
         .andExpect(status().isOk()).andExpect(model().attribute("selected", entry))
         .andReturn().getResponse().getContentAsString();
     assertThat(html).contains(selected + "&amp;category=UI&amp;text=FOCUS", "Clear filters",
-        "name=\"text\" value=\"FOCUS\"").doesNotContain(">Menus<", ">Tests<");
+        "name=\"text\" value=\"FOCUS\"", "type=\"radio\" name=\"category\" value=\"UI\" checked")
+        .doesNotContain(">Menus<", ">Tests<");
     mvc.perform(get(path).param("text", "unknown")).andExpect(status().isOk())
         .andExpect(model().attributeDoesNotExist("selected"))
         .andExpect(content().string(containsString("No entries match")));

@@ -44,6 +44,7 @@
   <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, 'RUNNING')}"></ul>
 </section>
 <section class="lane" th:fragment="lane(stage, label, tickets)"
+         th:hidden="${stage == 'NEEDS_INPUT' and autoHideNeedsInput and #lists.isEmpty(tickets)}"
          th:attr="data-stage=${stage},aria-labelledby=${stage + '-title'}">
   <div class="lane-heading"
        th:remove="${stage == 'MANUAL_TEST' || stage == 'NEEDS_INPUT' ? 'none' : 'tag'}">
@@ -157,6 +158,7 @@
                waiting=${runningTickets.queued.get(ticket.id)},
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
                    ? #strings.capitalize(#strings.toLowerCase(#strings.replace(ticket.ticketSubState.get().name(), '_', ' '))) : null}"
+      th:style="${boardRows.tickets.get(ticket.id).tintStyle()}"
       th:attr="data-board-card=${ticket.id.value},
                aria-description=${type == 'IMPLEMENTATION' ? 'Implementation' : null},
                data-filter-title=${manual ? ticket.title : null},

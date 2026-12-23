@@ -2,6 +2,7 @@ import { interviewComposer } from "./investigation-interview.js";
 import { setupOrder, creationProgress } from "./investigation-creation.js";
 import { investigationMode, planReview } from "./investigation-yolo.js";
 import { investigationPost } from "./investigation-post.js";
+import { bindCategory, categoryRequest } from "./investigation-category.js";
 import { knowledgeRequest, syncKnowledgeReview } from "./investigation-knowledge.js";
 import { restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
@@ -17,6 +18,7 @@ import { setupSounds } from "./notification-sounds.js";
 const byId = id => document.getElementById(id);
 const page = document.querySelector(".investigation");
 const base = location.pathname;
+bindCategory(byId("source-category"));
 const composer = byId("composer");
 const expertise = byId("investigation-expertise");
 const showExpertise = investigationExpertise(expertise);
@@ -31,7 +33,7 @@ const observeReplies = watchReplies(page.dataset.board, chatId, transcript);
 const notifyChanges = conversationNotifications(page.dataset.board, chatId, setupSounds(),
   Number(page.dataset.answerCount));
 const options = byId("ticket-options");
-if (options) setupOrder(options);
+if (options) setupOrder(options, byId("suggest"));
 const interview = options && interviewComposer(composer, updateActions, post);
 const jump = byId("jump-bottom");
 let chat;
@@ -149,7 +151,7 @@ function reconcile(action, conflict) {
 
 async function post(action, data, report) {
   if (posting || refreshing || (!warning.hidden && action !== "stop") || !chat
-      || (running() && !["stop", "steer", "knowledge"].includes(action))) {
+      || (running() && !["stop", "steer", "knowledge", "category"].includes(action))) {
     return false;
   }
   const before = chat.revision;
@@ -235,6 +237,12 @@ composer.onsubmit = async event => {
     draftRevision = chat.revision;
   }
   const form = new FormData(composer);
+  const category = byId("source-category")?.dataset;
+  if (category && chat.revision === "new") {
+    form.set("sourceCategory", category.name);
+    form.set("categoryColor", category.color);
+    form.set("categoryInstructions", category.instructions);
+  }
   if (live) form.set("submission", attachmentId());
   const replying = Boolean(chat.interview);
   if (replying && !interview.submit(form)) return;
@@ -286,7 +294,6 @@ async function compact() {
 }
 
 byId("stop").onclick = () => post("stop");
-if (options) byId("suggest").onclick = () => options.showModal();
 if (options) byId("draft-now").onclick = async () => {
   if ((text.value.trim() || pending.size)
       && !confirm("Draft without your unsent message and files? They will stay in the composer.")) return;
@@ -400,7 +407,8 @@ function showLive(turn, expanded) {
       const list = log.lastChild;
       const percent = Number.isInteger(entry.percent) ? " \u00b7 ~" + entry.percent + "%" : "";
       list.append(element("li", entry.text + percent));
-      log.firstChild.textContent = "Progress (" + list.childElementCount + ")";
+      log.firstChild.replaceChildren("Progress (" + list.childElementCount + ")",
+        element("span", " \u00b7 " + entry.text, "chat-progress-latest"));
     } else {
       log = null;
       if (entry.kind === "USER") {
@@ -542,6 +550,10 @@ function show(next) {
       if (!chat.yolo) {
         answer.append(contextFooter(turn, action));
         preparation(answer, turn);
+        if (turn.categoryChange && !chat.archived &&
+            (turn.categoryChange.action === "EDIT" || page.dataset.knowledge === "true")) {
+          answer.append(categoryRequest(turn, post));
+        }
         if (turn.saveRequest && !chat.archived && page.dataset.knowledge === "true") {
           answer.append(knowledgeRequest(turn, post));
         }
@@ -630,6 +642,14 @@ if (page.dataset.draft === "true") {
   showExpertise([]);
   composer.hidden = false;
   showProgress({ message: "" });
+  const category = byId("source-category")?.dataset;
+  if (category) {
+    history.append(element("p", "What do you mean when you use this category on a ticket?"),
+      element("p", "Describe an example or an exception. Your editor draft will be included "
+        + "on first send. You can review any changes here before applying them.", "chat-info"));
+    text.value = "Help me define when to use “" + category.name + "” and what it should guide.";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+  }
   history.append(element("p", "Send your first message to save this investigation.", "chat-info"));
   text.focus();
 } else {

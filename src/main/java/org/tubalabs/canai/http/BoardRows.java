@@ -8,7 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate.Decision;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress.Estimate;
-import org.tubalabs.canai.board.CardColor;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.memories.MemorySuggestionService.Counts;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketType;
@@ -18,7 +18,7 @@ record BoardRows(Map<TicketId, Row> tickets) {
   static BoardRows from(List<BoardCard> cards, RunningTickets running,
       Map<String, Estimate> estimates, Map<TicketId, Counts> reviews,
       Map<TicketId, Decision> waiting, Map<TicketId, String> titles, List<TicketId> promoting,
-      Set<TicketId> hookSucceeded, Set<TicketId> included, Map<String, CardColor> colors,
+      Set<TicketId> hookSucceeded, Set<TicketId> included, Map<String, CardTint> colors,
       Map<TicketId, String> retries, boolean aiOnlyTesting) {
     final Map<TicketId, Row> rows = new HashMap<>();
     for (final BoardCard card : cards) {
@@ -48,6 +48,9 @@ record BoardRows(Map<TicketId, Row> tickets) {
 
   record Row(BoardCard card, String queue, Estimate progress, Counts reviews, Decision waiting,
              List<String> prerequisiteTitles, boolean promoting, boolean hookSucceeded,
-             boolean inCandidate, Optional<CardColor> color, String retry, boolean aiOnly) {
+             boolean inCandidate, Optional<CardTint> color, String retry, boolean aiOnly) {
+    public String tintStyle() {
+      return color.map(value -> "--card-color: " + value.rgb()).orElse(null);
+    }
   }
 }
