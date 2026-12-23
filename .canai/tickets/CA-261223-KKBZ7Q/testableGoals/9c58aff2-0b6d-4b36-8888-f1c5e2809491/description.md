@@ -1,0 +1,1 @@
+Previously captured knowledge revisions and historical prompt exchanges remain readable and unchanged.
