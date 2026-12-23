@@ -106,7 +106,7 @@ function chooseTarget(section, entries, decide, back) {
   const select = element("select");
   select.add(new Option("Choose an entry…", ""));
   for (const entry of entries) {
-    select.add(new Option(entry.title + " · " + entry.categories.join(", "), entry.id));
+    select.add(new Option(entry.summary + " · " + entry.categories.join(", "), entry.id));
   }
   label.append(select);
   const current = element("div");

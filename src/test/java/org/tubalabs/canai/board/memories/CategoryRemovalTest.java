@@ -227,7 +227,7 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
     assertThat(files.journal()).exists();
     final MemoryFiles products = MemoryFiles.products(checkout);
     assertThat(products.load().values())
-        .containsExactly(product.toBuilder().title("Revised").build());
+        .containsExactly(product.toBuilder().memorySummary("Revised").build());
   }
 
   @Test
