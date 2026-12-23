@@ -37,7 +37,7 @@ class CategoryCardTest extends TicketRepositoryFixture {
   }
 
   @Test
-  void updatesCardsOnAliasChangeAndKeepsPinnedDisplaysStable() throws IOException {
+  void updatesCardsOnCategoryMergeAndKeepsPinnedDisplaysStable() throws IOException {
     final MemoryService catalog = MemoryService.products(checkout);
     store.resolveCategoriesWith(catalog);
     catalog.createCategory("prompt");
@@ -52,7 +52,7 @@ class CategoryCardTest extends TicketRepositoryFixture {
     final CategoryReview item = queue.scan().propose("prompts", "prompt", "Same scope");
     queue.suggest(List.of(item));
     queue.approve(item.proposal().id(), "prompts", "");
-    assertThat(store.activeRevisions()).isEqualTo(pinned.activeRevisions());
+    assertThat(store.activeRevisions()).isNotEqualTo(pinned.activeRevisions());
     assertThat(cards.active(store).getFirst().categories())
         .extracting(TicketMemoryCategoryDbo::categoryId).containsExactly("prompts");
     assertThat(cards.active(pinned).getFirst().categories()).hasSize(2);

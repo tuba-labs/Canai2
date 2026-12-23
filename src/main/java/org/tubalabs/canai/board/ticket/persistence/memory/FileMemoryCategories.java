@@ -14,6 +14,7 @@ import java.util.function.Supplier;
 import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryService;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryIds;
@@ -24,6 +25,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 
 public final class FileMemoryCategories implements TicketMemoryCategoryService {
   private final TicketRecordStore board;
+  private Supplier<List<String>> available = List::of;
   private Supplier<CategoryAliases> resolver = () -> CategoryAliases.NONE;
   private final MemoryLinks<TicketMemoryCategoryDbo> links;
 
@@ -35,6 +37,7 @@ public final class FileMemoryCategories implements TicketMemoryCategoryService {
   }
 
   public void resolveWith(MemoryService catalog) {
+    available = catalog::listCategories;
     resolver = catalog::aliases;
   }
 
@@ -64,7 +67,17 @@ public final class FileMemoryCategories implements TicketMemoryCategoryService {
 
   public void stageInitial(TicketWrite write, TicketId ticket, List<String> categories,
       String userId, OffsetDateTime created) throws IOException {
-    for (final String category : aliases().selection(categories)) {
+    final List<String> selected = aliases().selection(categories);
+    if (selected.isEmpty()) {
+      return;
+    }
+    final List<String> known = selected.stream().filter(available.get()::contains).toList();
+    write.beforePublish(() -> {
+      if (!available.get().containsAll(known)) {
+        throw new TicketOptimisticLockingException("Categories changed. Review the selection.");
+      }
+    });
+    for (final String category : selected) {
       links.stage(write, association(ticket, category, userId, created));
     }
   }

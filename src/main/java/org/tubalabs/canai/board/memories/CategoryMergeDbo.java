@@ -1,14 +1,16 @@
 package org.tubalabs.canai.board.memories;
 
+import lombok.Builder;
 import lombok.NonNull;
 
-/** A direct merge records the retired color (empty for none) and leaves the survivor untouched. */
+/** The version pins the approved entries and aliases. Legacy journals lack this field. */
+@Builder(toBuilder = true)
 record CategoryMergeDbo(@NonNull CategoryInstructionsDbo retired,
                         @NonNull CategoryInstructionsDbo survivor, @NonNull String resolved,
-                        CategoryEditDbo edit, String retiredColor) {
+                        CategoryEditDbo edit, String retiredColor, String version) {
   CategoryMergeDbo(CategoryInstructionsDbo retired, CategoryInstructionsDbo survivor,
       String resolved, CategoryEditDbo edit) {
-    this(retired, survivor, resolved, edit, null);
+    this(retired, survivor, resolved, edit, null, null);
   }
 
   CategoryMergeDbo(CategoryInstructionsDbo retired, CategoryInstructionsDbo survivor,
@@ -17,7 +19,8 @@ record CategoryMergeDbo(@NonNull CategoryInstructionsDbo retired,
   }
 
   CategoryMergeDbo {
-    if (retiredColor != null && (edit != null || !resolved.equals(survivor.markdown()))) {
+    if (version == null && retiredColor != null
+        && (edit != null || !resolved.equals(survivor.markdown()))) {
       throw new IllegalArgumentException("A direct merge must preserve the destination.");
     }
     if (edit != null && (!edit.before().equals(survivor) || !edit.markdown().equals(resolved))) {

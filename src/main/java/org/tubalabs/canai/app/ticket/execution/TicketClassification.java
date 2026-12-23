@@ -60,10 +60,12 @@ class TicketClassification {
       if (request.isPresent()) {
         final TicketPromptResponseDbo response = runner.classify(execution, request.orElseThrow());
         final List<String> selected = selected(prompt, response);
-        final List<String> current = catalog.listCategories();
         execution.owned(() -> {
-          execution.store().recordClassification(ticket.version(), response,
-              selected.stream().filter(current::contains).toList());
+          synchronized (catalog) {
+            final List<String> current = catalog.listCategories();
+            execution.store().recordClassification(ticket.version(), response,
+                selected.stream().filter(current::contains).toList());
+          }
           return null;
         });
       }

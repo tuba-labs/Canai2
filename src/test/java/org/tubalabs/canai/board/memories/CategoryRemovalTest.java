@@ -99,7 +99,7 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
     queue.suggest(List.of(merge));
     queue.approve(merge.proposal().id(), "Drafts", "");
     final String revision = removal.review("Drafts").revision();
-    assertThatThrownBy(() -> removal.remove("Drafts", revision, Optional.of(" draft ")))
+    assertThatThrownBy(() -> removal.remove("Drafts", revision, Optional.of(" drafts ")))
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(removeDuringTicketRead("Drafts", revision, Optional.of(" published ")))
         .contains("Published");

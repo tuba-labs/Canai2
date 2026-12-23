@@ -394,7 +394,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         .orElseGet(() -> board.metadata(directory).created()));
   }
 
-  public void resolveCategoriesWith(MemoryService catalog) {
+  public void resolveCategoriesWith(MemoryService catalog) throws IOException {
+    catalog.attachTickets(this);
     categories.resolveWith(catalog);
   }
 
@@ -412,6 +413,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.ticketCategories());
     board.writes().reviewCategories(board.locations::categoryReviewPaths,
         path -> new CategoryUsage(board.metadata(path), links.requireAll(path)), decision);
+  }
+
+  /** Called only within the stable review callback. */
+  public boolean mergeCategories(List<CategoryUsage> usage, Set<String> sources,
+      String destination, IoSupplier<Boolean> prepare) throws IOException {
+    return new TicketCategoryMerge(board, documents.ticketCategories(), sources, destination)
+        .apply(usage, prepare);
   }
 
   public record CategoryUsage(TicketMetadata ticket, List<TicketMemoryCategoryDbo> links) {

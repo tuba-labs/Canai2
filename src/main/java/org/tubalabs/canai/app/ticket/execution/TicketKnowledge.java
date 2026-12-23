@@ -10,6 +10,7 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
 import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketKnowledgeContextDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
@@ -63,7 +64,24 @@ class TicketKnowledge {
       return execution.store().beginManualTest(ticket);
     }
     return memories.suggestionsForBoard(execution.board()).beginManualTest(execution.store(),
-        ticket, batch.orElseThrow());
+        ticket, currentAssignments(execution, batch.orElseThrow()));
+  }
+
+  // The worker owns this ticket through publication. A merge may have finished since validation.
+  private KnowledgeBatch currentAssignments(TicketExecution execution, KnowledgeBatch batch)
+      throws IOException {
+    final Optional<String> revision = execution.store().prompts()
+        .find(execution.id(), batch.exchange()).flatMap(TicketPromptRequestDbo::contextRevision);
+    if (revision.isEmpty()) {
+      return batch;
+    }
+    final KnowledgeVersion current = memories.current(execution.board());
+    if (revision.get().equals(current.revision())) {
+      return batch;
+    }
+    final KnowledgeVersion previous = memories.revision(execution.board(), revision.get());
+    return new ReplyCategories(previous, current, execution.store().categoryLinks(execution.id()))
+        .apply(batch);
   }
 
   private KnowledgeBatch batch(TicketExecution execution, UUID exchange,

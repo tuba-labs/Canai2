@@ -78,7 +78,7 @@ public final class TicketTransactions {
 
   /**
    * Called under the catalog monitor. Allow commits between reads, then revisit changed paths
-   * and decide under one stable publication. Neither callback may acquire a ticket lock.
+   * and decide under one stable publication. Neither callback may wait for a ticket lock.
    */
   public <T> void reviewCategories(IoSupplier<List<Path>> directories, Function<Path, T> read,
       CategoryDecision<T> decision) throws IOException {

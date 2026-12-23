@@ -34,6 +34,7 @@ public final class TicketWrite implements AutoCloseable {
   private Path activity;
   private final List<String> removals = new ArrayList<>();
   private final List<Path> childRemovals = new ArrayList<>();
+  private final List<Runnable> checks = new ArrayList<>();
   private final List<Runnable> committed = new ArrayList<>();
   private boolean committing;
   private final TicketPublications publications;
@@ -237,6 +238,7 @@ public final class TicketWrite implements AutoCloseable {
     final byte[] manifest = TicketYaml.bytes(plan);
     // Keep staging, callbacks and cache loading outside the publication lock.
     publications.publish(ticket, () -> {
+      checks.forEach(Runnable::run);
       Files.write(work.resolve("plan.yml"), manifest, CREATE_NEW);
       committing = true;
       final Optional<Path> result = apply.get();
@@ -256,6 +258,11 @@ public final class TicketWrite implements AutoCloseable {
     }
     final Path root = path.startsWith(files.local()) ? files.local() : files.root();
     return root.relativize(path).toString().replace('\\', '/');
+  }
+
+  /** Only lock-free checks may run under the publication lock. */
+  public void beforePublish(Runnable check) {
+    checks.add(check);
   }
 
   public void afterCommit(Runnable action) {

@@ -250,6 +250,7 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("Test literal placeholders")))
         .andExpect(content().string(containsString("Template variables")))
         .andExpect(content().string(containsString("Preview a template")))
+        .andExpect(content().string(containsString("permanently deleted")))
         .andExpect(content().string(containsString("Final instructions")));
     doReturn(answer("{\"proposals\":[]}")).when(harness).start(any());
     mvc.perform(post(path + "/discover").session(session).param("token", token))
@@ -260,16 +261,19 @@ class MemoryControllerTest {
     mvc.perform(post(approval).session(session).param("token", token).param("survivor", "prompt"))
         .andExpect(status().isBadRequest());
     mvc.perform(post(approval).session(session).param("token", token).param("survivor", "prompt")
-        .param("resolution", "Check examples and rendered text.")).andExpect(redirectedUrl(path));
+        .param("resolution", "Check examples and rendered text.")).andExpect(redirectedUrl(path))
+        .andExpect(flash().attribute("knowledgeNotice", containsString("Permanently deleted")));
     assertThat(catalog.listCategories()).containsExactly("prompt", "workflow");
     assertThat(prompts.forBoard(board).render(PromptType.DESIGN, input).text())
         .containsOnlyOnce("Check examples and rendered text.")
         .containsOnlyOnce("Expand variables once.").containsOnlyOnce("Test literal placeholders")
         .doesNotContain("Keep template examples current.");
     assertThat(store.prompts().find(id, saved.id())).contains(saved);
-    mvc.perform(get("/r/templates/knowledge/lessons").param("category", "prompts"))
+    mvc.perform(get("/r/templates/knowledge/lessons").param("category", "prompt"))
         .andExpect(content().string(containsString("Test literal placeholders")));
     mvc.perform(get("/r/templates/knowledge/categories").param("category", "prompts"))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/r/templates/knowledge/categories").param("category", "prompt"))
         .andExpect(content().string(containsString("Check examples and rendered text.")));
   }
 
@@ -757,7 +761,8 @@ class MemoryControllerTest {
         .param("revision", "").param("expectedColor", "").param("destination", "Design"))
         .andExpect(redirectedUrl(editor + "?category=Design"));
     assertThat(catalog.listCategories()).containsExactly("Design");
-    mvc.perform(get(editor).param("category", "UI")).andExpect(status().isOk())
+    mvc.perform(get(editor).param("category", "UI")).andExpect(status().isNotFound());
+    mvc.perform(get(editor).param("category", "Design")).andExpect(status().isOk())
         .andExpect(content().string(containsString("<h2>Design</h2>")));
   }
 

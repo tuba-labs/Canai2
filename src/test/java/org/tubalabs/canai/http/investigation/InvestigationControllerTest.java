@@ -1013,7 +1013,9 @@ class InvestigationControllerTest {
     mvc.perform(approval).andExpect(status().isNoContent());
     mvc.perform(approval).andExpect(status().isConflict());
     catalog.refresh();
-    assertThat(catalog.aliases().canonical("Layout")).isEqualTo("Interface");
+    assertThat(catalog.aliases().canonical("Layout")).isEqualTo("Layout");
+    assertThat(catalog.listCategories()).doesNotContain("Layout");
+    assertThat(catalog.getMemoriesByCategory(List.of("Interface"))).hasSize(1);
     assertThat(catalog.categoryColors().get("INTERFACE").rgb()).isEqualTo("#318fbe");
     assertThat(catalog.categoryInstructions(List.of("Interface")).getFirst().markdown())
         .isEqualTo("Check spacing and navigation.");

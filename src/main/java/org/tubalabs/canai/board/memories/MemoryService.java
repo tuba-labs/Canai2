@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
 /** Product knowledge and compatibility access for existing memory links. */
 public interface MemoryService {
@@ -102,6 +103,9 @@ public interface MemoryService {
 
   void saveCategory(String category, String revision, String expectedColor, String markdown,
       String color) throws IOException;
+
+  /** Resume interrupted category merges when the board ticket store is ready. */
+  void attachTickets(TicketGitRepoStorage tickets) throws IOException;
 
   /** Retire the source name without changing the destination's instructions or color. */
   void mergeCategory(String category, String revision, String expectedColor, String destination)

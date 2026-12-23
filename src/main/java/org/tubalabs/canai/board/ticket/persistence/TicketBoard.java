@@ -99,6 +99,17 @@ final class TicketBoard implements TicketRecordStore {
     }
   }
 
+  boolean tryWriting(List<TicketId> ids, IoSupplier<Boolean> operation) throws IOException {
+    if (!indexLock.readLock().tryLock()) {
+      return false;
+    }
+    try {
+      return locks.tryWriting(ids, operation);
+    } finally {
+      indexLock.readLock().unlock();
+    }
+  }
+
   void refresh() {
     indexLock.writeLock().lock();
     try {

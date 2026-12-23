@@ -90,7 +90,8 @@ class CategoryMergeController {
         return saved(redirect, "Rejected. This pair stays hidden until its evidence changes.");
       }
       queue.approve(proposal, survivor, resolution.replace("\r\n", "\n").replace('\r', '\n'));
-      return saved(redirect, "Categories merged. Both names now resolve to " + survivor + ".");
+      return saved(redirect, "Moved entries and ticket links to " + survivor
+          + ". Permanently deleted the other category and its aliases.");
     } catch (final MemoryReviewConflict e) {
       return KnowledgePage.error(reviews(id, session), HttpStatus.CONFLICT, e.getMessage());
     } catch (final IllegalArgumentException e) {
