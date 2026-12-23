@@ -1,0 +1,1 @@
+{"entry":"52672df2-b69d-3582-857c-a10e6fb93259","summary":"Synchronize deployment probes with worker detachment and admission state.","content":"A drain log line can precede detachment. Hold an admitted write and the harness independently. Wait for closed admission and zero workers, then verify reattachment and retained final usage.","recorded":"2026-12-23T12:58:19.569446600Z"}

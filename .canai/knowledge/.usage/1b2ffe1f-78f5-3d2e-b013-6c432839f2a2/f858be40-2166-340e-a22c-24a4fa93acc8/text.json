@@ -1,0 +1,1 @@
+{"entry":"1b2ffe1f-78f5-3d2e-b013-6c432839f2a2","summary":"Persist multipart notification progress separately from the conversation root.","content":"Persist the first receipt with the pending body before sending it. Use distinct stable keys per part. Keep the thread root separate from the immediate reply target, especially for Slack.","recorded":"2026-12-23T12:58:19.750629700Z"}

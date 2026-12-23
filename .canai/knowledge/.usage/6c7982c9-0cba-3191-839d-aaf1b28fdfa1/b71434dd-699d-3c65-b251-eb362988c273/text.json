@@ -1,0 +1,1 @@
+{"entry":"6c7982c9-0cba-3191-839d-aaf1b28fdfa1","summary":"Avoid prompt review APIs in read-only settings previews.","content":"Prompt review can write the first baseline for a legacy override. For read-only previews enumerate PromptCatalog.types(), skipping legacy enum values, and assert no baseline was created.","recorded":"2026-12-23T12:58:21.375914600Z"}

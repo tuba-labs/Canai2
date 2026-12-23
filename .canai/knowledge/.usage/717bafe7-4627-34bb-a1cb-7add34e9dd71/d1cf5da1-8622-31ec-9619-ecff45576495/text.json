@@ -1,0 +1,1 @@
+{"entry":"717bafe7-4627-34bb-a1cb-7add34e9dd71","summary":"Distinguish worker queues from resource waits on the board","content":"Running counts occupied workers, even those waiting for a resource lease. Tickets waiting for a worker queue below active tickets. Show resource queue position separately.","recorded":"2026-12-23T12:58:19.410613100Z"}

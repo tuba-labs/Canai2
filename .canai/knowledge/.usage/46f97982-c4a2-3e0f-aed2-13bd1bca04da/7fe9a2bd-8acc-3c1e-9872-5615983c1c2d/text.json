@@ -1,0 +1,1 @@
+{"entry":"46f97982-c4a2-3e0f-aed2-13bd1bca04da","summary":"Missing repository MCP configuration does not block ticket processing.","content":"Managed Codex runs receive board MCP at launch. Repository configuration is for independent sessions. Its absence warns without blocking tickets.","recorded":"2026-12-23T12:58:20.069791300Z"}

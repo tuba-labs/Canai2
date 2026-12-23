@@ -1,0 +1,9 @@
+ticketId: "CA-261223-LXLYNM"
+id: "60a0adfb-463d-41c7-b636-4ccb6f49d510"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T12:58:14.1380471Z"

@@ -1,0 +1,1 @@
+{"entry":"374d037c-fe58-3787-bd0f-8cfaac3463dc","summary":"Allow on-demand Dreaming independently of scheduled reviews.","content":"With Knowledge on, Run now reuses the active Dream or starts a read-only review even if scheduling is off. Success archives it. Review archives cannot trigger another review.","recorded":"2026-12-23T12:58:22.148984500Z"}

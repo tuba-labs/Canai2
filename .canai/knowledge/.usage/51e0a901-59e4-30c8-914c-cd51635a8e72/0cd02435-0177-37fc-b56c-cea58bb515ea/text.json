@@ -1,0 +1,1 @@
+{"entry":"51e0a901-59e4-30c8-914c-cd51635a8e72","summary":"Inspect actual Codex provider inputs when isolating a text-only turn.","content":"CLI flags alone cannot prove prompt isolation. Use distinct global and project markers with a synthetic provider and inspect the actual input, tool list and file grants.","recorded":"2026-12-23T12:58:22.405047700Z"}

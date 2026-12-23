@@ -1,0 +1,1 @@
+{"entry":"b708700d-ba3c-361c-86a5-2ce773fc7c79","summary":"Allow concurrent knowledge rewrites without blocking ticket handoff.","content":"Implementation proposals survive concurrent edits to a valid same-kind ID. Products need review. The last Lesson publication wins. Investigation edits require the reviewed revision.","recorded":"2026-12-23T12:58:21.739058100Z"}

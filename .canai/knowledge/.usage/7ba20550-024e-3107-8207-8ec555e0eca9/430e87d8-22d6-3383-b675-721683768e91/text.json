@@ -1,0 +1,1 @@
+{"entry":"7ba20550-024e-3107-8207-8ec555e0eca9","summary":"Use RC approval as the sole human release sign-off.","content":"RC approval is the release sign-off. Failed or incomplete member tests warn and retain their results. A failed candidate or a technical blocker prevents release.","recorded":"2026-12-23T12:58:20.332919500Z"}

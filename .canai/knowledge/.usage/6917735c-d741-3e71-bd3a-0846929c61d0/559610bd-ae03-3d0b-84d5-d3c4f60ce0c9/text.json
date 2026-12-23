@@ -1,0 +1,1 @@
+{"entry":"6917735c-d741-3e71-bd3a-0846929c61d0","summary":"Recover uncertain publication acknowledgements before retrying delivery","content":"Persist revision and disclosure choices before pushing. Resolve a lost acknowledgement against the original repository before retrying or switching sites. Announce only confirmed publication.","recorded":"2026-12-23T12:58:20.808739Z"}

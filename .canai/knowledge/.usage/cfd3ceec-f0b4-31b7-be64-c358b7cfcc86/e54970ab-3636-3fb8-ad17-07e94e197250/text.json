@@ -1,0 +1,1 @@
+{"entry":"cfd3ceec-f0b4-31b7-be64-c358b7cfcc86","summary":"Test mixed pricing histories using the same model and identical usage.","content":"Mix saved and legacy prices for identical model usage. Change rates and expect only legacy costs to move. Sum before rounding. Three $0.016 charges display as $0.05 together.","recorded":"2026-12-23T12:58:20.766714600Z"}

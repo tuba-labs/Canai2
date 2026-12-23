@@ -1,0 +1,1 @@
+{"entry":"163a5bc0-35c5-3352-a665-a824db131999","summary":"Keep AI verification separate from mandatory human acceptance.","content":"AI tests default on per ticket. Failed goals pause publication for review of that attempt. Unable to test alone does not. AI evidence follows goal text and revision and never creates human results.","recorded":"2026-12-23T12:58:19.970811700Z"}

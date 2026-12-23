@@ -1,0 +1,1 @@
+{"entry":"2a6363bb-325e-3c4f-99ef-c0f6ad1857c2","summary":"Observe resource lease occupancy without draining the scheduling queue.","content":"ResourceLeaseManager.positions can drain the queue. Use occupancy or observePositions for monitoring. Advance a test clock past expiry and verify observation alone leaves the waiter untouched.","recorded":"2026-12-23T12:58:19.286298700Z"}

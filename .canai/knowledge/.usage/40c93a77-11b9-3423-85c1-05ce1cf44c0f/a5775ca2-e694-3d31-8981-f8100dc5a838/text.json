@@ -1,0 +1,1 @@
+{"entry":"40c93a77-11b9-3423-85c1-05ce1cf44c0f","summary":"Use the confirmed running revision for managed Manual test coverage.","content":"Coverage requires the current verified merge. Managed boards use the confirmed running revision, scheduled boards a deployment receipt, others hook success. Queued work proves nothing.","recorded":"2026-12-23T12:58:20.981599300Z"}

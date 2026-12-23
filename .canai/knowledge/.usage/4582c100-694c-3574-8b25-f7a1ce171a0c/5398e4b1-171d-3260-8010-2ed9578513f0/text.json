@@ -1,0 +1,1 @@
+{"entry":"4582c100-694c-3574-8b25-f7a1ce171a0c","summary":"Distinguish confirmed target changes from failed Git ancestry checks","content":"TARGET_CHANGED also covers failed history checks. Auto-retry only with confirmed different revisions and evidence the result was not already published. Otherwise preserve the failure for review.","recorded":"2026-12-23T12:58:19.928278Z"}

@@ -1,0 +1,1 @@
+{"entry":"55613912-51bc-383f-84ba-53cce0a3c84b","summary":"Distinguish enforced agent restrictions from instructions when explaining access.","content":"Distinguish harness limits, Canai controls, AI review and prompt guidance. Read-only may allow reads outside the repo. A reviewed plan cannot constrain unrestricted execution.","recorded":"2026-12-23T12:58:22.060934200Z"}

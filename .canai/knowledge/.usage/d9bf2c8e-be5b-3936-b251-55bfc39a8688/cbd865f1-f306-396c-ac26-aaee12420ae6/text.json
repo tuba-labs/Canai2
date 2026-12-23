@@ -1,0 +1,1 @@
+{"entry":"d9bf2c8e-be5b-3936-b251-55bfc39a8688","summary":"Restore the conversation reply contract after drafting on an independent fork.","content":"Drafting on a fork leaves the parent under its interview contract. Restore ordinary chat instructions on resume. Test interview, forked draft and chat on the original thread.","recorded":"2026-12-23T12:58:19.794156500Z"}

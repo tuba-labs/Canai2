@@ -1,0 +1,1 @@
+{"entry":"40d1ebb9-c478-3bcf-bb90-7dbfcc56b53b","summary":"Require human review before publishing repository skill changes.","content":"Browse cached skills, but review the live testing branch. Confirm the exact file and revision before saving. Preserve the directory on rename and the draft on conflicts.","recorded":"2026-12-23T12:58:19.702662600Z"}

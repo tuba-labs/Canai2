@@ -1,0 +1,1 @@
+{"entry":"44ee11da-a9fb-37d3-a636-6158d3543851","summary":"Read existing ticket evidence before opening the write journal","content":"A live lookup can mistake your own open ticket journal for interrupted work. Under the ticket lock read and validate all prior evidence before starting the write, then stage related changes together.","recorded":"2026-12-23T12:58:22.331405200Z"}

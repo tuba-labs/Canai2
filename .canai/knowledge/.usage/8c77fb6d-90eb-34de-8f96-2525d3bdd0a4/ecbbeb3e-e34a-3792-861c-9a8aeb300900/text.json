@@ -1,0 +1,1 @@
+{"entry":"8c77fb6d-90eb-34de-8f96-2525d3bdd0a4","summary":"Distinguish rejected conversation setup from uncertain model submission.","content":"Allow one fresh attempt only after explicit pre-submission fork rejection. Once a turn write begins, a disconnect is uncertain. Never replay it or resume an unvalidated thread.","recorded":"2026-12-23T12:58:19.090379600Z"}

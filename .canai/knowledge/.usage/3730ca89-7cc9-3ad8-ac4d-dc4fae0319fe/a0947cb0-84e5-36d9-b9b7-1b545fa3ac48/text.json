@@ -1,0 +1,1 @@
+{"entry":"3730ca89-7cc9-3ad8-ac4d-dc4fae0319fe","summary":"Track website build requests separately from confirmed Git publication.","content":"Track Git publication, build acknowledgement and deployment separately. Retry a failed build without reposting. HTTP success can be stale. Announce only on a current or newer public revision.","recorded":"2026-12-23T12:58:21.270743900Z"}

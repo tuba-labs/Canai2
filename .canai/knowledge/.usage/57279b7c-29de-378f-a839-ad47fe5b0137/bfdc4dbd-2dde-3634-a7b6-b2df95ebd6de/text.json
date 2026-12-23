@@ -1,0 +1,1 @@
+{"entry":"57279b7c-29de-378f-a839-ad47fe5b0137","summary":"Keep scheduled application deployments separate from immediate hooks.","content":"Scheduled deployment suspends the immediate test hook. Deploy eligible testing merges at the pinned revision. Record only success, skip busy checks and reconsider failures on the next check.","recorded":"2026-12-23T12:58:19.524810600Z"}

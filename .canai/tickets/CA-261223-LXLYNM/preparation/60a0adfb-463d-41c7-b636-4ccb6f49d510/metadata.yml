@@ -1,0 +1,13 @@
+ticketId: "CA-261223-LXLYNM"
+id: "60a0adfb-463d-41c7-b636-4ccb6f49d510"
+timing:
+  started: "2026-12-23T12:57:56.151352700Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 1765
+    INVOCATION: 18139
+    PROMPT: 246
+    FIRST_INVOCATION: 18139
+    LAUNCH: 37
+    MODEL_REQUEST: 19904

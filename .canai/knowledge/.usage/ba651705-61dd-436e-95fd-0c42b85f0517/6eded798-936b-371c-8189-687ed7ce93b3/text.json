@@ -1,0 +1,1 @@
+{"entry":"ba651705-61dd-436e-95fd-0c42b85f0517","summary":"Keep testable goal authoring available when AI-only testing is enabled.","content":"In AI-only mode, Ready for RC results are read-only for AI-tested tickets except recovery work. People can still define goals. Recovery tickets require human tests. RC testing is unchanged.","recorded":"2026-12-23T12:58:19.886740Z"}

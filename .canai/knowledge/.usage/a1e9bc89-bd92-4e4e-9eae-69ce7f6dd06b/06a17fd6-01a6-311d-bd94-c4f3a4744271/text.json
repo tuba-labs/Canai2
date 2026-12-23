@@ -1,0 +1,1 @@
+{"entry":"a1e9bc89-bd92-4e4e-9eae-69ce7f6dd06b","summary":"Preserve notification delivery records when cancelling queued messages.","content":"Deleting a canceled delivery can let event replay enqueue it again. Persist CANCELLED and keep receipts while removing it from pending work. Account for sends already held by dispatch.","recorded":"2026-12-23T12:58:21.429142500Z"}

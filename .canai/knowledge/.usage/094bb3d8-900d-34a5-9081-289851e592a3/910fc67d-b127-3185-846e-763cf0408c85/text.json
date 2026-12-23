@@ -1,0 +1,1 @@
+{"entry":"094bb3d8-900d-34a5-9081-289851e592a3","summary":"Prevent replay of completed discovery batches during recovery.","content":"A saved reply can replay a completed discovery batch. Persist exchange ID and pinned manifest together, skip recorded IDs on recovery and publish coverage only after the complete review.","recorded":"2026-12-23T12:58:21.905820300Z"}

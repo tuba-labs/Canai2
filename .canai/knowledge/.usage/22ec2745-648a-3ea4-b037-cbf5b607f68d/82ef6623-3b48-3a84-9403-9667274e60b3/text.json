@@ -1,0 +1,1 @@
+{"entry":"22ec2745-648a-3ea4-b037-cbf5b607f68d","summary":"Separate repository skill drafting from category investigations.","content":"Skill AI uses editor details, request and selected Lessons. Acceptance changes only the draft. Category AI uses a read-only investigation with board evidence. Apply recommendations after review.","recorded":"2026-12-23T12:58:20.931726500Z"}
