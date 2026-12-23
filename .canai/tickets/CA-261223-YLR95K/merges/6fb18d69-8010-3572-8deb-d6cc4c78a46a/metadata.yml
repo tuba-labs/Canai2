@@ -1,0 +1,9 @@
+ticketId: "CA-261223-YLR95K"
+id: "6fb18d69-8010-3572-8deb-d6cc4c78a46a"
+source: "60e73b004307535a92b9654c015918762e31150e"
+inputs:
+  sourceBranch: "canai/CA-261223-YLR95K"
+  source: "60e73b004307535a92b9654c015918762e31150e"
+  targetBranch: "test"
+  target: "257c8e1444df8d1bda7e712ff783d7ca7be59068"
+publicationIteration: 1
