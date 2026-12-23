@@ -1,9 +1,8 @@
 id: "CA-261223-R7VA29"
-version: 3
+version: 4
 title: "Add rewrite to fact on existing product knowledge as well like in proposed"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T01:22:24.1892134Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

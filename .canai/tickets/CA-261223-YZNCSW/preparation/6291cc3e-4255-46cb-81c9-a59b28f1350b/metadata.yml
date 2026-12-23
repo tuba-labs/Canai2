@@ -1,0 +1,13 @@
+ticketId: "CA-261223-YZNCSW"
+id: "6291cc3e-4255-46cb-81c9-a59b28f1350b"
+timing:
+  started: "2026-12-23T01:36:30.436803400Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    PROMPT: 333
+    MODEL_REQUEST: 4740
+    STARTUP: 1464
+    LAUNCH: 19
+    INVOCATION: 3276
+    FIRST_INVOCATION: 3276

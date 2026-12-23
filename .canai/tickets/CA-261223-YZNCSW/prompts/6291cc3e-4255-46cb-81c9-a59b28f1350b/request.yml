@@ -1,0 +1,9 @@
+ticketId: "CA-261223-YZNCSW"
+id: "6291cc3e-4255-46cb-81c9-a59b28f1350b"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T01:36:33.5885501Z"

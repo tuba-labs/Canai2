@@ -1,0 +1,1 @@
+Allow explicit human acceptance without a recorded test verdict.
