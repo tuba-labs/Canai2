@@ -12,7 +12,8 @@ import java.util.UUID;
 /** Recover only the choices from a prompt. Never execute a schema from ticket history. */
 public final class GoalContract {
   private static final String LEGACY = "implementation-v10";
-  private static final String IMPLEMENTATION = "implementation-v11";
+  private static final String PUBLICATION = "implementation-v11";
+  private static final String IMPLEMENTATION = "implementation-v13";
   private static final String MERGE = "merge-v3";
 
   private GoalContract() {
@@ -52,8 +53,9 @@ public final class GoalContract {
       array.remove("items");
       array.put("maxItems", 0);
     }
-    return new ResponseContract(kind, merge ? MERGE : publication ? IMPLEMENTATION : LEGACY,
-        schema);
+    final String version = schema.path("$defs").has("productChanges")
+        ? IMPLEMENTATION : PUBLICATION;
+    return new ResponseContract(kind, merge ? MERGE : publication ? version : LEGACY, schema);
   }
 
   private static void requirePublicationUnlessFailed(ObjectNode outcome) {
@@ -90,7 +92,11 @@ public final class GoalContract {
   }
 
   private static String header(String prompt, ReplyKind kind) {
-    return header(kind == ReplyKind.MERGE ? MERGE : legacy(prompt) ? LEGACY : IMPLEMENTATION);
+    if (kind == ReplyKind.MERGE || legacy(prompt)) {
+      return header(kind == ReplyKind.MERGE ? MERGE : LEGACY);
+    }
+    return prompt.startsWith(header(PUBLICATION), prompt.indexOf("## Final reply ("))
+        ? header(PUBLICATION) : header(IMPLEMENTATION);
   }
 
   private static String header(String version) {

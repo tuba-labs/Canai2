@@ -35,8 +35,9 @@ final class DreamProposals {
         || !Set.copyOf(response.tickets()).equals(Set.copyOf(scope.tickets()))) {
       throw new IllegalArgumentException("Incomplete dream coverage.");
     }
+    final List<DreamFinding> findings = scope.allowed(response.findings());
     scope.discovery().ifPresent(selection ->
-        selection.validate(scope.catalog(), response.findings()));
+        selection.validate(scope.catalog(), findings));
     final List<DreamReviewDbo> known = new ArrayList<>();
     for (final DreamRunDbo run : journal.runs()) {
       known.addAll(journal.reviews(run.id()));
@@ -45,7 +46,7 @@ final class DreamProposals {
     final Set<UUID> targets = new HashSet<>();
     final Set<UUID> kept = new HashSet<>();
     final KnowledgeSnapshot catalog = scope.catalog().snapshot();
-    for (final DreamFinding item : response.findings()) {
+    for (final DreamFinding item : findings) {
       if (!scope.tickets().contains(item.citation())
           && (!DreamFile.eligible(item.citation()) || !paths.contains(item.citation())
               && (scope.checks().isEmpty() && scope.tickets().isEmpty() && !paths.isEmpty()
@@ -71,7 +72,7 @@ final class DreamProposals {
     }
     // A new dependent can arrive after an earlier batch proposed the same category.
     // Keep a local decision for it without repeating empty category proposals.
-    for (final DreamFinding item : response.findings()) {
+    for (final DreamFinding item : findings) {
       final String name = item.category();
       if (item.kind() == Kind.CATEGORY && !scope.catalog().categories().contains(name)
           && reviews.stream().anyMatch(row -> row.editable() && row.category().equals(name))

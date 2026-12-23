@@ -84,6 +84,7 @@ class DreamWorkflowTest {
             "findings":[{"action":"CREATE","kind":"LESSON","summary":"Keep filters",
             "category":"Workflow","content":"Check active filters after refresh.",
             "citation":"CA-261218-ABC234","evidence":"Both testers lost selections.",
+            "repositoryRelevance":"Filters change during board polling.",
             "reason":"Prevent recurring resets."}]}
             """);
     final DreamRunDbo run = record(scope, reply);
@@ -259,6 +260,34 @@ class DreamWorkflowTest {
   }
 
   @Test
+  void keepsOnlySupportedUpdatesToExistingProductKnowledge() throws IOException {
+    final MemoryDbo existing = product("Preserve filters");
+    final DreamScope scope = plan();
+    final String suggestion = """
+        {"kind":"PRODUCT","summary":"Filters","category":"Workflow","content":"Keep filters.",
+         "citation":"CA-261218-ABC234","evidence":"Feedback","reason":"Avoid resets",
+         "quote":"Keep filters","source":"User feedback","justification":"Explicit request",
+         "action":"%s"%s}
+        """;
+    final String update = suggestion.formatted("UPDATE",
+        ",\"target\":\"" + existing.entryId() + "\"");
+    final Dream reply = (Dream) new PromptContracts()
+        .forRequest(ReplyKind.DREAMING, List.of(), List.of()).validate("""
+            {"examined":"Feedback","checked":["%s"],"generality":{"%s":4},
+             "tickets":["CA-261218-ABC234","CA-261219-ABC235"],"findings":[%s,%s,%s]}
+            """.formatted(existing.entryId(), existing.entryId(),
+                suggestion.formatted("CREATE", ""), update.replace("Explicit request", " "),
+                update));
+    final DreamRunDbo run = record(scope, reply);
+    decisions.finish(run, false);
+    assertThat(journal.reviews(run.id())).singleElement().satisfies(review -> {
+      assertThat(review.entry()).isEqualTo(existing.entryId());
+      assertThat(review.finding().action()).isEqualTo(Action.UPDATE);
+      assertThat(review.state()).isEqualTo(State.PENDING);
+    });
+  }
+
+  @Test
   void discoveryCanReportCoverageWithoutProposingKnowledge() throws IOException {
     products.createCategory("Workflow");
     final DeepDreamDbo selection = DeepDreamDbo.selected(Set.of(Kind.PRODUCT, Kind.LESSON), false);
@@ -266,9 +295,9 @@ class DreamWorkflowTest {
         products.current(), selection).toBuilder().files(List.of(new DreamFile("guide", TESTING)))
         .build();
     assertThat(scope.prompt()).contains("Discover only the selected kinds", "CREATE only",
-        "For PRODUCT, distinguish observed behaviour from confirmed intent",
+        "Never propose Product knowledge",
         "For LESSON, apply the Knowledge findings criteria below even on an empty board",
-        "All proposals await human review");
+        "All proposals await human review").doesNotContain("PRODUCT");
     final Dream reply = (Dream) new PromptContracts().discovery().validate("""
         {"examined":"Only a redundant Title field was removed.","checked":[],"tickets":[],
         "files":["guide"],"findings":[]}
@@ -291,9 +320,9 @@ class DreamWorkflowTest {
         Optional.empty(), Optional.empty(), "Testing", "Workflow", "Test the filters.",
         "README.md", "Filters are scoped per board.", "Test both boards.");
     when(git.file(root, TESTING, "README.md")).thenReturn(true);
-    assertThatThrownBy(() -> record(scope, reply(scope, lesson)))
-        .isInstanceOf(IllegalArgumentException.class);
-    final DreamRunDbo run = record(scope, reply(scope, instructions));
+    final DreamRunDbo run = record(scope, reply(scope, lesson, instructions));
+    assertThat(journal.reviews(run.id())).extracting(DreamReviewDbo::finding)
+        .containsExactly(instructions);
     decisions.finish(run, true);
     assertThat(first(run).state()).isEqualTo(State.PENDING);
     products.saveCategoryInstructions("Workflow", "Human guidance", "");
@@ -332,7 +361,7 @@ class DreamWorkflowTest {
     final DreamScope direct = planner.plan(journal, root, board, next, products.current(), NOW)
         .orElseThrow();
     assertThat(direct.files()).containsExactly(changed.get(10), changed.getLast());
-    final DreamFinding invalid = create(Kind.PRODUCT, "Filters", "nested/AGENTS.override.md");
+    final DreamFinding invalid = create(Kind.LESSON, "Filters", "nested/AGENTS.override.md");
     assertThatThrownBy(() -> record(direct, covered(direct, List.of(invalid))))
         .isInstanceOf(IllegalArgumentException.class);
   }
@@ -379,7 +408,8 @@ class DreamWorkflowTest {
     assertThat(resumed.current().files()).containsExactlyElementsOf(tree.subList(64, 70));
     assertThatThrownBy(() -> resumed.combined(sample)).isInstanceOf(IllegalArgumentException.class);
     final Dream combined = resumed.combined(covered(resumed.current(),
-        List.of(create(Kind.PRODUCT, "Filters", "src/65"))));
+        List.of(create(Kind.PRODUCT, "Filters", "src/65"),
+            create(Kind.LESSON, "Filters", "src/65"))));
     final DreamRunDbo run = record(full, combined);
     decisions.finish(run, true);
     assertThat(journal.coverage(run.id())).isEqualTo(tree);
@@ -394,23 +424,23 @@ class DreamWorkflowTest {
     final DreamScope scope = DreamScope.discover(UUID.randomUUID(), NOW, root, board, TESTING,
         products.current(), DeepDreamDbo.selected(Set.of(Kind.values()), true));
     final DreamRunDbo first = record(scope, reply(scope, create(Kind.CATEGORY, "Board", "guide"),
-        create(Kind.PRODUCT, "Board", "guide"), create(Kind.LESSON, "Board", "guide")));
+        create(Kind.INSTRUCTIONS, "Board", "guide"), create(Kind.LESSON, "Board", "guide")));
     decisions.finish(first, true);
     edit(first, Kind.CATEGORY, "Board", DreamEdit.Action.ACCEPT, "", "");
     assertThat(journal.reviews(first.id()).stream().filter(DreamReviewDbo::open)).hasSize(2);
     assertThat(products.getMemories()).isEmpty();
-    edit(first, Kind.PRODUCT, "Board", DreamEdit.Action.ACCEPT, "", "");
+    edit(first, Kind.INSTRUCTIONS, "Board", DreamEdit.Action.ACCEPT, "", "");
     final DreamScope next = scope.toBuilder().id(UUID.randomUUID())
         .catalog(products.current()).build();
     final DreamRunDbo second = record(next, reply(next, create(Kind.CATEGORY, "Search", "guide"),
-        create(Kind.PRODUCT, "Search", "guide").toBuilder().content("Search by title").build()));
+        create(Kind.LESSON, "Search", "guide").toBuilder().content("Search by title").build()));
     decisions.finish(second, true);
     edit(second, Kind.CATEGORY, "Search", DreamEdit.Action.MERGE, "Board", "");
     edit(first, Kind.LESSON, "Board", DreamEdit.Action.REJECT_ALL, "", "");
     open();
     assertThat(products.listCategories()).containsExactly("Board");
-    assertThat(products.getMemories()).singleElement().satisfies(entry ->
-        assertThat(entry.memory()).isEqualTo("Edited"));
+    assertThat(products.categoryInstructions(List.of("Board"))).singleElement().satisfies(entry ->
+        assertThat(entry.markdown()).isEqualTo("Edited"));
     assertThat(journal.reviews(first.id())).extracting(DreamReviewDbo::state)
         .containsExactlyInAnyOrder(State.ACCEPTED, State.ACCEPTED, State.REJECTED);
     assertThat(journal.reviews(second.id())).filteredOn(DreamReviewDbo::open)
@@ -425,8 +455,9 @@ class DreamWorkflowTest {
     final DreamScope scope = DreamScope.discover(UUID.randomUUID(), NOW, root, board, TESTING,
         products.current(), DeepDreamDbo.selected(Set.of(Kind.values()), false));
     final DreamRunDbo run = record(scope, reply(scope, create(Kind.CATEGORY, "Filters", "guide"),
-        create(Kind.CATEGORY, "Search", "guide"), create(Kind.PRODUCT, "Filters", "guide"),
-        create(Kind.INSTRUCTIONS, "Search", "guide"), create(Kind.LESSON, "Search", "guide")));
+        create(Kind.CATEGORY, "Search", "guide"), create(Kind.LESSON, "Filters", "guide"),
+        create(Kind.INSTRUCTIONS, "Search", "guide"),
+        create(Kind.LESSON, "Filters", "guide").toBuilder().content("Different advice").build()));
     decisions.finish(run, false);
     edit(run, Kind.CATEGORY, "Filters", DreamEdit.Action.MERGE, "Search", "");
     open();
@@ -440,16 +471,17 @@ class DreamWorkflowTest {
         .getFirst();
     assertThat(current.markdown()).isEqualTo("Original");
     edit(run, Kind.INSTRUCTIONS, "Board", DreamEdit.Action.ACCEPT, "", current.revision());
-    edit(run, Kind.PRODUCT, "Queries", DreamEdit.Action.ACCEPT, "", "");
+    edit(run, Kind.LESSON, "Queries", DreamEdit.Action.ACCEPT, "", "");
     edit(run, Kind.LESSON, "Queries", DreamEdit.Action.REJECT_ALL, "", "");
     open();
-    assertThat(products.getMemories()).singleElement().satisfies(value -> {
-      assertThat(value.memory()).isEqualTo("Edited");
-      assertThat(value.category()).containsExactly("Queries");
+    assertThat(lessons.display()).singleElement().satisfies(value -> {
+      assertThat(value.content()).isEqualTo("Edited");
+      assertThat(value.categories()).containsExactly("Queries");
     });
     assertThat(products.categoryInstructions(List.of("Board")).getFirst().markdown())
         .isEqualTo("Edited");
-    assertThat(journal.reviews(run.id())).filteredOn(item -> item.finding().kind() == Kind.PRODUCT)
+    assertThat(journal.reviews(run.id())).filteredOn(item -> item.finding().kind() == Kind.LESSON
+        && item.state() == State.ACCEPTED)
         .singleElement().satisfies(item -> {
           assertThat(item.original().orElseThrow().category()).isEqualTo("Filters");
           assertThat(item.finding().content()).isEqualTo("Edited");
@@ -487,7 +519,8 @@ class DreamWorkflowTest {
     products.createCategory("Filters");
     final DreamFile file = new DreamFile("guide", TESTING);
     final String template = """
-        {"action":"CREATE","kind":"PRODUCT","summary":"Filters","category":"Filters",
+        {"action":"CREATE","kind":"LESSON","summary":"Filters","category":"Filters",
+        "repositoryRelevance":"The filter poll can overlap requests.",
         "content":"Filter %s","citation":"guide","evidence":"Line %s","reason":"Clarify"}
         """;
     for (int mode = 0; mode < 3; mode++) {
@@ -502,8 +535,8 @@ class DreamWorkflowTest {
       final Dream reply = (Dream) (deep ? contracts.discovery()
           : contracts.forRequest(ReplyKind.DREAMING, List.of(), List.of())).validate(json);
       final DreamScope scope = DreamScope.discover(UUID.randomUUID(), NOW, root, board, TESTING,
-          products.current(), DeepDreamDbo.selected(Set.of(Kind.PRODUCT), false)).toBuilder()
-          .discovery(deep ? Optional.of(DeepDreamDbo.selected(Set.of(Kind.PRODUCT), false))
+          products.current(), DeepDreamDbo.selected(Set.of(Kind.LESSON), false)).toBuilder()
+          .discovery(deep ? Optional.of(DeepDreamDbo.selected(Set.of(Kind.LESSON), false))
               : Optional.empty()).files(List.of(file)).build();
       final DreamRunDbo run = record(scope, reply);
       decisions.finish(run, mode == 0);

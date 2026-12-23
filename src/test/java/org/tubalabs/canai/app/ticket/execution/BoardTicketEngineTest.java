@@ -242,6 +242,16 @@ class BoardTicketEngineTest {
          "category":"Regions","content":"Test with two tenants in different regions."}]}
       """;
 
+  private static final String SUPPORTED = IMPLEMENT
+      .replace("\"summary\":\"Tenant region\"", """
+          "quote":"Use the tenant region.","source":"Ticket",
+          "justification":"This specifies the region source.","summary":"Tenant region"
+          """)
+      .replace("\"summary\":\"Multi-region fixtures\"", """
+          "evidence":"Single-region fixtures masked tenant mixups. Two regions exposed them.",
+          "repositoryRelevance":"Tenants share a region cache.","summary":"Multi-region fixtures"
+          """);
+
   private static final String MERGED = """
       {"outcome":"merged","summary":"Merged the changes.","commits":[]}
       """;
@@ -415,7 +425,7 @@ class BoardTicketEngineTest {
 
   private HarnessRun publishGoals(HarnessRequest request, String result) {
     final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
-    assertThat(request.prompt()).contains("implementation-v11", "stop before publish_testing");
+    assertThat(request.prompt()).contains("implementation-v13", "stop before publish_testing");
     assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + BASE);
     assertThat(publish(exchange, SOURCE, BASE, List.of())).startsWith("REVIEW_REQUIRED");
     final List<?> goals = List.of(AgentJson.decode(result, JsonNode.class));
@@ -503,7 +513,7 @@ class BoardTicketEngineTest {
       assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + BASE);
       final List<String> files = cosmetic ? List.of("button.css") : List.of();
       assertThat(publish(exchange, SOURCE, BASE, files)).isEqualTo("PUBLISHED " + HEAD);
-      return completed(published(cosmetic ? COSMETIC : IMPLEMENT, HEAD));
+      return completed(published(cosmetic ? COSMETIC : SUPPORTED, HEAD));
     });
     run(next(""));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
@@ -541,7 +551,7 @@ class BoardTicketEngineTest {
       final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
       assertThat(refresh(exchange)).startsWith("READY");
       assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
-      return completed(published(IMPLEMENT, HEAD));
+      return completed(published(SUPPORTED, HEAD));
     });
     run(next(""));
     assertThat(reopened().tested(id, 1).orElseThrow().knowledgeExchange()).isEmpty();
@@ -567,7 +577,7 @@ class BoardTicketEngineTest {
         assertThat(publish(exchange, SOURCE, BASE, List.of())).startsWith("REVIEW_REQUIRED");
       }
       assertThat(publish(exchange, SOURCE, BASE, files)).isEqualTo("PUBLISHED " + HEAD);
-      return completed(published(cosmetic ? COSMETIC : IMPLEMENT, HEAD));
+      return completed(published(cosmetic ? COSMETIC : SUPPORTED, HEAD));
     });
     run(next(""));
     final TicketMergeDbo tested = reopened().tested(id, 1).orElseThrow();
@@ -3004,7 +3014,7 @@ class BoardTicketEngineTest {
       catalog.mergeCategory("Regions", "", "", "Locations");
       assertThat(refresh(exchange)).startsWith("READY");
       assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
-      return completed(published(IMPLEMENT, HEAD));
+      return completed(published(SUPPORTED, HEAD));
     });
     run(next(""));
     verify(harness).start(any());
@@ -3146,6 +3156,33 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void resumedImplementationDropsUnsupportedSuggestionAndReachesManualTesting() throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String reply = EMPTY.replace("\"proposedProductKnowledge\":[]", """
+        "proposedProductKnowledge":[{"operation":"create","summary":"Region","category":"Regions",
+          "content":"Save the region.","quote":"Save it.","source":"Ticket"}]
+        """);
+    when(harness.start(any())).thenReturn(completed(QUESTION)).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(refresh(exchange)).startsWith("READY");
+      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(reply, HEAD));
+    });
+    run(next(""));
+    final TicketInputDbo input = store.input().current(id).orElseThrow();
+    store.input().answer(id, input.ticketVersion(), input.id(), "North");
+    run(next(""));
+    assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
+        .containsExactly(PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.tested(id, 1).orElseThrow().knowledgeExchange()).isEmpty();
+    assertThat(memories.suggestionsForBoard(board).pending(id)).isEmpty();
+  }
+
+  @Test
   void rewritesSurviveHumanEditsDuringImplementationAndAfterStagedValidation() throws IOException {
     currentContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);
@@ -3155,14 +3192,19 @@ class BoardTicketEngineTest {
         "Initial policy");
     store.categories().add(id, "Regions", "Tester");
     final String changes = """
-        {"outcome":"implemented","summary":"Checked","proposedProductKnowledge":[%s],
+        {"outcome":"implemented","summary":"Checked","proposedProductKnowledge":[
+           {"operation":"update","entryId":"%s","summary":"Policy","category":"Testing",
+            "quote":"Use the tenant region.","source":"Ticket","justification":"Explicit rule.",
+            "content":"Use the tenant region."},
+           {"operation":"create","summary":"Unsupported","content":"Skip","category":"Regions",
+            "quote":"Any region","source":"Ticket","justification":" "}],
          "report":{"excitement":"AVERAGE",
            "paragraphs":["The region is saved.","Choose a region."],"images":[]},
          "usedKnowledge":["%s"],
          "lessons":[{"operation":"create","summary":"Time","content":"Use a fixed clock.",
+         "evidence":"Tied timestamps hid edits.","repositoryRelevance":"Writes share a clock.",
          "category":"Testing"}]}
-        """.formatted(UPDATE.formatted(product.entryId(), "Policy", "Use the tenant region."),
-        product.entryId());
+        """.formatted(product.entryId(), product.entryId());
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.prompt()).contains("Initial policy");
@@ -5366,7 +5408,7 @@ class BoardTicketEngineTest {
       source.set(SOURCE);
       assertThat(refresh(exchange)).startsWith("READY");
       assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
-      return completed(published(IMPLEMENT, HEAD));
+      return completed(published(SUPPORTED, HEAD));
     }).thenReturn(completed(QUESTION)).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.prompt()).contains("Wrong region", "North", "publish_testing");
@@ -5374,7 +5416,7 @@ class BoardTicketEngineTest {
       source.set(fix);
       assertThat(refresh(exchange)).startsWith("READY");
       assertThat(publish(exchange, fix, HEAD, List.of())).isEqualTo("PUBLISHED " + corrected);
-      return completed(published(IMPLEMENT, corrected));
+      return completed(published(SUPPORTED, corrected));
     }).thenReturn(completed("""
             {"outcome":"reverted","summary":"Removed changes.","commits":[]}
             """));

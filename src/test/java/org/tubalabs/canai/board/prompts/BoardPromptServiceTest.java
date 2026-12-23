@@ -91,17 +91,23 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         prompts.render(PromptType.DREAMING, new PromptInput.Dream("Discovery", true)));
     for (final RenderedPrompt prompt : promptsWithSuggestions) {
       assertThat(prompt.text().replaceAll("\\s+", " ")).as(prompt.type().name()).contains(
-          "durable product behaviour, requirements and their rationale",
-          "Distinguish observed behaviour from confirmed intent", "are advisory",
+          "repositoryRelevance", "which conditions in this repository", "are advisory",
           "Default to no Lesson. Require a non-obvious, evidence-backed engineering discovery",
           "Explain the surprising problem, its cause and how a reusable technique or insight "
               + "changes future work",
           "Skip it if the evidence or practical benefit is unclear",
           "Exclude API descriptions, data structures, existing workflows, readily discoverable "
               + "code behaviour, routine troubleshooting and generic advice, even in combination",
-          "Propose Product knowledge only if it independently qualifies",
           "Skip incidental implementation choices and ticket summaries",
           "Never infer a broader requirement from a specific decision without supporting evidence");
+      if (prompt == promptsWithSuggestions.getLast()) {
+        assertThat(prompt.text()).doesNotContain("PRODUCT", "## Regular review only");
+      } else {
+        assertThat(prompt.text().replaceAll("\\s+", " ")).contains("verbatim `quote`",
+            "`source` reference", "`justification`", "Never infer broader intent",
+            "durable product behaviour, requirements and their rationale",
+            "Distinguish observed behaviour from confirmed intent");
+      }
     }
   }
 
@@ -242,7 +248,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final List<PromptType> types = List.of(PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME);
     for (final PromptType type : types) {
-      assertThat(prompts.render(type, input).text()).contains("implementation-v10", "testingCommit",
+      assertThat(prompts.render(type, input).text()).contains("implementation-v12", "testingCommit",
           "acquire_resource_lease", "verification").doesNotContain("goalResults", "## AI tests");
     }
     store.tickets().saveTicket(ticket.toBuilder().aiTests(true).build());
@@ -258,7 +264,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           .doesNotContain("\"whip\"");
       settings = settings.toBuilder().showWhip(true).build();
       assertThat(List.of(app, board)).allSatisfy(text -> assertThat(text)
-          .containsOnlyOnce("## AI tests").contains("implementation-v11", "goalResults",
+          .containsOnlyOnce("## AI tests").contains("implementation-v13", "goalResults",
               "stop before publish_testing", "testingCommit", "full goalResults array",
               goal.toString(), "Open ${ticket}", "UNABLE_TO_TEST", "acquire_resource_lease"));
     }
@@ -572,7 +578,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final String resume = prompts.render(PromptType.IMPLEMENTATION_RESUME,
         new PromptInput.Saved(ticket.id())).text();
     assertThat(List.of(first, resume)).allSatisfy(text -> assertThat(text)
-        .contains("implementation-v10", "proposedProductKnowledge", "lessons", "human review",
+        .contains("implementation-v12", "proposedProductKnowledge", "lessons", "human review",
             "report.excitement", "UNEXCITING", "AVERAGE", "EXCITING", "bug fixes",
             "exactly one `category`", "list_categories",
             "each check or command, its result and scope", "remaining verification gaps",

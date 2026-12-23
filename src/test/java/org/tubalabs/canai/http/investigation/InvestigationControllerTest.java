@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -895,6 +896,8 @@ class InvestigationControllerTest {
     assertThat(memories.lessonsForBoard(board).display()).isEmpty();
     assertThat(tool(next.request(), "stage_knowledge", """
         {"kind":"LESSON","category":"Tests","summary":"Use distinctive exclusion fixtures",
+        "evidence":"Other matched Otherwise. A unique fixture removed the false failure.",
+        "repositoryRelevance":"Category tests search the full rendered prompt.",
         "content":"Other matched Otherwise despite the category being absent. Switching the \
         excluded fixture to ExcludedCategory93 kept the same instructions and passed."}
         """)).contains("Staged");
@@ -986,13 +989,46 @@ class InvestigationControllerTest {
     return pending.poll(5, TimeUnit.SECONDS);
   }
 
+  @Test
+  void rejectsIncompleteEvidenceOnFirstAndFollowUpTurns(@Autowired MockMvc mvc) throws Exception {
+    final ObjectNode suggestion = new JsonMapper().createObjectNode()
+        .put("kind", "PRODUCT").put("category", "Board").put("summary", "Save filters")
+        .put("content", "Keep filters on refresh.").put("quote", "Keep filters")
+        .put("source", "Supplied brief").put("justification", "Explicit retention request");
+    for (final String question : List.of("Check refresh", "Check again")) {
+      final Pending turn = discussion(mvc, question);
+      for (final String field : List.of("quote", "source", "justification")) {
+        final ObjectNode incomplete = suggestion.deepCopy();
+        incomplete.remove(field);
+        assertThat(tool(turn.request(), "stage_knowledge", incomplete.toString()))
+            .doesNotContain("Staged");
+        incomplete.put(field, "  ");
+        assertThat(tool(turn.request(), "stage_knowledge", incomplete.toString()))
+            .doesNotContain("Staged");
+      }
+      turn.complete(ANSWER, thread);
+      assertThat(finished().latest().orElseThrow().saveRequest()).isEmpty();
+    }
+    final Pending next = discussion(mvc, "Consider the brief");
+    assertThat(tool(next.request(), "stage_knowledge", suggestion.toString())).contains("Staged");
+    next.complete(ANSWER, thread);
+    assertThat(finished().latest().orElseThrow().saveRequest()).hasValueSatisfying(value ->
+        assertThat(value.content()).isEqualTo("Keep filters on refresh."));
+  }
+
   private Conversation saveRequest(MockMvc mvc, String kind) throws Exception {
     final Pending run = discussion(mvc, "How should we test refresh?");
     assertThat(run.request().prompt()).contains("stage_knowledge").doesNotContain("saveRequest");
+    final String support = kind.equals("PRODUCT") ? """
+        "quote":"Keep my filters.","source":"User brief","justification":"Explicit request."
+        """ : """
+        "evidence":"An older poll overwrote filters. Ordering replies prevented it.",
+        "repositoryRelevance":"Our board polls while users edit filters."
+        """;
     final String finding = """
-        {"kind":"%s","category":"Board","summary":"Testing filter changes",
+        {"kind":"%s",%s,"category":"Board","summary":"Testing filter changes",
         "content":"Finish an older refresh after changing filters to check for stale results."}
-        """.formatted(kind);
+        """.formatted(kind, support);
     assertThat(tool(run.request(), "stage_knowledge", finding)).contains("Staged");
     assertThat(tool(run.request(), "stage_knowledge", finding)).contains("Staged");
     run.complete("""
