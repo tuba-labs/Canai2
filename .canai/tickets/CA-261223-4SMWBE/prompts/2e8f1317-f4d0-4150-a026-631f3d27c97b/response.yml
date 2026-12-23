@@ -1,0 +1,18 @@
+ticketId: "CA-261223-4SMWBE"
+id: "2e8f1317-f4d0-4150-a026-631f3d27c97b"
+successfullyCalled: true
+timestamp: "2026-12-23T16:21:50.2752773Z"
+tokenUse:
+  inputTokens: 4530
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 3276
+  testMs: 0
+  commandMs: 0
+  modelMs: 826
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00045700"

@@ -1,9 +1,8 @@
 id: "CA-261223-WN6W5N"
-version: 2
+version: 4
 title: "When using non standard board color scrollbars sometimes look bad"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T16:12:47.0717721Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

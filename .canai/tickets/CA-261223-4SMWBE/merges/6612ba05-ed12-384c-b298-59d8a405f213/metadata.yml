@@ -1,0 +1,9 @@
+ticketId: "CA-261223-4SMWBE"
+id: "6612ba05-ed12-384c-b298-59d8a405f213"
+source: "bb582b802ab3acac72b1564fd5334f08af712be4"
+inputs:
+  sourceBranch: "canai/CA-261223-4SMWBE"
+  source: "bb582b802ab3acac72b1564fd5334f08af712be4"
+  targetBranch: "test"
+  target: "f1f259d9b72459e814926c7c709d26bf30abb491"
+publicationIteration: 1

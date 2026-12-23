@@ -1,0 +1,23 @@
+id: "CA-261223-4SMWBE"
+version: 2
+title: "Add quickregister ticket button to todo board right of create ticket button"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T16:21:27.5916497Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

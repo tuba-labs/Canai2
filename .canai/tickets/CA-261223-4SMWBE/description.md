@@ -1,0 +1,1 @@
+shows a signle dialog, ticket type and single line of text, that line becomes the title with no body text. Make it feature togglable from board settings -> general

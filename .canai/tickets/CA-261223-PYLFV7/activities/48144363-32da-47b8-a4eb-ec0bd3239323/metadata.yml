@@ -1,0 +1,10 @@
+ticketId: "CA-261223-PYLFV7"
+id: "48144363-32da-47b8-a4eb-ec0bd3239323"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "f7272732-7444-47da-b659-2fffb9ce669a"
+interval:
+  startMs: 644984
+  endMs: 742629
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"
