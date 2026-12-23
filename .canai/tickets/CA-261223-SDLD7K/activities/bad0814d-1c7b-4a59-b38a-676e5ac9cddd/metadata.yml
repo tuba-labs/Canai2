@@ -1,0 +1,10 @@
+ticketId: "CA-261223-SDLD7K"
+id: "bad0814d-1c7b-4a59-b38a-676e5ac9cddd"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "16bd54a0-baf1-475a-9fc2-f1af3d9cd75c"
+interval:
+  startMs: 477928
+  endMs: 568308
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

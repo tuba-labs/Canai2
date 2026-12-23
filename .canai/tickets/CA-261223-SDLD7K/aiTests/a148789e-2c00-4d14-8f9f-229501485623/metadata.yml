@@ -1,0 +1,8 @@
+ticketId: "CA-261223-SDLD7K"
+id: "a148789e-2c00-4d14-8f9f-229501485623"
+goalId: "d77968cc-f33f-4428-8741-98192396c462"
+implementation:
+  exchange: "16bd54a0-baf1-475a-9fc2-f1af3d9cd75c"
+  source: "6df2c4f0a4da340905ef3384cce77cb65226a709"
+created: "2026-12-23T22:07:02.9882201Z"
+verdict: "PASSED"

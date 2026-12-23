@@ -1,0 +1,1 @@
+Verify that active and archived tickets, Product knowledge, Lessons, saved ticket templates, reusable investigation selections, search, new prompts and running work resolve the survivor correctly through old UUIDs.

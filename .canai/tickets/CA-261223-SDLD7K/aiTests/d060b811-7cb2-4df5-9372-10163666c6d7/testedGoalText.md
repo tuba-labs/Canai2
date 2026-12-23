@@ -1,0 +1,1 @@
+Reuse A's former name for a new category. It gets a fresh UUID and inherits no links or settings. Stale edits or deletions targeting the retired A do not affect the survivor.

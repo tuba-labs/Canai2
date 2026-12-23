@@ -1,0 +1,1 @@
+After each rename, verify that cached cards, active and archived tickets, saved ticket templates, investigation selections and new prompts use the current name. Tickets show the category once with the same color and working links. Search finds it by its current name.

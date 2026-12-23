@@ -1,0 +1,2 @@
+CategoryIdentityTest raced two renames from the same reviewed name and exercised settings writes from another catalog handle.
+Observed: Exactly one rename succeeded. Reopening showed one complete name with the original ID, instructions and color. Stale changes were rejected.

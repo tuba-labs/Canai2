@@ -1,0 +1,1 @@
+Delete the survivor. Its AKA mappings are removed and unresolved ticket links appear in Problems.

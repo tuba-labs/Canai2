@@ -1,0 +1,2 @@
+CategoryIdentityTest merged D into A, E into C, A into B and B into C, then reopened. CategoryConsolidationTest covered legacy aliases and settings.
+Observed: All five lookup entries pointed directly to C's original ID. Only C remained selectable. Retired settings and name aliases were removed.

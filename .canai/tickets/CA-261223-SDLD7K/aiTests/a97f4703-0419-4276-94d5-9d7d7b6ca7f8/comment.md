@@ -1,0 +1,2 @@
+BoardTicketEngineTest renamed Regions to Locations and recreated Regions during an implementation call.
+Observed: The new Regions had a fresh ID and no ticket association. The reply, Product proposal and Lesson followed Locations. The ticket reached TEST without a blocker.

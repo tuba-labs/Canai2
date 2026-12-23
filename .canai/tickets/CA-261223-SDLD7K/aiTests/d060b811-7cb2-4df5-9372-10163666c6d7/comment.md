@@ -1,0 +1,2 @@
+CategoryIdentityTest recreated A and submitted a retired rename, stale instructions and an earlier removal revision.
+Observed: Recreated A had a fresh ID and no inherited ticket link. Stale writes failed and the survivor's settings remained intact.

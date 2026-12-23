@@ -1,0 +1,2 @@
+In isolated Chrome, opened Rename for the only category, edited the prefilled name and cancelled in light and dark themes.
+Observed: Rename appeared beside ui. The dialog offered Rename and Cancel, returned focus on cancel and kept the name and both draft fields intact.

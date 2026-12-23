@@ -1,0 +1,2 @@
+CategoryIdentityTest deleted the final survivor, reopened and queried unresolved memories.
+Observed: The survivor and all alternate mappings disappeared. Only the unrelated new category remained and the retained ticket link appeared in Problems.
