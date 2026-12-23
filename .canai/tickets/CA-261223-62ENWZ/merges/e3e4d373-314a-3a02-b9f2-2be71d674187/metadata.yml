@@ -1,0 +1,9 @@
+ticketId: "CA-261223-62ENWZ"
+id: "e3e4d373-314a-3a02-b9f2-2be71d674187"
+source: "da28afa2a16bc62d814912f4c70b4bf744e2f113"
+inputs:
+  sourceBranch: "canai/CA-261223-62ENWZ"
+  source: "da28afa2a16bc62d814912f4c70b4bf744e2f113"
+  targetBranch: "test"
+  target: "f67596936c294ea4aa5c14b12cb157c6f2305ae5"
+publicationIteration: 1
