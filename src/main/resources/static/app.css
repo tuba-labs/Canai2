@@ -791,7 +791,8 @@ h1 {
 /* Mermaid exports transparent diagrams with dark labels and connectors. */
 #history img[src^="data:image/svg+xml"] { background: #f6f8f4; border-radius: 6px; }
 #history .file-link { display: block; margin-block: .5rem; }
-#composer, .investigation dialog, #test-approval, #delete-ticket, #quick-ticket, #category-merge {
+#composer, .investigation dialog, #test-approval, #delete-ticket, #quick-ticket,
+#category-merge, #category-create {
   background: var(--surface);
   border-radius: 10px;
   border: 1px solid var(--control-line);
@@ -1015,11 +1016,12 @@ textarea#interview-answer, .interview-comment textarea {
 #composer textarea:focus-visible { outline: none; }
 #composer > .chat-actions > .chat-info { flex: 1 1 16rem; }
 .composer-actions { margin-inline-start: auto; justify-content: flex-end; }
-.investigation dialog, #test-approval, #delete-ticket, #quick-ticket {
+.investigation dialog, #test-approval, #delete-ticket, #quick-ticket, #category-create {
   width: min(30rem, 94vw);
   padding: 1.3rem;
 }
-.investigation dialog::backdrop, :is(#test-approval, #delete-ticket, #quick-ticket, #category-merge)::backdrop {
+.investigation dialog::backdrop,
+:is(#test-approval, #delete-ticket, #quick-ticket, #category-merge, #category-create)::backdrop {
   background: var(--backdrop);
 }
 :is(#test-approval, #delete-ticket, #quick-ticket)[open], #quick-ticket form {
@@ -2264,11 +2266,14 @@ details.dependency-review { margin-block: .6rem; }
   padding-top: .8rem;
   border-top: 1px solid var(--line);
 }
-#merge-category[hidden] { display: none; }
+#create-category[hidden], #merge-category[hidden] { display: none; }
+#create-category { margin-bottom: .5rem; }
+#category-create .settings-label { display: block; }
+#category-create .settings-control { width: 100%; }
 #category-merge { width: min(36rem, 94vw); padding: 1.3rem; overflow-wrap: anywhere; }
-#category-merge h2 { font-size: 1.2rem; }
+:is(#category-create, #category-merge) h2 { font-size: 1.2rem; }
 #category-merge .settings-row { grid-template-columns: auto minmax(0, 1fr); }
-#category-merge .settings-actions { margin-top: 1rem; padding-bottom: 0; }
+:is(#category-create, #category-merge) .settings-actions { margin-top: 1rem; padding-bottom: 0; }
 .knowledge-editor textarea[readonly] { background: var(--paper); }
 .knowledge-metrics {
   display: flex;

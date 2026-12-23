@@ -26,6 +26,52 @@ if (merge) {
 }
 
 const editor = document.getElementById("category-editor");
+const create = document.getElementById("category-create");
+if (create) bindCategoryCreation(create);
+
+function categoryChanged() {
+  if (!editor) return !!document.getElementById("unsaved-category");
+  if (document.getElementById("knowledge-error")) return true;
+  const { instructions, color, noColor } = editor.elements;
+  return instructions.value !== instructions.defaultValue
+    || noColor.checked !== noColor.defaultChecked
+    || color.value !== color.defaultValue.toLowerCase();
+}
+
+function bindCategoryCreation(dialog) {
+  const open = document.getElementById("create-category");
+  const input = dialog.querySelector("#category-name");
+  const error = dialog.querySelector("[data-submit-error]");
+  open.hidden = false;
+  open.onclick = () => {
+    input.value = "";
+    error.hidden = true;
+    dialog.showModal();
+  };
+  dialog.querySelector("button[type=button]").onclick = () => dialog.close();
+  dialog.onclose = () => open.focus();
+  input.oninput = () => { error.hidden = true; };
+  input.oninvalid = event => {
+    event.preventDefault();
+    input.focus();
+    error.textContent = input.value.includes(",")
+      ? "Enter one category name without commas." : "Enter a category name.";
+    error.hidden = false;
+  };
+  // The guarded form also fills this error after a rejected submission.
+  new MutationObserver(() => {
+    input.setAttribute("aria-invalid", String(!error.hidden));
+    if (!error.hidden) input.focus();
+  }).observe(error, { attributes: true, attributeFilter: ["hidden"] });
+  input.form.onsubmit = event => {
+    if (categoryChanged() && !confirm("Discard unsaved category changes and open this category?")) {
+      event.preventDefault();
+      input.focus();
+    }
+  };
+  if (!error.hidden) dialog.showModal();
+}
+
 if (editor) {
   const { color, noColor } = editor.elements;
   const update = () => {

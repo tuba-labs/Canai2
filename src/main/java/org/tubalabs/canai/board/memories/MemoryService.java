@@ -93,7 +93,11 @@ public interface MemoryService {
   KnowledgeVersion current() throws IOException;
 
   /** Creates a board category or returns the existing category with a matching name. */
-  String createCategory(String name) throws IOException;
+  default String createCategory(String name) throws IOException {
+    return createOrFindCategory(name).name();
+  }
+
+  CategoryCreation createOrFindCategory(String name) throws IOException;
 
   /** Returns each selected category once in catalog key order, with empty Markdown by default. */
   List<CategoryInstructionsDbo> categoryInstructions(List<String> selected);
