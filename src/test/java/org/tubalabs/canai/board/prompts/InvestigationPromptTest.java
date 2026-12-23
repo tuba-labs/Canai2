@@ -20,6 +20,7 @@ import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.prompts.BoardPromptService.ChatTools;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -35,6 +36,23 @@ class InvestigationPromptTest extends BoardPromptFixture {
     id = chats.create("Questions").id();
     memories.createCategory("UI");
     memories.saveCategoryInstructions("UI", "First guidance.", "");
+  }
+
+  @Test
+  void distinguishesOrderedWorkFromIndependentTicketsOnlyWhenStagingIsAvailable()
+      throws IOException {
+    final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
+        List.of(), "Draft the work we discussed.");
+    final String reviewed = prompts.render(PromptType.INVESTIGATION_TO_TICKETS, input).text();
+    assertThat(List.of(ask(Status.COMPLETED), ask(Status.COMPLETED), reviewed))
+        .allSatisfy(text -> assertThat(text).contains("stage_ticket_drafts",
+            "one parent with work.type SEQUENTIAL", "## Ordered subtasks",
+            "one raw item per line", "Never encode the sequence as ticket dependencies",
+            "Keep IMPLEMENTATION", "merely mention subtasks", "independent tickets"));
+    for (final ChatTools access : List.of(ChatTools.NONE, ChatTools.DOWNLOADS_ONLY)) {
+      assertThat(prompts.discussion(input, access, true, false, Optional.empty()).text())
+          .doesNotContain("stage_ticket_drafts", "SEQUENTIAL");
+    }
   }
 
   @Test

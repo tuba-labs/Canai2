@@ -8,6 +8,7 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.TicketWork;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptEngineChoice;
@@ -38,7 +39,10 @@ public record TicketOrder(boolean automatic, int maximum, boolean ready, boolean
     final EngineChoice planner = work.type() == TicketType.MICRO_IMPLEMENTATION
         ? implementation : design;
     final String title = requirements.title(draft.title());
-    return draft.toBuilder().title(title).text(requirements.text(title, draft.text()))
+    final String text = work.type() == TicketType.SEQUENTIAL
+        ? requirements.text(title, SubtaskList.parse(draft.text()))
+        : requirements.text(title, draft.text());
+    return draft.toBuilder().title(title).text(text)
         .designEngine(PromptEngineChoice.from(planner))
         .implementationEngine(PromptEngineChoice.from(implementation))
         .categories(requirements.categories(draft.categories()))
