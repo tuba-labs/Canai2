@@ -1,0 +1,2 @@
+Checked both interview views in isolated Chrome and verified the investigation snapshot and ticket HTML with MockMvc.
+Observed: CSV and Yes appeared before any answer. Choice fields were unselected and text defaults were editable.

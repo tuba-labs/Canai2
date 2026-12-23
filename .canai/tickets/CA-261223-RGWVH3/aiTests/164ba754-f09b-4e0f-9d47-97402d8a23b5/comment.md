@@ -1,0 +1,2 @@
+Ran the free-text comparison fixtures and edited a default in Chrome.
+Observed: Unchanged text matched after line-ending normalization. A trailing space counted as a change. Blank and absent defaults, prose and suggestions contributed nothing.

@@ -1,0 +1,8 @@
+ticketId: "CA-261223-RGWVH3"
+id: "769b2105-d8d6-4a9d-8a4c-b69aad7d03a0"
+goalId: "01feac3c-8bfc-4497-9632-af626ea58141"
+implementation:
+  exchange: "50d8176b-d636-47fd-b4ce-a4fc39a00ac2"
+  source: "bf9f8c6f429b7eb50791a4a7afb3b7ffdf25fe68"
+created: "2026-12-23T08:31:34.4279587Z"
+verdict: "PASSED"

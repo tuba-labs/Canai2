@@ -1,0 +1,1 @@
+Submitting a directly comparable answer matching the AI recommendation records one agreement. Submitting a different comparable answer records one disagreement.

@@ -1,0 +1,1 @@
+Explicit skips are counted separately. Unanswered questions and questions without comparable recommendations do not affect agreement or disagreement percentages.

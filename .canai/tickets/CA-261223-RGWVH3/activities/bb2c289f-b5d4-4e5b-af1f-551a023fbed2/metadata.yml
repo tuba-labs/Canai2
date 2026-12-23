@@ -1,0 +1,10 @@
+ticketId: "CA-261223-RGWVH3"
+id: "bb2c289f-b5d4-4e5b-af1f-551a023fbed2"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "50d8176b-d636-47fd-b4ce-a4fc39a00ac2"
+interval:
+  startMs: 474185
+  endMs: 476753
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
