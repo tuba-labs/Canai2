@@ -1,9 +1,8 @@
 id: "CA-261223-U75LGE"
-version: 4
+version: 5
 title: "Fix HTTP 500 when opening editable Sequential tickets in To do"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T23:18:03.0376263Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
