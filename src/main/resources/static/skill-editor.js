@@ -4,6 +4,13 @@ const form = document.querySelector("#skill-editor");
 const dialog = document.querySelector("#skill-review");
 
 if (form) {
+  document.querySelector("#skill-refresh").addEventListener("submit", event => {
+    const changed = [...form.querySelectorAll("[name=skillName], [name=description], [name=instructions]")]
+      .some(field => field.value !== field.defaultValue);
+    if (changed && !window.confirm("Discard your unsaved changes and refresh skills?")) {
+      event.preventDefault();
+    }
+  });
   form.addEventListener("submit", review);
   dialog.querySelector("button[type=button]").addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", event => {
