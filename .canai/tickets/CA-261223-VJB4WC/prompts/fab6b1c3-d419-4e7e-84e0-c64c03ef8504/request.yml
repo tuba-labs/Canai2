@@ -1,0 +1,10 @@
+ticketId: "CA-261223-VJB4WC"
+id: "fab6b1c3-d419-4e7e-84e0-c64c03ef8504"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T01:41:06.5454641Z"
+contextRevision: "ea0100829fa61bfd409f7cb260b72e46a8c76473"

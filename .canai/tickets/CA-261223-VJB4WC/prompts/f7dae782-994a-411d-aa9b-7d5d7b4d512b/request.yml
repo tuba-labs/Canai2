@@ -1,0 +1,9 @@
+ticketId: "CA-261223-VJB4WC"
+id: "f7dae782-994a-411d-aa9b-7d5d7b4d512b"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T01:41:02.338227Z"
