@@ -162,6 +162,27 @@ function enhanceMcp(form) {
 const mcpForm = document.getElementById("mcp-form");
 if (mcpForm) enhanceMcp(mcpForm);
 
+for (const button of document.querySelectorAll("[data-empty-cache]")) {
+  const message = button.parentElement.querySelector('[role="status"]');
+  button.addEventListener("click", async () => {
+    const cache = button.dataset.emptyCache;
+    const settingsToken = button.form.elements.settingsToken.value;
+    message.textContent = "";
+    try {
+      const response = await mutate(button.form.action + "/empty", {
+        method: "POST", body: new URLSearchParams({ cache, settingsToken }),
+        progress: "Emptying cache…", trigger: button
+      });
+      if (response.status !== 204) throw new Error();
+      message.classList.remove("field-error");
+      message.textContent = cache === "tickets" ? "Reload queued." : "Cache emptied.";
+    } catch {
+      message.classList.add("field-error");
+      message.textContent = "Could not confirm. Reopen the affected view to check for updates.";
+    }
+  });
+}
+
 function enhanceAppearance(form) {
   const {tabImage, removeImage} = form.elements;
   const preview = form.querySelector("#tab-preview");

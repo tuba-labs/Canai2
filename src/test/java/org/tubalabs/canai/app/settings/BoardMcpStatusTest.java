@@ -58,6 +58,18 @@ class BoardMcpStatusTest {
   }
 
   @Test
+  void manualExpiryForcesTheNextPassiveInspection() throws IOException {
+    when(clock.instant()).thenReturn(Instant.EPOCH);
+    when(settings.loadBranches(BOARD)).thenReturn(branches("test"));
+    when(installation.inspect(BOARD)).thenReturn(MISSING, CURRENT);
+    assertThat(status.cached(BOARD)).isEqualTo(MISSING);
+    status.invalidate(BOARD);
+    assertThat(status.cached(BOARD)).isEqualTo(CURRENT);
+    assertThat(status.cached(BOARD)).isEqualTo(CURRENT);
+    verify(installation, times(2)).inspect(BOARD);
+  }
+
+  @Test
   void shortenedLifetimeTakesEffectOnTheNextPassiveCheck() throws IOException {
     when(clock.instant()).thenReturn(Instant.EPOCH);
     when(settings.loadBranches(BOARD)).thenReturn(branches("test"));

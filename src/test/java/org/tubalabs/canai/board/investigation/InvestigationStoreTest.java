@@ -95,6 +95,9 @@ class InvestigationStoreTest {
     files.save(files.home(item.id()).resolve("investigation.yml"), changed);
     assertThat(store.list(10, Instant.ofEpochSecond(9)).getFirst().item()).isEqualTo(item);
     assertThat(store.list(10, Instant.ofEpochSecond(10)).getFirst().item()).isEqualTo(changed);
+    files.save(files.home(item.id()).resolve("investigation.yml"), item);
+    store.clearSummaries();
+    assertThat(store.list(10, Instant.ofEpochSecond(11)).getFirst().item()).isEqualTo(item);
   }
 
   @Test

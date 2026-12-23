@@ -518,6 +518,17 @@ class BoardSettingsControllerTest {
         .containsSubsequence("name=\"problems\"", "value=\"600\"");
     assertThat(settings.boardOverrides(board).testingBranch()).contains("test");
     assertThat(settings.cacheLifetimes(board)).isEqualTo(expected);
+    final String empty = caching + "/empty";
+    mvc.perform(post(empty).param("cache", "tickets")).andExpect(status().isForbidden());
+    mvc.perform(submit(page, empty).param("cache", "all")).andExpect(status().isBadRequest());
+    for (final String key : List.of("tickets", "knowledge", "lessons", "reviews", "skills",
+        "investigations", "problems", "backgroundStatus")) {
+      assertThat(page.getResponse().getContentAsString())
+          .contains("data-empty-cache=\"" + key + "\"");
+      mvc.perform(submit(page, empty).param("cache", key).param("tickets", "0"))
+          .andExpect(status().isNoContent());
+    }
+    assertThat(settings.boardOverrides(board).cacheSeconds()).contains(expected);
     mvc.perform(submit(page, path).param("testingBranch", "new"))
         .andExpect(redirectedUrl(path));
     mvc.perform(submit(page, path).param("section", "DEFAULTS").param("markReadyByDefault", "true"))
