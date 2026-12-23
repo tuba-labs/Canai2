@@ -1,0 +1,1 @@
+YOLO is unavailable when disabled on the board. When enabled, explicit human authorization remains necessary regardless of template settings, AI suggestions, Mark ready selections or automatic registration approval.

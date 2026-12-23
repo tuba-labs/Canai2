@@ -1,0 +1,1 @@
+Selecting a template opens the unchanged ticket editor with editable prefilled values. Subsequent edits survive validation errors and registration without the template being reapplied.
