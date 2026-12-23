@@ -24,11 +24,6 @@ public final class WorkflowHistory {
     }
   }
 
-  public Optional<TicketStatus> status(TicketTimeDbo event) {
-    return Optional.ofNullable(transitions.floorEntry(event.ticketVersion()))
-        .map(entry -> entry.getValue().status());
-  }
-
   public Optional<WorkStage> stage(TicketTimeDbo event) {
     return Optional.ofNullable(transitions.floorEntry(event.ticketVersion()))
         .flatMap(entry -> entry.getValue().step()).map(WorkStage::of);
