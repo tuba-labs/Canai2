@@ -116,6 +116,19 @@
     <section class="settings-group" aria-labelledby="drafts-title" th:if="${part == 'general'}">
       <h2 id="drafts-title">Ticket drafting</h2>
       <div class="settings-row">
+        <label class="settings-label" for="quickRegister">Quick register</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="quickRegister" th:field="*{quickRegister}"
+                   aria-describedby="quick-register-help">
+          </div>
+          <p data-search-description class="settings-note" id="quick-register-help">
+            Show a shortcut next to Create Ticket in To do. Choose a type and enter a title
+            to register a ticket with no description using the board’s defaults.
+          </p>
+        </div>
+      </div>
+      <div class="settings-row">
         <label class="settings-label" for="editTicketDrafts">Edit AI drafts</label>
         <div class="settings-control">
           <div class="settings-toggle">

@@ -134,7 +134,7 @@ async function updateBoard(html, current) {
   refreshWhip();
   if (ticketMenu ||
       ["running-toggle", "toggle-investigations", "whip-toggle", "deploy-now", "candidate-filter",
-        "retry-failed"]
+        "retry-failed", "quick-register"]
         .includes(focused)) {
     document.getElementById(focused)?.focus({ preventScroll: true });
   }

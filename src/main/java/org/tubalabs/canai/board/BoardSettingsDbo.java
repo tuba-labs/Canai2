@@ -32,6 +32,7 @@ public record BoardSettingsDbo(
     Boolean aiTestsByDefault,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean aiOnlyTesting,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean editTicketDrafts,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean quickRegister,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean publishBlog,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeBlogDetails,
     Optional<Integer> recoveryTimeoutSeconds,
