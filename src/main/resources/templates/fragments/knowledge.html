@@ -9,27 +9,47 @@
 </th:block>
 
 <form th:fragment="filter" class="knowledge-filter" method="get"
+      th:classappend="${advice ? null : 'entry-filter'}"
       th:with="url=${advice} ? @{/r/{id}/knowledge/lessons(id=${board.id})} : @{/r/{id}/knowledge/entries(id=${board.id})}"
       th:action="${url}">
   <label class="settings-label" for="knowledge-search">Search</label>
   <div class="settings-control">
     <input id="knowledge-search" name="text" type="search" th:value="${text}"
            th:placeholder="${advice ? 'Summary or advice' : 'Title, summary or entry text'}">
+    <a th:unless="${advice}" th:hidden="${text.isEmpty() and category.isEmpty()}"
+       th:href="${url}">Clear filters</a>
+    <span th:unless="${advice}" class="settings-note" role="status"
+          th:text="${entries.size() == 1 ? '1 entry' : entries.size() + ' entries'}"></span>
   </div>
-  <label class="settings-label" for="knowledge-filter-category">Category</label>
-  <div class="settings-control">
-    <select id="knowledge-filter-category" name="category">
-      <option value="">All categories</option>
-      <option th:if="${!category.isEmpty() and !catalog.contains(category)}"
-              th:value="${category}" th:text="${category}" selected></option>
-      <option th:each="name : ${catalog}" th:value="${name}" th:selected="${name == category}"
-              th:text="${name}"></option>
-    </select>
-  </div>
-  <div class="settings-actions">
-    <button class="secondary-action" type="submit">Filter</button>
-    <a th:if="${!text.isEmpty() or !category.isEmpty()}" th:href="${url}">Clear filters</a>
-  </div>
+  <th:block th:unless="${advice}">
+    <span class="settings-label" id="entry-category-label">Category</span>
+    <div class="entry-categories" role="radiogroup" aria-labelledby="entry-category-label">
+      <label><input type="radio" name="category" value="" th:checked="${category.isEmpty()}"> All</label>
+      <label th:if="${!category.isEmpty() and !catalog.contains(category)}">
+        <input type="radio" name="category" th:value="${category}" checked> [[${category}]]
+      </label>
+      <label th:each="name : ${catalog}">
+        <input type="radio" name="category" th:value="${name}" th:checked="${name == category}">
+        [[${name}]]
+      </label>
+    </div>
+  </th:block>
+  <th:block th:if="${advice}">
+    <label class="settings-label" for="knowledge-filter-category">Category</label>
+    <div class="settings-control">
+      <select id="knowledge-filter-category" name="category">
+        <option value="">All categories</option>
+        <option th:if="${!category.isEmpty() and !catalog.contains(category)}"
+                th:value="${category}" th:text="${category}" selected></option>
+        <option th:each="name : ${catalog}" th:value="${name}" th:selected="${name == category}"
+                th:text="${name}"></option>
+      </select>
+    </div>
+    <div class="settings-actions">
+      <button class="secondary-action" type="submit">Filter</button>
+      <a th:if="${!text.isEmpty() or !category.isEmpty()}" th:href="${url}">Clear filters</a>
+    </div>
+  </th:block>
 </form>
 
 <th:block th:fragment="currentFilter">
