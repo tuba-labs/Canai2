@@ -1,0 +1,1 @@
+Changing an entry's summary updates its displayed label across selection, review and usage views.

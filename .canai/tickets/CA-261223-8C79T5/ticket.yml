@@ -1,0 +1,23 @@
+id: "CA-261223-8C79T5"
+version: 3
+title: "Remove the separate Title field from Product knowledge"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T01:31:01.2116119Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

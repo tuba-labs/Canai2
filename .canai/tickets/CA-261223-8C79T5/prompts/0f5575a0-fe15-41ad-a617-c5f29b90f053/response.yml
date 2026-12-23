@@ -1,0 +1,18 @@
+ticketId: "CA-261223-8C79T5"
+id: "0f5575a0-fe15-41ad-a617-c5f29b90f053"
+successfullyCalled: true
+timestamp: "2026-12-23T01:31:18.8539005Z"
+tokenUse:
+  inputTokens: 4887
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 2454
+  testMs: 0
+  commandMs: 0
+  modelMs: 584
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00049270"

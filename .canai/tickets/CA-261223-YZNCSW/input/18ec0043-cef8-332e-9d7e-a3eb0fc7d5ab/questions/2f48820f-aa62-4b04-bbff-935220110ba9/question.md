@@ -1,0 +1,1 @@
+**Implementation recovery tickets** require passing human tests before the original failed operation can be retried. AI-only testing would remove those controls. Should recovery tickets remain an exception? I recommend retaining human testing for recovery tickets to preserve the existing recovery safeguard and operator confirmation.

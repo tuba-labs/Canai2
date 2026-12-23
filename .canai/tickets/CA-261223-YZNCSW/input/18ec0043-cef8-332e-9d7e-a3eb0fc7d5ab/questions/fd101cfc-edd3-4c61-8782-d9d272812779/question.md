@@ -1,0 +1,1 @@
+**Code health reviews without source changes** go directly to Full regression test without generating AI verification evidence. They currently require a passing human test before acceptance. How should these reviews complete in AI-only mode? I recommend retaining human testing for these reviews because no implementation verification occurs.

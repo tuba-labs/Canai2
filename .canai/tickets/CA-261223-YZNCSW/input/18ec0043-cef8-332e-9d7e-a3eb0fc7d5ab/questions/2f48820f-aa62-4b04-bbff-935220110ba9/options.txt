@@ -1,0 +1,3 @@
+Keep human testing mandatory for recovery tickets, even in AI-only mode.
+Accept passing AI verdicts for recovery, retaining explicit operator confirmation.
+Require temporarily disabling AI-only testing before recording human recovery results.

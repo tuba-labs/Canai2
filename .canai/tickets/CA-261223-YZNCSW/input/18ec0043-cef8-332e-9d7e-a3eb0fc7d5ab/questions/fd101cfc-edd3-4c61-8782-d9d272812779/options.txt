@@ -1,0 +1,3 @@
+Keep human testing mandatory for Code health reviews without source changes.
+Allow explicit human acceptance without a recorded test verdict.
+Require temporarily disabling AI-only testing before recording human regression results.

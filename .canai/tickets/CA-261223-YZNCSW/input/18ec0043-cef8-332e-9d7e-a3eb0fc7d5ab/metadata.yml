@@ -1,0 +1,10 @@
+ticketId: "CA-261223-YZNCSW"
+id: "18ec0043-cef8-332e-9d7e-a3eb0fc7d5ab"
+sequence: 1
+ticketVersion: 3
+step: "IMPLEMENTING"
+questionCount: 2
+state: "AWAITING_ANSWERS"
+requestedAt: "2026-12-23T01:30:56.750715Z"
+originatingExchange: "0c2a60ee-faf5-4601-97d6-a318dc51b89c"
+sourceRevision: "6964a4c425b5d1c634a66805787fcb2d592a80fa"

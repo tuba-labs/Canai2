@@ -1,0 +1,1 @@
+Creating and editing Product knowledge requires no Title field, and newly saved entries contain no separate title.

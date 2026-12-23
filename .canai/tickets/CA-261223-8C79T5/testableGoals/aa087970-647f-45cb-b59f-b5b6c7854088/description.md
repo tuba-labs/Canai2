@@ -1,0 +1,1 @@
+Leaving Summary blank in the editor retains the existing fallback based on the first nonempty line of the entry text.
