@@ -1,0 +1,9 @@
+ticketId: "CA-261223-8442R8"
+id: "e9b1cf09-3868-33f0-86c5-6436cba4c865"
+source: "1508566f291e709bb0ad484aa91885401b4a2279"
+inputs:
+  sourceBranch: "canai/CA-261223-8442R8"
+  source: "1508566f291e709bb0ad484aa91885401b4a2279"
+  targetBranch: "test"
+  target: "dac3fce44ce8041f46892e2094bbb6fb6b1be755"
+publicationIteration: 1
