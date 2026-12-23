@@ -1,0 +1,2 @@
+Monitored Chrome network requests on opening, Refresh, repeated reads and three virtual idle minutes. The saved reply had two attempts.
+Observed: One snapshot loaded on opening and one per Refresh. Adding a recorded disagreement changed the total from three to four once. No idle requests or duplicate results appeared.

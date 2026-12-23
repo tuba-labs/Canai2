@@ -1,0 +1,2 @@
+Opened a second demo board with saved Investigation results and no AI usage, and filtered executions out on the first board.
+Observed: Three approvals remained visible on the unused board. The first board retained four decisions with empty usage groups.
