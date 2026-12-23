@@ -35,6 +35,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.TicketTemplates;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -46,6 +47,8 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.YoloSettingsDbo;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.categories.CategoryEvidence;
+import org.tubalabs.canai.board.investigation.CategoryDraft;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.DreamSnapshot;
@@ -59,6 +62,10 @@ import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.investigation.KnowledgeDecisionDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.memories.CategoryApplication;
+import org.tubalabs.canai.board.memories.CategoryDecisionDbo;
+import org.tubalabs.canai.board.memories.CategoryDiscussion;
+import org.tubalabs.canai.board.memories.CategoryPreview;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge.Target;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.ticket.TicketFields;
@@ -85,6 +92,7 @@ class InvestigationController {
   private final BoardSettingsManager settings;
   private final HarnessRegistry harnesses;
   private final BoardMemoryManager memories;
+  private final BoardTicketManager tickets;
   private final TicketTemplates templates;
 
   @ModelAttribute("board")
@@ -132,6 +140,27 @@ class InvestigationController {
     return batches.send(headers, response, redirect, batch::run);
   }
 
+  @PostMapping(value = "/{key}", params = "draft=true")
+  ModelAndView categoryDraft(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String category, @RequestParam String instructions, @RequestParam String color,
+      @RequestParam(defaultValue = "false") boolean noColor, HttpSession session)
+      throws IOException {
+    final CategoryDraft draft = category(board, category, instructions, noColor ? "" : color);
+    if (access.exists(board, key)) {
+      throw new InvestigationConflict("Open a fresh category investigation.");
+    }
+    return chat(board, key, true, Optional.empty(), Optional.empty(), Optional.empty(), session)
+        .addObject("sourceCategory", draft);
+  }
+
+  private CategoryDraft category(BoardBaseDbo board, String name, String instructions, String color)
+      throws IOException {
+    if (!memories.forBoard(board).listCategories().contains(name)) {
+      throw new IllegalArgumentException("Reopen the category editor. This category changed.");
+    }
+    return new CategoryDraft(name, instructions, color);
+  }
+
   @GetMapping("/{key}")
   ModelAndView chat(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam(defaultValue = "false") boolean draft, @RequestParam Optional<String> ticket,
@@ -151,6 +180,7 @@ class InvestigationController {
         .addObject("yolo", policy)
         .addObject("draft", unsaved)
         .addObject("sourceTicket", source)
+        .addObject("sourceCategory", chat.header().sourceCategory().orElse(null))
         .addObject("sourceDream", dream.orElse(null))
         .addObject("chat", chat.header())
         .addObject("categories", chat.header().yolo() ? List.of() : categories(board))
@@ -254,7 +284,12 @@ class InvestigationController {
             .orElseThrow(() -> new IllegalArgumentException(
                 "Choose an investigation engine in settings."))
             .select(model, effort));
-    if ((ticket.isPresent() || dreamRun.isPresent() || dreamReview.isPresent())
+    final String category = fields.getFirst("sourceCategory");
+    if (category != null
+        && (ticket.isPresent() || dreamRun.isPresent() || dreamReview.isPresent())) {
+      throw new IllegalArgumentException("Choose a single investigation source.");
+    }
+    if ((category != null || ticket.isPresent() || dreamRun.isPresent() || dreamReview.isPresent())
         && (yolo || !"new".equals(revision) || kind != Kind.CHAT || interview.isPresent())) {
       throw new IllegalArgumentException("Link a source only on the first read-only message.");
     }
@@ -291,7 +326,8 @@ class InvestigationController {
         interview, order.selection(harnesses,
             template.isPresent() ? templates.available(board, template.get()) : null,
             kind == Kind.SINGLE || interview.filter(InterviewStep.SINGLE::equals).isPresent()),
-        source, dream));
+        source, dream, category == null ? Optional.empty() : Optional.of(category(board, category,
+            fields.getFirst("categoryInstructions"), fields.getFirst("categoryColor")))));
   }
 
   @PostMapping("/{key}/review")
@@ -372,6 +408,47 @@ class InvestigationController {
       @RequestParam InvestigationRoom.Command command, Principal principal) throws IOException {
     access.room(board, key).control(turn, version, command,
         principal == null ? "System" : principal.getName());
+  }
+
+  @GetMapping("/{key}/category")
+  @ResponseBody
+  CategoryDetails details(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam Optional<String> draft) throws IOException {
+    final String name = draft.isPresent() ? draft.get()
+        : access.room(board, key).read().header().sourceCategory().orElseThrow().name();
+    final CategoryDiscussion context = CategoryDiscussion.read(tickets.forBoard(board),
+        memories.forBoard(board), !memories.disabled(board));
+    final String canonical = context.aliases().canonical(name);
+    return new CategoryDetails(context.scan().require(canonical), context.color(canonical));
+  }
+
+  record CategoryDetails(CategoryEvidence selected, String color) {
+  }
+
+  private CategoryApplication application(BoardBaseDbo board) throws IOException {
+    return new CategoryApplication(tickets.forBoard(board), memories.forBoard(board),
+        !memories.disabled(board));
+  }
+
+  @GetMapping("/{key}/category/{exchange}")
+  @ResponseBody
+  CategoryPreview categoryPreview(@ModelAttribute("board") BoardBaseDbo board,
+      @PathVariable UUID key, @PathVariable UUID exchange) throws IOException {
+    final Conversation chat = access.room(board, key).read();
+    return application(board).preview(chat.header().sourceCategory().orElseThrow().name(),
+        chat.categoryRequest(exchange).categoryChange().orElseThrow());
+  }
+
+  @PostMapping("/{key}/category")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void apply(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam UUID exchange, @RequestParam String expected,
+      @RequestParam(defaultValue = "") String survivor,
+      @RequestParam(defaultValue = "") String resolution,
+      @RequestParam(defaultValue = "") String destination,
+      @RequestParam(defaultValue = "false") boolean confirm) throws IOException {
+    access.room(board, key).apply(new CategoryDecisionDbo(exchange, expected, survivor,
+        resolution, destination, confirm), application(board));
   }
 
   @GetMapping("/{key}/knowledge/{exchange}")

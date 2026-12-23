@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.tubalabs.canai.board.CardColor;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 
 /** Product knowledge and compatibility access for existing memory links. */
@@ -86,9 +86,12 @@ public interface MemoryService {
   List<CategoryInstructionsDbo> categoryInstructions(List<String> selected);
 
   /** Board card defaults indexed by normalized category key. */
-  Map<String, CardColor> categoryColors();
+  Map<String, CardTint> categoryColors();
 
-  void saveCategoryColor(String category, Optional<CardColor> color, Optional<CardColor> expected)
+  void saveCategory(String category, String revision, String expectedColor, String markdown,
+      String color) throws IOException;
+
+  void saveCategoryColor(String category, Optional<CardTint> color, Optional<CardTint> expected)
       throws IOException;
 
   void saveCategoryInstructions(String category, String markdown, String expectedRevision)

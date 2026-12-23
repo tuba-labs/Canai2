@@ -156,6 +156,7 @@
                waiting=${runningTickets.queued.get(ticket.id)},
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
                    ? #strings.capitalize(#strings.toLowerCase(#strings.replace(ticket.ticketSubState.get().name(), '_', ' '))) : null}"
+      th:style="${boardRows.tickets.get(ticket.id).tintStyle()}"
       th:attr="data-board-card=${ticket.id.value},
                aria-description=${type == 'IMPLEMENTATION' ? 'Implementation' : null},
                data-filter-title=${manual ? ticket.title : null},

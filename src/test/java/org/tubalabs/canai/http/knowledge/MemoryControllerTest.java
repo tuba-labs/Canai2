@@ -652,17 +652,25 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("No category takes priority")));
     final MockHttpSession session = new MockHttpSession();
     final String token = FormToken.forSession(session);
-    mvc.perform(post(path + "/color").session(session).param("token", token)
-        .param("category", "UI").param("expectedColor", "").param("color", "BLUE"))
+    mvc.perform(post(path).session(session).param("token", token)
+        .param("category", "UI").param("expectedColor", "").param("color", "#123abc")
+        .param("revision", "").param("instructions", "Test menus."))
         .andExpect(redirectedUrl(path + "?category=UI"));
     final String html = mvc.perform(get(path).param("category", "UI")).andReturn()
         .getResponse().getContentAsString();
-    assertThat(html).contains("name=\"expectedColor\" value=\"BLUE\"");
-    mvc.perform(post(path + "/color").session(session).param("token", token)
-        .param("category", "UI").param("expectedColor", "").param("color", "GREEN"))
-        .andExpect(status().isConflict());
-    mvc.perform(post(path + "/color").session(session).param("token", token)
-        .param("category", "UI").param("expectedColor", "BLUE").param("color", ""))
+    assertThat(html).contains("name=\"expectedColor\" value=\"#123abc\"", "type=\"color\"",
+        "Test menus.", "No color", "Write with AI").containsOnlyOnce(">Save</button>")
+        .doesNotContain("Save instructions", "Save color", "Clear field", "Ask AI");
+    final String saved = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
+    mvc.perform(post(path).session(session).param("token", token)
+        .param("category", "UI").param("expectedColor", "").param("color", "#abcdef")
+        .param("revision", saved).param("instructions", "My draft"))
+        .andExpect(status().isConflict())
+        .andExpect(content().string(containsString("My draft")))
+        .andExpect(content().string(containsString("#abcdef")));
+    mvc.perform(post(path).session(session).param("token", token)
+        .param("category", "UI").param("expectedColor", "#123abc").param("noColor", "true")
+        .param("revision", saved).param("instructions", ""))
         .andExpect(redirectedUrl(path + "?category=UI"));
     assertThat(catalog.categoryColors()).isEmpty();
     mvc.perform(post(path).session(session).param("token", "wrong").param("category", "UI")

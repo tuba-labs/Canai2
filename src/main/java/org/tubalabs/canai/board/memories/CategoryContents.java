@@ -7,12 +7,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.tubalabs.canai.board.CardColor;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 
 /** One category as reviewed, including entries filed under earlier merged names. */
 public record CategoryContents(String name, List<MemoryDbo> products, List<LessonDbo> lessons,
-                               List<String> aliases, String instructions, CardColor color) {
+                               List<String> aliases, String instructions, CardTint color) {
   private static final ObjectMapper JSON = new ObjectMapper();
 
   static CategoryContents from(MemoryCache cache, String name) {

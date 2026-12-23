@@ -14,7 +14,7 @@ import java.util.stream.Stream;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.experimental.Accessors;
-import org.tubalabs.canai.board.CardColor;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
@@ -27,7 +27,7 @@ final class MemoryCache {
   private final Map<Path, MemoryDbo> memories;
   private final List<String> savedCategories;
   private final Map<String, CategoryInstructionsDbo> instructions;
-  private final Map<String, CardColor> colors;
+  private final Map<String, CardTint> colors;
   private final LessonCache lessons;
   private final ReviewCache reviews;
   private final List<KnowledgePublicationDbo> publications;
@@ -39,7 +39,7 @@ final class MemoryCache {
 
   @Builder(toBuilder = true)
   MemoryCache(Map<Path, MemoryDbo> memories, List<String> savedCategories,
-      Map<String, CategoryInstructionsDbo> instructions, Map<String, CardColor> colors,
+      Map<String, CategoryInstructionsDbo> instructions, Map<String, CardTint> colors,
       LessonCache lessons, ReviewCache reviews,
       List<KnowledgePublicationDbo> publications, CategoryAliases aliases) {
     this.aliases = aliases;

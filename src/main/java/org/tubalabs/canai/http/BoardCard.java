@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
-import org.tubalabs.canai.board.CardColor;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -48,14 +48,14 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
     }
   }
 
-  Optional<CardColor> color(Map<String, CardColor> defaults) {
+  Optional<CardTint> color(Map<String, ? extends CardTint> defaults) {
     if (ticket.color().isPresent() || defaults.isEmpty()) {
-      return ticket.color();
+      return ticket.color().map(color -> color);
     }
     return categories.stream()
         .sorted(Comparator.comparing(TicketMemoryCategoryDbo::timestamp)
             .thenComparing(link -> MemoryCategoryName.key(link.categoryId())))
-        .map(link -> defaults.get(MemoryCategoryName.key(link.categoryId())))
+        .<CardTint>map(link -> defaults.get(MemoryCategoryName.key(link.categoryId())))
         .filter(Objects::nonNull).findFirst();
   }
 
