@@ -189,9 +189,13 @@ public class InvestigationRunner {
         result = runs.propose(board, harness, request, updates.discard(), started,
             rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
                 choice, rendered.type().name(), chat.categories()), session);
+        session.close();
+        final UUID id = record(store, latest, rendered, result, thread, fork, outputs);
+        outputs.close();
         if (!session.downloadsOnly()) {
-          session.save(store, editing, result);
+          session.save(editing, result);
         }
+        return id;
       }
     } else if (store.local()) {
       final HarnessRun run = runs.privateInvestigation(board, request,
@@ -202,6 +206,13 @@ public class InvestigationRunner {
           rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
               choice, rendered.type().name(), chat.categories()));
     }
+    return record(store, latest, rendered, result, thread, fork, outputs);
+  }
+
+  private UUID record(InvestigationStore store, Conversation.Turn latest, RenderedPrompt rendered,
+      HarnessResult result, Optional<HarnessThread> thread, boolean fork, AttemptExports outputs)
+      throws IOException {
+    final TurnDbo turn = latest.message();
     final PromptReply reply;
     try {
       reply = rendered.validateReply(result.response());
@@ -225,6 +236,13 @@ public class InvestigationRunner {
     final Conversation context = creation.context();
     final ExchangeDbo plan = context.latest().orElseThrow().attempt();
     final EngineChoice choice = plan.engine().orElseThrow();
+    if (session.reviewPending()) {
+      // The generator may have stopped before returning a thread. Fork the approved plan
+      // with the saved batch instead of requesting another batch or repeating its tools.
+      session.editDrafts(editing, store, context, choice, plan.thread(),
+          context.latest().orElseThrow().answer());
+      return;
+    }
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
     final Investigation input = new Investigation(plan.branch().orElseThrow(),
@@ -241,7 +259,7 @@ public class InvestigationRunner {
     final HarnessResult result = runs.createTickets(board, harness, request, session,
         Attempt.interactive(board.id(), batch, choice, "INVESTIGATION_TO_TICKETS",
             context.categories()));
-    session.editDrafts(editing, store, context, choice, result);
+    session.editDrafts(editing, store, context, choice, result.threadId(), result.response());
   }
 
   void requireCreationEngine(BoardBaseDbo board, Conversation chat) throws IOException {

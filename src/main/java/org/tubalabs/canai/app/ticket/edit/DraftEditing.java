@@ -14,13 +14,13 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
+import org.tubalabs.canai.board.investigation.InvestigationExchanges;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.board.prompts.TicketRewriteInput;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.integration.ai.EngineChoice;
-import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Rewrite;
 
@@ -28,7 +28,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Rewrite;
 @Slf4j
 @RequiredArgsConstructor
 public class DraftEditing {
-  public static final String WARNING = "Independent editing failed. Kept the original AI draft.";
+  public static final String WARNING = InvestigationExchanges.REVIEW_WARNING;
   private final BoardSettingsManager settings;
   private final EditHistory history;
   private final EditCalls calls;
@@ -46,10 +46,13 @@ public class DraftEditing {
   }
 
   public Result investigation(BoardBaseDbo board, InvestigationStore store, Conversation chat,
-      EngineChoice engine, HarnessResult result, List<DraftText> original, List<?> drafts) {
-    return edit(board, engine, original, result.threadId(), () -> {
-      result.threadId().orElseThrow();
-      final Turn turn = chat.latest().orElseThrow();
+      EngineChoice engine, Optional<UUID> investigator, String response, List<DraftText> original,
+      List<?> drafts) {
+    if (investigator.isEmpty()) {
+      return new Result(original, true);
+    }
+    final Turn turn = chat.latest().orElseThrow();
+    return edit(board, engine, original, investigator, () -> {
       final TicketTemplate template = turn.message().order().map(TicketOrder::template)
           .orElse(null);
       // Re-read accepted live messages that arrived while the drafting turn was running.
@@ -58,7 +61,7 @@ public class DraftEditing {
       final String context = store.sourceContext(chat.header())
           + "\n" + InvestigationContext.editTranscript(discussion)
           + "\nAttachments: " + AgentJson.encode(discussion.files().toList())
-          + "\nDrafting response: " + result.response()
+          + "\nDrafting response: " + response
           + "\nTemplate: " + AgentJson.encode(template)
           + "\nFull drafts (other fields are fixed): " + AgentJson.encode(drafts);
       return new EditBrief(context, original, template,
@@ -70,8 +73,9 @@ public class DraftEditing {
   private Result edit(BoardBaseDbo board, EngineChoice engine, List<DraftText> originals,
       Optional<UUID> investigator, Source source) {
     try {
-      if (originals.isEmpty() || !settings.boardOverrides(board).editTicketDrafts()) {
-        return new Result(originals, false);
+      if (!settings.boardOverrides(board).editTicketDrafts()) {
+        // A staged investigation that requires review cannot count a skipped call as approval.
+        return new Result(originals, investigator.isPresent());
       }
       final EditHistory.Session session = history.begin(board);
       session.save("original", originals);

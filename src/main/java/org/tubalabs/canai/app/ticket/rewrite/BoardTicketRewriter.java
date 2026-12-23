@@ -60,7 +60,11 @@ public class BoardTicketRewriter {
         response -> draft.finish(responses.priced(request.requestedEngine(), response))
             .ifPresent(responses::record), updates, Attempt.interactive(board.id(), request.id(),
                 request.requestedEngine(), request.type().name(), input.categories()));
-    return edit(board, input, suggestion);
+    if (draft.registered().isPresent()) {
+      return new Suggestion(suggestion, "");
+    }
+    final Suggestion reviewed = edit(board, input, suggestion);
+    return draft.registered().isPresent() ? new Suggestion(suggestion, "") : reviewed;
   }
 
   public Suggestion suggest(BoardBaseDbo board, TicketId id, long version,
@@ -90,7 +94,7 @@ public class BoardTicketRewriter {
     final PromptReply.Rewrite suggestion = (PromptReply.Rewrite) runner.run(board,
         exchange.prompt(), exchange.request(), Access.READ_ONLY, store.promptResponses()::record,
         updates);
-    return edit(board, input, suggestion);
+    return new Suggestion(suggestion, "");
   }
 
   private record Exchange(RenderedPrompt prompt, TicketPromptRequestDbo request) {

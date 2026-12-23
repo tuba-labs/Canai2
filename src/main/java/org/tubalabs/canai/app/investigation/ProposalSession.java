@@ -178,9 +178,7 @@ public final class ProposalSession implements AutoCloseable {
     }
   }
 
-  void save(InvestigationStore store, DraftEditing editing, HarnessResult result)
-      throws IOException {
-    close();
+  void save(DraftEditing editing, HarnessResult result) throws IOException {
     final Turn turn = chat.latest().orElseThrow();
     if ((discovering() || turn.message().kind() != Kind.CHAT)
         && plan.isEmpty() && drafts.isEmpty()) {
@@ -190,7 +188,9 @@ public final class ProposalSession implements AutoCloseable {
       memories.requireEnabled(board);
     }
     final InvestigationExchanges exchanges = store.exchanges();
-    if (drafts.isPresent() && !discovering()) {
+    exchanges.suggestions(turn, drafts, knowledge, plan);
+    if (drafts.isPresent() && !discovering() && settings.boardOverrides(board).editTicketDrafts()) {
+      exchanges.beginReview(turn, result.threadId().orElseThrow());
       final List<Proposal> originals = drafts.get().tickets().stream()
           .map(input -> turn.message().order().map(order -> order.apply(input)).orElse(input))
           .toList();
@@ -199,17 +199,14 @@ public final class ProposalSession implements AutoCloseable {
         text.add(new DraftText(text.size() + 1, draft.title(), draft.text(),
             draft.proposedTestableGoals(), draft.templateValues()));
       }
-      final DraftEditing.Result edit = editing.investigation(board, store, chat, engine, result,
-          text, originals);
-      if (edit.failed()) {
-        exchanges.warn(turn, DraftEditing.WARNING);
-      } else if (!edit.drafts().equals(text)) {
-        drafts = Optional.of(new Proposals(edit.drafts().stream().map(copy ->
+      final DraftEditing.Result edit = editing.investigation(board, store, chat, engine,
+          result.threadId(), result.response(), text, originals);
+      if (!edit.failed() && !Thread.currentThread().isInterrupted()) {
+        exchanges.reviewed(turn, new Proposals(edit.drafts().stream().map(copy ->
             originals.get(copy.number() - 1).toBuilder().title(copy.title()).text(copy.text())
                 .proposedTestableGoals(copy.goals()).build()).toList()));
       }
     }
-    exchanges.suggestions(turn, drafts, knowledge, plan);
   }
 
   @Override

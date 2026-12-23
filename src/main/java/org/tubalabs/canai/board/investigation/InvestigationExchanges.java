@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.DraftReview;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
@@ -20,6 +21,8 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 
 @RequiredArgsConstructor
 public final class InvestigationExchanges {
+  public static final String REVIEW_WARNING =
+      "Automatic AI review did not finish. The original AI draft is unchanged.";
   private final InvestigationFiles files;
   private Consumer<TurnDbo> answerListener = ignored -> {};
 
@@ -85,19 +88,32 @@ public final class InvestigationExchanges {
 
   public void suggestions(Conversation.Turn turn, Optional<Proposals> drafts,
       Optional<KnowledgeRequest> knowledge, Optional<BacklogPlan> plan) throws IOException {
-    final ExchangeDbo current = latest(turn.message());
-    if (!current.id().equals(turn.attempt().id()) || current.status() != Status.RUNNING) {
-      throw new InvestigationConflict("This message already ended.");
-    }
+    running(turn);
     new InvestigationSuggestions(files).save(turn, drafts, knowledge, plan);
   }
 
-  public void warn(Conversation.Turn turn, String message) throws IOException {
+  private ExchangeDbo running(Conversation.Turn turn) throws IOException {
     final ExchangeDbo current = latest(turn.message());
     if (!current.id().equals(turn.attempt().id()) || current.status() != Status.RUNNING) {
       throw new InvestigationConflict("This message already ended.");
     }
-    save(turn.message(), current.toBuilder().error(Optional.of(message)).build());
+    return current;
+  }
+
+  /** The validated answer and original suggestions are durable before the first edit call. */
+  public void beginReview(Conversation.Turn turn, UUID thread) throws IOException {
+    save(turn.message(), running(turn).toBuilder().thread(Optional.of(thread))
+        .draftReview(Optional.of(DraftReview.PENDING)).build());
+  }
+
+  public void reviewed(Conversation.Turn turn, Proposals drafts) throws IOException {
+    final ExchangeDbo current = running(turn);
+    if (current.draftReview().orElseThrow() != DraftReview.PENDING) {
+      throw new InvestigationConflict("This review already ended.");
+    }
+    new InvestigationSuggestions(files).saveDrafts(turn, "reviewed", drafts);
+    save(turn.message(), current.toBuilder()
+        .draftReview(Optional.of(DraftReview.REVIEWED)).build());
   }
 
   public void record(TurnDbo turn, HarnessResult result) throws IOException {
@@ -122,17 +138,26 @@ public final class InvestigationExchanges {
     if (current.status() != Status.RUNNING) {
       throw new IllegalStateException("The exchange already finished.");
     }
-    if (status != Status.COMPLETED) {
+    final ExchangeDbo finished = current.draftReview().isPresent() ? finishReview(current)
+        : current.toBuilder().status(status).thread(thread).error(error.or(current::error)).build();
+    if (finished.status() != Status.COMPLETED) {
       // A stop or a restart may have interrupted collection after a validated reply.
       final Path attachments = files.attempt(turn, current).resolve("attachments");
       if (files.directory(attachments)) {
         files.discard(attachments);
       }
     }
-    save(turn, current.toBuilder().status(status).completed(Optional.of(Instant.now()))
-        .thread(thread).error(error.or(current::error)).build());
-    if (status == Status.COMPLETED && turn.kind() == Kind.CHAT) {
+    save(turn, finished.toBuilder().completed(Optional.of(Instant.now())).build());
+    if (finished.status() == Status.COMPLETED && turn.kind() == Kind.CHAT) {
       answerListener.accept(turn);
     }
+  }
+
+  private static ExchangeDbo finishReview(ExchangeDbo current) {
+    // A stop or restart during independent review leaves a valid original answer.
+    final boolean pending = current.draftReview().orElseThrow() == DraftReview.PENDING;
+    return current.toBuilder().status(Status.COMPLETED)
+        .draftReview(Optional.of(pending ? DraftReview.INCOMPLETE : DraftReview.REVIEWED))
+        .error(pending ? Optional.of(REVIEW_WARNING) : Optional.empty()).build();
   }
 }
