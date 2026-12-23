@@ -1,0 +1,13 @@
+ticketId: "CA-261223-HW3Y74"
+id: "d6084bb4-7669-4721-9fe8-81666e3240b9"
+timing:
+  started: "2026-12-23T17:06:06.628788400Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 9992
+    FIRST_INVOCATION: 7729
+    PROMPT: 196
+    INVOCATION: 7729
+    LAUNCH: 24
+    STARTUP: 2263

@@ -1,0 +1,1 @@
+{"entry":"fdfd5e8a-28e5-35f7-9099-c9797de04531","summary":"Keep investigation interview engine selection independent of individual chats.","content":"Investigation interviews use the board override, then the app default, then the chat engine. Individual investigations cannot override it. Chat and drafting keep their original engine.","recorded":"2026-12-23T17:06:20.837345500Z"}

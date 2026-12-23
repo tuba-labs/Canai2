@@ -1,0 +1,1 @@
+{"entry":"c7ed8f4c-a5a3-3429-a04a-b1ec99596330","summary":"Keep Dashboard and Metrics local, historical and manually refreshed.","content":"Usage stays local. Dashboard and Metrics load on open, selection change or Refresh only. Machine history follows the period across boards. Metrics combines persisted token usage across boards.","recorded":"2026-12-23T17:06:21.280330800Z"}

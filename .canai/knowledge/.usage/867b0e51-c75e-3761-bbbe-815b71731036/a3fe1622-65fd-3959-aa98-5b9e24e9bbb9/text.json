@@ -1,0 +1,1 @@
+{"entry":"867b0e51-c75e-3761-bbbe-815b71731036","summary":"Use inline progress for ordinary investigation messages.","content":"Investigation Send is an exception to modal submission progress. Use the existing conversation progress bar and disable Send while the message is being submitted.","recorded":"2026-12-23T17:06:20.325886200Z"}

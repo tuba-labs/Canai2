@@ -1,0 +1,9 @@
+ticketId: "CA-261223-HW3Y74"
+id: "d6084bb4-7669-4721-9fe8-81666e3240b9"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T17:06:14.2418906Z"
