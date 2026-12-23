@@ -19,11 +19,11 @@ export function guardForms(mutate, refresh) {
     const data = new FormData(form, button);
     const body = form.enctype === "multipart/form-data" ? data : new URLSearchParams(data);
     form.inert = true;
-    const finish = beginRequest();
+    const finish = beginFormProgress(form);
     try {
       const response = await mutate(action, {
         method: "POST", body, headers: { "X-Canai-Form": "1", Accept: "text/html" }
-      });
+      }, form.id === "category-discovery");
       if (download && response.ok && response.headers.has("Content-Disposition")) {
         await saveAttachment(response);
         form.querySelector("[data-submit-error]")?.remove();
@@ -60,6 +60,15 @@ export function guardForms(mutate, refresh) {
       form.inert = false;
     }
   });
+}
+
+// Keep the live region outside the inert form so it remains accessible.
+function beginFormProgress(form) {
+  const id = form.dataset.submitProgress;
+  const progress = id && document.getElementById(id);
+  if (!progress) return beginRequest();
+  progress.hidden = false;
+  return () => { progress.hidden = true; };
 }
 
 // Native attachment submissions have no completion event. Track preparation until the

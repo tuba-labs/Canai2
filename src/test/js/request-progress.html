@@ -8,6 +8,15 @@
   <form method="post" action="/save" data-save-in-place>
     <button type="submit">Save</button>
   </form>
+  <form method="post" id="category-discovery" action="/discover"
+        data-submit-progress="category-discovery-progress">
+    <button type="submit">Discover equivalent categories</button>
+  </form>
+  <div role="status">
+    <div id="category-discovery-progress" hidden>
+      <progress aria-label="Category comparison"></progress>Comparing categories…
+    </div>
+  </div>
   <dialog><button>Close</button></dialog>
   <output></output>
 </main>
@@ -28,6 +37,7 @@
   const save = Promise.withResolvers();
   const edit = Promise.withResolvers();
   const report = Promise.withResolvers();
+  const discovery = Promise.withResolvers();
   window.BroadcastChannel = undefined;
   // Virtual time can jump forward while Chrome schedules a cross-tab lock.
   Object.defineProperty(navigator, "locks", {value: undefined});
@@ -39,6 +49,7 @@
     }
     calls.push(options.method + " " + url);
     if (url === "/save") return save.promise;
+    if (url === "/discover") return discovery.promise;
     if (url === "/edit") return edit.promise;
     if (url === "/report") return {
       ok: true,
@@ -110,6 +121,21 @@
   await wait(0);
   check(link.download === "statistics.html" && link.href === "blob:fixture" && reportBytes === 6 &&
     !form.inert && !bar() && !form.querySelector("[data-submit-error]"), "Incorrect report handoff");
+
+  const discover = document.getElementById("category-discovery");
+  const progress = document.getElementById(discover.dataset.submitProgress);
+  check(!progress.checkVisibility(), "Discovery appeared busy before submission");
+  discover.requestSubmit();
+  discover.requestSubmit();
+  await wait(300);
+  check(discover.inert && progress.checkVisibility() && !progress.closest("[inert]") &&
+    progress.querySelector("progress:indeterminate") && !bar(), "Expected only inline progress");
+  check(calls.filter(call => call === "POST /discover").length === 1, "Repeated discovery");
+  discovery.resolve(new Response('<p role="alert">Discovery failed.</p>', {status: 502}));
+  await wait(0);
+  check(!discover.inert && !progress.checkVisibility() &&
+    discover.querySelector("[data-submit-error]")?.textContent === "Discovery failed.",
+    "Failed discovery did not restore the form");
   result.textContent = "Passed";
 </script>
 </html>
