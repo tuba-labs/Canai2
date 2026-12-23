@@ -240,6 +240,27 @@ class BoardSettingsManagerTest {
   }
 
   @Test
+  void interviewOverridesStayOnTheirBoardAndClearBackToTheAppChoice() throws IOException {
+    final BoardBaseDbo first = board("first");
+    final BoardBaseDbo second = board("second");
+    final EngineChoice app = new EngineChoice("codex", new AIModel("app"), AIEffort.HIGH);
+    final EngineChoice local = app.toBuilder().mode(new AIModel("local")).build();
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+        .suggestedInvestigationInterviewEngine(Optional.of(app)).build());
+    settings.saveBoardSettings(first, BoardSettingsDbo.builder()
+        .suggestedInvestigationInterviewEngine(Optional.of(local)).build());
+    final BoardSettingsManager restarted =
+        createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(restarted.loadEffectiveSettings(first).suggestedInvestigationInterviewEngine())
+        .contains(local);
+    assertThat(restarted.loadEffectiveSettings(second).suggestedInvestigationInterviewEngine())
+        .contains(app);
+    restarted.saveBoardSettings(first, BoardSettingsDbo.builder().build());
+    assertThat(restarted.loadEffectiveSettings(first).suggestedInvestigationInterviewEngine())
+        .contains(app);
+  }
+
+  @Test
   void overlaysBoardFieldsWithoutCopyingAppValuesIntoTheCheckout() throws IOException {
     final BoardBaseDbo board = BoardBaseDbo.builder().id("first").name("First")
         .localFolder("boards/first/source").build();
@@ -381,6 +402,7 @@ class BoardSettingsManagerTest {
         new EngineChoice("codex", new AIModel("previous-model"), AIEffort.HIGH));
     assertThat(settings.loadAppDefaults().suggestedInvestigationEngine())
         .contains(new EngineChoice("codex", null, null));
+    assertThat(settings.loadAppDefaults().suggestedInvestigationInterviewEngine()).isEmpty();
     assertThat(settings.loadAppDefaults().suggestedWithdrawTicketEngine())
         .contains(new EngineChoice("codex", null, null));
     assertThat(Files.readString(file)).isEqualTo(legacy);

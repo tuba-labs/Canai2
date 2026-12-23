@@ -61,14 +61,42 @@ function preview(promotions = [], accepted = true, existing = []) {
     proposedTestableGoals: [], categories: index === 1 ? ["Storage"] : [], attachmentIds: [],
     designEngine: { harness: "fixture" }, implementationEngine: { harness: "fixture" }
   }));
-  let saved;
+  let saved, request;
   const { area: form, update } = review({ proposals, promotions }, [], "board",
-    async (_, { selected }) => { saved = selected; return accepted; }, { revision: "initial" });
+    async (action, data) => {
+      request = { action, data };
+      saved = data.selected;
+      return accepted;
+    }, { revision: "initial" });
   const submit = form.find("button").find(button => button.textContent === "Create selected in To do");
   const rows = form.find("fieldset").map(row =>
     row.find("input").filter(item => item.type === "checkbox"));
-  return { form, rows, submit, update, result: () => saved, save: async () => { await submit.onclick(); return saved; } };
+  return { form, rows, submit, update, request: () => request, result: () => saved,
+    save: async () => { await submit.onclick(); return saved; } };
 }
+
+test("reject waits for confirmation and the saved review before excluding a prerequisite", async () => {
+  const { form, request, update, save } = preview();
+  const reject = form.find("button").find(item => item.textContent === "Reject");
+  globalThis.confirm = message => {
+    assert.match(message, /Base.*prerequisite/);
+    return false;
+  };
+  await reject.onclick();
+  assert.equal(request(), undefined);
+  globalThis.confirm = () => true;
+  await reject.onclick();
+  assert.equal(request().action, "reject-suggestion");
+  assert.equal(request().data.number, 1);
+  assert.equal(form.find("footer").length, 4);
+  update([], "changed", [1]);
+  assert.equal(form.find("footer").length, 3);
+  const editor = new URL(form.find("footer")[0].querySelector("[data-review]").href);
+  assert.equal(editor.searchParams.get("revision"), "changed");
+  assert.deepEqual(editor.searchParams.getAll("prerequisites"), []);
+  assert.deepEqual((await save()).map(row => [row.number, row.dependsOn]),
+    [[2, []], [3, []], [4, [2, 3]]]);
+});
 
 test("Create all includes unchecked suggestions with reviewed options and skips receipts", async () => {
   const { form, rows, submit, update, result } = preview();

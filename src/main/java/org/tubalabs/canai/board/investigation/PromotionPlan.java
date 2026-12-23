@@ -70,6 +70,7 @@ public final class PromotionPlan {
         throw new IllegalArgumentException("Choose distinct earlier prerequisites.");
       }
       if (!published.contains(number) && !plan.containsKey(number)) {
+        turn.proposal(number);
         final Selection edit = suggestion.apply(number);
         plan.put(number, edit);
         include(plan, number, edit.dependsOn());

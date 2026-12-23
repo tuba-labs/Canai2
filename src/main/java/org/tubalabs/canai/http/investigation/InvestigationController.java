@@ -544,6 +544,14 @@ class InvestigationController {
     access.room(board, key).decide(decision, memories.investigation(board));
   }
 
+  @PostMapping("/{key}/reject-suggestion")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void rejectSuggestion(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision, @RequestParam UUID turn, @RequestParam int number)
+      throws IOException {
+    access.room(board, key).rejectSuggestion(revision, turn, number);
+  }
+
   @PostMapping("/{key}/promote")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void promote(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,

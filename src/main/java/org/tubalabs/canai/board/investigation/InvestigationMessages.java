@@ -30,6 +30,7 @@ final class InvestigationMessages {
   private final InvestigationExchanges exchanges;
   private final PromotionReceipts receipts;
   private final PromotionAttempts attempts;
+  private final SuggestionRejections rejections;
 
   Conversation read(InvestigationDbo item) throws IOException {
     final List<Turn> turns = new ArrayList<>();
@@ -190,6 +191,7 @@ final class InvestigationMessages {
         message.automatic() ? List.of() : attempts.pending(message).stream()
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
-        assessment, request, live.list(message, history), plan, change, assignments, answerFiles);
+        assessment, request, live.list(message, history), plan, change, assignments, answerFiles,
+        drafts.isEmpty() ? List.of() : rejections.list(message, current));
   }
 }

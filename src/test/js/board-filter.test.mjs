@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setupTicketFilter } from "../../main/resources/static/board-filter.js";
+import { filterContext } from "../../main/resources/static/investigation-filter.js";
 
 // Run the worker's message handler in this test file's isolated process.
 globalThis.self = {};
@@ -107,4 +108,45 @@ test("clearing the filter supersedes a pending poll and stale matches", async ()
   assert.equal(await poll, false);
   assert.equal(status.textContent, "");
   assert.equal(cards[0].hidden, false);
+});
+
+async function context(rows, query, filters = {}) {
+  const result = await filterContext(rows, { query, ...filters }, new AbortController().signal);
+  assert.ifError(result.error);
+  return result.rows.map(row => row.id);
+}
+
+test("context uses cached fields only, even with an empty or incomplete index", async t => {
+  const requests = t.mock.method(globalThis, "fetch", () => assert.fail("Unexpected lookup"));
+  const rows = [
+    { id: "chat", kind: "investigation", title: "Search", body: ["Use C++ for this"] },
+    { id: "Layout", kind: "category", title: "Layout", body: ["Allow wide margins"] }
+  ];
+  assert.deepEqual(await context([], "missing"), []);
+  assert.deepEqual(await context(rows, "C++", { field: "messages" }), ["chat"]);
+  assert.deepEqual(await context(rows, "wide", { field: "instructions" }), ["Layout"]);
+  assert.deepEqual(await context(rows, "wide", { field: "title" }), []);
+  assert.deepEqual(await context(rows, "wide.*margins"), []);
+  assert.deepEqual(await context(rows, "wide.*margins", { regex: true }), ["Layout"]);
+  assert.equal(requests.mock.callCount(), 0);
+});
+
+test("context intersects archive, status and inclusive dates after expanding ID matches", async () => {
+  const ticket = { kind: "ticket", title: "Work", body: [], categories: [], status: "DONE",
+    created: "2026-12-20", archived: true };
+  const parent = "CA-261219-R37YCT";
+  const child = "CA-261219-ABC234";
+  const last = "CA-261219-DEF567";
+  const rows = [
+    { ...ticket, id: last, dependencies: [child] },
+    { ...ticket, id: child, dependencies: [parent], status: "TEST", archived: false },
+    { ...ticket, id: parent, dependencies: [], title: "Review", created: "2026-12-19" }
+  ];
+  assert.deepEqual(await context(rows, "r37yct"), [last, child, parent]);
+  assert.deepEqual(await context(rows.slice(0, 2), "r37yct"), [last, child]);
+  assert.deepEqual(await context(rows, "Review"), [parent]);
+  const filters = { status: "DONE", archive: "true", from: "2026-12-20", through: "2026-12-20" };
+  assert.deepEqual(await context(rows, parent, filters), [last]);
+  assert.deepEqual(await context(rows, parent, { ...filters, archive: "false" }), []);
+  assert.deepEqual(await context(rows, parent, { ...filters, status: "TEST" }), []);
 });

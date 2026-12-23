@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.integration.ai.ContextUsage;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Interview;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
@@ -70,8 +71,25 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   }
 
   public Optional<ExchangeDbo> lastAnswer() {
+    return answers().map(Turn::attempt).findFirst();
+  }
+
+  /** Interview turns may use a different model or even a different provider session. */
+  public Optional<ExchangeDbo> lastDiscussion() {
+    return answers().filter(turn -> turn.message().interview().isEmpty())
+        .map(Turn::attempt).findFirst();
+  }
+
+  public Optional<ExchangeDbo> lastAnswerFor(EngineChoice choice) {
+    return answers().map(Turn::attempt)
+        .filter(answer -> answer.engine().map(EngineChoice::harness)
+            .filter(id -> id.equals(choice.harness())).isPresent())
+        .findFirst();
+  }
+
+  private Stream<Turn> answers() {
     return turns.reversed().stream().filter(turn -> turn.message().kind() == Kind.CHAT)
-        .map(Turn::attempt).filter(attempt -> attempt.status() == Status.COMPLETED).findFirst();
+        .filter(turn -> turn.attempt().status() == Status.COMPLETED);
   }
 
   public List<String> categories() {
@@ -81,9 +99,11 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
 
   // A completed compaction without fresh telemetry invalidates the preceding measurement.
   Optional<ContextUsage> context() {
+    final Optional<UUID> discussion = lastDiscussion().flatMap(ExchangeDbo::thread);
     return turns.reversed().stream()
         .filter(turn -> turn.message().kind() == Kind.CHAT || turn.message().kind() == Kind.COMPACT)
         .map(Turn::attempt).filter(attempt -> attempt.status() == Status.COMPLETED)
+        .filter(attempt -> attempt.thread().equals(discussion))
         .findFirst().flatMap(ExchangeDbo::context);
   }
 
@@ -91,20 +111,22 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
     final Optional<Turn> message = latestMessage();
     return revision(header, message.map(Turn::attempt), latest().map(Turn::attempt),
         message.map(Turn::promotions).orElse(List.of()),
+        message.map(Turn::rejected).orElse(List.of()),
         message.map(turn -> !turn.pending().isEmpty()).orElse(false));
   }
 
   static String revision(InvestigationDbo header, Optional<ExchangeDbo> message,
-      Optional<ExchangeDbo> latest, List<PromotionDbo> receipts, boolean pending) {
+      Optional<ExchangeDbo> latest, List<PromotionDbo> receipts, List<Integer> rejected,
+      boolean pending) {
     final String compact = message.equals(latest) ? ""
         : "/compact" + attemptKey(latest.orElseThrow());
     final String base = header.modified() + message.map(Conversation::attemptKey).orElse("")
         + compact;
-    if (receipts.isEmpty() && !pending) {
+    if (receipts.isEmpty() && rejected.isEmpty() && !pending) {
       return base;
     }
     final String state = receipts.stream().sorted(Comparator.comparing(PromotionDbo::id))
-        .toList() + "/" + pending;
+        .toList() + "/" + pending + (rejected.isEmpty() ? "" : "/" + rejected);
     return base + "/review/" + UUID.nameUUIDFromBytes(state.getBytes(StandardCharsets.UTF_8));
   }
 
@@ -147,16 +169,19 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
                      Optional<KnowledgeRequest> saveRequest, List<LiveEntry> live,
                      Optional<BacklogPlan> backlogPlan, Optional<CategoryChange> categoryChange,
                      List<CreationPlan.Assignment> assignments,
-                     List<InvestigationFileDbo> answerFiles) {
+                     List<InvestigationFileDbo> answerFiles, List<Integer> rejected) {
     public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
         ExchangeDbo attempt, String answer, List<Proposal> proposals,
         List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
       this(message, text, attachments, attempt, answer, proposals, promotions, pending,
           List.of(attempt), List.of(), Optional.empty(), Optional.empty(), List.of(),
-          Optional.empty(), Optional.empty(), List.of(), List.of());
+          Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
     }
 
     public Proposal proposal(int number) {
+      if (rejected.contains(number)) {
+        throw new InvestigationConflict("Ticket suggestion " + number + " was rejected.");
+      }
       if (number < 1 || number > proposals.size()) {
         throw new IllegalArgumentException("Unknown ticket suggestion.");
       }

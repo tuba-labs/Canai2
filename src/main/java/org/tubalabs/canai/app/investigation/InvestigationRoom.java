@@ -572,6 +572,12 @@ public final class InvestigationRoom {
     publish("");
   }
 
+  public synchronized void rejectSuggestion(String revision, UUID turn, int number)
+      throws IOException {
+    store.rejectSuggestion(check(revision), turn, number);
+    publish("");
+  }
+
   public synchronized List<TicketId> promote(String revision, UUID turn,
       List<? extends Review> selected, String user) throws IOException {
     final Conversation chat = read();

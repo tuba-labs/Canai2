@@ -26,12 +26,13 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
       """;
 
   public static InvestigationPrompt render(BoardPromptService service, Investigation input,
-      Conversation chat, boolean tools) throws IOException {
-    return render(service, input, chat, tools, List.of());
+      Conversation chat, Optional<ExchangeDbo> previous, boolean tools) throws IOException {
+    return render(service, input, chat, previous, tools, List.of());
   }
 
   public static InvestigationPrompt render(BoardPromptService service, Investigation input,
-      Conversation chat, boolean tools, List<String> included) throws IOException {
+      Conversation chat, Optional<ExchangeDbo> previous, boolean tools, List<String> included)
+      throws IOException {
     final Turn current = chat.turns().getLast();
     if (current.message().automatic()) {
       return new InvestigationPrompt(service.creationPlan(input), Optional.empty());
@@ -41,7 +42,7 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
       final String note = chat.categories().isEmpty() ? "" : CONVERT;
       return new InvestigationPrompt(withContext(draft, note, Optional.empty()), Optional.empty());
     }
-    final boolean resume = chat.lastAnswer().flatMap(ExchangeDbo::thread).isPresent();
+    final boolean resume = previous.flatMap(ExchangeDbo::thread).isPresent();
     final RenderedPrompt base = discussion(service, input, chat, resume, tools);
     final List<String> expertise = current.categories().stream()
         .filter(name -> !included.contains(name)).toList();
@@ -50,7 +51,8 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
       return new InvestigationPrompt(withContext(base, reset, Optional.empty()), Optional.empty());
     }
     final InvestigationGuidance context = service.guidance(expertise, tools);
-    final boolean reuse = resume && current.attempt().number() == 1
+    final boolean reuse = resume && previous.equals(chat.lastAnswer())
+        && current.attempt().number() == 1
         && reusable(chat).filter(context.fingerprint()::equals).isPresent();
     return new InvestigationPrompt(withContext(base, reuse ? "" : context.text(),
         Optional.of(context.revision()).filter(value -> !value.isEmpty())),

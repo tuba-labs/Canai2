@@ -20,6 +20,14 @@ function seen(board, chat) {
   return new Set((read(key(board, chat)) || "").split(",").filter(Boolean));
 }
 
+function attention(answers, suggestions) {
+  const labels = [];
+  if (answers) labels.push(answers === 1 ? "1 unseen answer" : answers + " unseen answers");
+  if (suggestions) labels.push(suggestions === 1
+    ? "1 pending ticket suggestion" : suggestions + " pending ticket suggestions");
+  return labels.join(" · ") || "0 unseen answers";
+}
+
 export function investigationColumn(board) {
   const id = board.dataset.boardId;
   for (const item of board.querySelectorAll("[data-trashed-chat]")) {
@@ -34,18 +42,22 @@ export function investigationColumn(board) {
     toggle.setAttribute("aria-expanded", String(!lane.hidden));
     toggle.hidden = false;
     toggle.title = lane.hidden ? "Show investigations" : "Hide investigations";
-    let total = 0;
+    let answers = 0;
+    let suggestions = 0;
     for (const badge of lane.querySelectorAll("[data-chat]")) {
       const viewed = seen(id, badge.dataset.chat);
       const count = (badge.dataset.answers || "").split(",").filter(answer => answer && !viewed.has(answer)).length;
-      badge.hidden = !count;
-      badge.textContent = count === 1 ? "1 unseen answer" : count + " unseen answers";
-      total += count;
+      const waiting = Number(badge.dataset.suggestions || 0);
+      badge.hidden = !count && !waiting;
+      badge.textContent = attention(count, waiting);
+      answers += count;
+      suggestions += waiting;
     }
+    const total = answers + suggestions;
     toggle.classList.toggle("has-unread", total > 0);
     const badge = toggle.querySelector("b");
     badge.textContent = String(total);
-    badge.setAttribute("aria-label", total === 1 ? "1 unseen answer" : total + " unseen answers");
+    badge.setAttribute("aria-label", attention(answers, suggestions));
   }
   board.addEventListener("click", event => {
     const button = event.target.closest("#toggle-investigations");

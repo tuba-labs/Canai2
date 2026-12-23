@@ -53,6 +53,8 @@ class BoardEngineSettings {
     validate("design", settings.suggestedDesignEngine(), required);
     validate("implementation", settings.suggestedImplementationEngine(), required);
     validate("investigation", settings.suggestedInvestigationEngine(), required);
+    final Optional<EngineChoice> interview = settings.suggestedInvestigationInterviewEngine();
+    validate("investigation interview", interview, interview.isPresent());
     validate("revert", settings.suggestedMergeEngine(), false);
     validate("ticket withdrawal", settings.suggestedWithdrawTicketEngine(), required);
     final Optional<EngineChoice> classifier = settings.suggestedClassificationEngine();
