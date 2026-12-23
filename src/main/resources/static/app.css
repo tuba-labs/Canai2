@@ -2008,6 +2008,7 @@ details.dependency-review { margin-block: .6rem; }
 .knowledge-review { overflow-wrap: anywhere; }
 .knowledge-review-actions { flex-wrap: wrap; gap: .45rem; }
 .fact-rewrite[hidden] { display: none; }
+[data-rewrite-fact]:disabled { opacity: .6; cursor: default; background: var(--surface); }
 .fact-rewrite [data-fact-text] { white-space: pre-wrap; }
 .knowledge-library > *, .knowledge-page form { min-width: 0; overflow-wrap: anywhere; }
 .knowledge-page h2 { margin-bottom: .5rem; }
