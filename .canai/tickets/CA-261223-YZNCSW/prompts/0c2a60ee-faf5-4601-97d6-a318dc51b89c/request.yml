@@ -1,0 +1,10 @@
+ticketId: "CA-261223-YZNCSW"
+id: "0c2a60ee-faf5-4601-97d6-a318dc51b89c"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T01:23:27.1755006Z"
+contextRevision: "ea0100829fa61bfd409f7cb260b72e46a8c76473"

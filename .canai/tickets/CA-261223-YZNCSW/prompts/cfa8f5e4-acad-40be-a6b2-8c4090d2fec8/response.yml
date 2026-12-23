@@ -1,0 +1,18 @@
+ticketId: "CA-261223-YZNCSW"
+id: "cfa8f5e4-acad-40be-a6b2-8c4090d2fec8"
+successfullyCalled: true
+timestamp: "2026-12-23T01:23:25.7589933Z"
+tokenUse:
+  inputTokens: 5288
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 2498
+  testMs: 0
+  commandMs: 0
+  modelMs: 886
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00053280"
