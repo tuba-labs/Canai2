@@ -74,7 +74,8 @@ class PromptContractsTest {
 
   @Test
   void restoresBothEarlierDreamingSchemas() throws IOException {
-    for (final String version : List.of("deep-dream-v1", "dreaming-v2")) {
+    for (final String version : List.of("deep-dream-v1", "deep-dream-v2", "dreaming-v2",
+        "dreaming-v3")) {
       final ReplySchema schema = ReplySchema.read(version);
       final String prompt = "## Final reply (" + version + ")\n" + schema.json();
       final ResponseContract restored = contracts.forSavedWorkflow(ReplyKind.DREAMING, prompt);
@@ -82,6 +83,32 @@ class PromptContractsTest {
       assertThat(restored.validate(schema.examples().getFirst()))
           .isInstanceOf(PromptReply.Dream.class);
     }
+  }
+
+  @Test
+  void discoveryFiltersFindingsIndividuallyAndPreservesSavedReplies() throws IOException {
+    final String response = """
+        {"examined":"Filters","checked":[],"tickets":[],"files":["guide"],"findings":[%s]}
+        """;
+    final String old = """
+        {"action":"CREATE","kind":"PRODUCT","summary":"Filters","category":"UI",
+         "content":"Preserve filters.","citation":"guide","evidence":"Line 5","reason":"Monitor"}
+        """;
+    final String lesson = old.replace("PRODUCT", "LESSON");
+    final String supported = lesson.replace("\"reason\"", """
+        "repositoryRelevance":"Our board refreshes during edits.","reason"
+        """);
+    final String prompt = "## Final reply (deep-dream-v2)\n"
+        + ReplySchema.read("deep-dream-v2").json();
+    final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.DREAMING, prompt);
+    final String previous = response.formatted(old + "," + lesson);
+    assertThat(((PromptReply.Dream) saved.validate(previous)).findings()).hasSize(2);
+    final ResponseContract current = contracts.discovery();
+    assertThat(((PromptReply.Dream) current.validate(previous)).findings()).isEmpty();
+    final String mixed = response.formatted(String.join(",", old, lesson, supported,
+        supported.replace("Line 5", " "),
+        supported.replace("Our board refreshes during edits.", "")));
+    assertThat(((PromptReply.Dream) current.validate(mixed)).findings()).hasSize(1);
   }
 
   @Test
@@ -391,7 +418,7 @@ class PromptContractsTest {
          {"goalId":"%s","verdict":"UNABLE_TO_TEST","comment":"Missing phone",
           "manualCheck":"Verify filter on phone"}]}""".formatted(first, second);
     final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
-    assertThat(saved.version()).isEqualTo("implementation-v11");
+    assertThat(saved.version()).isEqualTo("implementation-v13");
     final String unpublished = reply.replace("\"testingCommit\":\"" + "c".repeat(40) + "\",", "");
     rejects(saved, unpublished);
     final ResponseContract previous = SavedImplementation.withGoals(goals);
@@ -459,7 +486,7 @@ class PromptContractsTest {
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v10");
+    assertThat(current.version()).isEqualTo("implementation-v12");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
@@ -535,15 +562,58 @@ class PromptContractsTest {
   }
 
   @Test
+  void dropsOnlyTheSuggestionMissingItsEvidence() throws IOException {
+    final ResponseContract contract = contract(ReplyKind.IMPLEMENTATION);
+    final ObjectNode example = ResponseContract.JSON.readValue(
+        ReplySchema.read("implementation-v12").examples().getFirst(), ObjectNode.class);
+    for (final String field : List.of("evidence", "repositoryRelevance", "quote", "source",
+        "justification")) {
+      final boolean lesson = field.equals("evidence") || field.equals("repositoryRelevance");
+      final ObjectNode reply = example.deepCopy();
+      final ObjectNode item = (ObjectNode) reply.at(lesson ? "/lessons/0"
+          : "/proposedProductKnowledge/0");
+      item.remove(field);
+      for (int attempt = 0; attempt < 2; attempt++) {
+        final PromptReply.Implementation result =
+            (PromptReply.Implementation) contract.validate(reply.toString());
+        assertThat(result.lessons()).hasSize(lesson ? 0 : 1);
+        assertThat(result.proposedProductKnowledge()).hasSize(lesson ? 1 : 0);
+        item.put(field, "  ");
+      }
+    }
+  }
+
+  @Test
+  void restoresPreEvidenceImplementationWithAndWithoutGoals() throws IOException {
+    final ReplySchema schema = ReplySchema.read("implementation-v10").withWorkflowOutcomes(
+        ReplySchema.read("questions-v1").withQuestionItems(ReplySchema.read("question-v3")),
+        ReplySchema.read("failure-v1")).withUsage();
+    final ResponseContract goals = GoalContract.build(ReplyKind.IMPLEMENTATION,
+        schema.json().deepCopy(), Map.of());
+    final String example = schema.examples().getFirst();
+    for (final ResponseContract original : List.of(goals, new ResponseContract(
+        ReplyKind.IMPLEMENTATION, "implementation-v10", schema.json()))) {
+      final String prompt = "## Final reply (" + original.version() + ")\n" + original.schema();
+      final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
+      final String reply = original == goals ? example.replaceFirst("\\{",
+          "{\"goalResults\":[],") : example;
+      assertThat(saved.schema()).isEqualTo(original.schema());
+      assertThat(((PromptReply.Implementation) saved.validate(reply)).lessons()).hasSize(1);
+    }
+  }
+
+  @Test
   void rejectsInvalidProposalFieldsAndDuplicateItems() {
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
     final String create = """
-        {"operation":"create","summary":"Focus","content":"Preserve focus.","category":"UI"}
+        {"operation":"create","summary":"Focus","content":"Preserve focus.","category":"UI",
+         "quote":"Keep focus","source":"Description","justification":"Explicit focus request"}
         """;
     final String proposal = """
         {"operation":"update","entryId":"1b9c3425-0c19-4d25-9646-4f03c3f27c89",
          "summary":"Verify keyboard focus","content":"Inspect document.activeElement.",
-         "category":"Testing"}""";
+         "evidence":"Lost focus on refresh. Checking the active element exposed the reset.",
+         "repositoryRelevance":"Our board replaces rows on refresh.","category":"Testing"}""";
     final String reply = """
         {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
          "outcome":"implemented","summary":"Verified",
@@ -556,7 +626,9 @@ class PromptContractsTest {
         new KnowledgeChange.Create("Focus", "Preserve focus.", List.of("UI")));
     assertThat(((KnowledgeChange.Update) parsed.lessons().getFirst()).category())
         .isEqualTo("Testing");
-    assertThat(current.validate(reply.formatted(proposal, create)))
+    final String update = create.replace("create", "update")
+        .replace("\"summary\"", "\"entryId\":\"1b9c3425-0c19-4d25-9646-4f03c3f27c89\",\"summary\"");
+    assertThat(current.validate(reply.formatted(update, "")))
         .isInstanceOf(PromptReply.Implementation.class);
     rejects(current, valid.replace("entryId", "filename"),
         valid.replace("create", "delete"), valid.replace("Focus", " "),
@@ -565,8 +637,9 @@ class PromptContractsTest {
         valid.replace("\"category\"", "\"entryId\":\"abc\",\"category\""),
         valid.replace("\"category\":\"UI\"", "\"categories\":[\"UI\"]"),
         valid.replace("\"category\":\"Testing\"", "\"addCategories\":[],\"removeCategories\":[]"),
-        reply.formatted(proposal, proposal.replace("Inspect", "Check")),
-        reply.formatted(create, create), reply.formatted("", proposal + "," + proposal));
+        reply.formatted(update, proposal),
+        reply.formatted(create, proposal.replace("Inspect document.activeElement.",
+            "Preserve focus.")), reply.formatted("", proposal + "," + proposal));
     for (final String invalid : List.of("null", "\"\"", "\" \"", "\"UI, QA\"", "\"UI，QA\"",
         "[]", "[\"UI\",\"QA\"]", "\"UI\\nQA\"")) {
       rejects(current, valid.replace("\"UI\"", invalid), valid.replace("\"Testing\"", invalid));

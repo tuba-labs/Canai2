@@ -21,10 +21,8 @@ public final class PromptContracts {
   private final List<ResponseContract> previousImplementations;
   private final Map<ReplyKind, ResponseContract> beforeUsage = new EnumMap<>(ReplyKind.class);
   private final ReplySchema implementationV9;
-  private final ReplySchema implementationV10;
-  private final ResponseContract dreamingV1;
-  private final ResponseContract dreamingV2;
-  private final ResponseContract discoveryV1;
+  private final List<ReplySchema> publicationSchemas;
+  private final List<ResponseContract> previousDreams;
   private final ResponseContract mergeV1;
   private final ResponseContract microV1;
   private final ResponseContract discovery;
@@ -37,15 +35,14 @@ public final class PromptContracts {
     final ReplySchema typed = questions.withQuestionItems(ReplySchema.read("question-v2"));
     final ReplySchema items = ReplySchema.read("question-v3");
     final ReplySchema recommended = questions.withQuestionItems(items);
-    dreamingV1 = new ResponseContract(ReplyKind.DREAMING, "dreaming-v1",
-        ReplySchema.read("dreaming-v1").json());
-    implementationV10 = ReplySchema.read("implementation-v10").withWorkflowOutcomes(typed, failure);
-    dreamingV2 = new ResponseContract(ReplyKind.DREAMING, "dreaming-v2",
-        ReplySchema.read("dreaming-v2").withWorkflowOutcomes(typed, failure).json());
-    discovery = new ResponseContract(ReplyKind.DREAMING, "deep-dream-v2",
-        ReplySchema.read("deep-dream-v2").withWorkflowOutcomes(typed, failure).json());
-    discoveryV1 = new ResponseContract(ReplyKind.DREAMING, "deep-dream-v1",
-        ReplySchema.read("deep-dream-v1").withWorkflowOutcomes(typed, failure).json());
+    previousDreams = List.of(dreamContract("dreaming-v1"), dreamContract("dreaming-v2"),
+        dreamContract("dreaming-v3"), dreamContract("deep-dream-v1"),
+        dreamContract("deep-dream-v2"));
+    discovery = dreamContract("deep-dream-v3");
+    final ReplySchema publication = ReplySchema.read("implementation-v10");
+    final ReplySchema first = publication.withWorkflowOutcomes(typed, failure);
+    publicationSchemas = List.of(publication.withWorkflowOutcomes(recommended, failure).withUsage(),
+        first.withUsage(), first, publication.withWorkflowOutcomes(questions, failure));
     implementationV9 = ReplySchema.read("implementation-v9")
         .withWorkflowOutcomes(questions, failure);
     previousImplementations = List.of(
@@ -148,17 +145,13 @@ public final class PromptContracts {
 
   /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
-    if (kind == ReplyKind.DREAMING && matches(prompt, dreamingV2)) {
-      return dreamingV2;
-    }
-    if (kind == ReplyKind.DREAMING && matches(prompt, discoveryV1)) {
-      return discoveryV1;
-    }
-    if (kind == ReplyKind.DREAMING && matches(prompt, discovery)) {
-      return discovery;
-    }
-    if (kind == ReplyKind.DREAMING && matches(prompt, dreamingV1)) {
-      return dreamingV1;
+    if (kind == ReplyKind.DREAMING) {
+      for (final ResponseContract saved : previousDreams) {
+        if (matches(prompt, saved)) {
+          return saved;
+        }
+      }
+      return matches(prompt, discovery) ? discovery : fixed.get(kind);
     }
     if (beforeUsage.containsKey(kind) && matches(prompt, beforeUsage.get(kind))) {
       return beforeUsage.get(kind);
@@ -173,8 +166,12 @@ public final class PromptContracts {
     }
     // Publication and goal verification independently used the v10 header.
     // Match the fixed publication schema before trying the historical v9 + goals shape.
-    if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, fixed.get(kind))) {
-      return fixed.get(kind);
+    if (kind == ReplyKind.IMPLEMENTATION) {
+      for (final ReplySchema schema : publicationSchemas) {
+        if (matches(prompt, "implementation-v10", schema.json().toString())) {
+          return new ResponseContract(kind, "implementation-v10", schema.json());
+        }
+      }
     }
     if (GoalContract.present(prompt, kind)) {
       final Map<UUID, String> goals = GoalContract.goals(prompt, kind);
@@ -186,10 +183,12 @@ public final class PromptContracts {
         return contract;
       }
       if (kind == ReplyKind.IMPLEMENTATION && !legacy) {
-        final ResponseContract historical = GoalContract.build(kind,
-            implementationV10.json().deepCopy(), goals);
-        if (matches(prompt, historical)) {
-          return historical;
+        for (final ReplySchema schema : publicationSchemas) {
+          final ResponseContract historical = GoalContract.build(kind, schema.json().deepCopy(),
+              goals);
+          if (matches(prompt, historical)) {
+            return historical;
+          }
         }
       }
       final ResponseContract prior = GoalContract.build(kind, typed.json().deepCopy(), goals);
@@ -217,6 +216,10 @@ public final class PromptContracts {
       return mergeV1;
     }
     return forRequest(kind, List.of(), List.of());
+  }
+
+  private static ResponseContract dreamContract(String version) throws IOException {
+    return new ResponseContract(ReplyKind.DREAMING, version, ReplySchema.read(version).json());
   }
 
   private static ResponseContract previousImplementation(String version, ReplySchema questions,
@@ -251,8 +254,8 @@ public final class PromptContracts {
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
       case REWRITE, MERGE, MICRO_IMPLEMENTATION -> "-v2";
-      case DREAMING -> "-v3";
-      case IMPLEMENTATION -> "-v10";
+      case DREAMING -> "-v4";
+      case IMPLEMENTATION -> "-v12";
       default -> "-v1";
     };
     return kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + suffix;

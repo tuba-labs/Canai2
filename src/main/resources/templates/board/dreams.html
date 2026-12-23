@@ -22,7 +22,9 @@
   </div>
   <p class="board-form-error" role="alert" th:if="${runError}" th:text="${runError}"></p>
   <p class="settings-note" th:unless="${knowledgeDisabled}">Run now checks a batch of new, changed and unreviewed files.
+    It can suggest changes to existing Product knowledge.
     Review all files repeats Deep Dream across the testing branch, including unchanged files.
+    It looks only for categories, category instructions and Lessons.
     Large projects can use a substantial share of your agent allowance across multiple batches.</p>
   <p th:if="${knowledgeDisabled}" class="knowledge-warning">Knowledge is disabled. Dreaming is paused.</p>
   <p class="knowledge-warning" th:unless="${#strings.isEmpty(dreamNotice)}"

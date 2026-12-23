@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.Builder;
+import org.tubalabs.canai.board.knowledge.DreamFinding;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.integration.git.DreamFile;
 
@@ -19,6 +22,13 @@ record DreamScope(UUID id, Instant at, Path source, Path board, String fromTesti
       KnowledgeVersion catalog, DeepDreamDbo selection) {
     return new DreamScope(id, at, source, board, "", testing, "", "", "", List.of(), catalog,
         List.of(), Optional.of(selection), List.of());
+  }
+
+  // Older saved replies and partial discovery pages can still contain Product creations.
+  List<DreamFinding> allowed(List<DreamFinding> findings) {
+    return findings.stream().filter(item -> discovery
+        .map(selection -> selection.includes(item.kind()) && item.action() == Action.CREATE)
+        .orElse(item.kind() != Kind.PRODUCT || item.action() != Action.CREATE)).toList();
   }
 
   List<String> tickets() {

@@ -48,10 +48,10 @@ final class ProposalTools implements BoardToolSet {
     return List.of(tool(board, ProposalSession.Tool.STAGE_TICKET_DRAFTS, drafts,
         "Stage one editable draft or breakdown for explicit review. No registration. "
             + "Use distinct earlier one-based dependsOn numbers and relevant attachments."),
-        tool(board, ProposalSession.Tool.STAGE_KNOWLEDGE, required(Map.of(
-            "kind", choices("PRODUCT", "LESSON"), "category", text, "summary", text,
-            "content", Map.of("type", "string", "pattern", "\\S"))),
-            "Stage one durable rule or lesson for human review. Never saves or approves it."),
+        tool(board, ProposalSession.Tool.STAGE_KNOWLEDGE, knowledgeSchema(text),
+            "Stage one durable rule or lesson for human review. Never saves or approves it. "
+                + "PRODUCT requires a verbatim user quote, source and justification of the claim. "
+                + "LESSON needs evidence of the problem, cause and fix, plus repositoryRelevance."),
         tool(board, ProposalSession.Tool.PROPOSE_BACKLOG_PLAN, required(Map.of(
             "objective", text, "consequences", text,
             "maximum", number, "assignments", array(assignment),
@@ -66,6 +66,33 @@ final class ProposalTools implements BoardToolSet {
                 + "absolute number and exact title. Use dependencies for edits only. "
                 + "Chat can create only implementation and micro tickets. An automatic order "
                 + "can only create, using the requested maximum. Use [] for unused lists."));
+  }
+
+  private static Map<String, Object> knowledgeSchema(Map<String, Object> text) {
+    final Map<String, Object> fields = Map.of("kind", choices("PRODUCT", "LESSON"),
+        "category", text, "summary", text, "content", Map.of("type", "string", "pattern", "\\S"));
+    final Map<String, Object> properties = new HashMap<>(fields);
+    for (final KnowledgeRequest.Kind kind : KnowledgeRequest.Kind.values()) {
+      kind.evidenceFields().forEach(name -> properties.put(name, text));
+    }
+    return Map.of("type", "object", "properties", properties, "additionalProperties", false,
+        "required", List.copyOf(fields.keySet()), "oneOf",
+        List.of(evidence(KnowledgeRequest.Kind.PRODUCT), evidence(KnowledgeRequest.Kind.LESSON)));
+  }
+
+  private static Map<String, Object> evidence(KnowledgeRequest.Kind kind) {
+    return Map.of("properties", Map.of("kind", choices(kind.name())),
+        "required", kind.evidenceFields());
+  }
+
+  private static KnowledgeRequest knowledge(Map<String, Object> args) {
+    final KnowledgeRequest.Kind kind = KnowledgeRequest.Kind.valueOf((String) args.get("kind"));
+    if (!kind.supported(args::get)) {
+      throw new InvestigationConflict("Provide supporting evidence for this suggestion.");
+    }
+    final Map<String, Object> entry = new HashMap<>(args);
+    kind.evidenceFields().forEach(entry::remove);
+    return JSON.convertValue(entry, KnowledgeRequest.class);
   }
 
   static Map<String, Object> required(Map<String, Object> fields) {
@@ -105,7 +132,7 @@ final class ProposalTools implements BoardToolSet {
       try {
         switch (type) {
           case STAGE_TICKET_DRAFTS -> owner.stage(board, TicketDraftSchema.parse(args));
-          case STAGE_KNOWLEDGE -> owner.stage(board, JSON.convertValue(args, KnowledgeRequest.class));
+          case STAGE_KNOWLEDGE -> owner.stage(board, knowledge(args));
           case PROPOSE_BACKLOG_PLAN -> {
             final Map<String, Object> values = new HashMap<>(args);
             final List<Assignment> assignments = JSON.convertValue(values.remove("assignments"),

@@ -128,10 +128,11 @@ class DreamMaintenanceTest {
     when(memories.forBoard(BOARD)).thenReturn(products);
     when(memories.current(BOARD)).thenAnswer(call -> products.current());
     when(memories.lessonsForBoard(BOARD)).thenReturn(new LessonService(board, products));
-    final DreamFinding change = new DreamFinding(Action.CREATE, Kind.PRODUCT, Optional.empty(),
+    final MemoryDbo product = products.createProduct("Colors", List.of("UI"), "Use blue.");
+    final DreamFinding change = new DreamFinding(Action.UPDATE, Kind.PRODUCT,
+        Optional.of(product.entryId()),
         Optional.empty(), "Filters", "Workflow", "Keep selections", ticket,
         "Confirmed by tester", "Prevent lost work");
-    final MemoryDbo product = products.createProduct("Colors", List.of("UI"), "Use blue.");
     final LessonService lessons = memories.lessonsForBoard(BOARD);
     final LessonDbo lesson = lessons.create("Colors", "Check contrast.", List.of("UI"),
         Optional.empty());
@@ -179,6 +180,7 @@ class DreamMaintenanceTest {
       assertThat(report.complete()).isTrue();
       assertThat(report.reviews().getFirst().state()).isEqualTo(DreamReviewDbo.State.AUTOMATIC);
     });
-    assertThat(products.getMemories()).hasSize(2);
+    assertThat(products.find(product.entryId()).orElseThrow().memory())
+        .isEqualTo("Keep selections");
   }
 }

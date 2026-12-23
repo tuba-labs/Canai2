@@ -14,17 +14,20 @@ import org.tubalabs.canai.board.memories.MemoryCategoryName;
 public record DeepDreamDbo(boolean categories, boolean product, boolean instructions,
                            boolean lessons) {
   public static DeepDreamDbo selected(Set<Kind> kinds, boolean emptyCatalog) {
-    if (kinds.isEmpty() || emptyCatalog && !kinds.contains(Kind.CATEGORY)) {
+    if (kinds.isEmpty() || kinds.equals(Set.of(Kind.PRODUCT))) {
+      throw new IllegalArgumentException("Select Categories, Category instructions or Lessons.");
+    }
+    if (emptyCatalog && !kinds.contains(Kind.CATEGORY)) {
       throw new IllegalArgumentException("Select Categories to organize the first findings.");
     }
-    return new DeepDreamDbo(kinds.contains(Kind.CATEGORY), kinds.contains(Kind.PRODUCT),
+    return new DeepDreamDbo(kinds.contains(Kind.CATEGORY), false,
         kinds.contains(Kind.INSTRUCTIONS), kinds.contains(Kind.LESSON));
   }
 
-  private boolean includes(Kind kind) {
+  boolean includes(Kind kind) {
     return switch (kind) {
       case CATEGORY -> categories;
-      case PRODUCT -> product;
+      case PRODUCT -> false;
       case INSTRUCTIONS -> instructions;
       case LESSON -> lessons;
     };
@@ -40,13 +43,13 @@ public record DeepDreamDbo(boolean categories, boolean product, boolean instruct
         Discover only the selected kinds above. Examine the project even with no tickets or
         knowledge. The supplied batch includes eligible source, documentation and tests.
         Discover categories and their dependent findings together now. Never wait for approval.
-        The general verification, update and retirement rules below do not apply to discovery.
+        Give each finding a short one-line summary, a category and complete content.
         Report what you inspected. Leave checked and tickets empty. CREATE only. Cite exact
         repository-relative paths with concrete supporting evidence and line references.
         Use board tools to avoid duplicates. Respect approved intent.
         CATEGORY names a functional area in category. Explain its purpose in content.
         INSTRUCTIONS gives AI guidance specific to that category.
-        For PRODUCT, distinguish observed behaviour from confirmed intent in content and evidence.
+        Never propose Product knowledge.
         For LESSON, apply the Knowledge findings criteria below even on an empty board.
         Use exact existing categories or ones proposed in this or earlier batches of this run.
         Propose only new categories and at most one instruction document per category.
