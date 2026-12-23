@@ -1,18 +1,24 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-<form th:fragment="action(ticket, repair)" th:if="${repair.exchange != null}" method="post"
-      class="ticket-feedback-actions repair-action"
-      th:action="@{/r/{id}/tickets/{key}/execution-error/{exchange}/repair(id=${board.id},
-          key=${ticket.id.value},exchange=${repair.exchange})}">
-  <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-  <input type="hidden" name="version" th:value="${ticket.version}">
-  <button type="submit" class="primary-action" th:attr="aria-describedby=|cost-${ticket.id.value}|">
-    Fix it for me
-  </button>
-  <span class="settings-note" th:id="|cost-${ticket.id.value}|">One best-effort AI repair attempt.
-    May use agent tokens. Work resumes only after verification.</span>
-</form>
+<th:block th:fragment="action(ticket, repair)" th:if="${repair.action.isPresent()}"
+          th:with="action=${repair.action.orElseThrow()},
+                   missingHook=${repair.build() && buildRepairEnabled != true}">
+  <p class="settings-note" th:if="${missingHook}">
+    To repair this build, enable Verify build repair in Stage hooks.
+    <span th:if="${feedback.diagnostic.actions.rework}">You can also choose Rework on latest testing branch.</span>
+  </p>
+  <form th:unless="${missingHook}" method="post" class="ticket-feedback-actions repair-action"
+        th:action="@{/r/{id}/tickets/{key}/execution-error/{exchange}/repair(id=${board.id},
+            key=${ticket.id.value},exchange=${feedback.attention.cancelReference.orElseThrow()})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${ticket.version}">
+    <button type="submit" class="primary-action" aria-describedby="repair-cost"
+            th:text="${action.label}"></button>
+    <span class="settings-note" id="repair-cost">One AI repair attempt may use agent tokens.
+      <span th:text="${action.resumption}"></span></span>
+  </form>
+</th:block>
 <section th:fragment="history(repair)" th:unless="${#lists.isEmpty(repair.history)}"
          class="settings-shell settings-pane ticket-feedback-section ticket-repairs"
          id="ticket-repair" aria-label="Repair history"

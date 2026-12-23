@@ -95,6 +95,8 @@ import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.RunningPlacement;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo.Mode;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -148,6 +150,7 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
+import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
@@ -1070,12 +1073,49 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(containsString("id=\"running-toggle\""))));
   }
 
-  @Test
-  void requestsOneRepairFromTheCurrentTechnicalBlocker(@Autowired MockMvc mvc,
-      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
-      @Autowired PromptContracts contracts) throws Exception {
-    registerBoard("repair", "Projects", true);
-    final TicketGitRepoStorage store = all.forBoard(boards.find("repair").orElseThrow());
+  @ParameterizedTest
+  @ValueSource(strings = {"LOCAL_GIT_FAILED", "GIT_TIMEOUT", "HARNESS_UNAVAILABLE",
+      "HARNESS_TIMEOUT"})
+  void outageOffersReadOnlyRecoveryAndRejectsDirectRepair(String code, @Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    final String key = code.toLowerCase(Locale.ROOT).replace('_', '-');
+    registerBoard(key, "Projects", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find(key).orElseThrow());
+    final TicketDbo ticket = implementationFailure(store, code);
+    final TicketId id = ticket.id();
+    final UUID attempt = store.blocker(id).orElseThrow().reference();
+    final String root = "/r/" + key + "/";
+    final String path = root + "tickets/" + id;
+    final String proposal = root + "tickets/new?recovery=" + id + "." + ticket.version()
+        + "." + attempt + ".0";
+    final Path work = Files.createDirectories(runtime.resolve("runs").resolve(key)
+        .resolve(id.value()).resolve("workspace")).resolve("work.txt");
+    Files.writeString(work, "Unpublished work");
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    final String card = mvc.perform(get(root)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    for (final String html : List.of(card, page.getResponse().getContentAsString())) {
+      assertThat(html).contains("Draft recovery ticket", proposal, "Retry", "Ask AI")
+          .doesNotContain("Fix it for me", "/repair\"");
+    }
+    final MvcResult draft = mvc.perform(get(proposal)).andExpect(status().isOk()).andReturn();
+    final TicketRegistrationForm form = (TicketRegistrationForm) draft.getModelAndView()
+        .getModel().get("form");
+    assertThat(form.ticketType()).isEqualTo("MAINTENANCE");
+    assertThat(form.scope()).isEqualTo("READ_ONLY");
+    assertThat(form.ready()).isEqualTo("false");
+    assertThat(draft.getResponse().getContentAsString()).contains("separate authorization");
+    mvc.perform(withToken(post(path + "/execution-error/" + attempt + "/repair"), page)
+        .param("version", Long.toString(ticket.version()))).andExpect(redirectedUrl(path));
+    assertThat(store.tickets().find(id)).contains(ticket);
+    assertThat(store.history().allIds()).containsExactly(id);
+    assertThat(store.repairs().history(id)).isEmpty();
+    assertThat(store.recoveries().history(id)).isEmpty();
+    assertThat(store.prompts().history(id)).hasSize(1);
+    assertThat(work).hasContent("Unpublished work");
+  }
+
+  private static TicketDbo implementationFailure(TicketGitRepoStorage store, String code) {
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final TicketDbo ticket = store.tickets().saveTicket(store.tickets().createTicket(
         new TicketDraft("Add a region filter", "", TicketPriority.MEDIUM, false, engine, engine))
@@ -1085,20 +1125,59 @@ class TicketRegistrationControllerTest {
     final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.IMPLEMENTATION,
         engine, "Start implementation", Optional.empty());
     final TicketDiagnosticDbo evidence = TicketDiagnosticDbo.builder().id(request.id())
-        .ticketId(id).stage(ticket.ticketSubState().orElseThrow()).code("CHECKOUT_CREATE_FAILED")
-        .origin(Origin.CHECKOUT).targetRevision(Optional.of("a".repeat(40)))
+        .ticketId(id).stage(ticket.ticketSubState().orElseThrow()).code(code)
+        .origin(code.startsWith("HARNESS") ? Origin.HARNESS : Origin.CHECKOUT)
+        .sourceRevision(Optional.of("b".repeat(40))).targetRevision(Optional.of("a".repeat(40)))
         .operation("Prepare checkout").expected("Ticket workspace").observed("Checkout failed")
         .completed("Ticket selected").uncertainty("Check workspace").build();
     store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), false,
         "Checkout failed", request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()),
         Optional.of(evidence));
+    return ticket;
+  }
+
+  @Test
+  void earlierEngineRepairRemainsReadable(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("earlier", "Projects", true);
+    final BoardBaseDbo board = boards.find("earlier").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketDbo ticket = implementationFailure(store, "HARNESS_EXIT_FAILED");
+    final TicketId id = ticket.id();
+    final TicketRepairDbo earlier = new TicketRepairDbo(id, UUID.randomUUID(), ticket.version(),
+        store.blocker(id).orElseThrow().reference(), TicketRepairDbo.Operation.EXECUTION,
+        store.timeLog().now(), TicketRepairDbo.State.FAILED, "Engine unavailable at last check.");
+    new ChildRecords<>(store.merges().board(), new TicketDocuments().repairs())
+        .create(id, () -> earlier);
+    all.refresh(board);
+    mvc.perform(get("/r/earlier/tickets/" + id)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(earlier.result())))
+        .andExpect(content().string(not(containsString("/repair\""))));
+    mvc.perform(get("/r/earlier/"))
+        .andExpect(content().string(containsString("Repair unsuccessful")));
+  }
+
+  @Test
+  void requestsOneRepairFromTheCurrentTechnicalBlocker(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired PromptContracts contracts) throws Exception {
+    registerBoard("repair", "Projects", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("repair").orElseThrow());
+    final TicketDbo ticket = implementationFailure(store, "BASE_MISSING");
+    final TicketId id = ticket.id();
+    final EngineChoice engine = ticket.suggestedImplementationEngine();
+    final UUID blocker = store.blocker(id).orElseThrow().reference();
     final String path = "/r/repair/tickets/" + id;
-    final String action = path + "/execution-error/" + request.id() + "/repair";
+    final String action = path + "/execution-error/" + blocker + "/repair";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
-    assertThat(page.getResponse().getContentAsString()).containsOnlyOnce("Fix it for me")
-        .contains("best-effort", "agent tokens", action, "Retry", "Ask AI");
+    assertThat(page.getResponse().getContentAsString())
+        .containsOnlyOnce("Restore Git base and retry")
+        .contains("automatically retries the failed step", "agent tokens", action, "Retry",
+            "Ask AI")
+        .doesNotContain("Fix it for me");
     mvc.perform(get("/r/repair/")).andExpect(status().isOk())
-        .andExpect(content().string(containsString(action)));
+        .andExpect(content().string(not(containsString(action))))
+        .andExpect(content().string(containsString("Draft recovery ticket")));
     final String version = Long.toString(ticket.version());
     mvc.perform(withToken(post(action), page).param("version", version))
         .andExpect(redirectedUrl(path + "#ticket-repair"));
@@ -1114,7 +1193,7 @@ class TicketRegistrationControllerTest {
             .getResponse().getContentAsString();
         assertThat(html).contains(state);
         if (state.equals("Repair queued") || state.equals("Repair running")) {
-          assertThat(html).doesNotContain("Fix it for me");
+          assertThat(html).doesNotContain(action, "Draft recovery ticket");
         }
       }
       if (state.equals("Repair queued")) {
@@ -1126,7 +1205,7 @@ class TicketRegistrationControllerTest {
             "Workspace still unavailable. Check disk space before retrying.");
         store.leases().release(lease);
       } else if (state.equals("Repair unsuccessful")) {
-        store.repairs().queue(id, store.metadata(id).version(), request.id());
+        store.repairs().queue(id, store.metadata(id).version(), blocker);
         finishRepair(store, id, contracts, engine);
         mvc.perform(get(path + "/ai-history")).andExpect(status().isOk())
             .andExpect(content().string(containsString("Repair of")))
@@ -1234,6 +1313,82 @@ class TicketRegistrationControllerTest {
     assertThat(store.currentRetry(other)).isPresent();
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void offersOnlyVerifiedMergeRepairs(boolean build, @Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardHookSettings hooks) throws Exception {
+    final String key = build ? "build" : "merge-checkout";
+    registerBoard(key, "Projects", true);
+    final BoardBaseDbo board = boards.find(key).orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Add a region filter",
+        "", TicketPriority.MEDIUM, false, engine, engine));
+    final TicketId id = ticket.id();
+    final MergeRefs refs = new MergeRefs("canai/" + id.value(), "a".repeat(40),
+        "test", "b".repeat(40), Optional.empty());
+    final TicketDbo running = store.beginIntegration(ticket.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(),
+        new TicketMergeDbo(id, TicketMergeDbo.key(id), refs.source(), Optional.of(refs),
+            Optional.empty()));
+    final TicketPromptRequestDbo merge = store.prompts().create(id, PromptType.MERGE, engine,
+        "Prepare merge", Optional.empty());
+    final TicketDiagnosticDbo evidence = TicketDiagnosticDbo.builder().ticketId(id).id(merge.id())
+        .stage(running.ticketSubState().orElseThrow())
+        .origin(build ? Origin.AGENT : Origin.CHECKOUT)
+        .code(build ? "BUILD_CONFLICT" : "MERGE_CHECKOUT_FAILED")
+        .sourceRevision(Optional.of(refs.source())).targetRevision(Optional.of(refs.target()))
+        .operation("Merge").observed("Failed").expected("Combined code")
+        .completed("Implementation").uncertainty("Verify the merge").build();
+    store.promptResponses().record(new TicketPromptResponseDbo(id, merge.id(), build, "Failure",
+        merge.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()),
+        build ? Optional.empty() : Optional.of(evidence));
+    if (build) {
+      store.recordWorkFailure(new TicketWorkFailureDbo(id, merge.id(), "Duplicate field",
+          TicketWorkFailureDbo.Kind.BUILD_CONFLICT), Optional.of(evidence));
+    }
+    final String root = "/r/" + key + "/";
+    final String path = root + "tickets/" + id;
+    final String action = path + "/execution-error/" + merge.id() + "/repair";
+    final String version = Long.toString(running.version());
+    if (build) {
+      checkBuildHook(mvc, board, hooks, path, action, version, store, id);
+    }
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).contains(action, "agent tokens",
+        build ? "Repair build and resume" : "Recreate merge checkout and retry",
+        build ? "automatically resumes implementation" : "automatically retries the merge")
+        .doesNotContain("Fix it for me");
+    mvc.perform(get(root)).andExpect(content().string(not(containsString(action))));
+    mvc.perform(withToken(post(action), page).param("version", version))
+        .andExpect(redirectedUrl(path + "#ticket-repair"));
+    assertThat(store.repairs().pending(id).orElseThrow().operation())
+        .isEqualTo(build ? TicketRepairDbo.Operation.BUILD : TicketRepairDbo.Operation.MERGE);
+  }
+
+  private static void checkBuildHook(MockMvc mvc, BoardBaseDbo board, BoardHookSettings hooks,
+      String path, String action, String version, TicketGitRepoStorage store, TicketId id)
+      throws Exception {
+    final MvcResult missing = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(missing.getResponse().getContentAsString()).doesNotContain(action)
+        .contains("enable Verify build repair", "You can also choose Rework");
+    mvc.perform(withToken(post(action), missing).param("version", version))
+        .andExpect(redirectedUrl(path));
+    final BoardHookSettingsDbo enabled = new BoardHookSettingsDbo(
+        Map.of(TicketHook.VERIFY_REPAIR, new Hook(true, "trusted-check")));
+    hooks.save(board, enabled);
+    final MvcResult stale = mvc.perform(get(path))
+        .andExpect(content().string(containsString(action))).andReturn();
+    hooks.save(board, new BoardHookSettingsDbo(
+        Map.of(TicketHook.VERIFY_REPAIR, new Hook(false, "trusted-check"))));
+    mvc.perform(get(path)).andExpect(content().string(not(containsString(action))));
+    mvc.perform(withToken(post(action), stale).param("version", version))
+        .andExpect(redirectedUrl(path));
+    assertThat(store.repairs().history(id)).isEmpty();
+    hooks.save(board, enabled);
+  }
+
   @Test
   void recognizesLegacyBuildConflictsOnBothPagesAndQueuesRework(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
@@ -1267,10 +1422,17 @@ class TicketRegistrationControllerTest {
     final String html = page.getResponse().getContentAsString();
     assertThat(html).containsOnlyOnce("Ask AI").contains(path + "/advice/" + merge.id(),
         "Draft recovery ticket");
-    mvc.perform(get("/r/conflict/tickets/new").param("recovery",
-            page.getModelAndView().getModel().get("recoveryRequest").toString()))
+    final String proposal = "/r/conflict/tickets/new?recovery="
+        + page.getModelAndView().getModel().get("recoveryRequest");
+    mvc.perform(get("/r/conflict/")).andExpect(content().string(containsString(proposal)));
+    final MvcResult review = mvc.perform(get(proposal))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("Implementation recommended")));
+        .andExpect(content().string(containsString("Implementation recommended"))).andReturn();
+    final TicketRegistrationForm form = (TicketRegistrationForm) review.getModelAndView()
+        .getModel().get("form");
+    assertThat(form.ticketType()).isEqualTo("IMPLEMENTATION");
+    assertThat(form.ready()).isEqualTo("false");
+    assertThat(store.tickets().find(id)).contains(running);
     assertThat(html).containsSubsequence("Choose Rework on latest testing branch",
         "Retry repeats the merge", "Inspect error", reason, "Copy diagnostic");
     assertThat(diagnosticText(html)).contains("Canai verifies", "Rework", "Retry", "Cancel ticket")
@@ -1516,6 +1678,8 @@ class TicketRegistrationControllerTest {
     final MvcResult original = mvc.perform(get(path + id)).andExpect(status().isOk()).andReturn();
     final String reference = original.getModelAndView().getModel()
         .get("recoveryRequest").toString();
+    mvc.perform(get("/r/recover/"))
+        .andExpect(content().string(containsString(path + "new?recovery=" + reference)));
     final MvcResult review = mvc.perform(get(path + "new").param("recovery", reference))
         .andExpect(status().isOk()).andReturn();
     final String html = review.getResponse().getContentAsString();
@@ -1547,6 +1711,9 @@ class TicketRegistrationControllerTest {
     final TicketDbo saved = store.tickets().find(registered).orElseThrow();
     assertThat(saved.text()).isEqualTo("Reviewed investigation");
     assertThat(saved.ready()).isFalse();
+    mvc.perform(get("/r/recover/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString(path + registered + "#recovery-")))
+        .andExpect(content().string(not(containsString("Draft recovery ticket"))));
     mvc.perform(get(path + registered)).andExpect(status().isOk())
         .andExpect(content().string(containsString(path + ticket.id())));
     final MvcResult paused = mvc.perform(get(path + ticket.id())).andExpect(status().isOk())
@@ -1577,6 +1744,8 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString(">Retry</button>"))).andReturn();
     final String retry = path + ticket.id() + "/execution-error/" + attempt + "/retry";
     mvc.perform(get("/r/recover/"))
+        .andExpect(content().string(containsString("Draft another recovery ticket")))
+        .andExpect(content().string(containsString("." + attempt + ".1")))
         .andExpect(content().string(containsString("Retry failed (0)")));
     final String version = Long.toString(ticket.version());
     mvc.perform(withToken(post(retry), paused).param("version", version));

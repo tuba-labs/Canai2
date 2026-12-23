@@ -108,10 +108,8 @@ class TicketStageHooks {
   }
 
   Hook verifier(TicketExecution execution) throws IOException {
-    final Hook verifier = commands.load(execution.board()).commands().get(TicketHook.VERIFY_REPAIR);
-    return Optional.ofNullable(verifier)
-        .filter(Hook::enabled).orElseThrow(() -> new RepairStopped(
-            "Build check unavailable. Enable Verify build repair in Stage hooks or choose Rework."));
+    return commands.buildVerifier(execution.board()).orElseThrow(() -> new RepairStopped(
+        "Build check unavailable. Enable Verify build repair in Stage hooks or choose Rework."));
   }
 
   void verifyRepair(TicketExecution execution, Hook configured, PromptWork work, Path workspace)

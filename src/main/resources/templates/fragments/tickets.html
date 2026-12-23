@@ -196,6 +196,9 @@
                summary=${boardRows.tickets.get(ticket.id).card},
                dependency=${dependencyBlocks?.get(ticket.id)},
                repair=${ticketRepairs?.get(ticket.id)},
+               recovery=${boardRows.tickets.get(ticket.id).recovery},
+               recoveryStatus=${recovery?.status?.orElse(null)},
+               recoveryRequest=${recovery?.request?.orElse(null)},
                retry=${stage == 'RUNNING' && dependency == null ? mergeRetries?.get(ticket.id) : null},
                waiting=${runningTickets.queued.get(ticket.id)},
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
@@ -252,13 +255,17 @@
       <th:block th:if="${dependency != null}">
         <div th:replace="~{fragments/tickets :: dependencyBlock(${ticket}, ${dependency})}"></div>
       </th:block>
-      <th:block th:if="${dependency == null && repair != null}">
-        <form th:replace="~{fragments/repair :: action(${ticket}, ${repair})}"></form>
-      </th:block>
+      <p th:if="${recoveryStatus != null}">Paused for recovery
+        <a th:replace="~{fragments/recovery :: linked}"></a>
+      </p>
+      <p class="settings-note" th:if="${recoveryRequest != null && recoveryStatus == null}">
+        Select Inspect error for Retry or read-only advice from Ask AI.
+      </p>
       <div class="ticket-feedback-actions">
         <a class="secondary-action"
            th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})} + '#' + ${attention.anchor}"
            th:text="${attention.action}"></a>
+        <a th:replace="~{fragments/recovery :: request}"></a>
         <a class="ticket-cancel-link"
            th:if="${ticket.responseVersion == 0 && ticket.type.implementation() && (ticket.health.isEmpty() || !ticket.health.get().investigating()) && attention.cancelReference.isPresent()}"
            th:href="@{/r/{id}/tickets/{key}#cancel-ticket(id=${board.id},key=${ticket.id.value})}">

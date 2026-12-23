@@ -37,6 +37,9 @@ record RepairWorkspace(GitTicketWorkspace git, Path board, Path directory, Strin
     }
     final TicketDiagnosticDbo failure = execution.store().prompts()
         .diagnostic(ticket.id(), attempt.blocker()).orElseThrow();
+    if (attempt.operation() == Operation.CHECKOUT && !exists) {
+      throw new RepairStopped("Ticket checkout missing. Review the workspace before retrying.");
+    }
     return new RepairWorkspace(git, board, directory, branch, source, failure, exists);
   }
 
@@ -49,7 +52,7 @@ record RepairWorkspace(GitTicketWorkspace git, Path board, Path directory, Strin
       throw new RepairStopped("Unfinished Git work or local changes found. "
           + "Review the workspace before choosing Retry.");
     }
-    if (exists && failure.code().equals("BASE_MISSING")) {
+    if (operation == Operation.CHECKOUT) {
       git.restoreBase(board, directory, branch);
     }
     final Checkout checkout = git.open(board, directory, branch, source.commit(), false);

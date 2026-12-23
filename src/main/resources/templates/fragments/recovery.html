@@ -33,15 +33,20 @@
      th:if="${recoveryRequest != null || recoveryStatus != null}">
   <th:block th:if="${recoveryStatus != null}">
     <strong>Paused for recovery</strong>
-    <a th:href="|@{/r/{id}/tickets/{key}(id=${board.id},key=${recoveryStatus.link.recovery.value})}#recovery-${recoveryStatus.link.id}|"
-       th:text="${recoveryStatus.link.recovery.value}"></a>
+    <a th:replace="~{fragments/recovery :: linked}"></a>
     <span class="settings-note" th:text="|Attempt ${recoveryStatus.link.request.attempt}|"></span>
     <p th:text="${recoveryStatus.message}"></p>
   </th:block>
-  <a class="secondary-action" th:if="${recoveryRequest != null}"
-     th:href="@{/r/{id}/tickets/new(id=${board.id},recovery=${recoveryRequest})}"
-     th:text="${recoveryStatus == null ? 'Draft recovery ticket' : 'Draft another recovery ticket'}"></a>
+  <a th:replace="~{fragments/recovery :: request}"></a>
 </div>
+
+<a th:fragment="linked" th:with="link=${recoveryStatus.link}"
+   th:href="|@{/r/{id}/tickets/{key}(id=${board.id},key=${link.recovery.value})}#recovery-${link.id}|"
+   th:text="${link.recovery.value}"></a>
+
+<a th:fragment="request" class="secondary-action" th:if="${recoveryRequest != null}"
+   th:href="@{/r/{id}/tickets/new(id=${board.id},recovery=${recoveryRequest})}"
+   th:text="${recoveryStatus == null ? 'Draft recovery ticket' : 'Draft another recovery ticket'}"></a>
 
 <label th:fragment="confirm" class="settings-toggle"
        th:if="${recoveryStatus != null && recoveryStatus.confirmation.isPresent()}">

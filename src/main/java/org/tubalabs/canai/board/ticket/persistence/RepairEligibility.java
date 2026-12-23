@@ -1,7 +1,6 @@
 package org.tubalabs.canai.board.ticket.persistence;
 
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -17,10 +16,6 @@ import org.tubalabs.canai.board.ticket.work.TicketRepairDbo.Operation;
 /** Only conditions with an independent verification path. Never infer authority from prose. */
 record RepairEligibility(TicketGitRepoStorage store) {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
-  private static final Set<String> CHECKOUT = Set.of("CHECKOUT_FAILED", "CHECKOUT_CREATE_FAILED",
-      "BASE_MISSING", "LOCAL_GIT_FAILED", "GIT_TIMEOUT");
-  private static final Set<String> HARNESS = Set.of("HARNESS_UNAVAILABLE", "HARNESS_START_FAILED",
-      "HARNESS_EXECUTION_FAILED", "HARNESS_TIMEOUT", "HARNESS_EXIT_FAILED");
 
   Optional<Operation> operation(TicketMetadata ticket, UUID exchange) {
     final TicketSubState step = ticket.ticketSubState().orElse(null);
@@ -55,13 +50,9 @@ record RepairEligibility(TicketGitRepoStorage store) {
         || merge(ticket).flatMap(TicketMergeDbo::reworkExchange).isPresent()) {
       return Optional.empty();
     }
-    if (data.origin() == Origin.CHECKOUT && CHECKOUT.contains(data.code())
+    if (data.origin() == Origin.CHECKOUT && data.code().equals("BASE_MISSING")
         && data.targetRevision().isPresent()) {
       return Optional.of(Operation.CHECKOUT);
-    }
-    if (data.origin() == Origin.HARNESS && HARNESS.contains(data.code())
-        && data.sourceRevision().isPresent()) {
-      return Optional.of(Operation.EXECUTION);
     }
     return Optional.empty();
   }

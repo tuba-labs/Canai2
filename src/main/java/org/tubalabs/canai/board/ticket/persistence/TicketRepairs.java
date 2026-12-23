@@ -12,6 +12,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
+import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRequests;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRetries;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
@@ -54,20 +55,30 @@ public final class TicketRepairs {
         && retries.current(id).filter(retry -> retry.id().equals(latest.blocker())).isPresent();
   }
 
-  public boolean available(TicketMetadata ticket, UUID exchange) {
-    return pending(ticket.id()).isEmpty() && !store.recoveries().linked(ticket.id(), exchange)
-        && new RepairEligibility(store).operation(ticket, exchange).isPresent();
+  public Optional<Operation> offered(TicketMetadata ticket, UUID exchange) {
+    if (pending(ticket.id()).isPresent() || store.recoveries().linked(ticket.id(), exchange)
+        || store.leases().current(ticket.id()).isPresent()) {
+      return Optional.empty();
+    }
+    return new RepairEligibility(store).operation(ticket, exchange);
   }
 
   public void queue(TicketId id, long version, UUID exchange) {
+    queue(id, version, exchange, () -> false);
+  }
+
+  public void queue(TicketId id, long version, UUID exchange, IoSupplier<Boolean> buildEnabled) {
     store.readConsistently(id, () -> {
       final TicketDbo ticket = tickets.find(id).orElseThrow();
-      if (ticket.version() != version || store.leases().current(id).isPresent()
-          || pending(id).isPresent() || store.recoveries().linked(id, exchange)) {
+      if (ticket.version() != version) {
         throw changed();
       }
-      final Operation operation = new RepairEligibility(store).operation(ticket.metadata(), exchange)
-          .orElseThrow(TicketRepairs::changed);
+      final Operation operation = offered(ticket.metadata(), exchange).orElseThrow(
+          TicketRepairs::changed);
+      if (operation == Operation.BUILD && !buildEnabled.get()) {
+        throw new IllegalArgumentException("Enable Verify build repair in Stage hooks or choose"
+            + " Rework on latest testing branch.");
+      }
       return tickets.saveWithChildren(ticket, (saved, write) -> {
         final TicketRepairDbo queued = new TicketRepairDbo(id, UUID.randomUUID(), saved.version(),
             exchange, operation, records.board().now(), State.QUEUED, "");
