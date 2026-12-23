@@ -1,0 +1,9 @@
+ticketId: "CA-261223-5G5V93"
+id: "72b8c9e9-821a-3c39-a23e-953621a69e50"
+source: "4addcaa44c14442856898d2aade99e87d2e9695b"
+inputs:
+  sourceBranch: "canai/CA-261223-5G5V93"
+  source: "4addcaa44c14442856898d2aade99e87d2e9695b"
+  targetBranch: "test"
+  target: "4790624b25ad3f6abeec506ea430fd3cae44774e"
+publicationIteration: 1
