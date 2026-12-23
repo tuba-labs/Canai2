@@ -1,0 +1,9 @@
+ticketId: "CA-261223-CRZN9W"
+id: "75c5a781-5ae1-38d5-9234-135b1ad3c226"
+source: "179f32070d0e9eae319c47a35247c3c339e93105"
+inputs:
+  sourceBranch: "canai/CA-261223-CRZN9W"
+  source: "179f32070d0e9eae319c47a35247c3c339e93105"
+  targetBranch: "test"
+  target: "cccb05e78805583320839450960efcf94fe99e7c"
+publicationIteration: 1
