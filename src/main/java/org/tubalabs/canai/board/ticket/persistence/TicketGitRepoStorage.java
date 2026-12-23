@@ -64,6 +64,7 @@ import org.tubalabs.canai.board.ticket.persistence.attachments.FileAttachments;
 import org.tubalabs.canai.board.ticket.persistence.comments.FileComments;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketActivityFile;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketTransactions.CategoryDecision;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.persistence.input.FileTicketInput;
@@ -400,6 +401,20 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   /** Original link identities, including retired spellings, for category impact review. */
   public List<TicketMemoryCategoryDbo> categoryLinks(TicketId ticket) {
     return new ChildRecords<>(board, documents.ticketCategories()).requireAll(ticket);
+  }
+
+  /** Read original links without waiting for ticket owners that may need the catalog monitor. */
+  public void reviewCategories(CategoryDecision<CategoryUsage> decision) throws IOException {
+    if (board.view != null) {
+      throw new UnsupportedOperationException("Category decisions require live tickets.");
+    }
+    final ChildRecords<TicketMemoryCategoryDbo> links =
+        new ChildRecords<>(board, documents.ticketCategories());
+    board.writes().reviewCategories(board.locations::categoryReviewPaths,
+        path -> new CategoryUsage(board.metadata(path), links.requireAll(path)), decision);
+  }
+
+  public record CategoryUsage(TicketMetadata ticket, List<TicketMemoryCategoryDbo> links) {
   }
 
   public TicketMemoryCategoryService categories() {

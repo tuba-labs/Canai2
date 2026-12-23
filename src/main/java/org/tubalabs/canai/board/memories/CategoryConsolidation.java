@@ -86,11 +86,15 @@ public final class CategoryConsolidation {
   private void decide(UUID id, Optional<String> survivor, String resolution) throws IOException {
     synchronized (catalog) {
       catalog.requireWritable();
-      if (!tickets.checkpoint(() -> {
-        catalog.refresh();
-        final CategoryReview review = pending().stream()
-            .filter(item -> item.proposal().id().equals(id)).findFirst()
-            .orElseThrow(CategoryConsolidation::changed);
+      catalog.refresh();
+      final CategoryProposalDbo proposal = proposals.list().stream()
+          .filter(item -> !item.rejected() && item.id().equals(id)).findFirst()
+          .orElseThrow(CategoryConsolidation::changed);
+      final CategoryInventory inventory = new CategoryInventory(catalog,
+          catalog.cache().lessons().list());
+      tickets.reviewCategories(usage -> {
+        final CategoryReview review = inventory.scan(usage).pending(List.of(proposal)).stream()
+            .findFirst().orElseThrow(CategoryConsolidation::changed);
         if (survivor.isEmpty()) {
           proposals.save(review.proposal().toBuilder().rejected(true).build());
         } else {
@@ -99,10 +103,7 @@ public final class CategoryConsolidation {
               ? review.other().document() : review.recommended().document();
           catalog.consolidate(new CategoryMergeDbo(retire, keep, review.result(resolution)));
         }
-        return true;
-      })) {
-        throw new MemoryReviewConflict("The board is busy. Try again.");
-      }
+      });
     }
   }
 

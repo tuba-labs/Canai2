@@ -50,12 +50,26 @@ final class TicketLocations {
     locations.clear();
     activeIndex.clear();
     problems.clear();
+    scanDirectories();
+    inspectPending(transactions.directory());
+    inspectPending(transactions.privateWork());
+  }
+
+  private void scanDirectories() {
     complete = true;
     scanTickets(active);
     scanTickets(files.privateTickets());
     archives.forEach(this::scanArchive);
-    inspectPending(transactions.directory());
-    inspectPending(transactions.privateWork());
+  }
+
+  /** The display index can lag a committed move. Enumerate live paths under stable files. */
+  List<Path> categoryReviewPaths() throws IOException {
+    final TicketLocations snapshot = new TicketLocations(files, problems);
+    snapshot.scanDirectories();
+    if (!snapshot.complete) {
+      throw new IOException("Cannot review categories while ticket directories are unreadable.");
+    }
+    return snapshot.allIds().stream().map(id -> snapshot.find(id).orElseThrow()).toList();
   }
 
   private void scanArchive(Path archive) {
