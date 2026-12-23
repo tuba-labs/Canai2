@@ -21,7 +21,9 @@ public final class AdviceStore {
   public AdviceStore(Path checkout, String board, AdviceTopic topic) throws IOException {
     files = new InvestigationFiles(checkout, "advice");
     exchanges = new InvestigationExchanges(files);
-    messages = new InvestigationMessages(files, new InvestigationAttachments(files),
+    final InvestigationAttachments attachments = new InvestigationAttachments(files);
+    final InvestigationLive live = new InvestigationLive(files, attachments);
+    messages = new InvestigationMessages(files, attachments, live,
         new InvestigationCategories(files), exchanges, new PromotionReceipts(files),
         new PromotionAttempts(files));
     key = new AdviceDbo(topic.conversation(board), board, topic, Instant.now());

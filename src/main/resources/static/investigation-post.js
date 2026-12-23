@@ -4,7 +4,8 @@ function notSent(action, failure) {
   const reason = failure.reason === "restart" ? failure.message
     : failure.reason === "timeout" ? "The session check timed out."
     : "Could not check the Canai session.";
-  return (action === "messages" ? "Message not sent. " : "Request not sent. ") + reason;
+  const message = action === "messages" || action === "steer";
+  return (message ? "Message not sent. " : "Request not sent. ") + reason;
 }
 
 async function rejection(response) {
@@ -30,7 +31,7 @@ export function investigationPost(page, revision, error, reconcile) {
   return async function post(action, data = {}, report = error) {
     const headers = { "X-Canai-Token": page.dataset.token };
     const submitted = revision();
-    const ai = ["messages", "draft", "retry", "compact", "review"].includes(action);
+    const ai = ["messages", "steer", "draft", "retry", "compact", "review"].includes(action);
     let body;
     if (action === "promote") {
       headers["Content-Type"] = "application/json";
@@ -65,7 +66,8 @@ export function investigationPost(page, revision, error, reconcile) {
       }
       const message = await rejection(response);
       if (restart) temporary.set(report, ai);
-      report(restart && action === "messages" ? "Message not sent. " + message : message);
+      const notDelivered = restart && (action === "messages" || action === "steer");
+      report(notDelivered ? "Message not sent. " + message : message);
     } else {
       // A gateway error can also follow a successfully accepted write.
       console.warn("Investigation submission unconfirmed", response?.status ?? "no response",
