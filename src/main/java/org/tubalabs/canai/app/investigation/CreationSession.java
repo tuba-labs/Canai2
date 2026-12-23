@@ -11,7 +11,7 @@ import org.tubalabs.canai.board.investigation.CreationLedger;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 
-/** A single invocation can submit only its next batch. No caller-supplied target identifiers. */
+/** One batch per invocation. Existing links must match the approved plan. */
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class CreationSession implements AutoCloseable {
   private final BoardBaseDbo board;

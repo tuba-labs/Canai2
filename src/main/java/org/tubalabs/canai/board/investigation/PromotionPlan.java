@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Review;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 
 /** Earlier proposal numbers are already a dependency order. Stop at published receipts. */
@@ -27,10 +28,16 @@ public final class PromotionPlan {
 
   public static Selection suggested(Turn turn, int number, boolean ready, boolean skipDesign,
       boolean aiTests, List<Integer> dependsOn) {
+    return suggested(turn, number, ready, skipDesign, aiTests, dependsOn,
+        turn.proposal(number).dependsOnTicketIds());
+  }
+
+  public static Selection suggested(Turn turn, int number, boolean ready, boolean skipDesign,
+      boolean aiTests, List<Integer> dependsOn, List<TicketId> existing) {
     final Proposal draft = turn.proposal(number);
     return new Selection(number, draft.title(), draft.text(), draft.proposedTestableGoals(),
         draft.categories(), Set.copyOf(draft.attachmentIds()), dependsOn, ready, skipDesign,
-        aiTests);
+        aiTests, null, existing);
   }
 
   List<Review> expand(List<? extends Review> selected) {

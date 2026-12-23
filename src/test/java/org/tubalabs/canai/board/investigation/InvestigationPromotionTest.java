@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -80,6 +82,23 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
     promotion.create(conversation(restarted.receipts.list(message), List.of()), turn,
         saved, "reviewer");
     assertThat(store.tickets().listActive()).hasSize(2);
+  }
+
+  @Test
+  void readsAnInterruptedReviewSavedBeforeExistingLinks() throws IOException {
+    final InvestigationStore chat = new InvestigationStore(checkout);
+    final PromotionDbo receipt = new PromotionDbo(turn, UUID.randomUUID(), 1,
+        store.tickets().newDraftId(), false);
+    final UUID attempt = UUID.randomUUID();
+    chat.attempts.begin(message, new PromotionAttempt(attempt, List.of(new Item(receipt, first))));
+    final Path saved = new InvestigationFiles(checkout).turn(message).resolve("reviews")
+        .resolve(attempt.toString())
+        .resolve(receipt.id().toString()).resolve("selection.json");
+    final String legacy = Files.readString(saved).replace(",\"dependsOnTicketIds\":[]", "");
+    assertThat(legacy).doesNotContain("dependsOnTicketIds");
+    Files.writeString(saved, legacy);
+    assertThat(chat.attempts.pending(message).orElseThrow().items().getFirst().selection())
+        .isEqualTo(first);
   }
 
   @Test

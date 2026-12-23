@@ -181,6 +181,20 @@ class PromptContractsTest {
   }
 
   @Test
+  void newPlansRequireExplicitAssignmentsButOldOrdersRemainReadable() throws IOException {
+    final String legacy = """
+        {"answer":"Estimated tickets: 2"}
+        """;
+    assertThat(ResponseContract.JSON.readValue(legacy, PromptReply.CreationPlan.class)
+        .assignments()).isEmpty();
+    final ResponseContract contract = contracts.creationPlan();
+    final String example = ReplySchema.read(contract.version()).examples().getFirst();
+    contract.validate(example);
+    rejects(contract, legacy, example.replace("CA-260101-ABC234", "ABC234"),
+        example.replace("CA-260101-ABC234", "CA-260101-ABC234\",\"CA-260101-ABC234"));
+  }
+
+  @Test
   void requiresExplicitDistinctEarlierNumbersForEveryProposal() throws IOException {
     final ReplyKind kind = ReplyKind.INVESTIGATION_TO_TICKETS;
     final ResponseContract contract = contracts.forRequest(kind,
@@ -195,6 +209,19 @@ class PromptContractsTest {
         .containsExactly(List.of(), List.of(1), List.of(1), List.of(2, 3));
     final ObjectNode json = (ObjectNode) ResponseContract.JSON.readTree(examples.get(1));
     final ObjectNode second = (ObjectNode) json.at("/tickets/1");
+    assertThat(single.tickets().getFirst().dependsOnTicketIds()).extracting(id -> id.value())
+        .containsExactly("CA-260101-ABC234");
+    final String field = "dependsOnTicketIds";
+    second.remove(field);
+    rejects(contract, json.toString());
+    final PromptReply.Proposals legacy = ResponseContract.JSON.treeToValue(json,
+        PromptReply.Proposals.class);
+    assertThat(legacy.tickets().get(1).dependsOnTicketIds()).isEmpty();
+    second.putArray(field).add("ABC234");
+    rejects(contract, json.toString());
+    second.putArray(field).add("CA-260101-ABC234").add("CA-260101-ABC234");
+    rejects(contract, json.toString());
+    second.putArray(field);
     second.remove("dependsOn");
     rejects(contract, json.toString());
     for (final String invalid : List.of("[0]", "[2]", "[3]", "[1,1]", "null", "[1.5]",
