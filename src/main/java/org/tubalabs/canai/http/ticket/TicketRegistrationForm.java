@@ -55,21 +55,20 @@ record TicketRegistrationForm(
   }
 
   static TicketRegistrationForm empty(Choices choices) {
-    return newTicket("", "", TicketPriority.MEDIUM, choices);
+    return newTicket("", TicketType.IMPLEMENTATION.name(),
+        choices.defaults().orElseGet(() -> BoardSettingsDbo.builder().build()));
   }
 
-  private static TicketRegistrationForm newTicket(String title, String text,
-      TicketPriority priority, Choices choices) {
-    final BoardSettingsDbo defaults = choices.defaults()
-        .orElseGet(() -> BoardSettingsDbo.builder().build());
-    return new TicketRegistrationForm(title, text, "", priority.name(), "",
+  static TicketRegistrationForm newTicket(String title, String type, BoardSettingsDbo defaults) {
+    return new TicketRegistrationForm(title, "", "", TicketPriority.MEDIUM.name(), "",
         Boolean.toString(defaults.markReadyByDefault()),
         Boolean.toString(defaults.skipDesignByDefault()),
         defaults.aiTestsByDefault().toString(),
-        choices.design().map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
-        choices.implementation().map(TicketEngineSelection::from)
+        defaults.suggestedDesignEngine().map(TicketEngineSelection::from)
             .orElse(TicketEngineSelection.EMPTY),
-        List.of(), List.of(), null, null, null, null);
+        defaults.suggestedImplementationEngine().map(TicketEngineSelection::from)
+            .orElse(TicketEngineSelection.EMPTY),
+        List.of(), List.of(), null, type, Maintenance.Scope.READ_ONLY.name(), "");
   }
 
   static TicketRegistrationForm from(TicketDbo ticket, List<String> categoryIds,

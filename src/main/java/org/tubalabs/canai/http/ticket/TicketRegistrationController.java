@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -34,6 +35,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
@@ -167,6 +169,53 @@ class TicketRegistrationController {
     return new ModelAndView("fragments/tickets :: actionError", HttpStatus.CONFLICT)
         .addObject("ticketActionError", "The failure or recovery changed. Reopen the original"
             + " ticket to review its current recovery link.");
+  }
+
+  @PostMapping("/quick")
+  ModelAndView quickRegister(@PathVariable String id, @RequestParam String title,
+      @RequestParam String ticketType, @RequestParam(defaultValue = "") String ticketToken,
+      HttpSession session, Principal user, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, ticketToken, "Reopen the board.");
+    if (!startup.ready()) {
+      return new ModelAndView("redirect:/setup");
+    }
+    final BoardBaseDbo board = findBoard(id);
+    final Optional<BoardSettingsDbo> preferences = page.defaults(board);
+    if (preferences.isEmpty()) {
+      return quickError(HttpStatus.SERVICE_UNAVAILABLE, "Could not load ticket defaults.");
+    }
+    final BoardSettingsDbo defaults = preferences.get();
+    if (!defaults.quickRegister() || ("YOLO".equals(ticketType) && !page.yoloEnabled(board))) {
+      return quickError(HttpStatus.CONFLICT,
+          "This shortcut is no longer available. Refresh the board.");
+    }
+    final TicketRegistrationForm form =
+        TicketRegistrationForm.newTicket(title, ticketType, defaults);
+    final BindingResult binding = new BeanPropertyBindingResult(form, "form");
+    final Optional<TicketDraft> draft = form.draft(binding, harnesses,
+        defaults.suggestedDesignEngine(), defaults.suggestedImplementationEngine(), "", false);
+    if (draft.isEmpty()) {
+      if (binding.hasFieldErrors("title")) {
+        return quickError(HttpStatus.BAD_REQUEST, "Enter a title on one line.");
+      }
+      return quickError(HttpStatus.BAD_REQUEST, binding.hasFieldErrors("ticketType")
+          ? "Choose a ticket type." : "Use Create Ticket to choose compatible engines.");
+    }
+    try {
+      final TicketDbo ticket = tickets.forBoard(board).register(draft.get(), List.of(), List.of(),
+          List.of(), user == null ? "System" : user.getName());
+      redirect.addFlashAttribute("registeredTicketId", ticket.id().value());
+      return new ModelAndView("redirect:/r/{id}/");
+    } catch (final IOException | TicketStorageException e) {
+      log.error("Could not register ticket on board {}", id, e);
+      return quickError(HttpStatus.INTERNAL_SERVER_ERROR,
+          "Could not register the ticket. Check the board before retrying.");
+    }
+  }
+
+  private static ModelAndView quickError(HttpStatus status, String message) {
+    return new ModelAndView("fragments/tickets :: actionError", status)
+        .addObject("ticketActionError", message);
   }
 
   @PostMapping({"", "/{ticketId}/edit"})

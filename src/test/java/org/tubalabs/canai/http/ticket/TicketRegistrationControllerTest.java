@@ -97,6 +97,7 @@ import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo.Mode;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -211,6 +212,88 @@ class TicketRegistrationControllerTest {
   @BeforeEach
   void ready() {
     when(startup.ready()).thenReturn(true);
+  }
+
+  @Test
+  void quickRegistrationUsesOnlyTypeTitleAndBoardDefaults(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("quick", "Quick", true);
+    final BoardBaseDbo board = boards.find("quick").orElseThrow();
+    final String home = "/r/quick/";
+    final String path = home + "tickets/quick";
+    final MvcResult initial = mvc.perform(get(home)).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("id=\"quick-register\"")))).andReturn();
+    final BoardSettingsDbo enabled = BoardSettingsDbo.builder().quickRegister(true)
+        .markReadyByDefault(true).skipDesignByDefault(true).aiTestsByDefault(false).build();
+    settings.saveBoardSettings(board, enabled);
+    final MvcResult page = mvc.perform(get(home)
+            .session((MockHttpSession) initial.getRequest().getSession())
+            .header("X-Canai-Board-Revision", initial.getModelAndView().getModel()
+                .get("boardRevision")))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).containsSubsequence("To do actions",
+        "Create Ticket", "id=\"quick-register\"", "tickets/quick", "name=\"ticketType\"",
+        "name=\"title\"").doesNotContain("value=\"YOLO\"");
+    mvc.perform(post(path).param("title", "Title").param("ticketType", "IMPLEMENTATION"))
+        .andExpect(status().isForbidden());
+    for (final String title : List.of(" ", "One\nTwo", "A".repeat(513))) {
+      mvc.perform(withToken(post(path), page).param("title", title)
+          .param("ticketType", "IMPLEMENTATION")).andExpect(status().isBadRequest());
+    }
+    mvc.perform(withToken(post(path), page).param("title", "Title")
+        .param("ticketType", "RELEASE_CANDIDATE")).andExpect(status().isBadRequest());
+    mvc.perform(withToken(post(path), page).param("title", "Title")
+        .param("ticketType", "YOLO")).andExpect(status().isConflict());
+    final MvcResult saved = mvc.perform(withToken(post(path), page)
+        .param("title", "Fix the calendar").param("ticketType", "IMPLEMENTATION")
+        .param("description", "Ignored").param("priority", "HIGH").param("goals", "Ignored"))
+        .andExpect(redirectedUrl(home)).andReturn();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    assertThat(ticket.title()).isEqualTo("Fix the calendar");
+    assertThat(ticket.text()).isEmpty();
+    assertThat(ticket.status()).isEqualTo(TicketStatus.TODO);
+    assertThat(ticket.type()).isEqualTo(TicketType.IMPLEMENTATION);
+    assertThat(ticket.priority()).isEqualTo(TicketPriority.MEDIUM);
+    assertThat(ticket.ready()).isTrue();
+    assertThat(ticket.skipDesign()).isTrue();
+    assertThat(ticket.aiTests()).isFalse();
+    assertThat(store.children(id).goals()).isEmpty();
+    settings.saveBoardSettings(board, enabled.toBuilder().quickRegister(false).build());
+    mvc.perform(withToken(post(path), page).param("title", "Stale")
+        .param("ticketType", "IMPLEMENTATION")).andExpect(status().isConflict());
+    assertThat(store.tickets().listActive()).hasSize(1);
+  }
+
+  @Test
+  void quickRegistrationRespectsTypeRestrictions(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("types", "Types", true);
+    final BoardBaseDbo board = boards.find("types").orElseThrow();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().quickRegister(true)
+        .markReadyByDefault(true).build());
+    settings.saveYolo(board, true, true);
+    final MvcResult page = mvc.perform(get("/r/types/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("unrestricted server access"))).andReturn();
+    for (final TicketType type : List.of(TicketType.MAINTENANCE,
+        TicketType.MICRO_IMPLEMENTATION, TicketType.YOLO)) {
+      final MvcResult saved = mvc.perform(withToken(post("/r/types/tickets/quick"), page)
+          .param("ticketType", type.name()).param("title", "Review calendar")
+          .param("scope", "ADMINISTRATOR")).andExpect(redirectedUrl("/r/types/")).andReturn();
+      final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+      final TicketDbo ticket = all.forBoard(board).tickets().find(id).orElseThrow();
+      assertThat(ticket.type()).isEqualTo(type);
+      assertThat(ticket.text()).isEmpty();
+      assertThat(ticket.ready()).isEqualTo(type != TicketType.YOLO);
+      assertThat(ticket.skipDesign()).isEqualTo(type == TicketType.MICRO_IMPLEMENTATION);
+      assertThat(ticket.aiTests()).isFalse();
+      if (type == TicketType.MAINTENANCE) {
+        assertThat(ticket.maintenance()).contains(new Maintenance(Maintenance.Scope.READ_ONLY, ""));
+      }
+    }
   }
 
   @Test

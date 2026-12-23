@@ -59,6 +59,47 @@
   </div>
   <div class="lane-toolbar" th:if="${stage == 'TODO'}" role="group" aria-label="To do actions">
     <th:block th:replace="~{fragments/tickets :: createTicket(true)}"></th:block>
+    <th:block th:if="${quickRegister}">
+      <button class="lane-icon" id="quick-register" type="button" aria-haspopup="dialog"
+              aria-label="Quick register ticket" title="Quick register ticket">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M13 2 3 14h7l-1 8 12-13h-8l2-7z"/>
+        </svg>
+      </button>
+      <template id="quick-register-template">
+        <dialog id="quick-ticket" aria-labelledby="quick-ticket-heading">
+          <h2 id="quick-ticket-heading">Quick register ticket</h2>
+          <form method="post" th:action="@{/r/{id}/tickets/quick(id=${board.id})}"
+                data-submit-progress="Registering ticket…">
+            <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+            <label class="settings-control">
+              <span class="settings-label">Ticket type</span>
+              <select name="ticketType">
+                <option value="IMPLEMENTATION">Implementation</option>
+                <option value="MICRO_IMPLEMENTATION">Micro implementation</option>
+                <option th:if="${quickYolo}" value="YOLO">YOLO · unrestricted Codex access</option>
+                <option value="MAINTENANCE">Maintenance · read-only inspection</option>
+              </select>
+            </label>
+            <th:block th:if="${quickYolo}">
+              <div th:replace="~{fragments/maintenance :: yoloWarning}"></div>
+            </th:block>
+            <label class="settings-control">
+              <span class="settings-label">Title</span>
+              <input name="title" type="text" required autofocus pattern=".*\S.*"
+                     th:maxlength="${titleMaxLength}" autocomplete="off">
+            </label>
+            <p class="settings-note" th:if="${quickReady}" data-quick-ready>
+              This board marks new tickets ready. Work can start immediately.
+            </p>
+            <div class="ticket-feedback-actions">
+              <button class="secondary-action" type="button">Cancel</button>
+              <button class="primary-action" type="submit">Register ticket</button>
+            </div>
+          </form>
+        </dialog>
+      </template>
+    </th:block>
     <div class="lane-selection">
       <button th:replace="~{fragments/tickets :: selectAll}"></button>
       <details id="todo-menu" class="selection-menu" hidden>
