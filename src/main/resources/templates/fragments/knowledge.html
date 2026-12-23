@@ -15,7 +15,7 @@
   <label class="settings-label" for="knowledge-search">Search</label>
   <div class="settings-control">
     <input id="knowledge-search" name="text" type="search" th:value="${text}"
-           th:placeholder="${advice ? 'Summary or advice' : 'Title, summary or entry text'}">
+           th:placeholder="${advice ? 'Summary or advice' : 'Summary or entry text'}">
     <a th:unless="${advice}" th:hidden="${text.isEmpty() and category.isEmpty()}"
        th:href="${url}">Clear filters</a>
     <span th:unless="${advice}" class="settings-note" role="status"
@@ -68,18 +68,10 @@
   <a th:if="${selected != null}" th:href="@{/r/{id}/knowledge/usage/{key}(id=${board.id},key=${selected.entryId()})}">Usage and versions</a>
   <details class="knowledge-warning" th:if="${stale == true}" open>
     <summary>Current saved version</summary>
-    <p th:unless="${advice}" th:text="${selected.title()}"></p>
     <p th:text="${advice ? selected.summary() : selected.memorySummary()}"></p>
     <p th:text="${#strings.listJoin(advice ? selected.categories() : selected.category(), ', ')}"></p>
     <pre th:text="${advice ? selected.content() : selected.memory()}"></pre>
   </details>
-  <div class="settings-row" th:unless="${advice}">
-    <label class="settings-label" for="entry-title">Title</label>
-    <div class="settings-control">
-      <input id="entry-title" name="title" type="text" required th:value="${draft.title()}"
-             th:attr="aria-invalid=${field == 'title'},aria-describedby=${field == 'title' ? 'knowledge-error' : null}">
-    </div>
-  </div>
   <div class="settings-row">
     <label class="settings-label" for="knowledge-summary">Summary</label>
     <div class="settings-control">

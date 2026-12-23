@@ -158,7 +158,6 @@ final class MemoryFiles {
       throw new IOException("Another product uses this storage filename.");
     }
     final boolean metadata = products || !target.equals(file)
-        || !memory.title().equals(memory.memoryId())
         || !memory.entryId().equals(MemoryDbo.entryId(memory.memoryId()))
         || !memory.memorySummary().equals(MemoryFile.summary(memory.memory()));
     write(target, metadata ? ProductHeader.write(memory) : MemoryFile.write(memory));

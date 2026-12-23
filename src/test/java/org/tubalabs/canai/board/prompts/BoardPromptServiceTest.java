@@ -53,6 +53,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       prompts.templates().save(type, "${productKnowledge.facts} ${memories.facts}");
       final RenderedPrompt prompt = prompts.render(type, input);
       assertThat(prompt.suppliedKnowledge().orElseThrow()).containsExactly(fact.entryId());
+      assertThat(prompt.text()).contains("Keep the filter.").doesNotContain("x".repeat(250));
       assertThat(prompt.contract().schema()).contains("usedKnowledge");
       for (final String ids : List.of("[]", "[\"" + fact.entryId() + "\"]")) {
         assertThat(prompt.validateReply("""
@@ -60,8 +61,9 @@ class BoardPromptServiceTest extends BoardPromptFixture {
             """.formatted(ids))).isInstanceOf(PromptReply.Failure.class);
       }
       prompts.templates().save(type, "${fullTicket.memories.references}");
-      assertThat(prompts.render(type, input).suppliedKnowledge().orElseThrow())
-          .containsExactly(reference.entryId());
+      final RenderedPrompt references = prompts.render(type, input);
+      assertThat(references.suppliedKnowledge().orElseThrow()).containsExactly(reference.entryId());
+      assertThat(references.text()).contains("Long").doesNotContain("x".repeat(250));
       prompts.templates().save(type, "${fullTicket} ${memories}");
       assertThat(prompts.render(type, input).suppliedKnowledge().orElseThrow())
           .containsExactlyInAnyOrder(fact.entryId(), reference.entryId());

@@ -8,7 +8,7 @@
   <h1>Usage and versions</h1>
   <a th:href="${product} ? @{/r/{id}/knowledge(id=${board.id},entry=${entry})}
                          : @{/r/{id}/knowledge/lessons(id=${board.id},lesson=${entry})}"
-     th:text="|${product ? 'Product knowledge' : 'Lessons'} / ${title}|"></a>
+     th:text="|${product ? 'Product knowledge' : 'Lessons'} / ${summary}|"></a>
   <p th:if="${knowledgeDisabled == true}" role="status">Knowledge is disabled. Collection is paused.</p>
   <section class="settings-shell">
     <div class="settings-pane">

@@ -93,7 +93,7 @@ class KnowledgeStatisticsTest {
     final Set<UUID> both = Set.of(product.entryId(), lesson.entryId());
     statistics.rate(pin.snapshot(), UUID.randomUUID(),
         Map.of(product.entryId(), 4, lesson.entryId(), 3));
-    final MemoryDbo renamed = product.toBuilder().title("New").memoryId("renamed.md")
+    final MemoryDbo renamed = product.toBuilder().memoryId("renamed.md")
         .category(List.of("Views")).build();
     final LessonDbo moved = lesson.toBuilder().categories(List.of("Views"))
         .revision(UUID.randomUUID()).build();

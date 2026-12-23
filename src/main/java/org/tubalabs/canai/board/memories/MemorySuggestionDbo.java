@@ -48,6 +48,10 @@ public record MemorySuggestionDbo(
     }
   }
 
+  public String displaySummary() {
+    return summary.orElseGet(() -> MemoryFile.summary(proposal.content()));
+  }
+
   public record Decision(@NonNull Outcome outcome, @NonNull Instant timestamp) {
   }
 

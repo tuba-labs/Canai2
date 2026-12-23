@@ -40,7 +40,7 @@ final class KnowledgeFilter {
 
   boolean matches(MemoryDbo entry) {
     return matchesCategory(entry.category())
-        && matchesText(entry.title(), entry.memorySummary(), entry.memory());
+        && matchesText(entry.memorySummary(), entry.memory());
   }
 
   boolean matches(LessonDbo lesson) {

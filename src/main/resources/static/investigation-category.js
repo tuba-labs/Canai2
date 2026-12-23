@@ -111,9 +111,11 @@ function contents(item) {
     details.open = records.length > 0 && records.length <= 4;
     for (const record of records) {
       const ticket = title === "Ticket links";
-      const name = ticket && record.id ? record.title + " · " + record.id : record.title;
-      details.append(element("p", name));
-      if (record.content) details.append(element("pre", record.content));
+      const label = ticket ? record.title : record.summary;
+      details.append(element("p", ticket && record.id ? record.title + " · " + record.id : label));
+      if (record.content && (title !== "Product knowledge" || record.content !== label)) {
+        details.append(element("pre", record.content));
+      }
     }
     if (records.length) block.append(details);
   }
