@@ -1,0 +1,9 @@
+ticketId: "CA-261223-Z3KHCZ"
+id: "58477001-c080-3fab-9ab9-4afad0f72a4e"
+source: "3d0b60fa54bc30c64debf6291474cb18cb8efc1e"
+inputs:
+  sourceBranch: "canai/CA-261223-Z3KHCZ"
+  source: "3d0b60fa54bc30c64debf6291474cb18cb8efc1e"
+  targetBranch: "test"
+  target: "2154632f743a48925cef94a7c57d92c8f464e5ee"
+publicationIteration: 1
