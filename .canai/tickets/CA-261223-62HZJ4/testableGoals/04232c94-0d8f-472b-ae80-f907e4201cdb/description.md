@@ -1,0 +1,1 @@
+A simulated transfer failure leaves no partially published candidate attachment.

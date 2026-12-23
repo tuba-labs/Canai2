@@ -1,0 +1,13 @@
+ticketId: "CA-261223-T5PYFE"
+id: "74e83e64-8662-4244-b5b6-ab509e01a920"
+timing:
+  started: "2026-12-23T18:54:41.773632Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 1837
+    FIRST_INVOCATION: 8213
+    INVOCATION: 8213
+    LAUNCH: 25
+    PROMPT: 181
+    MODEL_REQUEST: 10050

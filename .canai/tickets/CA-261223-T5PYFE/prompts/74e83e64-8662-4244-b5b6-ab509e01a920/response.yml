@@ -1,0 +1,18 @@
+ticketId: "CA-261223-T5PYFE"
+id: "74e83e64-8662-4244-b5b6-ab509e01a920"
+successfullyCalled: true
+timestamp: "2026-12-23T18:54:52.876079Z"
+tokenUse:
+  inputTokens: 4775
+  cachedInputTokens: 0
+  outputTokens: 12
+timing:
+  elapsedMs: 2764
+  testMs: 0
+  commandMs: 0
+  modelMs: 686
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00048350"

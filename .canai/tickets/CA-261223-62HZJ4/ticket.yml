@@ -1,0 +1,17 @@
+id: "CA-261223-62HZJ4"
+version: 3
+title: "Stream ticket attachments into release candidate snapshots"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T18:54:39.3559072Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

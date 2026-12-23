@@ -1,0 +1,1 @@
+A follow-up can reference the download, and a promoted ticket keeps its own copy after the chat is deleted.

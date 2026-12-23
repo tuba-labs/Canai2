@@ -1,0 +1,1 @@
+New chat downloads carry only file references and display metadata in the final model response.
