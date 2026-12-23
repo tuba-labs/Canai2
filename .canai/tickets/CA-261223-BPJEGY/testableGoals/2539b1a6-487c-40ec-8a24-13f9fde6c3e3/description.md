@@ -1,0 +1,1 @@
+The form guidance explains how users can find and correct browser or server validation errors without re-entering their work, including when invalid fields are hidden.

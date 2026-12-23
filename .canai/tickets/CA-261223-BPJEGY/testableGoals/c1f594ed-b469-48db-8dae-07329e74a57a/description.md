@@ -1,0 +1,1 @@
+The skill explains how to match typography, spacing, control sizes and visual density to a comparable Canai view and when new decoration is justified.

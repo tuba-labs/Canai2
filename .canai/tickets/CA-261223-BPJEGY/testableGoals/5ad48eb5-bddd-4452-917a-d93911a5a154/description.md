@@ -1,0 +1,1 @@
+The change is confined to `.agents/skills/ui-design/SKILL.md`.

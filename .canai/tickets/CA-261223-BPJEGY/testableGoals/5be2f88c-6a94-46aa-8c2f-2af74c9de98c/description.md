@@ -1,0 +1,1 @@
+The dialog guidance covers accessible titles, initial focus, safe dismissal with Escape and focus restoration.

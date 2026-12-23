@@ -1,0 +1,24 @@
+id: "CA-261223-BPJEGY"
+version: 3
+title: "Extend the ui-design skill with guidance on visual consistency, actions, dialogs,\
+  \ forms and responsive layouts"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T19:46:28.8253651Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
