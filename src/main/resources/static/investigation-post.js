@@ -44,7 +44,7 @@ export function investigationPost(page, revision, error, reconcile) {
     }
   });
 
-  return async function post(action, data = {}, report = error, progress) {
+  return async function post(action, data = {}, report = error, { progress, localProgress } = {}) {
     const headers = { "X-Canai-Token": page.dataset.token };
     const submitted = revision();
     const ai = ["messages", "steer", "draft", "retry", "compact", "review"].includes(action);
@@ -62,7 +62,7 @@ export function investigationPost(page, revision, error, reconcile) {
     let response;
     try {
       response = await mutate(location.pathname + "/" + action, {
-        method: "POST", body, headers, progress: progress ?? submissionMessage(action, body)
+        method: "POST", body, headers, localProgress, progress: progress ?? submissionMessage(action, body)
       }, ai);
     } catch (failure) {
       if (failure instanceof MutationBlocked) {
