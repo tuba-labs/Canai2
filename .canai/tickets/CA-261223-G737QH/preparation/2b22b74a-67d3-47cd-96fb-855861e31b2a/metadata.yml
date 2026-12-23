@@ -1,0 +1,13 @@
+ticketId: "CA-261223-G737QH"
+id: "2b22b74a-67d3-47cd-96fb-855861e31b2a"
+timing:
+  started: "2026-12-23T00:15:32.330145700Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 7300
+    LAUNCH: 24
+    MODEL_REQUEST: 8736
+    INVOCATION: 7300
+    STARTUP: 1436
+    PROMPT: 241

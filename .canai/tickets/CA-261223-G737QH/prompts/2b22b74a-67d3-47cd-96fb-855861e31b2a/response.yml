@@ -1,0 +1,18 @@
+ticketId: "CA-261223-G737QH"
+id: "2b22b74a-67d3-47cd-96fb-855861e31b2a"
+successfullyCalled: true
+timestamp: "2026-12-23T00:15:42.0251094Z"
+tokenUse:
+  inputTokens: 4523
+  cachedInputTokens: 3072
+  outputTokens: 8
+timing:
+  elapsedMs: 2323
+  testMs: 0
+  commandMs: 0
+  modelMs: 707
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00017982"
