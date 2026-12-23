@@ -12,11 +12,15 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 record DraftReview(BoardBaseDbo board, EngineChoice engine, Optional<UUID> investigator,
                    EditCalls calls, EditHistory.Session history) {
   List<DraftText> run(EditBrief brief) throws IOException {
-    final StringBuilder evidence = new StringBuilder(brief.instructions());
+    final StringBuilder evidence = new StringBuilder(brief.instructions(investigator.isEmpty()));
     for (int round = 1; round <= 3; round++) {
       final String edit = round + "-edit";
       final List<DraftText> revision = brief.drafts(calls.ask(board, engine,
           history.path().resolve(edit), brief.edit() + evidence, Optional.empty()));
+      if (investigator.isEmpty()
+          && revision.getFirst().goals().size() > brief.original().getFirst().goals().size()) {
+        throw new IllegalArgumentException("A standalone edit cannot add goals.");
+      }
       history.save(edit, revision);
       if (investigator.isEmpty()) {
         return revision;

@@ -3,6 +3,8 @@ package org.tubalabs.canai.app.investigation;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +22,6 @@ import org.tubalabs.canai.board.investigation.PlanOperationDbo;
 import org.tubalabs.canai.board.investigation.PlanTargetDbo;
 import org.tubalabs.canai.board.ticket.BacklogChange;
 import org.tubalabs.canai.integration.ai.EngineChoice;
-import org.tubalabs.canai.integration.ai.HarnessResult;
 
 /** One execution attempt can edit reviewed targets and submit at most one batch. */
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
@@ -38,26 +39,31 @@ public final class CreationSession implements AutoCloseable {
     edit = enabled;
   }
 
+  boolean reviewPending() throws IOException {
+    return ledger.reviewPending();
+  }
+
   // Release the generating harness and close its MCP session before admitting another reader.
   void editDrafts(DraftEditing editing, InvestigationStore store, Conversation chat,
-      EngineChoice engine, HarnessResult result) throws IOException {
+      EngineChoice engine, Optional<UUID> investigator, String response) throws IOException {
     close();
-    if (!edit || !submitted || !active.getAsBoolean()) {
+    if (!active.getAsBoolean() || !reviewPending()) {
       return;
     }
     final List<Selection> originals = ledger.stagedSelections();
     final List<DraftText> text = originals.stream().map(item -> new DraftText(item.number(),
         item.title(), item.text(), item.goals(), item.templateValues())).toList();
     final DraftEditing.Result reviewed = editing.investigation(board, store, chat, engine,
-        result, text, originals);
-    if (!reviewed.failed()) {
-      final List<Selection> revised = new ArrayList<>();
-      for (final DraftText copy : reviewed.drafts()) {
-        revised.add(originals.get(revised.size()).toBuilder().title(copy.title())
-            .text(copy.text()).goals(copy.goals()).build());
-      }
-      ledger.revise(state, revised);
+        investigator, response, text, originals);
+    if (reviewed.failed() || !active.getAsBoolean() || Thread.currentThread().isInterrupted()) {
+      throw new InvestigationConflict(DraftEditing.WARNING);
     }
+    final List<Selection> revised = new ArrayList<>();
+    for (final DraftText copy : reviewed.drafts()) {
+      revised.add(originals.get(revised.size()).toBuilder().title(copy.title())
+          .text(copy.text()).goals(copy.goals()).build());
+    }
+    ledger.revise(state, revised);
   }
 
   public synchronized boolean available(BoardBaseDbo target) {

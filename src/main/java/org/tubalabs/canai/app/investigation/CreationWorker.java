@@ -9,6 +9,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.ticket.edit.DraftEditing;
 import org.tubalabs.canai.board.investigation.CreationLedger;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.CreationStateDbo.Status;
@@ -37,10 +38,23 @@ final class CreationWorker {
   synchronized CreationStateDbo progress() throws IOException {
     final CreationStateDbo state = creation.read();
     if (state.status() == Status.RUNNING && !running()) {
-      return state.toBuilder().status(Status.PAUSED)
-          .error("Interrupted. Resume to check the last batch before generating more.").build();
+      return interrupted(state, Status.PAUSED, "");
     }
     return state;
+  }
+
+  private CreationStateDbo interrupted(CreationStateDbo state, Status status, String error)
+      throws IOException {
+    if (creation.reviewPending()) {
+      final String reason = error.isEmpty() || error.equals(DraftEditing.WARNING)
+          ? "" : " " + error;
+      final String retry = status == Status.PAUSED
+          ? " Resume with Edit AI drafts enabled to retry this batch." : "";
+      error = DraftEditing.WARNING + reason + retry;
+    } else if (error.isEmpty() && state.status() == Status.RUNNING && !running()) {
+      error = "Interrupted. Resume to check the last batch before generating more.";
+    }
+    return state.toBuilder().status(status).error(error).build();
   }
 
   synchronized TicketCreation.History history() throws IOException {
@@ -188,7 +202,7 @@ final class CreationWorker {
       if (!state.finished()) {
         final Status next = request == Status.STOPPED && error.isEmpty()
             ? Status.STOPPED : Status.PAUSED;
-        creation.save(state.toBuilder().status(next).error(error).build());
+        creation.save(interrupted(state, next, error));
       }
     } catch (final IOException failure) {
       log.error("Could not save ticket creation status", failure);

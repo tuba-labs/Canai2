@@ -180,7 +180,7 @@ final class InvestigationMessages {
         }
         final List<PromptReply.Proposal> proposals = legacyDrafts
             ? JSON.readValue(raw, PromptReply.Proposals.class).tickets()
-            : suggestions.drafts(path, current.id());
+            : suggestions.drafts(path, current);
         drafts = message.order().map(order -> proposals.stream().map(order::apply).toList())
             .orElse(proposals);
       }

@@ -30,7 +30,7 @@ public record DraftText(int number, String title, String text, List<String> goal
     final List<String> merged = required.goals(goals);
     if (number != original.number || fixedTitles.contains(number) && !heading.equals(original.title)
         || text.isBlank() || automatic && merged.isEmpty()
-        || merged.size() > original.goals.size() || goals.stream().anyMatch(String::isBlank)
+        || goals.stream().anyMatch(String::isBlank)
         || goals.stream().distinct().count() != goals.size()
         || !references().equals(original.references())) {
       throw new IllegalArgumentException("Invalid draft edit.");
