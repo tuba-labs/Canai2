@@ -77,7 +77,7 @@ function enableFactRewrite(panel, editor, mode, factLimit, mutate) {
     status.textContent = "Rewriting…";
     try {
       const response = await mutate(panel.dataset.rewriteUrl, {
-        method: "POST",
+        method: "POST", progress: "Rewriting as a fact…", trigger: button,
         body: new URLSearchParams(new FormData(editor.form))
       }, true);
       const result = await response.json();
