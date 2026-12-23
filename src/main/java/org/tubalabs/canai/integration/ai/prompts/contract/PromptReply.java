@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.tubalabs.canai.board.categories.CategoryChange;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
@@ -108,9 +109,10 @@ public sealed interface PromptReply {
   record Replacement(String path, String before, String after) {
   }
 
-  record Answer(String answer, KnowledgeRequest saveRequest) implements PromptReply {
+  record Answer(String answer, KnowledgeRequest saveRequest,
+                CategoryChange categoryChange) implements PromptReply {
     public Answer(String answer) {
-      this(answer, null);
+      this(answer, null, null);
     }
   }
 

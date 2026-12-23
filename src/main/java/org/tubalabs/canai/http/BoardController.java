@@ -110,6 +110,7 @@ class BoardController {
       model.addAttribute("ticketTemplates", List.of());
     }
     model.addAttribute("boards", overview.navigation());
+    model.addAttribute("boardAppearance", overview.appearance());
     model.addAllAttributes(overview.notices());
     model.addAttribute("branchProblems", overview.problems());
     if (creation.isPresent()) {

@@ -84,12 +84,28 @@
   </div>
   <th:block th:unless="${advice}">
     <div th:replace="~{fragments/knowledge :: text('Entry text', ${draft.body()}, ${draft.summary()}, '', ${field == 'body'})}"></div>
+    <th:block th:unless="${creating or knowledgeDisabled == true}">
+      <div th:replace="~{fragments/knowledge :: rewrite(@{/r/{id}/knowledge/entries/rewrite(id=${board.id})}, 'Use in entry')}"></div>
+    </th:block>
   </th:block>
   <div class="settings-actions">
     <button class="primary-action" type="submit"
             th:text="${advice ? 'Save lesson' : (creating ? 'Create entry' : 'Save entry')}"></button>
   </div>
 </form>
+
+<div th:fragment="rewrite(url, action)" class="settings-row fact-rewrite" hidden
+     th:data-rewrite-url="${url}">
+  <span class="settings-label">AI suggestion</span>
+  <div>
+    <button type="button" class="secondary-action" data-rewrite-fact>Rewrite to fact</button>
+    <span role="status" class="settings-note" data-fact-status></span>
+    <div class="knowledge-prompt-preview" data-fact-suggestion hidden>
+      <p data-fact-text></p>
+      <button type="button" class="secondary-action" data-use-fact th:text="${action}"></button>
+    </div>
+  </div>
+</div>
 
 <div class="settings-row knowledge-editor" th:fragment="text(label, body, summary, suffix, invalid)"
      th:with="preview=${T(org.tubalabs.canai.board.memories.MemoryDbo).preview(body)},
@@ -127,40 +143,39 @@
       </a>
     </nav>
     <div th:if="${selected != null}">
-      <div class="board-heading">
-        <h2 th:text="${selected.category()}"></h2>
-        <a class="category-delete" th:unless="${knowledgeDisabled == true}"
-           th:href="@{/r/{id}/knowledge/category-removal(id=${board.id},category=${selected.category()})}">Delete category…</a>
-      </div>
-      <form class="settings-editor knowledge-editor" method="post"
-            th:action="@{/r/{id}/knowledge/categories/color(id=${board.id})}">
+      <h2 th:text="${selected.category()}"></h2>
+      <form class="settings-editor knowledge-editor" id="category-editor" method="post"
+            th:action="@{/r/{id}/knowledge/categories(id=${board.id})}"
+            th:attr="data-investigations=@{/r/{id}/investigations(id=${board.id})}">
         <input type="hidden" name="token" th:value="${token}">
+        <input type="hidden" name="ticketToken" th:value="${token}">
         <input type="hidden" name="category" th:value="${selected.category()}">
-        <input type="hidden" name="expectedColor" th:value="${selectedColor}">
-        <div class="settings-row">
-          <label class="settings-label" for="card-color">Category color</label>
-          <div class="settings-control">
-            <select th:replace="~{fragments/card-color :: picker(${selectedColor}, 'No color', false)}"></select>
-            <p class="settings-note">Applies to linked tickets with automatic card color.</p>
-          </div>
-        </div>
-        <div class="settings-actions">
-          <button class="secondary-action" type="submit">Save color</button>
-        </div>
-      </form>
-      <form class="settings-editor knowledge-editor settings-group" method="post"
-            th:action="@{/r/{id}/knowledge/categories(id=${board.id})}">
-        <input type="hidden" name="token" th:value="${token}">
-        <input type="hidden" name="category" th:value="${selected.category()}">
+        <a class="category-current" target="_blank" rel="noopener"
+           th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${selected.category()})}">Compare saved values in a new tab</a>
+        <input type="hidden" name="expectedColor" th:value="${expectedColor}">
         <input type="hidden" name="revision" th:value="${selected.revision()}">
         <details class="knowledge-warning" th:if="${stale == true}" open>
           <summary>Current saved version</summary>
+          <p th:text="${expectedColor.isEmpty() ? 'No color' : expectedColor}"></p>
           <pre th:text="${selected.markdown()}"></pre>
         </details>
         <div class="settings-row">
+          <label class="settings-label" for="category-color">Ticket color</label>
+          <div class="settings-control">
+            <div class="category-color">
+              <input id="category-color" type="color" name="color"
+                     th:value="${selectedColor.isEmpty() ? '#4285e0' : selectedColor}">
+              <output for="category-color" th:text="${selectedColor}"></output>
+              <label><input type="checkbox" name="noColor" value="true"
+                            th:checked="${selectedColor.isEmpty()}"> No color</label>
+            </div>
+            <p class="settings-note">Applies to linked tickets with automatic card color.</p>
+          </div>
+        </div>
+        <div class="settings-row">
           <label class="settings-label" for="category-instructions">Category instructions</label>
           <div class="settings-control">
-            <textarea id="category-instructions" name="instructions" rows="10"
+            <textarea id="category-instructions" name="instructions" rows="13"
                       aria-describedby="instructions-help" placeholder="Optional Markdown">
 [[${instructions}]]</textarea>
             <div class="settings-note" id="instructions-help">
@@ -170,16 +185,21 @@
             </div>
           </div>
         </div>
-        <details th:replace="~{fragments/instruction-assistant :: assistant}"></details>
         <div class="settings-actions">
-          <button class="primary-action" type="submit">Save instructions</button>
-          <button class="secondary-action" type="button" id="clear-instructions" hidden>Clear field</button>
+          <button class="primary-action" type="submit">Save</button>
+          <button class="secondary-action" id="category-write" type="submit"
+                  formtarget="_blank" hidden>Write with AI</button>
         </div>
       </form>
+      <div class="category-removal" th:unless="${knowledgeDisabled == true}">
+        <a class="category-delete"
+           th:href="@{/r/{id}/knowledge/category-removal(id=${board.id},category=${selected.category()})}">Delete category…</a>
+      </div>
     </div>
   </div>
   <details open th:if="${selected == null and instructions != null}">
     <summary>Unsaved changes</summary>
+    <p th:text="${selectedColor}"></p>
     <pre th:text="${instructions}"></pre>
   </details>
 </section>

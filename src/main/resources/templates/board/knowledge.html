@@ -114,7 +114,7 @@
   </div>
 </main>
 <script type="module" th:src="@{/knowledge-editor.js}"></script>
-<script type="module" th:if="${tab == 'skills' or tab == 'categories'}"
+<script type="module" th:if="${tab == 'skills'}"
         th:src="@{/instruction-assistant.js}"></script>
 <script type="module" th:if="${tab == 'skills'}" th:src="@{/skill-editor.js}"></script>
 </body>

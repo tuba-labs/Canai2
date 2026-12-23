@@ -5,8 +5,9 @@ import lombok.Builder;
 
 @Builder(toBuilder = true)
 @JsonIgnoreProperties("background")
-public record BoardAppearanceDbo(BoardTheme theme, String iconBase64) {
-  public static final BoardAppearanceDbo DEFAULT = new BoardAppearanceDbo(BoardTheme.HOME_BASE, "");
+public record BoardAppearanceDbo(BoardTheme theme, String iconBase64, boolean autoHideNeedsInput) {
+  public static final BoardAppearanceDbo DEFAULT =
+      new BoardAppearanceDbo(BoardTheme.HOME_BASE, "", false);
 
   public BoardAppearanceDbo {
     if (theme == null) {

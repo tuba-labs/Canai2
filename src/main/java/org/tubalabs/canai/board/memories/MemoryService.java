@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.tubalabs.canai.board.CardColor;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 
 /** Product knowledge and compatibility access for existing memory links. */
@@ -20,6 +20,18 @@ public interface MemoryService {
 
   default Optional<MemoryDbo> find(UUID id) {
     return getMemories().stream().filter(product -> product.entryId().equals(id)).findFirst();
+  }
+
+  default MemoryDbo preview(UUID id, String revision, String body) {
+    final MemoryDbo saved = find(id).orElseThrow(
+        () -> new MemoryReviewConflict("This entry is unavailable."));
+    if (!saved.revision().equals(revision)) {
+      throw new MemoryReviewConflict("The saved entry changed. Review the current version.");
+    }
+    if (body.isBlank()) {
+      throw new IllegalArgumentException("Enter the entry text.");
+    }
+    return MemoryDbo.preview(body);
   }
 
   default MemoryDbo createProduct(String summary, List<String> categories, String body) {
@@ -86,9 +98,12 @@ public interface MemoryService {
   List<CategoryInstructionsDbo> categoryInstructions(List<String> selected);
 
   /** Board card defaults indexed by normalized category key. */
-  Map<String, CardColor> categoryColors();
+  Map<String, CardTint> categoryColors();
 
-  void saveCategoryColor(String category, Optional<CardColor> color, Optional<CardColor> expected)
+  void saveCategory(String category, String revision, String expectedColor, String markdown,
+      String color) throws IOException;
+
+  void saveCategoryColor(String category, Optional<CardTint> color, Optional<CardTint> expected)
       throws IOException;
 
   void saveCategoryInstructions(String category, String markdown, String expectedRevision)

@@ -259,6 +259,25 @@ class DreamWorkflowTest {
   }
 
   @Test
+  void discoveryCanReportCoverageWithoutProposingKnowledge() throws IOException {
+    products.createCategory("Workflow");
+    final DeepDreamDbo selection = DeepDreamDbo.selected(Set.of(Kind.PRODUCT, Kind.LESSON), false);
+    final DreamScope scope = DreamScope.discover(UUID.randomUUID(), NOW, root, board, TESTING,
+        products.current(), selection).toBuilder().files(List.of(new DreamFile("guide", TESTING)))
+        .build();
+    assertThat(scope.prompt()).contains("Discover only the selected kinds", "CREATE only",
+        "For PRODUCT, distinguish observed behaviour from confirmed intent",
+        "For LESSON, describe a reusable engineering discovery, technique or pitfall",
+        "All proposals await human review");
+    final Dream reply = (Dream) new PromptContracts().discovery().validate("""
+        {"examined":"Only a redundant Title field was removed.","checked":[],"tickets":[],
+        "files":["guide"],"findings":[]}
+        """);
+    final DreamRunDbo run = record(scope, reply);
+    assertThat(journal.reviews(run.id())).isEmpty();
+  }
+
+  @Test
   void limitsDiscoveryToSelectedKindsAndLeavesTheArchiveCheckpointAlone() throws IOException {
     assertThatThrownBy(() -> DeepDreamDbo.selected(Set.of(Kind.PRODUCT), true))
         .isInstanceOf(IllegalArgumentException.class);

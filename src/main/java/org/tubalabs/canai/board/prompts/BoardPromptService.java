@@ -14,12 +14,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.investigation.CategoryDraft;
 import org.tubalabs.canai.board.investigation.CreationBatch;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.memories.CategoryDiscussion;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.prompts.context.CategoryContext;
 import org.tubalabs.canai.board.prompts.context.ClassificationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationGuidance;
@@ -123,9 +126,16 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   private static final String REQUEST = """
-      Write answer first. Only for a durable finding worth retaining, optionally include one
-      saveRequest after answer. Use PRODUCT for a confirmed product rule or LESSON for reusable
-      engineering advice. Supply a short summary, one category and complete standalone content.
+      Write answer first. For a durable finding, optionally include one saveRequest after answer.
+      Product knowledge (PRODUCT) covers durable product behaviour, requirements and
+      their rationale. Distinguish observed behaviour from confirmed intent.
+      Lessons (LESSON) are advisory. They capture concrete, reusable engineering discoveries,
+      techniques and pitfalls.
+      Skip generic advice, incidental implementation choices and ticket summaries.
+      Never infer a broader requirement from a specific decision without supporting evidence.
+      Removing a redundant Title field alone cannot justify a rule for all persisted fields.
+      Omit saveRequest when neither kind qualifies. Each request needs a short summary,
+      one category and complete standalone content.
       Avoid duplicates and private data. Never write or claim it was saved. The user decides.
       """;
 
@@ -142,22 +152,27 @@ public final class BoardPromptService implements PromptGeneratorService {
       """;
 
   RenderedPrompt discussion(PromptInput.Investigation input, boolean privateChat,
-      boolean resume, boolean afterInterview) throws IOException {
+      boolean resume, boolean afterInterview, Optional<CategoryDraft> category)
+      throws IOException {
     final boolean disabled = settings.get().knowledgeDisabled();
     final boolean requests = !disabled && !privateChat;
-    final ResponseContract contract = contracts.discussion(requests);
+    final ResponseContract contract = category.isPresent()
+        ? contracts.categoryDiscussion(requests) : contracts.discussion(requests);
+    final String review = category.isEmpty() ? "" : new CategoryContext(category.get(),
+        CategoryDiscussion.read(tickets.get(), memories.get(), requests)).guidance();
     final String instruction = LIVE + (requests ? REQUEST : "");
     if (!resume) {
       final PromptTemplate original = templates.get(PromptType.INVESTIGATION);
       final PromptTemplate template = disabled ? withoutKnowledge(original) : original;
       final RenderedPrompt base = assemble(template, InvestigationContext.fields(input, List.of()),
           contract);
-      return new RenderedPrompt(base.type(), instruction + base.text(), contract);
+      return new RenderedPrompt(base.type(), instruction + review + base.text(), contract);
     }
-    final String reset = afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
+    final String reset = category.isPresent() ? replyFormat(contract) + "\n\n"
+        : afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
         + replyFormat(contract) + "\n\n" : "";
     final String text = (disabled ? DISABLED + LIVE : instruction)
-        + catalog.investigationProgress() + "\n\n" + reset
+        + review + catalog.investigationProgress() + "\n\n" + reset
         + InvestigationContext.followUp(input);
     return new RenderedPrompt(PromptType.INVESTIGATION, text, contract);
   }
