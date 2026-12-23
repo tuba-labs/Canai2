@@ -119,24 +119,27 @@ public final class ProposalSession implements AutoCloseable {
   }
 
   public synchronized void stage(BoardBaseDbo target, Proposals value) throws IOException {
-    if (discovering()) {
-      if (value.tickets().size() != 1) {
-        throw new IllegalArgumentException("Propose one sequential parent.");
-      }
-      final Proposal parent = value.tickets().getFirst();
-      final SubtaskList list = SubtaskList.parse(parent.text());
-      value = new Proposals(List.of(parent.toBuilder().text(list.draft())
-          .work(new TicketWork(TicketType.SEQUENTIAL, "", "")).build()));
+    final boolean discovery = discovering();
+    if (discovery && value.tickets().size() != 1) {
+      throw new InvestigationConflict("Propose one sequential parent.");
     }
-    check(target, Tool.STAGE_TICKET_DRAFTS, plan.isEmpty() && drafts.orElse(value).equals(value));
+    final Proposals validated = new Proposals(value.tickets().stream()
+        .map(input -> validateSubtasks(input, discovery)).toList());
+    check(target, Tool.STAGE_TICKET_DRAFTS,
+        plan.isEmpty() && drafts.orElse(validated).equals(validated));
     final Turn turn = chat.latest().orElseThrow();
     final List<UUID> files = chat.files().map(InvestigationFileDbo::id).toList();
     if (value.tickets().isEmpty()
         || turn.message().kind() == Kind.SINGLE && value.tickets().size() != 1) {
       throw new IllegalArgumentException("Check the number of drafts.");
     }
-    for (final Proposal input : value.tickets()) {
+    for (final Proposal input : validated.tickets()) {
       final Proposal draft = turn.message().order().map(order -> order.apply(input)).orElse(input);
+      if (input.work().type() == TicketType.SEQUENTIAL
+          && draft.work().type() != TicketType.SEQUENTIAL) {
+        throw new InvestigationConflict("The selected template fixes a different ticket type. "
+            + "Use a compatible template for Sequential subtasks.");
+      }
       if (!draft.dependsOnTicketIds().isEmpty()) {
         if (draft.dependsOnTicketIds().stream().anyMatch(tickets.display(board)::isYolo)) {
           throw new IllegalArgumentException("Unavailable prerequisite.");
@@ -153,7 +156,16 @@ public final class ProposalSession implements AutoCloseable {
         throw new IllegalArgumentException("Check work type and attachments.");
       }
     }
-    drafts = Optional.of(value);
+    drafts = Optional.of(validated);
+  }
+
+  private static Proposal validateSubtasks(Proposal input, boolean discovery) {
+    if (!discovery && input.work().type() != TicketType.SEQUENTIAL) {
+      return input;
+    }
+    final SubtaskList list = SubtaskList.parse(input.text());
+    return input.toBuilder().text(list.draft())
+        .work(new TicketWork(TicketType.SEQUENTIAL, "", "")).build();
   }
 
   public synchronized void stage(BoardBaseDbo target, KnowledgeRequest value) {
@@ -197,7 +209,8 @@ public final class ProposalSession implements AutoCloseable {
       final List<DraftText> text = new ArrayList<>();
       for (final Proposal draft : originals) {
         text.add(new DraftText(text.size() + 1, draft.title(), draft.text(),
-            draft.proposedTestableGoals(), draft.templateValues()));
+            draft.proposedTestableGoals(), draft.templateValues(),
+            draft.work().type() == TicketType.SEQUENTIAL));
       }
       final DraftEditing.Result edit = editing.investigation(board, store, chat, engine,
           result.threadId(), result.response(), text, originals);

@@ -5,6 +5,7 @@ import java.util.List;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
@@ -18,9 +19,10 @@ public record RecoveryActions(boolean retryQueued, boolean rework, boolean archi
     final boolean rework = !invalid
         && new MergeRework(store).available(ticket, blocker.reference());
     final boolean cancel = ticket.type() != TicketType.YOLO
-        && ticket.responseVersion() == 0 && ticket.releaseCandidate().isEmpty();
+        && ticket.ticketSubState().filter(TicketStatus.RUNNING.substate().REVERTING::equals)
+            .isEmpty() && ticket.releaseCandidate().isEmpty();
     final boolean draft = !queued && !store.recoveries().linked(ticket.id(), blocker.reference());
-    return new RecoveryActions(queued, rework, invalid && cancel,
+    return new RecoveryActions(queued, rework, invalid && cancel && ticket.responseVersion() == 0,
         cancel && ticket.maintenance().isEmpty() && ticket.type() != TicketType.DREAMING
             && ticket.health().filter(state -> state.investigating()).isEmpty(), draft);
   }
@@ -54,8 +56,8 @@ public record RecoveryActions(boolean retryQueued, boolean rework, boolean archi
       options.add("Move to history archives the failed ticket without cleaning up its changes.");
     }
     if (cancel) {
-      options.add("Cancel ticket requests cleanup of unpublished work and leaves the testing"
-          + " and candidate branches intact.");
+      options.add("Cancel ticket archives this ticket. Published changes get a separate"
+          + " withdrawal ticket.");
     }
     if (draftRecovery) {
       options.add("Draft recovery ticket opens a separate proposal for manual review.");

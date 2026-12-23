@@ -11,17 +11,18 @@ public record SubtaskList(String instructions, String names) {
 
   public static String discovery(String answer) {
     return QUESTION + "\nUser reply: " + answer + "\nDiscover the ordered items now. "
-        + "Call stage_ticket_drafts with exactly one IMPLEMENTATION proposal. "
+        + "Call stage_ticket_drafts with exactly one SEQUENTIAL proposal. "
         + "Its text must contain shared instructions followed by a line reading "
         + HEADING + " and then one raw item per line in execution order, no bullets. "
-        + "Canai converts this to a sequential parent. Do not register it.";
+        + "Do not register it.";
   }
 
   public static SubtaskList parse(String text) {
-    text = text.replace("\r\n", "\n");
+    // Recognize the heading even when either required section is absent.
+    text = "\n" + text.replace("\r\n", "\n") + "\n";
     final int split = text.lastIndexOf("\n" + HEADING + "\n");
     if (split < 0) {
-      throw new IllegalArgumentException("Include an ordered subtask list.");
+      throw new Invalid("Put the exact heading " + HEADING + " on its own line in text.");
     }
     return new SubtaskList(text.substring(0, split), text.substring(split + HEADING.length() + 2));
   }
@@ -30,8 +31,17 @@ public record SubtaskList(String instructions, String names) {
     instructions = instructions.strip();
     names = names.lines().map(String::strip).filter(line -> !line.isEmpty())
         .collect(Collectors.joining("\n"));
-    if (instructions.isEmpty() || names.isEmpty()) {
-      throw new IllegalArgumentException("Enter shared instructions and one subtask per line.");
+    if (instructions.isEmpty()) {
+      throw new Invalid("Enter shared instructions before " + HEADING + ".");
+    }
+    if (names.isEmpty()) {
+      throw new Invalid("Enter at least one subtask after " + HEADING + ", one per line.");
+    }
+  }
+
+  public static final class Invalid extends IllegalArgumentException {
+    private Invalid(String message) {
+      super(message);
     }
   }
 

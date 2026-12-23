@@ -272,7 +272,7 @@
           <a th:replace="~{fragments/recovery :: request}"></a>
         </th:block>
         <a class="ticket-cancel-link"
-           th:if="${ticket.responseVersion == 0 && ticket.type.implementation() && (ticket.health.isEmpty() || !ticket.health.get().investigating()) && attention.cancelReference.isPresent()}"
+           th:if="${ticket.ticketSubState.orElse(null)?.name() != 'REVERTING' && ticket.type.implementation() && (ticket.health.isEmpty() || !ticket.health.get().investigating()) && attention.cancelReference.isPresent()}"
            th:href="@{/r/{id}/tickets/{key}#cancel-ticket(id=${board.id},key=${ticket.id.value})}">
           Cancel ticket
         </a>

@@ -46,7 +46,6 @@ class BoardTicketQueue {
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
   private final BoardSettingsManager settings;
-  private final TicketCleanupPolicy cleanup;
   private final HarnessRegistry harnesses;
   private final BoardReadiness readiness;
   private final DependencyGate dependencies;
@@ -196,7 +195,7 @@ class BoardTicketQueue {
       return Optional.of(new TicketWorkCandidate(board, store, ticket, Tier.NEEDS_INPUT,
           cutoff, Instant.MAX, true));
     }
-    final Optional<Readiness> readiness = runningReadiness(board, store, ticket, available);
+    final Optional<Readiness> readiness = runningReadiness(store, ticket, available);
     if (readiness.isEmpty()) {
       return Optional.empty();
     }
@@ -206,7 +205,7 @@ class BoardTicketQueue {
         .map(tier -> new TicketWorkCandidate(board, store, ticket, tier, cutoff, lastHeartbeat));
   }
 
-  private Optional<Readiness> runningReadiness(BoardBaseDbo board, TicketGitRepoStorage store,
+  private Optional<Readiness> runningReadiness(TicketGitRepoStorage store,
       TicketMetadata ticket, Set<String> available) throws IOException {
     final TicketId id = ticket.id();
     final TicketSubState step = ticket.ticketSubState().orElse(null);
@@ -214,9 +213,6 @@ class BoardTicketQueue {
       return Optional.empty();
     }
     if (step == STEPS.CANCELING) {
-      if (cleanup.engine(board).isEmpty()) {
-        return Optional.empty();
-      }
       return Optional.of(TicketWorkEligibility.cancellation(store.cancellations().current(id)));
     }
     if (step == STEPS.PREPARING_RELEASE || step == STEPS.RELEASING

@@ -236,11 +236,13 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Only direct prerequisites, as distinct earlier one-based proposal numbers. Use [] for independent work. Never encode ordering in prose, titles or priority."
+            "description": "Only direct ticket prerequisites, as distinct earlier one-based proposal numbers. Use [] for independent work. Never use dependencies for subtasks within a ticket."
           },
           "work": {
             "type": "object",
             "additionalProperties": false,
+            "if": { "properties": { "type": { "const": "SEQUENTIAL" } } },
+            "then": { "properties": { "scope": { "const": "" }, "resource": { "const": "" } } },
             "required": [
               "type",
               "scope",
@@ -251,6 +253,7 @@
                 "type": "string",
                 "enum": [
                   "IMPLEMENTATION",
+                  "SEQUENTIAL",
                   "MICRO_IMPLEMENTATION",
                   "TEST_FEATURE",
                   "MAINTENANCE",

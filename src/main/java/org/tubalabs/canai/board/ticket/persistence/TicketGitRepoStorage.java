@@ -277,7 +277,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     deletion = new FileTicketDeletion(board, leases, releases, dependencies);
     cancellations = new FileTicketCancellations(board, core,
         new ChildRecords<>(board, documents.cancellations()), prompts, retries, diagnostics,
-        responses, this::blocker, recoveries, aiTests);
+        responses, this::blocker, recoveries, aiTests, new TicketWithdrawals(core, merges));
   }
 
   /** Pin one immutable display generation. All commands use the original repository. */

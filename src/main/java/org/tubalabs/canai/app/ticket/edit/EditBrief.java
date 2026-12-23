@@ -36,7 +36,12 @@ record EditBrief(String context, List<DraftText> original, TicketTemplate requir
     final String goals = standalone ? "Do not increase the number of AI goals.\n"
         : "Split or combine AI goals when that makes them independently testable without "
             + "adding scope or losing requirements.\n";
-    return RULES + goals + (automatic ? "Keep at least one goal per ticket. Fixed title numbers: "
+    final String subtasks = original.stream().anyMatch(DraftText::sequential)
+        ? "For SEQUENTIAL tickets, keep the heading ## Ordered subtasks and every line after "
+            + "it unchanged. Put template requirements in the shared instructions above it.\n"
+        : "";
+    return RULES + goals + subtasks
+        + (automatic ? "Keep at least one goal per ticket. Fixed title numbers: "
         + fixedTitles + "\n" : "") + "Source material:\n" + context
         + "\nOriginal drafts:\n" + AgentJson.encode(original) + "\n";
   }

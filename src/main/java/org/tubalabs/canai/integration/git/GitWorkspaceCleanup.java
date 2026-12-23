@@ -12,4 +12,6 @@ public interface GitWorkspaceCleanup {
   void retire(Path board, Path root, List<Publication> history) throws IOException;
 
   void purge(Path root) throws IOException;
+
+  void discard(Path workspace, String branch) throws IOException;
 }

@@ -9,6 +9,7 @@ import java.util.stream.Stream;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.TicketWork;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
@@ -50,6 +51,11 @@ public final class DraftRequirements {
     final String resource = Objects.toString(fields.resource(),
         scope.equals(proposed.scope()) ? proposed.resource() : "");
     return new TicketWork(type, scope, resource);
+  }
+
+  public String text(String title, SubtaskList subtasks) {
+    final String instructions = text(title, subtasks.instructions());
+    return new SubtaskList(instructions, subtasks.names()).draft();
   }
 
   public String text(String title, String proposed) {

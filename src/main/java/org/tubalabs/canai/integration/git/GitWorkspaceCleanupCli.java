@@ -4,6 +4,8 @@ import static org.tubalabs.canai.integration.git.GitTicketCli.ref;
 import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +14,24 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 
 @Component
 final class GitWorkspaceCleanupCli implements GitWorkspaceCleanup {
+  @Override
+  public void discard(Path workspace, String branch) throws IOException {
+    if (!Files.isDirectory(workspace, LinkOption.NOFOLLOW_LINKS)) {
+      return;
+    }
+    final RepositoryFiles files = new RepositoryFiles(workspace.getParent());
+    if (!workspace.endsWith("workspace") || !files.directory(workspace)
+        || !files.directory(workspace.resolve(".git"))
+        || ref(workspace, GitTicketCli.BASE).isEmpty()) {
+      return;
+    }
+    GitTicketCli.verifyBranch(workspace, branch);
+    RetiredWorkspace.inspect(workspace);
+    final RetiredWorkspace retired = new RetiredWorkspace(workspace.getParent(), files);
+    retired.move(workspace);
+    retired.purge();
+  }
+
   @Override
   public void retire(Path board, Path root, List<Publication> history) throws IOException {
     final RepositoryFiles files = new RepositoryFiles(root);

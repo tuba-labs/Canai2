@@ -15,15 +15,17 @@ public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
                              Optional<UUID> reworkExchange, Optional<UUID> knowledgeExchange,
                              Optional<UUID> reportExchange, Optional<TicketId> replacement,
                              Optional<ImplementationRevision> implementation,
-                             Optional<Integer> publicationIteration)
+                             Optional<Integer> publicationIteration,
+                             Optional<TicketId> withdrawalOf)
     implements TicketChild {
   public TicketMergeDbo(TicketId ticketId, UUID id, String source, Optional<MergeRefs> inputs,
       Optional<String> verified) {
     this(ticketId, id, source, inputs, verified, Optional.empty(), Optional.empty(),
-        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
   }
 
   public TicketMergeDbo {
+    withdrawalOf = withdrawalOf == null ? Optional.empty() : withdrawalOf;
     reworkExchange = reworkExchange == null ? Optional.empty() : reworkExchange;
     knowledgeExchange = knowledgeExchange == null ? Optional.empty() : knowledgeExchange;
     reportExchange = reportExchange == null ? Optional.empty() : reportExchange;

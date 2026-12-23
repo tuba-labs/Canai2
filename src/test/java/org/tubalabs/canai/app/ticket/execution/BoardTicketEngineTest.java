@@ -138,6 +138,7 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
+import org.tubalabs.canai.board.ticket.evidence.TicketLifecycle;
 import org.tubalabs.canai.board.ticket.evidence.TicketQueries;
 import org.tubalabs.canai.board.ticket.health.HealthCheck;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
@@ -204,6 +205,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.PromptDefinition;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
@@ -298,6 +300,7 @@ class BoardTicketEngineTest {
   private final TicketProgress progress = new TicketProgress(mock(ResourceLeaseManager.class));
   private final TestingSnapshot snapshots = mock(TestingSnapshot.class);
   private GitTicketWorkspace git;
+  private final GitWorkspaceCleanup cleanupWorkspaces = mock(GitWorkspaceCleanup.class);
   private Harness harness;
   private TicketStageHooks hooks;
   private final ManualTestHookSuccesses successes = mock(ManualTestHookSuccesses.class);
@@ -381,9 +384,9 @@ class BoardTicketEngineTest {
     final TicketStepHistory history = new TicketStepHistory(prompts);
     hooks = spy(new TicketStageHooks(createHookSettings(boards), settings,
         runtime, hookProblems(runtime)));
-    final TicketCleanupPolicy cleanup = new TicketCleanupPolicy(settings, harnesses);
+    final TicketCleanupPolicy cleanup = new TicketCleanupPolicy(settings, boards, merges);
     final BoardTicketCancellation cancellation =
-        new BoardTicketCancellation(cleanup, prompts, runner, hooks);
+        new BoardTicketCancellation(cleanup, prompts, hooks, runtime, cleanupWorkspaces);
     final TicketPublication publication =
         new TicketPublication(settings, hooks, successes, knowledge, dependencies);
     final TestingHandoff handoff = new TestingHandoff(boards, merges, git, hooks, publication);
@@ -408,7 +411,7 @@ class BoardTicketEngineTest {
         workspaces, dependencies,
         new TicketRepairWorker(boards, prompts, runner, runtime, git, merges, dependencies,
             new BuildRepair(hooks, new ResourceLeaseManager(settings), progress)), attempts);
-    queue = new BoardTicketQueue(boards, tickets, settings, cleanup, harnesses, readiness,
+    queue = new BoardTicketQueue(boards, tickets, settings, harnesses, readiness,
         dependencies);
   }
 
@@ -2993,17 +2996,12 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  void cancellationAfterFailedGoalsRequiresCleanupAndKeepsEvidence() throws IOException {
+  void cancellationAfterFailedGoalsNeedsNoAgentAndKeepsEvidence() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    when(harness.supportsRepositoryCleanup()).thenReturn(true);
-    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow()
-        .toBuilder().suggestedWithdrawTicketEngine(Optional.of(ENGINE)).build());
     final TicketId id = aiTicket(store);
     final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
-    when(harness.start(any())).thenReturn(completed(failedGoal(goal)), completed("""
-        {"outcome":"canceled","summary":"Clean","revertedCommits":[],
-         "localBranch":"deleted","remoteBranch":"absent"}
-        """));
+    when(harness.start(any())).thenReturn(completed(failedGoal(goal)));
+    doThrow(new IOException("Workspace busy")).when(cleanupWorkspaces).discard(any(), any());
     run(next(""));
     final AiTestReview review = review(store, id, "Drop the region change");
     store.cancellations().request(id, review.version(), review.exchange(), review.user(),
@@ -3019,6 +3017,10 @@ class BoardTicketEngineTest {
     });
     assertThat(saved.aiTests().history(id)).hasSize(1);
     assertThat(saved.aiTests().current(saved.metadata(id))).isEmpty();
+    assertThat(saved.cancellations().current(id).orElseThrow().exchange()).isEmpty();
+    assertThat(saved.tickets().listActive()).isEmpty();
+    verify(cleanupWorkspaces).discard(any(), eq("canai/" + id.value()));
+    verify(harness).start(any());
   }
 
   @Test
@@ -3119,7 +3121,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  void aiPassLeavesManualTestsIncompleteAndFailedCorrectionsCannotCancel() throws IOException {
+  void cancelingAFailedCorrectionArchivesAndRevertsTheTestedChangeSeparately() throws IOException {
     currentContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = aiTicket(store);
@@ -3144,10 +3146,28 @@ class BoardTicketEngineTest {
     assertThat(store.blocker(id).orElseThrow().kind()).isEqualTo(Kind.AI_TESTS);
     verify(merges).publish(any(), any(), any(), eq(HEAD));
     assertThat(store.tested(id, 2)).isEmpty();
-    assertThatThrownBy(() -> store.cancellations().request(id, store.metadata(id).version(),
-        exchange, "Reviewer")).isInstanceOf(TicketOptimisticLockingException.class);
+    store.cancellations().request(id, store.metadata(id).version(), exchange, "Reviewer");
+    run(next(""));
+    final TicketId withdrawal = store.cancellations().current(id).orElseThrow()
+        .withdrawal().orElseThrow();
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(store.metadata(withdrawal).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().REVERTING);
+    assertThat(new ReleaseReview(store).pending().blocked()).isTrue();
+    assertThat(store.prompts().history(id)).hasSize(2);
     assertThat(store.aiTests().history(id)).hasSize(2);
     assertThat(store.tested(id, 1)).isPresent();
+    when(merges.verifyRevert(any(), any(), any(), any(), any())).thenReturn(DEPLOYMENT);
+    when(harness.start(any())).thenReturn(completed("""
+        {"outcome":"reverted","summary":"Removed changes.","commits":[]}
+        """));
+    run(next(""));
+    verify(merges).publishRevert(any(), any(), any(), eq(DEPLOYMENT), eq(List.of(HEAD)));
+    assertThat(store.prompts().history(withdrawal)).singleElement()
+        .satisfies(item -> assertThat(item.request().type()).isEqualTo(PromptType.REVERT));
+    assertThat(TicketLifecycle.read(store, store.metadata(withdrawal)).closure().name())
+        .isEqualTo("REVERTED");
+    assertThat(new ReleaseReview(store).pending().blocked()).isFalse();
   }
 
   private static TicketId aiTicket(TicketGitRepoStorage store) {
@@ -5574,31 +5594,57 @@ class BoardTicketEngineTest {
     return store.prompts().diagnostic(id, exchange).orElseThrow();
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void retriesAnUncertainPushBeforeCreatingAWithdrawal(boolean published) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(harness.start(any())).thenReturn(completed(QUESTION));
+    run(next(""));
+    final MergeRefs refs = new MergeRefs("canai/" + id.value(), SOURCE, "test", BASE,
+        Optional.empty());
+    store.merges().create(id, () -> new TicketMergeDbo(id, TicketMergeDbo.key(id), SOURCE,
+        Optional.of(refs), Optional.of(HEAD)));
+    store.cancellations().request(id, store.metadata(id).version(),
+        store.input().current(id).orElseThrow().id(), "Reviewer");
+    when(merges.fetch(any(), any(), eq("test")))
+        .thenThrow(new GitCheckoutException("Offline")).thenReturn(DEPLOYMENT);
+    when(merges.includes(any(), eq(DEPLOYMENT), eq(HEAD))).thenReturn(published);
+    run(next(""));
+    final UUID failed = store.cancellations().current(id).orElseThrow().exchange().orElseThrow();
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.RUNNING);
+    verify(cleanupWorkspaces, never()).discard(any(), any());
+    store.cancellations().retry(id, store.metadata(id).version(), failed);
+    run(next(""));
+    final TicketGitRepoStorage saved = reopened();
+    assertThat(saved.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    verify(harness).start(any());
+    if (!published) {
+      assertThat(saved.cancellations().current(id).orElseThrow().withdrawal()).isEmpty();
+      assertThat(saved.tickets().listActive()).isEmpty();
+      return;
+    }
+    final TicketId withdrawal = saved.cancellations().current(id).orElseThrow()
+        .withdrawal().orElseThrow();
+    assertThat(saved.tickets().listActive()).singleElement()
+        .satisfies(ticket -> assertThat(ticket.id()).isEqualTo(withdrawal));
+    assertThat(saved.merges().find(withdrawal, TicketMergeDbo.key(withdrawal)).orElseThrow()
+        .source()).isEqualTo(HEAD);
+  }
+
   @Test
   void retainsFailedCleanupDiagnosticsAcrossRetryAndArchive() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    when(harness.supportsRepositoryCleanup()).thenReturn(true);
-    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow()
-        .toBuilder().suggestedWithdrawTicketEngine(Optional.of(ENGINE)).build());
     final TicketId id = implementationTicket(store);
     final UUID invalidThread = UUID.randomUUID();
     final UUID failedThread = UUID.randomUUID();
-    when(harness.start(any())).thenReturn(completed(QUESTION),
-        completed("raw trace /home/private", Optional.of(invalidThread)),
-        completed("""
-            {"outcome":"failed","reason":"Branch still present","progress":""}
-            """, Optional.of(failedThread)), completed("""
-            {"outcome":"canceled","summary":"Removed","revertedCommits":[],
-             "localBranch":"deleted","remoteBranch":"absent"}
-            """));
+    when(harness.start(any())).thenReturn(completed(QUESTION));
     run(next(""));
     store.cancellations().request(id, store.metadata(id).version(),
         store.input().current(id).orElseThrow().id(), "Reviewer");
-    run(next(""));
-    final UUID invalid = store.cancellations().current(id).orElseThrow().exchange().orElseThrow();
+    final UUID invalid = legacyFailure(store, id, invalidThread, State.INVALID_REPLY);
     store.cancellations().retry(id, store.metadata(id).version(), invalid);
-    run(next(""));
-    final UUID failed = store.cancellations().current(id).orElseThrow().exchange().orElseThrow();
+    final UUID failed = legacyFailure(store, id, failedThread, State.FAILED);
     store.cancellations().retry(id, store.metadata(id).version(), failed);
     run(next(""));
     final TicketGitRepoStorage opened = reopened();
@@ -5616,6 +5662,30 @@ class BoardTicketEngineTest {
         .flatMap(Origin::threadId)).contains(invalidThread);
     assertThat(lookup.forBlocker(board, id, new TicketBlocker(Kind.EXECUTION_ERROR, failed))
         .flatMap(Origin::threadId)).contains(failedThread);
+    verify(harness).start(any());
+  }
+
+  private UUID legacyFailure(TicketGitRepoStorage store, TicketId id, UUID thread, State state)
+      throws IOException {
+    final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.CANCEL,
+        new PromptInput.Saved(id, PromptWork.empty()));
+    final TicketPromptRequestDbo request = store.cancellations().claim(
+        store.cancellations().current(id).orElseThrow(), ENGINE, prompt).orElseThrow();
+    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
+    new TicketSessionStore(runtime, RepositoryYaml.builder().build()).record(board.id(), request,
+        new HarnessResult("raw trace /home/private", Optional.empty(), Optional.empty(),
+            Optional.of(thread)));
+    final boolean invalid = state == State.INVALID_REPLY;
+    final TicketDiagnosticDbo.Origin origin = invalid
+        ? TicketDiagnosticDbo.Origin.VALIDATION : TicketDiagnosticDbo.Origin.AGENT;
+    final TicketDiagnosticDbo diagnostic = AttemptDiagnostics.cleanup(request)
+        .failure(origin, invalid ? "REPLY_JSON_INVALID" : "CLEANUP_FAILED", "Cleanup")
+        .contract(Optional.of("cancel-v1"))
+        .expected("Cleanup").observed("Unconfirmed").build();
+    store.promptResponses().record(TicketHarnessRunner.failed(request, "raw trace /home/private")
+        .toBuilder().successfullyCalled(true).sessionId(Optional.of(thread.toString())).build());
+    store.cancellations().fail(request, state, "Cleanup failed", Optional.of(diagnostic));
+    return request.id();
   }
 
   @Test
