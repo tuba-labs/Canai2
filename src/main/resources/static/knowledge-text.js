@@ -59,7 +59,7 @@ function enableFactRewrite(panel, editor, mode, factLimit, mutate) {
   let busy = false;
 
   function refresh() {
-    button.disabled = busy || !editor.value.trim();
+    button.disabled = busy || !editor.value.trim() || Array.from(editor.value).length <= factLimit;
   }
 
   function invalidate() {
