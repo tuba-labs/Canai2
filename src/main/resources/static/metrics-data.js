@@ -3,6 +3,20 @@ const format = value => Number.isFinite(value) ? number.format(value) : "—";
 const percent = (value, capacity) => Number.isFinite(value) && capacity > 0
   ? value * 100 / capacity : null;
 
+export function formatUptime(seconds) {
+  if (!Number.isFinite(seconds)) return "—";
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  const parts = [];
+  const unit = value => String(value).padStart(parts.length ? 2 : 1, "0");
+  if (days) parts.push(`${days}d`);
+  if (hours) parts.push(`${unit(hours % 24)}h`);
+  if (minutes) parts.push(`${unit(minutes % 60)}m`);
+  parts.push(`${unit(seconds % 60)}s`);
+  return parts.join(" ");
+}
+
 export function measurement({ timestamp, machine, tokens, running, leases }) {
   const { cores, processors, usedGb, totalGb } = machine;
   const cached = tokens?.cachedInputTokens;
