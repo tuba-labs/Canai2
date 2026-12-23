@@ -1,0 +1,9 @@
+ticketId: "CA-261223-GF88E7"
+id: "8e92ee55-40bd-37db-81a3-5d8e0359ed35"
+source: "69a5df4223e082908d7165c5196cdba11a789303"
+inputs:
+  sourceBranch: "canai/CA-261223-GF88E7"
+  source: "69a5df4223e082908d7165c5196cdba11a789303"
+  targetBranch: "test"
+  target: "13426872113d68eb91b866b04475c2c9bfacdaa4"
+publicationIteration: 1
