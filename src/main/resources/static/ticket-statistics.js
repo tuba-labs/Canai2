@@ -1,3 +1,5 @@
+import {statisticsReport} from "./statistics-report.js";
+
 let section = document.getElementById("ticket-statistics");
 const expanded = new Map();
 let sampled = performance.now();
@@ -33,7 +35,11 @@ function tick() {
 }
 
 function display() {
-  const filter = section.querySelector("#stat-filter").value;
+  const time = section.querySelector("#stat-filter").value;
+  const running = section.querySelector("#stat-running").checked;
+  const filter = running ? (time === "implementation" ? "running-implementation" : "running") : time;
+  section.querySelector("#stat-copy-status").textContent = "";
+  section.querySelector("#stat-report").hidden = true;
   const visible = [true];
   let empty = true;
   for (const row of section.querySelectorAll("[data-views]")) {
@@ -54,6 +60,23 @@ function display() {
   section.querySelector(".stat-empty").hidden = !empty;
 }
 
+async function copyReport() {
+  const report = statisticsReport(section);
+  const status = section.querySelector("#stat-copy-status");
+  const fallback = section.querySelector("#stat-report");
+  try {
+    await navigator.clipboard.writeText(report);
+    fallback.hidden = true;
+    status.textContent = "Report copied.";
+  } catch {
+    fallback.value = report;
+    fallback.hidden = false;
+    fallback.focus();
+    fallback.select();
+    status.textContent = "Clipboard unavailable. Copy the selected report manually.";
+  }
+}
+
 function initialize() {
   sampled = performance.now();
   display();
@@ -61,6 +84,7 @@ function initialize() {
   section.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
+    if (button.id === "stat-copy") return copyReport();
     const key = button.closest("tr").dataset.key + button.className;
     expanded.set(key, button.getAttribute("aria-expanded") !== "true");
     display();
@@ -76,9 +100,11 @@ async function refresh() {
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
     const updated = page.getElementById(section.id);
     if (!updated || !window.getSelection().isCollapsed) return;
+    if (document.activeElement?.id === "stat-report") return;
     const filter = section.querySelector("#stat-filter");
     if (CSS.supports("selector(:open)") && filter.matches(":open")) return;
     updated.querySelector("#stat-filter").value = filter.value;
+    updated.querySelector("#stat-running").checked = section.querySelector("#stat-running").checked;
     const focus = section.contains(document.activeElement) ? document.activeElement : null;
     const scroll = section.querySelector(".stat-scroll").scrollLeft;
     const attempts = section.querySelectorAll(".preparation");
@@ -89,8 +115,8 @@ async function refresh() {
     section = updated;
     initialize();
     section.querySelector(".stat-scroll").scrollLeft = scroll;
-    if (focus === filter) {
-      section.querySelector("#stat-filter").focus({preventScroll: true});
+    if (focus?.id) {
+      section.querySelector("#" + focus.id)?.focus({preventScroll: true});
     } else if (focus?.closest("tr")) {
       const key = focus.closest("tr").dataset.key;
       section.querySelector('[data-key="' + key + '"]:not([hidden]) .' + focus.className)?.focus({preventScroll: true});

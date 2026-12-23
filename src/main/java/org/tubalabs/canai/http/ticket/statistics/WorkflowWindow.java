@@ -12,7 +12,8 @@ import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.WorkStage;
 import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
 
-record WorkflowWindow(long start, int iteration, String label, boolean active, String status) {
+record WorkflowWindow(long start, int iteration, String label, boolean active, String status,
+                      boolean inRunningColumn) {
   static final String MANUAL_TESTING = "Manual testing";
 
   static List<WorkflowWindow> from(TicketMetadata ticket, List<TicketTimeDbo> events,
@@ -21,7 +22,7 @@ record WorkflowWindow(long start, int iteration, String label, boolean active, S
     final boolean legacy = events.isEmpty() && ticket.status() != TicketStatus.TODO;
     windows.add(new WorkflowWindow(millis(ticket.created()), 0,
         legacy ? "Workflow overhead" : "Waiting in To do", false,
-        legacy ? "In progress" : "To do"));
+        legacy ? "In progress" : "To do", false));
     // Before timing was recorded, transitions provide a coarser history.
     for (final TicketTransitionDbo change : changes) {
       if (!events.isEmpty() && change.ticketVersion() >= events.getFirst().ticketVersion()) {
@@ -48,19 +49,27 @@ record WorkflowWindow(long start, int iteration, String label, boolean active, S
       boolean initial) {
     final long start = millis(event.at());
     final int iteration = workflow.iteration(event);
+    // Worker admission can occur in To do, and pauses can occur in Running.
+    final boolean running = workflow.status(event).map(status -> status == TicketStatus.RUNNING)
+        .orElse(switch (event.phase()) {
+          case WORKING, QUEUED, MERGE_QUEUE, NEEDS_INPUT -> true;
+          default -> false;
+        });
     return switch (event.phase()) {
       case READY -> new WorkflowWindow(start, initial ? 0 : iteration,
-          initial ? "Waiting in To do" : "Worker queue", true, "Ready");
-      case QUEUED -> new WorkflowWindow(start, iteration, "Worker queue", true, "Queued");
-      case MERGE_QUEUE -> new WorkflowWindow(start, iteration, "Merge queue", true, "Queued");
+          initial ? "Waiting in To do" : "Worker queue", true, "Ready", running);
+      case QUEUED -> new WorkflowWindow(start, iteration, "Worker queue", true, "Queued", running);
+      case MERGE_QUEUE -> new WorkflowWindow(start, iteration, "Merge queue", true, "Queued",
+          running);
       case WORKING -> new WorkflowWindow(start, iteration,
           workflow.stage(event).orElse(WorkStage.OTHER) == WorkStage.MERGE
-              ? "Merge execution" : "Workflow overhead", true, "In progress");
-      case NEEDS_INPUT -> new WorkflowWindow(start, iteration, "Human input", false, "Needs input");
-      case PAUSED -> new WorkflowWindow(start, iteration, "Paused", false, "Paused");
+              ? "Merge execution" : "Workflow overhead", true, "In progress", running);
+      case NEEDS_INPUT -> new WorkflowWindow(start, iteration, "Human input", false, "Needs input",
+          running);
+      case PAUSED -> new WorkflowWindow(start, iteration, "Paused", false, "Paused", running);
       case MANUAL_TEST -> new WorkflowWindow(start, iteration, MANUAL_TESTING, false,
-          "Manual test");
-      case DONE -> new WorkflowWindow(start, 0, "Paused", false, "Done");
+          "Manual test", false);
+      case DONE -> new WorkflowWindow(start, 0, "Paused", false, "Done", false);
     };
   }
 }
