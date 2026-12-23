@@ -713,6 +713,7 @@ class MemoryControllerTest {
         .param("revision", saved).param("instructions", "My draft"))
         .andExpect(status().isConflict())
         .andExpect(content().string(containsString("My draft")))
+        .andExpect(content().string(containsString("<p>#123abc</p>")))
         .andExpect(content().string(containsString("#abcdef")));
     mvc.perform(post(path).session(session).param("token", token)
         .param("category", "UI").param("expectedColor", "#123abc").param("noColor", "true")
