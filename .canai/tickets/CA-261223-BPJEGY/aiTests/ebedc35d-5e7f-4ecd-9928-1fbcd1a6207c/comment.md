@@ -1,0 +1,2 @@
+Tested the responsive section for wrap and stack triggers, action reachability and local overflow guidance.
+Observed: It wraps before clipping, stacks when controls become difficult to use and confines horizontal scrolling to constrained table and code wrappers.

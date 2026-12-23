@@ -1,0 +1,8 @@
+ticketId: "CA-261223-BPJEGY"
+id: "0ebd1dcd-68df-4f32-91d5-9e60ce8e1c8f"
+goalId: "5ad48eb5-bddd-4452-917a-d93911a5a154"
+implementation:
+  exchange: "c8981c00-6b13-4ed2-a56e-8f99076c725f"
+  source: "d58f94489ee2902f1a3096b1f0560b83716ec6d9"
+created: "2026-12-23T19:46:56.2722706Z"
+verdict: "PASSED"

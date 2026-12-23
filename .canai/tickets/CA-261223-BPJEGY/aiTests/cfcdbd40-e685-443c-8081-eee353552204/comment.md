@@ -1,0 +1,2 @@
+Ran section assertions on the integrated skill introduction.
+Observed: It matches typography, spacing, control sizes and density to the closest view and justifies decoration with grouping and selection examples.

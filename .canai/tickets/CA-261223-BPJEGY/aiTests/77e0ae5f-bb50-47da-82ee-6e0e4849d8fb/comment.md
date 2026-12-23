@@ -1,0 +1,2 @@
+Ran assertions on dialog naming, opening and closing instructions.
+Observed: The guidance links the visible title, selects initial focus by task, allows Escape when safe and restores focus to the opener or a logical fallback.

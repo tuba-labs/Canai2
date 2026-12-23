@@ -1,0 +1,2 @@
+Ran text assertions for both validation paths and recovery steps.
+Observed: Browser and server errors retain values, reveal invalid sections, focus the first invalid field and link corrective messages with aria-describedby.

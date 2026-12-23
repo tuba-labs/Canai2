@@ -1,0 +1,10 @@
+ticketId: "CA-261223-BPJEGY"
+id: "26f6173f-fe09-4a02-a1e6-4710a7ee6c5f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "c8981c00-6b13-4ed2-a56e-8f99076c725f"
+interval:
+  startMs: 34999
+  endMs: 79870
+  activity: "WRITING_DOCUMENTATION"
+  source: "REPORTED"
