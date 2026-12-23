@@ -1,0 +1,1 @@
+The Dashboard distinguishes Investigation and Needs input results and calculates combined percentages from their underlying counts.

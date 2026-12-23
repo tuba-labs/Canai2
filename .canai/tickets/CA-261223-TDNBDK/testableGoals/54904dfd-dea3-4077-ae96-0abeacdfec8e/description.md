@@ -1,0 +1,1 @@
+The Dashboard displays approval and disagreement counts and percentages, total comparable decisions and a separate skipped-question count for the selected board.

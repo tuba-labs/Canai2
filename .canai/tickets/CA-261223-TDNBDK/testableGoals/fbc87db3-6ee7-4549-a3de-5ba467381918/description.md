@@ -1,0 +1,1 @@
+Changing the Dashboard period, including a custom UTC range, recalculates the figures using only decisions finalized within that period.
