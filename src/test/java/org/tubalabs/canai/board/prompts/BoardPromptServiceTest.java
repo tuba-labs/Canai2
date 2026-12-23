@@ -93,8 +93,14 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(prompt.text().replaceAll("\\s+", " ")).as(prompt.type().name()).contains(
           "durable product behaviour, requirements and their rationale",
           "Distinguish observed behaviour from confirmed intent", "are advisory",
-          "concrete, reusable engineering discoveries, techniques and pitfalls",
-          "Skip generic advice, incidental implementation choices and ticket summaries",
+          "Default to no Lesson. Require a non-obvious, evidence-backed engineering discovery",
+          "Explain the surprising problem, its cause and how a reusable technique or insight "
+              + "changes future work",
+          "Skip it if the evidence or practical benefit is unclear",
+          "Exclude API descriptions, data structures, existing workflows, readily discoverable "
+              + "code behaviour, routine troubleshooting and generic advice, even in combination",
+          "Propose Product knowledge only if it independently qualifies",
+          "Skip incidental implementation choices and ticket summaries",
           "Never infer a broader requirement from a specific decision without supporting evidence");
     }
   }
@@ -111,7 +117,12 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(result.suppliedKnowledge()).isEmpty();
       assertThat(result.text()).contains("Knowledge is disabled")
           .doesNotContain("get_product_knowledge", "get_lesson", "## Board knowledge",
-              "incidental implementation choices");
+              "incidental implementation choices", "Default to no Lesson");
+    }
+    for (final boolean discovery : List.of(false, true)) {
+      assertThatThrownBy(() -> prompts.render(PromptType.DREAMING,
+          new PromptInput.Dream("Pinned evidence", discovery)))
+          .isInstanceOf(IllegalStateException.class).hasMessage("Knowledge is disabled.");
     }
     prompts.templates().save(PromptType.DESIGN, """
         Read via get_product_knowledge
