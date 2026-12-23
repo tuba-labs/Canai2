@@ -124,6 +124,7 @@ class BoardSettingsResolver {
         .aiTestsByDefault(overrides.aiTestsByDefault())
         .aiOnlyTesting(overrides.aiOnlyTesting())
         .editTicketDrafts(overrides.editTicketDrafts())
+        .quickRegister(overrides.quickRegister())
         .publishBlog(overrides.publishBlog())
         .includeBlogDetails(overrides.includeBlogDetails())
         .build();

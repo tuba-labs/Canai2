@@ -790,7 +790,7 @@ h1 {
 /* Mermaid exports transparent diagrams with dark labels and connectors. */
 #history img[src^="data:image/svg+xml"] { background: #f6f8f4; border-radius: 6px; }
 #history .file-link { display: block; margin-block: .5rem; }
-#composer, .investigation dialog, #test-approval, #delete-ticket, #category-merge {
+#composer, .investigation dialog, #test-approval, #delete-ticket, #quick-ticket, #category-merge {
   background: var(--surface);
   border-radius: 10px;
   border: 1px solid var(--control-line);
@@ -1014,13 +1014,22 @@ textarea#interview-answer, .interview-comment textarea {
 #composer textarea { font: inherit; }
 #composer textarea:focus-visible { outline: none; }
 #composer .chat-info { flex: 1; }
-.investigation dialog, #test-approval, #delete-ticket { width: min(30rem, 94vw); padding: 1.3rem; }
-.investigation dialog::backdrop, :is(#test-approval, #delete-ticket, #category-merge)::backdrop {
+.investigation dialog, #test-approval, #delete-ticket, #quick-ticket {
+  width: min(30rem, 94vw);
+  padding: 1.3rem;
+}
+.investigation dialog::backdrop, :is(#test-approval, #delete-ticket, #quick-ticket, #category-merge)::backdrop {
   background: var(--backdrop);
 }
-:is(#test-approval, #delete-ticket)[open] { display: grid; gap: .85rem; }
+:is(#test-approval, #delete-ticket, #quick-ticket)[open], #quick-ticket form {
+  display: grid;
+  gap: .85rem;
+}
+#quick-ticket .settings-control { width: 100%; }
+#quick-ticket .settings-label { display: block; padding-top: 0; }
+#quick-ticket .ticket-feedback-actions { margin-top: .35rem; }
 #test-approval [hidden] { display: none; }
-:is(#test-approval, #delete-ticket) h2 { font-size: 1.2rem; }
+:is(#test-approval, #delete-ticket, #quick-ticket) h2 { font-size: 1.2rem; }
 #test-approval progress { width: 100%; height: .8rem; accent-color: var(--green); }
 #test-approval ul {
   margin: 0;
@@ -1029,7 +1038,7 @@ textarea#interview-answer, .interview-comment textarea {
   overflow: auto;
   overflow-wrap: anywhere;
 }
-:is(#test-approval, #delete-ticket) .ticket-feedback-actions { justify-content: end; }
+:is(#test-approval, #delete-ticket, #quick-ticket) .ticket-feedback-actions { justify-content: end; }
 #delete-ticket { overflow-wrap: anywhere; }
 #delete-target { font-weight: 650; }
 #delete-ticket .board-form-error { margin-bottom: .85rem; }
