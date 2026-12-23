@@ -44,7 +44,7 @@ class CreationLedgerTest extends TicketRepositoryFixture {
     final InvestigationStore investigations = new InvestigationStore(checkout);
     final InvestigationDbo header = investigations.create("Trees");
     final TurnDbo message = new TurnDbo(header.id(), turn, 1, Kind.BREAKDOWN, CLOCK.instant(),
-        Optional.empty(), Optional.empty(), Optional.of(order), Optional.empty());
+        Optional.empty(), Optional.empty(), Optional.of(order));
     final ExchangeDbo plan = ExchangeDbo.begin(turn, 1).toBuilder()
         .status(ExchangeDbo.Status.COMPLETED).build();
     chat = new Conversation(header, List.of(new Conversation.Turn(message, "", List.of(), plan,

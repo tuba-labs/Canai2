@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -56,12 +57,13 @@ public class InvestigationManager {
     return stores(board).ordinary().create(title);
   }
 
-  public InterviewResults interviewResults(BoardBaseDbo board) throws IOException {
-    return stores(board).ordinary().interviewResults();
-  }
-
   public List<Preparation> preparations(BoardBaseDbo board) throws IOException {
     return stores(board).ordinary().preparations();
+  }
+
+  public InterviewResults interviewResults(BoardBaseDbo board, Predicate<Instant> period)
+      throws IOException {
+    return stores(board).ordinary().interviewResults(period);
   }
 
   public List<Card> list(BoardBaseDbo board) throws IOException {

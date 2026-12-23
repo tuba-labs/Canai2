@@ -16,9 +16,15 @@ public record TurnDbo(@NonNull UUID investigationId, @NonNull UUID id, int seque
                       Optional<EngineChoice> initialEngine, Optional<InterviewStep> interview,
                       Optional<TicketOrder> order, Optional<InterviewResults> results) {
   public TurnDbo(UUID investigationId, UUID id, int sequence, Kind kind, Instant created,
-      Optional<EngineChoice> initialEngine, Optional<InterviewStep> interview) {
-    this(investigationId, id, sequence, kind, created, initialEngine, interview, Optional.empty(),
+      Optional<EngineChoice> initialEngine, Optional<InterviewStep> interview,
+      Optional<TicketOrder> order) {
+    this(investigationId, id, sequence, kind, created, initialEngine, interview, order,
         Optional.empty());
+  }
+
+  public TurnDbo(UUID investigationId, UUID id, int sequence, Kind kind, Instant created,
+      Optional<EngineChoice> initialEngine, Optional<InterviewStep> interview) {
+    this(investigationId, id, sequence, kind, created, initialEngine, interview, Optional.empty());
   }
 
   public TurnDbo(UUID investigationId, UUID id, int sequence, Kind kind, Instant created,

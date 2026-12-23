@@ -2,6 +2,7 @@ import { charts, ranking } from "./dashboard-charts.js";
 import { dimensions, filters, pretty } from "./dashboard-filters.js";
 import { exportCsv } from "./dashboard-csv.js";
 import { resources } from "./dashboard-resources.js";
+import { recommendations } from "./dashboard-recommendations.js";
 import { beginRequest } from "./request-progress.js";
 
 const byId = id => document.getElementById(id);
@@ -211,11 +212,12 @@ function display() {
   byId("coverage").textContent = notes.join(" · ");
   const empty = !Object.keys(snapshot.groups).length;
   dreaming();
+  recommendations(snapshot.recommendations);
   resources(snapshot);
   byId("totals").hidden = empty;
   byId("results").hidden = empty;
   byId("status").textContent = !empty ? "" : snapshot.incomplete ? "Usage data unavailable."
-      : "No activity recorded for this selection. Try another period or refresh after work finishes. Skill measurements unavailable.";
+      : "No AI usage recorded for this selection. Skill measurements unavailable.";
   if (empty) return;
   byId("export").disabled = false;
   totals(t);
@@ -240,6 +242,7 @@ async function refresh() {
   byId("export").disabled = true;
   byId("results").hidden = true;
   byId("dreaming").hidden = true;
+  byId("recommendations").hidden = true;
   byId("resources").hidden = true;
   byId("totals").hidden = true;
   byId("snapshot").textContent = "";

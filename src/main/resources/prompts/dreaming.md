@@ -17,9 +17,14 @@ never invent which one is intended.
 ## Knowledge findings
 - Product knowledge (PRODUCT) covers durable product behaviour, requirements and their rationale.
   Distinguish observed behaviour from confirmed intent.
-- Lessons (LESSON) are advisory. They capture concrete, reusable engineering discoveries,
-  techniques and pitfalls.
-- Skip generic advice, incidental implementation choices and ticket summaries.
+- Lessons (LESSON) are advisory.
+  Default to no Lesson. Require a non-obvious, evidence-backed engineering discovery.
+  Explain the surprising problem, its cause and how a reusable technique or insight
+  changes future work. Skip it if the evidence or practical benefit is unclear.
+  Exclude API descriptions, data structures, existing workflows, readily discoverable
+  code behaviour, routine troubleshooting and generic advice, even in combination.
+  Propose Product knowledge only if it independently qualifies.
+- Skip incidental implementation choices and ticket summaries.
   Never infer a broader requirement from a specific decision without supporting evidence.
   Suggest no Product knowledge or Lessons when neither qualifies.
 

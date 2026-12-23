@@ -10,7 +10,6 @@
     <h1>Dashboard</h1>
     <div class="board-actions">
       <span id="snapshot"></span>
-      <a th:href="@{/r/{id}/interviews(id=${board.id})}">Interview agreement</a>
       <button type="button" class="secondary-action" id="export" disabled
               title="Download filtered totals, breakdowns, hourly tokens and rankings">Export CSV</button>
       <button type="button" class="primary-action" id="refresh">Refresh</button>
@@ -77,6 +76,27 @@
         </table>
       </div>
     </details>
+  </section>
+  <section id="recommendations" aria-labelledby="recommendation-title" hidden>
+    <div class="board-heading">
+      <h2 id="recommendation-title">AI recommendations</h2>
+      <a th:href="@{/r/{id}/interviews(id=${board.id})}">All-time interview agreement</a>
+      <span>Final answers on this board · Only the period applies</span>
+    </div>
+    <p id="recommendation-empty"></p>
+    <table aria-labelledby="recommendation-title">
+      <thead>
+      <tr>
+        <th scope="col">Interview</th>
+        <th scope="col">Approvals</th>
+        <th scope="col">Disagreements</th>
+        <th scope="col">Comparable decisions</th>
+        <th scope="col">Skipped questions</th>
+        <th scope="col">Other answers</th>
+      </tr>
+      </thead>
+      <tbody id="recommendation-rows"></tbody>
+    </table>
   </section>
   <section id="resources" aria-labelledby="resource-title" hidden>
     <div class="board-heading">
