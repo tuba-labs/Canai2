@@ -81,10 +81,10 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     memories.createCategory("UI");
     final Optional<CategoryDraft> category = Optional.of(new CategoryDraft("UI", "", ""));
     final List<RenderedPrompt> promptsWithSuggestions = List.of(
-        prompts.discussion(chat, false, false, false, Optional.empty()),
-        prompts.discussion(chat, false, true, false, Optional.empty()),
-        prompts.discussion(chat, false, false, false, category),
-        prompts.discussion(chat, false, true, false, category),
+        prompts.discussion(chat, true, false, false, Optional.empty()),
+        prompts.discussion(chat, true, true, false, Optional.empty()),
+        prompts.discussion(chat, true, false, false, category),
+        prompts.discussion(chat, true, true, false, category),
         prompts.render(PromptType.IMPLEMENTATION, ticket),
         prompts.render(PromptType.IMPLEMENTATION_RESUME, ticket),
         prompts.render(PromptType.DREAMING, new PromptInput.Dream("Regular review")),

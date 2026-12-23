@@ -25,7 +25,9 @@ function fixture(posts, file) {
       let body = "";
       for await (const chunk of request) body += chunk;
       posts.push({ url, data: new URLSearchParams(body), guard: request.headers["x-canai-form"] });
-      if (url === "/conflict") {
+      if (url.endsWith("/creation/order")) {
+        response.writeHead(204).end();
+      } else if (url === "/conflict") {
         response.writeHead(409).end('<p role="alert">The ticket changed.</p>');
       } else {
         response.writeHead(200, { "X-Canai-Location": page }).end();
@@ -63,8 +65,11 @@ async function runBrowser(t, file, posts) {
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
 
 test("unsafe submissions lock navigation until completion or confirmed background execution", options, async t => {
-  const stdout = await runBrowser(t, "request-progress.html", []);
+  const posts = [];
+  const stdout = await runBrowser(t, "request-progress.html", posts);
   assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts.map(post => post.data.get("command")), ["APPROVE"]);
+  assert.equal(posts[0].data.get("version"), "one");
 });
 
 test("streams keep estimates modal until failure or explicit cancellation", options, async t => {

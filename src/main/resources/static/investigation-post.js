@@ -21,6 +21,7 @@ async function rejection(response) {
 function submissionMessage(action, body) {
   if (action.startsWith("creation/")) {
     return { APPROVE: "Starting ticket creation…", RESUME: "Resuming ticket creation…",
+      REJECT: "Rejecting plan…", REQUEST_CHANGES: "Requesting plan changes…",
       PAUSE: "Requesting a pause…", STOP: "Requesting a stop…" }[body.get("command")];
   }
   if (action === "messages" && body.has("interview")) return "Submitting ticket request…";
@@ -43,7 +44,7 @@ export function investigationPost(page, revision, error, reconcile) {
     }
   });
 
-  return async function post(action, data = {}, report = error) {
+  return async function post(action, data = {}, report = error, progress) {
     const headers = { "X-Canai-Token": page.dataset.token };
     const submitted = revision();
     const ai = ["messages", "steer", "draft", "retry", "compact", "review"].includes(action);
@@ -61,7 +62,7 @@ export function investigationPost(page, revision, error, reconcile) {
     let response;
     try {
       response = await mutate(location.pathname + "/" + action, {
-        method: "POST", body, headers, progress: submissionMessage(action, body)
+        method: "POST", body, headers, progress: progress ?? submissionMessage(action, body)
       }, ai);
     } catch (failure) {
       if (failure instanceof MutationBlocked) {

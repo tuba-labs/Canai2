@@ -261,9 +261,12 @@ export async function mutate(url, {
   const { finish } = beginModal(progress, trigger);
   try {
     const response = await sendMutation(url, options, ai);
+    // Chrome can expose an empty stream for a network 204. Rebuilding a bodyless
+    // response with a Blob throws and makes a confirmed write look unconfirmed.
+    if (!response.body || [204, 205, 304].includes(response.status)) return response;
     // Fetch resolves at headers. Buffer ordinary JSON/text replies before unlocking.
     // Streams and attachments own their modal through the terminal event instead.
-    return response.body ? new Response(await response.blob(), response) : response;
+    return new Response(await response.blob(), response);
   } finally {
     finish();
   }

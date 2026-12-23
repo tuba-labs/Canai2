@@ -36,7 +36,7 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
       return new InvestigationPrompt(withContext(draft, note, Optional.empty()), Optional.empty());
     }
     final boolean resume = chat.lastAnswer().flatMap(ExchangeDbo::thread).isPresent();
-    final RenderedPrompt base = discussion(service, input, chat, resume);
+    final RenderedPrompt base = discussion(service, input, chat, resume, tools);
     if (current.categories().isEmpty()) {
       final String reset = resume && previouslySelected(chat) ? CLEAR : "";
       return new InvestigationPrompt(withContext(base, reset, Optional.empty()), Optional.empty());
@@ -64,12 +64,12 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
   }
 
   private static RenderedPrompt discussion(BoardPromptService service, Investigation input,
-      Conversation chat, boolean resume) throws IOException {
+      Conversation chat, boolean resume, boolean tools) throws IOException {
     if (chat.turns().getLast().message().interview().isPresent()) {
       return service.render(PromptType.INVESTIGATION_INTERVIEW, input);
     }
     if (!resume) {
-      return service.discussion(input, chat.header().privateChat(), false, false,
+      return service.discussion(input, tools && !chat.header().privateChat(), false, false,
           chat.header().sourceCategory());
     }
     // A proposal fork doesn't reset the interview contract on the original thread.
@@ -78,8 +78,8 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
         .takeWhile(turn -> turn.message().interview().isPresent()
             || turn.attempt().status() != Status.COMPLETED)
         .anyMatch(turn -> turn.message().interview().isPresent());
-    return service.discussion(input, chat.header().privateChat(), true, afterInterview,
-        chat.header().sourceCategory());
+    return service.discussion(input, tools && !chat.header().privateChat(), true,
+        afterInterview, chat.header().sourceCategory());
   }
 
   // Proposal forks leave the original thread untouched. Compaction or uncertain delivery

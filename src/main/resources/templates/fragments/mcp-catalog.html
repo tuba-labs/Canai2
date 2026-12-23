@@ -45,8 +45,9 @@
       <dl>
         <dt>Availability</dt>
         <dd th:if="${tool.implementationOnly}">Implementation runs only</dd>
-        <dd th:if="${tool.creationOnly}">Approved investigation ticket orders only</dd>
-        <dd th:unless="${tool.implementationOnly or tool.creationOnly}"
+        <dd th:if="${tool.creationOnly}">Approved investigation plans only</dd>
+        <dd th:if="${tool.proposalOnly}">Investigation proposals for human review</dd>
+        <dd th:unless="${tool.implementationOnly or tool.creationOnly or tool.proposalOnly}"
             th:text="${tool.eligibleManagedOnly ? 'Managed runs with resource lease access'
                                                 : 'All authenticated board clients'}"></dd>
         <dt>Parameters</dt>

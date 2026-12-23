@@ -26,6 +26,7 @@ public final class AgentResources {
   String apply(String action, String argument) throws InterruptedException {
     return switch (action) {
       case "occupancy" -> AgentJson.encode(leases.occupancy());
+      case "observePositions" -> AgentJson.encode(new Positions(leases.observePositions(argument)));
       case "positions" -> AgentJson.encode(new Positions(leases.positions(argument)));
       case "resize" -> {
         leases.resize(new ResourceLimitChanged(Integer.parseInt(argument)));
