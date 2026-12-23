@@ -43,8 +43,16 @@ public final class HealthReviews {
   private final HarnessRegistry harnesses;
   private final GitInvestigation git;
 
+  public Optional<TicketMetadata> displayed(BoardBaseDbo board) throws IOException {
+    return active(tickets.display(board));
+  }
+
   public Optional<TicketMetadata> active(BoardBaseDbo board) throws IOException {
-    return tickets.forBoard(board).tickets().listActive().stream()
+    return active(tickets.forBoard(board));
+  }
+
+  private static Optional<TicketMetadata> active(TicketGitRepoStorage store) {
+    return store.tickets().listActive().stream()
         .filter(ticket -> ticket.type() == TicketType.CODE_HEALTH).findFirst();
   }
 

@@ -321,7 +321,7 @@ class BoardSettingsController {
         .addObject("dream", settings.dreaming(board))
         .addObject("health", settings.health(board))
         .addObject("healthGroups", HealthCheck.groups())
-        .addObject("healthTicket", health.active(board).orElse(null))
+        .addObject("healthTicket", health.displayed(board).orElse(null))
         .addObject("zone", ZoneId.systemDefault().getId())
         .addObject("cacheForm", settings.cacheLifetimes(board))
         .addObject("cacheDefaults", CacheLifetimesDbo.DEFAULTS)
