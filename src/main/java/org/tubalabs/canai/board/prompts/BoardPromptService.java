@@ -14,12 +14,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.investigation.CategoryDraft;
 import org.tubalabs.canai.board.investigation.CreationBatch;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.memories.CategoryDiscussion;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.prompts.context.CategoryContext;
 import org.tubalabs.canai.board.prompts.context.ClassificationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationGuidance;
@@ -142,22 +145,27 @@ public final class BoardPromptService implements PromptGeneratorService {
       """;
 
   RenderedPrompt discussion(PromptInput.Investigation input, boolean privateChat,
-      boolean resume, boolean afterInterview) throws IOException {
+      boolean resume, boolean afterInterview, Optional<CategoryDraft> category)
+      throws IOException {
     final boolean disabled = settings.get().knowledgeDisabled();
     final boolean requests = !disabled && !privateChat;
-    final ResponseContract contract = contracts.discussion(requests);
+    final ResponseContract contract = category.isPresent()
+        ? contracts.categoryDiscussion(requests) : contracts.discussion(requests);
+    final String review = category.isEmpty() ? "" : new CategoryContext(category.get(),
+        CategoryDiscussion.read(tickets.get(), memories.get(), requests)).guidance();
     final String instruction = LIVE + (requests ? REQUEST : "");
     if (!resume) {
       final PromptTemplate original = templates.get(PromptType.INVESTIGATION);
       final PromptTemplate template = disabled ? withoutKnowledge(original) : original;
       final RenderedPrompt base = assemble(template, InvestigationContext.fields(input, List.of()),
           contract);
-      return new RenderedPrompt(base.type(), instruction + base.text(), contract);
+      return new RenderedPrompt(base.type(), instruction + review + base.text(), contract);
     }
-    final String reset = afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
+    final String reset = category.isPresent() ? replyFormat(contract) + "\n\n"
+        : afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
         + replyFormat(contract) + "\n\n" : "";
     final String text = (disabled ? DISABLED + LIVE : instruction)
-        + catalog.investigationProgress() + "\n\n" + reset
+        + review + catalog.investigationProgress() + "\n\n" + reset
         + InvestigationContext.followUp(input);
     return new RenderedPrompt(PromptType.INVESTIGATION, text, contract);
   }

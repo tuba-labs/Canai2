@@ -17,6 +17,10 @@ final class CategoryInstructionFiles {
   private final RepositoryFiles files;
   private final Path directory;
 
+  CategoryEditFiles edits() {
+    return new CategoryEditFiles(files, directory, this);
+  }
+
   CategoryMergeFiles merges() {
     return new CategoryMergeFiles(files, directory, this);
   }

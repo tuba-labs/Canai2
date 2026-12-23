@@ -28,7 +28,7 @@ public record CategoryScan(List<CategoryEvidence> categories) {
     return CategoryReview.propose(require(recommended), require(other), reason);
   }
 
-  private CategoryEvidence require(String name) {
+  public CategoryEvidence require(String name) {
     return categories.stream().filter(item -> item.name().equals(name)).findFirst()
         .orElseThrow(() -> new IllegalArgumentException("Unknown category in discovery reply."));
   }
