@@ -1,0 +1,9 @@
+ticketId: "CA-261223-XU7MAD"
+id: "a18a2d62-3f96-3b0c-a8ef-42a0d4bb4038"
+source: "3f9674b2f59918b323543ca3a4348a10767fcf9b"
+inputs:
+  sourceBranch: "canai/CA-261223-XU7MAD"
+  source: "3f9674b2f59918b323543ca3a4348a10767fcf9b"
+  targetBranch: "test"
+  target: "bb3ea0d2f346b9740b5e9be7da93f149723b6a62"
+publicationIteration: 1
