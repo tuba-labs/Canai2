@@ -1,0 +1,1 @@
+Invalid, missing, duplicate, self-referencing and circular dependencies receive actionable validation feedback without publishing runnable tickets with incomplete links.

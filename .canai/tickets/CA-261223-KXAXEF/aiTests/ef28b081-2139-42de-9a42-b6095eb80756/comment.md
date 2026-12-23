@@ -1,0 +1,2 @@
+Checked persisted links and DependencyGate on a promoted ticket and ran scheduler chain, join and failed prerequisite scenarios.
+Observed: The ready ticket waited on its stored prerequisite. Verified changes released downstream work, while failed or cancelled work kept dependents blocked.

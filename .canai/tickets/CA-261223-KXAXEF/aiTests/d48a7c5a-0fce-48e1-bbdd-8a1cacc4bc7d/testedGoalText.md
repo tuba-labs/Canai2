@@ -1,0 +1,1 @@
+Automatic creation includes explicitly requested existing prerequisites in the approved plan and registers only the existing-ticket assignments covered by that plan.

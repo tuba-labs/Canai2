@@ -1,0 +1,1 @@
+Registered tickets persist their reviewed or approved prerequisites as real dependency records and remain blocked until the existing scheduler considers those prerequisites satisfied.

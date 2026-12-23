@@ -1,0 +1,2 @@
+Validated the mixed breakdown example and registered a reviewed chain through the controller.
+Observed: The dependent ticket stored both the earlier proposal’s allocated ID and the reviewed existing ID.
