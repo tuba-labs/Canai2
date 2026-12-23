@@ -5,14 +5,12 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.function.Predicate;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
-import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.input.InterviewResults;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -41,10 +39,8 @@ class InterviewHistory {
     final InterviewResults chat = investigations.interviewResults(board, period);
     final TicketGitRepoStorage view = tickets.display(board);
     final TicketGitRepoStorage store = view.historyLoaded() ? view : tickets.forBoard(board);
-    final Stream<TicketMetadata> archived = store.history().archiveMonths().stream()
-        .flatMap(month -> store.history().listArchived(month).stream());
-    final InterviewResults input = Stream.concat(store.tickets().listActive().stream(), archived)
-        .map(TicketMetadata::id).distinct().flatMap(id -> store.input().history(id).stream())
+    final InterviewResults input = store.history().allIds().stream()
+        .flatMap(id -> store.input().history(id).stream())
         .filter(round -> round.state() == TicketInputDbo.State.RESUMED)
         .filter(round -> round.resumedAt().map(OffsetDateTime::toInstant)
             .filter(period).isPresent())

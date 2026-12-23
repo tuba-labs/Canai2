@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
@@ -28,6 +29,7 @@ import org.tubalabs.canai.board.memories.InvestigationKnowledge;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.board.ticket.input.InterviewResults;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
@@ -73,6 +75,21 @@ public final class InvestigationStore {
       }
     }
     return List.copyOf(timings);
+  }
+
+  /** A submitted reply owns its results even when the following exchange is retried. */
+  public synchronized InterviewResults interviewResults(Predicate<Instant> period)
+      throws IOException {
+    InterviewResults results = InterviewResults.EMPTY;
+    for (final Card card : list()) {
+      for (final TurnDbo turn : messages.list(card.item().id())) {
+        if (turn.interview().filter(InterviewStep.REPLY::equals).isPresent()
+            && period.test(turn.created())) {
+          results = results.plus(turn.results().orElse(InterviewResults.EMPTY));
+        }
+      }
+    }
+    return results;
   }
 
   public TicketCreation creation(Conversation chat, UUID turn) {

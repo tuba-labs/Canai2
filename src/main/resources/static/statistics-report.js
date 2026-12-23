@@ -37,12 +37,11 @@ function tableLines(table) {
 }
 
 export function statisticsReport(section) {
-  const column = section.querySelector("[name=stat-column]:checked").parentElement.textContent.trim();
-  const time = section.querySelector("#stat-filter").selectedOptions[0].textContent;
+  const time = section.querySelector("[name=stat-filter]:checked").parentElement.textContent.trim();
   return [
     "Ticket statistics · " + section.dataset.ticket,
     readings(section.querySelector(".stat-summary")),
-    "Column: " + column + "  |  Time: " + time + "  |  Share of total elapsed time",
+    "Time: " + time + "  |  Share of total elapsed time",
     "",
     ...tableLines(section.querySelector("#stat-table"))
   ].join("\n");
