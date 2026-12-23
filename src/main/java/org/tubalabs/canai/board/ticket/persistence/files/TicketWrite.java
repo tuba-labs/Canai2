@@ -36,11 +36,14 @@ public final class TicketWrite implements AutoCloseable {
   private final List<Path> childRemovals = new ArrayList<>();
   private final List<Runnable> committed = new ArrayList<>();
   private boolean committing;
+  private final TicketPublications publications;
   private final BiConsumer<TicketId, Optional<Path>> listener;
   private Optional<Path> publication;
 
   TicketWrite(TicketFiles files, TicketId ticket, Path work, Path entity, Clock clock,
-      BiConsumer<TicketId, Optional<Path>> listener) throws IOException {
+      BiConsumer<TicketId, Optional<Path>> listener, TicketPublications publications)
+      throws IOException {
+    this.publications = publications;
     this.listener = listener;
     this.files = files;
     this.clock = clock;
@@ -104,9 +107,10 @@ public final class TicketWrite implements AutoCloseable {
     if (files.directory(entity)) {
       throw new FileAlreadyExistsException(entity.toString());
     }
-    manifest("create", entity, List.of());
-    TicketFiles.move(staged, entity);
-    published(Optional.of(files.requireTicketPath(ticket, entity)));
+    publish("create", entity, List.of(), () -> {
+      TicketFiles.move(staged, entity);
+      return Optional.of(files.requireTicketPath(ticket, entity));
+    });
   }
 
   public void update() throws IOException {
@@ -149,7 +153,12 @@ public final class TicketWrite implements AutoCloseable {
     if (changed.isEmpty() && removals.isEmpty() && destination.equals(entity)) {
       return;
     }
-    manifest(receipt.isPresent() ? "accept" : "update", destination, changed);
+    publish(receipt.isPresent() ? "accept" : "update", destination, changed,
+        () -> replaceFiles(destination, receipt, changed));
+  }
+
+  private Optional<Path> replaceFiles(Path destination, Optional<Path> receipt,
+      List<String> changed) throws IOException {
     for (final String name : removals) {
       TicketFiles.move(entity.resolve(name), previous.resolve(name));
     }
@@ -162,10 +171,9 @@ public final class TicketWrite implements AutoCloseable {
     }
     if (receipt.isPresent()) {
       TicketFiles.move(work.resolve("receipt"), receipt.orElseThrow());
-      published(Optional.empty());
-    } else {
-      published(Optional.of(files.requireTicketPath(ticket, destination)));
+      return Optional.empty();
     }
+    return Optional.of(files.requireTicketPath(ticket, destination));
   }
 
   private List<String> prepareFiles() throws IOException {
@@ -200,19 +208,11 @@ public final class TicketWrite implements AutoCloseable {
 
   void delete() throws IOException {
     files.requireDirectory(entity);
-    manifest("delete", entity, List.of());
-    TicketFiles.move(entity, previous);
-    final Path source = files.requireTicketPath(ticket, entity);
-    published(source.equals(entity) ? Optional.empty() : Optional.of(source));
-  }
-
-  private void published(Optional<Path> destination) throws IOException {
-    if (activity != null) {
-      replace(work.resolve(TicketActivityFile.STAGED), activity);
-    }
-    Files.createFile(work.resolve("committed"));
-    committing = false;
-    publication = destination;
+    publish("delete", entity, List.of(), () -> {
+      TicketFiles.move(entity, previous);
+      final Path source = files.requireTicketPath(ticket, entity);
+      return source.equals(entity) ? Optional.empty() : Optional.of(source);
+    });
   }
 
   private static void replace(Path source, Path current) throws IOException {
@@ -224,8 +224,8 @@ public final class TicketWrite implements AutoCloseable {
     }
   }
 
-  private void manifest(String operation, Path destination,
-      List<String> writes) throws IOException {
+  private void publish(String operation, Path destination, List<String> writes,
+      IoSupplier<Optional<Path>> apply) throws IOException {
     final Path source = files.requireTicketPath(ticket, entity);
     if (!(operation.equals("delete") && source.equals(entity))
         && TicketActivityFile.stage(files, work, source, OffsetDateTime.now(clock))) {
@@ -234,8 +234,20 @@ public final class TicketWrite implements AutoCloseable {
     final Plan plan = new Plan(operation, relative(entity), relative(destination), writes,
         removals, activity == null ? null : relative(activity),
         operation.equals("accept") ? relative(files.acceptance(ticket)) : null);
-    Files.write(work.resolve("plan.yml"), TicketYaml.bytes(plan), CREATE_NEW);
-    committing = true;
+    final byte[] manifest = TicketYaml.bytes(plan);
+    // Keep staging, callbacks and cache loading outside the publication lock.
+    publications.publish(ticket, () -> {
+      Files.write(work.resolve("plan.yml"), manifest, CREATE_NEW);
+      committing = true;
+      final Optional<Path> result = apply.get();
+      if (activity != null) {
+        replace(work.resolve(TicketActivityFile.STAGED), activity);
+      }
+      Files.createFile(work.resolve("committed"));
+      committing = false;
+      publication = result;
+      return null;
+    });
   }
 
   private String relative(Path path) {
@@ -252,12 +264,16 @@ public final class TicketWrite implements AutoCloseable {
 
   @Override
   public void close() throws IOException {
-    if (!committing) {
+    if (committing) {
+      return;
+    }
+    publications.publish(ticket, () -> {
       TicketTransactions.discard(files, work);
-      if (publication != null) {
-        listener.accept(ticket, publication);
-        committed.forEach(Runnable::run);
-      }
+      return null;
+    });
+    if (publication != null) {
+      listener.accept(ticket, publication);
+      committed.forEach(Runnable::run);
     }
   }
 
