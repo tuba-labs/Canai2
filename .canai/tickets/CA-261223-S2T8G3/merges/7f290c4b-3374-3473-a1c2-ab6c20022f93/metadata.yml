@@ -1,9 +1,10 @@
 ticketId: "CA-261223-S2T8G3"
 id: "7f290c4b-3374-3473-a1c2-ab6c20022f93"
-source: "2b301eddb324128e75028a57a2753a536b9a1a67"
+source: "ea00e8981b4ad7c5cf5b4de2b42379e509ac640a"
 inputs:
   sourceBranch: "canai/CA-261223-S2T8G3"
-  source: "2b301eddb324128e75028a57a2753a536b9a1a67"
+  source: "ea00e8981b4ad7c5cf5b4de2b42379e509ac640a"
   targetBranch: "test"
-  target: "beac82f2bdb669b084a1c555c807c3955c428562"
+  target: "a1b83e9e4cc7c8d4bbe26eb3c36d6ab52314169c"
+verified: "cd38aa20c7a80e7712a838c7ff47273e25070c26"
 publicationIteration: 1
