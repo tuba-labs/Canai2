@@ -101,15 +101,18 @@ class BoardOverviewCache {
   private Overview load(BoardBaseDbo board) throws IOException {
     final Optional<List<Card>> cards = chats(board);
     final Map<UUID, String> usage = new HashMap<>();
-    final InterviewMetrics metrics = new InterviewMetrics(pricing);
+    final Map<UUID, BoardCost> costs = new HashMap<>();
+    final InvestigationMetrics metrics = new InvestigationMetrics(pricing);
     for (final Card card : cards.orElse(List.of())) {
       if (!card.item().archived()) {
+        costs.put(card.item().id(), metrics.cost(card.usage()));
         card.interviewUsage().ifPresent(value ->
-            usage.put(card.item().id(), metrics.format(value)));
+            usage.put(card.item().id(), metrics.interview(value)));
       }
     }
     return new Overview(board, boards.list(), readiness.problems(board), preferences(board),
-        cards, Map.copyOf(usage), prompts.check(board), appearance.display(board), Instant.now());
+        cards, Map.copyOf(usage), Map.copyOf(costs), prompts.check(board),
+        appearance.display(board), Instant.now());
   }
 
   private Optional<List<Card>> chats(BoardBaseDbo board) {
@@ -132,7 +135,7 @@ class BoardOverviewCache {
 
   record Overview(BoardBaseDbo board, List<BoardBaseDbo> navigation, List<String> problems,
                   Optional<BoardSettingsDbo> settings, Optional<List<Card>> chats,
-                  Map<UUID, String> interviewUsage, Map<String, Boolean> notices,
-                  BoardAppearanceDbo appearance, Instant loaded) {
+                  Map<UUID, String> interviewUsage, Map<UUID, BoardCost> investigationCosts,
+                  Map<String, Boolean> notices, BoardAppearanceDbo appearance, Instant loaded) {
   }
 }

@@ -1394,6 +1394,12 @@ class InvestigationControllerTest {
     final String page = body(mvc.perform(get(home).session(session)).andReturn());
     assertThat(page).containsSubsequence("investigation-actions", "formaction=\"" + action + "\"",
         "Statistics</button>");
+    assertThat(page).containsSubsequence("Search suggestions</strong>", "1 turn ·",
+        "title=\"Tokens in estimate: 1,004,000\nUncached input: 1,000,000\nCached input: 3,000\n"
+            + "Output: 1,000\n\nEstimated USD. Subscription allowances and credit pricing "
+            + "may differ.",
+        "Includes retrospective estimates at current rates.\">$1.00</span> ·")
+        .doesNotContain("Private question", "Private prompt", "Private reply", "Private error");
     final String[] selected = {selection(first), selection(second), selection(third),
         selection(last), selection(first)};
     final String html = body(mvc.perform(post(action).session(session).param("ticketToken", token)
@@ -1453,6 +1459,10 @@ class InvestigationControllerTest {
     final InvestigationStore store = new InvestigationStore(boards.sourceCheckoutDirectory(board));
     final EngineChoice engine = new EngineChoice("fixture", new AIModel("unpriced"), null);
     final Conversation chat = pricedChat(store, engine, "Review <script>", 2, List.of());
+    assertThat(body(mvc.perform(get(home)).andReturn()))
+        .containsSubsequence("Review &lt;script&gt;</strong>", "1 turn ·",
+            "Reported tokens: 2,004,000", "Model pricing unavailable.\">Unavailable</span>")
+        .contains("title=\"No token usage with known rates.\">—</span>");
     mvc.perform(post(action).session(session).param("selected", empty).param("download", "true"))
         .andExpect(status().isForbidden());
     mvc.perform(post(action).session(session).param("ticketToken", token))
@@ -2516,6 +2526,8 @@ class InvestigationControllerTest {
     checkInterviewUsage(mvc, "4,000 tokens · ~$0.03");
     mvc.perform(local("end-interview", asked.revision())).andExpect(status().isNoContent());
     assertThat(body(mvc.perform(get("/r/" + board.id() + "/")).andReturn()))
+        .containsSubsequence("CSV export</strong>", "3 turns ·", "Tokens in estimate: 4,000",
+            "Partial estimate covers 2 of 3 runs.", ">$0.03 partial</span> ·")
         .doesNotContain("interview-usage");
     interview(mvc, "BREAKDOWN", "Export all rows").complete("""
         {"answer":"All rows.","questions":["Which columns?"]}
