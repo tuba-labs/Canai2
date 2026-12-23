@@ -136,7 +136,8 @@ class TicketRegistrationController {
       try {
         final TicketTemplate saved = templates.available(board, template.get());
         return page.render(board, session, TemplateFields.apply(saved, choices), choices,
-            HttpStatus.OK).addObject("goalRows", saved.goals().stream()
+            HttpStatus.OK).addObject("templateName", saved.fields().name())
+            .addObject("goalRows", saved.goals().stream()
                 .map(text -> new TicketGoalEdit(Optional.empty(), text)).toList());
       } catch (final IllegalArgumentException invalid) {
         return new ModelAndView("redirect:/r/{id}/ticket-templates?template=" + template.get()

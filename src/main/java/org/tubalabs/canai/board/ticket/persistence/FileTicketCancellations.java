@@ -80,6 +80,18 @@ final class FileTicketCancellations implements TicketCancellationService {
           || blockers.apply(id).filter(current -> current.reference().equals(blocker)).isEmpty()) {
         throw changed();
       }
+      if (ticket.type() == TicketType.TEST_FEATURE) {
+        if (ticket.ready()) {
+          throw changed();
+        }
+        final TicketDbo archive = ticket.toBuilder().status(TicketStatus.DONE)
+            .ticketSubState(Optional.empty()).build();
+        tickets.saveWithChildren(archive, (saved, write) -> records.stage(write,
+            new TicketCancellationDbo(id, UUID.randomUUID(), saved.version(), user, board.now(),
+                ticket.ticketSubState(), State.CANCELED, Optional.empty(),
+                "Read-only check canceled. No repository cleanup required."), Optional.empty()));
+        return null;
+      }
       final TicketDbo canceling = ticket.toBuilder()
           .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().CANCELING))
           .ready(true).build();

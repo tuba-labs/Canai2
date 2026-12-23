@@ -57,6 +57,9 @@ public record TicketDraft(
     if ((type == TicketType.CODE_HEALTH) != health.isPresent()) {
       throw new IllegalArgumentException("Code health requires a pinned review.");
     }
+    if (type == TicketType.TEST_FEATURE) {
+      branchSuffix = "";
+    }
     if (type == TicketType.MICRO_IMPLEMENTATION) {
       skipDesign = true;
     }

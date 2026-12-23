@@ -411,7 +411,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.CODE_HEALTH,
         PromptType.DREAMING, PromptType.FACT_REWRITE, PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
         PromptType.MAINTENANCE_PLAN, PromptType.MAINTENANCE_EXECUTE, PromptType.MAINTENANCE_VERIFY,
-        PromptType.MICRO_IMPLEMENTATION, PromptType.IMPLEMENTATION,
+        PromptType.TEST_FEATURE, PromptType.MICRO_IMPLEMENTATION, PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME,
         PromptType.MERGE, PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME,
         PromptType.CANCEL, PromptType.RELEASE_CANDIDATE);
@@ -481,7 +481,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       if (type == PromptType.MERGE || type == PromptType.MERGE_RESUME) {
         assertThat(rendered.text()).contains("integration/ui");
       }
-      if (type == PromptType.DESIGN || type == PromptType.IMPLEMENTATION) {
+      if (type == PromptType.DESIGN || type == PromptType.IMPLEMENTATION
+          || type == PromptType.TEST_FEATURE) {
         assertThat(text).contains("`integration/ui`", sourceCommit).doesNotContain("release/ui");
       }
       if (type == PromptType.MERGE) {

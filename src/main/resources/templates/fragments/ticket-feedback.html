@@ -275,7 +275,7 @@
   </div>
   <p th:if="${job.state.name() == 'QUEUED'}">Waiting for a harness that can perform repository cleanup.</p>
   <p th:if="${job.state.name() == 'RUNNING'}">Cleaning up the ticket’s changes and branch.</p>
-  <p th:if="${cancellation.canceled()}" class="settings-note">Moved to history after cleanup.</p>
+  <p th:if="${cancellation.canceled() && job.exchange.isPresent()}" class="settings-note">Moved to history after cleanup.</p>
   <th:block th:if="${cancellation.canceled()}">
     <div th:replace="~{fragments/markdown :: viewer(${job.explanation})}"></div>
   </th:block>
@@ -308,7 +308,8 @@
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="version" th:value="${editorVersion}">
     <input type="hidden" name="blocker" th:value="${feedback.attention.cancelReference.orElseThrow()}">
-    <p th:if="${editorTicket.maintenance.isEmpty()}">Cleanup removes unpublished ticket work and leaves the testing and candidate branches intact.</p>
+    <p th:if="${editorTicket.type.name() == 'TEST_FEATURE'}">Archive this read-only check.</p>
+    <p th:if="${editorTicket.maintenance.isEmpty() && editorTicket.type.name() != 'TEST_FEATURE'}">Cleanup removes unpublished ticket work and leaves the testing and candidate branches intact.</p>
     <p th:if="${editorTicket.maintenance.isPresent()}">Archive the maintenance ticket. Any effects of prior attempts will remain.</p>
     <label th:if="${feedback.aiFailure()}" class="ticket-feedback-form-field">Decision comment (optional)
       <textarea rows="2" name="comment"></textarea>
@@ -342,6 +343,19 @@
   <th:block th:if="${testing && editorTicket.maintenance.isPresent()}">
     <div th:replace="~{fragments/maintenance :: acceptance}"></div>
   </th:block>
+  <div th:if="${testing && editorTicket.type.name() == 'TEST_FEATURE'}">
+    <p class="settings-note">Review the read-only report above. A failed goal can be sent back
+      for another check. Request fixes in a separate ticket.</p>
+    <form method="post" th:if="${failedTest || canAcceptFeature}"
+          th:action="${failedTest} ? @{/r/{id}/tickets/{key}/failed-test/fix(id=${board.id},key=${editorTicket.id.value})}
+                     : @{/r/{id}/tickets/{key}/feature/accept(id=${board.id},key=${editorTicket.id.value})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${editorVersion}">
+      <input type="hidden" name="responseVersion" th:value="${iteration}">
+      <button type="submit" class="primary-action"
+              th:text="${failedTest ? 'Request another check' : 'Accept report and archive'}"></button>
+    </form>
+  </div>
   <div th:if="${testing && noHealthChanges == true}">
     <p th:if="${feedback.aiOnly}">No source changes. Review the findings before accepting and archiving.</p>
     <p th:unless="${feedback.aiOnly}">No source changes. Pass the regression test to accept and archive this review.</p>

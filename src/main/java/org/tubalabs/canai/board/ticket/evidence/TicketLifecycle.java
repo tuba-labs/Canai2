@@ -46,6 +46,14 @@ public record TicketLifecycle(TicketMetadata ticket, List<TicketTransitionDbo> t
       return Closure.UNKNOWN;
     }
     final TicketTransitionDbo previous = transitions.get(transitions.size() - 2);
+    if (ticket.type() == TicketType.TEST_FEATURE) {
+      if (cancellations.stream().anyMatch(job -> job.state() == State.CANCELED
+          && job.ticketVersion() == closing.ticketVersion())) {
+        return Closure.CANCELED;
+      }
+      return previous.status() == TicketStatus.TEST && ticket.responseVersion() > 0
+          ? Closure.COMPLETED : Closure.UNKNOWN;
+    }
     if (ticket.type() == TicketType.MAINTENANCE) {
       if (previous.status() == TicketStatus.TEST) {
         return acceptedMaintenance ? Closure.COMPLETED : Closure.UNKNOWN;

@@ -133,6 +133,9 @@ class TicketDetailPage {
       if (ticket.type().implementation()) {
         reviews.ticketReviews(view, board, key);
       }
+      view.addObject("canAcceptFeature", ticket.type() == TicketType.TEST_FEATURE
+          && snapshot.feedback() != null && snapshot.feedback().goals().stream()
+              .allMatch(TestGoal::passed));
       view.addObject("noHealthChanges", ticket.health().filter(state -> state.noChanges())
           .isPresent());
       view.addObject("canAcceptHealth", snapshot.feedback() != null

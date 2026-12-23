@@ -378,6 +378,68 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void installsEditableTemplatesAndReviewsFeatureChecksWithoutMerge(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("checks", "Example", true);
+    final BoardBaseDbo board = boards.find("checks").orElseThrow();
+    final String home = "/r/checks/";
+    final String catalog = home + "ticket-templates";
+    final MvcResult catalogPage = mvc.perform(get(catalog)).andExpect(status().isOk()).andReturn();
+    assertThat(catalogPage.getResponse().getContentAsString()).containsSubsequence(
+        "Use case", "Bug report", "UI change", "Restore behavior", "Test feature");
+    final MvcResult installed = mvc.perform(withToken(post(catalog + "/install"), catalogPage)
+        .param("starter", "TEST_FEATURE")).andExpect(status().is3xxRedirection()).andReturn();
+    final String location = installed.getResponse().getRedirectedUrl();
+    final MvcResult editor = mvc.perform(get(location)).andExpect(status().isOk()).andReturn();
+    final String key = editor.getModelAndView().getModel().get("templateId").toString();
+    final MvcResult menu = mvc.perform(get(home)).andExpect(status().isOk()).andReturn();
+    assertThat(menu.getResponse().getContentAsString()).contains("tickets/new?template=" + key);
+    final MvcResult draft = mvc.perform(get(home + "tickets/new").param("template", key))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(draft.getResponse().getContentAsString())
+        .contains("template-values", "Test ${feature}");
+    final MvcResult saved = mvc.perform(submit(draft, board.id()).param("priority", "HIGH")
+        .param("ticketType", "TEST_FEATURE").param("title", "Test account settings")
+        .param("description", "Check the account settings page.").param("skipDesign", "true")
+        .param("aiTests", "true").param("goals", "Settings opens"))
+        .andExpect(redirectedUrl(home)).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    assertThat(ticket.type()).isEqualTo(TicketType.TEST_FEATURE);
+    assertThat(ticket.aiTests()).isFalse();
+    assertThat(ticket.skipDesign()).isTrue();
+    final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
+        .status(TicketStatus.RUNNING).ticketSubState(Optional.of(
+            TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketPromptRequestDbo work = store.prompts().create(id, PromptType.TEST_FEATURE,
+        running.suggestedImplementationEngine(), "Fixture", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, work.id(), true, """
+        {"outcome":"tested","checks":[
+          {"request":"Open settings","verdict":"FAILED","observed":"Settings returned HTTP 404."},
+          {"request":"Read theme","verdict":"UNABLE_TO_TEST","observed":"Page unavailable."}]}
+        """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
+        .ticketSubState(Optional.empty()).build());
+    final MvcResult review = mvc.perform(get(home + "tickets/" + id))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(review.getResponse().getContentAsString()).contains("Settings returned HTTP 404.",
+        "UNABLE TO TEST", "Read theme", "Page unavailable.").doesNotContain("Merged into");
+    mvc.perform(get(location)).andExpect(content().string(containsString("Test ${feature}")));
+    final UUID goal = store.goals().list(id, false).getFirst().id();
+    store.testResponses().record(id, goal, 1, "Reviewer", TestResult.PASSED, "Reviewed");
+    final String detail = home + "tickets/" + id;
+    final MvcResult accept = mvc.perform(get(detail)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Accept report and archive"))).andReturn();
+    mvc.perform(withToken(post(detail + "/feature/accept"), accept)
+        .param("version", Long.toString(store.metadata(id).version()))
+        .param("responseVersion", "1"))
+        .andExpect(status().is3xxRedirection());
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(store.tested(id, 1)).isEmpty();
+  }
+
+  @Test
   void microEditorRetainsItsTypeAndExposesBrowserEvidence(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("micro", "Interface", true);

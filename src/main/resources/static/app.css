@@ -789,7 +789,7 @@ h1 {
 /* Mermaid exports transparent diagrams with dark labels and connectors. */
 #history img[src^="data:image/svg+xml"] { background: #f6f8f4; border-radius: 6px; }
 #history .file-link { display: block; margin-block: .5rem; }
-#composer, .investigation dialog, #test-approval, #delete-ticket, #category-merge {
+#template-values, #composer, .investigation dialog, #test-approval, #delete-ticket, #category-merge {
   background: var(--surface);
   border-radius: 10px;
   border: 1px solid var(--control-line);
@@ -3481,6 +3481,14 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 .template-page .engine-inputs { padding: 0; --settings-label-width: 6rem; }
 .template-page :is(input:not([type=checkbox]), textarea, select) { width: 100%; }
 .template-page textarea { resize: vertical; }
+.template-page .settings-control .template-list { margin: 0; }
+.template-page #starter { flex: 1 1 12rem; }
+#template-values { width: min(36rem, 94vw); padding: 1.5rem; }
+#template-values::backdrop { background: var(--backdrop); }
+#template-values h2 { margin-top: 0; overflow-wrap: anywhere; }
+#template-values .settings-label { overflow-wrap: anywhere; }
+#template-values input { width: 100%; }
+#template-values .settings-actions { gap: .5rem; }
 .template-categories {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));

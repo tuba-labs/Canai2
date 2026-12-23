@@ -23,7 +23,8 @@ public record TicketCancellationDbo(
     @NonNull String explanation) implements TicketChild {
   public TicketCancellationDbo {
     TicketFields.user(requestedBy);
-    if (ticketVersion < 1 || (state == State.QUEUED) == exchange.isPresent()
+    if (ticketVersion < 1
+        || state != State.CANCELED && (state == State.QUEUED) == exchange.isPresent()
         || ((state == State.CANCELED || state == State.FAILED || state == State.INVALID_REPLY)
             && explanation.isBlank())) {
       throw new IllegalArgumentException("Invalid ticket cancellation.");

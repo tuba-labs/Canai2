@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.ticket;
 public enum TicketType {
   IMPLEMENTATION,
   MICRO_IMPLEMENTATION,
+  TEST_FEATURE,
   MAINTENANCE,
   YOLO,
   DREAMING,

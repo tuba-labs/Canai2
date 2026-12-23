@@ -11,7 +11,8 @@ public enum WorkStage {
   public static WorkStage of(PromptType type) {
     return switch (type) {
       case DESIGN -> DESIGN;
-      case MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME -> IMPLEMENTATION;
+      case TEST_FEATURE, MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME ->
+          IMPLEMENTATION;
       case MERGE, MERGE_RESUME -> MERGE;
       default -> OTHER;
     };

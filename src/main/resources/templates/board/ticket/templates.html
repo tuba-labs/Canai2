@@ -7,6 +7,22 @@
   <a th:replace="~{layout :: boardBackLink}"></a>
   <div th:replace="~{fragments/board-settings-nav :: navigation('ticket-templates')}"></div>
   <div class="settings-shell settings-pane template-page" data-settings-panel="ticket-templates">
+    <form th:unless="${#lists.isEmpty(starters)}" class="settings-group" method="post"
+          th:action="@{/r/{id}/ticket-templates/install(id=${board.id})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <div class="settings-row">
+        <label class="settings-label" for="starter">Install template</label>
+        <div class="settings-control">
+          <div class="template-list">
+            <select id="starter" name="starter">
+              <option th:each="item : ${starters}" th:value="${item.name()}" th:text="${item.label}"></option>
+            </select>
+            <button class="secondary-action" type="submit">Install</button>
+          </div>
+          <p class="settings-note">Adds an editable copy to this board’s Create Ticket menu.</p>
+        </div>
+      </div>
+    </form>
     <nav aria-label="Ticket templates" class="template-list">
       <a class="secondary-action" th:href="@{/r/{id}/ticket-templates(id=${board.id})}"
          th:attr="aria-current=${templateId == null ? 'page' : null}">New template</a>
@@ -33,6 +49,8 @@
         </label>
         <p class="settings-note">Check the fields to reuse. Unchecked fields use the current defaults.
           Add files and dependencies to individual tickets.</p>
+        <p class="settings-note">Use <code>${name}</code> in titles, descriptions and goals.
+          Enter each value once when creating a ticket. Investigations fill values per draft.</p>
       </div>
       <section class="settings-group">
         <h2>Ticket details</h2>
@@ -45,6 +63,7 @@
             <select required th:field="*{ticketType}" aria-label="Ticket type">
               <option value="IMPLEMENTATION">Implementation</option>
               <option value="MICRO_IMPLEMENTATION">Micro implementation</option>
+              <option value="TEST_FEATURE">Test feature</option>
               <option value="MAINTENANCE">Maintenance</option>
               <option th:if="${yolo?.enabled != true && form.ticketType == 'YOLO'}" value="YOLO">
                 YOLO unavailable

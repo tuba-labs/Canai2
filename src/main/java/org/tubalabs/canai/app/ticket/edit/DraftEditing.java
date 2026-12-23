@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.board.prompts.TicketRewriteInput;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
+import org.tubalabs.canai.board.ticket.template.TemplateDraft;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessResult;
@@ -43,11 +44,12 @@ public class DraftEditing {
     return edit(board, input.ticket().designEngine(), List.of(original), Optional.empty(),
         () -> new EditBrief("Original standalone input (goals are human and read-only):\n"
             + AgentJson.encode(input) + "\nGenerated draft:\n" + AgentJson.encode(draft),
-            List.of(original), new DraftRequirements(null), false, Set.of()));
+            List.of(original), List.of(new DraftRequirements(null)), false, Set.of()));
   }
 
   public Result investigation(BoardBaseDbo board, InvestigationStore store, Conversation chat,
-      EngineChoice engine, HarnessResult result, List<DraftText> original, List<?> drafts) {
+      EngineChoice engine, HarnessResult result, List<DraftText> original,
+      List<? extends TemplateDraft> drafts) {
     return edit(board, engine, original, result.threadId(), () -> {
       result.threadId().orElseThrow();
       final Turn turn = chat.latest().orElseThrow();
@@ -62,7 +64,9 @@ public class DraftEditing {
           + "\nDrafting response: " + result.response()
           + "\nTemplate: " + AgentJson.encode(template)
           + "\nFull drafts (other fields are fixed): " + AgentJson.encode(drafts);
-      return new EditBrief(context, original, new DraftRequirements(template),
+      final List<DraftRequirements> requirements = drafts.stream()
+          .map(item -> new DraftRequirements(template, item.templateValues())).toList();
+      return new EditBrief(context, original, requirements,
           turn.message().automatic(), turn.assignments().stream().map(Assignment::number)
               .collect(Collectors.toSet()));
     });

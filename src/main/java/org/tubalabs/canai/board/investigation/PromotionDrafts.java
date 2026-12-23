@@ -53,6 +53,7 @@ final class PromotionDrafts {
             .map(CardColor::valueOf))
         .branchSuffix(type.implementation() ? fields.map(TicketTemplateDbo::branchSuffix)
             .orElse("") : "")
-        .skipDesign(type.implementation() && edit.skipDesign()).aiTests(edit.aiTests()).build();
+        .skipDesign((type.implementation() || type == TicketType.TEST_FEATURE) && edit.skipDesign())
+        .aiTests(edit.aiTests()).build();
   }
 }

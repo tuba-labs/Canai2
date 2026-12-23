@@ -24,7 +24,9 @@ import org.tubalabs.canai.app.board.data.TicketTemplates;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.template.StarterTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
+import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
@@ -66,6 +68,19 @@ class TicketTemplateController {
     return editor(board, session, choices, TemplateFields.apply(saved, choices),
         saved.fields().name(), saved.fields().id(), saved.fields().revision(),
         TemplateFields.from(saved.fields()).included(), saved.goals());
+  }
+
+  @PostMapping("/install")
+  String install(@ModelAttribute("board") BoardBaseDbo board, @RequestParam StarterTemplate starter,
+      @RequestParam String ticketToken, HttpSession session) throws IOException {
+    FormToken.require(session, ticketToken, "Reopen Ticket templates.");
+    final TicketTemplate template = starter.create();
+    try {
+      templates.save(board, template, Optional.empty());
+    } catch (final IllegalArgumentException conflict) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, conflict.getMessage(), conflict);
+    }
+    return "redirect:/r/{id}/ticket-templates?template=" + template.fields().id();
   }
 
   @PostMapping
@@ -117,7 +132,11 @@ class TicketTemplateController {
       List<String> goals) throws IOException {
     final ModelAndView view = page.fields(new ModelAndView("board/ticket/templates"),
         board, session, form, choices);
-    return view.addObject("ticketTemplates", templates.list(board))
+    final List<TicketTemplateDbo> saved = templates.list(board);
+    final List<String> names = saved.stream().map(TicketTemplateDbo::name).toList();
+    return view.addObject("ticketTemplates", saved)
+        .addObject("starters", List.of(StarterTemplate.values()).stream()
+            .filter(item -> names.stream().noneMatch(item.getLabel()::equalsIgnoreCase)).toList())
         .addObject("templateName", name).addObject("templateId", id)
         .addObject("revision", revision).addObject("included", included)
         .addObject("goals", goals);

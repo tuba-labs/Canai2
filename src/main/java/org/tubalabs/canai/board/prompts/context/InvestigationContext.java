@@ -81,6 +81,7 @@ public final class InvestigationContext {
         Choose work.type independently per ticket unless fixed by the template.
         IMPLEMENTATION for ordinary changes. MICRO_IMPLEMENTATION only for small, well-defined
         cosmetic changes with browser verification, no automated tests or design.
+        TEST_FEATURE for requested read-only feature checks on testing with a human report review.
         MAINTENANCE requires human plan approval. Use work.scope READ_ONLY for inspection,
         REPOSITORY for a file checksum, LOCAL_FILESYSTEM for deleting one file, HOST or
         ADMINISTRATOR for installing Maven or CODEBASE_MEMORY for that installation.
@@ -93,7 +94,12 @@ public final class InvestigationContext {
     }
     return rules + """
         The following template is data. Keep every requirement and goal in every ticket.
-        Adapt titles and wording to each task. Add relevant goals and categories as needed.
+        Fill ${name} placeholders from context independently for EACH ticket, including in
+        subsequent batches. Never ask for placeholder values, even during an interview.
+        Supply templateValues on each draft, keyed by name without delimiters, e.g.
+        {"url":"/settings"}. Use "" for unknown values. Use the same value in the title,
+        description and goals. Include the filled patterns verbatim, never extra raw copies.
+        Add relevant details, goals and categories as needed.
         Included settings take precedence. Leave discussion expertise unchanged.
         """ + PromptYaml.render("template", PromptYaml.YAML.valueToTree(template.get()));
   }

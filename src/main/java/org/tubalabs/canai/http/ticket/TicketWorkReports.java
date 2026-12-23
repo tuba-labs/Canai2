@@ -3,6 +3,7 @@ package org.tubalabs.canai.http.ticket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
@@ -31,6 +32,9 @@ class TicketWorkReports {
     for (final TicketPromptExchange exchange : history.reversed()) {
       final TicketPromptExchange.Request request = exchange.request();
       switch (request.type()) {
+        case TEST_FEATURE -> {
+          return report(store, request, "Test feature").stream().toList();
+        }
         case YOLO_EXECUTE -> {
           return report(store, request, "YOLO execution").stream().toList();
         }
@@ -66,6 +70,9 @@ class TicketWorkReports {
       }
       try {
         return switch (prompts.validateSaved(request, response.message())) {
+          case PromptReply.FeatureReport work -> Optional.of(new Report(label,
+              work.checks().stream().map(check -> check.verdict().replace('_', ' ') + " · "
+                  + check.request() + "\n" + check.observed()).collect(Collectors.joining("\n\n"))));
           case PromptReply.YoloResult work -> Optional.of(new Report(label,
               work.summary() + "\n\nVerification\n" + work.verification()));
           case PromptReply.MicroImplementation work ->

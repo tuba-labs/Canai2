@@ -19,7 +19,7 @@ record TicketAgentTurn(TicketExecution execution, TicketPromptRequestDbo request
   static Optional<TicketAgentTurn> managed(TicketExecution execution,
       TicketPromptRequestDbo request, AttemptDiagnostics attempt) {
     return switch (request.type()) {
-      case CODE_HEALTH, DREAMING, DESIGN, IMPLEMENTATION, IMPLEMENTATION_RESUME,
+      case CODE_HEALTH, DREAMING, DESIGN, TEST_FEATURE, IMPLEMENTATION, IMPLEMENTATION_RESUME,
           MICRO_IMPLEMENTATION, MERGE, MERGE_RESUME, REVERT, REVERT_RESUME,
           MAINTENANCE_PLAN, MAINTENANCE_VERIFY, YOLO_PLAN, YOLO_EXECUTE -> execution.service()
               .filter(client -> !request.type().integratesTesting()

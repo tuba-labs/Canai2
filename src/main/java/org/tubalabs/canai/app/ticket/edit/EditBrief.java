@@ -11,7 +11,7 @@ import java.util.Set;
 import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.board.investigation.DraftRequirements;
 
-record EditBrief(String context, List<DraftText> original, DraftRequirements required,
+record EditBrief(String context, List<DraftText> original, List<DraftRequirements> required,
                  boolean automatic, Set<Integer> fixedTitles) {
   private static final JsonMapper JSON = JsonMapper.builder()
       .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -70,7 +70,8 @@ record EditBrief(String context, List<DraftText> original, DraftRequirements req
         throw new IllegalArgumentException("Invalid ticket fields.");
       }
       final DraftText draft = JSON.treeToValue(item, DraftText.class);
-      checked.add(draft.checked(original.get(checked.size()), required, automatic, fixedTitles));
+      final int index = checked.size();
+      checked.add(draft.checked(original.get(index), required.get(index), automatic, fixedTitles));
     }
     return List.copyOf(checked);
   }

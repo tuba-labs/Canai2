@@ -109,6 +109,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition testFeaturePrompt() {
+    return new PromptDefinition(PromptType.TEST_FEATURE, ReplyKind.TEST_FEATURE);
+  }
+
+  @Bean
   PromptDefinition microImplementationPrompt() {
     return new PromptDefinition(PromptType.MICRO_IMPLEMENTATION, ReplyKind.MICRO_IMPLEMENTATION);
   }

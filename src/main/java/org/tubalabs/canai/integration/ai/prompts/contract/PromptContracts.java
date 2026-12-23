@@ -72,7 +72,7 @@ public final class PromptContracts {
         default -> bundled.withWorkflowOutcomes(recommended, failure);
       };
       final boolean usage = kind == ReplyKind.DESIGN || kind == ReplyKind.IMPLEMENTATION
-          || kind == ReplyKind.MICRO_IMPLEMENTATION;
+          || kind == ReplyKind.TEST_FEATURE || kind == ReplyKind.MICRO_IMPLEMENTATION;
       if (usage) {
         beforeUsage.put(kind, contract(kind, bundled.withWorkflowOutcomes(typed, failure).json()));
       }

@@ -19,7 +19,7 @@ class EditBriefTest {
       List.of());
   private final EditBrief brief = new EditBrief("", List.of(new DraftText(2, "Pinned",
       "Read " + reference, List.of("Required", "Export", "Also export"))),
-      new DraftRequirements(template), true, Set.of(2));
+      List.of(new DraftRequirements(template)), true, Set.of(2));
   private final String edit = """
       [{"number":2,"title":"Pinned","text":"See %s","goals":["Export"]}]
       """.formatted(reference);

@@ -20,6 +20,7 @@ public enum PromptType {
   MAINTENANCE_PLAN,
   MAINTENANCE_EXECUTE,
   MAINTENANCE_VERIFY,
+  TEST_FEATURE,
   MICRO_IMPLEMENTATION,
   IMPLEMENTATION,
   MEMORY_CHOICE,
@@ -39,7 +40,7 @@ public enum PromptType {
   boolean supportsBlockingQuestions() {
     return switch (this) {
       case DESIGN, YOLO_PLAN, YOLO_EXECUTE, MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY,
-          MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME,
+          TEST_FEATURE, MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME,
           MERGE, MERGE_RESUME,
           REVERT, REVERT_RESUME, RELEASE_CANDIDATE -> true;
       default -> false;
@@ -55,11 +56,12 @@ public enum PromptType {
   }
 
   public boolean reportsProgress() {
-    return yolo() || maintenance() || this == DESIGN || usesResourceLeases();
+    return yolo() || maintenance() || this == DESIGN || this == TEST_FEATURE
+        || usesResourceLeases();
   }
 
   public boolean tracksKnowledge() {
-    return this == DESIGN || integratesTesting();
+    return this == DESIGN || this == TEST_FEATURE || integratesTesting();
   }
 
   public boolean integratesTesting() {

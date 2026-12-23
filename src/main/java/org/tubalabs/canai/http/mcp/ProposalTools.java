@@ -62,7 +62,8 @@ final class ProposalTools implements BoardToolSet {
         tool(board, ProposalSession.Tool.PROPOSE_BACKLOG_PLAN, required(Map.of(
             "objective", text, "consequences", text,
             "maximum", number, "assignments", array(assignment),
-            "create", array(choices("IMPLEMENTATION", "MICRO_IMPLEMENTATION", "MAINTENANCE",
+            "create", array(choices("IMPLEMENTATION", "MICRO_IMPLEMENTATION", "TEST_FEATURE",
+                "MAINTENANCE",
                 "YOLO")), "targets", links, "dependencies", links, "categories", array(text),
             "priorities", array(choices("LOW", "MEDIUM", "HIGH", "EMERGENCY")))),
             "Propose one plan for human approval. Each nonempty list permits creation of those "
@@ -71,7 +72,7 @@ final class ProposalTools implements BoardToolSet {
                 + "Maximum counts edits and created tickets including prerequisites. "
                 + "Use assignments to pin explicitly requested prerequisites to new tickets by "
                 + "absolute number and exact title. Use dependencies for edits only. "
-                + "Chat can create only implementation and micro tickets. An automatic order "
+                + "Chat can create implementation, micro and test feature tickets. An order "
                 + "can only create, using the requested maximum. Use [] for unused lists."));
   }
 

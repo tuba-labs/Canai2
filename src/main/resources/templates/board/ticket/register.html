@@ -86,6 +86,22 @@
   <th:block th:if="${dependencyReviews != null && !dependencyReviews.isEmpty()}">
     <details th:replace="~{fragments/dependency-review :: history}"></details>
   </th:block>
+  <dialog id="template-values" th:if="${templateName != null}" aria-labelledby="template-heading">
+    <form method="dialog" class="settings-editor">
+      <h2 id="template-heading" th:text="${templateName}"></h2>
+      <p class="settings-note">Enter each value once or leave it blank. You can edit the draft next.</p>
+      <template>
+        <label class="settings-row">
+          <span class="settings-label"></span>
+          <span class="settings-control"><input type="text" autocomplete="off"></span>
+        </label>
+      </template>
+      <div class="settings-actions">
+        <button class="primary-action" type="submit">Open draft</button>
+        <a class="secondary-action" th:href="@{/r/{id}/(id=${board.id})}">Cancel</a>
+      </div>
+    </form>
+  </dialog>
   <form id="ticket-editor"
         th:data-submit-progress="${editorTicket == null ? 'Registering ticket…' : 'Saving ticket…'}"
         class="settings-shell settings-pane settings-editor"
@@ -450,7 +466,8 @@
             <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
             Mark ready
           </label>
-          <label class="settings-toggle" data-implementation-only data-skip-design th:hidden="${form.ticketType != 'IMPLEMENTATION'}">
+          <label class="settings-toggle" data-implementation-only data-skip-design
+                 th:hidden="${form.ticketType != 'IMPLEMENTATION' && form.ticketType != 'TEST_FEATURE'}">
             <input type="checkbox" name="skipDesign" value="true"
                    th:checked="${form.skipDesign == 'true'}">
             Skip design
@@ -508,6 +525,7 @@
   </dialog>
   </div>
 </main>
+<script type="module" th:src="@{/ticket-values.js}" th:if="${templateName != null}"></script>
 <script type="module" th:src="@{/board-settings.js}"></script>
 <script type="module" th:src="@{/knowledge-editor.js}" th:if="${productReviews != null}"></script>
 <script type="module" th:src="@{/ticket-dependencies.js}" th:unless="${writeProtected}"></script>

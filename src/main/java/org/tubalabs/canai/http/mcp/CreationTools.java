@@ -1,8 +1,10 @@
 package org.tubalabs.canai.http.mcp;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
@@ -37,18 +39,23 @@ final class CreationTools implements BoardToolSet {
     final Map<String, Object> number = Map.of("type", "integer", "minimum", 1);
     final Map<String, Object> work = schema(Map.of(
         "type", Map.of("type", "string", "enum", List.of(
-            "IMPLEMENTATION", "MICRO_IMPLEMENTATION", "MAINTENANCE", "YOLO")),
+            "IMPLEMENTATION", "MICRO_IMPLEMENTATION", "TEST_FEATURE", "MAINTENANCE", "YOLO")),
         "scope", Map.of("type", "string", "enum", List.of("", "READ_ONLY", "REPOSITORY",
             "LOCAL_FILESYSTEM", "HOST", "ADMINISTRATOR", "CODEBASE_MEMORY")),
         "resource", Map.of("type", "string", "maxLength", 1024)));
-    final Map<String, Object> ticket = schema(Map.of("number", number, "title", text,
+    final Map<String, Object> fields = Map.of("number", number, "title", text,
         "work", work,
+        "templateValues", Map.of("type", "object", "additionalProperties", Map.of("type", "string"),
+            "description", "Values by name for this ticket. Use {} without a template."),
         "text", text, "goals", Map.of("type", "array", "items", text, "minItems", 1),
         "categories", Map.of("type", "array", "items", text),
         "attachmentIds", Map.of("type", "array", "items", text, "uniqueItems", true),
         "dependsOn", Map.of("type", "array", "items", number, "uniqueItems", true),
         "dependsOnTicketIds", Map.of("type", "array", "uniqueItems", true,
-            "items", Map.of("type", "string", "pattern", "^CA-[0-9]{6}-[A-HJ-NP-Z2-9]{6}$"))));
+            "items", Map.of("type", "string", "pattern", "^CA-[0-9]{6}-[A-HJ-NP-Z2-9]{6}$")));
+    final Map<String, Object> ticket = Map.of("type", "object", "properties", fields,
+        "additionalProperties", false, "required", fields.keySet().stream()
+            .filter(name -> !name.equals("templateValues")).toList());
     return List.of(tool(board, "inspect_creation", true,
         "Read remaining limit and up to 25 entries per list (registered, eligible, edits) "
             + "starting at first (one-based).",
@@ -112,7 +119,13 @@ final class CreationTools implements BoardToolSet {
         final String page = AgentJson.encode(session.get().inspect(board, first));
         return CallToolResult.builder().addTextContent(page).build();
       }
-      session.get().submit(board, JSON.convertValue(args, CreationBatch.class));
+      final JsonNode batch = JSON.valueToTree(args);
+      for (final JsonNode draft : batch.path("tickets")) {
+        if (draft instanceof ObjectNode object && !object.has("templateValues")) {
+          object.putObject("templateValues");
+        }
+      }
+      session.get().submit(board, JSON.convertValue(batch, CreationBatch.class));
       return CallToolResult.builder().addTextContent("ACCEPTED. End this turn.").build();
     } catch (final InvestigationConflict e) {
       return error(e.getMessage());

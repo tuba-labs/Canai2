@@ -15,16 +15,17 @@ public record DraftText(int number, String title, String text, List<String> goal
 
   DraftText checked(DraftText original, DraftRequirements required, boolean automatic,
       Set<Integer> fixedTitles) {
-    TicketFields.title(title);
+    final String heading = required.fill(title);
+    TicketFields.title(heading);
     final List<String> merged = required.goals(goals);
-    if (number != original.number || fixedTitles.contains(number) && !title.equals(original.title)
+    if (number != original.number || fixedTitles.contains(number) && !heading.equals(original.title)
         || text.isBlank() || automatic && merged.isEmpty()
         || merged.size() > original.goals.size() || goals.stream().anyMatch(String::isBlank)
         || goals.stream().distinct().count() != goals.size()
         || !references().equals(original.references())) {
       throw new IllegalArgumentException("Invalid draft edit.");
     }
-    return new DraftText(number, title, required.text(title, text), merged);
+    return new DraftText(number, heading, required.text(heading, required.fill(text)), merged);
   }
 
   private Set<UUID> references() {
