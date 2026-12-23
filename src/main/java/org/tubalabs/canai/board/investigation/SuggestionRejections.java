@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.investigation;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +21,15 @@ final class SuggestionRejections {
     }
     files.save(directory(turn.message(), turn.attempt()).resolve(number + ".yml"),
         new RejectionDbo(turn.attempt().id(), number));
+  }
+
+  void undo(Turn turn, int number) throws IOException {
+    if (!turn.rejected().contains(number)) {
+      throw new InvestigationConflict("This ticket suggestion is not rejected.");
+    }
+    final Path file = directory(turn.message(), turn.attempt()).resolve(number + ".yml");
+    files.requireFile(file);
+    Files.delete(file);
   }
 
   List<Integer> list(TurnDbo message, ExchangeDbo exchange) throws IOException {
