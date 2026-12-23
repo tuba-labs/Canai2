@@ -42,20 +42,25 @@ class SkillController {
   @GetMapping
   ModelAndView editor(@PathVariable String id, HttpSession session,
       @RequestParam Optional<String> directory,
+      @RequestParam(defaultValue = "false") boolean refresh,
       @RequestParam(defaultValue = "false") boolean create) throws IOException {
     final BoardBaseDbo board = page.board(id);
     final ModelAndView view = page.view(board, session, "skills");
     try {
-      final Library library = skills.open(board);
+      final Library library = skills.open(board, refresh);
       final SkillCatalog catalog = library.catalog();
       view.addObject("catalog", catalog).addObject("branch", library.branch());
-      final Optional<SkillCatalog.Entry> selected = directory.map(catalog::find)
-          .or(() -> catalog.entries().stream().findFirst());
       if (create) {
         view.addObject("skill", new SkillDbo("", "", ""));
       } else {
-        selected.ifPresent(entry -> view.addObject("selected", entry)
-            .addObject("skill", entry.skill()));
+        final Optional<String> selection = directory.filter(name -> !refresh
+            || catalog.entries().stream().anyMatch(entry -> entry.directory().equals(name)));
+        if (!selection.equals(directory)) {
+          view.addObject("knowledgeNotice", "The selected skill is no longer available.");
+        }
+        selection.map(catalog::find).or(() -> catalog.entries().stream().findFirst())
+            .ifPresent(entry -> view.addObject("selected", entry)
+                .addObject("skill", entry.skill()));
       }
       return view;
     } catch (final InvalidSkill e) {

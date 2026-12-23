@@ -8,7 +8,7 @@ import lombok.Builder;
 @JsonIgnoreProperties({"active", "archive", "dependencies", "hooks", "overview", "mcp", "stale"})
 @Builder(toBuilder = true)
 public record CacheLifetimesDbo(
-    Integer tickets, Integer knowledge, Integer lessons, Integer reviews,
+    Integer tickets, Integer knowledge, Integer lessons, Integer skills, Integer reviews,
     Integer investigations, Integer backgroundStatus) {
   public static final CacheLifetimesDbo DEFAULTS = builder().build();
 
@@ -16,13 +16,14 @@ public record CacheLifetimesDbo(
     tickets = Objects.requireNonNullElse(tickets, 3600);
     knowledge = Objects.requireNonNullElse(knowledge, 3600);
     lessons = Objects.requireNonNullElse(lessons, 3600);
+    skills = Objects.requireNonNullElse(skills, 3600);
     reviews = Objects.requireNonNullElse(reviews, 3600);
     investigations = Objects.requireNonNullElse(investigations, 3600);
     backgroundStatus = Objects.requireNonNullElse(backgroundStatus, 3600);
   }
 
   public void validate() {
-    if (tickets < 1 || knowledge < 1 || lessons < 1 || reviews < 1
+    if (tickets < 1 || knowledge < 1 || lessons < 1 || skills < 1 || reviews < 1
         || investigations < 1 || backgroundStatus < 1) {
       throw new IllegalArgumentException("Cache intervals must be at least one second.");
     }

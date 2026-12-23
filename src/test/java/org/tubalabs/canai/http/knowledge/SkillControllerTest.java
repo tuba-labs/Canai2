@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -85,20 +86,38 @@ class SkillControllerTest {
       throws Exception {
     mvc.perform(get("/r/team/knowledge")).andExpect(status().isOk())
         .andExpect(content().string(containsString(URL)));
-    mvc.perform(get(URL)).andExpect(status().isOk())
+    mvc.perform(get(URL).param("refresh", "true")).andExpect(status().isOk())
         .andExpect(content().string(containsString("settings-ui")))
+        .andExpect(content().string(containsString(">Refresh</button>")))
+        .andExpect(content().string(containsString("refresh=true&amp;directory=ui-design")))
         .andExpect(content().string(containsString(".agents/skills/ui-design/SKILL.md")))
         .andExpect(content().string(containsString("Ask AI")))
         .andExpect(content().string(containsString("id=\"skill-editor\"")));
     mvc.perform(get(URL).param("directory", "../private")).andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("existing repository skill")));
     when(git.read(any())).thenReturn(new Snapshot(BASE, Set.of(), Map.of(), List.of()));
-    mvc.perform(get(URL)).andExpect(status().isOk())
+    mvc.perform(get(URL)).andExpect(content().string(containsString("settings-ui")));
+    verify(git).read(any());
+    mvc.perform(get(URL).param("refresh", "true").param("directory", "ui-design"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("no longer available")))
         .andExpect(content().string(containsString("No editable skills yet")));
     mvc.perform(get(URL).param("create", "true")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Ask AI")))
         .andExpect(content().string(containsString("id=\"skill-editor\"")));
+    verify(git, times(2)).read(any());
     verify(git, never()).publish(any(), any(), any());
+  }
+
+  @Test
+  void reviewUsesTheCurrentBranchTipEvenWithAWarmCache(@Autowired MockMvc mvc) throws Exception {
+    mvc.perform(get(URL).param("refresh", "true")).andExpect(status().isOk());
+    when(git.read(any())).thenReturn(new Snapshot("b".repeat(40), Set.of("ui-design"),
+        Map.of("ui-design", TEXT + " updated"), List.of()));
+    mvc.perform(review("test", BASE).param("directory", "ui-design"))
+        .andExpect(status().isConflict());
+    mvc.perform(get(URL)).andExpect(content().string(containsString("Go updated")));
+    verify(git, times(2)).read(any());
   }
 
   @Test
@@ -114,6 +133,12 @@ class SkillControllerTest {
     when(git.publish(any(), eq(change), any())).thenReturn(new Publication("b".repeat(40), true));
     mvc.perform(confirm(key).param("instructions", "different"))
         .andExpect(redirectedUrl(URL + "?directory=ui-design"));
+    when(git.read(any())).thenReturn(new Snapshot("b".repeat(40), Set.of("ui-design"),
+        Map.of("ui-design", change.after()), List.of()));
+    mvc.perform(get(URL).param("directory", "ui-design")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Go\nTest")));
+    mvc.perform(get(URL)).andExpect(content().string(containsString("b".repeat(40))));
+    verify(git, times(2)).read(any());
     mvc.perform(confirm(key)).andExpect(status().isBadRequest());
     verify(git).publish(any(), eq(change), any());
   }
