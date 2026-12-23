@@ -1,0 +1,25 @@
+{
+  "examples": [
+    {"answer": "The testing branch contains the **new layout**."},
+    {"answer": "I attached the discussion.", "files": [{"name": "discussion.txt", "fileId": "fbe93390-358f-4b93-85c9-d58bd17336e6"}]}
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer"],
+  "properties": {
+    "answer": {"type": "string", "pattern": "\\S"},
+    "files": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "fileId"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "fileId": {"type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+        }
+      }
+    }
+  }
+}

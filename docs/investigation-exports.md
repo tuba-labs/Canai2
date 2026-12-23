@@ -1,11 +1,17 @@
 # Investigation downloads
 
-In a non-private investigation using a managed board MCP connection, ask for
+In an investigation with a managed MCP-capable engine, ask for
 a binary test sequence or a text copy of the visible discussion. For example,
 “Attach a 2 MiB file that repeats the bytes 0 through 255.” Open the download
-below the completed answer. Small inline attachments still work with other
-engines. Private conversations, interviews and ticket requests do not receive
-the generation tool.
+below the completed answer. The same links work after reopening or archiving
+the investigation. Older text and Base64 downloads keep their original links.
+If the engine cannot generate the requested file, it should explain the
+limitation and continue answering. New answers cannot attach inline content.
+
+Regular and category chats can generate downloads. A read-only conversation
+about a private ticket gets only the generator, with no board tools or
+publication access. Its files stay with the local conversation. YOLO execution,
+interviews and ticket requests do not receive the generator.
 
 ## Generation
 
@@ -24,7 +30,11 @@ The tool returns `fileId`, `name` and byte `size`. The answer selects each
 download by the returned `fileId` and exact `name` in `files`. Only the current
 attempt can collect it. Canai streams the selection into the investigation
 and assigns each saved attachment a fresh ID. The browser uses the usual
-investigation download route.
+investigation download route. Use the saved attachment in a follow-up or
+select it when creating a ticket from a regular investigation. The ticket gets
+an independent copy and new references, so deleting the chat leaves the ticket
+intact. Git-backed tickets accept files up to 50 MiB each. If a file is larger,
+remove it from the selection or use a smaller file. The original stays in chat.
 
 ## Capacity
 
@@ -37,9 +47,8 @@ Set positive integer byte counts in the application's Spring configuration.
 | `canai.exports.temporary-bytes` | 67108864 | 64 MiB shared across active attempts in one process |
 
 Each attempt can generate up to ten files. Unselected outputs count toward
-the generation limits. A reply selecting generated files must fit the file
-and total limits including any inline files. Inline-only replies keep their
-existing limits.
+the generation limits. Canai checks the file and total limits again before
+collecting the selection.
 
 Temporary output bytes are reserved in memory as they are produced. A rejected
 export releases its allocation and returns no ID. Chat can continue without

@@ -13,13 +13,14 @@ public final class DiscussionText {
   }
 
   public static List<String> messages(Conversation chat) {
-    return stream(chat).toList();
-  }
-
-  public static Stream<String> stream(Conversation chat) {
     if (chat.header().privateChat()) {
       throw new InvestigationConflict("Unavailable investigation.");
     }
+    return download(chat).toList();
+  }
+
+  /** Only for the current chat's own download. Passage search always uses messages. */
+  public static Stream<String> download(Conversation chat) {
     return chat.turns().stream().mapMulti(DiscussionText::messages);
   }
 

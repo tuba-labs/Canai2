@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.CardColor;
@@ -65,7 +66,7 @@ final class PromotionEditor {
       final Path content = directory.resolve("attachments").resolve(file.id().toString())
           .resolve("content");
       uploads.add(new TicketAttachmentUpload(file.id(), file.name(), file.mediaType(),
-          () -> files.input(content)));
+          () -> files.input(content), OptionalLong.of(file.size())));
     }
     final List<TicketPromptAttempt> history = new ArrayList<>();
     final Path attempts = directory.resolve("attempts");

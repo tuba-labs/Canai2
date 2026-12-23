@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.investigation;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Registration;
@@ -15,17 +16,28 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.tools.BoardFileSize;
 
 /** The full editor owns its submitted fields. Quick registration uses the pinned proposal. */
 final class PromotionDrafts {
   private PromotionDrafts() {
   }
 
-  static void validate(Turn turn, List<Item> items, TicketGitRepoStorage tickets) throws IOException {
+  static void validate(Turn turn, List<Item> items, TicketGitRepoStorage tickets,
+      InvestigationStore store, Conversation chat) throws IOException {
     for (final Item item : items) {
-      if (draft(turn, item).type() == TicketType.YOLO && !tickets.yoloEnabled()) {
-        throw new IllegalArgumentException("YOLO tickets are disabled for this board.");
+      if (draft(turn, item).type() == TicketType.YOLO) {
+        if (!tickets.yoloEnabled()) {
+          throw new IllegalArgumentException("YOLO tickets are disabled for this board.");
+        }
+        continue;
       }
+      // Reject the entire selection before a pending batch would lock the chat.
+      for (final UUID id : item.selection().attachmentIds()) {
+        store.requireTicketFile(chat.header().id(), chat.file(id));
+      }
+      item.editor().ifPresent(form -> form.uploads().forEach(upload ->
+          upload.size().ifPresent(BoardFileSize::requireFits)));
     }
   }
 

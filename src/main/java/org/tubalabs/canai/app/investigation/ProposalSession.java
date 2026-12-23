@@ -60,16 +60,24 @@ public final class ProposalSession implements AutoCloseable {
   private Optional<BacklogPlan> plan = Optional.empty();
   private boolean closed;
 
+  public boolean downloadsOnly() {
+    return store.local() || chat.header().privateChat();
+  }
+
   public synchronized boolean permits(BoardBaseDbo target, Tool tool) {
     final Turn turn = chat.latest().orElseThrow();
-    if (closed || !board.equals(target) || chat.header().privateChat()
+    if (closed || !board.equals(target) || chat.header().yolo()
         || turn.message().interview().isPresent()) {
       return false;
     }
+    if (tool == Tool.GENERATE_ATTACHMENT) {
+      return turn.message().kind() == Kind.CHAT && !turn.message().automatic()
+          && store.local() == chat.header().privateTicket();
+    }
+    if (downloadsOnly()) {
+      return false;
+    }
     if (turn.message().kind() == Kind.CHAT) {
-      if (tool == Tool.GENERATE_ATTACHMENT) {
-        return !store.local() && !turn.message().automatic();
-      }
       if (tool == Tool.READ_INVESTIGATION) {
         return !references.isEmpty();
       }
@@ -88,7 +96,7 @@ public final class ProposalSession implements AutoCloseable {
     if (!permits(target, Tool.GENERATE_ATTACHMENT)) {
       throw new InvestigationConflict("Attachment generation unavailable.");
     }
-    return outputs.generate(request, () -> DiscussionText.stream(chat));
+    return outputs.generate(request, () -> DiscussionText.download(chat));
   }
 
   public synchronized String passage(BoardBaseDbo target, UUID id, String query, int offset)

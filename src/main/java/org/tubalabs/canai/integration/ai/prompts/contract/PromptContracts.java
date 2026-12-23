@@ -103,18 +103,16 @@ public final class PromptContracts {
   }
 
   public ResponseContract discussion(boolean exports, boolean category, boolean knowledge) {
-    if (!exports && !category) {
+    if (exports && !category) {
       return fixed.get(ReplyKind.INVESTIGATION_CHAT);
     }
     final ObjectNode schema = schemas.get(ReplyKind.INVESTIGATION_CHAT).json().deepCopy();
-    if (exports) {
-      final ObjectNode item = schema.withObject("/properties/files/items");
-      item.withObject("/properties/fileId").put("type", "string").put("format", "uuid")
-          .put("pattern", "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$");
-      item.withArray("oneOf").addObject().putArray("required").add("fileId");
+    if (!exports) {
+      schema.withObject("/properties").remove("files");
     }
     if (!category) {
-      return new ResponseContract(ReplyKind.INVESTIGATION_CHAT, "investigation-chat-v2", schema);
+      return new ResponseContract(ReplyKind.INVESTIGATION_CHAT, "investigation-chat-basic-v1",
+          schema);
     }
     final ObjectNode change = categoryChange.json().deepCopy();
     if (!knowledge) {
@@ -122,7 +120,7 @@ public final class PromptContracts {
     }
     schema.withObject("/properties").set("categoryChange", change);
     return new ResponseContract(ReplyKind.INVESTIGATION_CHAT,
-        exports ? "category-discussion-v3" : "category-discussion-v2", schema);
+        exports ? "category-discussion-v4" : "category-discussion-basic-v1", schema);
   }
 
   public ResponseContract discovery() {
@@ -286,7 +284,7 @@ public final class PromptContracts {
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
       case REWRITE, MERGE -> "-v2";
-      case MICRO_IMPLEMENTATION -> "-v3";
+      case INVESTIGATION_CHAT, MICRO_IMPLEMENTATION -> "-v3";
       case DREAMING -> "-v4";
       case IMPLEMENTATION -> "-v12";
       default -> "-v1";

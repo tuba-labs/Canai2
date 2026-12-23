@@ -1,6 +1,6 @@
 package org.tubalabs.canai.board.investigation;
 
-import java.io.ByteArrayInputStream;
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLConnection;
@@ -28,46 +28,36 @@ final class InvestigationAttachments {
   void stageAnswer(Conversation.Turn turn, List<AnswerFile> answer, AttemptExports outputs)
       throws IOException {
     final List<TicketAttachmentUpload> uploads = new ArrayList<>();
-    final boolean generated = answer.stream().anyMatch(file -> file.fileId() != null);
     long total = 0;
     try {
       for (final AnswerFile file : answer) {
-        final int size;
-        if (file.fileId() != null) {
-          size = outputs.size(file.fileId(), file.name());
-          uploads.add(new TicketAttachmentUpload(file.name(), "application/octet-stream",
-              () -> outputs.collect(file.fileId(), file.name())));
-        } else {
-          final byte[] bytes = file.content();
-          size = bytes.length;
-          final String type = URLConnection.guessContentTypeFromStream(
-              new ByteArrayInputStream(bytes));
-          uploads.add(new TicketAttachmentUpload(file.name(),
-              type == null ? "application/octet-stream" : type,
-              () -> new ByteArrayInputStream(bytes)));
-        }
+        final int size = outputs.size(file.fileId(), file.name());
         total += size;
-        if (generated) {
-          outputs.checkSelection(answer.size(), size, total);
-        }
+        outputs.checkSelection(answer.size(), size, total);
+        uploads.add(new TicketAttachmentUpload(file.name(), "application/octet-stream",
+            () -> outputs.collect(file.fileId(), file.name())));
       }
     } catch (final ExportException e) {
       throw new InvestigationConflict(e.getMessage(), e);
-    } catch (final IllegalArgumentException e) {
-      throw new InvestigationConflict("Invalid binary file in the answer. Retry the message.", e);
     }
-    stage(files.attempt(turn.message(), turn.attempt()), turn.message().id(), uploads);
+    stage(files.attempt(turn.message(), turn.attempt()), turn.message().id(), uploads, true);
   }
 
   List<InvestigationFileDbo> answer(TurnDbo turn, ExchangeDbo exchange, List<AnswerFile> answer)
       throws IOException {
     final List<String> names = answer.stream().map(AnswerFile::name).toList();
     return list(files.attempt(turn, exchange), turn.id()).stream()
+        .filter(file -> names.contains(file.name()))
         .sorted(Comparator.comparingInt(file -> names.indexOf(file.name())))
         .map(file -> file.toBuilder().answerAttempt(Optional.of(exchange.id())).build()).toList();
   }
 
   void stage(Path message, UUID turn, List<TicketAttachmentUpload> uploads) throws IOException {
+    stage(message, turn, uploads, false);
+  }
+
+  private void stage(Path message, UUID turn, List<TicketAttachmentUpload> uploads,
+      boolean generated) throws IOException {
     final Set<UUID> ids = new HashSet<>();
     for (final TicketAttachmentUpload upload : uploads) {
       if (!ids.add(upload.id())) {
@@ -75,10 +65,12 @@ final class InvestigationAttachments {
       }
       final Path dir = message.resolve("attachments").resolve(upload.id().toString());
       files.createDirectories(dir);
-      try (final InputStream content = upload.content().open()) {
+      try (final InputStream content = new BufferedInputStream(upload.content().open())) {
+        final String type = generated ? URLConnection.guessContentTypeFromStream(content) : null;
         final long size = Files.copy(content, dir.resolve("content"));
         files.save(dir.resolve("metadata.yml"), new InvestigationFileDbo(turn, upload.id(),
-            AttachmentNames.original(upload.filename()), upload.mimeType(), size));
+            AttachmentNames.original(upload.filename()), type == null ? upload.mimeType() : type,
+            size));
       }
     }
   }

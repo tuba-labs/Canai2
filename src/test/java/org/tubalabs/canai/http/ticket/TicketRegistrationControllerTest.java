@@ -3194,8 +3194,8 @@ class TicketRegistrationControllerTest {
   @Test
   void downloadsArchivedCandidateAttachmentAfterSourceReplacement(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
-    registerBoard("snapshot", "Snapshot", true);
-    final TicketGitRepoStorage store = all.forBoard(boards.find("snapshot").orElseThrow());
+    registerBoard("rcfiles", "Archived files", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("rcfiles").orElseThrow());
     final String commit = "ab".repeat(20);
     final TicketDbo member = manualTicket(store, "Export rows");
     testedMerge(store, member, commit);
@@ -3220,7 +3220,7 @@ class TicketRegistrationControllerTest {
     store.attachments().replace(member.id(), source.id(), "Tester", "rows.csv", "text/csv",
         new ByteArrayInputStream(new byte[]{9}));
 
-    final MvcResult download = mvc.perform(get("/r/snapshot/tickets/" + id + "/attachments/"
+    final MvcResult download = mvc.perform(get("/r/rcfiles/tickets/" + id + "/attachments/"
         + copy.id())).andExpect(status().isOk()).andExpect(header().string("Content-Disposition",
             containsString(member.id() + "-rows.csv"))).andReturn();
     download.getAsyncResult();

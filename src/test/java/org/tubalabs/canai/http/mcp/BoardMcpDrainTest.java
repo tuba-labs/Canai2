@@ -212,7 +212,7 @@ class BoardMcpDrainTest {
       assertThat(page).contains("id=\"codex-mcp\"", "Install MCP configuration", "Tool catalog",
           "href=\"" + SETTINGS + "/mcp/tools\"",
           "25 registered tools", "Approved investigation plans only", "Tracking started",
-          "Non-private investigation chats only",
+          "Investigation chats only, including private ticket chats",
           "Investigation proposals for human review", "Eligible managed runs only", "Unused",
           "Implementation runs only",
           "First invocation", "Last success", "Last 7 days", "Last 30 days", "Managed agents",

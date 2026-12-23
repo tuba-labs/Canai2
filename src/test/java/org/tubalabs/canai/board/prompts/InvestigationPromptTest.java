@@ -17,6 +17,7 @@ import org.tubalabs.canai.board.investigation.InvestigationMessage;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.prompts.BoardPromptService.ChatTools;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -53,7 +54,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
     final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
         List.of(), "We removed a redundant Title field. What does that imply for other fields?");
     for (final boolean resume : List.of(false, true)) {
-      final RenderedPrompt prompt = prompts.discussion(input, true, resume, false,
+      final RenderedPrompt prompt = prompts.discussion(input, ChatTools.BOARD, resume, false,
           Optional.empty());
       assertThat(prompt.text()).contains("Removing a redundant Title field alone cannot justify "
           + "a rule for all persisted fields.", input.message());
@@ -75,8 +76,12 @@ class InvestigationPromptTest extends BoardPromptFixture {
         "summary":"Review changes","content":"Review all changes before applying them."}}
         """;
     for (final boolean resume : List.of(false, true)) {
-      final RenderedPrompt prompt = prompts.discussion(input, !privateChat, resume, false,
+      final ChatTools access = privateChat ? ChatTools.DOWNLOADS_ONLY : ChatTools.BOARD;
+      final RenderedPrompt prompt = prompts.discussion(input, access, resume, false,
           Optional.empty());
+      assertThat(prompt.text())
+          .contains("generate_attachment", "fileId", prompt.contract().schema())
+          .doesNotContain("base64", "inline files");
       assertThat(prompt.text()).doesNotContain("saveRequest", "stage_knowledge",
           "Product knowledge (PRODUCT)", "Default to no Lesson");
       assertThatThrownBy(() -> prompt.validateReply(request))

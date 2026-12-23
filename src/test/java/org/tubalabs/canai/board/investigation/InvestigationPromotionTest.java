@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
@@ -37,6 +38,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptEngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
+import org.tubalabs.canai.tools.BoardFileSize;
 
 class InvestigationPromotionTest extends TicketRepositoryFixture {
   private final UUID investigation = UUID.randomUUID();
@@ -47,6 +49,31 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
       false, ENGINE, ENGINE);
   private final Selection first = selection(1, List.of());
   private final Selection second = selection(2, List.of(1));
+
+  @Test
+  void rejectsOversizeBeforeStartingTheBatchAndKeepsTheOriginal() throws IOException {
+    final InvestigationStore chat = new InvestigationStore(checkout);
+    final InvestigationFiles files = new InvestigationFiles(checkout);
+    final Conversation original = conversation(List.of(), List.of());
+    final Turn current = original.latest().orElseThrow();
+    final InvestigationFileDbo file = new InvestigationFileDbo(turn, UUID.randomUUID(),
+        "large.bin", "application/octet-stream", BoardFileSize.MAX_BYTES + 1);
+    final Path content = new InvestigationAttachments(files).content(investigation, file);
+    Files.createDirectories(content.getParent());
+    try (final RandomAccessFile payload = new RandomAccessFile(content.toFile(), "rw")) {
+      payload.setLength(file.size());
+    }
+    final Conversation review = new Conversation(original.header(), List.of(new Turn(message, "",
+        List.of(file), current.attempt(), "", current.proposals(), List.of(), List.of())));
+    final Selection large = second.toBuilder().attachmentIds(Set.of(file.id())).build();
+    final InvestigationPromotion promotion = new InvestigationPromotion(chat, store);
+    assertThatThrownBy(() -> promotion.create(review, turn, List.of(first, large), "tester"))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("50 MiB");
+    assertThat(store.history().allIds()).isEmpty();
+    assertThat(chat.attempts.pending(message)).isEmpty();
+    assertThat(Files.size(content)).isEqualTo(file.size());
+    assertThat(promotion.create(review, turn, List.of(first), "tester")).hasSize(1);
+  }
 
   @Test
   void resumesAfterCollisionAndInterruptedReceiptWithoutUnlockingPartialWork() throws IOException {

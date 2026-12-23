@@ -119,6 +119,15 @@ public final class InvestigationExchanges {
   public void record(TurnDbo turn, HarnessResult result) throws IOException {
     final ExchangeDbo current = latest(turn);
     files.writeText(files.attempt(turn, current).resolve("response.txt"), result.response());
+    recordUsage(turn, current, result);
+  }
+
+  public void recordUsage(TurnDbo turn, HarnessResult result) throws IOException {
+    recordUsage(turn, latest(turn), result);
+  }
+
+  private void recordUsage(TurnDbo turn, ExchangeDbo current, HarnessResult result)
+      throws IOException {
     save(turn, current.toBuilder().engine(result.usedEngine().or(current::engine))
         .usage(result.usage()).context(result.context()).build());
   }
