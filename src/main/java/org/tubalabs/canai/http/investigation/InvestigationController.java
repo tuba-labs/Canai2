@@ -74,6 +74,7 @@ import org.tubalabs.canai.board.memories.CategoryDiscussion;
 import org.tubalabs.canai.board.memories.CategoryPreview;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge.Target;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
+import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
@@ -198,23 +199,29 @@ class InvestigationController {
   @PostMapping(value = "/{key}", params = "draft=true")
   ModelAndView categoryDraft(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String category, @RequestParam String instructions, @RequestParam String color,
-      @RequestParam(defaultValue = "false") boolean noColor, HttpSession session)
-      throws IOException {
-    final CategoryDraft draft = category(board, category, instructions, noColor ? "" : color);
+      @RequestParam(defaultValue = "false") boolean noColor, @RequestParam Optional<UUID> categoryId,
+      HttpSession session) throws IOException {
+    final CategoryDraft draft = category(board, category, instructions, noColor ? "" : color,
+        categoryId);
     if (access.exists(board, key)) {
       throw new InvestigationConflict("Open a fresh category investigation.");
     }
     return chat(board, key, false, true, Optional.empty(), Optional.empty(), Optional.empty(),
         session)
-        .addObject("sourceCategory", draft);
+        .addObject("sourceCategory", draft).addObject("categoryLabel", draft.name());
   }
 
-  private CategoryDraft category(BoardBaseDbo board, String name, String instructions, String color)
-      throws IOException {
-    if (!memories.forBoard(board).listCategories().contains(name)) {
-      throw new IllegalArgumentException("Reopen the category editor. This category changed.");
+  private CategoryDraft category(BoardBaseDbo board, String name, String instructions, String color,
+      Optional<UUID> expected) throws IOException {
+    final MemoryService catalog = memories.forBoard(board);
+    synchronized (catalog) {
+      if (!catalog.listCategories().contains(name)) {
+        throw new IllegalArgumentException("Reopen the category editor. This category changed.");
+      }
+      expected.ifPresent(id -> catalog.aliases().requireCurrent(name, id));
+      return new CategoryDraft(name, instructions, color,
+          catalog.aliases().primary(name).orElseThrow());
     }
-    return new CategoryDraft(name, instructions, color);
   }
 
   @GetMapping("/{key}/context-index")
@@ -249,6 +256,8 @@ class InvestigationController {
             .isYolo(source)))
         .addObject("sourceTicket", source)
         .addObject("sourceCategory", chat.header().sourceCategory().orElse(null))
+        .addObject("categoryLabel", chat.header().sourceCategory()
+            .map(sourceDraft -> sourceDraft.label(memories.aliases(board))).orElse(""))
         .addObject("sourceDream", dream.orElse(null))
         .addObject("chat", chat.header())
         .addObject("categories", chat.header().yolo() ? List.of() : categories(board))
@@ -399,7 +408,8 @@ class InvestigationController {
             template.isPresent() ? templates.available(board, template.get()) : null,
             kind == Kind.SINGLE || interview.filter(InterviewStep.SINGLE::equals).isPresent()),
         source, dream, category == null ? Optional.empty() : Optional.of(category(board, category,
-            fields.getFirst("categoryInstructions"), fields.getFirst("categoryColor"))),
+            fields.getFirst("categoryInstructions"), fields.getFirst("categoryColor"),
+            Optional.ofNullable(fields.getFirst("sourceCategoryId")).map(UUID::fromString))),
         Optional.empty(), contexts.capture(board, context, source)));
   }
 
@@ -494,7 +504,8 @@ class InvestigationController {
   CategoryDetails details(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam Optional<String> draft) throws IOException {
     final String name = draft.isPresent() ? draft.get()
-        : access.room(board, key).read().header().sourceCategory().orElseThrow().name();
+        : access.room(board, key).read().header().sourceCategory().orElseThrow()
+            .reference(memories.forBoard(board).aliases());
     final CategoryDiscussion context = CategoryDiscussion.read(tickets.forBoard(board),
         memories.forBoard(board), !memories.disabled(board));
     final String canonical = context.aliases().canonical(name);
@@ -514,7 +525,7 @@ class InvestigationController {
   CategoryPreview categoryPreview(@ModelAttribute("board") BoardBaseDbo board,
       @PathVariable UUID key, @PathVariable UUID exchange) throws IOException {
     final Conversation chat = access.room(board, key).read();
-    return application(board).preview(chat.header().sourceCategory().orElseThrow().name(),
+    return application(board).preview(chat.header().sourceCategory().orElseThrow(),
         chat.categoryRequest(exchange).categoryChange().orElseThrow());
   }
 

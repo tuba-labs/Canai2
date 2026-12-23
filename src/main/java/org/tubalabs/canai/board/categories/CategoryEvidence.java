@@ -5,6 +5,7 @@ import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 
 /** One side of a review. The model sees a bounded sample, approval checks all records. */
 public record CategoryEvidence(String name, String instructions, List<String> aliases,
+                               String categoryId, String color,
                                List<Entry> products, List<Entry> lessons, List<Usage> tickets) {
   public record Entry(String id, String summary, String content, String revision) {
     String excerpt() {

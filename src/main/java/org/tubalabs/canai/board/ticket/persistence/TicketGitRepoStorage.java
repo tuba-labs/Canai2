@@ -411,8 +411,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public void resolveCategoriesWith(MemoryService catalog) throws IOException {
-    catalog.attachTickets(this);
     categories.resolveWith(catalog);
+    catalog.attachTickets(this);
   }
 
   /** Original link identities, including retired spellings, for category impact review. */
@@ -431,11 +431,17 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         path -> new CategoryUsage(board.metadata(path), links.requireAll(path)), decision);
   }
 
+  public void migrateCategoryLinks() throws IOException {
+    final TicketCategoryMerge migration = new TicketCategoryMerge(board,
+        documents.ticketCategories(), Set.of(), categories.aliases());
+    reviewCategories(migration::migrate);
+  }
+
   /** Called only within the stable review callback. */
   public boolean mergeCategories(List<CategoryUsage> usage, Set<String> sources,
-      String destination, IoSupplier<Boolean> prepare) throws IOException {
-    return new TicketCategoryMerge(board, documents.ticketCategories(), sources, destination)
-        .apply(usage, prepare);
+      IoSupplier<Boolean> prepare) throws IOException {
+    return new TicketCategoryMerge(board, documents.ticketCategories(), sources,
+        categories.aliases()).apply(usage, prepare);
   }
 
   public record CategoryUsage(TicketMetadata ticket, List<TicketMemoryCategoryDbo> links) {

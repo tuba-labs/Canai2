@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -73,7 +74,7 @@ final class RepositoryMemoryService implements MemoryService {
   void publish(MemoryCache updated) {
     if (version != null && (!version.snapshot().equals(updated.snapshot())
         || !version.categories().equals(updated.categories())
-        || !version.aliases().equals(updated.aliases())
+        || !version.aliases().equals(updated.aliases().visible(updated.categories()))
         || !version.origins().equals(updated.origins()))) {
       version = null;
     }
@@ -87,7 +88,7 @@ final class RepositoryMemoryService implements MemoryService {
   public synchronized KnowledgeVersion current() throws IOException {
     if (version == null) {
       version = KnowledgeVersion.capture(files.root(), cache.snapshot(), cache.categories(),
-          cache.origins(), cache.aliases());
+          cache.origins(), cache.aliases().visible(cache.categories()));
     }
     return version;
   }
@@ -111,36 +112,38 @@ final class RepositoryMemoryService implements MemoryService {
   public synchronized void refreshProducts() throws IOException {
     requireWritable();
     final MemoryFiles staged = files.fresh();
-    final Map<Path, MemoryDbo> entries = staged.load();
-    if (!entries.equals(cache.memories())) {
-      // Check for an interrupted acceptance before exposing externally changed products.
-      final ReviewCache saved = suggestions.load(cache.publications());
-      saved.pending().stream().flatMap(item -> item.publication().stream())
-          .filter(item -> !item.revision().equals(item.result().revision()))
-          .map(MemorySuggestionDbo.Publication::result)
-          .forEach(item -> entries.remove(staged.path(item.memoryId()), item));
-    }
-    final CategoryAliases aliases = staged.instructions().merges().load();
-    if (!aliases.equals(cache.aliases())) {
+    final MemoryCache products = new CatalogLoader(staged, suggestions)
+        .read(LessonCache.load(List.of(), List.of()), cache.publications(),
+            suggestions.load(cache.publications()));
+    if (changedIdentities(products.aliases())) {
       refresh();
       return;
     }
-    final MemoryCache updated = cache.toBuilder().memories(entries)
-        .savedCategories(staged.loadCategories()).instructions(staged.instructions().load())
-        .colors(staged.colors().load()).build();
     files = staged;
-    publish(updated);
+    publish(products.toBuilder().lessons(cache.lessons()).reviews(cache.reviews()).build());
+  }
+
+  private boolean changedIdentities(CategoryAliases index) {
+    return !index.targets().equals(aliases().targets())
+        || !index.byId().entrySet().containsAll(aliases().byId().entrySet());
   }
 
   @Override
   public synchronized void refreshCategories() throws IOException {
     requireWritable();
     final KnowledgeFiles knowledge = suggestions.knowledge();
-    if (!knowledge.publications(true).equals(cache.publications())) {
+    final CategoryAliases index = files.registry().load(instructionFiles.merges().load());
+    if (changedIdentities(index) || !knowledge.publications(true).equals(cache.publications())) {
       refresh();
       return;
     }
-    publish(cache.toBuilder().lessons(knowledge.lessons(cache.publications())).build());
+    final LessonCache lessons = knowledge.lessons(cache.publications());
+    if (files.products() && lessons.list().stream().flatMap(lesson -> lesson.categories().stream())
+        .anyMatch(name -> !index.byId().containsKey(name))) {
+      refresh();
+      return;
+    }
+    publish(cache.toBuilder().aliases(index).lessons(lessons).build());
   }
 
   synchronized void refreshReviews() throws IOException {
@@ -175,6 +178,9 @@ final class RepositoryMemoryService implements MemoryService {
   @Override
   public synchronized void attachTickets(TicketGitRepoStorage store) throws IOException {
     forCheckout(this, store.checkout());
+    if (tickets != store && files.products() && !aliases().ids().isEmpty()) {
+      files.registry().migrateTickets(store);
+    }
     tickets = store;
     if (refreshRequired && instructionFiles.merges().pending().isPresent()) {
       refresh();
@@ -204,8 +210,12 @@ final class RepositoryMemoryService implements MemoryService {
         .entryId(existing.entryId()).build()).orElse(prepared);
     try {
       requireWritable();
-      final MemoryCache updated = cache.with(file, Optional.of(memory));
-      files.save(file.resolveSibling(memory.memoryId()), memory);
+      final CategoryAliases index = allocate(memory.category());
+      final MemoryDbo stored = memory.toBuilder().category(index.references(memory.category()))
+          .build();
+      final MemoryCache updated = cache.toBuilder().aliases(index).build()
+          .with(file, Optional.of(memory));
+      files.save(file.resolveSibling(memory.memoryId()), stored);
       publish(updated);
     } catch (final IOException e) {
       throw new UncheckedIOException("Could not save entry " + filename, e);
@@ -225,18 +235,41 @@ final class RepositoryMemoryService implements MemoryService {
       final Optional<MemoryDbo> saved = files.find(file).map(aliases()::product);
       final String filename = saved.map(MemoryDbo::memoryId).orElse(input.memoryId());
       final MemoryDbo result = aliases().product(MemoryFile.prepare(input, filename));
-      final MemoryCache updated = cache.with(file, Optional.of(result));
       if (saved.filter(result::equals).isEmpty()) {
         if (!saved.map(MemoryDbo::revision).orElse("").equals(expectedRevision)) {
           publish(cache.with(file, saved));
           throw new MemoryReviewConflict("The saved entry changed. Review the current version.");
         }
-        files.save(file.resolveSibling(filename), result);
+        final CategoryAliases index = allocate(result.category());
+        files.save(file.resolveSibling(filename),
+            result.toBuilder().category(index.references(result.category())).build());
+        return cache.toBuilder().aliases(index).build().with(file, Optional.of(result));
       }
-      return updated;
+      return cache.with(file, Optional.of(result));
     } catch (final IOException e) {
       throw new UncheckedIOException("Could not save entry " + input.memoryId(), e);
     }
+  }
+
+  /** Stage newly inferred identities without exposing uncommitted knowledge. */
+  CategoryAliases allocate(List<String> categories) throws IOException {
+    if (!files.products() || categories.stream().allMatch(name -> aliases().primary(name)
+        .isPresent())) {
+      return aliases();
+    }
+    final CategoryRegistry registry = files.registry();
+    final CategoryAliases edges = instructionFiles.merges().load();
+    final CategoryAliases existing = registry.load(edges);
+    if (changedIdentities(existing)) {
+      throw new MemoryReviewConflict("Categories changed. Refresh before saving.");
+    }
+    final Set<String> seen = new HashSet<>();
+    for (final String name : categories) {
+      if (existing.primary(name).isEmpty() && seen.add(MemoryCategoryName.key(name))) {
+        registry.create(name);
+      }
+    }
+    return registry.load(edges);
   }
 
   @Override
@@ -333,7 +366,9 @@ final class RepositoryMemoryService implements MemoryService {
   public synchronized void saveCategory(String category, String revision, String expectedColor,
       String markdown, String color) throws IOException {
     final CategoryInstructionsDbo current = reviewedCategory(category, revision, expectedColor);
-    final CategoryEditDbo edit = new CategoryEditDbo(current, markdown, expectedColor,
+    final CategoryInstructionsDbo target = new CategoryInstructionsDbo(
+        aliases().reference(category), current.markdown());
+    final CategoryEditDbo edit = new CategoryEditDbo(target, markdown, expectedColor,
         CardTint.fromRgb(color).map(CardTint::rgb).orElse(""));
     invalidate();
     instructionFiles.edits().prepare(edit);
@@ -343,8 +378,10 @@ final class RepositoryMemoryService implements MemoryService {
   @Override
   public synchronized void mergeCategory(String category, String revision, String expectedColor,
       String destination) throws IOException {
+    final String target = aliases().reference(destination);
     final CategoryInstructionsDbo retired = reviewedCategory(category, revision, expectedColor);
-    if (!listCategories().contains(destination)) {
+    if (!listCategories().contains(destination)
+        || !target.equals(aliases().reference(destination))) {
       throw new MemoryReviewConflict("Choose an existing category. Reload the category list.");
     }
     final CategoryInstructionsDbo survivor = categoryInstructions(List.of(destination)).getFirst();
@@ -357,8 +394,7 @@ final class RepositoryMemoryService implements MemoryService {
 
   private CategoryInstructionsDbo reviewedCategory(String category, String revision,
       String expectedColor) throws IOException {
-    requireWritable();
-    refresh();
+    refreshCategory(category);
     final String key = MemoryCategoryName.key(category);
     final CategoryInstructionsDbo current = cache.instructions().getOrDefault(key,
         new CategoryInstructionsDbo(category, ""));
@@ -371,10 +407,19 @@ final class RepositoryMemoryService implements MemoryService {
     return current;
   }
 
+  private void refreshCategory(String category) throws IOException {
+    requireWritable();
+    final String reference = aliases().reference(category);
+    refresh();
+    if (!reference.equals(aliases().reference(category))) {
+      throw new MemoryReviewConflict("Category changed. Reopen the category editor.");
+    }
+  }
+
   @Override
   public synchronized void saveCategoryColor(String category, Optional<CardTint> color,
       Optional<CardTint> expected) throws IOException {
-    requireWritable();
+    refreshCategory(category);
     final String key = MemoryCategoryName.key(category);
     if (!listCategories().contains(category)
         || !expected.equals(Optional.ofNullable(cache.colors().get(key)))) {
@@ -382,10 +427,10 @@ final class RepositoryMemoryService implements MemoryService {
     }
     final Map<String, CardTint> colors = new HashMap<>(cache.colors());
     if (color.isPresent()) {
-      files.colors().save(new CategoryColorDbo(category, color.get()));
+      files.colors().save(new CategoryColorDbo(aliases().reference(category), color.get()));
       colors.put(key, color.get());
     } else {
-      files.colors().clear(key);
+      files.colors().clear(MemoryCategoryName.key(aliases().reference(category)));
       colors.remove(key);
     }
     publish(cache.toBuilder().colors(colors).build());
@@ -394,7 +439,7 @@ final class RepositoryMemoryService implements MemoryService {
   @Override
   public synchronized void saveCategoryInstructions(String category, String markdown,
       String expectedRevision) throws IOException {
-    requireWritable();
+    refreshCategory(category);
     if (!listCategories().contains(category)) {
       throw new MemoryReviewConflict("Category unavailable. Reopen the category list.");
     }
@@ -406,15 +451,38 @@ final class RepositoryMemoryService implements MemoryService {
       throw new MemoryReviewConflict("Category instructions changed. Reload before saving.");
     }
     if (markdown.isBlank()) {
-      instructionFiles.clear(key);
+      instructionFiles.clear(MemoryCategoryName.key(aliases().reference(category)));
       instructions.remove(key);
     } else {
       final CategoryInstructionsDbo entry = new CategoryInstructionsDbo(
           MemoryCategoryName.require(category), markdown);
-      instructionFiles.save(entry);
+      instructionFiles.save(new CategoryInstructionsDbo(aliases().reference(category), markdown));
       instructions.put(key, entry);
     }
     publish(cache.toBuilder().instructions(instructions).build());
+  }
+
+  @Override
+  public synchronized String renameCategory(UUID id, String expected, String input)
+      throws IOException {
+    requireWritable();
+    final String name = MemoryCategoryName.normalize(input);
+    refresh();
+    aliases().requireCurrent(expected, id);
+    if (!listCategories().contains(expected)) {
+      throw new MemoryReviewConflict("Category unavailable. Reload the list.");
+    }
+    if (!MemoryCategoryName.key(expected).equals(MemoryCategoryName.key(name))
+        && aliases().primary(name).isPresent()) {
+      throw new MemoryReviewConflict(
+          "That name is already a category or an alias. Choose a different name.");
+    }
+    final CategoryDbo category = aliases().byId().get(id.toString());
+    invalidate();
+    files.registry().save(category.toBuilder().name(name).build());
+    refresh();
+    LessonService.invalidateOthers(this, files.root());
+    return name;
   }
 
   @Override
@@ -429,8 +497,9 @@ final class RepositoryMemoryService implements MemoryService {
     }
     final List<String> added = Stream.concat(cache.savedCategories().stream(), Stream.of(name))
         .sorted().toList();
-    files.saveCategories(added);
-    publish(cache.toBuilder().savedCategories(added).build());
+    final CategoryAliases index = allocate(added);
+    files.saveCategories(index.references(added));
+    publish(cache.toBuilder().aliases(index).savedCategories(added).build());
     return new CategoryCreation(name, true);
   }
 }

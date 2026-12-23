@@ -18,11 +18,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.memories.CategoryApplication;
 import org.tubalabs.canai.board.memories.CategoryDecisionDbo;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge;
@@ -69,6 +71,10 @@ public final class InvestigationStore {
     categories = new InvestigationCategories(files);
     messages = new InvestigationMessages(files, attachments, live,
         categories, exchanges, receipts, attempts, rejections);
+  }
+
+  public void resolveCategoriesWith(Supplier<CategoryAliases> index) {
+    categories.resolveWith(index);
   }
 
   public List<Preparation> preparations() throws IOException {
@@ -149,7 +155,7 @@ public final class InvestigationStore {
   public void apply(Conversation chat, CategoryDecisionDbo choice, CategoryApplication catalog)
       throws IOException {
     final Turn turn = chat.categoryRequest(choice.exchange());
-    catalog.apply(chat.header().sourceCategory().orElseThrow().name(),
+    catalog.apply(chat.header().sourceCategory().orElseThrow(),
         turn.categoryChange().orElseThrow(), choice);
     files.save(files.attempt(turn.message(), turn.attempt()).resolve("category.yml"), choice);
   }

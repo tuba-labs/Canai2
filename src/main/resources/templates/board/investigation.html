@@ -24,8 +24,9 @@
       </div>
       <button type="button" id="source-category" class="chat-text-button"
               aria-haspopup="dialog" th:if="${sourceCategory != null}"
-              th:attr="data-name=${sourceCategory.name},data-color=${sourceCategory.color},data-instructions=${sourceCategory.instructions}"
-              th:text="|Category · ${sourceCategory.name}|"></button>
+              th:attr="data-name=${sourceCategory.name},data-category-id=${sourceCategory.categoryId},
+                       data-color=${sourceCategory.color},data-instructions=${sourceCategory.instructions}"
+              th:text="|Category · ${categoryLabel}|"></button>
       <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only repository <span id="revision"></span></div>
       <div id="yolo-warning" th:hidden="${!chat.yolo}" role="status">
         <strong>YOLO · Unrestricted server access</strong>

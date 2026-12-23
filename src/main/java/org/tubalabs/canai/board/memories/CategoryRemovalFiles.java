@@ -39,7 +39,10 @@ record CategoryRemovalFiles(RepositoryFiles files, Path journal, MemoryFiles pro
       throws IOException {
     final KnowledgeVersion approved = KnowledgeVersion.read(products.root(), plan.version());
     final Set<String> keys = CategoryContents.keys(approved.aliases(), plan.category());
-    if (!approved.categories().contains(plan.category()) || !keys.containsAll(remaining.aliases())
+    if (approved.aliases().primary(plan.category())
+        .filter(id -> remaining.id() != null && !id.equals(remaining.id())).isPresent()
+        || !approved.categories().contains(plan.category())
+        || !keys.containsAll(remaining.aliases())
         || keys.stream().map(cache.aliases()::canonical).map(MemoryCategoryName::key)
             .anyMatch(target -> !keys.contains(target))
         || plan.destination().map(cache.aliases()::canonical).map(MemoryCategoryName::key)
@@ -64,7 +67,8 @@ record CategoryRemovalFiles(RepositoryFiles files, Path journal, MemoryFiles pro
 
   void apply(MemoryCache cache, CategoryContents remaining, Optional<String> destination,
       Set<String> keys) throws IOException {
-    final List<String> names = destination.map(MemoryCategoryName::require).stream().toList();
+    final List<String> names = destination.map(MemoryCategoryName::require)
+        .map(cache.aliases()::reference).stream().toList();
     final LessonFiles lessons = new LessonFiles(products.root());
     for (final LessonDbo lesson : remaining.lessons()) {
       final LessonDbo result = destination.isEmpty() ? lesson : lesson.toBuilder()
@@ -79,10 +83,15 @@ record CategoryRemovalFiles(RepositoryFiles files, Path journal, MemoryFiles pro
         products.delete(file);
       }
     }
+    clear(cache, remaining, keys, null);
+  }
+
+  void clear(MemoryCache cache, CategoryContents remaining, Set<String> keys, UUID survivor)
+      throws IOException {
     final List<String> retained = cache.savedCategories().stream()
         .filter(name -> !keys.contains(MemoryCategoryName.key(name))).toList();
     if (!retained.equals(cache.savedCategories())) {
-      products.saveCategories(retained);
+      products.saveCategories(cache.aliases().references(retained));
     }
     final CategoryInstructionFiles instructions = products.instructions();
     final CategoryColorFiles colors = products.colors();
@@ -90,6 +99,12 @@ record CategoryRemovalFiles(RepositoryFiles files, Path journal, MemoryFiles pro
       instructions.clear(key);
       colors.clear(key);
       instructions.merges().clear(key);
+    }
+    if (remaining.id() != null) {
+      final String key = MemoryCategoryName.key(remaining.id().toString());
+      instructions.clear(key);
+      colors.clear(key);
+      products.registry().retire(cache.aliases(), remaining.id(), survivor);
     }
   }
 }

@@ -45,7 +45,7 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
     }
     final boolean resume = previous.flatMap(ExchangeDbo::thread).isPresent();
     final RenderedPrompt base = discussion(service, input, chat, resume, tools);
-    final List<String> expertise = current.categories().stream()
+    final List<String> expertise = chat.categories().stream()
         .filter(name -> !included.contains(name)).toList();
     if (expertise.isEmpty()) {
       final String reset = resume && previouslySelected(chat) ? CLEAR : "";

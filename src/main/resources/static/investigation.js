@@ -243,6 +243,7 @@ composer.onsubmit = async event => {
   const category = byId("source-category")?.dataset;
   if (category && chat.revision === "new") {
     form.set("sourceCategory", category.name);
+    if (category.categoryId) form.set("sourceCategoryId", category.categoryId);
     form.set("categoryColor", category.color);
     form.set("categoryInstructions", category.instructions);
   }
