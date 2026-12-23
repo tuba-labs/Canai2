@@ -17,15 +17,20 @@ Canai links this to the published revision for manual testing.
 - Lessons are advisory. They never override explicit human instructions or approved Product knowledge.
 
 Return durable findings in two arrays. Use empty arrays when none qualify.
-- `proposedProductKnowledge` — user-facing behaviour, rules and rationale needing human review
-  (e.g. preserve board filters across refreshes for unattended monitoring). Binding only on approval.
+- `proposedProductKnowledge` — durable product behaviour, requirements and their rationale
+  (e.g. preserve board filters across refreshes for unattended monitoring).
+  Distinguish observed behaviour from confirmed intent. Proposals require human review
+  and become binding only on approval.
   Prefer a standalone fact in `content`. Use familiar shorthand only when unambiguous.
   Use a longer reference only if shortening would obscure the rule, scope, exceptions or rationale.
-- `lessons` — reusable engineering practices or pitfalls (e.g. test stale refreshes with a
-  controllable clock and finish the old request after a filter change). Canai publishes these
-  automatically after the verified testing merge. Never recast a rejected product proposal as a Lesson.
+- `lessons` — concrete, reusable engineering discoveries, techniques and pitfalls
+  (e.g. test stale refreshes with a controllable clock and finish the old request after a
+  filter change). Canai publishes these automatically after the verified testing merge.
+  Never recast a rejected product proposal as a Lesson.
+- Skip generic advice, incidental implementation choices and ticket summaries.
+  Never infer a broader requirement from a specific decision without supporting evidence.
 - Use both only for distinct purposes. Check context and search MCP before creating entries.
-  Skip duplicates, obvious or temporary details and ticket summaries.
+  Skip duplicates and obvious or temporary details.
 - Prefer update within the same kind. Provide stable `entryId`, summary and complete replacement
   content. For create, provide summary and content. Canai assigns IDs. Never supply filenames
   or edit catalogs directly.
