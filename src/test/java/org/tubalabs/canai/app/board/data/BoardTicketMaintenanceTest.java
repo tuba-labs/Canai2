@@ -71,6 +71,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.DEFAULTS);
     store = new TicketGitRepoStorage(checkout, new IdGenerator(), clock, () -> DEFAULTS);
     when(tickets.opened()).thenReturn(Map.of(board, store));
+    when(hooks.verifyForDisplay(board, store)).thenReturn(true);
   }
 
   @ParameterizedTest
@@ -112,9 +113,12 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     tick(1, 0);
     maintenance.clearCoverage(board);
     verify(hooks).invalidate(board);
+    when(hooks.verifyForDisplay(board, store)).thenReturn(false, true);
     tick(2, 1);
     verify(hooks, times(2)).verifyForDisplay(board, store);
-    tick(3, 0);
+    tick(3, 1);
+    verify(hooks, times(3)).verifyForDisplay(board, store);
+    tick(4, 0);
   }
 
   @Test

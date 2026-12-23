@@ -80,11 +80,14 @@ public class ManualTestHookCoverage {
     }
   }
 
-  public void verifyForDisplay(BoardBaseDbo board, TicketGitRepoStorage store) {
+  /** Returns false when another coverage job owns the check. */
+  public boolean verifyForDisplay(BoardBaseDbo board, TicketGitRepoStorage store) {
     final History runs = history.forJob(board, BoardJob.COVERAGE);
-    if (runs.start(Instant.now(), 0)) {
-      verify(board, store, runs, false);
+    if (!runs.start(Instant.now(), 0)) {
+      return false;
     }
+    verify(board, store, runs, false);
+    return true;
   }
 
   public void verifyNow(BoardBaseDbo board, TicketGitRepoStorage store, History runs) {

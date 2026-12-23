@@ -108,8 +108,13 @@ final class BoardTicketMaintenance {
     schedule(new Task(board.id(), Job.WORKSPACES), 60, () -> workspaces.scan(board, store));
     schedule(new Task(board.id(), Job.DEPENDENCIES), 15,
         () -> dependencies.verifyForDisplay(board, store));
-    schedule(new Task(board.id(), Job.HOOKS), times.backgroundStatus(),
-        () -> hooks.verifyForDisplay(board, store));
+    final Task coverage = new Task(board.id(), Job.HOOKS);
+    schedule(coverage, times.backgroundStatus(), () -> {
+      if (!hooks.verifyForDisplay(board, store)) {
+        // An overlapping manual check may still be using an invalidated snapshot.
+        requested.add(coverage);
+      }
+    });
   }
 
   private void scan(BoardBaseDbo board, Job job, int lifetime, TicketGitRepoStorage store) {
