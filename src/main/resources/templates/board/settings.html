@@ -257,6 +257,8 @@
               'Reload approved entries, categories and instructions.')}"></div>
           <div th:replace="~{fragments/cache-interval :: row('lessons', 'Lessons',
               'Reload advisory entries and their categories.')}"></div>
+          <div th:replace="~{fragments/cache-interval :: row('skills', 'Skills',
+              'Reload skills from the testing branch on the next visit after expiry. Saves and Refresh take effect immediately.')}"></div>
           <div th:replace="~{fragments/cache-interval :: row('reviews', 'Knowledge reviews',
               'Refresh pending proposals and ticket review counts.')}"></div>
           <div th:replace="~{fragments/cache-interval :: row('investigations', 'Investigations',

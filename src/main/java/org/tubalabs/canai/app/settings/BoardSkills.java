@@ -23,16 +23,30 @@ public class BoardSkills {
   private final BoardBaseService boards;
   private final BoardSettingsManager settings;
   private final GitSkills git;
+  private final SkillLibraryCache cache;
 
-  public Library open(BoardBaseDbo board) throws IOException {
-    final BoardBranches branches = settings.loadBranches(board);
-    final Target target = target(board, branches);
-    return new Library(target.branch(), branches, new SkillCatalog(git.read(target)));
+  public Library open(BoardBaseDbo board, boolean refresh) throws IOException {
+    synchronized (settings.branchLock(board)) {
+      final BoardBranches branches = settings.loadBranches(board);
+      if (!refresh) {
+        final Optional<Library> cached = cache.find(board, branches,
+            settings.cacheLifetimes(board).skills());
+        if (cached.isPresent()) {
+          return cached.get();
+        }
+      }
+      cache.invalidate(board);
+      final Target target = target(board, branches);
+      final Library library = new Library(target.branch(), branches,
+          new SkillCatalog(git.read(target)));
+      cache.store(board, library);
+      return library;
+    }
   }
 
   public Review review(BoardBaseDbo board, String branch, String revision,
       Optional<String> directory, SkillDbo draft) throws IOException {
-    final Library library = open(board);
+    final Library library = open(board, true);
     if (!library.branch().equals(branch) || !library.catalog().revision().equals(revision)) {
       throw new SkillConflict();
     }
@@ -42,6 +56,7 @@ public class BoardSkills {
 
   public Publication save(BoardBaseDbo board, Review review) throws IOException {
     synchronized (settings.branchLock(board)) {
+      cache.invalidate(board);
       check(board, review);
       return git.publish(target(board, review.branches()), review.change(),
           () -> writer(board, review));
