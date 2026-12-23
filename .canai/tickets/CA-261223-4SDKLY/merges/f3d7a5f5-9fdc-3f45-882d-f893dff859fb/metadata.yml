@@ -1,10 +1,9 @@
 ticketId: "CA-261223-4SDKLY"
 id: "f3d7a5f5-9fdc-3f45-882d-f893dff859fb"
-source: "71f734370e98a8109eeefd7ca3abe1d9f86a86ec"
+source: "7190cf99ef9c507ece09bbf6453e4c514a6bede0"
 inputs:
   sourceBranch: "canai/CA-261223-4SDKLY"
-  source: "71f734370e98a8109eeefd7ca3abe1d9f86a86ec"
+  source: "7190cf99ef9c507ece09bbf6453e4c514a6bede0"
   targetBranch: "test"
-  target: "c2ec54acee2a321f0bed5d3c65d52a001d6da167"
-verified: "2cb83620b416afe96a69be4d3f64b666587ca553"
+  target: "82d48b484b0238f897a73b345ab254ed8a327685"
 publicationIteration: 1
