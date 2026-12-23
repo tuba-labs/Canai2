@@ -113,6 +113,22 @@
         </div>
       </div>
     </section>
+    <section class="settings-group" aria-labelledby="drafts-title" th:if="${part == 'general'}">
+      <h2 id="drafts-title">Ticket drafting</h2>
+      <div class="settings-row">
+        <label class="settings-label" for="editTicketDrafts">Edit AI drafts</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="editTicketDrafts" th:field="*{editTicketDrafts}"
+                   aria-describedby="edit-drafts-help">
+          </div>
+          <p data-search-description class="settings-note" id="edit-drafts-help">
+            Remove unnecessary wording before review or registration. Rewrites use one extra AI
+            call. Investigations can use up to seven per batch. Draft versions stay in local logs.
+          </p>
+        </div>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="testing-title" th:if="${part == 'general'}">
       <h2 id="testing-title">Ticket testing</h2>
       <div class="settings-row">

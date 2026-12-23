@@ -252,6 +252,29 @@ class CreationLedgerTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void recoversEditedBatchThenWarnsOnInterruptedEditWithoutReplayingIt() throws IOException {
+    final TicketCreation creation = order(3, false);
+    final CreationLedger ledger = creation.ledger(store);
+    final CreationStateDbo state = creation.read();
+    ledger.stage(state, batch(draft(1), draft(2, 1)), true);
+    ledger.revise(state, ledger.stagedSelections().stream().map(item ->
+        item.toBuilder().title("Edited " + item.number()).ready(true).build()).toList());
+    final TicketCreation restarted = new InvestigationStore(checkout).creation(chat, turn);
+    final CreationLedger recovered = restarted.ledger(store);
+    assertThat(recovered.recover(state)).isTrue();
+    assertThat(restarted.read().editWarning()).isFalse();
+    assertThat(recovered.page(1)).extracting(CreationLedger.Entry::title)
+        .containsExactly("Edited 1", "Edited 2");
+    assertThat(store.tickets().listActive()).noneMatch(TicketMetadata::ready);
+    recovered.stage(restarted.read(), batch(draft(3, 2)), true);
+    final CreationLedger interrupted = restarted.ledger(store);
+    assertThat(interrupted.recover(restarted.read())).isTrue();
+    assertThat(interrupted.page(3).getFirst().title()).isEqualTo("Tree 3");
+    assertThat(restarted.read().editWarning()).isTrue();
+    assertThat(interrupted.recover(restarted.read())).isFalse();
+  }
+
+  @Test
   void invalidEdgesOrTooManyTicketsCannotStage() throws IOException {
     final TicketCreation creation = order(2, true);
     final CreationLedger ledger = creation.ledger(store);

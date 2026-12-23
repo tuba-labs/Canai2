@@ -13,6 +13,10 @@ public final class TicketAttachmentReferences {
   private TicketAttachmentReferences() {
   }
 
+  public static boolean malformed(String text) {
+    return REFERENCE.matcher(text).replaceAll("").contains("${attachment:");
+  }
+
   public static Set<UUID> in(String text) {
     return REFERENCE.matcher(text).results().map(match -> UUID.fromString(match.group(1)))
         .collect(Collectors.toUnmodifiableSet());

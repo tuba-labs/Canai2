@@ -74,7 +74,35 @@ public final class CreationLedger {
     return creation.operations.apply(tickets, state, change);
   }
 
-  public synchronized void stage(CreationStateDbo state, CreationBatch batch) throws IOException {
+  public List<Selection> stagedSelections() {
+    return staged.items().stream().map(Item::selection).toList();
+  }
+
+  public void revise(CreationStateDbo state, List<Selection> revisions) throws IOException {
+    if (staged == null || !state.equals(creation.read())
+        || revisions.size() != staged.items().size()
+        || !coverage().batch().equals(staged.id())) {
+      throw new InvestigationConflict("The staged batch changed.");
+    }
+    final List<Item> items = new ArrayList<>();
+    for (final Selection copy : revisions) {
+      final Item item = staged.items().get(items.size());
+      final Selection edit = item.selection().toBuilder().title(copy.title()).text(copy.text())
+          .goals(copy.goals()).build();
+      items.add(new Item(item.receipt(), edit));
+    }
+    final PromotionAttempt revised = new PromotionAttempt(staged.id(), List.copyOf(items));
+    verifySaved(revised, state.registered());
+    creation.store.attempts.revise(creation.turn.message(), revised);
+    staged = revised;
+  }
+
+  public void stage(CreationStateDbo state, CreationBatch batch) throws IOException {
+    stage(state, batch, false);
+  }
+
+  public synchronized void stage(CreationStateDbo state, CreationBatch batch, boolean editPending)
+      throws IOException {
     if (state.status() != Status.RUNNING || !state.equals(creation.read()) || staged != null
         || receipts.size() != state.registered() || pending().isPresent()) {
       throw new InvestigationConflict("Check the current order before submitting another batch.");
@@ -111,7 +139,7 @@ public final class CreationLedger {
     CreationAssignments.validate(tickets.dependencies(), List.copyOf(required));
     final PromotionAttempt attempt = new PromotionAttempt(UUID.randomUUID(), items);
     creation.files.save(creation.directory().resolve("coverage.yml"),
-        new Coverage(attempt.id(), batch.remaining(), batch.complete()));
+        new Coverage(attempt.id(), batch.remaining(), batch.complete(), editPending));
     creation.store.attempts.begin(creation.turn.message(), attempt);
     staged = attempt;
   }
@@ -161,8 +189,7 @@ public final class CreationLedger {
 
   private void publish(CreationStateDbo state, PromotionAttempt attempt, boolean recovery)
       throws IOException {
-    final Coverage coverage = creation.files.read(creation.directory().resolve("coverage.yml"),
-        Coverage.class);
+    final Coverage coverage = coverage();
     final int count = Math.addExact(state.registered(), attempt.items().size());
     final int total = Math.addExact(count, edits().size());
     if (state.status() != Status.RUNNING || !state.equals(creation.read())
@@ -194,8 +221,10 @@ public final class CreationLedger {
         : total == creation.maximum() ? Status.LIMIT : Status.RUNNING;
     final String error = next == Status.LIMIT
         ? "Maximum reached. Start a new order for the remaining work." : "";
+    final boolean fallback = coverage.editPending()
+        && !creation.store.attempts.edited(creation.turn.message(), attempt.id());
     creation.save(state.toBuilder().registered(count).remaining(coverage.remaining())
-        .status(next).error(error).build());
+        .status(next).error(error).editWarning(state.editWarning() || fallback).build());
     finish(attempt);
   }
 
@@ -219,6 +248,10 @@ public final class CreationLedger {
     creation.store.attempts.finish(creation.turn.message(), attempt.id());
   }
 
-  private record Coverage(UUID batch, String remaining, boolean complete) {
+  private Coverage coverage() throws IOException {
+    return creation.files.read(creation.directory().resolve("coverage.yml"), Coverage.class);
+  }
+
+  private record Coverage(UUID batch, String remaining, boolean complete, boolean editPending) {
   }
 }

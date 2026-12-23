@@ -58,7 +58,6 @@ import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
-import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 @Controller
 @RequiredArgsConstructor
@@ -185,7 +184,7 @@ class TicketRewriteController {
   }
 
   private interface RewriteAction {
-    PromptReply.Rewrite run(Consumer<HarnessProgress> updates) throws IOException;
+    BoardTicketRewriter.Suggestion run(Consumer<HarnessProgress> updates) throws IOException;
   }
 
   private static ResponseEntity<String> error(HttpStatus status, String message) {

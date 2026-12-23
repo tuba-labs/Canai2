@@ -10,6 +10,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -63,6 +64,7 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingDbo;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
@@ -137,6 +139,52 @@ class TicketRewriteControllerTest {
     when(connections.connect(any(), any())).thenReturn(Optional.of(mock(McpConnection.class)));
     doReturn(true).when(harness).enabled();
     doReturn(List.of()).when(harness).supportedChoices();
+  }
+
+  @Test
+  void independentRewriteSeesOriginalInput(@Autowired BoardSettingsManager settings)
+      throws Exception {
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .editTicketDrafts(true).build());
+    final MvcResult page = mvc.perform(get(url + "/new")).andReturn();
+    final String key = ((TicketRegistrationForm) page.getModelAndView().getModel().get("form"))
+        .rewriteKey().toString();
+    doReturn(completed(REPLY), completed("""
+        [{"number":1,"title":"Export","text":"Save filtered rows.","goals":[]}]
+        """)).when(harness).start(any());
+    mvc.perform(request(url + "/rewrite", page).param("rewriteKey", key)
+        .param("description", "Original export notes").param("goals", "Human goal")
+        .param("designEngine.harness", "codex"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Export"))
+        .andExpect(jsonPath("$.categories[0]").value("New category"))
+        .andExpect(jsonPath("$.proposedTestableGoals").isEmpty())
+        .andExpect(jsonPath("$.warning").doesNotExist());
+    final ArgumentCaptor<HarnessRequest> calls = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness, times(2)).start(calls.capture());
+    final HarnessRequest edit = calls.getAllValues().getLast();
+    assertThat(edit.prompt()).contains("Original export notes", "Human goal", "Suggested title",
+        "Verify the new behavior.");
+    assertThat(edit.thread()).isEmpty();
+    assertThat(edit.operation()).isEqualTo(HarnessRequest.Operation.TEXT_ONLY);
+    assertThat(edit.mcp()).isEmpty();
+  }
+
+  @Test
+  void invalidIndependentEditLeavesOriginalSuggestion(@Autowired BoardSettingsManager settings)
+      throws Exception {
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .editTicketDrafts(true).build());
+    final MvcResult page = mvc.perform(get(url + "/new")).andReturn();
+    final String key = ((TicketRegistrationForm) page.getModelAndView().getModel().get("form"))
+        .rewriteKey().toString();
+    doReturn(completed(REPLY), completed("""
+        [{"number":1,"title":"Changed","text":"Changed","goals":[],"ready":true}]
+        """)).when(harness).start(any());
+    mvc.perform(request(url + "/rewrite", page).param("rewriteKey", key)
+        .param("title", "Rough notes").param("designEngine.harness", "codex"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Suggested title"))
+        .andExpect(jsonPath("$.warning", containsString("original AI draft")));
+    verify(harness, times(2)).start(any());
   }
 
   @Test
