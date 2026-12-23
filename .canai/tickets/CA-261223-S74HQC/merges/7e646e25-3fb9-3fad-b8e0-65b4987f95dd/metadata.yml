@@ -1,0 +1,9 @@
+ticketId: "CA-261223-S74HQC"
+id: "7e646e25-3fb9-3fad-b8e0-65b4987f95dd"
+source: "c1f0871eb0b477dcc6be0aeb7f71b894ed89b5b8"
+inputs:
+  sourceBranch: "canai/CA-261223-S74HQC"
+  source: "c1f0871eb0b477dcc6be0aeb7f71b894ed89b5b8"
+  targetBranch: "test"
+  target: "e66e14335b2c9cafdbd32dbc8d142f0b751bd4ea"
+publicationIteration: 1
