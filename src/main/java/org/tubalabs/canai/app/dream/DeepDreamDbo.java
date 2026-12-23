@@ -43,11 +43,11 @@ public record DeepDreamDbo(boolean categories, boolean product, boolean instruct
         The general verification, update and retirement rules below do not apply to discovery.
         Report what you inspected. Leave checked and tickets empty. CREATE only. Cite exact
         repository-relative paths with concrete supporting evidence and line references.
-        Use board tools to avoid duplicates. Respect approved intent. Distinguish observed
-        implementation from confirmed requirements in the text and evidence.
+        Use board tools to avoid duplicates. Respect approved intent.
         CATEGORY names a functional area in category. Explain its purpose in content.
-        PRODUCT describes product behaviour or requirements. INSTRUCTIONS gives AI guidance
-        specific to that category. LESSON describes a reusable engineering or testing practice.
+        INSTRUCTIONS gives AI guidance specific to that category.
+        For PRODUCT, distinguish observed behaviour from confirmed intent in content and evidence.
+        For LESSON, describe a reusable engineering discovery, technique or pitfall.
         Use exact existing categories or ones proposed in this or earlier batches of this run.
         Propose only new categories and at most one instruction document per category.
         All proposals await human review. Do not suggest replacements or removals.
