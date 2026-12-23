@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Show app uptime on the Metrics page</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T15:48:32.273034700Z">23 Dec 2026 · 15:48 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Show app uptime on the Metrics page</h1>
+    <div class="meta">
+      <span>CA-261223-HVQMUD</span>
+      <a href="CA-261223-HVQMUD-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Open Metrics to see App uptime beside the latest sample time. It shows how long the current Canai instance has been running and updates automatically every five seconds.</p>
+      <p>Switch chart windows or reload the page without losing the full duration, even after several days. Uptime resets when Canai restarts. Ticket and investigation Statistics remain unchanged.</p>
+      
+      <figure>
+        <a href="CA-261223-HVQMUD-1-0.png">
+          <img src="CA-261223-HVQMUD-1-0.png" alt="Dark-themed Metrics page showing App uptime of 3d 14h 27m 05s with the six-hour chart window selected.">
+        </a>
+        <figcaption>Dark-themed Metrics page showing App uptime of 3d 14h 27m 05s with the six-hour chart window selected.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T15:48:28.850295200Z">23 Dec 2026 · 15:48 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Opening the Metrics page displays a clearly labelled App uptime value showing the elapsed duration since the current Canai application instance started.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Uptime advances automatically with the existing five-second Metrics refresh and remains accurate after reloading the page.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Changing the chart time window preserves the full uptime, including durations exceeding six hours.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>After an application restart, Metrics shows the uptime of the new instance.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ticket and investigation Statistics reports remain unchanged and do not display app uptime.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
