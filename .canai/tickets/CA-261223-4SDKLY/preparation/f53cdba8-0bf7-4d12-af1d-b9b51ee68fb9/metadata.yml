@@ -1,0 +1,13 @@
+ticketId: "CA-261223-4SDKLY"
+id: "f53cdba8-0bf7-4d12-af1d-b9b51ee68fb9"
+timing:
+  started: "2026-12-23T02:02:37.250970400Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    PROMPT: 294
+    STARTUP: 1547
+    INVOCATION: 29570
+    FIRST_INVOCATION: 29570
+    MODEL_REQUEST: 31117
+    LAUNCH: 30
