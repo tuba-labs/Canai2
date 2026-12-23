@@ -22,6 +22,10 @@
            th:text="|Dreaming · ${sourceDream.summary}|"></a>
         <span th:if="${draft}" id="dream-hint"> &middot; Evidence included on first send</span>
       </div>
+      <button type="button" id="source-category" class="chat-text-button"
+              aria-haspopup="dialog" th:if="${sourceCategory != null}"
+              th:attr="data-name=${sourceCategory.name},data-color=${sourceCategory.color},data-instructions=${sourceCategory.instructions}"
+              th:text="|Category · ${sourceCategory.name}|"></button>
       <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only <span id="revision"></span></div>
       <div id="yolo-warning" th:hidden="${!chat.yolo}" role="status">
         <strong>YOLO · Unrestricted server access</strong>
@@ -143,7 +147,7 @@
             </select>
           </span>
         </label>
-        <label th:if="${draft && yolo.enabled && sourceTicket == null && sourceDream == null}" class="yolo-choice">
+        <label th:if="${draft && yolo.enabled && sourceTicket == null && sourceDream == null && sourceCategory == null}" class="yolo-choice">
           <input type="checkbox" id="yolo-mode" aria-describedby="yolo-warning" autocomplete="off"
                  th:disabled="${engine.suggested.harness != 'codex'}">
           YOLO<span th:if="${engine.suggested.harness != 'codex'}"> requires Codex</span>

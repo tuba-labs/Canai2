@@ -16,6 +16,7 @@ record CategoryMergeFiles(RepositoryFiles files, Path directory, CategoryInstruc
   private static final ObjectMapper JSON = new ObjectMapper();
 
   CategoryAliases load() throws IOException {
+    texts.edits().recover();
     final Map<String, String> edges = new HashMap<>();
     for (final Path file : files.entries(directory)) {
       if (file.getFileName().toString().endsWith(".alias")) {
@@ -53,7 +54,9 @@ record CategoryMergeFiles(RepositoryFiles files, Path directory, CategoryInstruc
         || !(after.equals(plan.survivor().markdown()) || after.equals(plan.resolved()))) {
       throw new IOException("Conflicting edits during category merge. Inspect the journal.");
     }
-    if (!plan.resolved().isEmpty()) {
+    if (plan.edit() != null) {
+      texts.edits().apply(plan.edit());
+    } else if (!plan.resolved().isEmpty()) {
       texts.save(new CategoryInstructionsDbo(name, plan.resolved()));
     }
     files.writeText(path(source), JSON.writeValueAsString(

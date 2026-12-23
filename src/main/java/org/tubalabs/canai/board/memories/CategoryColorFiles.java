@@ -9,14 +9,14 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import org.tubalabs.canai.board.CardColor;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 record CategoryColorFiles(RepositoryFiles files, Path directory) {
   private static final ObjectMapper JSON = new ObjectMapper();
 
-  Map<String, CardColor> load() throws IOException {
-    final Map<String, CardColor> colors = new HashMap<>();
+  Map<String, CardTint> load() throws IOException {
+    final Map<String, CardTint> colors = new HashMap<>();
     for (final Path file : files.entries(directory)) {
       if (file.getFileName().toString().endsWith(".color")) {
         final CategoryColorDbo entry = JSON.readValue(files.text(file), CategoryColorDbo.class);
