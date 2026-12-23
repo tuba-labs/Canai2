@@ -16,8 +16,50 @@ export function setupOrder(dialog) {
     dialog.querySelector("[value=suggest]").textContent =
       auto ? "Prepare plan" : single ? "Prepare draft" : "Prepare drafts";
   }
+  const form = dialog.querySelector("form");
+  const selector = form.elements.template;
+  const previous = new Map();
+  function applyTemplate() {
+    const preset = selector?.selectedOptions[0]?.dataset || {};
+    const note = document.getElementById("order-template-note");
+    note.hidden = !selector?.value;
+    note.textContent = (preset.type?.replaceAll("_", " ") || "Type suggested per ticket")
+      + " · Template fields apply to every draft. Expertise stays unchanged.";
+    function set(input, value) {
+      if (value != null) {
+        if (!previous.has(input)) previous.set(input, input.type === "checkbox" ? input.checked : input.value);
+      } else {
+        if (!previous.has(input)) return;
+        value = previous.get(input);
+        previous.delete(input);
+      }
+      if (input.type === "checkbox") input.checked = String(value) === "true";
+      else {
+        if (value && !Array.from(input.options).some(o => o.value === value)) {
+          input.add(new Option(value, value));
+        }
+        input.value = value;
+        input.dispatchEvent(new Event("change"));
+      }
+      input.disabled = previous.has(input);
+    }
+    for (const key of ["ready", "skipDesign", "aiTests"]) {
+      set(form.elements[key], key === "ready" && preset.type === "YOLO" ? "false" : preset[key]);
+    }
+    for (const key of ["design", "implementation"]) {
+      const engine = part => form.elements[key + "Engine." + part];
+      const harness = engine("harness");
+      const model = engine("model");
+      if (preset[key] && !previous.has(model)) previous.set(model, model.value);
+      set(harness, preset[key]);
+      set(model, preset[key] ? preset[key + "Model"] || "" : null);
+      set(engine("effort"), preset[key] ? preset[key + "Effort"] || "" : null);
+    }
+  }
+  if (selector) selector.onchange = applyTemplate;
   automatic.onchange = () => {
-    ready.checked = !automatic.checked && ready.defaultChecked;
+    if (previous.has(ready)) previous.set(ready, !automatic.checked && ready.defaultChecked);
+    else ready.checked = !automatic.checked && ready.defaultChecked;
     update();
   };
   for (const radio of interview) radio.onchange = update;
@@ -40,6 +82,8 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
     "Maximum " + order.maximum, order.ready ? "Mark ready" : "Leave unready",
     order.skipDesign ? "Skip design" : "Design stage", order.aiTests ? "AI tests" : "No AI tests"
   ];
+  if (turn.preset) settings.unshift(turn.preset.name);
+  if (page.dataset.enabled === "true") settings.push("YOLO always stays unready");
   const detail = element("div", settings.join(" · "), "settings-note");
   const engines = [order.design, order.implementation].filter(Boolean).map(engine =>
     [engine.harness, engine.mode?.modelName, engine.effort].filter(Boolean).join(" / "));

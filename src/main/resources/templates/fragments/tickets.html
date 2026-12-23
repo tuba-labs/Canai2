@@ -1,6 +1,32 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
+<th:block th:fragment="createTicket(icon)">
+    <a th:if="${icon}" class="lane-icon" aria-label="Create Ticket" title="Create Ticket"
+       th:href="@{/r/{id}/tickets/new(id=${board.id})}">
+      <svg class="lane-create" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"
+           aria-hidden="true">
+        <path fill-rule="evenodd"
+              d="M3 3.5h18a2 2 0 0 1 2 2V9a3 3 0 0 0 0 6v3.5a2 2 0 0 1-2 2H3
+                 a2 2 0 0 1-2-2V15a3 3 0 0 0 0-6V5.5a2 2 0 0 1 2-2Z
+                 M10.5 6.5h3v4h4v3h-4v4h-3v-4h-4v-3h4Z"/>
+      </svg>
+    </a>
+    <a th:unless="${icon}" class="primary-action"
+       th:href="@{/r/{id}/tickets/new(id=${board.id})}">Create Ticket</a>
+    <details class="template-menu" id="ticket-template-menu" th:if="${!#lists.isEmpty(ticketTemplates)}">
+      <summary class="lane-icon" aria-label="Create Ticket from template" title="Create Ticket from template">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="m5 8 5 5 5-5"/>
+        </svg>
+      </summary>
+      <div class="ticket-options">
+        <a th:each="item : ${ticketTemplates}" th:text="${item.name}"
+           th:href="@{/r/{id}/tickets/new(id=${board.id},template=${item.id})}"></a>
+        <a th:href="@{/r/{id}/ticket-templates(id=${board.id})}">Manage templates</a>
+      </div>
+    </details>
+</th:block>
 <section class="board-running" id="running-tickets" th:fragment="running(tickets)"
          aria-labelledby="running-title" data-stage="RUNNING">
   <div class="running-heading">
@@ -31,16 +57,7 @@
             th:text="|Retry failed (${retryCount})|"></button>
   </div>
   <div class="lane-toolbar" th:if="${stage == 'TODO'}" role="group" aria-label="To do actions">
-    <a class="lane-icon" aria-label="Create Ticket" title="Create Ticket"
-       th:href="@{/r/{id}/tickets/new(id=${board.id})}">
-      <svg class="lane-create" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"
-           aria-hidden="true">
-        <path fill-rule="evenodd"
-              d="M3 3.5h18a2 2 0 0 1 2 2V9a3 3 0 0 0 0 6v3.5a2 2 0 0 1-2 2H3
-                 a2 2 0 0 1-2-2V15a3 3 0 0 0 0-6V5.5a2 2 0 0 1 2-2Z
-                 M10.5 6.5h3v4h4v3h-4v4h-3v-4h-4v-3h4Z"/>
-      </svg>
-    </a>
+    <th:block th:replace="~{fragments/tickets :: createTicket(true)}"></th:block>
     <div class="lane-selection">
       <button th:replace="~{fragments/tickets :: selectAll}"></button>
       <details id="todo-menu" class="selection-menu" hidden>

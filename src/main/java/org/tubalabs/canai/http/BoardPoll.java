@@ -20,7 +20,7 @@ class BoardPoll {
       "testingBranch", "intellijUrl", "activeRelease", "releaseRunning", "releaseReview",
       "releaseMessage", "releaseRecovery", "includedTickets", "investigations",
       "investigationProgress", "investigationError", "appPromptUpdate", "boardPromptUpdate", "ticketDataStale",
-      "pendingCount", "deployment");
+      "pendingCount", "deployment", "ticketTemplates");
   private final Map<String, View> recent = new LinkedHashMap<>();
 
   synchronized void prepare(HttpServletRequest request, HttpServletResponse response,

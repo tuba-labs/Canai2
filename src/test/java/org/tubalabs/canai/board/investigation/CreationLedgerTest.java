@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.investigation.CreationBatch.Draft;
 import org.tubalabs.canai.board.investigation.CreationStateDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
@@ -18,8 +19,12 @@ import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.TicketWork;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Origin;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.board.ticket.template.TicketTemplate;
+import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -32,9 +37,12 @@ class CreationLedgerTest extends TicketRepositoryFixture {
   private Conversation chat;
 
   private TicketCreation order(int maximum, boolean ready) throws IOException {
+    return order(new TicketOrder(true, maximum, ready, true, false, ENGINE, CODER));
+  }
+
+  private TicketCreation order(TicketOrder order) throws IOException {
     final InvestigationStore investigations = new InvestigationStore(checkout);
     final InvestigationDbo header = investigations.create("Trees");
-    final TicketOrder order = new TicketOrder(true, maximum, ready, true, false, ENGINE, CODER);
     final TurnDbo message = new TurnDbo(header.id(), turn, 1, Kind.BREAKDOWN, CLOCK.instant(),
         Optional.empty(), Optional.empty(), Optional.of(order));
     final ExchangeDbo plan = ExchangeDbo.begin(turn, 1).toBuilder()
@@ -53,6 +61,63 @@ class CreationLedgerTest extends TicketRepositoryFixture {
 
   private static CreationBatch batch(Draft... drafts) {
     return new CreationBatch(List.of(drafts), "More trees", false);
+  }
+
+  @Test
+  void resumesMixedTemplateBatchWithoutAuthorizingYolo() throws IOException {
+    final TicketTemplateDbo fields = TicketTemplateDbo.builder().id(UUID.randomUUID())
+        .revision(UUID.randomUUID()).name("Common").priority(TicketPriority.HIGH).color("TEAL")
+        .description("Check all seasons.").goals(1).categories(1).branchSuffix("season").build();
+    final TicketTemplate template = new TicketTemplate(fields, List.of("Spring"), List.of("Trees"));
+    final EngineChoice codex = new EngineChoice("codex", null, null);
+    final TicketCreation creation = order(new TicketOrder(true, 4, true, true, true, ENGINE, codex,
+        fields.revision(), template));
+    final CreationLedger ledger = creation.ledger(store);
+    final CreationBatch batch = batch(typed(1, TicketWork.IMPLEMENTATION),
+        typed(2, new TicketWork(TicketType.MICRO_IMPLEMENTATION, "", "")),
+        typed(3, new TicketWork(TicketType.MAINTENANCE, "REPOSITORY", "trees.txt")),
+        typed(4, new TicketWork(TicketType.YOLO, "", "")));
+    final CreationStateDbo state = creation.read();
+    assertThatThrownBy(() -> ledger.stage(state, batch)).hasMessageContaining("disabled");
+    assertThat(store.tickets().listActive()).isEmpty();
+    store.allowYoloWhen(() -> true);
+    ledger.stage(state, batch);
+    open();
+    store.allowYoloWhen(() -> true);
+    final TicketCreation restarted = new InvestigationStore(checkout).creation(chat, turn);
+    final CreationLedger recovered = restarted.ledger(store);
+    assertThat(recovered.recover(state)).isTrue();
+    final List<CreationLedger.Entry> entries = recovered.page(1);
+    assertThat(entries).hasSize(4);
+    for (final CreationLedger.Entry entry : entries) {
+      final TicketMetadata ticket = store.metadata(entry.id());
+      assertThat(ticket.type()).isEqualTo(batch.tickets().get(entry.number() - 1).work().type());
+      assertThat(ticket.ready()).isEqualTo(entry.number() != 4);
+      assertThat(ticket.priority()).isEqualTo(TicketPriority.HIGH);
+      assertThat(ticket.color()).contains(CardColor.TEAL);
+      assertThat(store.description(entry.id())).contains("Check all seasons.", "More work");
+      assertThat(store.children(entry.id()).goals()).extracting(goal -> goal.text())
+          .containsExactly("Spring", "Summer");
+      assertThat(store.children(entry.id()).categories()).extracting(item -> item.categoryId())
+          .containsExactlyInAnyOrder("Trees", "Fields");
+      if (entry.number() > 1) {
+        assertThat(entry.prerequisites()).containsExactly(entries.get(entry.number() - 2).id());
+      }
+    }
+    final TicketMetadata micro = store.metadata(entries.get(1).id());
+    assertThat(micro.suggestedDesignEngine()).isEqualTo(codex);
+    assertThat(micro.skipDesign()).isTrue();
+    assertThat(micro.aiTests()).isFalse();
+    assertThat(micro.branchName()).endsWith("_season");
+    assertThat(store.metadata(entries.get(2).id()).maintenance().orElseThrow().resource())
+        .isEqualTo("trees.txt");
+    assertThat(recovered.recover(restarted.read())).isFalse();
+  }
+
+  private static Draft typed(int number, TicketWork work) {
+    return new Draft(number, "Work " + number, "More work", List.of("Summer", "Spring"),
+        List.of("trees", "Fields"), List.of(), number == 1 ? List.of() : List.of(number - 1),
+        work);
   }
 
   @Test

@@ -35,6 +35,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.TicketTemplates;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.dream.DreamInvestigation;
@@ -84,6 +85,7 @@ class InvestigationController {
   private final BoardSettingsManager settings;
   private final HarnessRegistry harnesses;
   private final BoardMemoryManager memories;
+  private final TicketTemplates templates;
 
   @ModelAttribute("board")
   BoardBaseDbo board(@PathVariable String id, HttpServletRequest request) throws IOException {
@@ -156,6 +158,7 @@ class InvestigationController {
             .filter(turn -> turn.message().kind() == Kind.CHAT && !turn.answer().isEmpty())
             .count())
         .addObject("ticketOrder", TicketOrderForm.from(defaults))
+        .addObject("ticketTemplates", chat.header().yolo() ? List.of() : templates.list(board))
         .addObject("harnesses", harnesses.all())
         .addObject("modelsByHarness", harnesses.modelsByHarness())
         .addObject("ticketDefaults", defaults)
@@ -208,6 +211,7 @@ class InvestigationController {
   void send(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision, @RequestParam(defaultValue = "CHAT") Kind kind,
       @ModelAttribute TicketOrderForm order,
+      @RequestParam Optional<UUID> template,
       @RequestParam Optional<InterviewStep> interview,
       @RequestParam MultiValueMap<String, String> fields,
       @RequestParam(defaultValue = "") String text,
@@ -263,6 +267,7 @@ class InvestigationController {
     room.send(revision, new InvestigationMessage(kind, text,
         TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, expertise,
         interview, order.selection(harnesses,
+            template.isPresent() ? templates.available(board, template.get()) : null,
             kind == Kind.SINGLE || interview.filter(InterviewStep.SINGLE::equals).isPresent()),
         source, dream));
   }

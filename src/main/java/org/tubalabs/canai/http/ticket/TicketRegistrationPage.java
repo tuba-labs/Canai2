@@ -72,12 +72,18 @@ class TicketRegistrationPage {
   private ModelAndView render(BoardBaseDbo board, HttpSession session, TicketRegistrationForm form,
       Choices choices, HttpStatus status, TicketMetadata owner, TicketGitRepoStorage store) {
     final ModelAndView view = new ModelAndView("board/ticket/register", status);
+    return fields(dependencies.render(view, board, form.dependsOn(), owner, store),
+        board, session, form, choices);
+  }
+
+  ModelAndView fields(ModelAndView view, BoardBaseDbo board, HttpSession session,
+      TicketRegistrationForm form, Choices choices) {
     try {
       view.addObject("yolo", settings.yolo(board));
     } catch (final IOException error) {
       log.warn("YOLO settings unavailable for {}", board.id(), error);
     }
-    return dependencies.render(view, board, form.dependsOn(), owner, store)
+    return view
         .addObject("board", board)
         .addObject("form", form)
         .addObject("ticketToken", FormToken.forSession(session))

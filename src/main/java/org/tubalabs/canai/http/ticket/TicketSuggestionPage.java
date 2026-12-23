@@ -22,7 +22,10 @@ import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
+import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.template.TicketTemplate;
+import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
@@ -57,15 +60,19 @@ class TicketSuggestionPage {
     model.addAttribute("selectedFiles", draft.attachmentIds());
     model.addAttribute("goalRows", draft.proposedTestableGoals().stream()
         .map(text -> new TicketGoalEdit(Optional.empty(), text)).toList());
-    final TicketRegistrationForm form = new TicketRegistrationForm(draft.title(), draft.text(), "",
-        InvestigationPromotion.PRIORITY.name(), "",
+    final Optional<TicketTemplateDbo> fields = latest.message().order().map(TicketOrder::template)
+        .map(TicketTemplate::fields);
+    final TicketRegistrationForm form = new TicketRegistrationForm(draft.title(), draft.text(),
+        fields.map(TicketTemplateDbo::branchSuffix).orElse(""),
+        fields.map(TicketTemplateDbo::priority).orElse(InvestigationPromotion.PRIORITY).name(),
+        fields.map(TicketTemplateDbo::color).orElse(""),
         ready.orElse(defaults.markReadyByDefault()).toString(),
         skipDesign.orElse(defaults.skipDesignByDefault()).toString(),
         aiTests.orElse(defaults.aiTestsByDefault()).toString(),
         TicketEngineSelection.from(draft.designEngine().toChoice()),
         TicketEngineSelection.from(draft.implementationEngine().toChoice()),
         choices.aliases().selection(draft.categories()),
-        List.of(), null, null, null, null);
+        List.of(), null, draft.work().type().name(), draft.work().scope(), draft.work().resource());
     return page.render(board, session, form, choices, HttpStatus.OK);
   }
 

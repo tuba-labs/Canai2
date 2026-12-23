@@ -30,6 +30,7 @@ import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.prompts.InvestigationPrompt;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -140,11 +141,14 @@ public class InvestigationRunner {
     final String branch = settings.loadBranches(board).testingBranch()
         .orElseThrow(() -> new AgentException("Choose a testing branch."));
     final String commit = git.refresh(checkout, boards.remote(board), branch, updates.timer());
+    final boolean yolo = (fork || interview) && settings.yolo(board).enabled();
+    final String guidance = fork || interview
+        ? InvestigationContext.ticketInstructions(chat, yolo) : "";
     final RenderedPrompt rendered;
     try (final Span ignored = updates.timer().measure(Phase.PROMPT)) {
       final Investigation input = new Investigation(branch, commit,
           previous.flatMap(ExchangeDbo::commit), store.references(chat, fork || interview),
-          InvestigationContext.message(chat));
+          guidance + InvestigationContext.message(chat), yolo);
       final InvestigationPrompt prompt = InvestigationPrompt.render(prompts.forBoard(board),
           input, chat, !store.local() && harness.supportsBoardMcp());
       rendered = thread.isPresent() ? prompt.rendered()
@@ -172,6 +176,14 @@ public class InvestigationRunner {
     store.exchanges().record(turn, result);
     final PromptReply reply = rendered.validateReply(result.response());
     if (reply instanceof PromptReply.Proposals proposals) {
+      for (final PromptReply.Proposal proposal : proposals.tickets()) {
+        final PromptReply.Proposal resolved = turn.order().map(order -> order.apply(proposal))
+            .orElse(proposal);
+        if (resolved.work().type() == TicketType.YOLO
+            && (!yolo || !"codex".equals(resolved.implementationEngine().harness()))) {
+          throw new IllegalArgumentException("YOLO requires board enablement and Codex.");
+        }
+      }
       final List<UUID> files = chat.files().map(InvestigationFileDbo::id).toList();
       if (turn.kind() == Kind.SINGLE && proposals.tickets().size() != 1
           || proposals.tickets().stream().anyMatch(item -> !files.containsAll(item.attachmentIds()))) {
@@ -194,7 +206,8 @@ public class InvestigationRunner {
         .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
     final Investigation input = new Investigation(plan.branch().orElseThrow(),
         plan.commit().orElseThrow(), Optional.empty(), store.references(context, true),
-        InvestigationContext.transcript(context));
+        InvestigationContext.ticketInstructions(context, settings.yolo(board).enabled())
+            + InvestigationContext.transcript(context));
     final String prompt = prompts.forBoard(board).creationBatch(input, state, creation.maximum());
     final UUID batch = UUID.randomUUID();
     final Path directory = logs.directory(board, context.header().id()).resolve(batch.toString());

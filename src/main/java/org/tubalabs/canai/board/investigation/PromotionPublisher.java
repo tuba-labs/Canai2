@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.investigation.PromotionAttempt.Item;
 import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Origin;
@@ -63,7 +64,8 @@ final class PromotionPublisher {
           throw new InvestigationConflict("Restore the published ticket receipt before resuming.");
         }
         tickets.tickets().find(receipt.ticketId())
-            .filter(ticket -> ticket.version() == 1 && !ticket.ready())
+            .filter(ticket -> ticket.type() != TicketType.YOLO && ticket.version() == 1
+                && !ticket.ready())
             .ifPresent(ticket -> tickets.tickets().saveTicket(
                 ticket.toBuilder().ready(true).build()));
       }
@@ -113,15 +115,7 @@ final class PromotionPublisher {
       copies.add(new TicketAttachmentUpload(copy, file.name(), file.mediaType(),
           () -> store.open(id, file)));
     }
-    final Optional<TicketOrder> order = turn.message().order();
-    final TicketDraft draft = item.editor().map(Registration::draft).orElseGet(() ->
-        TicketDraft.builder().title(edit.title()).text(edit.text())
-            .priority(InvestigationPromotion.PRIORITY).branchSuffix("")
-            .skipDesign(edit.skipDesign()).aiTests(edit.aiTests())
-            .designEngine(order.map(TicketOrder::design).orElseGet(() ->
-                turn.proposal(edit.number()).designEngine().toChoice()))
-            .implementationEngine(order.map(TicketOrder::implementation).orElseGet(() ->
-                turn.proposal(edit.number()).implementationEngine().toChoice())).build());
+    final TicketDraft draft = PromotionDrafts.draft(turn, item);
     final TicketDraft fields = draft.toBuilder().ready(false)
         .text(rewrite(edit.text(), references))
         .candidateId(Optional.of(item.receipt().ticketId())).build();

@@ -12,6 +12,8 @@ Decide whether this investigation needs any clarification before drafting ticket
 - Put all questions in questions, one focused decision per item, up to four per round.
   Ask follow-ups only for new material uncertainties. Do not repeat skipped questions.
   Return "questions": [] when no further questions are needed.
+- Discuss applicable ticket types and maintenance access when material. Where enabled,
+  clarify unrestricted work without performing it or treating discussion as authorization.
 - Never generate proposals in this turn. End the turn without waiting for chat.
 
 ${repository}

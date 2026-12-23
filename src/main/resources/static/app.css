@@ -524,7 +524,8 @@ h1 {
 .board-form .settings-actions[inert] { cursor: progress; }
 
 .settings-filter input, .settings-control > input, .settings-control > select,
-.notification-settings textarea, .youtube-settings textarea {
+.notification-settings textarea, .youtube-settings textarea,
+.template-page textarea, #ticket-options select[name=template] {
   width: 100%;
   min-height: 2.45rem;
   padding: .4rem .55rem;
@@ -3333,4 +3334,38 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 @media (max-width: 40rem) {
   .rc-grid { grid-template-columns: minmax(0, 1fr); }
   .rc-lane { min-height: auto; }
+}
+
+.template-menu { position: relative; margin-inline-start: -.4rem; }
+.template-menu summary { list-style: none; width: 1.65rem; color: light-dark(#155bc4, #88c5ff); }
+.template-menu .ticket-options {
+  inset-inline: -2rem auto;
+  width: max-content;
+  max-width: min(20rem, 80vw);
+  max-height: 45vh;
+  overflow: auto;
+}
+.template-menu a { display: block; padding: .55rem .8rem; overflow-wrap: anywhere; }
+.template-menu a:hover, .template-list [aria-current] { background: var(--selected); }
+.template-menu a:last-child { border-top: 1px solid var(--line); }
+.template-page { max-width: 60rem; margin-inline: auto; }
+.template-list { display: flex; gap: .5rem; flex-wrap: wrap; margin-block: 1rem; }
+.template-list a { overflow-wrap: anywhere; white-space: normal; }
+.template-page form { --settings-label-width: 14rem; --settings-gap: 1rem; }
+.template-page .settings-control { width: 100%; }
+.template-page fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.template-page fieldset:disabled { opacity: .6; }
+.template-page .engine-inputs { padding: 0; --settings-label-width: 6rem; }
+.template-page :is(input:not([type=checkbox]), textarea, select) { width: 100%; }
+.template-page textarea { resize: vertical; }
+.template-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  max-height: 14rem;
+  overflow: auto;
+  gap: .3rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 42rem) {
+  .template-page .settings-row { grid-template-columns: minmax(0, 1fr); }
 }

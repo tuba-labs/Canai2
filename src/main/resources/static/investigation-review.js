@@ -183,6 +183,28 @@ export function review(turn, files, board, post, source) {
         card.querySelector("[name=" + field + "]").checked = turn.order[field];
       }
     }
+    const type = draft.work?.type || "IMPLEMENTATION";
+    const summary = card.querySelector(".proposal-summary");
+    const label = type === "MICRO_IMPLEMENTATION" ? "Micro implementation"
+      : type === "YOLO" ? "YOLO" : type === "MAINTENANCE" ? "Maintenance" : "Implementation";
+    const info = [label, draft.work?.scope, draft.work?.resource, turn.preset?.branchSuffix,
+      turn.preset?.color].filter(Boolean);
+    if (type === "YOLO") {
+      info.push("Unrestricted server access can permanently delete data or restart the server."
+        + " Registration leaves this ticket unready. Authorize execution separately.");
+    }
+    summary.append(element("p", info.join(" · "), type === "YOLO" ? "yolo-warning" : "chat-info"));
+    if (turn.preset?.priority) {
+      const priority = summary.querySelector(".ticket-priority-static");
+      priority.replaceWith(element("span", turn.preset.priority));
+    }
+    if (type !== "IMPLEMENTATION") {
+      for (const key of type === "YOLO" ? ["ready", "skipDesign", "aiTests"] : ["skipDesign", "aiTests"]) {
+        const field = card.querySelector("[name=" + key + "]");
+        field.checked = key === "skipDesign" && type === "MICRO_IMPLEMENTATION";
+        field.disabled = field.parentElement.hidden = true;
+      }
+    }
     list.append(card);
     const url = source ? new URL("/r/" + board + "/tickets/new", location.origin) : null;
     if (url) url.search = new URLSearchParams({ ...source, proposal: number });

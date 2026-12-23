@@ -150,6 +150,25 @@
     <form method="dialog" th:object="${ticketOrder}">
       <template th:replace="~{fragments/engine-choice :: models}"></template>
       <h2>Create tickets</h2>
+      <label class="settings-row" th:unless="${#lists.isEmpty(ticketTemplates)}">
+        <span class="settings-label">Ticket template</span>
+        <select name="template">
+          <option value="">No template</option>
+          <option th:each="item : ${ticketTemplates}" th:value="${item.id}" th:text="${item.name}"
+                  th:disabled="${item.ticketType?.name() == 'YOLO' && !yolo.enabled}"
+                  th:attr="data-ready=${item.ready},data-skip-design=${item.skipDesign},
+                    data-ai-tests=${item.aiTests},data-type=${item.ticketType},
+                    data-design=${item.designEngine?.harness},data-design-model=${item.designEngine?.mode?.modelName},
+                    data-design-effort=${item.designEngine?.effort},
+                    data-implementation=${item.implementationEngine?.harness},
+                    data-implementation-model=${item.implementationEngine?.mode?.modelName},
+                    data-implementation-effort=${item.implementationEngine?.effort}"></option>
+        </select>
+      </label>
+      <p class="settings-note" id="order-template-note" hidden></p>
+      <p th:if="${yolo.enabled}" class="yolo-warning">YOLO tickets stay unready, even with Mark ready.
+        Unrestricted Codex execution can permanently delete server data or restart the server.
+        Each attempt requires separate human authorization.</p>
       <p>The AI will use this conversation and ask only if a decision affects what to build.</p>
       <div class="settings-row" role="group" aria-labelledby="ticket-mode">
         <span id="ticket-mode" class="settings-label">Output</span>

@@ -30,7 +30,14 @@ final class CreationTools implements BoardToolSet {
   public List<BoardTool> tools(BoardBaseDbo board) {
     final Map<String, Object> text = Map.of("type", "string", "pattern", "\\S");
     final Map<String, Object> number = Map.of("type", "integer", "minimum", 1);
+    final Map<String, Object> work = schema(Map.of(
+        "type", Map.of("type", "string", "enum", List.of(
+            "IMPLEMENTATION", "MICRO_IMPLEMENTATION", "MAINTENANCE", "YOLO")),
+        "scope", Map.of("type", "string", "enum", List.of("", "READ_ONLY", "REPOSITORY",
+            "LOCAL_FILESYSTEM", "HOST", "ADMINISTRATOR", "CODEBASE_MEMORY")),
+        "resource", Map.of("type", "string", "maxLength", 1024)));
     final Map<String, Object> ticket = schema(Map.of("number", number, "title", text,
+        "work", work,
         "text", text, "goals", Map.of("type", "array", "items", text, "minItems", 1),
         "categories", Map.of("type", "array", "items", text),
         "attachmentIds", Map.of("type", "array", "items", text, "uniqueItems", true),

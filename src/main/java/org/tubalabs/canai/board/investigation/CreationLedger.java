@@ -71,6 +71,7 @@ public final class CreationLedger {
           edit.number(), tickets.tickets().newDraftId(), false);
       items.add(new Item(receipt, edit));
     }
+    PromotionDrafts.validate(creation.turn, items, tickets);
     tickets.dependencies().validateNew(List.copyOf(required));
     final PromotionAttempt attempt = new PromotionAttempt(UUID.randomUUID(), items);
     creation.files.save(creation.directory().resolve("coverage.yml"),
@@ -144,7 +145,7 @@ public final class CreationLedger {
     for (final Item item : attempt.items()) {
       final Selection edit = item.selection();
       final Draft draft = new Draft(edit.number(), edit.title(), edit.text(), edit.goals(),
-          edit.categories(), List.copyOf(edit.attachmentIds()), edit.dependsOn());
+          edit.categories(), List.copyOf(edit.attachmentIds()), edit.dependsOn(), edit.work());
       if (item.editor().isPresent() || !draft.selection(creation.order, expected++).equals(edit)) {
         throw new InvestigationConflict("Review changed registration options before resuming.");
       }

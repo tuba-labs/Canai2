@@ -33,7 +33,7 @@ class PromptContractsTest {
   @EnumSource(ReplyKind.class)
   void previewsMatchTheSchemaAndEveryExampleParsesAsAnAnswer(ReplyKind kind) throws IOException {
     final ResponseContract contract = contracts.forRequest(kind,
-        List.of(new PromptEngineChoice("codex", null, null)), List.of("Interface"));
+        List.of(new PromptEngineChoice("codex", null, null)), List.of("Interface"), true);
     final PromptContracts.Preview preview = contracts.preview(kind);
     final ObjectNode schema = ResponseContract.JSON.readValue(contract.schema(), ObjectNode.class);
     if (kind == ReplyKind.REWRITE || kind == ReplyKind.INVESTIGATION_TO_TICKETS) {
@@ -144,6 +144,21 @@ class PromptContractsTest {
         valid.replace("Chrome showed the star. Keyboard activation worked.", " "),
         valid.replace("cosmetic", "implemented"), valid.replace("}", ",\"lessons\":[]}"));
     rejects(contract(ReplyKind.IMPLEMENTATION), valid);
+  }
+
+  @Test
+  void limitsProposedWorkToBoardEnabledTypesAndValidMaintenanceAccess() {
+    final ReplyKind kind = ReplyKind.INVESTIGATION_TO_TICKETS;
+    final List<PromptEngineChoice> engines = List.of(new PromptEngineChoice("codex", null, null));
+    final ResponseContract ordinary = contracts.forRequest(kind, engines, List.of());
+    final ResponseContract enabled = contracts.forRequest(kind, engines, List.of(), true);
+    final String single = contracts.preview(kind).examples().getFirst();
+    final String yolo = single.replace("IMPLEMENTATION", "YOLO");
+    rejects(ordinary, yolo);
+    enabled.validate(yolo);
+    ordinary.validate(single.replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION"));
+    rejects(enabled, single.replace("IMPLEMENTATION", "DREAMING"),
+        single.replace("IMPLEMENTATION", "MAINTENANCE"));
   }
 
   @Test
