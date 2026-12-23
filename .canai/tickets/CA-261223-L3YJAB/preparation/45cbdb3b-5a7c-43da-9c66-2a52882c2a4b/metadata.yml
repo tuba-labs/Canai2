@@ -1,0 +1,16 @@
+ticketId: "CA-261223-L3YJAB"
+id: "45cbdb3b-5a7c-43da-9c66-2a52882c2a4b"
+timing:
+  started: "2026-12-23T01:39:47.210927300Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CHECKOUT: 741
+    INVOCATION: 21773
+    FIRST_INVOCATION: 16689
+    WORKSPACE: 5707
+    LAUNCH: 21
+    SCHEDULING: 0
+    CLASSIFICATION: 3768
+    PROMPT: 527
+    FETCH: 2015

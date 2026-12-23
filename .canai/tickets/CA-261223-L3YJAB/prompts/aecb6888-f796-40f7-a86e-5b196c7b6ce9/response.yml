@@ -1,0 +1,18 @@
+ticketId: "CA-261223-L3YJAB"
+id: "aecb6888-f796-40f7-a86e-5b196c7b6ce9"
+successfullyCalled: true
+timestamp: "2026-12-23T01:40:07.1865756Z"
+tokenUse:
+  inputTokens: 4509
+  cachedInputTokens: 3072
+  outputTokens: 11
+timing:
+  elapsedMs: 3125
+  testMs: 0
+  commandMs: 0
+  modelMs: 1225
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00017992"

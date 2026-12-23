@@ -1,0 +1,1 @@
+The guidance explicitly excludes unsupported generalizations, generic advice and incidental implementation choices, and permits no suggestion when nothing qualifies.

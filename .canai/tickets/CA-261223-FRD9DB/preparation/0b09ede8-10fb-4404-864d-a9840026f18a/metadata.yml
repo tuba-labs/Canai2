@@ -1,0 +1,11 @@
+ticketId: "CA-261223-FRD9DB"
+id: "0b09ede8-10fb-4404-864d-a9840026f18a"
+timing:
+  started: "2026-12-23T01:40:10.008605500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 9185
+    FIRST_INVOCATION: 9185
+    LAUNCH: 32
+    PROMPT: 327

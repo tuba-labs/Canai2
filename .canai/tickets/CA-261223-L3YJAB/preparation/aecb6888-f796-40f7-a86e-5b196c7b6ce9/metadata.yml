@@ -1,0 +1,13 @@
+ticketId: "CA-261223-L3YJAB"
+id: "aecb6888-f796-40f7-a86e-5b196c7b6ce9"
+timing:
+  started: "2026-12-23T01:39:47.210927300Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 16689
+    PROMPT: 183
+    STARTUP: 1721
+    MODEL_REQUEST: 18410
+    LAUNCH: 24
+    INVOCATION: 16689

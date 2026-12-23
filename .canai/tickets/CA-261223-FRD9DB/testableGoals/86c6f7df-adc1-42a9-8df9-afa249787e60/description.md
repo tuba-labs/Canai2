@@ -1,0 +1,1 @@
+All five prompts contain concise, consistent guidance distinguishing Product knowledge from Lessons, including initial and resumed investigation conversations.

@@ -1,0 +1,23 @@
+id: "CA-261223-FRD9DB"
+version: 3
+title: "Clarify Product knowledge and Lessons in AI prompts and MCP descriptions"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "DESIGNING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+ready: false
+skipDesign: false
+aiTests: true
+created: "2026-12-23T01:40:06.7986054Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
