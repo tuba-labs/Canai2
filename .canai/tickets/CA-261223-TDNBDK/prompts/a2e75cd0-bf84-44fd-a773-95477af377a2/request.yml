@@ -1,0 +1,10 @@
+ticketId: "CA-261223-TDNBDK"
+id: "a2e75cd0-bf84-44fd-a773-95477af377a2"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T02:10:27.2582025Z"
+contextRevision: "94c5a198b8d174e2c067693ea728bde8204c746f"

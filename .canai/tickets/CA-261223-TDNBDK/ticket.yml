@@ -1,8 +1,9 @@
 id: "CA-261223-TDNBDK"
-version: 2
+version: 3
 title: "Show AI recommendation approval and disagreement rates on the Dashboard"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T02:09:53.7291881Z"
