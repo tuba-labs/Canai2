@@ -22,6 +22,18 @@ public interface MemoryService {
     return getMemories().stream().filter(product -> product.entryId().equals(id)).findFirst();
   }
 
+  default MemoryDbo preview(UUID id, String revision, String body) {
+    final MemoryDbo saved = find(id).orElseThrow(
+        () -> new MemoryReviewConflict("This entry is unavailable."));
+    if (!saved.revision().equals(revision)) {
+      throw new MemoryReviewConflict("The saved entry changed. Review the current version.");
+    }
+    if (body.isBlank()) {
+      throw new IllegalArgumentException("Enter the entry text.");
+    }
+    return MemoryDbo.preview(body);
+  }
+
   default MemoryDbo createProduct(String title, List<String> categories, String body) {
     final UUID id = UUID.randomUUID();
     final MemoryDbo product = MemoryDbo.draft(id + ".md", categories, body)

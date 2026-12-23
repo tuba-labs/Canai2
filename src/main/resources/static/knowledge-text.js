@@ -88,12 +88,12 @@ function enableFactRewrite(panel, editor, mode, factLimit, mutate) {
       }
       const length = Array.from(result.fact).length;
       if (length > factLimit) {
-        status.textContent = "Check the current fact limit and reopen the review.";
+        status.textContent = "Check the current fact limit and reopen the editor.";
         return;
       }
       text.textContent = result.fact;
       status.textContent = length + (length === 1 ? " character" : " characters")
-          + " · Review before accepting.";
+          + " · Review before use.";
       suggestion.hidden = false;
     } catch {
       if (revision === requested) status.textContent = "Could not rewrite the result. Try again.";
