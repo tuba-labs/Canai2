@@ -1,0 +1,1 @@
+Before discovery starts, the inline progress bar and busy status message are hidden.

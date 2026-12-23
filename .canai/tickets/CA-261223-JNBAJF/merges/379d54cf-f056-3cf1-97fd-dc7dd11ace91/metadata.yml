@@ -1,0 +1,15 @@
+ticketId: "CA-261223-JNBAJF"
+id: "379d54cf-f056-3cf1-97fd-dc7dd11ace91"
+source: "93d6cb8b66ccb4402a5c022644b2562d04cb0bc2"
+inputs:
+  sourceBranch: "canai/CA-261223-JNBAJF"
+  source: "93d6cb8b66ccb4402a5c022644b2562d04cb0bc2"
+  targetBranch: "test"
+  target: "171e012621c36f1ce991caf60f19cb9bb9782ed8"
+verified: "c2ec54acee2a321f0bed5d3c65d52a001d6da167"
+knowledgeExchange: "39e2b784-0028-402d-85d7-dc9aa9c3caa5"
+reportExchange: "39e2b784-0028-402d-85d7-dc9aa9c3caa5"
+implementation:
+  exchange: "39e2b784-0028-402d-85d7-dc9aa9c3caa5"
+  source: "93d6cb8b66ccb4402a5c022644b2562d04cb0bc2"
+publicationIteration: 1

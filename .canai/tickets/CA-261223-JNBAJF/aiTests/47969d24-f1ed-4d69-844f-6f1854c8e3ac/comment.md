@@ -1,0 +1,2 @@
+Held the request beyond the global delay and sampled progress across four viewport and theme combinations.
+Observed: Only the indeterminate inline bar appeared. The text stayed fixed with no percentage or AI updates.

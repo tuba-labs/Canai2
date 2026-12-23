@@ -1,0 +1,1 @@
+The progress bar has an accessible label and the status remains available to assistive technology while the form is busy.

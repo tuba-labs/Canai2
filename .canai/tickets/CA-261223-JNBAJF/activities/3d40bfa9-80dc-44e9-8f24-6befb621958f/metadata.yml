@@ -1,0 +1,10 @@
+ticketId: "CA-261223-JNBAJF"
+id: "3d40bfa9-80dc-44e9-8f24-6befb621958f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "39e2b784-0028-402d-85d7-dc9aa9c3caa5"
+interval:
+  startMs: 514584
+  endMs: 621275
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

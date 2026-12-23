@@ -1,0 +1,2 @@
+Returned a 502 discovery error in Chrome and activated the restored button.
+Observed: Progress cleared, the existing form alert showed the discovery error and retry sent a new request with inline progress.
