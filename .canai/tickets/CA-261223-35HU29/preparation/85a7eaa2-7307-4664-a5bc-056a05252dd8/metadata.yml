@@ -1,0 +1,13 @@
+ticketId: "CA-261223-35HU29"
+id: "85a7eaa2-7307-4664-a5bc-056a05252dd8"
+timing:
+  started: "2026-12-23T02:14:47.140594200Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 9787
+    LAUNCH: 34
+    FIRST_INVOCATION: 9787
+    STARTUP: 1777
+    MODEL_REQUEST: 11564
+    PROMPT: 545

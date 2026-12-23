@@ -1,0 +1,16 @@
+ticketId: "CA-261223-35HU29"
+id: "521ff4fd-9cd8-425c-97e3-01a4b29dc23e"
+timing:
+  started: "2026-12-23T02:14:47.140594200Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    PROMPT: 746
+    LAUNCH: 35
+    WORKSPACE: 5861
+    FETCH: 2408
+    CHECKOUT: 466
+    INVOCATION: 14560
+    SCHEDULING: 0
+    CLASSIFICATION: 3790
+    FIRST_INVOCATION: 9787

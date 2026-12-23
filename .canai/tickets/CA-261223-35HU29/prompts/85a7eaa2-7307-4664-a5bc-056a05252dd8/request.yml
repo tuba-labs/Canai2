@@ -1,0 +1,9 @@
+ticketId: "CA-261223-35HU29"
+id: "85a7eaa2-7307-4664-a5bc-056a05252dd8"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T02:14:56.6323759Z"

@@ -1,0 +1,23 @@
+id: "CA-261223-35HU29"
+version: 3
+title: "Make AI-generated ticket descriptions concise by default"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T02:14:41.0127023Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
