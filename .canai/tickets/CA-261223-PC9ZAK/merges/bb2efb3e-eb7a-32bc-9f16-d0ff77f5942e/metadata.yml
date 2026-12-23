@@ -1,0 +1,9 @@
+ticketId: "CA-261223-PC9ZAK"
+id: "bb2efb3e-eb7a-32bc-9f16-d0ff77f5942e"
+source: "9868043c1b9e49d7ddf9c156617000061b7ce401"
+inputs:
+  sourceBranch: "canai/CA-261223-PC9ZAK"
+  source: "9868043c1b9e49d7ddf9c156617000061b7ce401"
+  targetBranch: "test"
+  target: "82d48b484b0238f897a73b345ab254ed8a327685"
+publicationIteration: 1
