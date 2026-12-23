@@ -1,0 +1,2 @@
+Applied the documented thresholds to the Investigation picker in an isolated Chrome fixture using the existing template and picker logic adapted in memory. Tested delayed data, reset and multiple selections.
+Observed: Source produced six same-name radios including All sources with its empty value. Field kept seven options in a select. A disabled source stayed visible. Two checked results were both submitted.

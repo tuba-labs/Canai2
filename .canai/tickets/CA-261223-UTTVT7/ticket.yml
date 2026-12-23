@@ -1,13 +1,14 @@
 id: "CA-261223-UTTVT7"
-version: 2
+version: 3
 title: "Rename the Canai UI skill to ui-design"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
   harness: "codex"
-ready: true
+ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T19:06:45.7961482Z"

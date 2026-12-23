@@ -1,10 +1,9 @@
 id: "CA-261223-Y7X3FU"
-version: 3
+version: 5
 title: "Extend the Canai UI skill to all views and standardize short single-choice\
   \ controls"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -13,6 +12,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T19:04:14.1007182Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

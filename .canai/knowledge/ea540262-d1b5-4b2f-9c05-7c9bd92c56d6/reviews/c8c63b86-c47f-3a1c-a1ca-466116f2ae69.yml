@@ -1,0 +1,17 @@
+id: "c8c63b86-c47f-3a1c-a1ca-466116f2ae69"
+sequence: 101
+ticket: "CA-261223-Y7X3FU"
+proposal: !<create>
+  filename: "0e578f7f-93d5-3025-83b8-81a68f82c34a.md"
+  categories:
+  - "Board layout"
+  content: "For 2–6 single-choice options, use native same-name radios styled with\
+    \ .segments. Count All, exclude prompts and use the full set before temporary\
+    \ filtering. Keep checkboxes for multiple selections."
+origin:
+  ticketId: "CA-261223-Y7X3FU"
+  exchange: "ea540262-d1b5-4b2f-9c05-7c9bd92c56d6"
+  source: "f32b1411c0a6ebde4dbbedf48ff2d2a5fbd625c5"
+summary: "Keep short single-choice controls visible as segmented radios."
+entryId: "0fad7f3f-7016-3483-8964-8c844f234802"
+lesson: false

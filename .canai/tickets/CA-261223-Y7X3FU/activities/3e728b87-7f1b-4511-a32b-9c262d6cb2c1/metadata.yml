@@ -1,0 +1,10 @@
+ticketId: "CA-261223-Y7X3FU"
+id: "3e728b87-7f1b-4511-a32b-9c262d6cb2c1"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "ea540262-d1b5-4b2f-9c05-7c9bd92c56d6"
+interval:
+  startMs: 682261
+  endMs: 689932
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
