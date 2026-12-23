@@ -30,6 +30,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
 import org.tubalabs.canai.app.settings.HealthSettingsDbo;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.app.settings.appearance.BoardTheme;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.ticket.health.HealthCheck;
 import org.tubalabs.canai.http.mcp.BoardTools;
@@ -77,6 +78,7 @@ class BoardSettingsController {
 
   @PostMapping("/appearance")
   ModelAndView saveAppearance(@PathVariable String id,
+      @ModelAttribute("settingsForm") BoardSettingsForm form, BindingResult binding,
       @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam(defaultValue = "") String theme,
       @RequestParam(defaultValue = "false") boolean autoHideNeedsInput,
@@ -85,13 +87,24 @@ class BoardSettingsController {
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Board settings.");
     final BoardBaseDbo board = findBoard(id);
+    // Older Appearance forms submit neither layout control.
+    if (!binding.hasErrors() && form.runningPlacement() == null && form.showWhip() != null) {
+      binding.rejectValue("runningPlacement", "required");
+    }
+    if (binding.hasErrors()) {
+      return saveError(board, session, HttpStatus.BAD_REQUEST, Section.LAYOUT);
+    }
     try (final InputStream input = tabImage == null
         ? InputStream.nullInputStream() : tabImage.getInputStream()) {
       if (tabImage != null && tabImage.isEmpty() && tabImage.getOriginalFilename() != null
           && !tabImage.getOriginalFilename().isEmpty()) {
         throw new IllegalArgumentException("Choose a non-empty tab image.");
       }
-      appearance.save(board, BoardTheme.parse(theme), autoHideNeedsInput, removeImage, input);
+      final Optional<BoardSettingsDbo> layout = Optional.ofNullable(form.runningPlacement())
+          .map(placement -> BoardSettingsDbo.builder().runningPlacement(Optional.of(placement))
+              .showWhip(Boolean.TRUE.equals(form.showWhip())).build());
+      appearance.save(board, BoardTheme.parse(theme), autoHideNeedsInput, removeImage, input,
+          layout);
     } catch (final IllegalArgumentException e) {
       return appearanceError(id, session, HttpStatus.BAD_REQUEST, e.getMessage());
     } catch (final IOException e) {
