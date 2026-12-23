@@ -1494,7 +1494,8 @@ details.dependency-review { margin-block: .6rem; }
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.active-release progress, .ticket-card-progress progress, #chat-progress:not([hidden]) {
+.active-release progress, .ticket-card-progress progress, #chat-progress:not([hidden]),
+#category-discovery-progress progress {
   display: block;
   width: 100%;
   height: .8rem;
@@ -2263,7 +2264,18 @@ details.dependency-review { margin-block: .6rem; }
 .category-impact details { padding-block: .2rem; font-size: .9rem; }
 .category-impact details a { display: block; margin: .2rem 0 .35rem 1rem; }
 .category-impact summary:only-child { color: var(--muted); list-style: none; }
+#category-discovery { display: flex; }
+#category-discovery [data-submit-error] { flex-basis: 100%; }
+#category-discovery[inert] { margin-bottom: 0; border: 0; }
+#category-discovery[inert] [data-submit-error] { display: none; }
 #category-discovery[inert] button { opacity: .65; }
+#category-discovery-progress {
+  padding-bottom: .65rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1rem;
+  font-size: .93rem;
+  color: var(--muted);
+}
 .knowledge-prompt-preview { margin-top: .55rem; white-space: normal; }
 .knowledge-prompt-preview p:last-child { white-space: pre-wrap; }
 .knowledge-page .settings-actions { gap: .45rem; flex-wrap: wrap; }

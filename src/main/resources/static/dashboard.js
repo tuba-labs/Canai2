@@ -2,6 +2,7 @@ import { charts, ranking } from "./dashboard-charts.js";
 import { dimensions, filters, pretty } from "./dashboard-filters.js";
 import { exportCsv } from "./dashboard-csv.js";
 import { resources } from "./dashboard-resources.js";
+import { recommendations } from "./dashboard-recommendations.js";
 import { beginRequest } from "./request-progress.js";
 
 const byId = id => document.getElementById(id);
@@ -94,50 +95,6 @@ function dreaming() {
     for (const value of [stamp(run.start), stamp(run.end), run.failed ? "Failed" : "Completed", cost(run)]) {
       row.insertCell().textContent = value;
     }
-  }
-}
-
-function percentage(count, comparable) {
-  const rate = 100 * count / comparable;
-  if (rate > 0 && rate < .1) return "<0.1%";
-  if (rate > 99.9 && rate < 100) return ">99.9%";
-  return number(Math.round(rate * 10) / 10) + "%";
-}
-
-function recommendations(report) {
-  const body = byId("recommendation-rows");
-  body.replaceChildren();
-  const table = body.parentElement;
-  byId("recommendations").hidden = false;
-  const message = byId("recommendation-empty");
-  message.textContent = report ? "No comparable decisions in this period."
-      : "Interview results unavailable. Press Refresh to retry.";
-  message.hidden = report && (report.total.agreed > 0 || report.total.disagreed > 0);
-  table.hidden = !report || (!message.hidden && !report.total.skipped && !report.total.alternatives);
-  if (table.hidden) return;
-  const {total, investigation, needsInput} = report;
-  const columns = table.tHead.rows[0].cells;
-  for (const [name, counts] of [["Board total", total], ["Investigation", investigation],
-    ["Needs input", needsInput]]) {
-    const row = body.insertRow();
-    const heading = element("th", name);
-    heading.scope = "row";
-    row.append(heading);
-    const {agreed, disagreed, skipped, alternatives} = counts;
-    const comparable = agreed + disagreed;
-    function add(count, showRate = false) {
-      const cell = row.insertCell();
-      cell.dataset.label = columns[cell.cellIndex].textContent;
-      cell.textContent = number(count);
-      if (showRate && comparable) {
-        cell.append(element("span", " (" + percentage(count, comparable) + ")"));
-      }
-    }
-    add(agreed, true);
-    add(disagreed, true);
-    add(comparable);
-    add(skipped);
-    add(alternatives);
   }
 }
 
