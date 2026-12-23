@@ -2360,6 +2360,9 @@ class InvestigationControllerTest {
     final TicketId id = room.read().suggestions(turn.message().id()).promotions().getFirst()
         .ticketId();
     verifySequence(store, id, manual, base, planner, coder);
+    mvc.perform(get("/r/" + board.id() + "/tickets/" + id).session(session))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString(store.subtasks().names(id))));
   }
 
   private static void verifySequence(TicketGitRepoStorage store, TicketId id, boolean manual,
