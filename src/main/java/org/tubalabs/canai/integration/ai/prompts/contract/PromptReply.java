@@ -12,6 +12,7 @@ import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketWork;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
@@ -131,6 +132,20 @@ public sealed interface PromptReply {
     }
   }
 
+  record CreationPlan(String answer, List<Assignment> assignments) implements PromptReply {
+    public CreationPlan {
+      // Earlier automatic orders saved only an answer.
+      assignments = assignments == null ? List.of() : List.copyOf(assignments);
+    }
+
+    public record Assignment(int number, String title, List<TicketId> dependsOnTicketIds) {
+      public Assignment {
+        TicketFields.title(title);
+        dependsOnTicketIds = List.copyOf(dependsOnTicketIds);
+      }
+    }
+  }
+
   record Proposals(List<Proposal> tickets) implements PromptReply {
     public Proposals {
       tickets = List.copyOf(tickets);
@@ -147,12 +162,12 @@ public sealed interface PromptReply {
   record Proposal(String title, String text, PromptEngineChoice designEngine,
                   PromptEngineChoice implementationEngine, List<String> categories,
                   List<String> proposedTestableGoals, List<UUID> attachmentIds,
-                  List<Integer> dependsOn, TicketWork work) {
+                  List<Integer> dependsOn, TicketWork work, List<TicketId> dependsOnTicketIds) {
     public Proposal(String title, String text, PromptEngineChoice designEngine,
         PromptEngineChoice implementationEngine, List<String> categories,
         List<String> proposedTestableGoals, List<UUID> attachmentIds, List<Integer> dependsOn) {
       this(title, text, designEngine, implementationEngine, categories, proposedTestableGoals,
-          attachmentIds, dependsOn, TicketWork.IMPLEMENTATION);
+          attachmentIds, dependsOn, TicketWork.IMPLEMENTATION, List.of());
     }
 
     public Proposal {
@@ -162,6 +177,7 @@ public sealed interface PromptReply {
       proposedTestableGoals = List.copyOf(proposedTestableGoals);
       attachmentIds = List.copyOf(attachmentIds);
       dependsOn = List.copyOf(dependsOn);
+      dependsOnTicketIds = dependsOnTicketIds == null ? List.of() : List.copyOf(dependsOnTicketIds);
     }
   }
 

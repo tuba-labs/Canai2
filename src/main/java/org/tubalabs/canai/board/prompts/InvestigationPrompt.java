@@ -28,8 +28,7 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
       Conversation chat, boolean tools) throws IOException {
     final Turn current = chat.turns().getLast();
     if (current.message().automatic()) {
-      return new InvestigationPrompt(service.render(PromptType.INVESTIGATION, input),
-          Optional.empty());
+      return new InvestigationPrompt(service.creationPlan(input), Optional.empty());
     }
     if (current.message().kind() != Kind.CHAT) {
       final RenderedPrompt draft = service.render(PromptType.INVESTIGATION_TO_TICKETS, input);
