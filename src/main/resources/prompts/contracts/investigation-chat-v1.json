@@ -1,0 +1,27 @@
+{
+  "examples": [
+    {"answer": "The testing branch contains the **new layout**."},
+    {"answer": "I attached the comparison.", "files": [{"name": "summary.csv", "text": "item,count\nViews,3\n"}]}
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer"],
+  "properties": {
+    "answer": {"type": "string", "pattern": "\\S"},
+    "files": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "text": {"type": "string", "maxLength": 1048576},
+          "base64": {"type": "string", "maxLength": 1048576}
+        },
+        "oneOf": [{"required": ["text"]}, {"required": ["base64"]}]
+      }
+    }
+  }
+}

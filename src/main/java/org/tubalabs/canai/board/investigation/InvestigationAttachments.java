@@ -1,22 +1,51 @@
 package org.tubalabs.canai.board.investigation;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.attachments.AttachmentNames;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
+import org.tubalabs.canai.integration.ai.prompts.contract.AnswerFile;
 
 @RequiredArgsConstructor
 final class InvestigationAttachments {
   private final InvestigationFiles files;
+
+  void stageAnswer(Conversation.Turn turn, List<AnswerFile> answer) throws IOException {
+    final List<TicketAttachmentUpload> uploads = new ArrayList<>();
+    for (final AnswerFile file : answer) {
+      final byte[] bytes;
+      try {
+        bytes = file.content();
+      } catch (final IllegalArgumentException e) {
+        throw new InvestigationConflict("Invalid binary file in the answer. Retry the message.", e);
+      }
+      final String type = URLConnection.guessContentTypeFromStream(new ByteArrayInputStream(bytes));
+      uploads.add(new TicketAttachmentUpload(file.name(),
+          type == null ? "application/octet-stream" : type, () -> new ByteArrayInputStream(bytes)));
+    }
+    stage(files.attempt(turn.message(), turn.attempt()), turn.message().id(), uploads);
+  }
+
+  List<InvestigationFileDbo> answer(TurnDbo turn, ExchangeDbo exchange, List<AnswerFile> answer)
+      throws IOException {
+    final List<String> names = answer.stream().map(AnswerFile::name).toList();
+    return list(files.attempt(turn, exchange), turn.id()).stream()
+        .sorted(Comparator.comparingInt(file -> names.indexOf(file.name())))
+        .map(file -> file.toBuilder().answerAttempt(Optional.of(exchange.id())).build()).toList();
+  }
 
   void stage(Path message, UUID turn, List<TicketAttachmentUpload> uploads) throws IOException {
     final Set<UUID> ids = new HashSet<>();
@@ -55,8 +84,10 @@ final class InvestigationAttachments {
   Path content(UUID investigation, InvestigationFileDbo file) {
     final Path turn = files.home(investigation).resolve("messages")
         .resolve(file.turnId().toString());
-    return file.contribution().map(id -> turn.resolve("live").resolve(id.toString())).orElse(turn)
-        .resolve("attachments").resolve(file.id().toString()).resolve("content");
+    final Path owner = file.contribution().map(id -> turn.resolve("live").resolve(id.toString()))
+        .or(() -> file.answerAttempt().map(id -> turn.resolve("attempts").resolve(id.toString())))
+        .orElse(turn);
+    return owner.resolve("attachments").resolve(file.id().toString()).resolve("content");
   }
 
   File reference(UUID investigation, InvestigationFileDbo file) throws IOException {

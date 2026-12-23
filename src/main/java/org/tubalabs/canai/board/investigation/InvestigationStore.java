@@ -33,6 +33,7 @@ import org.tubalabs.canai.board.ticket.input.InterviewResults;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
+import org.tubalabs.canai.integration.ai.prompts.contract.AnswerFile;
 
 /** Board listing reads message headers only. The application serializes writes per conversation. */
 public final class InvestigationStore {
@@ -400,6 +401,14 @@ public final class InvestigationStore {
     }
     return item.sourceTicket().isEmpty() ? ""
         : files.text(files.home(item.id()).resolve("ticket.md"));
+  }
+
+  public void answerFiles(Turn turn, List<AnswerFile> answer) throws IOException {
+    final ExchangeDbo current = exchanges.latest(turn.message());
+    if (!current.id().equals(turn.attempt().id()) || current.status() != Status.RUNNING) {
+      throw new InvestigationConflict("This message already ended.");
+    }
+    attachments.stageAnswer(turn, answer);
   }
 
   public List<File> references(Conversation chat, boolean all) throws IOException {

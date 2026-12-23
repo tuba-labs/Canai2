@@ -49,6 +49,15 @@ class AnswerPreviewTest {
   }
 
   @Test
+  void keepsTheAnswerVisibleWithoutPreviewingFileContents() {
+    final AnswerPreview preview = new AnswerPreview();
+    preview.append("{\"answer\":\"Attached\", \"fil");
+    preview.append("es\":[{\"name\":\"notes.txt\",");
+    preview.append("\"text\":\"private file contents\"}]}");
+    assertThat(preview.answer()).isEqualTo("Attached");
+  }
+
+  @Test
   void suppressesOtherShapesMalformedStringsAndAmbiguousReplies() {
     for (final String json : List.of("{\"progress\":null,\"message\":\"test\"}",
         "{\"wrapper\":{\"answer\":\"wrong\"}}", "{\"answer\":\"a\",\"answer\":\"b\"}",

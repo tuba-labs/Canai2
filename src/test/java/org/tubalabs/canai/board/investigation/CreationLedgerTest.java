@@ -54,7 +54,7 @@ class CreationLedgerTest extends TicketRepositoryFixture {
     chat = new Conversation(header, List.of(new Conversation.Turn(message, "", List.of(), plan,
         "Estimated tickets: 1000", List.of(), List.of(), List.of(), List.of(plan), List.of(),
         Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
-        List.of(assignments))));
+        List.of(assignments), List.of())));
     final TicketCreation creation = investigations.creation(chat, turn);
     creation.save(creation.read().toBuilder().status(Status.RUNNING).user("Reviewer").build());
     return creation;

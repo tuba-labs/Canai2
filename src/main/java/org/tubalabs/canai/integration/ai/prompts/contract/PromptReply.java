@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import org.tubalabs.canai.board.categories.CategoryChange;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
@@ -111,9 +112,19 @@ public sealed interface PromptReply {
   }
 
   record Answer(String answer, KnowledgeRequest saveRequest,
-                CategoryChange categoryChange) implements PromptReply {
+                CategoryChange categoryChange, List<AnswerFile> files) implements PromptReply {
     public Answer(String answer) {
-      this(answer, null, null);
+      this(answer, null, null, List.of());
+    }
+
+    public Answer {
+      files = files == null ? List.of() : List.copyOf(files);
+      final Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+      for (final AnswerFile file : files) {
+        if (!names.add(file.name())) {
+          throw new IllegalArgumentException("Duplicate answer filename.");
+        }
+      }
     }
   }
 

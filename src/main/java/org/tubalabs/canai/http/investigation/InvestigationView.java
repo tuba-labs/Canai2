@@ -74,7 +74,8 @@ class InvestigationView {
           exchange.status().name(), exchange.branch().orElse(""), exchange.commit().orElse(""),
           exchange.error().orElse(""), markdown.render(links.labelFiles(turn.answer()),
               links::resolve),
-          turn.answer(), turn.assignments(), turn.proposals(), turn.promotions().stream()
+          turn.answer(), turn.answerFiles(), turn.assignments(), turn.proposals(),
+          turn.promotions().stream()
               .filter(PromotionDbo::published).toList(), turn.pending(), metrics(exchange),
           turn.attempts().stream().map(attempt -> new Attempt(attempt.number(),
               attempt.preparation().map(PreparationView::from).orElse(null))).toList(),
@@ -168,6 +169,7 @@ class InvestigationView {
                  List<InvestigationFileDbo> attachments, List<LiveEntry> live, String status,
                  String branch,
                  String commit, String error, String html, String answer,
+                 List<InvestigationFileDbo> answerFiles,
                  List<CreationPlan.Assignment> assignments, List<Proposal> proposals,
                  List<PromotionDbo> promotions, List<Selection> pending, String metrics,
                  List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext,
