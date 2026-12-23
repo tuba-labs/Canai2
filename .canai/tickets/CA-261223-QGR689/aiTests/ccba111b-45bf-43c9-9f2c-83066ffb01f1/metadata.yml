@@ -1,0 +1,8 @@
+ticketId: "CA-261223-QGR689"
+id: "ccba111b-45bf-43c9-9f2c-83066ffb01f1"
+goalId: "38e9e38a-a6c1-4022-8f66-01fca2514385"
+implementation:
+  exchange: "fa098799-800a-4ef2-bbab-62431d5f8430"
+  source: "8ce91a38f61802f2706a2956d8e64b5156fdc6c7"
+created: "2026-12-23T15:55:58.3399528Z"
+verdict: "PASSED"

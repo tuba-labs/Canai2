@@ -1,0 +1,15 @@
+ticketId: "CA-261223-QGR689"
+id: "8035a545-d481-32be-a5e9-461b05bd160a"
+source: "8ce91a38f61802f2706a2956d8e64b5156fdc6c7"
+inputs:
+  sourceBranch: "canai/CA-261223-QGR689"
+  source: "8ce91a38f61802f2706a2956d8e64b5156fdc6c7"
+  targetBranch: "test"
+  target: "0bcf087dc2e7a98235622817bb50d6937e8d4fe3"
+verified: "3a7fcb5b40eea4cf96cc167a477d475faec3350c"
+knowledgeExchange: "fa098799-800a-4ef2-bbab-62431d5f8430"
+reportExchange: "fa098799-800a-4ef2-bbab-62431d5f8430"
+implementation:
+  exchange: "fa098799-800a-4ef2-bbab-62431d5f8430"
+  source: "8ce91a38f61802f2706a2956d8e64b5156fdc6c7"
+publicationIteration: 1

@@ -1,0 +1,17 @@
+id: "44300f70-cda6-3548-8e90-977694642a2f"
+sequence: 97
+ticket: "CA-261223-QGR689"
+proposal: !<create>
+  filename: "c03fd1af-b436-3c6f-9a32-6f569d27154b.md"
+  categories:
+  - "workflow"
+  content: "Create Ticket asks once per distinct placeholder and accepts blanks. Investigations\
+    \ fill values per ticket without asking people. Preserve filled requirements and\
+    \ goals through review and recovery."
+origin:
+  ticketId: "CA-261223-QGR689"
+  exchange: "fa098799-800a-4ef2-bbab-62431d5f8430"
+  source: "8ce91a38f61802f2706a2956d8e64b5156fdc6c7"
+summary: "Fill named ticket-template placeholders separately for each draft."
+entryId: "62a630d0-d47d-36ac-a9e7-fba50e6d2fa3"
+lesson: false

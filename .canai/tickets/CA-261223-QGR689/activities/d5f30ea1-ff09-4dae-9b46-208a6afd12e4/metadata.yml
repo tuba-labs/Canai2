@@ -1,0 +1,10 @@
+ticketId: "CA-261223-QGR689"
+id: "d5f30ea1-ff09-4dae-9b46-208a6afd12e4"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "fa098799-800a-4ef2-bbab-62431d5f8430"
+interval:
+  startMs: 818691
+  endMs: 931412
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"
