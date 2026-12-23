@@ -1,0 +1,1 @@
+{"entry":"ff411cf3-f1fd-3d21-b11e-df64785f520d","summary":"Prepare browser audio before acquiring the cross-tab playback lock.","content":"Bound audio preparation before taking the Web Lock. Under it recheck eligibility, reserve the event and await playback. Undo failed playback, but keep the reservation if recording success fails.","recorded":"2026-12-23T13:00:23.913053Z"}

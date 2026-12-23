@@ -1,0 +1,13 @@
+ticketId: "CA-261223-YLR95K"
+id: "a86950f3-963c-408e-b563-1df553f3b3b8"
+timing:
+  started: "2026-12-23T13:00:09.521867500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 1931
+    INVOCATION: 8054
+    PROMPT: 237
+    FIRST_INVOCATION: 8054
+    LAUNCH: 24
+    MODEL_REQUEST: 9985

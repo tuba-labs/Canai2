@@ -1,0 +1,10 @@
+ticketId: "CA-261223-YLR95K"
+id: "6012c6d4-a781-4d29-a964-ce3f5bce2a3a"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T13:00:21.9090957Z"
+contextRevision: "9491572a5c24f0ebe9286f85b1fddff025af0a1b"

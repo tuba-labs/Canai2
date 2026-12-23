@@ -1,0 +1,1 @@
+Start typing during live chat and let the answer finish normally. One click on Send posts exactly one follow-up in the same investigation without a confirmation dialog.

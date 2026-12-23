@@ -1,0 +1,9 @@
+ticketId: "CA-261223-YLR95K"
+id: "a86950f3-963c-408e-b563-1df553f3b3b8"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T13:00:17.4593481Z"

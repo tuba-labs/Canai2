@@ -1,0 +1,1 @@
+{"entry":"9e7addd4-f3e6-3bb5-be5c-32aec9874922","summary":"Define the date range for exported Manual test statistics","content":"Ready for RC exports span earliest creation to latest current handoff in UTC. Omit the end date if any handoff is unknown. Show generation time separately.","recorded":"2026-12-23T13:00:23.302343600Z"}

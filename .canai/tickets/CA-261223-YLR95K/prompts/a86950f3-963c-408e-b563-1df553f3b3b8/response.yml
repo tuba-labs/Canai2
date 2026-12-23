@@ -1,0 +1,18 @@
+ticketId: "CA-261223-YLR95K"
+id: "a86950f3-963c-408e-b563-1df553f3b3b8"
+successfullyCalled: true
+timestamp: "2026-12-23T13:00:20.5126876Z"
+tokenUse:
+  inputTokens: 4854
+  cachedInputTokens: 0
+  outputTokens: 10
+timing:
+  elapsedMs: 2775
+  testMs: 0
+  commandMs: 0
+  modelMs: 670
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00049040"

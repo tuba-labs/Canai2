@@ -1,0 +1,1 @@
+{"entry":"605e22d8-57bd-3a03-b03d-eb1d1ed260c1","summary":"Board filtering includes investigations and follows ticket dependencies","content":"The board regex ignores case and searches investigation titles and ticket IDs, titles, descriptions and categories. Only ID hits add dependents transitively. Hidden tickets lose bulk selection.","recorded":"2026-12-23T13:00:22.702544100Z"}

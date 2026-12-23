@@ -1,0 +1,1 @@
+Sending while the same attempt is still running delivers live input to that attempt without starting a new turn.

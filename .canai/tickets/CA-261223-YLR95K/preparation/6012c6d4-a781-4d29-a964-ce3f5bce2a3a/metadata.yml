@@ -1,0 +1,16 @@
+ticketId: "CA-261223-YLR95K"
+id: "6012c6d4-a781-4d29-a964-ce3f5bce2a3a"
+timing:
+  started: "2026-12-23T13:00:09.521867500Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    WORKSPACE: 5335
+    FETCH: 1999
+    CHECKOUT: 840
+    FIRST_INVOCATION: 8054
+    SCHEDULING: 0
+    PROMPT: 478
+    CLASSIFICATION: 3480
+    LAUNCH: 17
+    INVOCATION: 12843

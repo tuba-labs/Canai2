@@ -1,0 +1,1 @@
+{"entry":"f106d4ef-0204-3a1c-93d5-2cfa5e7bbe88","summary":"Keep bulk action dialogs stable across refreshes and Escape presses","content":"Polling replaces lanes during confirmation. Keep dialogs outside them, capture selected revisions and revalidate before each write. Lock dismissal while saving and restore it on completion.","recorded":"2026-12-23T13:00:23.415854500Z"}

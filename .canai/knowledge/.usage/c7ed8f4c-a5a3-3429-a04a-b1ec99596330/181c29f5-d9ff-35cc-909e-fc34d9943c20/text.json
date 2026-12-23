@@ -1,0 +1,1 @@
+{"entry":"c7ed8f4c-a5a3-3429-a04a-b1ec99596330","summary":"Keep board usage snapshots local and manually refreshed.","content":"Usage is local. Dashboard refreshes on open, selection change or Refresh, with no idle polling. Machine history spans all boards and follows only the date range.","recorded":"2026-12-23T13:00:24.514167400Z"}
