@@ -1,6 +1,6 @@
 import { element, button } from "./investigation-review.js";
 
-export function setupOrder(dialog) {
+export function setupOrder(dialog, suggest) {
   const { automatic, maximum, ready, interview } = dialog.querySelector("form").elements;
   const engines = dialog.querySelector("details");
   if (engines.querySelector("select:invalid")) engines.open = true;
@@ -18,9 +18,22 @@ export function setupOrder(dialog) {
   }
   const form = dialog.querySelector("form");
   const selector = form.elements.template;
+  const selectedTemplate = () => selector?.selectedOptions[0]?.dataset || {};
+  const warning = dialog.querySelector("#order-yolo-warning");
+  function updateWarning() {
+    if (!warning || !selector) return;
+    warning.hidden = selectedTemplate().type !== "YOLO";
+    if (warning.hidden) selector.removeAttribute("aria-describedby");
+    else selector.setAttribute("aria-describedby", warning.id);
+  }
+  suggest.onclick = () => {
+    updateWarning();
+    dialog.showModal();
+  };
   const previous = new Map();
   function applyTemplate() {
-    const preset = selector?.selectedOptions[0]?.dataset || {};
+    updateWarning();
+    const preset = selectedTemplate();
     const note = document.getElementById("order-template-note");
     note.hidden = !selector?.value;
     note.textContent = (preset.type?.replaceAll("_", " ") || "Type suggested per ticket")

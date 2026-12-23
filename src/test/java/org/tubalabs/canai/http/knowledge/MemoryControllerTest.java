@@ -387,11 +387,19 @@ class MemoryControllerTest {
     assertThat(memories.forBoard(board).find("filters.md").orElseThrow().memory())
         .isEqualTo("Edited rule.");
     tickets.saveTicket(test.toBuilder().status(TicketStatus.DONE).build());
+    final Path record = boards.boardCheckoutDirectory(board).resolve(CanaiDirectory.NAME)
+        .resolve("memory-suggestions/.queue").resolve(accept + ".yml");
+    final String yaml = Files.readString(record);
+    assertThat(yaml).contains("memorySummary:").doesNotContain("title:");
+    Files.writeString(record, yaml.replace("memorySummary:",
+        "title: \"Obsolete label\"\n    memorySummary:"));
+    memories.forBoard(board).refresh();
     final String history = mvc.perform(get(library + "/history")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(history).contains("Accepted", "Rejected", "One-off note.", detail,
         "Proposed &lt;filter&gt; rule.", "Edited rule.", "<time", "Add categories · UX")
-        .doesNotContain("data-knowledge-editor");
+        .contains("<h2>Edited rule.</h2>")
+        .doesNotContain("data-knowledge-editor", "Obsolete label");
   }
 
   @Test
@@ -412,7 +420,7 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("Create entry")));
     for (final String invalid : List.of("", " UI, ui ", "UI, Board")) {
       mvc.perform(post(path + "/new").session(session).param("token", token)
-          .param("title", "Board refresh").param("categories", invalid)
+          .param("categories", invalid)
           .param("body", "Draft text.")).andExpect(status().isBadRequest())
           .andExpect(content().string(containsString("aria-invalid=\"true\"")))
           .andExpect(content().string(containsString("Draft text.")));
@@ -420,34 +428,107 @@ class MemoryControllerTest {
     assertThat(catalog.getMemories()).isEmpty();
     final String fact = "📝".repeat(199);
     final MvcResult created = mvc.perform(post(path + "/new").session(session)
-        .param("token", token).param("title", "Board refresh").param("summary", "Keep filters")
+        .param("token", token).param("summary", "Keep filters")
         .param("categories", " UI ").param("body", fact)).andReturn();
     final MemoryDbo entry = catalog.getMemories().iterator().next();
     final String url = path + "?entry=" + entry.entryId();
     assertThat(created.getResponse().getRedirectedUrl()).isEqualTo(url);
     assertThat(entry.category()).containsExactly("UI");
     assertThat(entry.isFact()).isTrue();
+    final Path file = boards.boardCheckoutDirectory(board).resolve(CanaiDirectory.NAME)
+        .resolve("memories").resolve(entry.memoryId());
+    assertThat(Files.readString(file)).contains("Keep filters").doesNotContain("\"title\"");
     mvc.perform(get(url).flashAttrs(created.getFlashMap()))
         .andExpect(content().string(containsString("199 characters")))
         .andExpect(content().string(containsString("Entry saved.")));
     mvc.perform(post(path).session(session).param("token", token)
         .param("entry", entry.entryId().toString()).param("revision", entry.revision())
-        .param("title", "Renamed").param("summary", "Filter persistence")
+        .param("summary", "Filter persistence")
         .param("categories", "Board").param("body", fact + "!")).andExpect(redirectedUrl(url));
     catalog.refresh();
     final MemoryDbo edited = catalog.find(entry.entryId()).orElseThrow();
-    assertThat(edited.title()).isEqualTo("Renamed");
     assertThat(edited.category()).containsExactly("Board");
     assertThat(edited.memorySummary()).isEqualTo("Filter persistence");
     assertThat(edited.isFact()).isFalse();
+    assertThat(Files.readString(file)).contains("Filter persistence").doesNotContain("\"title\"");
     mvc.perform(post(path).session(session).param("token", token)
         .param("entry", entry.entryId().toString()).param("revision", entry.revision())
-        .param("title", "Earlier draft").param("categories", "UI")
+        .param("categories", "UI")
         .param("body", "Do not lose this."))
         .andExpect(status().isConflict())
         .andExpect(content().string(containsString("Do not lose this.")))
-        .andExpect(content().string(containsString("Renamed")));
+        .andExpect(content().string(containsString("Filter persistence")));
     assertThat(catalog.find(entry.entryId())).contains(edited);
+  }
+
+  @Test
+  void editsLegacySummaryAndKeepsLinksAndReviewLabels(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardTicketManager tickets) throws Exception {
+    final BoardBaseDbo board = register(boards, "legacy-summary");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final UUID id = UUID.randomUUID();
+    final Path file = Files.createDirectories(boards.boardCheckoutDirectory(board)
+        .resolve(CanaiDirectory.NAME).resolve("memories")).resolve("moved.md");
+    Files.writeString(file, """
+        canai-product-v1\t{"id":"%s","key":"old.md","title":"Zulu","summary":"alpha"}
+        Board
+        Original body.""".formatted(id));
+    catalog.refresh();
+    final MemoryDbo original = catalog.find(id).orElseThrow();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketId ticket = store.tickets().createTicket(new TicketDraft("Refresh", "",
+        TicketPriority.MEDIUM, false, engine, engine)).id();
+    store.memories().connect(ticket, "old.md", "Editor");
+    store.memories().connect(ticket, id.toString(), "Editor");
+    final MemoryDbo second = catalog.createProduct("Beta", List.of("Board"), "Another body.");
+    final String path = "/r/legacy-summary/knowledge";
+    final String html = mvc.perform(get(path + "/entries")).andExpect(status().isOk())
+        .andExpect(model().attribute("entries", List.of(original, second)))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains(">alpha</a>", "Original body.", "Summary or entry text")
+        .doesNotContain("Zulu", "name=\"title\"");
+    mvc.perform(get(path).param("text", "Zulu")).andExpect(model().attribute("entries", List.of()));
+    for (final String query : List.of("ALPHA", "original")) {
+      mvc.perform(get(path).param("text", query))
+          .andExpect(model().attribute("entries", List.of(original)));
+    }
+    knowledge.suggestionsForBoard(board).submit(new MemoryProposal.Update("old.md", List.of(),
+        List.of(), "Suggested edit."), Optional.empty());
+    final MockHttpSession session = new MockHttpSession();
+    mvc.perform(post(path).session(session).param("token", FormToken.forSession(session))
+        .param("entry", id.toString()).param("revision", original.revision())
+        .param("categories", "Board").param("summary", "Updated label")
+        .param("body", "Original body.")).andExpect(redirectedUrl(path + "?entry=" + id));
+    catalog.refresh();
+    assertThat(catalog.find("old.md")).contains(original.toBuilder()
+        .memorySummary("Updated label").build());
+    assertThat(Files.readString(file)).doesNotContain("\"title\"");
+    assertThat(store.memories().list(ticket)).hasSize(2);
+    assertThat(store.unresolvedMemories(catalog)).isEmpty();
+    mvc.perform(get(path + "/entries")).andExpect(content().string(
+        containsString(">Updated label</a>")));
+    mvc.perform(get(path + "/proposals")).andExpect(content().string(
+        containsString("<h2>Updated label</h2>")));
+    mvc.perform(get(path + "/usage/" + id)).andExpect(content().string(
+        containsString("Product knowledge / Updated label")));
+  }
+
+  @Test
+  void derivesBlankSummaryFromTheFirstNonemptyLine(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "fallback");
+    final MockHttpSession session = new MockHttpSession();
+    mvc.perform(post("/r/fallback/knowledge/new").session(session)
+        .param("token", FormToken.forSession(session)).param("summary", "  ")
+        .param("categories", "Board").param("body", "\n \r\nFirst label\r\nMore detail"))
+        .andExpect(status().is3xxRedirection());
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.refresh();
+    assertThat(catalog.getMemories()).extracting(MemoryDbo::memorySummary)
+        .containsExactly("First label");
   }
 
   @Test
@@ -495,7 +576,7 @@ class MemoryControllerTest {
         .param("applyCategories", "true")).andExpect(redirectedUrl(path));
     final MemoryDbo saved = catalog.find(entry.entryId()).orElseThrow();
     assertThat(saved.memory()).isEqualTo("Existing\n\nExtra");
-    assertThat(saved.title()).isEqualTo("Queues");
+    assertThat(saved.memorySummary()).isEqualTo("Queues");
     assertThat(saved.category()).containsExactly("New");
   }
 
@@ -836,6 +917,27 @@ class MemoryControllerTest {
   }
 
   @Test
+  void showsAllAndTheCurrentCategoryAsRadioChoices(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "choices");
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createProduct("Dialogs", List.of("UI"), "Restore focus.");
+    catalog.createCategory("Testing");
+    final String path = "/r/choices/knowledge/entries";
+    final String radio = "type=\"radio\" name=\"category\" value=\"";
+    final String all = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(all).contains("role=\"radiogroup\"", radio + "\" checked=\"checked\"> All",
+        radio + "Testing\"", radio + "UI\"").doesNotContain("knowledge-filter-category",
+        ">Filter</button>");
+    final String missing = mvc.perform(get(path).param("category", "Former"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(missing).contains(radio + "Former\" checked", "No entries match")
+        .doesNotContain(radio + "\" checked");
+  }
+
+  @Test
   void combinesTextAndCategoryAndKeepsOnlyMatchingFiltersAfterEdits(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {
@@ -850,14 +952,15 @@ class MemoryControllerTest {
         .andExpect(status().isOk()).andExpect(model().attribute("selected", entry))
         .andReturn().getResponse().getContentAsString();
     assertThat(html).contains(selected + "&amp;category=UI&amp;text=FOCUS", "Clear filters",
-        "name=\"text\" value=\"FOCUS\"").doesNotContain(">Menus<", ">Tests<");
+        "name=\"text\" value=\"FOCUS\"", "type=\"radio\" name=\"category\" value=\"UI\" checked")
+        .doesNotContain(">Menus<", ">Tests<");
     mvc.perform(get(path).param("text", "unknown")).andExpect(status().isOk())
         .andExpect(model().attributeDoesNotExist("selected"))
         .andExpect(content().string(containsString("No entries match")));
     final MockHttpSession session = new MockHttpSession();
     mvc.perform(post(path).session(session).param("token", FormToken.forSession(session))
         .param("entry", entry.entryId().toString()).param("revision", entry.revision())
-        .param("category", "UI").param("text", "focus").param("title", "Dialogs")
+        .param("category", "UI").param("text", "focus").param("summary", "Dialogs")
         .param("categories", "UI").param("body", "Close on Escape."))
         .andExpect(redirectedUrl(selected + "&category=UI"));
   }

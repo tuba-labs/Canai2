@@ -942,7 +942,10 @@ class InvestigationControllerTest {
 
   private String preview(MockMvc mvc, String exchange) throws Exception {
     final String json = body(mvc.perform(get(path + "/category/" + exchange))
-        .andExpect(status().isOk()).andExpect(jsonPath("$.conflict").value(true)).andReturn());
+        .andExpect(status().isOk()).andExpect(jsonPath("$.conflict").value(true))
+        .andExpect(jsonPath("$.other.products[0].summary").value("Focus"))
+        .andExpect(jsonPath("$.other.products[0].content").value("Keep keyboard focus."))
+        .andExpect(jsonPath("$.other.products[0].title").doesNotExist()).andReturn());
     return new JsonMapper().readTree(json).get("expected").asText();
   }
 
@@ -1025,7 +1028,7 @@ class InvestigationControllerTest {
     mvc.perform(decide(room.read(), "REJECT")).andExpect(status().isConflict());
     assertThat(memories.forBoard(board).getMemories()).singleElement().satisfies(entry -> {
       assertThat(entry.memory()).startsWith("Finish an older refresh");
-      assertThat(entry.title()).isEqualTo("Testing filter changes");
+      assertThat(entry.memorySummary()).isEqualTo("Testing filter changes");
       assertThat(entry.category()).containsExactly("Board");
     });
     final Conversation next = saveRequest(mvc, "LESSON");
@@ -1099,11 +1102,15 @@ class InvestigationControllerTest {
     mvc.perform(decide(chat, "APPROVE")).andExpect(status().isBadRequest());
     assertThat(products.getMemories()).containsExactly(old);
     settings.knowledgeEnabled(board, true);
+    mvc.perform(get(path + "/knowledge/" + chat.lastAnswer().orElseThrow().id()))
+        .andExpect(jsonPath("$[0].summary").value("Refresh"))
+        .andExpect(jsonPath("$[0].title").doesNotExist());
     mvc.perform(decide(chat, "OVERWRITE").param("target", old.entryId().toString())
         .param("expected", old.revision())).andExpect(status().isNoContent());
     products.refresh();
     final MemoryDbo updated = products.find(old.entryId()).orElseThrow();
-    assertThat(updated.title()).isEqualTo(old.title());
+    assertThat(updated.memorySummary()).isEqualTo("Testing filter changes");
+    assertThat(updated.memoryId()).isEqualTo(old.memoryId());
     assertThat(updated.memory()).startsWith("Finish an older refresh");
     final Conversation lesson = saveRequest(mvc, "LESSON");
     mvc.perform(decide(lesson, "APPROVE")).andExpect(status().isNoContent());
@@ -1188,7 +1195,7 @@ class InvestigationControllerTest {
                 """)).andExpect(status().isOk())
             .andExpect(jsonPath("$.result.structuredContent.revision").value(revision))
             .andExpect(jsonPath("$.result.structuredContent.entries[0].summary")
-                .value("Extra knowledge."));
+                .value("Outside"));
       } finally {
         run.complete(ANSWER, thread);
       }
@@ -1530,7 +1537,7 @@ class InvestigationControllerTest {
         .getResponse().getContentAsString(StandardCharsets.UTF_8);
     assertThat(html).contains("name=\"interview\" value=\"SINGLE\"",
         "name=\"interview\" value=\"BREAKDOWN\"", "value=\"suggest\"")
-        .doesNotContain("value=\"draft\"", "name=\"kind\"");
+        .doesNotContain("value=\"draft\"", "name=\"kind\"", "id=\"order-yolo-warning\"");
     assertThat(html).contains("name=\"aiTests\" checked=\"checked\"");
     assertThat(html).contains("id=\"ticket-proposal\"", "class=\"ticket-card\"",
         "aria-haspopup=\"dialog\"", "data-priority=\"MEDIUM\"", "<code></code>",
@@ -3181,6 +3188,10 @@ class InvestigationControllerTest {
         .revision(UUID.randomUUID()).name("Server").ticketType(TicketType.YOLO)
         .implementationEngine(new EngineChoice("codex", null, null)).ready(true).build();
     templates.save(board, new TicketTemplate(fields, List.of(), List.of()), Optional.empty());
+    final String page = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
+    assertThat(page).contains("data-type=\"YOLO\"",
+            "Each attempt requires separate human authorization.")
+        .containsPattern("id=\"order-yolo-warning\"[^>]*\\bhidden\\b");
     question(mvc, "Server work");
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
         .param("revision", finished().revision()).param("interview", "SINGLE")
