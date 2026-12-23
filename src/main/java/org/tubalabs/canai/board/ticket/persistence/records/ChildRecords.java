@@ -42,15 +42,18 @@ public record ChildRecords<T extends TicketChild>(TicketRecordStore board,
 
   /** Scheduling and recovery must fail closed if even one record cannot be read. */
   public List<T> requireAll(TicketId ticket) {
-    return board.readAt(ticket, dir -> {
-      final Path parent = dir.resolve(document.folder());
-      return board.read(parent, () -> {
-        final List<T> records = new ArrayList<>();
-        for (final Path child : board.files().entries(parent)) {
-          records.add(read(ticket, child));
-        }
-        return List.copyOf(records);
-      });
+    return board.readAt(ticket, this::requireAll);
+  }
+
+  public List<T> requireAll(Path directory) {
+    final TicketId ticket = TicketFiles.ticketId(directory);
+    final Path parent = directory.resolve(document.folder());
+    return board.read(parent, () -> {
+      final List<T> records = new ArrayList<>();
+      for (final Path child : board.files().entries(parent)) {
+        records.add(read(ticket, child));
+      }
+      return List.copyOf(records);
     });
   }
 

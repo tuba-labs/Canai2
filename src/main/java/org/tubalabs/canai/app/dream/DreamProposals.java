@@ -141,8 +141,8 @@ final class DreamProposals {
   private static String describe(KnowledgeSnapshot snapshot, Kind kind, UUID id) {
     if (kind == Kind.PRODUCT && snapshot.products().containsKey(id)) {
       final MemoryDbo value = snapshot.products().get(id);
-      return value.title() + " · " + value.category().getFirst() + "\n"
-          + value.memorySummary() + "\n" + value.memory();
+      return value.memorySummary() + " · " + value.category().getFirst() + "\n"
+          + value.memory();
     }
     if (kind == Kind.LESSON && snapshot.lessons().containsKey(id)) {
       final LessonDbo value = snapshot.lessons().get(id);

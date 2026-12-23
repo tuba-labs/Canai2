@@ -301,7 +301,8 @@ class InstructionReviewTest {
         authority(files.get(ROOT))), List.of());
     final Result result = review.migrate(board, warning.id());
     assertThat(calls).hasSize(2);
-    assertThat(calls.getLast().prompt()).contains("Analyze migration");
+    assertThat(calls.getLast().prompt()).contains("Analyze migration", "\"summary\":string")
+        .doesNotContain("\"title\"");
     assertThat(review.latest(board)).isEqualTo(warning);
     assertThat(MigrationPlan.preview(result, Set.of()).changes()).containsOnlyKeys("AGENTS.md");
     assertThatThrownBy(() -> MigrationPlan.preview(result, Set.of(1)))
@@ -315,6 +316,8 @@ class InstructionReviewTest {
     when(git.publish(any(), any(), any(), any())).thenAnswer(call -> {
       assertThat(products.getMemories()).extracting(MemoryDbo::memory)
           .containsExactlyInAnyOrder("Refunds.", "Pay once.");
+      assertThat(products.getMemories()).extracting(MemoryDbo::memorySummary)
+          .containsExactlyInAnyOrder("Returns", "Payment");
       return "published";
     });
     assertThat(publisher.publish(board, plan)).isEqualTo("published");
@@ -324,6 +327,22 @@ class InstructionReviewTest {
     assertThatThrownBy(() -> publisher.publish(board, plan))
         .isInstanceOf(IllegalStateException.class);
     verify(git).publish(any(), any(), any(), any());
+  }
+
+  @Test
+  void extendsTheReviewedEntryWithoutReplacingItsSummary() throws IOException {
+    final MemoryDbo existing = products.createProduct("Returns", List.of("Shop"), "Refunds.");
+    files.put("Returns.md", "Return within 30 days.");
+    reply = json(false, List.of(), List.of());
+    final Result warning = review.inspect(board, false);
+    reply = json(false, List.of(new Section("Returns.md", files.get("Returns.md"), Kind.EXTEND,
+        "Time limit", existing.entryId().toString(), "", "")), List.of());
+    final MigrationPlan plan = MigrationPlan.preview(review.migrate(board, warning.id()),
+        Set.of(0));
+    when(git.publish(any(), any(), any(), any())).thenReturn("published");
+    assertThat(publisher.publish(board, plan)).isEqualTo("published");
+    assertThat(products.find(existing.entryId())).contains(existing.toBuilder()
+        .memory("Refunds.\n\nReturn within 30 days.").build());
   }
 
   @Test
