@@ -5,10 +5,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
@@ -20,6 +23,7 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 
 /** Derive paths from local run identity, including when recovering a saved reply. */
 @Component
+@Slf4j
 record TicketRunFiles(CanaiRuntimeDirectory runtime) {
   HarnessRequest prepare(BoardBaseDbo board, TicketPromptRequestDbo request, Path workspace,
       HarnessRequest.Access access, Consumer<HarnessProgress> updates) {
@@ -56,14 +60,21 @@ record TicketRunFiles(CanaiRuntimeDirectory runtime) {
     }
   }
 
-  List<ReportScreenshot> screenshots(BoardBaseDbo board, TicketPromptRequestDbo request,
-      List<ImplementationReport.Image> references) throws IOException {
+  Optional<List<ReportScreenshot>> screenshots(TicketExecution execution, Result result,
+      List<ImplementationReport.Image> references) {
     final List<ReportScreenshot> images = new ArrayList<>();
-    final Path directory = report(board, request);
-    for (final ImplementationReport.Image reference : references) {
-      images.add(ReportScreenshot.read(directory, reference));
+    final Path directory = report(execution.board(), result.request());
+    try {
+      for (final ImplementationReport.Image reference : references) {
+        images.add(ReportScreenshot.read(directory, reference));
+      }
+      return Optional.of(List.copyOf(images));
+    } catch (final IOException e) {
+      log.warn("Cannot import report images for {}", execution.id(), e);
+      TicketStepAttempts.invalid(execution, result.diagnostics().reportImage(),
+          "A screenshot is missing, unsafe or invalid. Check the report directory and retry.");
+      return Optional.empty();
     }
-    return List.copyOf(images);
   }
 
   Path report(BoardBaseDbo board, TicketPromptRequestDbo request) {

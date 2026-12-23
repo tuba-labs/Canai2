@@ -75,7 +75,7 @@ class PromptSettingsControllerTest {
       mvc.perform(get(path).param("type", "MICRO_IMPLEMENTATION"))
           .andExpect(status().isOk())
           .andExpect(content().string(containsString("Placeholder help")))
-          .andExpect(content().string(containsString("micro-implementation-v2")))
+          .andExpect(content().string(containsString("micro-implementation-v3")))
           .andExpect(content().string(containsString("browserVerification")));
     }
     final MvcResult appPage = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();

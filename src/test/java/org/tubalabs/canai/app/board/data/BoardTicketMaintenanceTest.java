@@ -71,10 +71,12 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.DEFAULTS);
     store = new TicketGitRepoStorage(checkout, new IdGenerator(), clock, () -> DEFAULTS);
     when(tickets.opened()).thenReturn(Map.of(board, store));
+    when(hooks.verifyForDisplay(board, store)).thenReturn(true);
   }
 
-  @Test
-  void fullExpiryReplacesBothIndexesEvenWhenFileStampsMatch() throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void fullExpiryReplacesBothIndexesEvenWhenFileStampsMatch(boolean manual) throws Exception {
     final TicketDbo ticket = create();
     final TicketDbo done = store.tickets().saveTicket(create().toBuilder()
         .status(TicketStatus.DONE).build());
@@ -89,14 +91,34 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     }
     tick(5, 0);
     assertThat(store.display().description(ticket.id())).startsWith("First");
-    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
-        .tickets(8).build());
+    if (!manual) {
+      when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
+          .tickets(8).build());
+    }
     tick(7, 0);
+    if (manual) {
+      maintenance.reloadTickets(board);
+    }
     tick(8, 2);
     assertThat(store.display().description(ticket.id())).startsWith("Third");
     assertThat(store.display().description(done.id())).startsWith("Third");
     assertThat(pinned.description(ticket.id())).startsWith("First");
     tick(9, 0);
+  }
+
+  @Test
+  void manualCoverageExpiresOnlyTheSelectedBoardAndSchedulesANewPass() throws Exception {
+    tick(0, 5);
+    maintenance.clearCoverage(board.toBuilder().id("other").build());
+    tick(1, 0);
+    maintenance.clearCoverage(board);
+    verify(hooks).invalidate(board);
+    when(hooks.verifyForDisplay(board, store)).thenReturn(false, true);
+    tick(2, 1);
+    verify(hooks, times(2)).verifyForDisplay(board, store);
+    tick(3, 1);
+    verify(hooks, times(3)).verifyForDisplay(board, store);
+    tick(4, 0);
   }
 
   @Test

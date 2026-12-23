@@ -195,14 +195,31 @@ class PromptContractsTest {
   }
 
   @Test
-  void microRequiresBrowserEvidenceAndReviewedFiles() {
+  void microRequiresBrowserEvidenceAndReviewedFiles() throws IOException {
     final ResponseContract micro = contract(ReplyKind.MICRO_IMPLEMENTATION);
     final String valid = """
         {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
          "outcome":"cosmetic","summary":"New icon.","reviewedFiles":["icon.svg"],
          "browserVerification":"Chrome showed the star. Keyboard activation worked."}
         """;
-    assertThat(micro.validate(valid)).isInstanceOf(PromptReply.MicroImplementation.class);
+    assertThat(((PromptReply.MicroImplementation) micro.validate(valid)).images()).isEmpty();
+    final String image = """
+        {"file":"focus.png","alt":"Focused Save button"}""";
+    final String template = valid.replace("}", ",\"images\":[%s]}");
+    final String four = String.join(",", image, image.replace("focus", "hover"),
+        image.replace("focus.png", "click.jpg"), image.replace("focus.png", "blur.jpeg"));
+    final PromptReply.MicroImplementation parsed =
+        (PromptReply.MicroImplementation) micro.validate(template.formatted(four));
+    assertThat(parsed.images()).hasSize(4);
+    rejects(micro, template.formatted(four + "," + image.replace("focus", "extra")),
+        template.formatted(image + "," + image.replace("focus", "Focus")),
+        template.formatted(image.replace("focus", "../focus")),
+        template.formatted(image.replace("Focused Save button", " ")));
+    final ResponseContract previous = SavedImplementation.prompt("micro-implementation-v2")
+        .contract();
+    assertThat(previous.version()).isEqualTo("micro-implementation-v2");
+    assertThat(((PromptReply.MicroImplementation) previous.validate(valid)).images()).isEmpty();
+    rejects(previous, template.formatted(image));
     rejects(micro, valid.replace("[\"icon.svg\"]", "[]"),
         valid.replace("Chrome showed the star. Keyboard activation worked.", " "),
         valid.replace("cosmetic", "implemented"), valid.replace("}", ",\"lessons\":[]}"));

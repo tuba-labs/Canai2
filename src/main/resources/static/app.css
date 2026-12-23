@@ -1727,8 +1727,18 @@ details.dependency-review { margin-block: .6rem; }
 .health-checks { display: grid; gap: .45rem; width: min(100%, 38rem); }
 .health-checks label { display: flex; gap: .55rem; align-items: baseline; }
 .health-checks input { flex: none; margin: 0; }
-#caching .settings-control { width: min(100%, 34rem); }
-#caching input[type="number"] { display: inline-block; width: min(10rem, 65%); }
+#caching .settings-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .55rem;
+  width: min(100%, 34rem);
+}
+#caching input[type="number"] { width: clamp(6rem, 100% - 13rem, 10rem); }
+#caching .settings-unit { margin: 0; }
+#caching .secondary-action { min-height: 2.25rem; font-size: .9rem; }
+#caching .settings-control p { flex-basis: 100%; margin: 0; }
+#caching [role="status"]:empty { display: none; }
 #caching .settings-group > .settings-note { margin-bottom: .5rem; }
 
 .settings-page > h1, .settings-page > .board-heading { margin-bottom: 1rem; }
@@ -2911,6 +2921,23 @@ details.dependency-review { margin-block: .6rem; }
 .ticket-timeline time { display: block; color: var(--muted); font-size: .82rem; }
 .ticket-feedback { margin-block-start: .75rem; }
 .ticket-work-report { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ticket-report-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .75rem;
+  margin-top: .75rem;
+}
+.ticket-report-images a {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.ticket-report-images a:is(:hover, :focus-visible) { border-color: currentColor; }
+.ticket-report-images img { display: block; width: 100%; max-height: 20rem; object-fit: contain; }
 .ticket-timing { font-size: .93rem; font-variant-numeric: tabular-nums; }
 .ticket-timing .settings-row { align-items: center; }
 .ticket-timing { --time-width: min(100%, calc(var(--settings-label-width) + var(--settings-gap) + 32rem)); }

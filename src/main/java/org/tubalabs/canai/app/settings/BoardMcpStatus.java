@@ -41,11 +41,19 @@ public final class BoardMcpStatus {
     return check(board, true);
   }
 
+  public void invalidate(BoardBaseDbo board) {
+    final Inspection inspection = inspection(board);
+    synchronized (inspection) {
+      inspection.checked = null;
+    }
+  }
+
   private Status check(BoardBaseDbo board, boolean refresh) {
     final Inspection inspection = inspection(board);
     final long previous = inspection.generation;
     synchronized (inspection) {
-      if (previous != inspection.generation && matches(board, inspection.status)) {
+      if (previous != inspection.generation && inspection.checked != null
+          && matches(board, inspection.status)) {
         return inspection.status;
       }
       if (!refresh && inspection.checked != null && clock.instant().isBefore(

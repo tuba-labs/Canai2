@@ -396,7 +396,7 @@ class BoardTicketEngineTest {
         new TicketDesign(attempts, history, hooks),
         new TicketFeatureTest(attempts, history, runtime, snapshots),
         new TicketImplementation(workspaces, history, hooks, sources, handoff, knowledge, files),
-        new TicketMicroImplementation(workspaces, history, hooks, sources, handoff),
+        new TicketMicroImplementation(workspaces, history, hooks, sources, handoff, files),
         cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history,
             new MergeVerification(prompts),
@@ -599,6 +599,37 @@ class BoardTicketEngineTest {
     verify(merges).publish(any(), any(), any(), eq(HEAD));
     verify(merges).confirm(any(), any(), any(), eq(HEAD));
     verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
+  }
+
+  @Test
+  void microScreenshotsStayOnTheTicketWithPublishingEnabled() throws IOException {
+    currentContracts();
+    settings.savePublishing(board, settings.blog(board).toBuilder().publish(true)
+        .separateRepository(Optional.of("https://github.com/example/blog.git")).build());
+    assertThat(settings.blog(board).publish()).isTrue();
+    final TicketId id = micro(tickets.forBoard(board));
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      final Path directory = request.reportDirectory().orElseThrow();
+      assertThat(directory.startsWith(request.workspace())).isFalse();
+      ImageIO.write(new BufferedImage(9, 6, BufferedImage.TYPE_INT_RGB), "png",
+          directory.resolve("focus.png").toFile());
+      assertThat(refresh(exchange)).startsWith("READY");
+      assertThat(publish(exchange, SOURCE, BASE, List.of("button.css")))
+          .isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(COSMETIC.replace("\"summary\"", """
+          "images":[{"file":"focus.png","alt":"Focused button"}],"summary"
+          """), HEAD));
+    });
+    run(next(""));
+    final TicketGitRepoStorage store = reopened();
+    final TicketMergeDbo tested = store.tested(id, 1).orElseThrow();
+    final UUID exchange = tested.implementation().orElseThrow().exchange();
+    final byte[] png = store.reportImages().png(id, exchange, "focus.png");
+    assertThat(ImageIO.read(new ByteArrayInputStream(png)).getWidth()).isEqualTo(9);
+    assertThat(tested.reportExchange()).isEmpty();
+    assertThat(new ReportCapture(board, settings, store).record(id)).isFalse();
   }
 
   @Test
@@ -962,7 +993,7 @@ class BoardTicketEngineTest {
     verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), eq(store.metadata(id).version()),
         any(), argThat(work -> work.targetRef().equals(Optional.of(HEAD))));
     verify(successes).record(board, "test", HEAD);
-    verify(harness).start(argThat(request -> request.reportDirectory().isEmpty()));
+    verify(harness).start(argThat(request -> request.reportDirectory().isPresent()));
     assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
         .containsExactly(PromptType.MICRO_IMPLEMENTATION);
     when(merges.testing(any(), eq(BASE), eq(BASE), eq(HEAD))).thenReturn(Membership.RETAINED);
