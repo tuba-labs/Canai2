@@ -10,13 +10,13 @@ import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 
-final class KnowledgeFilter {
+public final class KnowledgeFilter {
   private final String category;
   private final String text;
   private final String key;
   private final String query;
 
-  KnowledgeFilter(String category, String text) {
+  public KnowledgeFilter(String category, String text) {
     this.category = Objects.requireNonNullElse(category, "").strip();
     this.text = Objects.requireNonNullElse(text, "").strip();
     key = MemoryCategoryName.key(this.category);
@@ -39,12 +39,31 @@ final class KnowledgeFilter {
   }
 
   boolean matches(MemoryDbo entry) {
-    return matchesCategory(entry.category())
-        && matchesText(entry.memorySummary(), entry.memory());
+    return matches(fields(entry));
   }
 
   boolean matches(LessonDbo lesson) {
-    return matchesCategory(lesson.categories()) && matchesText(lesson.summary(), lesson.content());
+    return matches(fields(lesson));
+  }
+
+  public static Fields fields(MemoryDbo entry) {
+    return new Fields(entry.category(), entry.memorySummary(), entry.memory());
+  }
+
+  public static Fields fields(LessonDbo lesson) {
+    return new Fields(lesson.categories(), lesson.summary(), lesson.content());
+  }
+
+  public boolean matches(Fields fields) {
+    return (key.isEmpty() || key.equals(fields.categoryKey()))
+        && matchesText(fields.title(), fields.body());
+  }
+
+  /** Shared projection for entry pages and the browser's cached context filter. */
+  public record Fields(List<String> categories, String title, String body) {
+    public String categoryKey() {
+      return MemoryCategoryName.assigned(categories).map(MemoryCategoryName::key).orElse("");
+    }
   }
 
   private boolean matchesCategory(List<String> names) {

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +37,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class ProposalSession implements AutoCloseable {
   public enum Tool {
-    STAGE_TICKET_DRAFTS, STAGE_KNOWLEDGE, PROPOSE_BACKLOG_PLAN
+    STAGE_TICKET_DRAFTS, STAGE_KNOWLEDGE, PROPOSE_BACKLOG_PLAN, READ_INVESTIGATION
   }
 
   private final BoardBaseDbo board;
@@ -45,6 +46,8 @@ public final class ProposalSession implements AutoCloseable {
   private final BoardSettingsManager settings;
   private final BoardMemoryManager memories;
   private final EngineChoice engine;
+  private final InvestigationStore store;
+  private final Set<UUID> references;
   private Optional<Proposals> drafts = Optional.empty();
   private Optional<KnowledgeRequest> knowledge = Optional.empty();
   private Optional<BacklogPlan> plan = Optional.empty();
@@ -57,6 +60,9 @@ public final class ProposalSession implements AutoCloseable {
       return false;
     }
     if (turn.message().kind() == Kind.CHAT) {
+      if (tool == Tool.READ_INVESTIGATION) {
+        return !references.isEmpty();
+      }
       try {
         return tool != Tool.STAGE_KNOWLEDGE || !memories.disabled(board);
       } catch (final IOException unavailable) {
@@ -65,6 +71,14 @@ public final class ProposalSession implements AutoCloseable {
     }
     return turn.message().automatic() ? tool == Tool.PROPOSE_BACKLOG_PLAN
         : tool == Tool.STAGE_TICKET_DRAFTS;
+  }
+
+  public synchronized String passage(BoardBaseDbo target, UUID id, String query, int offset)
+      throws IOException {
+    if (!permits(target, Tool.READ_INVESTIGATION) || !references.contains(id)) {
+      throw new InvestigationConflict("Unavailable investigation reference.");
+    }
+    return InvestigationPassage.read(store.read(id), query, offset);
   }
 
   private void check(BoardBaseDbo target, Tool tool, boolean valid) {

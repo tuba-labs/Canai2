@@ -21,11 +21,15 @@ final class InvestigationCategories {
   }
 
   List<String> list(TurnDbo turn) throws IOException {
+    return list(files.turn(turn), turn.id());
+  }
+
+  List<String> list(Path message, UUID turn) throws IOException {
     final List<String> result = new ArrayList<>();
-    for (final Path dir : files.children(files.turn(turn).resolve("categories"))) {
+    for (final Path dir : files.children(message.resolve("categories"))) {
       final InvestigationCategoryDbo item = files.read(dir.resolve("metadata.yml"),
           InvestigationCategoryDbo.class);
-      if (!turn.id().equals(item.turnId()) || !dir.getFileName().toString().equals(
+      if (!turn.equals(item.turnId()) || !dir.getFileName().toString().equals(
           item.id().toString())) {
         throw new IOException("Invalid message category identity.");
       }

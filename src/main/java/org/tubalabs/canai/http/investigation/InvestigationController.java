@@ -79,6 +79,8 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.http.BoardBatchResponse;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.investigation.InvestigationBatch.Action;
+import org.tubalabs.canai.http.investigation.context.ContextCapture;
+import org.tubalabs.canai.http.investigation.context.ContextIndex;
 import org.tubalabs.canai.http.statistics.ReportItem;
 import org.tubalabs.canai.http.statistics.SelectionReport;
 import org.tubalabs.canai.http.ticket.TicketRegistrationChildren;
@@ -94,6 +96,8 @@ class InvestigationController {
   private final StartupChecks startup;
   private final InvestigationManager investigations;
   private final InvestigationAccess access;
+  private final ContextCapture contexts;
+  private final ContextIndex index;
   private final InvestigationStream stream;
   private final BoardBatchResponse batches;
   private final LegacyStreams legacy = new LegacyStreams();
@@ -211,6 +215,14 @@ class InvestigationController {
     return new CategoryDraft(name, instructions, color);
   }
 
+  @GetMapping("/{key}/context-index")
+  @ResponseBody
+  ResponseEntity<ContextIndex.Snapshot> contextIndex(@ModelAttribute("board") BoardBaseDbo board)
+      throws IOException {
+    return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
+        .body(index.prepare(board));
+  }
+
   @GetMapping("/{key}")
   ModelAndView chat(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam(defaultValue = "false") boolean draft, @RequestParam Optional<String> ticket,
@@ -229,6 +241,8 @@ class InvestigationController {
     return new ModelAndView("board/investigation")
         .addObject("yolo", policy)
         .addObject("draft", unsaved)
+        .addObject("canAddContext", unsaved && (source == null || !tickets.forBoard(board)
+            .isYolo(source)))
         .addObject("sourceTicket", source)
         .addObject("sourceCategory", chat.header().sourceCategory().orElse(null))
         .addObject("sourceDream", dream.orElse(null))
@@ -335,11 +349,13 @@ class InvestigationController {
                 "Choose an investigation engine in settings."))
             .select(model, effort));
     final String category = fields.getFirst("sourceCategory");
+    final String context = fields.getFirst("context");
     if (category != null
         && (ticket.isPresent() || dreamRun.isPresent() || dreamReview.isPresent())) {
       throw new IllegalArgumentException("Choose a single investigation source.");
     }
-    if ((category != null || ticket.isPresent() || dreamRun.isPresent() || dreamReview.isPresent())
+    if ((context != null || category != null || ticket.isPresent()
+        || dreamRun.isPresent() || dreamReview.isPresent())
         && (yolo || !"new".equals(revision) || kind != Kind.CHAT || interview.isPresent())) {
       throw new IllegalArgumentException("Link a source only on the first read-only message.");
     }
@@ -377,7 +393,8 @@ class InvestigationController {
             template.isPresent() ? templates.available(board, template.get()) : null,
             kind == Kind.SINGLE || interview.filter(InterviewStep.SINGLE::equals).isPresent()),
         source, dream, category == null ? Optional.empty() : Optional.of(category(board, category,
-            fields.getFirst("categoryInstructions"), fields.getFirst("categoryColor")))));
+            fields.getFirst("categoryInstructions"), fields.getFirst("categoryColor"))),
+        Optional.empty(), contexts.capture(board, context, source)));
   }
 
   @PostMapping("/{key}/review")

@@ -1053,6 +1053,63 @@ textarea#interview-answer, .interview-comment textarea {
 }
 .save-review[open], .save-review section { display: grid; gap: .85rem; grid-template-columns: minmax(0, 1fr); }
 .investigation dialog.category-review { width: min(52rem, 94vw); }
+.investigation dialog#context-picker {
+  width: min(46rem, 96vw);
+  max-height: 94dvh;
+}
+#context-picker form { grid-template-columns: minmax(0, 1fr); }
+#context-picker h2 { font-size: 1.2rem; }
+#context-picker summary { cursor: pointer; color: var(--green); }
+.context-search, .context-summary, .context-search label {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+}
+.context-search input[type=search], .context-summary span { flex: 1; }
+.context-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: .55rem 1rem;
+  align-items: center;
+}
+details .context-filters { margin-top: .65rem; }
+.context-filters label {
+  display: grid;
+  grid-template-columns: 6.7rem minmax(0, 1fr);
+  align-items: center;
+  font-size: .9rem;
+}
+#context-picker :is(input:not([type=checkbox]), select) {
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--control-line);
+  border-radius: 5px;
+  padding: .45rem;
+}
+#context-results {
+  height: clamp(10rem, 34dvh, 22rem);
+  overflow: auto;
+  border-block: 1px solid var(--line);
+}
+#context-results label {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .55rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+#context-results label + label { border-top: 1px solid var(--line); }
+#context-results label:is(:hover, :focus-within, :has(:checked)) { background: var(--selected); }
+#context-results small { display: block; color: var(--muted); margin-top: .2rem; }
+#context-picker input[type=checkbox] { accent-color: var(--green); }
+#context-count { margin-right: auto; font-size: .9rem; }
+#context-labels { margin: 0 0 .55rem; max-height: 6rem; overflow: auto; }
+#context-labels li { max-width: 100%; }
+#context-labels span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.yolo-investigation :is(#add-context, #context-labels) { display: none; }
 .category-compare {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));

@@ -94,6 +94,9 @@ final class InvestigationMessages {
       final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), 1, message.kind(),
           item.created(), message.initialEngine());
       files.save(staging.resolve("investigation.yml"), item);
+      if (message.context().isPresent()) {
+        new InvestigationReferences(files).stage(staging, item.id(), message.context().get());
+      }
       if (message.ticket().isPresent()) {
         files.writeText(staging.resolve("ticket.md"), message.ticket().get().text());
       }
@@ -118,6 +121,9 @@ final class InvestigationMessages {
     files.save(staging.resolve("metadata.yml"), turn);
     files.writeText(staging.resolve("message.md"), message.text());
     categories.stage(staging, turn.id(), message.selection(chat));
+    if (message.context().isPresent()) {
+      categories.stage(staging.resolve("context"), turn.id(), message.context().get().categories());
+    }
     attachments.stage(staging, turn.id(), message.uploads());
     final ExchangeDbo exchange = ExchangeDbo.begin(turn.id(), 1).toBuilder()
         .beforeContext(turn.kind() == Kind.COMPACT ? chat.context() : Optional.empty()).build();

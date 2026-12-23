@@ -233,6 +233,101 @@ class InvestigationControllerTest {
     path = "/r/" + id + "/investigations/" + key;
   }
 
+  @Test
+  void capturesPickedContextOnceAndScopesPassageReads(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired InvestigationManager manager,
+      @Autowired BoardTicketManager tickets, @Autowired BoardSettingsManager settings,
+      @Autowired BoardPromptManager prompts) throws Exception {
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedInvestigationEngine(Optional.of(engine)).build());
+    final MemoryService catalog = memories.forBoard(board);
+    final String body = "A long rule ".repeat(30) + "with a unique ending.";
+    final MemoryDbo product = catalog.createProduct("Long rule", List.of("Layout"), body);
+    final LessonDbo lesson = memories.lessonsForBoard(board).create("Measure", "Double check.",
+        List.of("Layout"), Optional.empty());
+    catalog.createProduct("Related", List.of("Layout"), "Retain gutters.");
+    catalog.createProduct("Removed", List.of("Elsewhere"), "Excluded selection.");
+    catalog.createCategory("Writing");
+    catalog.saveCategoryInstructions("Layout", "Check alignment.", "");
+    final List<String> selection = new ArrayList<>(List.of("product:" + product.entryId(),
+        "lesson:" + lesson.entryId(), "category:Layout", "category:Layout", "category:Writing"));
+    catalog.saveCategoryInstructions("Writing", "Use simple words.", "");
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final List<String> evidence = new ArrayList<>();
+    for (final String title : List.of("Board filters", "Menu placement")) {
+      final TicketId id = store.tickets().createTicket(TicketDraft.builder().title(title)
+          .text("Original " + title).priority(TicketPriority.MEDIUM).branchSuffix("")
+          .designEngine(engine).implementationEngine(engine).build()).id();
+      store.comments().add(id, "Tester", "Comment on " + title);
+      store.goals().add(id, 0, "Tester", "Goal for " + title);
+      selection.add("ticket:" + id);
+      evidence.add(prompts.forBoard(board).investigationTicket(id).text());
+    }
+    final InvestigationStore chats = manager.ordinary(board);
+    final UUID prior = room.read().header().id();
+    final TurnDbo turn = chats.begin(room.read(), Kind.CHAT, "Only in prior messages",
+        List.of(), Optional.of(engine));
+    chats.exchanges().record(turn, new HarnessResult("{\"answer\":\"Specific passage.\"}",
+        Optional.of(engine), Optional.empty()));
+    chats.exchanges().finish(turn, Status.COMPLETED, Optional.of(UUID.randomUUID()),
+        Optional.empty());
+    final UUID outside = manager.create(board, "Not selected").id();
+    final List<UUID> references = new ArrayList<>(List.of(prior));
+    for (int i = 0; i < 32; i++) {
+      references.add(manager.create(board, "Reference " + i).id());
+    }
+    references.forEach(id -> selection.add("investigation:" + id));
+    final UUID key = UUID.randomUUID();
+    path = "/r/" + board.id() + "/investigations/" + key;
+    final String index = body(mvc.perform(get(path + "/context-index"))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(index).contains("Only in prior messages", "Specific passage.", "Check alignment.",
+        "Board filters", "Menu placement", "Double check.", "with a unique ending.");
+    final String context = new JsonMapper().writeValueAsString(selection);
+    mvc.perform(local("messages", "new").param("context", context).param("text", "My draft")
+        .param("categories", "Writing")).andExpect(status().isAccepted());
+    room = manager.room(board, key);
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    final String prompt = first.request().prompt();
+    final String args = "{\"query\":\"passage\",\"offset\":0,\"id\":\"%s\"}";
+    final String passage;
+    final String denied;
+    try {
+      passage = tool(first.request(), "read_investigation", args.formatted(prior));
+      denied = tool(first.request(), "read_investigation", args.formatted(outside));
+    } finally {
+      first.complete("invalid", thread);
+    }
+    final Conversation failed = finished();
+    assertThat(passage).contains("Specific passage.");
+    assertThat(denied).contains("Unavailable investigation reference.");
+    assertThat(first.request().thread()).isEmpty();
+    assertThat(prompt).containsOnlyOnce(body).containsOnlyOnce("Double check.")
+        .containsOnlyOnce("Check alignment.").containsOnlyOnce("Retain gutters.")
+        .containsOnlyOnce("Use simple words.")
+        .contains("My draft", "Lesson (advisory)", "read_investigation")
+        .doesNotContain("Only in prior messages", "Specific passage.", "Excluded selection.");
+    evidence.forEach(ticket -> assertThat(withoutAges(prompt)).contains(withoutAges(ticket)));
+    references.forEach(id -> assertThat(prompt).containsOnlyOnce(id.toString()));
+    assertThat(failed.categories()).containsExactly("Writing");
+    assertThat(failed.turns().getFirst().text()).isEqualTo("My draft");
+    catalog.saveMemory(product.toBuilder().memory("Later amendment.").build());
+    mvc.perform(local("retry", failed.revision())).andExpect(status().isAccepted());
+    final Pending retry = pending.poll(5, TimeUnit.SECONDS);
+    retry.complete(ANSWER, thread);
+    final Conversation saved = finished();
+    assertThat(retry.request().prompt()).contains(body).doesNotContain("Later amendment.");
+    mvc.perform(local("messages", saved.revision()).param("context", context).param("text", "?"))
+        .andExpect(status().isBadRequest());
+    assertThat(question(mvc, "Next")).doesNotContain("Check alignment.", body, prior.toString(),
+        "Begin board context", "Comment on Board filters");
+  }
+
+  private static String withoutAges(String text) {
+    return text.replaceAll("(createdAgo|lastEditedAgo):[^\\n]*", "$1:");
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void linksTicketWithoutCopyingItsTextIntoChat(boolean running, @Autowired MockMvc mvc,
@@ -343,6 +438,14 @@ class InvestigationControllerTest {
     assertThat(first.request().prompt()).contains("Check disk space").doesNotContain("saveRequest");
     assertThat(first.request().mcp()).isEmpty();
     assertThat(manager.privateChat(board, key)).isTrue();
+    final String draft = "/r/" + board.id() + "/investigations/" + UUID.randomUUID();
+    assertThat(body(mvc.perform(get(draft + "/context-index")).andReturn()))
+        .doesNotContain(key.toString(), id.value(), "Check disk space");
+    for (final String item : List.of("ticket:" + id, "investigation:" + key)) {
+      mvc.perform(post(draft + "/messages").session(session).param("ticketToken", token)
+          .param("context", "[\"" + item + "\"]").param("revision", "new").param("text", "?"))
+          .andExpect(status().isBadRequest());
+    }
     room = manager.room(board, key, true);
     final Conversation saved = finished();
     assertThat(saved.header().yolo()).isFalse();
@@ -1148,7 +1251,8 @@ class InvestigationControllerTest {
       @Autowired BoardMemoryManager memories, @Autowired InvestigationManager manager,
       @Autowired BoardSettingsManager settings) throws Exception {
     final MemoryService catalog = memories.forBoard(board);
-    catalog.createProduct("Layout rule", List.of("Layout"), "Hidden product.");
+    final MemoryDbo hidden = catalog.createProduct("Layout rule", List.of("Layout"),
+        "Hidden product.");
     memories.lessonsForBoard(board).create("Verify", "Hidden lesson.", List.of("Layout"),
         Optional.empty());
     final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
@@ -1160,7 +1264,14 @@ class InvestigationControllerTest {
         .contains("Write with AI").doesNotContain("Delete category");
     final UUID key = UUID.randomUUID();
     path = "/r/" + board.id() + "/investigations/" + key;
+    assertThat(body(mvc.perform(get(path + "/context-index")).andExpect(status().isOk())
+        .andReturn())).contains("Layout").doesNotContain("Hidden product.", "Hidden lesson.");
+    mvc.perform(local("messages", "new").param("text", "Question")
+        .param("context", "[\"product:" + hidden.entryId() + "\"]"))
+        .andExpect(status().isBadRequest());
+    assertThat(manager.exists(board, key)).isFalse();
     mvc.perform(local("messages", "new").param("sourceCategory", "Layout")
+        .param("context", "[\"category:Layout\"]")
         .param("categoryColor", "").param("categoryInstructions", "Review spacing.")
         .param("text", "Help with spacing.")).andExpect(status().isAccepted());
     room = manager.room(board, key);

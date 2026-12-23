@@ -8,6 +8,7 @@ import { knowledgeRequest, syncKnowledgeReview } from "./investigation-knowledge
 import { restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
 import { investigationExpertise } from "./investigation-expertise.js";
+import { contextPicker } from "./investigation-picker.js";
 import { contextFooter, latestContext } from "./investigation-context.js";
 import { element, button, review, diagrams } from "./investigation-review.js";
 import { forgetReplies, watchReplies } from "./investigation-visibility.js";
@@ -26,6 +27,7 @@ const showExpertise = investigationExpertise(expertise);
 const text = composer.elements.text;
 const picker = byId("picker");
 const mode = investigationMode(page, text);
+const context = contextPicker(page, text);
 const pending = new Map();
 const transcript = byId("transcript");
 const history = byId("history");
@@ -253,6 +255,7 @@ composer.onsubmit = async event => {
     form.delete("categories");
   } else if (!form.has("categories")) form.set("categories", "");
   mode.submit(form);
+  context?.submit(form);
   const submitted = new Map(pending);
   for (const [id, { file }] of submitted) {
     form.append("attachments", file);
@@ -260,6 +263,7 @@ composer.onsubmit = async event => {
   }
   sending = true;
   text.readOnly = true;
+  context?.busy(true);
   expertise.inert = true;
   byId("files").inert = true;
   const engine = byId("investigation-engine");
@@ -275,6 +279,7 @@ composer.onsubmit = async event => {
       connect();
     }
     engine?.remove();
+    context?.finish();
     if (!replying) {
       text.value = "";
       text.dispatchEvent(new Event("input", { bubbles: true }));
@@ -288,6 +293,7 @@ composer.onsubmit = async event => {
   } finally {
     if (engine?.isConnected) engine.disabled = false;
     text.readOnly = false;
+    context?.busy(false);
     byId("files").inert = false;
     sending = false;
     renderProgress(latestProgress);
@@ -512,6 +518,7 @@ function show(next) {
   chat = next;
   const latest = chat.history.at(-1);
   if (latest) {
+    context?.finish();
     byId("investigation-engine")?.remove();
     composer.elements.ticket?.remove();
     byId("ticket-hint")?.remove();
