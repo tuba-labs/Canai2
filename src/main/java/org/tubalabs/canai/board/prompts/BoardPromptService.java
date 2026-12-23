@@ -44,6 +44,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptEngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.ai.prompts.contract.ResponseContract;
+import org.tubalabs.canai.integration.ai.prompts.contract.TicketDraftSchema;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplates;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptVariables;
@@ -229,7 +230,8 @@ public final class BoardPromptService implements PromptGeneratorService {
     final String instruction = LIVE + switch (tools) {
       case NONE -> NO_DOWNLOADS;
       case DOWNLOADS_ONLY -> DOWNLOADS;
-      case BOARD -> DOWNLOADS + TOOLS + (disabled ? "" : KNOWLEDGE_SUGGESTIONS);
+      case BOARD -> DOWNLOADS + TOOLS + TicketDraftSchema.GUIDANCE
+          + (disabled ? "" : KNOWLEDGE_SUGGESTIONS);
     };
     if (!resume) {
       final PromptTemplate original = templates.get(PromptType.INVESTIGATION);
@@ -318,7 +320,9 @@ public final class BoardPromptService implements PromptGeneratorService {
         return assemble(basic, InvestigationContext.fields(conversation, categories),
             contracts.discussion(false, false, false));
       }
-      return assemble(discussion, InvestigationContext.fields(conversation, categories),
+      final PromptTemplate template = proposals ? new PromptTemplate(type, discussion.origin(),
+          TicketDraftSchema.GUIDANCE + discussion.text()) : discussion;
+      return assemble(template, InvestigationContext.fields(conversation, categories),
           contracts.forRequest(kind, List.of(), categories));
     }
     if (input instanceof PromptInput.Investigation) {

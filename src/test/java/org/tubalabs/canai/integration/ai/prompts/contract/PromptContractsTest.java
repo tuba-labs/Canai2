@@ -18,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 
@@ -262,6 +263,16 @@ class PromptContractsTest {
   @Test
   void limitsProposedWorkToDraftableTypesAndValidMaintenanceAccess() throws IOException {
     final String single = ReplySchema.read("ticket-drafts").examples().getFirst();
+    final String sequential = single.replace("IMPLEMENTATION", "SEQUENTIAL")
+        .replace("Restore the selected category when I reopen the board.",
+            "Check each board.\\n## Ordered subtasks\\nWest\\nEast");
+    assertThat(draft(sequential).tickets().getFirst().work().type())
+        .isEqualTo(TicketType.SEQUENTIAL);
+    for (final String field : List.of("scope", "resource")) {
+      final ObjectNode invalid = (ObjectNode) ResponseContract.JSON.readTree(sequential);
+      ((ObjectNode) invalid.at("/tickets/0/work")).put(field, "READ_ONLY");
+      assertThatThrownBy(() -> draft(invalid.toString())).hasMessage("Invalid draft input");
+    }
     draft(single.replace("IMPLEMENTATION", "YOLO"));
     draft(single.replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION"));
     draft(single.replace("IMPLEMENTATION", "TEST_FEATURE"));
