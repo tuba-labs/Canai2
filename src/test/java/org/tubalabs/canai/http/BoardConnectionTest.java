@@ -76,6 +76,7 @@ class BoardConnectionTest {
     })).andExpect(status().isOk());
     mvc.perform(get("/metrics/snapshot")).andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.uptimeSeconds").doesNotExist())
         .andExpect(jsonPath("$.clients").doesNotExist())
         .andExpect(jsonPath("$.samples").doesNotExist())
         .andExpect(jsonPath("$.at").isNumber())
@@ -119,7 +120,8 @@ class BoardConnectionTest {
     assertThat(metrics).contains("Machine resources", "data-url=\"/metrics/snapshot\"",
         "Canai tokens", "src=\"/metrics.js\"")
         .containsSubsequence("Refresh", "Current hour", "7D", "1Y", "Custom", "From (UTC)")
-        .doesNotContain("IP address", "tokens/min", "/restart.js", "/metrics/samples");
+        .doesNotContain("App uptime", "IP address", "tokens/min", "/restart.js",
+            "/metrics/samples");
     final MvcResult page = mvc.perform(get("/boards/new"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Git clone URL")))
