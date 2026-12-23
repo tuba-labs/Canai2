@@ -2,6 +2,7 @@ import { interviewComposer } from "./investigation-interview.js";
 import { setupOrder, creationProgress } from "./investigation-creation.js";
 import { investigationMode, planReview } from "./investigation-yolo.js";
 import { investigationPost } from "./investigation-post.js";
+import { chatAttempt, draftTarget, finishedDuringDraft } from "./investigation-draft.js";
 import { bindCategory, categoryRequest } from "./investigation-category.js";
 import { knowledgeRequest, syncKnowledgeReview } from "./investigation-knowledge.js";
 import { restarting, observeRestart } from "./restart.js";
@@ -79,16 +80,14 @@ function running() {
 }
 
 function liveChat() {
-  const turn = chat?.history?.at(-1);
-  return running() && turn.kind === "CHAT" && !turn.interview && !chat.interview
-    && !chat.yolo && !chat.archived;
+  return chatAttempt(chat, "RUNNING");
 }
 
 // A draft can outlive its intended attempt when another window stops or retries it.
-let draftRevision;
+let draft;
 function trackDraft() {
-  if (!text.value.trim() && !pending.size) draftRevision = undefined;
-  else draftRevision ??= chat?.revision;
+  if (!text.value.trim() && !pending.size) draft = undefined;
+  else if (chat) draft ??= draftTarget(chat);
 }
 text.addEventListener("input", trackDraft);
 
@@ -230,11 +229,12 @@ composer.onsubmit = async event => {
   if (sending || byId("send").disabled || byId("send").hidden
       || (!chat.interview && !text.value.trim() && !pending.size)) return;
   const live = liveChat();
-  if (draftRevision && draftRevision !== chat.revision && (!chat.interview || pending.size)) {
+  if (draft && draft.revision !== chat.revision && (!chat.interview || pending.size)
+      && !finishedDuringDraft(draft, chat)) {
     const target = chat.interview ? "the current interview"
       : live ? "the current running attempt" : "a new turn";
     if (!confirm("The conversation changed. Send this draft to " + target + "?")) return;
-    draftRevision = chat.revision;
+    draft = { revision: chat.revision };
   }
   const form = new FormData(composer);
   const category = byId("source-category")?.dataset;
@@ -246,8 +246,11 @@ composer.onsubmit = async event => {
   if (live) form.set("submission", attachmentId());
   const replying = Boolean(chat.interview);
   if (replying && !interview.submit(form)) return;
-  if (live) form.delete("categories");
-  else if (!form.has("categories")) form.set("categories", "");
+  if (live) {
+    // A rejected or uncertain live send still needs review before changing targets.
+    draft = { revision: chat.revision };
+    form.delete("categories");
+  } else if (!form.has("categories")) form.set("categories", "");
   mode.submit(form);
   const submitted = new Map(pending);
   for (const [id, { file }] of submitted) {
