@@ -250,6 +250,7 @@ public final class InvestigationStore {
       boolean cache) throws IOException {
     final List<TurnDbo> turns = messages.list(item.id());
     final Map<UUID, List<ExchangeDbo>> interviews = new HashMap<>();
+    final List<InvestigationUsage.Attempt> measured = new ArrayList<>();
     final List<UUID> answers = new ArrayList<>();
     Instant activity = item.modified();
     Optional<ExchangeDbo> latest = Optional.empty();
@@ -260,6 +261,9 @@ public final class InvestigationStore {
       collect.accept(turn, history);
       if (turn.interview().isPresent()) {
         interviews.put(turn.id(), history);
+      }
+      if (cache && !item.archived() && turn.kind() != Kind.REJECT) {
+        InvestigationUsage.finished(history.stream()).forEach(measured::add);
       }
       final ExchangeDbo exchange = history.getLast();
       final Instant last = exchange.completed().orElse(exchange.started());
@@ -289,10 +293,11 @@ public final class InvestigationStore {
     final String revision = Conversation.revision(item, message, latest, promotions,
         review.isPresent() && attempts.hasPending(review.get()));
     final List<TurnDbo> rounds = RequirementsInterview.rounds(item, turns, message);
-    final Optional<InterviewUsage> usage = rounds.isEmpty() ? Optional.empty()
-        : Optional.of(InterviewUsage.from(rounds.stream()
+    final Optional<InvestigationUsage> interview = rounds.isEmpty() ? Optional.empty()
+        : Optional.of(InvestigationUsage.from(rounds.stream()
             .flatMap(turn -> interviews.get(turn.id()).stream())));
-    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision, usage);
+    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision,
+        new InvestigationUsage(List.copyOf(measured)), interview);
     if (cache && latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
@@ -479,7 +484,8 @@ public final class InvestigationStore {
   }
 
   public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers,
-                     String revision, Optional<InterviewUsage> interviewUsage) {
+                     String revision, InvestigationUsage usage,
+                     Optional<InvestigationUsage> interviewUsage) {
     public boolean ongoingInterview() {
       return interviewUsage.isPresent();
     }
