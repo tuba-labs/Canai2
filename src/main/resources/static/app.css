@@ -2588,7 +2588,7 @@ details.dependency-review { margin-block: .6rem; }
 .notification-destination > div { flex: 1 1 9rem; overflow-wrap: anywhere; }
 @media (max-width: 31.5rem) {
   .notification-settings .settings-row { grid-template-columns: minmax(0, 1fr); }
-  .notification-settings .settings-label { padding-block: 0 .15rem; }
+  .notification-settings .settings-pane .settings-label { padding-block: 0 .15rem; }
   .notification-settings .settings-control { width: 100%; }
   .notification-settings .destination-row { padding-block: .55rem; }
 }
