@@ -1,0 +1,9 @@
+ticketId: "CA-261223-RGWVH3"
+id: "d6171953-73b8-3100-91dd-25386274ad9f"
+source: "80b8124c761b16ab3f4a0b4b50dd33fb0e987935"
+inputs:
+  sourceBranch: "canai/CA-261223-RGWVH3"
+  source: "80b8124c761b16ab3f4a0b4b50dd33fb0e987935"
+  targetBranch: "test"
+  target: "2eec2a89d3ab4fcf5c8f0e8e4affce4ccf3d67bc"
+publicationIteration: 1

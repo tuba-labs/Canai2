@@ -1,10 +1,9 @@
 ticketId: "CA-261223-67VPSH"
 id: "2aa52028-0ebd-3251-a95f-a18d8448ab0a"
-source: "ca9f6408a1e427a3c7c69ba253c3c8ddbd8e7a93"
+source: "2925ff3e811564bb816be24f3fdd43b085109d98"
 inputs:
   sourceBranch: "canai/CA-261223-67VPSH"
-  source: "ca9f6408a1e427a3c7c69ba253c3c8ddbd8e7a93"
+  source: "2925ff3e811564bb816be24f3fdd43b085109d98"
   targetBranch: "test"
-  target: "c2ec54acee2a321f0bed5d3c65d52a001d6da167"
-verified: "fba314684d794b1dfadedb6d2e79f529616b9477"
+  target: "2eec2a89d3ab4fcf5c8f0e8e4affce4ccf3d67bc"
 publicationIteration: 1
