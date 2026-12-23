@@ -1,0 +1,9 @@
+ticketId: "CA-261223-X459WN"
+id: "1a39c0c7-6b33-3c19-89cb-ce98b6457399"
+source: "6297490553df7d554d0e8bf1f7a1d5691f0fdce2"
+inputs:
+  sourceBranch: "canai/CA-261223-X459WN"
+  source: "6297490553df7d554d0e8bf1f7a1d5691f0fdce2"
+  targetBranch: "test"
+  target: "3d8d90b529ed37b159cdaa2747dcc5f991275655"
+publicationIteration: 1
