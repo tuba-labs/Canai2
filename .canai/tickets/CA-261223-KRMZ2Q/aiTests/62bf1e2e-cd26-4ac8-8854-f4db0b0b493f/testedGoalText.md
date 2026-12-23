@@ -1,0 +1,1 @@
+Reading successive results pages triggers no additional integrity scans.

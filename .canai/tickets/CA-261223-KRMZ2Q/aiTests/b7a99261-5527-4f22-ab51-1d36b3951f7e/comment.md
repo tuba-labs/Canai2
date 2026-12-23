@@ -1,0 +1,2 @@
+Called the cold tool in BoardProblemLookupTest and through InvestigationControllerTest with scheduling disabled.
+Observed: The tool returned UNAVAILABLE before the first result without triggering a scan. A failed ticket check also reported unavailable areas.

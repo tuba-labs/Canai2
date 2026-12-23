@@ -1,0 +1,2 @@
+BoardProblemLookupTest changed ticket visibility after caching and included missing tickets, notification issues and private diagnostic text.
+Observed: The next pages omitted the newly private YOLO ticket, missing ID and private data while retaining the accessible ticket and board history.

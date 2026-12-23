@@ -1,0 +1,2 @@
+BoardProblemLookupTest blocked the second scan on a latch and called get_board_problems on another thread with a two-second timeout.
+Observed: Board history returned before the latch was released. After completion the page was empty.

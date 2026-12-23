@@ -1,0 +1,20 @@
+ticketId: "CA-261223-KRMZ2Q"
+id: "95c7a81e-c022-4a3e-84fd-267de8a3dff8"
+successfullyCalled: true
+timestamp: "2026-12-23T14:10:35.7173794Z"
+tokenUse:
+  inputTokens: 10340615
+  cachedInputTokens: 10198346
+  outputTokens: 22382
+sessionId: "01a2a32c-62ea-7dc2-9568-cdc6bc0df38a"
+timing:
+  elapsedMs: 1111169
+  testMs: 336859
+  commandMs: 59675
+  modelMs: 593217
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "6.11277040"

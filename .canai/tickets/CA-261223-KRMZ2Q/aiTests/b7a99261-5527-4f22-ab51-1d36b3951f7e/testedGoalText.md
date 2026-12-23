@@ -1,0 +1,1 @@
+Before the first scan completes, the lookup reports that results are unavailable.

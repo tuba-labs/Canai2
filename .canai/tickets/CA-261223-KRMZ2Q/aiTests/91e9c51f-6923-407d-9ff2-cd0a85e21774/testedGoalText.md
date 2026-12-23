@@ -1,0 +1,1 @@
+A scheduled refresh discovers a new Problem at the configured interval without any lookup or alert subscription.

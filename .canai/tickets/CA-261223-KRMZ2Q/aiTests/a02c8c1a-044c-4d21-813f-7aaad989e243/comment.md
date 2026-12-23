@@ -1,0 +1,2 @@
+Saved and reloaded both values in isolated Chrome and ran BoardSettingsControllerTest.savesCacheIntervalsIndependently.
+Observed: The field retained 600 and 300 seconds. Clearing it restored 300. Invalid intervals were rejected.

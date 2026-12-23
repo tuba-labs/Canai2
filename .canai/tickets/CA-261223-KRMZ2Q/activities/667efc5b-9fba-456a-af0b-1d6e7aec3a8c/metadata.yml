@@ -1,0 +1,10 @@
+ticketId: "CA-261223-KRMZ2Q"
+id: "667efc5b-9fba-456a-af0b-1d6e7aec3a8c"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "95c7a81e-c022-4a3e-84fd-267de8a3dff8"
+interval:
+  startMs: 516091
+  endMs: 523828
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

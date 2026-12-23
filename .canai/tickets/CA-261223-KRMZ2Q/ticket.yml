@@ -1,9 +1,8 @@
 id: "CA-261223-KRMZ2Q"
-version: 3
+version: 5
 title: "Cache board Problems for fast investigation lookups"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T13:51:34.1165564Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

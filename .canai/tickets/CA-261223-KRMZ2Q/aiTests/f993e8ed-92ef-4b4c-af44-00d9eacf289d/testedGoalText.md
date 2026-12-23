@@ -1,0 +1,1 @@
+Changing one board’s Problems interval leaves other boards’ intervals unchanged.

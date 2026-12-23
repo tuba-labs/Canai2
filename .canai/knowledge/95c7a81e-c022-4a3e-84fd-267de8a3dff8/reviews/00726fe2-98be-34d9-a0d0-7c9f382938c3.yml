@@ -1,0 +1,17 @@
+id: "00726fe2-98be-34d9-a0d0-7c9f382938c3"
+sequence: 94
+ticket: "CA-261223-KRMZ2Q"
+proposal: !<create>
+  filename: "d0070a9e-563c-35c6-93df-e4b1639b7c53.md"
+  categories:
+  - "caching"
+  content: "Refresh Problems per board without requiring lookups or alert subscriptions.\
+    \ Investigations use the latest completed results and distinguish unavailable\
+    \ checks from a clean board."
+origin:
+  ticketId: "CA-261223-KRMZ2Q"
+  exchange: "95c7a81e-c022-4a3e-84fd-267de8a3dff8"
+  source: "b3923fba0bfd7e22e74429a7f48a4287d6d94799"
+summary: "Keep investigation Problems available through background refreshes."
+entryId: "1820136e-2492-3fe1-bd5c-75801a774d4e"
+lesson: false
