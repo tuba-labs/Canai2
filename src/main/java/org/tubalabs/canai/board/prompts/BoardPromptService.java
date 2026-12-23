@@ -100,6 +100,12 @@ public final class BoardPromptService implements PromptGeneratorService {
         tools && !board.knowledgeDisabled());
   }
 
+  RenderedPrompt creationPlan(PromptInput.Investigation input) throws IOException {
+    final PromptTemplate template = templates.get(PromptType.INVESTIGATION);
+    return assemble(settings.get().knowledgeDisabled() ? withoutKnowledge(template) : template,
+        InvestigationContext.fields(input, List.of()), contracts.creationPlan());
+  }
+
   public String creationBatch(PromptInput.Investigation input, CreationStateDbo state,
       int maximum) {
     final Map<String, String> fields = InvestigationContext.fields(input,
@@ -114,7 +120,11 @@ public final class BoardPromptService implements PromptGeneratorService {
         relevant catalog categories
         and relevant attachment IDs. Use ${attachment:UUID} in text and goals, never paths.
         Keep unresolved decisions as open questions. The server applies execution settings.
-        dependsOn contains only direct earlier ticket numbers across this entire order.
+        Identify all necessary direct earlier numbers in dependsOn across this entire order,
+        including earlier batches. Use [] for none. For each approved assignment use its exact
+        number, title and dependsOnTicketIds. On all other tickets use dependsOnTicketIds: [].
+        Never infer existing links from related work, mentions or MCP results. Never finish
+        before all assignments are covered. Both arrays can be populated on the same ticket.
         Submit one batch of up to %d tickets (under 60 KB total). Include a precise continuation
         summary in remaining for the next independent run. Set complete only for the last batch.
         Correct rejected inputs. After acceptance end immediately with a brief acknowledgement.

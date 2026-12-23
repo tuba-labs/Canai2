@@ -85,6 +85,21 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
   if (turn.preset) settings.unshift(turn.preset.name);
   if (page.dataset.enabled === "true") settings.push("YOLO always stays unready");
   const detail = element("div", settings.join(" · "), "settings-note");
+  const assignments = turn.assignments || [];
+  const heading = element("div");
+  heading.append(element("strong", "Existing prerequisites" + (assignments.length ? "" : " · None")));
+  detail.append(heading);
+  for (const assignment of assignments) {
+    const row = element("div", assignment.number + ". " + assignment.title + " waits for ");
+    for (const id of assignment.dependsOnTicketIds) {
+      const link = element("a", id);
+      link.href = "/r/" + page.dataset.board + "/tickets/" + id;
+      link.target = "_blank";
+      link.rel = "noopener";
+      row.append(" ", link);
+    }
+    detail.append(row);
+  }
   const engines = [order.design, order.implementation].filter(Boolean).map(engine =>
     [engine.harness, engine.mode?.modelName, engine.effort].filter(Boolean).join(" / "));
   if (engines.length) detail.append(element("div", "Design · " + engines[0]

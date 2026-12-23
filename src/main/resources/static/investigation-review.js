@@ -48,7 +48,41 @@ function check(parent, text, checked) {
   return input;
 }
 
-function suggestion(card, draft, files, url, register, number, titles) {
+function existingTickets(choices, ids, board, number) {
+  const selected = ids.map(id => {
+    const row = element("div");
+    const input = check(row, "", true);
+    input.setAttribute("aria-label", "Keep prerequisite " + id);
+    const link = ticketLink(board, id);
+    link.target = "_blank";
+    link.rel = "noopener";
+    row.append(link);
+    choices.append(row);
+    return { id, input };
+  });
+  const other = element("input");
+  other.type = "text";
+  other.placeholder = ids.length ? "Other ticket IDs" : "Existing ticket IDs";
+  other.setAttribute("aria-label", other.placeholder + " for proposal " + number);
+  other.title = "Enter full ticket IDs separated by commas or spaces";
+  choices.append(other);
+  const read = () => selected.filter(item => item.input.checked).map(item => item.id)
+    .concat(other.value?.trim().split(/[\s,]+/).filter(Boolean) || []);
+  function validate() {
+    const links = read();
+    const invalid = links.some(id => !/^CA-[0-9]{6}-[A-HJ-NP-Z2-9]{6}$/.test(id));
+    const error = invalid ? "Enter full ticket IDs such as CA-260101-ABC234."
+      : new Set(links).size !== links.length ? "Remove duplicate prerequisites." : "";
+    if (!error) return true;
+    other.setCustomValidity(error);
+    other.reportValidity();
+    other.setCustomValidity("");
+    return false;
+  }
+  return { read, validate };
+}
+
+function suggestion(card, draft, files, url, register, number, titles, board) {
   const open = card.querySelector("h3 button");
   const labels = card.querySelector(".ticket-category-labels");
   const actions = card.querySelector("footer");
@@ -62,8 +96,9 @@ function suggestion(card, draft, files, url, register, number, titles) {
       dialog ??= historyDetails(card, draft, files);
       dialog.showModal();
     };
-    if (draft.dependsOn.length) {
-      card.append(element("p", "Depends on " + draft.dependsOn.map(n => titles[n - 1]).join(", ")));
+    const targets = draft.dependsOn.map(n => titles[n - 1]).concat(draft.dependsOnTicketIds || []);
+    if (targets.length) {
+      card.append(element("p", "Depends on " + targets.join(", ")));
     }
     return;
   }
@@ -86,7 +121,6 @@ function suggestion(card, draft, files, url, register, number, titles) {
   const choices = element("div", "", "settings-control");
   links.append(element("span", "Depends on", "settings-label"), choices);
   group.append(links);
-  if (number === 1) choices.append(element("span", "None · first proposal", "chat-info"));
   const edges = titles.slice(0, number - 1).map((label, index) => {
     const target = index + 1;
     const row = element("div");
@@ -94,12 +128,13 @@ function suggestion(card, draft, files, url, register, number, titles) {
     const input = check(row, label, draft.dependsOn.includes(target));
     return { target, input, row };
   });
+  const existing = existingTickets(choices, draft.dependsOnTicketIds || [], board, number);
   const selected = () => edges.filter(edge => edge.input.checked).map(edge => edge.target);
   const read = () => ({
     number, title: draft.title, text: draft.text, goals: draft.proposedTestableGoals,
     categories: draft.categories, attachmentIds: draft.attachmentIds,
     ready: ready.checked, skipDesign: skipDesign.checked, aiTests: aiTests.checked,
-    dependsOn: selected()
+    dependsOn: selected(), dependsOnTicketIds: existing.read()
   });
   const submit = actions.querySelector("[data-register]");
   const hint = actions.querySelector(".chat-info");
@@ -109,6 +144,10 @@ function suggestion(card, draft, files, url, register, number, titles) {
     error.textContent = message;
     error.hidden = !message;
   });
+  function checkEditor(event) {
+    if (!existing.validate()) event.preventDefault();
+  }
+  title.onclick = edit.onclick = checkEditor;
   function update(options, revision) {
     card.dataset.tone = ready.checked ? "ready" : "";
     url.searchParams.set("revision", revision);
@@ -116,6 +155,8 @@ function suggestion(card, draft, files, url, register, number, titles) {
     url.searchParams.set("skipDesign", skipDesign.checked);
     url.searchParams.set("aiTests", aiTests.checked);
     url.searchParams.set("reviewed", true);
+    url.searchParams.delete("existing");
+    for (const id of existing.read()) url.searchParams.append("existing", id);
     url.searchParams.delete("prerequisites");
     for (const n of selected()) url.searchParams.append("prerequisites", n);
     const earlier = [...options.values()].filter(item => item.number < number);
@@ -125,7 +166,7 @@ function suggestion(card, draft, files, url, register, number, titles) {
     hint.hidden = !required.length;
     hint.textContent = "Will register first · " + required.map(n => titles[n - 1]).join(", ");
   }
-  return { box, edges, read, update };
+  return { box, edges, read, update, validate: existing.validate };
 }
 
 function ticketLink(board, id, text = id) {
@@ -138,7 +179,7 @@ function resume(area, turn, post, source) {
   area.append(element("p", "Creation interrupted. Resume the saved review to unlock all tickets."));
   for (const item of turn.pending) {
     area.append(element("span", item.number + ". " + item.title + " · Depends on "
-      + (item.dependsOn.join(", ") || "none")));
+      + (item.dependsOn.concat(item.dependsOnTicketIds || []).join(", ") || "none")));
   }
   if (source) {
     const submit = button("Resume Create tickets", async () => {
@@ -165,13 +206,15 @@ export function review(turn, files, board, post, source) {
   function options() {
     const choices = new Map();
     for (const [number, row] of rows) {
-      const { ready, skipDesign, aiTests, dependsOn } = row.read();
-      choices.set(number, { number, ready, skipDesign, aiTests, dependsOn });
+      const { ready, skipDesign, aiTests, dependsOn, dependsOnTicketIds } = row.read();
+      choices.set(number, { number, ready, skipDesign, aiTests, dependsOn, dependsOnTicketIds });
     }
     return choices;
   }
   async function register(roots, report) {
-    const selected = proposalOrder(roots, options()).map(n => rows.get(n).read());
+    const included = proposalOrder(roots, options()).map(n => rows.get(n));
+    if (!included.every(row => row.validate())) return;
+    const selected = included.map(row => row.read());
     area.inert = true;
     if (!await post("promote", { turn: turn.id, selected }, report)) area.inert = false;
   }
@@ -208,7 +251,7 @@ export function review(turn, files, board, post, source) {
     list.append(card);
     const url = source ? new URL("/r/" + board + "/tickets/new", location.origin) : null;
     if (url) url.search = new URLSearchParams({ ...source, proposal: number });
-    rows.set(number, suggestion(card, draft, files, url, register, number, titles));
+    rows.set(number, suggestion(card, draft, files, url, register, number, titles, board));
   });
   const selected = () => [...rows.keys()].filter(n => rows.get(n).box.checked);
   const submit = button("Create selected in To do", () => register(selected()));
