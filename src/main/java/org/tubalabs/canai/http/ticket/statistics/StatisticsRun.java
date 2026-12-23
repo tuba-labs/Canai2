@@ -31,6 +31,7 @@ record StatisticsRun(TicketRunEstimate estimate, AgentAttempt attempt, boolean p
   static String stage(PromptType type) {
     return switch (type) {
       case TICKET_CLASSIFICATION -> "Classification";
+      case TEST_FEATURE -> "Test feature";
       case IMPLEMENTATION, IMPLEMENTATION_RESUME, MICRO_IMPLEMENTATION -> "Implementation";
       case MERGE, MERGE_RESUME -> "Merge execution";
       case REVERT, REVERT_RESUME -> "Revert";

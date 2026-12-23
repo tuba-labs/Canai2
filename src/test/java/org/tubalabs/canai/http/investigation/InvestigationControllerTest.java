@@ -3825,6 +3825,50 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void featureTemplateUsesPerDraftValuesWithoutPlaceholderInterview(@Autowired MockMvc mvc,
+      @Autowired TicketTemplates templates, @Autowired BoardTicketManager boards) throws Exception {
+    final TicketTemplateDbo fields = TicketTemplateDbo.builder().id(UUID.randomUUID())
+        .revision(UUID.randomUUID()).name("View check").ticketType(TicketType.TEST_FEATURE)
+        .title("Test ${url}").description("View at ${url}").goals(1).build();
+    templates.save(board, new TicketTemplate(fields, List.of("Open ${url}"), List.of()),
+        Optional.empty());
+    question(mvc, "Check the settings and help views");
+    mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", finished().revision()).param("kind", "BREAKDOWN")
+        .param("designEngine.harness", "fixture").param("implementationEngine.harness", "fixture")
+        .param("template", fields.id().toString())).andExpect(status().isAccepted());
+    final Pending fork = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(fork.request().prompt()).contains("Never ask the user for placeholder values",
+        "View at ${url}", "templateValues", "stage_ticket_drafts");
+    final String proposal = """
+        {"title":"Test ${url}","text":"Check navigation.","templateValues":{"url":"%s"},
+         "designEngine":{"harness":"fixture","model":null,"effort":null},
+         "implementationEngine":{"harness":"fixture","model":null,"effort":null},
+         "categories":[],"attachmentIds":[],"dependsOn":[],"dependsOnTicketIds":[],
+         "proposedTestableGoals":["Open ${url}"]}
+        """;
+    submitDrafts(fork, "{\"tickets\":[" + proposal.formatted("/settings") + ","
+        + proposal.formatted("/help") + "]}");
+    final Conversation chat = finished();
+    final Conversation.Turn turn = chat.latest().orElseThrow();
+    assertThat(chat.interview()).isEmpty();
+    assertThat(turn.proposal(1).title()).isEqualTo("Test /settings");
+    assertThat(turn.proposal(2).title()).isEqualTo("Test /help");
+    final List<TicketId> ids = room.promote(chat.revision(), turn.message().id(), List.of(
+        PromotionPlan.suggested(turn, 1, false, false, false, List.of()),
+        PromotionPlan.suggested(turn, 2, false, false, false, List.of())), "Reviewer");
+    final TicketGitRepoStorage store = boards.forBoard(board);
+    assertThat(ids).hasSize(2);
+    for (final TicketId id : ids) {
+      final String url = id.equals(ids.getFirst()) ? "/settings" : "/help";
+      assertThat(store.metadata(id).type()).isEqualTo(TicketType.TEST_FEATURE);
+      assertThat(store.description(id)).containsOnlyOnce("View at " + url);
+      assertThat(store.children(id).goals()).extracting(goal -> goal.text())
+          .containsExactly("Open " + url);
+    }
+  }
+
+  @Test
   void singleYoloTemplateNeverGrantsPermission(@Autowired MockMvc mvc,
       @Autowired TicketTemplates templates, @Autowired BoardSettingsManager settings,
       @Autowired BoardTicketManager boards) throws Exception {

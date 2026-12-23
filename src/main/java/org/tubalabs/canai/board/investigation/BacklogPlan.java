@@ -51,7 +51,8 @@ public record BacklogPlan(UUID exchange, UUID investigation, UUID turn, String b
             || fixed.isPresent() && fixed.get() != type
             || type == TicketType.YOLO && (!yolo
                 || !"codex".equals(order.implementation().harness()))
-            || !turn.message().automatic() && !type.implementation())) {
+            || !turn.message().automatic() && !type.implementation()
+                && type != TicketType.TEST_FEATURE)) {
       throw new IllegalArgumentException("Scope conflicts with the order or available values.");
     }
     for (final Assignment assignment : assignments) {
@@ -86,6 +87,7 @@ public record BacklogPlan(UUID exchange, UUID investigation, UUID turn, String b
   static boolean eligible(TicketMetadata ticket) {
     return ticket.status() == TicketStatus.TODO && (ticket.type() == TicketType.IMPLEMENTATION
         || ticket.type() == TicketType.MICRO_IMPLEMENTATION
+        || ticket.type() == TicketType.TEST_FEATURE
         || ticket.type() == TicketType.MAINTENANCE);
   }
 

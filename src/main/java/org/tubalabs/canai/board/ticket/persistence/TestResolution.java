@@ -40,6 +40,19 @@ public enum TestResolution {
           || ticket.status() != TicketStatus.TEST) {
         throw new TicketOptimisticLockingException("The test results changed.");
       }
+      if (ticket.type() == TicketType.TEST_FEATURE) {
+        final ManualTestReadiness state = ManualTestReadiness.check(store, ticket.metadata());
+        if (this == ACCEPT && (state == ManualTestReadiness.PASSED
+            || state == ManualTestReadiness.NO_GOALS)) {
+          return store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.DONE).build());
+        }
+        if (this == FIX && state == ManualTestReadiness.FAILED) {
+          return store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.RUNNING)
+              .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING))
+              .ready(true).build());
+        }
+        throw new TicketOptimisticLockingException("Review the current feature checks.");
+      }
       final boolean acceptReview = this == ACCEPT
           && ticket.health().filter(state -> state.noChanges()).isPresent();
       final boolean aiOnly = store.testing().aiOnly(ticket.metadata());

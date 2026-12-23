@@ -219,6 +219,7 @@ import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 import org.tubalabs.canai.integration.git.GitWorkspaceCleanup;
 import org.tubalabs.canai.integration.git.MergeRefs;
+import org.tubalabs.canai.integration.git.TestingSnapshot;
 import org.tubalabs.canai.integration.github.GitHubRepositoryAccessException;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.IdGenerator;
@@ -293,6 +294,7 @@ class BoardTicketEngineTest {
   private HarnessRunManager runs;
   private TicketHarnessRunner runner;
   private final TicketProgress progress = new TicketProgress(mock(ResourceLeaseManager.class));
+  private final TestingSnapshot snapshots = mock(TestingSnapshot.class);
   private GitTicketWorkspace git;
   private Harness harness;
   private TicketStageHooks hooks;
@@ -332,6 +334,7 @@ class BoardTicketEngineTest {
         new PromptDefinition(PromptType.MAINTENANCE_VERIFY, ReplyKind.MAINTENANCE_VERIFY),
         new PromptDefinition(PromptType.TICKET_CLASSIFICATION, ReplyKind.CLASSIFICATION),
         new PromptDefinition(PromptType.DESIGN, ReplyKind.DESIGN),
+        new PromptDefinition(PromptType.TEST_FEATURE, ReplyKind.TEST_FEATURE),
         new PromptDefinition(PromptType.MERGE, ReplyKind.MERGE),
         new PromptDefinition(PromptType.MERGE_RESUME, ReplyKind.MERGE),
         new PromptDefinition(PromptType.REVERT, ReplyKind.REVERT),
@@ -391,6 +394,7 @@ class BoardTicketEngineTest {
         new TicketYolo(attempts, yolo, history), new TicketDreaming(attempts, dreams),
         new TicketHealth(attempts, prompts, boards, settings),
         new TicketDesign(attempts, history, hooks),
+        new TicketFeatureTest(attempts, history, runtime, snapshots),
         new TicketImplementation(workspaces, history, hooks, sources, handoff, knowledge, files),
         new TicketMicroImplementation(workspaces, history, hooks, sources, handoff),
         cancellation,
@@ -852,6 +856,67 @@ class BoardTicketEngineTest {
       {"outcome":"cosmetic","summary":"Updated button colour.","reviewedFiles":["button.css"],
        "browserVerification":"Chrome showed a blue button. Focus and click worked."}
       """;
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void readOnlyFeatureReportsReachHumanReview(boolean passed) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = store.tickets().createTicket(new TicketDraft("Check settings", "",
+        TicketPriority.HIGH, true, ENGINE, ENGINE).toBuilder().type(TicketType.TEST_FEATURE)
+        .aiTests(true).skipDesign(passed).build()).id();
+    final String report = """
+        {"outcome":"tested","checks":[{"request":"Open settings","verdict":"%s",
+        "observed":"%s"}]}
+        """.formatted(passed ? "PASSED" : "FAILED", passed ? "Settings opened" : "HTTP 404");
+    final List<HarnessRequest> sent = new ArrayList<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.access()).isEqualTo(Access.READ_ONLY);
+      assertThat(request.workspace().getFileName().toString()).isEqualTo("feature");
+      if (!passed && request.prompt().contains("Design only.")) {
+        return completed(DESIGN);
+      }
+      assertThat(request.prompt()).contains("## Test feature", "testingBranch: `test`", BASE)
+          .doesNotContain("publish_testing", "refresh_testing");
+      sent.add(request);
+      return completed(sent.size() == 1 ? QUESTION : report);
+    });
+    if (!passed) {
+      run(next(""));
+    }
+    run(next(""));
+    final TicketInputDbo input = store.input().current(id).orElseThrow();
+    store.input().answer(id, input.ticketVersion(), input.id(), "Use the settings page");
+    run(next(""));
+    assertThat(sent).hasSize(2);
+    assertThat(sent.getLast().prompt()).contains("Use the settings page", "Found the settings.");
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.metadata(id).aiTests()).isFalse();
+    assertThat(store.metadata(id).responseVersion()).isOne();
+    assertThat(store.tested(id, 1)).isEmpty();
+    assertThat(store.merges().list(id)).isEmpty();
+    verify(snapshots, times(passed ? 2 : 3)).export(eq(boards.sourceCheckoutDirectory(board)),
+        eq(BASE), eq(sent.getFirst().workspace()));
+    verifyNoInteractions(git, merges);
+    TestResolution.ACCEPT.queue(store, id, store.metadata(id).version(), 1);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+  }
+
+  @Test
+  void cancelsParkedFeatureWithoutRepositoryCleanup() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = store.tickets().createTicket(new TicketDraft("Check settings", "",
+        TicketPriority.HIGH, true, ENGINE, ENGINE).toBuilder().type(TicketType.TEST_FEATURE)
+        .skipDesign(true).build()).id();
+    when(harness.start(any())).thenReturn(completed(QUESTION));
+    run(next(""));
+    store.cancellations().request(id, store.metadata(id).version(),
+        store.blocker(id).orElseThrow().reference(), "Reviewer", "");
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(store.cancellations().current(id).orElseThrow().exchange()).isEmpty();
+    assertThat(store.prompts().history(id)).hasSize(1);
+    verifyNoInteractions(git, merges);
+  }
 
   private TicketId micro(TicketGitRepoStorage store) {
     when(git.changedFiles(any(), eq(BASE), eq(SOURCE))).thenReturn(List.of("button.css"));

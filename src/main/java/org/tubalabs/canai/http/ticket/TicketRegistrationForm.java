@@ -117,7 +117,8 @@ record TicketRegistrationForm(
     }
     final Optional<Maintenance> maintenance = maintenance(binding);
     final boolean yolo = "YOLO".equals(ticketType);
-    if (!yolo && maintenance.isEmpty() && !branchSuffix.equals(savedBranchSuffix)
+    if (!yolo && !"TEST_FEATURE".equals(ticketType) && maintenance.isEmpty()
+        && !branchSuffix.equals(savedBranchSuffix)
         && !TicketBranchName.validInput(branchSuffix)) {
       binding.rejectValue("branchSuffix", "invalid");
     }
@@ -153,7 +154,7 @@ record TicketRegistrationForm(
 
   private Optional<Maintenance> maintenance(BindingResult binding) {
     if ("IMPLEMENTATION".equals(ticketType) || "MICRO_IMPLEMENTATION".equals(ticketType)
-        || "YOLO".equals(ticketType)) {
+        || "TEST_FEATURE".equals(ticketType) || "YOLO".equals(ticketType)) {
       return Optional.empty();
     }
     try {

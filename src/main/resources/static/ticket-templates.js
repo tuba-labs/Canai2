@@ -1,4 +1,4 @@
-const form = document.querySelector(".template-page form");
+const form = document.querySelector(".template-page .settings-editor");
 for (const toggle of form.querySelectorAll("[name=included]")) {
   const fields = toggle.closest(".settings-row").querySelector("fieldset");
   toggle.onchange = () => fields.disabled = !toggle.checked;

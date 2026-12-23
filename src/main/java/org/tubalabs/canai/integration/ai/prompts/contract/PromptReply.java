@@ -206,6 +206,15 @@ public sealed interface PromptReply {
   record Category(Optional<String> existingCategory) implements PromptReply {
   }
 
+  record FeatureReport(String outcome, List<Check> checks) implements PromptReply {
+    public FeatureReport {
+      checks = List.copyOf(checks);
+    }
+
+    public record Check(String request, String verdict, String observed) {
+    }
+  }
+
   record Design(String outcome, String designDocument) implements PromptReply {
   }
 

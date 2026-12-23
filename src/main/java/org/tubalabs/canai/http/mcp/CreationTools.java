@@ -38,7 +38,7 @@ final class CreationTools implements BoardToolSet {
     final Map<String, Object> number = Map.of("type", "integer", "minimum", 1);
     final Map<String, Object> work = schema(Map.of(
         "type", Map.of("type", "string", "enum", List.of(
-            "IMPLEMENTATION", "MICRO_IMPLEMENTATION", "MAINTENANCE", "YOLO")),
+            "IMPLEMENTATION", "MICRO_IMPLEMENTATION", "TEST_FEATURE", "MAINTENANCE", "YOLO")),
         "scope", Map.of("type", "string", "enum", List.of("", "READ_ONLY", "REPOSITORY",
             "LOCAL_FILESYSTEM", "HOST", "ADMINISTRATOR", "CODEBASE_MEMORY")),
         "resource", Map.of("type", "string", "maxLength", 1024)));

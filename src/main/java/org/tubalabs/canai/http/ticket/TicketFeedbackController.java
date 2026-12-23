@@ -115,6 +115,21 @@ class TicketFeedbackController {
         (store, key) -> approvals.decide(store, key, source, review));
   }
 
+  @PostMapping("/feature/accept")
+  String acceptFeature(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam int responseVersion,
+      @RequestParam(defaultValue = "") String ticketToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, ticketToken, "Review the current feature report.");
+    return change(id, ticketId, "", "Feature report accepted and archived.", redirect,
+        (store, key) -> {
+          if (store.metadata(key).type() != TicketType.TEST_FEATURE) {
+            throw new IllegalArgumentException("Expected a Test feature ticket.");
+          }
+          TestResolution.ACCEPT.queue(store, key, version, responseVersion);
+        });
+  }
+
   @PostMapping("/health/accept")
   String acceptHealth(@PathVariable String id, @PathVariable String ticketId,
       @RequestParam long version, @RequestParam int responseVersion,

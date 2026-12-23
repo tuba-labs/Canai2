@@ -5,6 +5,8 @@ const file = document.getElementById("maintenance-file");
 function updateScope() {
   const maintenance = type.value === "MAINTENANCE";
   const micro = type.value === "MICRO_IMPLEMENTATION";
+  const feature = type.value === "TEST_FEATURE";
+  document.querySelector("[data-feature-only]").hidden = !feature;
   document.querySelector("[data-micro-only]").hidden = !micro;
   const yolo = type.value === "YOLO";
   const warning = document.querySelector("[data-yolo-only]");
@@ -26,7 +28,8 @@ function updateScope() {
   file.required = needsFile;
   scope.disabled = !maintenance;
   for (const row of document.querySelectorAll("[data-implementation-only]")) {
-    row.hidden = maintenance || dreaming || yolo || (micro && row.hasAttribute("data-skip-design"));
+    const design = row.hasAttribute("data-skip-design");
+    row.hidden = maintenance || dreaming || yolo || (micro && design) || (feature && !design);
     row.querySelector("input").disabled = row.hidden;
   }
   for (const field of document.querySelectorAll('[name^="designEngine."]')) {

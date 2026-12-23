@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "tested",
+      "checks": [
+        {"request": "Open settings", "verdict": "FAILED", "observed": "The link returned 404."},
+        {"request": "Read the theme", "verdict": "UNABLE_TO_TEST", "observed": "Settings was unavailable. Recheck the theme after access is restored."}
+      ]
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "checks"],
+      "properties": {
+        "outcome": {"const": "tested"},
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["request", "verdict", "observed"],
+            "properties": {
+              "request": {"type": "string", "pattern": "\\S"},
+              "verdict": {"enum": ["PASSED", "FAILED", "UNABLE_TO_TEST"]},
+              "observed": {"type": "string", "pattern": "\\S"}
+            }
+          }
+        }
+      }
+    }
+  ]
+}

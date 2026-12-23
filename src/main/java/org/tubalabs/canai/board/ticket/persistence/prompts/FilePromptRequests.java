@@ -205,7 +205,7 @@ public final class FilePromptRequests implements TicketPromptService {
       case MAINTENANCE_VERIFY -> step == steps.MAINTENANCE_VERIFY;
       case DESIGN -> step == steps.DESIGNING;
       case MICRO_IMPLEMENTATION -> step == steps.MICRO_IMPLEMENTATION;
-      case IMPLEMENTATION, IMPLEMENTATION_RESUME -> step == steps.IMPLEMENTING;
+      case TEST_FEATURE, IMPLEMENTATION, IMPLEMENTATION_RESUME -> step == steps.IMPLEMENTING;
       case MERGE, MERGE_RESUME -> step == steps.MERGING;
       case REVERT, REVERT_RESUME -> step == steps.REVERTING;
       case RELEASE_CANDIDATE -> step == steps.RELEASING;

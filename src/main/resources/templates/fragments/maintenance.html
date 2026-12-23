@@ -27,6 +27,11 @@
           <span>YOLO · unrestricted Codex access</span>
           <svg th:replace="~{fragments/tickets :: typeIcon('YOLO')}"></svg>
         </option>
+        <option th:if="${recoveryDraft == null}" value="TEST_FEATURE"
+                th:selected="${form.ticketType == 'TEST_FEATURE'}">
+          <span>Test feature</span>
+          <svg th:replace="~{fragments/tickets :: typeIcon('TEST_FEATURE')}"></svg>
+        </option>
         <option value="MAINTENANCE" th:selected="${maintenance}">
           <span>Maintenance</span>
           <svg th:replace="~{fragments/tickets :: typeIcon('MAINTENANCE')}"></svg>
@@ -43,6 +48,8 @@
         <p>Saving creates a To do ticket. Anyone with board access can mark it Ready.
           With planning off, Ready authorizes one unrestricted attempt.</p>
       </div>
+      <p class="settings-note" data-feature-only th:hidden="${form.ticketType != 'TEST_FEATURE'}">
+        Checks the requested behavior read-only on testing. Review the report in Test.</p>
       <p class="settings-note" data-micro-only th:hidden="${form.ticketType != 'MICRO_IMPLEMENTATION'}">
         For small cosmetic changes. Skips design and automated tests. After browser checks,
         Canai merges clean changes into testing for manual review. Broader changes use standard implementation.</p>

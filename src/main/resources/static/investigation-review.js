@@ -267,7 +267,8 @@ export function review(turn, files, board, post, source) {
     }
     const type = draft.work?.type || "IMPLEMENTATION";
     const summary = card.querySelector(".proposal-summary");
-    const label = type === "MICRO_IMPLEMENTATION" ? "Micro implementation"
+    const label = type === "TEST_FEATURE" ? "Test feature"
+      : type === "MICRO_IMPLEMENTATION" ? "Micro implementation"
       : type === "YOLO" ? "YOLO" : type === "MAINTENANCE" ? "Maintenance" : "Implementation";
     const info = [label, draft.work?.scope, draft.work?.resource, turn.preset?.branchSuffix,
       turn.preset?.color].filter(Boolean);
@@ -282,6 +283,7 @@ export function review(turn, files, board, post, source) {
     }
     if (type !== "IMPLEMENTATION") {
       for (const key of type === "YOLO" ? ["ready", "skipDesign", "aiTests"] : ["skipDesign", "aiTests"]) {
+        if (type === "TEST_FEATURE" && key === "skipDesign") continue;
         const field = card.querySelector("[name=" + key + "]");
         field.checked = key === "skipDesign" && type === "MICRO_IMPLEMENTATION";
         field.disabled = field.parentElement.hidden = true;

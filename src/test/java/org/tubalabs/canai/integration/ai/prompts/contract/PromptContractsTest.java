@@ -210,10 +210,22 @@ class PromptContractsTest {
   }
 
   @Test
+  void featureReportsRequireObservationsAndRejectPublication() throws IOException {
+    final ResponseContract feature = contract(ReplyKind.TEST_FEATURE);
+    final String report = ReplySchema.read("test-feature-v1").examples().getFirst();
+    assertThat(feature.validate(report)).isInstanceOf(PromptReply.FeatureReport.class);
+    assertThat(feature.permitsPublication(List.of())).isFalse();
+    rejects(feature, report.replace("observed", "reason"),
+        report.replace("tested", "implemented"),
+        report.replace("\"tested\"", "\"tested\",\"testingCommit\":\"abc\""));
+  }
+
+  @Test
   void limitsProposedWorkToDraftableTypesAndValidMaintenanceAccess() throws IOException {
     final String single = ReplySchema.read("ticket-drafts").examples().getFirst();
     draft(single.replace("IMPLEMENTATION", "YOLO"));
     draft(single.replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION"));
+    draft(single.replace("IMPLEMENTATION", "TEST_FEATURE"));
     assertThatThrownBy(() -> draft(single.replace("IMPLEMENTATION", "DREAMING")))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> draft(single.replace("IMPLEMENTATION", "MAINTENANCE")))

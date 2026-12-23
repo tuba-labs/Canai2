@@ -450,7 +450,8 @@
             <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
             Mark ready
           </label>
-          <label class="settings-toggle" data-implementation-only data-skip-design th:hidden="${form.ticketType != 'IMPLEMENTATION'}">
+          <label class="settings-toggle" data-implementation-only data-skip-design
+                 th:hidden="${form.ticketType != 'IMPLEMENTATION' && form.ticketType != 'TEST_FEATURE'}">
             <input type="checkbox" name="skipDesign" value="true"
                    th:checked="${form.skipDesign == 'true'}">
             Skip design

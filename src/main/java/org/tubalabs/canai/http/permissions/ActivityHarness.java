@@ -22,7 +22,8 @@ record ActivityHarness(PromptType type, BoardSettingsDbo settings) {
       case MERGE, MERGE_RESUME, REVERT, REVERT_RESUME -> settings.suggestedMergeEngine()
           .or(settings::suggestedImplementationEngine);
       case REPAIR, YOLO_EXECUTE, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY, MICRO_IMPLEMENTATION,
-          IMPLEMENTATION, IMPLEMENTATION_RESUME -> settings.suggestedImplementationEngine();
+          TEST_FEATURE, IMPLEMENTATION, IMPLEMENTATION_RESUME ->
+          settings.suggestedImplementationEngine();
       case CANCEL -> settings.suggestedWithdrawTicketEngine();
       case CATEGORY_CHECK, RELEASE_CANDIDATE, MEMORY_CHOICE -> Optional.empty();
     };

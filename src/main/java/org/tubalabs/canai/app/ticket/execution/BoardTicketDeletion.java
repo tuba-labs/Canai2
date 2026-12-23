@@ -43,7 +43,7 @@ public class BoardTicketDeletion {
 
   private Optional<String> branchBlocker(BoardBaseDbo board, TicketMetadata ticket) {
     if (ticket.maintenance().isPresent() || ticket.type() == TicketType.YOLO
-        || ticket.type() == TicketType.DREAMING) {
+        || ticket.type() == TicketType.DREAMING || ticket.type() == TicketType.TEST_FEATURE) {
       return Optional.empty();
     }
     final Set<String> shared = ticket.releaseCandidate()

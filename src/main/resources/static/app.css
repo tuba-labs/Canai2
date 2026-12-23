@@ -3493,6 +3493,8 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 .template-page .engine-inputs { padding: 0; --settings-label-width: 6rem; }
 .template-page :is(input:not([type=checkbox]), textarea, select) { width: 100%; }
 .template-page textarea { resize: vertical; }
+.template-page .settings-control .template-list { margin: 0; }
+.template-page #starter { flex: 1 1 12rem; }
 .template-categories {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));

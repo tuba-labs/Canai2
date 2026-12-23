@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.util.Optional;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.evidence.TicketLifecycle;
@@ -18,14 +19,17 @@ record DependencyEvidence(TicketGitRepoStorage store) {
   void requireAccepted(TicketId id) {
     store.readConsistently(id, () -> {
       final TicketMetadata ticket = store.metadata(id);
+      final boolean feature = ticket.type() == TicketType.TEST_FEATURE;
       if (ticket.status() != TicketStatus.DONE) {
         final boolean attention = store.blocker(id).isPresent()
             || ManualTestResults.read(store, ticket).failed();
-        throw new Waiting(id, "waiting for maintenance verification and acceptance.", attention);
+        throw new Waiting(id, feature ? "waiting for feature report acceptance."
+            : "waiting for maintenance verification and acceptance.", attention);
       }
       final Closure closure = TicketLifecycle.read(store, ticket).closure();
       if (closure != Closure.COMPLETED) {
-        throw new Waiting(id, "maintenance canceled or acceptance evidence missing.");
+        throw new Waiting(id, feature ? "feature report acceptance missing."
+            : "maintenance canceled or acceptance evidence missing.");
       }
       return true;
     });

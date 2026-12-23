@@ -17,6 +17,7 @@ import org.tubalabs.canai.board.investigation.CreationBatch.Draft;
 import org.tubalabs.canai.board.investigation.CreationStateDbo.Status;
 import org.tubalabs.canai.board.investigation.PlanOperationDbo.Outcome;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.board.ticket.BacklogChange;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -166,6 +167,41 @@ class CreationLedgerTest extends TicketRepositoryFixture {
   private static Draft linked(int number, String title, TicketId... ids) {
     return new Draft(number, title, "Model", List.of("Four seasons"), List.of(), List.of(),
         number == 1 ? List.of() : List.of(1), TicketWork.IMPLEMENTATION, List.of(ids));
+  }
+
+  @Test
+  void resumesWithSeparateFeatureValuesAndNoRawGoals() throws IOException {
+    final TicketTemplateDbo fields = TicketTemplateDbo.builder().id(UUID.randomUUID())
+        .revision(UUID.randomUUID()).name("Check").ticketType(TicketType.TEST_FEATURE)
+        .title("Check ${url}").description("In view at ${url}").goals(1).build();
+    final TicketTemplate template = new TicketTemplate(fields, List.of("Open ${url}"), List.of());
+    final TicketCreation creation = order(new TicketOrder(true, 2, false, true, true, ENGINE,
+        CODER, fields.revision(), template));
+    assertThat(InvestigationContext.ticketInstructions(creation.context(), false))
+        .contains("Never ask the user for placeholder values", "Open ${url}", "templateValues");
+    final CreationStateDbo state = creation.read();
+    creation.ledger(store).stage(state, batch(view(1, "/settings"), view(2, "/help")));
+    open();
+    final TicketCreation restarted = new InvestigationStore(checkout).creation(chat, turn);
+    final CreationLedger recovered = restarted.ledger(store);
+    assertThat(recovered.recover(state)).isTrue();
+    assertThat(recovered.page(1)).hasSize(2);
+    for (final CreationLedger.Entry entry : recovered.page(1)) {
+      final String url = entry.number() == 1 ? "/settings" : "/help";
+      final TicketMetadata ticket = store.metadata(entry.id());
+      assertThat(ticket.type()).isEqualTo(TicketType.TEST_FEATURE);
+      assertThat(ticket.skipDesign()).isTrue();
+      assertThat(ticket.title()).isEqualTo("Check " + url);
+      assertThat(store.description(entry.id())).containsOnlyOnce("In view at " + url)
+          .doesNotContain("${url}");
+      assertThat(store.children(entry.id()).goals()).extracting(goal -> goal.text())
+          .containsExactly("Open " + url);
+    }
+  }
+
+  private static Draft view(int number, String url) {
+    return new Draft(number, "Check " + url, "In view at " + url, List.of("Open " + url),
+        List.of(), List.of(), List.of(), TicketWork.IMPLEMENTATION, List.of(), Map.of("url", url));
   }
 
   @Test

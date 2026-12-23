@@ -489,7 +489,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return board.at(id, dir -> {
       final TicketMetadata ticket = board.metadata(dir);
       if (ticket.version() != version || ticket.ticketSubState()
-          .filter(step -> FilePromptRequests.matchesStep(prompt.type(), step)).isEmpty()) {
+          .filter(step -> FilePromptRequests.matchesStep(prompt.type(), step)).isEmpty()
+          || ticket.type() == TicketType.TEST_FEATURE && prompt.type() != PromptType.DESIGN
+              && prompt.type() != PromptType.TEST_FEATURE
+          || ticket.type() != TicketType.TEST_FEATURE && prompt.type() == PromptType.TEST_FEATURE) {
         throw new TicketOptimisticLockingException("The active work step changed.");
       }
       final TicketPromptRequestDbo request = new TicketPromptRequestDbo(id, UUID.randomUUID(),
@@ -1009,6 +1012,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
             || ticket.version() != receipt.version() || !before.revision().equals(childrenRevision)
             || ticket.type() != TicketType.IMPLEMENTATION
             && ticket.type() != TicketType.MICRO_IMPLEMENTATION
+            && ticket.type() != TicketType.TEST_FEATURE
             && ticket.type() != TicketType.MAINTENANCE) {
           throw new TicketOptimisticLockingException("The ticket changed after review.");
         }

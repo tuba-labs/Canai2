@@ -30,6 +30,7 @@ class BoardTicketWorkflow {
   private final TicketDreaming dreaming;
   private final TicketHealth health;
   private final TicketDesign design;
+  private final TicketFeatureTest featureTest;
   private final TicketImplementation implementation;
   private final TicketMicroImplementation microImplementation;
   private final BoardTicketCancellation cancellation;
@@ -72,6 +73,7 @@ class BoardTicketWorkflow {
     final Path board = boards.checkoutDirectory(execution.board());
     final TicketDbo ticket;
     final Optional<Checkout> checkout;
+    final Optional<Source> source;
     synchronized (execution.store().dependencies()) {
       final DependencyGate.Snapshot snapshot =
           dependencies.snapshot(execution.board(), execution.store()).measuring(execution.timer());
@@ -79,7 +81,7 @@ class BoardTicketWorkflow {
         return;
       }
       final boolean coding = TicketWorkEligibility.needsWorkspace(expected);
-      final Optional<Source> source = coding ? snapshot.source() : Optional.empty();
+      source = coding ? snapshot.source() : Optional.empty();
       if (coding && source.isEmpty()) {
         return;
       }
@@ -89,11 +91,14 @@ class BoardTicketWorkflow {
         return;
       }
       ticket = claimed.orElseThrow();
-      checkout = coding ? workspaces.open(execution, board, ticket, source.orElseThrow(),
-          starting(execution, expected)) : Optional.empty();
+      checkout = coding && ticket.type() != TicketType.TEST_FEATURE
+          ? workspaces.open(execution, board, ticket, source.orElseThrow(),
+              starting(execution, expected)) : Optional.empty();
     }
     if (ticket.ticketSubState().filter(STEPS.CODE_HEALTH::equals).isPresent()) {
       health.run(execution, ticket);
+    } else if (ticket.type() == TicketType.TEST_FEATURE) {
+      featureTest.run(execution, board, ticket, source.orElseThrow().commit());
     } else if (ticket.type() == TicketType.DREAMING) {
       dreaming.run(execution, ticket);
     } else if (ticket.type() == TicketType.YOLO) {

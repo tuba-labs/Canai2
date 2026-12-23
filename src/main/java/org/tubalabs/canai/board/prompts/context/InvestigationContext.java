@@ -82,6 +82,7 @@ public final class InvestigationContext {
         Choose work.type independently per ticket unless fixed by the template.
         IMPLEMENTATION for ordinary changes. MICRO_IMPLEMENTATION only for small, well-defined
         cosmetic changes with browser verification, no automated tests or design.
+        TEST_FEATURE for requested read-only feature checks on testing with a human report review.
         MAINTENANCE requires human plan approval. Use work.scope READ_ONLY for inspection,
         REPOSITORY for a file checksum, LOCAL_FILESYSTEM for deleting one file, HOST or
         ADMINISTRATOR for installing Maven or CODEBASE_MEMORY for that installation.

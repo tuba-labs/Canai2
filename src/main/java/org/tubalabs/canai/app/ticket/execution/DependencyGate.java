@@ -296,6 +296,9 @@ public final class DependencyGate {
         if (store.dependencies().acceptedParents(target).isPresent()) {
           return "YOLO accepted on the server";
         }
+        if (store.metadata(target).type() == TicketType.TEST_FEATURE) {
+          return "Feature report accepted";
+        }
         return store.metadata(target).type() == TicketType.MAINTENANCE
             ? "Maintenance accepted" : "Verified on testing";
       } catch (final Waiting wait) {
@@ -341,7 +344,8 @@ public final class DependencyGate {
         if (store.metadata(target).type() == TicketType.YOLO) {
           throw new Waiting(target, "waiting for YOLO acceptance.", false);
         }
-        if (store.metadata(target).type() == TicketType.MAINTENANCE) {
+        if (store.metadata(target).type() == TicketType.MAINTENANCE
+            || store.metadata(target).type() == TicketType.TEST_FEATURE) {
           new DependencyEvidence(store).requireAccepted(target);
         } else {
           closure.put(target, verifiedMerge(target));

@@ -252,6 +252,7 @@
                 "enum": [
                   "IMPLEMENTATION",
                   "MICRO_IMPLEMENTATION",
+                  "TEST_FEATURE",
                   "MAINTENANCE",
                   "YOLO"
                 ]
