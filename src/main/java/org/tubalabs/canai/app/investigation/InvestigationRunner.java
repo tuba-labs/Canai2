@@ -75,7 +75,7 @@ public class InvestigationRunner {
         // Compaction would replace the failed interview turn as the retry target.
         && chat.interview().filter(item -> !item.ready() && item.questions().isEmpty()).isEmpty()
         && chat.turns().stream().noneMatch(turn -> !turn.pending().isEmpty())
-        && chat.lastAnswer().filter(answer -> answer.thread().isPresent())
+        && chat.lastDiscussion().filter(answer -> answer.thread().isPresent())
             .flatMap(ExchangeDbo::engine).flatMap(choice -> harnesses.find(choice.harness()))
             .filter(Harness::enabled).filter(Harness::supportsCompaction).isPresent();
   }
@@ -116,10 +116,13 @@ public class InvestigationRunner {
     }
     final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
     final boolean interview = turn.interview().isPresent();
-    final Optional<ExchangeDbo> previous = chat.lastAnswer();
+    final EngineChoice discussion = engine(board, chat);
+    final EngineChoice choice = interview
+        ? settings.loadTicketDefaults(board).suggestedInvestigationInterviewEngine()
+            .orElse(discussion) : discussion;
+    final Optional<ExchangeDbo> previous = chat.lastAnswerFor(choice);
     final Optional<HarnessThread> thread = previous.flatMap(ExchangeDbo::thread)
         .map(id -> new HarnessThread(id, fork));
-    final EngineChoice choice = engine(board, chat, previous);
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
     if (fork && !harness.supportsBoardMcp()) {
@@ -152,9 +155,9 @@ public class InvestigationRunner {
     try (final Span ignored = updates.timer().measure(Phase.PROMPT)) {
       final Investigation input = new Investigation(branch, commit,
           previous.flatMap(ExchangeDbo::commit), store.references(chat, fork || interview),
-          guidance + InvestigationContext.message(chat), yolo);
+          guidance + InvestigationContext.message(chat, previous), yolo);
       final InvestigationPrompt prompt = InvestigationPrompt.render(prompts.forBoard(board),
-          input, chat, !store.local() && harness.supportsBoardMcp());
+          input, chat, previous, !store.local() && harness.supportsBoardMcp());
       rendered = thread.isPresent() ? prompt.rendered()
           : prompt.withSource(chat.header().sourceDream().isPresent()
               ? "Dreaming finding" : "ticket", store.sourceContext(chat.header()));
@@ -222,7 +225,7 @@ public class InvestigationRunner {
   }
 
   void requireCreationEngine(BoardBaseDbo board, Conversation chat) throws IOException {
-    final EngineChoice choice = engine(board, chat, chat.lastAnswer());
+    final EngineChoice choice = engine(board, chat);
     if (harnesses.find(choice.harness()).filter(Harness::enabled)
         .filter(Harness::supportsBoardMcp).isEmpty()) {
       throw new IllegalArgumentException("Drafting needs an investigation engine "
@@ -230,9 +233,8 @@ public class InvestigationRunner {
     }
   }
 
-  private EngineChoice engine(BoardBaseDbo board, Conversation chat, Optional<ExchangeDbo> previous)
-      throws IOException {
-    final Optional<EngineChoice> selected = previous.flatMap(ExchangeDbo::engine)
+  private EngineChoice engine(BoardBaseDbo board, Conversation chat) throws IOException {
+    final Optional<EngineChoice> selected = chat.lastDiscussion().flatMap(ExchangeDbo::engine)
         .or(() -> chat.turns().getFirst().message().initialEngine());
     if (selected.isPresent()) {
       return selected.get();

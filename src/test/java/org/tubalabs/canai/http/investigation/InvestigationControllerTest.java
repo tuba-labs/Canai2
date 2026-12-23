@@ -1675,6 +1675,12 @@ class InvestigationControllerTest {
     assertThat(finished().turns()).hasSize(2);
     assertThat(next.request().choice()).isEqualTo(selected);
     assertThat(settings.loadTicketDefaults(board).suggestedInvestigationEngine()).contains(suggested);
+    final Pending legacy = interview(mvc, "SINGLE", "Export");
+    assertThat(legacy.request().choice()).isEqualTo(selected);
+    legacy.complete("""
+        {"answer":"Export.","questions":["Which rows?"]}
+        """, thread);
+    finished();
   }
 
   @Test
@@ -2005,6 +2011,92 @@ class InvestigationControllerTest {
   private ResultActions promote(MockMvc mvc, String body) throws Exception {
     return mvc.perform(post(path + "/promote").session(session).header("X-Canai-Token", token)
         .contentType(MediaType.APPLICATION_JSON).content(body));
+  }
+
+  @Test
+  void boardInterviewChoiceAppliesAcrossChatModelsAndBothModes(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings, @Autowired InvestigationManager manager)
+      throws Exception {
+    final EngineChoice override = new EngineChoice("fixture", new AIModel("review"), AIEffort.MAX);
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .suggestedInvestigationInterviewEngine(Optional.of(override)).build());
+    for (final String mode : List.of("SINGLE", "BREAKDOWN")) {
+      final UUID key = manager.create(board, mode).id();
+      room = manager.room(board, key);
+      path = "/r/" + board.id() + "/investigations/" + key;
+      final EngineChoice chat = new EngineChoice("fixture", new AIModel("chat-" + mode),
+          AIEffort.LOW);
+      final UUID sessionId = UUID.randomUUID();
+      assertThat(body(mvc.perform(get(path)).andReturn())).contains("investigation-engine")
+          .doesNotContain("investigationInterviewEngine", "Investigation interview");
+      room.send(room.read().revision(), Kind.CHAT, "Export", List.of(), Optional.of(chat));
+      final Pending initial = pending.poll(5, TimeUnit.SECONDS);
+      assertThat(initial.request().choice()).isEqualTo(chat);
+      initial.complete(ANSWER, sessionId);
+      mvc.perform(local("messages", finished().revision()).param("interview", mode)
+          .param("investigationInterviewEngine.model", "unexpected"))
+          .andExpect(status().isAccepted());
+      final Pending check = pending.poll(5, TimeUnit.SECONDS);
+      assertThat(check.request().choice()).isEqualTo(override);
+      assertThat(check.request().thread()).contains(new HarnessThread(sessionId, false));
+      check.complete("""
+          {"answer":"Export.","questions":["Which columns?"]}
+          """, sessionId);
+      assertThat(finished().interview()).isPresent();
+    }
+  }
+
+  @Test
+  void appInterviewOnAnotherHarnessReceivesHistoryAndReturnsToOriginalChat(
+      @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardSettingsDbo original = settings.loadAppDefaults();
+    final EngineChoice reviewer = new EngineChoice("reviewer", new AIModel("deep"), AIEffort.HIGH);
+    final Harness other = mock(Harness.class);
+    when(harnesses.find("reviewer")).thenReturn(Optional.of(other));
+    when(other.id()).thenReturn("reviewer");
+    when(other.enabled()).thenReturn(true);
+    when(other.runTimeout()).thenReturn(Duration.ofMinutes(1));
+    when(other.start(any())).thenAnswer(call -> {
+      final Pending run = new Pending(call.getArgument(0), new CompletableFuture<>());
+      pending.add(run);
+      return run;
+    });
+    settings.saveAppSettings(original.toBuilder()
+        .suggestedInvestigationInterviewEngine(Optional.of(reviewer)).build());
+    try {
+      question(mvc, "Export a table");
+      final EngineChoice chat = room.read().lastAnswer().orElseThrow().engine().orElseThrow();
+      mvc.perform(local("messages", room.read().revision()).param("interview", "BREAKDOWN")
+          .param("text", "Use CSV")).andExpect(status().isAccepted());
+      final Pending check = pending.poll(5, TimeUnit.SECONDS);
+      assertThat(check.request().choice()).isEqualTo(reviewer);
+      assertThat(check.request().thread()).isEmpty();
+      assertThat(check.request().prompt()).contains("Export a table", "**Read**", "Use CSV");
+      final UUID separate = UUID.randomUUID();
+      check.complete("""
+          {"answer":"CSV.","questions":["Which columns?"]}
+          """, separate);
+      mvc.perform(local("messages", finished().revision()).param("interview", "REPLY")
+          .param("answer", "Visible only")).andExpect(status().isAccepted());
+      final Pending reply = pending.poll(5, TimeUnit.SECONDS);
+      assertThat(reply.request().choice()).isEqualTo(reviewer);
+      assertThat(reply.request().thread()).contains(new HarnessThread(separate, false));
+      assertThat(reply.request().prompt()).contains("Which columns?", "Visible only");
+      reply.complete("""
+          {"answer":"Visible columns.","questions":[]}
+          """, separate);
+      final Pending draft = pending.poll(5, TimeUnit.SECONDS);
+      assertThat(draft.request().thread()).contains(new HarnessThread(thread, true));
+      assertThat(draft.request().choice()).isEqualTo(chat);
+      assertThat(draft.request().prompt()).contains("Visible only", "prerequisites first");
+      submitDrafts(draft, EXPORT);
+      finished();
+      assertThat(question(mvc, "Explain the format")).contains("Visible only");
+      assertThat(room.read().lastAnswer().orElseThrow().engine()).contains(chat);
+      verify(other, times(2)).start(any());
+    } finally {
+      settings.saveAppSettings(original);
+    }
   }
 
   @Test
@@ -2366,10 +2458,15 @@ class InvestigationControllerTest {
   }
 
   @Test
-  void retriesInvalidAssessmentAndDraftsAfterASingleTicketInterview(@Autowired MockMvc mvc)
-      throws Exception {
+  void retriesInvalidAssessmentAndDraftsAfterASingleTicketInterview(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final EngineChoice reviewer = new EngineChoice("fixture", new AIModel("review"), AIEffort.MAX);
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .suggestedInvestigationInterviewEngine(Optional.of(reviewer)).build());
     question(mvc, "Add export");
+    final EngineChoice chat = room.read().lastAnswer().orElseThrow().engine().orElseThrow();
     final Pending first = interview(mvc, "SINGLE", "Use CSV");
+    assertThat(first.request().choice()).isEqualTo(reviewer);
     final TokenUsage usage = new TokenUsage(100, OptionalLong.empty(), 50);
     first.completion().complete(new HarnessResult("""
         {"answer":"Too many","questions":["A?","B?","C?","D?","E?"]}
@@ -2380,27 +2477,44 @@ class InvestigationControllerTest {
     room.retry(rejected.revision());
     final Pending retry = pending.poll(5, TimeUnit.SECONDS);
     assertThat(retry.request().prompt()).contains("Use CSV", "investigation-interview-v1");
+    assertThat(retry.request().choice()).isEqualTo(reviewer);
     retry.completion().complete(new HarnessResult("""
         {"answer":"CSV confirmed.","questions":["Which columns?"]}
         """, Optional.of(retry.request().choice()), Optional.of(usage), Optional.of(thread)));
     assertThat(finished().turns()).hasSize(2);
     checkInterviewUsage(mvc, "300 tokens · Cost unavailable");
     final Pending answer = interview(mvc, "REPLY", "Visible columns.");
+    assertThat(answer.request().choice()).isEqualTo(reviewer);
+    assertThat(answer.request().prompt()).contains("Which columns?", "Visible columns.");
     answer.complete("""
         {"answer":"Visible columns only.","questions":[]}
         """, thread);
     final Pending draft = pending.poll(5, TimeUnit.SECONDS);
     assertThat(draft.request().prompt()).contains("Create exactly one ticket", "Use CSV",
         "Visible columns.").doesNotContain("Too many");
-    submitDrafts(draft, """
+    assertThat(draft.request().choice()).isEqualTo(chat);
+    submitDrafts(draft, EXPORT);
+    assertThat(finished().turns().getLast().proposals()).hasSize(1);
+    question(mvc, "What about sorting?");
+    assertThat(room.read().lastAnswer().orElseThrow().engine()).contains(chat);
+    mvc.perform(local("messages", room.read().revision()).param("kind", "SINGLE"))
+        .andExpect(status().isAccepted());
+    final Pending skipped = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(skipped.request().choice()).isEqualTo(chat);
+    assertThat(skipped.request().thread()).contains(new HarnessThread(thread, true));
+    assertThat(skipped.request().prompt()).contains("Create exactly one ticket")
+        .doesNotContain("investigation-interview-v1");
+    submitDrafts(skipped, EXPORT);
+    assertThat(finished().turns()).hasSize(6);
+  }
+
+  private static final String EXPORT = """
         {"tickets":[{"title":"Export","text":"Export visible columns to CSV.",
          "designEngine":{"harness":"fixture","model":null,"effort":null},
          "implementationEngine":{"harness":"fixture","model":null,"effort":null},
          "categories":[],"attachmentIds":[],"dependsOn":[],"dependsOnTicketIds":[],
          "proposedTestableGoals":["Hidden columns are absent from CSV."]}]}
-        """);
-    assertThat(finished().turns().getLast().proposals()).hasSize(1);
-  }
+        """;
 
   @Test
   void countsSubmittedRoundsAcrossRetryReopenAndTicketResume(@Autowired MockMvc mvc,

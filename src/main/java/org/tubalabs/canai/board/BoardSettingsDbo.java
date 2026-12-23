@@ -20,6 +20,7 @@ public record BoardSettingsDbo(
     Optional<EngineChoice> suggestedDesignEngine,
     Optional<EngineChoice> suggestedImplementationEngine,
     Optional<EngineChoice> suggestedInvestigationEngine,
+    Optional<EngineChoice> suggestedInvestigationInterviewEngine,
     Optional<EngineChoice> suggestedMergeEngine,
     Optional<EngineChoice> suggestedWithdrawTicketEngine,
     Optional<String> testingBranch,
@@ -61,6 +62,8 @@ public record BoardSettingsDbo(
         Objects.requireNonNullElse(suggestedImplementationEngine, Optional.empty());
     suggestedInvestigationEngine =
         Objects.requireNonNullElse(suggestedInvestigationEngine, Optional.empty());
+    suggestedInvestigationInterviewEngine =
+        Objects.requireNonNullElse(suggestedInvestigationInterviewEngine, Optional.empty());
     suggestedMergeEngine = Objects.requireNonNullElse(suggestedMergeEngine, Optional.empty());
     suggestedWithdrawTicketEngine =
         Objects.requireNonNullElse(suggestedWithdrawTicketEngine, Optional.empty());

@@ -27,7 +27,8 @@
          th:text="|${#strings.capitalize(defaultScope)} default · ${inherited.summary(harnesses)}|"></p>
     </div>
   </div>
-  <div class="engine-inputs">
+  <div class="engine-inputs"
+       th:fragment="inputs(field, harnessLabel, inherited, inheritDefaults, defaultScope, help)">
     <div class="settings-row" th:with="invalid=${#fields.hasErrors(field + '.harness')}">
       <label class="settings-label" th:classappend="${!inheritDefaults ? 'engine-label' : null}"
              th:id="${inheritDefaults ? null : field + '-label'}" th:for="${field + '.harness'}"
