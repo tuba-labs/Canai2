@@ -1,0 +1,10 @@
+ticketId: "CA-261223-TDNBDK"
+id: "9fc74506-2c10-4328-9f5e-6394c97dcffc"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a2e75cd0-bf84-44fd-a773-95477af377a2"
+interval:
+  startMs: 0
+  endMs: 7817
+  activity: "OTHER"
+  source: "UNREPORTED"
