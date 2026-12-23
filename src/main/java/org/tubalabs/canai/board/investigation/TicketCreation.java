@@ -99,6 +99,26 @@ public final class TicketCreation {
     return new CreationLedger(this, tickets, receipts());
   }
 
+  record Coverage(UUID batch, String remaining, boolean complete, boolean editPending) {
+  }
+
+  Coverage coverage(UUID batch) throws IOException {
+    final Coverage coverage = files.read(directory().resolve("coverage.yml"), Coverage.class);
+    if (!batch.equals(coverage.batch())) {
+      throw new InvestigationConflict("The staged batch changed.");
+    }
+    return coverage;
+  }
+
+  boolean needsReview(UUID batch) throws IOException {
+    return coverage(batch).editPending() && !store.attempts.edited(turn.message(), batch);
+  }
+
+  public boolean reviewPending() throws IOException {
+    final Optional<PromotionAttempt> pending = store.attempts.pending(turn.message());
+    return pending.isPresent() && needsReview(pending.get().id());
+  }
+
   List<PromotionDbo> receipts() throws IOException {
     return store.receipts.list(turn.message());
   }

@@ -44,6 +44,20 @@ class EditBriefTest {
   }
 
   @Test
+  void acceptsSplitGoalsAndRestoresTemplateMinimum() throws IOException {
+    final DraftText revised = brief.drafts(edit.replace("\"Export\"",
+        "\"Export headers\",\"Export rows\",\"Export totals\"")).getFirst();
+    assertThat(revised.goals()).containsExactly("Required", "Export headers", "Export rows",
+        "Export totals");
+    assertThat(revised.text()).contains(reference, "Keep exclusions.");
+    final EditBrief automatic = new EditBrief("", brief.original(), null, true, Set.of(2));
+    for (final String goals : List.of("[]", "[\" \"]", "[\"Rows\",\"Rows\"]")) {
+      assertThatThrownBy(() -> automatic.drafts(edit.replace("[\"Export\"]", goals)))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Test
   void rejectsWrongIdentityLostFilesAndInvalidContracts() {
     for (final String invalid : List.of(edit.replace(reference, "file"), edit.replace("2,", "1,"),
         edit.replace("Pinned", "Different"), edit.replace("\"Export\"", "42"), edit + "[]",

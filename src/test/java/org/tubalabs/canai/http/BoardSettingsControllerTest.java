@@ -568,6 +568,8 @@ class BoardSettingsControllerTest {
     final String path = "/r/library/settings";
     final String caching = path + "/caching";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString())
+        .contains("AI Rewrite uses one extra call", "none for an existing ticket");
     assertThat(page.getResponse().getContentAsString()).containsSubsequence(
         "href=\"" + path + "#caching\"", "Entire ticket cache", "value=\"3600\"", "Product knowledge",
         "value=\"3600\"", "Lessons", "value=\"3600\"", "Skills", "name=\"skills\"", "value=\"3600\"");

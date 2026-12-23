@@ -183,7 +183,8 @@ class TicketRewriteControllerTest {
     mvc.perform(request(url + "/rewrite", page).param("rewriteKey", key)
         .param("title", "Rough notes").param("designEngine.harness", "codex"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Suggested title"))
-        .andExpect(jsonPath("$.warning", containsString("original AI draft")));
+        .andExpect(jsonPath("$.warning", containsString("Automatic AI review did not finish")))
+        .andExpect(jsonPath("$.warning", containsString("original AI draft is unchanged")));
     verify(harness, times(2)).start(any());
   }
 
@@ -253,7 +254,48 @@ class TicketRewriteControllerTest {
   }
 
   @Test
-  void registersDuringAnOutstandingRewriteAndDeliversTheResponseToTheFinalId() throws Exception {
+  void ignoresLateIndependentEditAfterRegistration(@Autowired BoardSettingsManager settings)
+      throws Exception {
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .editTicketDrafts(true).build());
+    final MvcResult page = mvc.perform(get(url + "/new")).andReturn();
+    final String key = ((TicketRegistrationForm) page.getModelAndView().getModel().get("form"))
+        .rewriteKey().toString();
+    final CompletableFuture<HarnessResult> response = new CompletableFuture<>();
+    final CompletableFuture<Boolean> started = new CompletableFuture<>();
+    final HarnessRun pending = mock(HarnessRun.class);
+    when(pending.completion()).thenReturn(response);
+    doReturn(completed(REPLY)).doAnswer(call -> {
+      started.complete(true);
+      return pending;
+    }).when(harness).start(any());
+    try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<MvcResult> rewrite = threads.submit(() -> mvc.perform(
+          request(url + "/rewrite", page).param("rewriteKey", key).param("title", "Rough draft"))
+          .andReturn());
+      final TicketId id;
+      try {
+        started.get(5, TimeUnit.SECONDS);
+        final MvcResult save = mvc.perform(request(url, page).param("rewriteKey", key)
+            .param("title", "Chosen title")).andExpect(status().is3xxRedirection()).andReturn();
+        id = new TicketId((String) save.getFlashMap().get("registeredTicketId"));
+      } finally {
+        response.complete(new HarnessResult("""
+            [{"number":1,"title":"Late","text":"Unwanted","goals":[]}]
+            """, Optional.empty(), Optional.empty()));
+      }
+      assertThat(rewrite.get(5, TimeUnit.SECONDS).getResponse().getContentAsString())
+          .contains("Suggested title").doesNotContain("Late", "warning");
+      assertThat(store.metadata(id).title()).isEqualTo("Chosen title");
+      assertThat(store.prompts().history(id)).hasSize(1);
+    }
+  }
+
+  @Test
+  void registersDuringAnOutstandingRewriteAndDeliversTheResponseToTheFinalId(
+      @Autowired BoardSettingsManager settings) throws Exception {
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .editTicketDrafts(true).build());
     final MvcResult page = mvc.perform(get(url + "/new")).andReturn();
     final String key = ((TicketRegistrationForm) page.getModelAndView().getModel().get("form"))
         .rewriteKey().toString();
@@ -289,7 +331,12 @@ class TicketRewriteControllerTest {
       } finally {
         response.complete(new HarnessResult(REPLY, Optional.empty(), Optional.of(USAGE)));
       }
-      assertThat(rewrite.get(5, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(200);
+      final MockHttpServletResponse result = rewrite.get(5, TimeUnit.SECONDS).getResponse();
+      assertThat(result.getStatus()).isEqualTo(200);
+      assertThat(result.getContentAsString()).contains("Suggested title").doesNotContain("warning");
+      verify(harness).start(any());
+      assertThat(store.metadata(registered).title()).isEqualTo("Final title");
+      assertThat(store.prompts().history(registered)).hasSize(1);
       assertThat(store.promptResponses().find(registered, exchange).orElseThrow().message())
           .isEqualTo(REPLY);
     }
@@ -297,7 +344,10 @@ class TicketRewriteControllerTest {
 
   @Test
   void rewritesLiveEditsWithBoardContextAndRecordsEachAttemptBeforeExecution(
-      @Autowired BoardPromptManager prompts) throws Exception {
+      @Autowired BoardPromptManager prompts, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .editTicketDrafts(true).build());
     final TicketDbo ticket = ticket();
     final TicketId id = ticket.id();
     final String path = url + "/" + id.value();
@@ -329,11 +379,16 @@ class TicketRewriteControllerTest {
     mvc.perform(rewrite).andExpect(status().isBadGateway())
         .andExpect(content().string(containsString("invalid rewrite")));
     doReturn(completed(REPLY)).when(harness).start(any());
-    mvc.perform(rewrite).andExpect(status().isOk());
+    mvc.perform(rewrite).andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("Suggested title"))
+        .andExpect(jsonPath("$.warning").doesNotExist());
+    verify(harness, times(3)).start(any());
     final List<TicketPromptExchange> history = store.prompts().history(id);
     assertThat(history).hasSize(3);
     assertThat(history).extracting(item -> item.request().id()).doesNotHaveDuplicates();
     assertThat(history.getFirst().response().orElseThrow().successfullyCalled()).isFalse();
+    assertThat(store.promptResponses().find(id, history.getLast().request().id()).orElseThrow()
+        .message()).isEqualTo(REPLY);
     assertThat(store.tickets().find(id)).contains(ticket);
     assertThat(store.children(id).revision()).isEqualTo(revision);
   }

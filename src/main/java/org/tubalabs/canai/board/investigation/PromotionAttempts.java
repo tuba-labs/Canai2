@@ -55,8 +55,14 @@ final class PromotionAttempts {
   }
 
   boolean edited(TurnDbo turn, UUID batch) throws IOException {
-    return turn.automatic()
-        && files.regular(root(turn).resolve(batch.toString()).resolve(".edited"));
+    final Path marker = root(turn).resolve(batch.toString()).resolve(".edited");
+    if (!turn.automatic() || !files.regular(marker)) {
+      return false;
+    }
+    if (!batch.toString().equals(files.text(marker))) {
+      throw new IOException("Mismatched batch review.");
+    }
+    return true;
   }
 
   boolean hasPending(TurnDbo turn) throws IOException {

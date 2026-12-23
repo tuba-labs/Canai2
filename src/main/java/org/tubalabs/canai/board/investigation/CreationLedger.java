@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.investigation.CreationBatch.Draft;
 import org.tubalabs.canai.board.investigation.CreationStateDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionAttempt.Item;
+import org.tubalabs.canai.board.investigation.TicketCreation.Coverage;
 import org.tubalabs.canai.board.ticket.BacklogChange;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketType;
@@ -74,19 +75,27 @@ public final class CreationLedger {
     return creation.operations.apply(tickets, state, change);
   }
 
+  public boolean reviewPending() throws IOException {
+    return staged != null && creation.needsReview(staged.id());
+  }
+
   public List<Selection> stagedSelections() {
     return staged.items().stream().map(Item::selection).toList();
   }
 
-  public void revise(CreationStateDbo state, List<Selection> revisions) throws IOException {
-    if (staged == null || !state.equals(creation.read())
+  public synchronized void revise(CreationStateDbo state, List<Selection> revisions)
+      throws IOException {
+    if (state.status() != Status.RUNNING || !state.equals(creation.read()) || !reviewPending()
         || revisions.size() != staged.items().size()
-        || !coverage().batch().equals(staged.id())) {
+        || pending().filter(staged::equals).isEmpty()) {
       throw new InvestigationConflict("The staged batch changed.");
     }
     final List<Item> items = new ArrayList<>();
     for (final Selection copy : revisions) {
       final Item item = staged.items().get(items.size());
+      if (copy.number() != item.selection().number()) {
+        throw new InvestigationConflict("The reviewed ticket order changed.");
+      }
       final Selection edit = item.selection().toBuilder().title(copy.title()).text(copy.text())
           .goals(copy.goals()).build();
       items.add(new Item(item.receipt(), edit));
@@ -155,7 +164,7 @@ public final class CreationLedger {
     return creation.store.attempts.pending(creation.turn.message());
   }
 
-  public boolean recover(CreationStateDbo state) throws IOException {
+  public synchronized boolean recover(CreationStateDbo state) throws IOException {
     creation.operations.reconcile(tickets);
     final Optional<PromotionAttempt> saved = pending();
     if (saved.isEmpty()
@@ -168,11 +177,36 @@ public final class CreationLedger {
       }
       return false;
     }
-    publish(state, saved.get(), true);
+    final PromotionAttempt attempt = saved.get();
+    if (creation.needsReview(attempt.id())) {
+      verifyUnregistered(state, attempt);
+      staged = attempt;
+      return false;
+    }
+    publish(state, attempt, true);
+    staged = null;
     return true;
   }
 
-  public void publish(CreationStateDbo state) throws IOException {
+  private void verifyUnregistered(CreationStateDbo state, PromotionAttempt attempt)
+      throws IOException {
+    if (state.status() != Status.RUNNING || !state.equals(creation.read())
+        || receipts.size() != state.registered()) {
+      throw new InvestigationConflict("Check the interrupted review before resuming.");
+    }
+    assignments.coverage(state.registered() + attempt.items().size(),
+        creation.coverage(attempt.id()).complete());
+    verifySaved(attempt, state.registered());
+    final PromotionTargets targets = new PromotionTargets(tickets,
+        creation.turn.message().investigationId());
+    for (final Item item : attempt.items()) {
+      if (targets.resolve(item.receipt(), Optional.of(attempt.id())).isPresent()) {
+        throw new InvestigationConflict("Check the existing ticket before retrying review.");
+      }
+    }
+  }
+
+  public synchronized void publish(CreationStateDbo state) throws IOException {
     if (staged == null) {
       if (plan().filter(value -> value.scope().edits()).isPresent() && !edits().isEmpty()
           && state.equals(creation.read()) && pending().isEmpty()) {
@@ -189,13 +223,17 @@ public final class CreationLedger {
 
   private void publish(CreationStateDbo state, PromotionAttempt attempt, boolean recovery)
       throws IOException {
-    final Coverage coverage = coverage();
+    final Coverage coverage = creation.coverage(attempt.id());
     final int count = Math.addExact(state.registered(), attempt.items().size());
     final int total = Math.addExact(count, edits().size());
     if (state.status() != Status.RUNNING || !state.equals(creation.read())
-        || !coverage.batch().equals(attempt.id()) || total > creation.maximum()
+        || total > creation.maximum()
         || attempt.items().size() > CreationBatch.SIZE) {
       throw new InvestigationConflict("Check the interrupted registration against its plan.");
+    }
+    if (coverage.editPending() && (!creation.store.attempts.edited(creation.turn.message(),
+        attempt.id()) || pending().filter(attempt::equals).isEmpty())) {
+      throw new InvestigationConflict("Finish automatic AI review before registering this batch.");
     }
     if (recovery) {
       assignments.coverage(count, coverage.complete());
@@ -221,10 +259,8 @@ public final class CreationLedger {
         : total == creation.maximum() ? Status.LIMIT : Status.RUNNING;
     final String error = next == Status.LIMIT
         ? "Maximum reached. Start a new order for the remaining work." : "";
-    final boolean fallback = coverage.editPending()
-        && !creation.store.attempts.edited(creation.turn.message(), attempt.id());
     creation.save(state.toBuilder().registered(count).remaining(coverage.remaining())
-        .status(next).error(error).editWarning(state.editWarning() || fallback).build());
+        .status(next).error(error).build());
     finish(attempt);
   }
 
@@ -246,12 +282,5 @@ public final class CreationLedger {
 
   private void finish(PromotionAttempt attempt) throws IOException {
     creation.store.attempts.finish(creation.turn.message(), attempt.id());
-  }
-
-  private Coverage coverage() throws IOException {
-    return creation.files.read(creation.directory().resolve("coverage.yml"), Coverage.class);
-  }
-
-  private record Coverage(UUID batch, String remaining, boolean complete, boolean editPending) {
   }
 }
