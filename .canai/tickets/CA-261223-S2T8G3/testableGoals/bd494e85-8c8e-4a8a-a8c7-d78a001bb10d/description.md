@@ -1,0 +1,1 @@
+Selected Product knowledge and Lessons appear in full without requiring an MCP lookup.

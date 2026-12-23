@@ -1,0 +1,1 @@
+Adding a category through /addContext leaves the Expertise selection unchanged.

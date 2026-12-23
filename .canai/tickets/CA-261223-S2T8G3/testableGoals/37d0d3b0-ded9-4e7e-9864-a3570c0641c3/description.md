@@ -1,0 +1,1 @@
+Selecting items from all five source types shows removable labels above the composer.

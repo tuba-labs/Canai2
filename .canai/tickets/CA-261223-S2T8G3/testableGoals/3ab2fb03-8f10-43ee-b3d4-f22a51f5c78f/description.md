@@ -1,0 +1,1 @@
+Combining status, date range and archive filters returns only tickets meeting all selected criteria.
