@@ -13,15 +13,18 @@
     </div>
   </div>
   <p th:replace="~{layout :: promptUpdates}"></p>
+  <div th:replace="~{fragments/settings-filter :: filter}"></div>
   <div class="settings-shell">
-    <nav class="settings-tabs" aria-label="App settings sections"
+    <nav class="settings-tabs" role="tablist" aria-label="App settings sections"
          th:attr="data-active-tab=${activeSettingsTab}">
-      <a id="board-defaults-tab" href="#board-defaults">Board defaults</a>
-      <a id="harnesses-tab" href="#harnesses">Harnesses</a>
-      <a id="runtime-tab" href="#runtime">Runtime</a>
-      <a id="development-tools-tab" href="#development-tools">Development tools</a>
+      <a id="board-defaults-tab" data-tab="board-defaults" href="#board-defaults">Board defaults</a>
+      <a id="harnesses-tab" data-tab="harnesses" href="#harnesses">Harnesses</a>
+      <a id="runtime-tab" data-tab="runtime" href="#runtime">Runtime</a>
+      <a id="development-tools-tab" data-tab="development-tools" href="#development-tools">Development tools</a>
     </nav>
-    <section class="settings-pane" id="board-defaults" aria-labelledby="board-defaults-tab">
+    <section th:replace="~{fragments/settings-filter :: results}"></section>
+    <section class="settings-pane" id="board-defaults" data-settings-panel="board-defaults"
+             aria-labelledby="board-defaults-tab">
       <section class="settings-group" id="agent-service" th:if="${!agent.label.isEmpty()}"
                aria-labelledby="agent-title" th:attr="data-url=@{/settings/agent}">
         <h2 id="agent-title">Agent service</h2>
@@ -30,12 +33,12 @@
           <div>
             <div class="work-actions">
               <strong id="agent-status" role="status" th:text="${agent.label}"></strong>
-              <button id="upgrade-agent" type="button" class="secondary-action"
+              <button data-search-description id="upgrade-agent" type="button" class="secondary-action"
                       th:disabled="${!agent.available}" aria-describedby="upgrade-impact">
                 Upgrade agent
               </button>
             </div>
-            <p class="settings-note" id="upgrade-impact">Canai waits for active work and updates both
+            <p data-search-description class="settings-note" id="upgrade-impact">Canai waits for active work and updates both
               Canai and the agent to the latest testing revision. Canai will be temporarily
               unavailable across all boards.</p>
             <p class="settings-note" id="upgrade-progress" role="status"
@@ -53,16 +56,16 @@
           <span class="settings-label">New ticket work</span>
           <div>
             <div class="work-actions">
-              <button class="secondary-action" type="submit" name="paused"
+              <button data-search-description class="secondary-action" type="submit" name="paused"
                       th:value="${!workSettings.paused}" id="work-toggle"
                       aria-describedby="work-help"
                       th:text="${workSettings.paused ? 'Resume work' : 'Do not accept work'}"></button>
-              <label class="settings-toggle">
+              <label data-search-description class="settings-toggle">
                 <input type="checkbox" name="enableOnStart" th:checked="${workSettings.enableOnStart}">
                 Enable work again on start
               </label>
             </div>
-            <p class="settings-note" id="work-help">
+            <p data-search-description class="settings-note" id="work-help">
               Applies immediately across all boards. Running tickets can finish.
             </p>
           </div>
@@ -73,7 +76,7 @@
             <div class="settings-control">
               <input type="text" id="work-reason" name="reason" maxlength="250"
                      th:value="${workSettings.reason}" aria-describedby="work-reason-help">
-              <p class="settings-note" id="work-reason-help">Optional. Shown on every board while paused.</p>
+              <p data-search-description class="settings-note" id="work-reason-help">Optional. Shown on every board while paused.</p>
             </div>
             <button id="work-update" class="secondary-action" name="paused" value="true"
                     type="submit" th:hidden="${!workSettings.paused}">Update pause</button>
@@ -83,7 +86,8 @@
       <div th:replace="~{fragments/board-settings :: editor(@{/settings/board-defaults}, null, false, 'app')}">
       </div>
     </section>
-    <section class="settings-pane" id="harnesses" aria-labelledby="harnesses-tab">
+    <section class="settings-pane" id="harnesses" data-settings-panel="harnesses"
+             aria-labelledby="harnesses-tab">
       <p class="board-form-error" role="alert" th:if="${codexSettingsError != null}"
          th:text="${codexSettingsError}"></p>
       <p class="settings-saved" role="status" th:if="${codexSettingsSaved}">Codex settings saved.</p>
@@ -98,7 +102,7 @@
               <input id="codex-executable" name="codexExecutable" th:value="${codexExecutable}"
                      placeholder="codex" spellcheck="false" autocapitalize="none"
                      aria-describedby="codex-executable-hint">
-              <p class="settings-note" id="codex-executable-hint">
+              <p data-search-description class="settings-note" id="codex-executable-hint">
                 Leave blank to use <code>CANAI_CODEX_EXECUTABLE</code> or find Codex on
                 <code>PATH</code>.
               </p>
@@ -111,7 +115,7 @@
                      min="1" step="1" th:value="${codexRunTimeoutSeconds}"
                      th:placeholder="${T(org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo).DEFAULT_RUN_TIMEOUT_SECONDS}"
                      aria-describedby="codex-run-timeout-help">
-              <p class="settings-note" id="codex-run-timeout-help">
+              <p data-search-description class="settings-note" id="codex-run-timeout-help">
                 Maximum seconds for one ticket invocation. The default is one hour.
               </p>
             </div>
@@ -147,7 +151,7 @@
                         th:attr="data-harness=${item.harness},data-input=${item.input},
                                  data-cached=${item.cached},data-output=${item.output}"></option>
               </select>
-              <p id="pricing-help" class="settings-note">
+              <p data-search-description id="pricing-help" class="settings-note">
                 USD per million tokens, across all reasoning efforts. Ticket estimates use
                 current rates. Subscription allowances and credit pricing may differ.
               </p>
@@ -163,8 +167,10 @@
           </div>
           <div class="settings-row">
             <div class="settings-control pricing-preview">
-              <button type="button" class="secondary-action">Suggest rates with AI</button>
-              <p class="settings-note">Uses the connected subscription and available model names.
+              <button data-search-label type="button" class="secondary-action" id="suggest-rates">
+                Suggest rates with AI
+              </button>
+              <p data-search-description class="settings-note">Uses the connected subscription and available model names.
                 Review suggested rates before saving.</p>
               <progress hidden max="100" aria-label="Rate lookup"></progress>
               <p class="settings-note" role="status"></p>
@@ -177,15 +183,16 @@
         </div>
       </form>
     </section>
-    <section class="settings-pane runtime-pane" id="runtime" aria-labelledby="runtime-tab">
+    <section class="settings-pane runtime-pane" id="runtime" data-settings-panel="runtime"
+             aria-labelledby="runtime-tab">
       <dl class="settings-row">
         <dt class="settings-label">Runtime folder</dt>
         <dd class="runtime-value">
           <code class="runtime-path" th:text="${runtimeDirectory}"></code>
-          <p class="settings-note">
+          <p data-search-description class="settings-note">
             Set <code>CANAI_RUNTIME_DIR</code> before starting Canai to use a different folder.
           </p>
-          <a class="settings-note" th:href="@{/setup}">Startup checks</a>
+          <a data-search-description class="settings-note" th:href="@{/setup}">Startup checks</a>
         </dd>
       </dl>
       <section class="settings-group" aria-labelledby="log-locations-title">
@@ -195,7 +202,7 @@
           <dd class="runtime-value">
             <code class="runtime-path" th:if="${consoleLogDirectory != null}"
                   th:text="${consoleLogDirectory}"></code>
-            <p class="settings-note" th:if="${consoleLogDirectory != null}">
+            <p data-search-description class="settings-note" th:if="${consoleLogDirectory != null}">
               The launcher saves console output in <code>app.log</code> and errors in
               <code>app-errors.log</code>.
             </p>
@@ -203,7 +210,7 @@
                   th:text="${applicationLogFile}"></code>
             <th:block th:if="${consoleLogDirectory == null and applicationLogFile == null}">
               <span class="runtime-path">Console</span>
-              <p class="settings-note">
+              <p data-search-description class="settings-note">
                 Check the terminal or launcher that started Canai for redirected output.
               </p>
             </th:block>
@@ -213,7 +220,7 @@
           <dt class="settings-label">Harness run logs</dt>
           <dd class="runtime-value">
             <code class="runtime-path" th:text="${harnessRunDirectory}"></code>
-            <p class="settings-note">
+            <p data-search-description class="settings-note">
               For ticket runs, open the board ID, ticket ID and run ID folders in order.
               Codex writes <code>stdout.jsonl</code> and <code>stderr.log</code> there.
             </p>
@@ -224,7 +231,6 @@
     <section th:replace="~{fragments/development-tools :: inventory}"></section>
   </div>
 </main>
-<script type="module" th:src="@{/settings-tabs.js}"></script>
 <script type="module" th:src="@{/tools-filter.js}"></script>
 <script type="module" th:src="@{/board-settings.js}"></script>
 <script type="module" th:src="@{/model-pricing.js}"></script>

@@ -20,6 +20,10 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   }
 
   Optional<Turn> latestMessage() {
+    return latestMessage(turns);
+  }
+
+  static Optional<Turn> latestMessage(List<Turn> turns) {
     return turns.reversed().stream().filter(turn -> turn.message().kind() != Kind.COMPACT)
         .findFirst();
   }

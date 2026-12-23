@@ -50,7 +50,13 @@ class TicketStatisticsTest {
   }
 
   private static TicketPromptExchange completed(int second, Optional<TokenUsage> usage) {
-    final Request request = request(second);
+    return completed(second, PromptType.IMPLEMENTATION, usage);
+  }
+
+  private static TicketPromptExchange completed(int second, PromptType type,
+      Optional<TokenUsage> usage) {
+    final Request request = new Request(ID, UUID.randomUUID(), type, ENGINE,
+        START.plusSeconds(second), Optional.empty());
     final RunTiming time = new RunTiming(10000, 3000, 1000, OptionalLong.of(3000),
         OptionalLong.of(9000), OptionalLong.of(1000));
     return new TicketPromptExchange(request, Optional.of(new Response(ID, request.id(), true,
@@ -137,6 +143,36 @@ class TicketStatisticsTest {
         .containsExactly("20%", "16%", "12%");
     assertThat(view.rows().get(1).item().label()).isEqualTo("Implementation");
     assertThat(view.rows().get(1).duration()).isEqualTo("16s");
+  }
+
+  @Test
+  void filtersRetryGapsAndManualTestsWithoutChangingTheElapsedDenominator() {
+    final List<TicketTimeDbo> events = List.of(event(1, 0, Phase.WORKING),
+        event(2, 35, Phase.MANUAL_TEST), event(3, 50, Phase.WORKING),
+        event(4, 60, Phase.MANUAL_TEST));
+    final List<TicketTransitionDbo> changes = List.of(arrival(2, 35), arrival(4, 60));
+    final Optional<TokenUsage> usage = Optional.of(new TokenUsage(30, OptionalLong.of(10), 5));
+    final List<TicketPromptExchange> history = List.of(completed(0, PromptType.DESIGN, usage),
+        completed(10, usage), completed(25, PromptType.IMPLEMENTATION_RESUME, usage),
+        completed(50, PromptType.MICRO_IMPLEMENTATION, usage));
+    final StatisticsTable table = new TicketStatistics.History(ticket(2), events, changes,
+        new WorkflowHistory(2, changes), List.of(), Optional.empty(), START.plusSeconds(100))
+        .summarize(history.stream().map(run -> new TicketRunEstimate(run, Optional.empty()))
+            .toList()).table();
+    assertThat(table.totals()).extracting(entry -> entry.row().share())
+        .containsExactly("100%", "30%", "45%");
+    assertThat(table.totals()).extracting(entry -> entry.row().item().live())
+        .containsExactly(true, false, false);
+    assertThat(table.totals()).extracting(entry -> entry.row().usage().cells().getFirst().text())
+        .containsExactly("80", "60", "80");
+    assertThat(table.rows()).filteredOn(entry -> entry.views().equals("implementation"))
+        .extracting(entry -> entry.row().duration()).containsExactly("20s", "20s", "10s");
+    assertThat(table.rows()).filteredOn(entry -> entry.views().equals("without"))
+        .extracting(entry -> entry.row().duration()).containsExactly("35s", "25s", "10s");
+    assertThat(table.rows()).filteredOn(entry -> entry.views().equals("all implementation without"))
+        .extracting(entry -> entry.row().item().label())
+        .contains("Run 2", "Run 3", "Implementation", "Running tests", "Resource wait")
+        .doesNotContain("Design", "Manual testing", "Workflow overhead");
   }
 
   @Test
