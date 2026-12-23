@@ -1,0 +1,15 @@
+ticketId: "CA-261223-BZAMN6"
+id: "459302b6-92a8-4280-bbde-7570d614b9de"
+timing:
+  started: "2026-12-23T23:58:41.337542200Z"
+  operation: "MICRO_IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    FETCH: 2037
+    FIRST_INVOCATION: 10268
+    INVOCATION: 10268
+    CHECKOUT: 552
+    LAUNCH: 15
+    WORKSPACE: 6674
+    PROMPT: 386
+    SCHEDULING: 0

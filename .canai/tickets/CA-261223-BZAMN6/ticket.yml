@@ -1,0 +1,23 @@
+id: "CA-261223-BZAMN6"
+version: 2
+title: "Background of investigation chat"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "MICRO_IMPLEMENTATION"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: false
+created: "2026-12-23T23:58:30.2239066Z"
+responseVersion: 0
+branchName: ""
+type: "MICRO_IMPLEMENTATION"

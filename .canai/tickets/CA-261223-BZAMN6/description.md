@@ -1,0 +1,1 @@
+Put a border around it and use same bacground color as is in the column background in the board
