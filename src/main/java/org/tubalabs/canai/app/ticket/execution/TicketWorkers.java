@@ -47,7 +47,7 @@ class TicketWorkers {
   Set<TicketId> activeTickets(String board) {
     final Set<TicketId> tickets = new HashSet<>();
     running.forEach((key, active) -> {
-      if (key.boardId().equals(board) && !active.future().isDone()) {
+      if (key.boardId().equals(board)) {
         tickets.add(key.ticketId());
       }
     });
