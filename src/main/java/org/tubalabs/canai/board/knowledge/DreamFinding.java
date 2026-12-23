@@ -2,9 +2,11 @@ package org.tubalabs.canai.board.knowledge;
 
 import java.util.Optional;
 import java.util.UUID;
+import lombok.Builder;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 
 /** A consolidation retires a duplicate in favour of a specified, intact survivor. */
+@Builder(toBuilder = true)
 public record DreamFinding(Action action, Kind kind, Optional<UUID> target, Optional<UUID> keep,
                            String summary, String category, String content, String citation,
                            String evidence, String reason) {

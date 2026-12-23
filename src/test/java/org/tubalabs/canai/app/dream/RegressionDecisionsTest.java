@@ -67,6 +67,7 @@ import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.git.DreamEvidence;
 import org.tubalabs.canai.integration.git.GitCheckout;
 
 @Tag("automated-integration")
@@ -82,6 +83,8 @@ class RegressionDecisionsTest {
   StartupChecks startup;
   @MockitoBean
   GitCheckout checkout;
+  @MockitoBean
+  DreamEvidence evidence;
   @MockitoBean
   HarnessRegistry harnesses;
   @Autowired
@@ -187,6 +190,19 @@ class RegressionDecisionsTest {
     assertThat(page()).contains("Dismissed · Already fixed", REQUIREMENT, EVIDENCE)
         .doesNotContain("Start investigation");
     mvc.perform(choose("FIX_REGRESSION")).andExpect(status().isConflict());
+  }
+
+  @Test
+  void disabledKnowledgeKeepsEvidenceAndBlocksDecisions(@Autowired BoardSettingsManager settings)
+      throws Exception {
+    settings.knowledgeEnabled(board, false);
+    assertThat(page()).contains(EVIDENCE, REQUIREMENT, "Dreaming is paused")
+        .doesNotContain("Run Dreaming now", "Review all files", "Start investigation",
+            "Dismiss finding", "Fix regression");
+    mvc.perform(choose("DISMISS").param("reason", "INVALID_FINDING"))
+        .andExpect(status().isConflict());
+    assertThat(saved().state()).isEqualTo(State.REGRESSION);
+    assertThat(products.find(product.entryId())).contains(product);
   }
 
   @Test

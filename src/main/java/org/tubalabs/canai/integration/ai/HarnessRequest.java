@@ -46,6 +46,10 @@ public record HarnessRequest(
       throw new IllegalArgumentException(
           "Implementation outputs require a separate run directory.");
     }
+    if (operation == Operation.DREAM && (access != Access.READ_ONLY || thread.isPresent()
+        || responseText.isPresent())) {
+      throw new IllegalArgumentException("Dreaming requires a fresh read-only invocation.");
+    }
     if (operation == Operation.TEXT_ONLY && (access != Access.READ_ONLY || thread.isPresent()
         || mcp.isPresent() || responseText.isPresent())) {
       throw new IllegalArgumentException("Text-only turns require an isolated read-only request.");
@@ -111,7 +115,7 @@ public record HarnessRequest(
   }
 
   public enum Operation {
-    PROMPT, IMPLEMENTATION, COMPACT, TEXT_ONLY, YOLO_PLAN;
+    PROMPT, IMPLEMENTATION, COMPACT, DREAM, TEXT_ONLY, YOLO_PLAN;
 
     public boolean hasReportDirectory() {
       return this == IMPLEMENTATION;

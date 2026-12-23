@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.dream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
@@ -36,7 +37,9 @@ public final class DreamAgent {
     final DreamScope scope = planner.scope(journal, boards.sourceCheckoutDirectory(board),
         boards.boardCheckoutDirectory(board), plan.testing(),
         memories.revision(board, plan.knowledge()), plan.at(), Optional.of(plan));
-    return Optional.of(new Review(board, journal, scope, plan.autoApprove()));
+    return Optional.of(new Review(board, journal, scope, plan.autoApprove(),
+        scope.discovery().isPresent() ? Optional.of(new DreamPages(scope, journal))
+            : Optional.empty()));
   }
 
   @RequiredArgsConstructor
@@ -46,19 +49,46 @@ public final class DreamAgent {
     private final DreamScope scope;
     private final boolean automatic;
 
-    public Path source() {
-      return scope.source();
+    private final Optional<DreamPages> pages;
+
+    private DreamScope batch() {
+      return pages.map(DreamPages::current).orElse(scope);
+    }
+
+    public Path source() throws IOException {
+      memories.requireEnabled(board);
+      final Path workspace = journal.workspace(scope.id());
+      planner.export(batch(), workspace);
+      return workspace;
+    }
+
+    public boolean recorded(UUID exchange) {
+      return pages.filter(value -> value.recorded(exchange)).isPresent();
+    }
+
+    public boolean stage(UUID exchange, Dream reply) throws IOException {
+      if (pages.isEmpty() || !pages.get().more()) {
+        return false;
+      }
+      memories.requireEnabled(board);
+      pages.get().combined(reply);
+      pages.get().save(exchange, reply);
+      journal.clearSnapshots(scope.id());
+      return true;
     }
 
     public RenderedPrompt render() throws IOException {
       final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.DREAMING,
-          new PromptInput.Dream(scope.prompt(), scope.discovery().isPresent()));
+          new PromptInput.Dream(batch().prompt() + pages.map(DreamPages::categories).orElse(""),
+              scope.discovery().isPresent()));
       return new RenderedPrompt(prompt.type(), prompt.text(), prompt.contract(),
           prompt.knowledgeRevisions(), Optional.of(scope.catalog().revision()));
     }
 
     public void record(Dream reply) throws IOException {
-      reports.record(board, journal, scope, reply, automatic);
+      reports.record(board, journal, scope,
+          pages.map(value -> value.combined(reply)).orElse(reply), automatic);
+      journal.clearSnapshots(scope.id());
       reports.succeeded(board);
     }
   }

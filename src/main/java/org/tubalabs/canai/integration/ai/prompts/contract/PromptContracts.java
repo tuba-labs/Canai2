@@ -22,6 +22,8 @@ public final class PromptContracts {
   private final ReplySchema implementationV9;
   private final ReplySchema implementationV10;
   private final ResponseContract dreamingV1;
+  private final ResponseContract dreamingV2;
+  private final ResponseContract discoveryV1;
   private final ResponseContract mergeV1;
   private final ResponseContract microV1;
   private final ResponseContract discovery;
@@ -39,7 +41,11 @@ public final class PromptContracts {
     dreamingV1 = new ResponseContract(ReplyKind.DREAMING, "dreaming-v1",
         ReplySchema.read("dreaming-v1").json());
     implementationV10 = ReplySchema.read("implementation-v10").withWorkflowOutcomes(typed, failure);
-    discovery = new ResponseContract(ReplyKind.DREAMING, "deep-dream-v1",
+    dreamingV2 = new ResponseContract(ReplyKind.DREAMING, "dreaming-v2",
+        ReplySchema.read("dreaming-v2").withWorkflowOutcomes(typed, failure).json());
+    discovery = new ResponseContract(ReplyKind.DREAMING, "deep-dream-v2",
+        ReplySchema.read("deep-dream-v2").withWorkflowOutcomes(typed, failure).json());
+    discoveryV1 = new ResponseContract(ReplyKind.DREAMING, "deep-dream-v1",
         ReplySchema.read("deep-dream-v1").withWorkflowOutcomes(typed, failure).json());
     implementationV9 = ReplySchema.read("implementation-v9")
         .withWorkflowOutcomes(questions, failure);
@@ -133,6 +139,12 @@ public final class PromptContracts {
 
   /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
+    if (kind == ReplyKind.DREAMING && matches(prompt, dreamingV2)) {
+      return dreamingV2;
+    }
+    if (kind == ReplyKind.DREAMING && matches(prompt, discoveryV1)) {
+      return discoveryV1;
+    }
     if (kind == ReplyKind.DREAMING && matches(prompt, discovery)) {
       return discovery;
     }
@@ -221,7 +233,8 @@ public final class PromptContracts {
 
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
-      case REWRITE, MERGE, MICRO_IMPLEMENTATION, DREAMING -> "-v2";
+      case REWRITE, MERGE, MICRO_IMPLEMENTATION -> "-v2";
+      case DREAMING -> "-v3";
       case IMPLEMENTATION -> "-v10";
       default -> "-v1";
     };

@@ -7,6 +7,7 @@ import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -64,7 +65,16 @@ class GitBoardHistoryIT {
     final String next = ".canai/tickets_done/2026-12/CA-261219-ABC235";
     Files.createDirectories(root.resolve(first));
     Files.writeString(root.resolve(first).resolve("ticket.yml"), "first");
+    final Path response = Files.createDirectories(root.resolve(first)
+        .resolve("testableGoals/example/responses/1"));
+    Files.writeString(response.resolve("testedGoalText.md"), "The original goal");
+    Files.writeString(response.resolve("comment.md"), "The correction");
     Files.writeString(root.resolve("example.md"), "Source");
+    Files.createDirectory(root.resolve("nested"));
+    for (final String path : List.of("AGENTS.md", "AGENTS.override.md",
+        "nested/AGENTS.md", "nested/AGENTS.override.md")) {
+      Files.writeString(root.resolve(path), "SENTINEL " + path);
+    }
     commit(root);
     final String initial = evidence.head(root);
     Files.createDirectories(root.resolve(next));
@@ -80,8 +90,23 @@ class GitBoardHistoryIT {
     assertThat(evidence.archives(root, "", initial)).containsExactly(first);
     assertThat(evidence.archives(root, "", evidence.head(root))).containsExactly(first, next);
     assertThat(evidence.archives(root, initial, evidence.head(root))).containsExactly(next);
+    final Path feedback = Files.createDirectory(root.resolve("feedback"));
+    evidence.feedback(root, initial, List.of(first), feedback);
+    assertThat(feedback.resolve("1.txt")).content().isEqualTo("The correction");
+    assertThat(feedback.resolve("2.txt")).content().isEqualTo("The original goal");
+    assertThat(feedback.resolve("3.txt")).content().isEqualTo("first");
     assertThat(evidence.file(root, initial, "example.md")).isTrue();
     assertThat(evidence.file(root, initial, "missing")).isFalse();
+    assertThat(evidence.file(root, initial, "nested/AGENTS.override.md")).isFalse();
+    assertThat(evidence.tree(root, initial)).extracting(DreamFile::path)
+        .containsExactly("example.md");
+    Files.writeString(root.resolve("example.md"), "Drift");
+    final Path snapshot = Files.createDirectory(root.resolve("snapshot"));
+    evidence.reference(root, initial, snapshot);
+    assertThat(snapshot.resolve("index.tsv")).content().isEqualTo("1.txt = example.md\n");
+    assertThat(snapshot.resolve("1.txt")).content().isEqualTo("Source");
+    assertThat(snapshot).isDirectoryContaining("glob:**1.txt")
+        .isDirectoryNotContaining("glob:**AGENTS*");
   }
 
   private static void commit(Path root) {
