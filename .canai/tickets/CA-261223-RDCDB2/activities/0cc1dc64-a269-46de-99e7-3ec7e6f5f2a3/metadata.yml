@@ -1,0 +1,10 @@
+ticketId: "CA-261223-RDCDB2"
+id: "0cc1dc64-a269-46de-99e7-3ec7e6f5f2a3"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "5ded6f26-176f-43de-8118-b965b2fdef2b"
+interval:
+  startMs: 2534825
+  endMs: 2541053
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

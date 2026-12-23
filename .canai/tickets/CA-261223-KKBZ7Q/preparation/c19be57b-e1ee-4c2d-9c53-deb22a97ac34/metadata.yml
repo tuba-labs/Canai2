@@ -1,0 +1,16 @@
+ticketId: "CA-261223-KKBZ7Q"
+id: "c19be57b-e1ee-4c2d-9c53-deb22a97ac34"
+timing:
+  started: "2026-12-23T04:04:08.912022900Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 14539
+    FIRST_INVOCATION: 10029
+    SCHEDULING: 0
+    CHECKOUT: 437
+    CLASSIFICATION: 3456
+    WORKSPACE: 5854
+    LAUNCH: 15
+    FETCH: 2491
+    PROMPT: 690

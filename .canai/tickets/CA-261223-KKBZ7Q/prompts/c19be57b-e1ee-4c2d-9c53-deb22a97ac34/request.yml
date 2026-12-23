@@ -1,0 +1,10 @@
+ticketId: "CA-261223-KKBZ7Q"
+id: "c19be57b-e1ee-4c2d-9c53-deb22a97ac34"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T04:04:22.8991744Z"
+contextRevision: "b4859131380b40ee881285a83aea6c661565a8f4"

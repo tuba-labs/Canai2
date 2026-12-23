@@ -1,8 +1,9 @@
 id: "CA-261223-KKBZ7Q"
-version: 2
+version: 3
 title: "Permanently delete retired categories after every approved merge"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T02:40:52.4445544Z"

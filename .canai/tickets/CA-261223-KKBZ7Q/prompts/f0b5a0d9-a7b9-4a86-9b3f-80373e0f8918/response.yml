@@ -1,0 +1,18 @@
+ticketId: "CA-261223-KKBZ7Q"
+id: "f0b5a0d9-a7b9-4a86-9b3f-80373e0f8918"
+successfullyCalled: true
+timestamp: "2026-12-23T04:04:21.7326487Z"
+tokenUse:
+  inputTokens: 5068
+  cachedInputTokens: 0
+  outputTokens: 15
+timing:
+  elapsedMs: 2619
+  testMs: 0
+  commandMs: 0
+  modelMs: 760
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00051430"
