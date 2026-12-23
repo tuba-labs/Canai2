@@ -1,0 +1,2 @@
+Rendered a two-check report in MockMvc and Chrome and exercised prompt validation.
+Observed: Open settings showed FAILED with HTTP 404. Read theme showed UNABLE TO TEST because the page was unavailable.

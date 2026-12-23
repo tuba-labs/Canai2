@@ -1,0 +1,10 @@
+ticketId: "CA-261223-T4UCAW"
+id: "5932cca1-6156-402c-b18d-bbb36bfa3e3c"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "5310e4af-e195-4188-bac1-e39e38415d7a"
+interval:
+  startMs: 2564361
+  endMs: 2734708
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

@@ -1,0 +1,14 @@
+ticketId: "CA-261223-T4UCAW"
+id: "e7d6210a-d130-3283-a219-0876feb6e4bc"
+source: "f05cad3ee03f0eac36791c50bacf096fb596a8d1"
+inputs:
+  sourceBranch: "canai/CA-261223-T4UCAW"
+  source: "f05cad3ee03f0eac36791c50bacf096fb596a8d1"
+  targetBranch: "test"
+  target: "3a7fcb5b40eea4cf96cc167a477d475faec3350c"
+verified: "41eb0c0d7465f17912581f0d717a30635d8c57a2"
+reportExchange: "5310e4af-e195-4188-bac1-e39e38415d7a"
+implementation:
+  exchange: "5310e4af-e195-4188-bac1-e39e38415d7a"
+  source: "f05cad3ee03f0eac36791c50bacf096fb596a8d1"
+publicationIteration: 1

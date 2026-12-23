@@ -1,0 +1,1 @@
+An installed template appears in the board’s Create Ticket menu.

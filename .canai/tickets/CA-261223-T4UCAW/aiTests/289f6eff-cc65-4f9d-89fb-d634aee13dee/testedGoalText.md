@@ -1,0 +1,1 @@
+Board settings offers Use case, Bug report, UI change, Restore behavior and Test feature for installation.

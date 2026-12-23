@@ -1,0 +1,1 @@
+The report shows the observed outcome of each requested check, including any verification gaps.

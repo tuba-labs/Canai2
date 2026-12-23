@@ -1,0 +1,2 @@
+Ran investigation drafting with a fixture harness and checked its request and conversation state.
+Observed: The request instructed the agent to fill values from context. Drafts appeared without a placeholder interview.

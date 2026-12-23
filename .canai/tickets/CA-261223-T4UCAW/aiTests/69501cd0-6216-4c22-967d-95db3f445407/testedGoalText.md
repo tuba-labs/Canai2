@@ -1,0 +1,1 @@
+An investigation using the Test feature template retains that ticket type through registration.

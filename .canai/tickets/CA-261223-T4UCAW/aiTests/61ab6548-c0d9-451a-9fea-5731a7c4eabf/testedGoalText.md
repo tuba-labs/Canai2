@@ -1,0 +1,1 @@
+Entering `/settings` for `${url}` substitutes `/settings` in every matching field of the editable draft.
