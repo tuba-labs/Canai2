@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Let Investigation chats propose native Sequential subtasks tickets</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T23:25:36.359767700Z">23 Dec 2026 · 23:25 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Let Investigation chats propose native Sequential subtasks tickets</h1>
+    <div class="meta">
+      <span>CA-261223-LVAXFB</span>
+      <a href="CA-261223-LVAXFB-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Ask an Investigation to draft one Sequential subtasks ticket using the work already discussed. The suggestion appears as a single editable card, ready for your review.</p>
+      <p>Open Edit ticket to review the shared description and ordered items separately. Template requirements stay with the description, and automated editing preserves the requested order.</p>
+      <p>Register directly or make changes first. Canai creates one parent ticket and starts its progress at the first item. Existing prerequisites remain separate from the subtask sequence.</p>
+      
+      <figure>
+        <a href="CA-261223-LVAXFB-1-0.png">
+          <img src="CA-261223-LVAXFB-1-0.png" alt="An Investigation follow-up produces one Sequential subtasks suggestion with Edit ticket and Register ticket actions.">
+        </a>
+        <figcaption>An Investigation follow-up produces one Sequential subtasks suggestion with Edit ticket and Register ticket actions.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-LVAXFB-1-1.png">
+          <img src="CA-261223-LVAXFB-1-1.png" alt="The ticket editor shows separate shared instructions and ordered subtasks, with an explicitly requested prerequisite selected.">
+        </a>
+        <figcaption>The ticket editor shows separate shared instructions and ordered subtasks, with an explicitly requested prerequisite selected.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T23:25:33.780526300Z">23 Dec 2026 · 23:25 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A valid SEQUENTIAL proposal with empty scope and resource passes the advertised stage_ticket_drafts MCP schema in an ordinary Investigation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The rendered guidance for ordinary chat, follow-ups and reviewed Create tickets requests distinguishes a Sequential subtasks ticket from an Implementation ticket that mentions subtasks and a breakdown into independent tickets.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Requesting one sequential ticket in a new, ongoing or resumed Investigation produces one editable card labelled Sequential subtasks, using the discussion already in context. Staging does not register a ticket or start work before human approval.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Missing shared instructions, a missing `## Ordered subtasks` heading and an empty list each produce an actionable validation error without partial staging. A corrected proposal can be staged even after earlier chat messages.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>With automated draft editing enabled and a compatible template, the ordered list contains exactly the requested items in their original order. Extra template requirements remain in the shared instructions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A failed automated rewrite leaves the valid draft available for review and editing.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>After reload, Edit ticket opens with Sequential subtasks selected, the shared instructions in Description and the requested items in their original order in Ordered subtasks. Both fields are editable.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Registering directly from the card creates one Sequential parent with the requested items in order. Progress starts at the first item with the correct total.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Registering after manual edits creates one Sequential parent with the reviewed ticket details, goals and subtask order. Progress starts at the first item with the reviewed total.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Both registration paths preserve goals, attachments, categories, engine choices and explicitly requested prerequisites without adding dependencies to represent the sequence.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Dedicated Create with AI discovery, ordinary Implementation drafts that mention subtasks and separate-ticket breakdowns still produce the intended ticket types and respect existing template constraints and review permissions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
