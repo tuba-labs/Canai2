@@ -1,0 +1,16 @@
+ticketId: "CA-261223-RDCDB2"
+id: "5ded6f26-176f-43de-8118-b965b2fdef2b"
+timing:
+  started: "2026-12-23T02:35:50.710935800Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 18
+    INVOCATION: 10418
+    SCHEDULING: 0
+    WORKSPACE: 4278
+    CHECKOUT: 365
+    CLASSIFICATION: 2775
+    FETCH: 1974
+    PROMPT: 386
+    FIRST_INVOCATION: 6870

@@ -1,0 +1,20 @@
+ticketId: "CA-261223-4SDKLY"
+id: "30fc55b8-a0dc-41a9-9dca-534810a710e7"
+successfullyCalled: true
+timestamp: "2026-12-23T02:36:14.1348307Z"
+tokenUse:
+  inputTokens: 5872742
+  cachedInputTokens: 5779618
+  outputTokens: 12006
+sessionId: "01a2a0a3-60f8-7f01-b749-2a6c81da6688"
+timing:
+  elapsedMs: 1982999
+  testMs: 364679
+  commandMs: 62522
+  modelMs: 380716
+  resourceWaitMs: 1043193
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "3.53707920"

@@ -1,0 +1,10 @@
+ticketId: "CA-261223-4SDKLY"
+id: "0d6548cf-20aa-4655-bbe9-4e9e36997aae"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "30fc55b8-a0dc-41a9-9dca-534810a710e7"
+interval:
+  startMs: 1600973
+  endMs: 1653463
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

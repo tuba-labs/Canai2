@@ -1,5 +1,5 @@
 id: "CA-261223-4SDKLY"
-version: 2
+version: 3
 title: "Ticket statistics now has two filters, remove them and just keep the dropdown\
   \ filter, but present that the way the buttons are now."
 priority: "MEDIUM"
