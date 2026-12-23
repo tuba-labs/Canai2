@@ -408,7 +408,8 @@ function showLive(turn, expanded) {
       const list = log.lastChild;
       const percent = Number.isInteger(entry.percent) ? " \u00b7 ~" + entry.percent + "%" : "";
       list.append(element("li", entry.text + percent));
-      log.firstChild.textContent = "Progress (" + list.childElementCount + ")";
+      log.firstChild.replaceChildren("Progress (" + list.childElementCount + ")",
+        element("span", " \u00b7 " + entry.text, "chat-progress-latest"));
     } else {
       log = null;
       if (entry.kind === "USER") {
