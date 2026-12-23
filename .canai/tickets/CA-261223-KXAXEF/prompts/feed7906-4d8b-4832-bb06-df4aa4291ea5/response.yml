@@ -1,0 +1,18 @@
+ticketId: "CA-261223-KXAXEF"
+id: "feed7906-4d8b-4832-bb06-df4aa4291ea5"
+successfullyCalled: true
+timestamp: "2026-12-23T02:54:11.4424256Z"
+tokenUse:
+  inputTokens: 5237
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 2328
+  testMs: 0
+  commandMs: 0
+  modelMs: 536
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00052770"

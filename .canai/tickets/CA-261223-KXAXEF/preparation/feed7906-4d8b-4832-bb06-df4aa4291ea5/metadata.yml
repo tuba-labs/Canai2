@@ -5,7 +5,9 @@ timing:
   operation: "TICKET_CLASSIFICATION"
   mode: "FRESH"
   milliseconds:
-    PROMPT: 479
-    INVOCATION: 11649
     FIRST_INVOCATION: 11649
+    INVOCATION: 11649
     LAUNCH: 31
+    PROMPT: 479
+    STARTUP: 1563
+    MODEL_REQUEST: 13212
