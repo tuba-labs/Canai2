@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 /** Replay approved writes on open. Never replace unexpected instructions during recovery. */
@@ -54,7 +55,14 @@ record CategoryMergeFiles(RepositoryFiles files, Path directory, CategoryInstruc
         || !(after.equals(plan.survivor().markdown()) || after.equals(plan.resolved()))) {
       throw new IOException("Conflicting edits during category merge. Inspect the journal.");
     }
-    if (plan.edit() != null) {
+    if (plan.retiredColor() != null) {
+      final CategoryColorFiles colors = new CategoryColorFiles(files, directory);
+      final CardTint color = colors.load().get(source);
+      if (color != null && !color.rgb().equals(plan.retiredColor())) {
+        throw new IOException("Conflicting color during category merge. Inspect the journal.");
+      }
+      colors.clear(source);
+    } else if (plan.edit() != null) {
       texts.edits().apply(plan.edit());
     } else if (!plan.resolved().isEmpty()) {
       texts.save(new CategoryInstructionsDbo(name, plan.resolved()));

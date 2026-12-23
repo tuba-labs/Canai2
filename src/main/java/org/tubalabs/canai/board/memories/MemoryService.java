@@ -103,6 +103,10 @@ public interface MemoryService {
   void saveCategory(String category, String revision, String expectedColor, String markdown,
       String color) throws IOException;
 
+  /** Retire the source name without changing the destination's instructions or color. */
+  void mergeCategory(String category, String revision, String expectedColor, String destination)
+      throws IOException;
+
   void saveCategoryColor(String category, Optional<CardTint> color, Optional<CardTint> expected)
       throws IOException;
 

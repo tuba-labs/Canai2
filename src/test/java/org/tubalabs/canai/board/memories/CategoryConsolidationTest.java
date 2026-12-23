@@ -42,6 +42,62 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void directMergeKeepsRunningTicketAndDestinationSettings() throws IOException {
+    final TicketDbo running = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    store.categories().add(running.id(), "prompt", "Editor");
+    final List<TicketMemoryCategoryDbo> links = store.categoryLinks(running.id());
+    catalog.saveCategory("prompt", "", "", "Discard", "#112233");
+    catalog.saveCategory("prompts", "", "", "Keep", "#abcdef");
+    final MemoryDbo product = catalog.createProduct("Rule", List.of("prompt"), "Body");
+    final LessonDbo lesson = lessons.create("Advice", "Text", List.of("prompt"), Optional.empty());
+    final KnowledgeVersion pinned = catalog.current();
+    final String revision = catalog.categoryInstructions(List.of("prompt")).getFirst().revision();
+    store.readSnapshot(running.id(), () -> {
+      catalog.mergeCategory("prompt", revision, "#112233", "prompts");
+      return true;
+    });
+    assertThat(store.categories().find(running.id(), "prompts")).isPresent();
+    open();
+    reopen();
+    assertThat(catalog.listCategories()).containsExactly("prompts", "workflow");
+    assertThat(catalog.categoryInstructions(List.of("prompt", "prompts")))
+        .containsExactly(new CategoryInstructionsDbo("prompts", "Keep"));
+    assertThat(catalog.categoryColors()).containsOnlyKeys("PROMPTS");
+    assertThat(catalog.categoryColors().get("PROMPTS").rgb()).isEqualTo("#abcdef");
+    assertThat(store.tickets().find(running.id())).contains(running);
+    assertThat(store.categoryLinks(running.id())).isEqualTo(links);
+    assertThat(store.unresolvedMemories(catalog)).isEmpty();
+    assertThat(catalog.getMemoriesByCategory(List.of("prompts")))
+        .containsExactly(product.toBuilder().category(List.of("prompts")).build());
+    assertThat(lessons.byCategory("prompts"))
+        .containsExactly(lesson.toBuilder().categories(List.of("prompts")).build());
+    assertThat(KnowledgeVersion.read(checkout, pinned.revision())).isEqualTo(pinned);
+    catalog.mergeCategory("prompts", catalog.categoryInstructions(List.of("prompts"))
+        .getFirst().revision(), "#abcdef", "workflow");
+    assertThat(catalog.categoryInstructions(List.of("prompt")))
+        .containsExactly(new CategoryInstructionsDbo("workflow", ""));
+    assertThat(store.categories().find(running.id(), "workflow")).isPresent();
+  }
+
+  @Test
+  void directMergeRejectsStaleSourceSettingsAndRetiredTargets() throws IOException {
+    catalog.saveCategory("prompt", "", "", "Changed", "#123456");
+    final String revision = catalog.categoryInstructions(List.of("prompt")).getFirst().revision();
+    assertThatThrownBy(() -> catalog.mergeCategory("prompt", "", "#123456", "prompts"))
+        .isInstanceOf(MemoryReviewConflict.class);
+    assertThatThrownBy(() -> catalog.mergeCategory("prompt", revision, "", "prompts"))
+        .isInstanceOf(MemoryReviewConflict.class);
+    catalog.mergeCategory("prompts", "", "", "workflow");
+    assertThatThrownBy(() -> catalog.mergeCategory("prompt", revision, "#123456", "prompts"))
+        .isInstanceOf(MemoryReviewConflict.class);
+    assertThatThrownBy(() -> catalog.mergeCategory("prompts", "", "", "prompt"))
+        .isInstanceOf(MemoryReviewConflict.class);
+    assertThat(catalog.listCategories()).containsExactly("prompt", "workflow");
+  }
+
+  @Test
   void resolvesHistoricalLinksAndEntriesThroughChainedMerges() throws IOException {
     final TicketDbo archived = create();
     final TicketId active = create().id();

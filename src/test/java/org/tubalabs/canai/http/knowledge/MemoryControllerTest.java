@@ -633,6 +633,49 @@ class MemoryControllerTest {
   }
 
   @Test
+  void manuallyMergesIntoAnExistingCategoryWithoutDiscovery(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = register(boards, "manual");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final String editor = "/r/manual/knowledge/categories";
+    final String merge = "/r/manual/knowledge/merges/manual";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    catalog.createCategory("UI");
+    assertThat(mvc.perform(get(editor)).andReturn().getResponse().getContentAsString())
+        .doesNotContain(merge);
+    catalog.createCategory("Design");
+    final String html = mvc.perform(get(editor).param("category", "UI")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains(merge, "Merge and delete", "Choose a category",
+        "<option value=\"Design\"").doesNotContain("<option value=\"UI\"");
+    mvc.perform(post(merge).session(session).param("token", "wrong").param("category", "UI")
+        .param("revision", "").param("expectedColor", "").param("destination", "Design"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("revision", "").param("expectedColor", "").param("destination", "UI"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("revision", "").param("expectedColor", "").param("destination", "Unknown"))
+        .andExpect(status().isConflict());
+    settings.knowledgeEnabled(board, false);
+    assertThat(mvc.perform(get(editor)).andReturn().getResponse().getContentAsString())
+        .doesNotContain(merge);
+    mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("revision", "").param("expectedColor", "").param("destination", "Design"))
+        .andExpect(status().isConflict());
+    assertThat(catalog.listCategories()).containsExactly("Design", "UI");
+    settings.knowledgeEnabled(board, true);
+    mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("revision", "").param("expectedColor", "").param("destination", "Design"))
+        .andExpect(redirectedUrl(editor + "?category=Design"));
+    assertThat(catalog.listCategories()).containsExactly("Design");
+    mvc.perform(get(editor).param("category", "UI")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("<h2>Design</h2>")));
+  }
+
+  @Test
   void reviewsMovesAndDeletesWholeCategories(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
       @Autowired BoardSettingsManager settings) throws Exception {

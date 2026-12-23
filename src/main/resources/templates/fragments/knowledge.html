@@ -200,9 +200,38 @@
         </div>
       </form>
       <div class="category-removal" th:unless="${knowledgeDisabled == true}">
+        <button th:if="${categories.size() > 1}" id="merge-category" type="button"
+                class="secondary-action" aria-haspopup="dialog" hidden>Merge and delete…</button>
         <a class="category-delete"
            th:href="@{/r/{id}/knowledge/category-removal(id=${board.id},category=${selected.category()})}">Delete category…</a>
       </div>
+      <dialog id="category-merge" aria-labelledby="merge-title"
+              th:if="${knowledgeDisabled != true and categories.size() > 1}">
+        <form method="post" th:action="@{/r/{id}/knowledge/merges/manual(id=${board.id})}">
+          <input type="hidden" name="token" th:value="${token}">
+          <input type="hidden" name="category" th:value="${selected.category()}">
+          <input type="hidden" name="revision" th:value="${selected.revision()}">
+          <input type="hidden" name="expectedColor" th:value="${expectedColor}">
+          <h2 id="merge-title" th:text="|Merge and delete “${selected.category()}”?|"></h2>
+          <div class="settings-row">
+            <label class="settings-label" for="merge-target">Merge into</label>
+            <div class="settings-control">
+              <select id="merge-target" name="destination" required autofocus
+                      aria-describedby="merge-help">
+                <option value="">Choose a category</option>
+                <option th:each="item : ${categories}" th:unless="${item == selected}"
+                        th:value="${item.category()}" th:text="${item.category()}"></option>
+              </select>
+            </div>
+          </div>
+          <p id="merge-help">Tickets and knowledge entries will use the chosen category
+            and its settings. The current category’s instructions and color will be deleted.</p>
+          <div class="settings-actions">
+            <button type="button" class="secondary-action">Cancel</button>
+            <button type="submit" class="primary-action">Merge and delete</button>
+          </div>
+        </form>
+      </dialog>
     </div>
   </div>
   <details open th:if="${selected == null and instructions != null}">

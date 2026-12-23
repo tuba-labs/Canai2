@@ -767,7 +767,7 @@ h1 {
 /* Mermaid exports transparent diagrams with dark labels and connectors. */
 #history img[src^="data:image/svg+xml"] { background: #f6f8f4; border-radius: 6px; }
 #history .file-link { display: block; margin-block: .5rem; }
-#composer, .investigation dialog, #test-approval, #delete-ticket {
+#composer, .investigation dialog, #test-approval, #delete-ticket, #category-merge {
   background: var(--surface);
   border-radius: 10px;
   border: 1px solid var(--control-line);
@@ -963,7 +963,7 @@ textarea#interview-answer, .interview-comment textarea {
 #composer textarea:focus-visible { outline: none; }
 #composer .chat-info { flex: 1; }
 .investigation dialog, #test-approval, #delete-ticket { width: min(30rem, 94vw); padding: 1.3rem; }
-.investigation dialog::backdrop, :is(#test-approval, #delete-ticket)::backdrop {
+.investigation dialog::backdrop, :is(#test-approval, #delete-ticket, #category-merge)::backdrop {
   background: var(--backdrop);
 }
 :is(#test-approval, #delete-ticket)[open] { display: grid; gap: .85rem; }
@@ -2221,11 +2221,20 @@ details.dependency-review { margin-block: .6rem; }
 .category-current { display: none; }
 [data-submit-error] ~ .category-current { display: inline-block; }
 .category-removal {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: 1rem;
   margin-top: 1.25rem;
   padding-top: .8rem;
   border-top: 1px solid var(--line);
-  text-align: end;
 }
+#merge-category[hidden] { display: none; }
+#category-merge { width: min(36rem, 94vw); padding: 1.3rem; overflow-wrap: anywhere; }
+#category-merge h2 { font-size: 1.2rem; }
+#category-merge .settings-row { grid-template-columns: auto minmax(0, 1fr); }
+#category-merge .settings-actions { margin-top: 1rem; padding-bottom: 0; }
 .knowledge-editor textarea[readonly] { background: var(--paper); }
 .knowledge-metrics {
   display: flex;
