@@ -2745,16 +2745,22 @@ class InvestigationControllerTest {
   }
 
   @Test
-  void investigatorResolvesThreeDisagreementsWithoutChangingChat(@Autowired MockMvc mvc,
+  void investigatorResolvesThreeDisagreementsWithoutChangingChat(
       @Autowired BoardSettingsManager settings) throws Exception {
     enableEditing(settings);
-    final Pending chat = discussion(mvc, "Export data");
+    final TicketAttachmentUpload attachment = new TicketAttachmentUpload("sample.csv", "text/csv",
+        () -> new ByteArrayInputStream(new byte[0]));
+    room.send(room.read().revision(), Kind.CHAT, "Export data", List.of(attachment),
+        Optional.empty());
+    final Pending chat = pending.poll(5, TimeUnit.SECONDS);
     chat.request().responseText().orElseThrow().steering((input, receipt) ->
         receipt.accept(Delivery.ACCEPTED));
     assertThat(room.steer(room.read().revision(), UUID.randomUUID(), "Include headers", List.of()))
         .isEqualTo(Delivery.ACCEPTED);
-    final UUID file = UUID.randomUUID();
-    final String proposal = proposals(file, true).replace("\"" + file + "\"", "");
+    final String reference = "${attachment:" + attachment.id() + "}";
+    final String proposal = proposals(attachment.id(), true).replace("Apply", "Apply " + reference)
+        .replace("\"proposedTestableGoals\":[]",
+            "\"proposedTestableGoals\":[\"Export filtered rows with headers\"]");
     assertThat(tool(chat.request(), "stage_ticket_drafts", proposal)).contains("Staged");
     chat.complete(ANSWER, thread);
     Path history = null;
@@ -2762,15 +2768,18 @@ class InvestigationControllerTest {
       final Pending editor = pending.poll(5, TimeUnit.SECONDS);
       assertThat(editor.request().thread()).isEmpty();
       assertThat(editor.request().mcp()).isEmpty();
-      assertThat(editor.request().prompt()).contains("Export data", "Include headers", "Apply");
+      assertThat(editor.request().prompt()).contains("Export data", "Include headers", "Apply",
+          "Split or combine AI goals", "lost requirements", "added scope");
       if (round > 1) {
         assertThat(editor.request().prompt()).contains("Lost filter " + (round - 1));
       }
       history = editor.request().runDirectory().getParent();
-      editor.complete(edited("CSV " + round), UUID.randomUUID());
+      editor.complete(splitExport("CSV " + round, reference), UUID.randomUUID());
       final Pending review = pending.poll(5, TimeUnit.SECONDS);
       assertThat(review.request().thread()).contains(new HarnessThread(thread, true));
-      assertThat(review.request().prompt()).contains("CSV " + round);
+      assertThat(review.request().prompt()).contains("CSV " + round, "Export headers",
+          "Export filtered rows", "added scope", "lost requirement");
+      assertThat(room.read().latest().orElseThrow().proposals()).isEmpty();
       review.complete("""
           {"accepted":false,"objections":"Lost filter %d","keep":"Keep CSV headers"}
           """.formatted(round), UUID.randomUUID());
@@ -2780,10 +2789,16 @@ class InvestigationControllerTest {
     assertThat(finalCall.request().thread()).contains(new HarnessThread(thread, true));
     assertThat(finalCall.request().prompt()).contains("Lost filter 1", "Lost filter 2",
         "Lost filter 3", "Keep CSV headers", "retain agreed improvements");
-    finalCall.complete(edited("Filtered CSV"), UUID.randomUUID());
+    assertThat(room.read().latest().orElseThrow().proposals()).isEmpty();
+    finalCall.complete(splitExport("Filtered CSV", reference), UUID.randomUUID());
     final Conversation chatResult = finished();
     assertThat(chatResult.lastAnswer().orElseThrow().thread()).contains(thread);
     assertThat(chatResult.latest().orElseThrow().proposal(1).title()).isEqualTo("Filtered CSV");
+    assertThat(chatResult.latest().orElseThrow().proposal(1).proposedTestableGoals())
+        .containsExactly("Export headers", "Export filtered rows");
+    assertThat(chatResult.latest().orElseThrow().proposal(1).text()).contains(reference);
+    assertThat(chatResult.latest().orElseThrow().proposal(1).attachmentIds())
+        .containsExactly(attachment.id());
     assertThat(pending).isEmpty();
     assertThat(history.startsWith(runtime.resolve("runs"))).isTrue();
     assertThat(Files.readString(history.resolve("original.json"))).contains("Apply");
@@ -2793,6 +2808,41 @@ class InvestigationControllerTest {
     }
     assertThat(Files.readString(history.resolve("final.json")))
         .contains("Filtered CSV", "Keep CSV headers");
+  }
+
+  private static String splitExport(String title, String reference) {
+    return edited(title).replace("headers.", "headers. " + reference)
+        .replace("[]", "[\"Export headers\",\"Export filtered rows\"]");
+  }
+
+  @Test
+  void stoppingReviewPreservesOriginalWithAttachmentAndWarning(
+      @Autowired BoardSettingsManager settings) throws Exception {
+    enableEditing(settings);
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("report.csv", "text/csv",
+        () -> new ByteArrayInputStream(new byte[0]));
+    room.send(room.read().revision(), Kind.CHAT, "Export CSV", List.of(file), Optional.empty());
+    final Pending chat = pending.poll(5, TimeUnit.SECONDS);
+    final String reference = "${attachment:" + file.id() + "}";
+    final String proposal = proposals(file.id(), true).replace("Apply", "Use " + reference);
+    assertThat(tool(chat.request(), "stage_ticket_drafts", proposal)).contains("Staged");
+    chat.complete(generatedAnswer(generateSequence(chat)), thread);
+    final Pending editor = pending.poll(5, TimeUnit.SECONDS);
+    editor.complete(edited("Changed").replace("Keep CSV headers.", reference), UUID.randomUUID());
+    final Pending review = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(review.request().prompt()).contains(reference);
+    room.stop(room.read().revision());
+    final Conversation.Turn turn = finished().latest().orElseThrow();
+    assertThat(turn.attempt().error()).contains(
+        "Automatic AI review did not finish. The original AI draft is unchanged.");
+    assertThat(turn.proposal(1).title()).isEqualTo("Draft");
+    assertThat(turn.proposal(1).text()).isEqualTo("Use " + reference);
+    assertThat(turn.proposal(1).attachmentIds()).containsExactly(file.id());
+    assertThat(turn.answerFiles()).singleElement().satisfies(answer -> {
+      assertThat(answer.name()).isEqualTo("pattern.bin");
+      assertThat(answer.size()).isEqualTo(EXPORT_LIMIT);
+    });
+    assertThat(review.completion().isCancelled()).isTrue();
   }
 
   @Test
@@ -2809,7 +2859,8 @@ class InvestigationControllerTest {
         .completeExceptionally(new IOException("Offline"));
     final Conversation.Turn turn = finished().latest().orElseThrow();
     assertThat(turn.attempt().status()).isEqualTo(Status.COMPLETED);
-    assertThat(turn.attempt().error().orElseThrow()).contains("original AI draft");
+    assertThat(turn.attempt().error().orElseThrow()).contains("Automatic AI review did not finish",
+        "original AI draft is unchanged");
     assertThat(turn.proposal(1).title()).isEqualTo("Draft");
     assertThat(pending).isEmpty();
   }
@@ -4345,6 +4396,92 @@ class InvestigationControllerTest {
       @Autowired BoardSettingsManager settings, @Autowired BoardTicketManager tickets)
       throws Exception {
     enableEditing(settings);
+    final UUID turn = submitTrees(mvc);
+    final Pending editor = pending.poll(5, TimeUnit.SECONDS);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    assertThat(store.tickets().listActive()).isEmpty();
+    editor.complete("""
+        [{"number":1,"title":"Grow trees","text":"Plant trees",
+        "goals":["Trees fit in width","Trees fit in height"]}]
+        """, UUID.randomUUID());
+    final Pending investigator = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(investigator.request().prompt())
+        .contains("Trees fit in width", "Trees fit in height");
+    assertThat(store.tickets().listActive()).isEmpty();
+    investigator.complete("""
+        {"accepted":true,"objections":"","keep":"Both dimensions"}
+        """, UUID.randomUUID());
+    await().until(() -> room.progress(turn).finished());
+    assertThat(store.tickets().listActive()).hasSize(1);
+    final TicketId id = store.tickets().listActive().getFirst().id();
+    assertThat(store.metadata(id).title()).isEqualTo("Grow trees");
+    assertThat(store.children(id).goals()).extracting(goal -> goal.text())
+        .containsExactly("Trees fit in width", "Trees fit in height");
+    assertThat(room.progress(turn).editWarning()).isFalse();
+  }
+
+  @Test
+  void stoppingDuringEditingLeavesTheUnreviewedBatchUnregistered(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings, @Autowired BoardTicketManager tickets)
+      throws Exception {
+    enableEditing(settings);
+    final UUID turn = submitTrees(mvc);
+    final Pending editor = pending.poll(5, TimeUnit.SECONDS);
+    control(mvc, turn, "STOP");
+    await().until(() -> room.progress(turn).status().name().equals("STOPPED"));
+    assertThat(editor.completion().isCancelled()).isTrue();
+    assertThat(room.progress(turn).error()).contains("Automatic AI review did not finish")
+        .doesNotContain("Resume");
+    assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
+    assertThat(pending).isEmpty();
+  }
+
+  @Test
+  void retriesSavedBatchAfterFailureAndInterruptionOnlyWhenEnabled(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings, @Autowired BoardTicketManager tickets)
+      throws Exception {
+    enableEditing(settings);
+    final UUID turn = submitTrees(mvc);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    pending.poll(5, TimeUnit.SECONDS).complete("[]", UUID.randomUUID());
+    await().until(() -> room.progress(turn).status().name().equals("PAUSED"));
+    mvc.perform(get(path + "/creation/" + turn)).andExpect(jsonPath("$.registered").value(0))
+        .andExpect(jsonPath("$.error", containsString("Automatic AI review did not finish")))
+        .andExpect(jsonPath("$.error", containsString("original AI draft is unchanged")));
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .editTicketDrafts(false).build());
+    control(mvc, turn, "RESUME");
+    await().until(() -> room.progress(turn).status().name().equals("PAUSED"));
+    assertThat(pending).isEmpty();
+    assertThat(store.tickets().listActive()).isEmpty();
+    enableEditing(settings);
+    control(mvc, turn, "RESUME");
+    final Pending retry = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(retry.request().mcp()).isEmpty();
+    assertThat(retry.request().prompt()).contains("Plant trees", "Trees fit");
+    final String revision = """
+        [{"number":1,"title":"Grow trees","text":"Plant trees","goals":["Trees fit"]}]
+        """;
+    retry.complete(revision, UUID.randomUUID());
+    final Pending interrupted = pending.poll(5, TimeUnit.SECONDS);
+    control(mvc, turn, "PAUSE");
+    await().until(() -> room.progress(turn).status().name().equals("PAUSED"));
+    assertThat(interrupted.completion().isCancelled()).isTrue();
+    assertThat(room.progress(turn).error()).contains("Automatic AI review did not finish");
+    assertThat(store.tickets().listActive()).isEmpty();
+    control(mvc, turn, "RESUME");
+    final Pending resumed = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(resumed.request().prompt()).contains("Plant trees").doesNotContain("Grow trees");
+    resumed.complete(revision, UUID.randomUUID());
+    agree();
+    await().until(() -> room.progress(turn).finished());
+    assertThat(store.tickets().listActive()).hasSize(1);
+    assertThat(store.tickets().listActive().getFirst().title()).isEqualTo("Grow trees");
+    assertThat(room.progress(turn).error()).isEmpty();
+    assertThat(pending).isEmpty();
+  }
+
+  private UUID submitTrees(MockMvc mvc) throws Exception {
     final UUID turn = propose(planning(), """
         {"objective":"Native trees","consequences":"Adds a ticket.","maximum":1,
         "create":["IMPLEMENTATION"],"targets":[],"priorities":[],
@@ -4355,23 +4492,11 @@ class InvestigationControllerTest {
     assertThat(tool(generation.request(), "submit_ticket_batch", """
         {"tickets":[{"number":1,"title":"Trees","text":"Plant trees",
         "work":{"type":"IMPLEMENTATION","scope":"","resource":""},
-        "goals":["Trees fit","Check fit"],"categories":[],"attachmentIds":[],
+        "goals":["Trees fit"],"categories":[],"attachmentIds":[],
         "dependsOn":[],"dependsOnTicketIds":[]}],"remaining":"","complete":true}
         """)).contains("ACCEPTED");
     generation.complete("Done", UUID.randomUUID());
-    final Pending editor = pending.poll(5, TimeUnit.SECONDS);
-    assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
-    editor.complete("""
-        [{"number":1,"title":"Grow trees","text":"Plant trees","goals":["Trees fit"]}]
-        """, UUID.randomUUID());
-    agree();
-    await().until(() -> room.progress(turn).finished());
-    final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = store.tickets().listActive().getFirst().id();
-    assertThat(store.metadata(id).title()).isEqualTo("Grow trees");
-    assertThat(store.children(id).goals()).extracting(goal -> goal.text())
-        .containsExactly("Trees fit");
-    assertThat(room.progress(turn).editWarning()).isFalse();
+    return turn;
   }
 
   @Test

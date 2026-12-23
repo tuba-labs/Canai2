@@ -319,26 +319,68 @@ class CreationLedgerTest extends TicketRepositoryFixture {
   }
 
   @Test
-  void recoversEditedBatchThenWarnsOnInterruptedEditWithoutReplayingIt() throws IOException {
+  void reusesCompletedReviewAndHoldsAnInterruptedBatchForRetry() throws IOException {
     final TicketCreation creation = order(3, false);
     final CreationLedger ledger = creation.ledger(store);
     final CreationStateDbo state = creation.read();
     ledger.stage(state, batch(draft(1), draft(2, 1)), true);
+    assertThatThrownBy(() -> ledger.publish(state)).isInstanceOf(InvestigationConflict.class);
+    assertThat(store.tickets().listActive()).isEmpty();
     ledger.revise(state, ledger.stagedSelections().stream().map(item ->
-        item.toBuilder().title("Edited " + item.number()).ready(true).build()).toList());
+        item.toBuilder().title("Edited " + item.number()).goals(List.of("Winter", "Summer"))
+            .ready(true).build()).toList());
+    open();
     final TicketCreation restarted = new InvestigationStore(checkout).creation(chat, turn);
     final CreationLedger recovered = restarted.ledger(store);
     assertThat(recovered.recover(state)).isTrue();
     assertThat(restarted.read().editWarning()).isFalse();
     assertThat(recovered.page(1)).extracting(CreationLedger.Entry::title)
         .containsExactly("Edited 1", "Edited 2");
+    assertThat(recovered.recover(restarted.read())).isFalse();
+    assertThat(store.children(recovered.page(1).getFirst().id()).goals())
+        .extracting(goal -> goal.text()).containsExactly("Winter", "Summer");
     assertThat(store.tickets().listActive()).noneMatch(TicketMetadata::ready);
-    recovered.stage(restarted.read(), batch(draft(3, 2)), true);
+    final CreationStateDbo next = restarted.read();
+    recovered.stage(next, batch(draft(3, 2)), true);
+    final List<InvestigationPromotion.Selection> originals = recovered.stagedSelections();
     final CreationLedger interrupted = restarted.ledger(store);
-    assertThat(interrupted.recover(restarted.read())).isTrue();
-    assertThat(interrupted.page(3).getFirst().title()).isEqualTo("Tree 3");
-    assertThat(restarted.read().editWarning()).isTrue();
-    assertThat(interrupted.recover(restarted.read())).isFalse();
+    assertThat(interrupted.recover(next)).isFalse();
+    assertThat(interrupted.reviewPending()).isTrue();
+    assertThat(interrupted.stagedSelections()).isEqualTo(originals);
+    assertThat(restarted.read()).isEqualTo(next);
+    assertThat(store.tickets().listActive()).hasSize(2);
+    interrupted.revise(next, List.of(originals.getFirst().toBuilder().title("Third").build()));
+    assertThatThrownBy(() -> recovered.revise(next, originals))
+        .isInstanceOf(InvestigationConflict.class);
+    assertThatThrownBy(() -> recovered.publish(next)).isInstanceOf(InvestigationConflict.class);
+    interrupted.publish(next);
+    assertThatThrownBy(() -> recovered.revise(next, originals))
+        .isInstanceOf(InvestigationConflict.class);
+    assertThat(interrupted.page(3).getFirst().title()).isEqualTo("Third");
+    assertThat(restarted.ledger(store).recover(restarted.read())).isFalse();
+    assertThat(store.tickets().listActive()).hasSize(3);
+  }
+
+  @Test
+  void recoveryRejectsAnUnreviewedBatchWithAnExistingAllocation() throws IOException {
+    final TicketCreation creation = order(1, false);
+    final CreationStateDbo state = creation.read();
+    creation.ledger(store).stage(state, batch(draft(1)), true);
+    final PromotionAttempt pending = creation.store.attempts.pending(creation.turn.message())
+        .orElseThrow();
+    final TicketDraft original = new TicketDraft("Registered", "User text", TicketPriority.MEDIUM,
+        false, ENGINE, CODER);
+    final UUID proposal = pending.items().getFirst().receipt().id();
+    final TicketDbo ticket = store.register(original, List.of(), List.of(), List.of(), "Reviewer",
+        List.of(), Optional.of(new Origin(chat.header().id(), proposal, Optional.of(pending.id()),
+            Optional.of(turn))));
+    open();
+    final CreationLedger recovered = new InvestigationStore(checkout).creation(chat, turn)
+        .ledger(store);
+    assertThatThrownBy(() -> recovered.recover(state)).isInstanceOf(InvestigationConflict.class)
+        .hasMessageContaining("existing ticket");
+    assertThat(store.tickets().find(ticket.id())).contains(ticket);
+    assertThat(creation.read()).isEqualTo(state);
   }
 
   @Test

@@ -18,6 +18,10 @@ import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptEngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 
 class InvestigationStoreTest {
   private InvestigationStore store;
@@ -27,6 +31,35 @@ class InvestigationStoreTest {
   void setup(@TempDir Path checkout) throws IOException {
     store = new InvestigationStore(checkout);
     files = new InvestigationFiles(checkout);
+  }
+
+  @Test
+  void reopeningInterruptedReviewExposesOnlyTheOriginalAndRefusesLateResults(
+      @TempDir Path root) throws IOException {
+    final InvestigationStore first = new InvestigationStore(root);
+    final UUID id = first.create("Review").id();
+    final TurnDbo message = first.begin(first.read(id), Kind.CHAT, "Export", List.of(),
+        Optional.empty());
+    final Conversation.Turn turn = first.read(id).latest().orElseThrow();
+    final PromptEngineChoice engine = new PromptEngineChoice("fixture", null, null);
+    final Proposal draft = new Proposal("Original", "Export the rows", engine, engine,
+        List.of(), List.of("Check rows"), List.of(), List.of());
+    final Proposals original = new Proposals(List.of(draft));
+    final UUID thread = UUID.randomUUID();
+    first.exchanges().record(message, new HarnessResult("{\"answer\":\"Ready\"}",
+        Optional.empty(), Optional.empty(), Optional.of(thread)));
+    first.exchanges().suggestions(turn, Optional.of(original), Optional.empty(), Optional.empty());
+    first.exchanges().beginReview(turn, thread);
+    final InvestigationStore reopened = new InvestigationStore(root);
+    assertThat(reopened.read(id).latest().orElseThrow().proposals()).isEmpty();
+    reopened.exchanges().finish(message, Status.FAILED, Optional.empty(), Optional.of("Stopped"));
+    final Proposals late = new Proposals(List.of(draft.toBuilder().title("Late").build()));
+    assertThatThrownBy(() -> first.exchanges().reviewed(turn, late))
+        .isInstanceOf(InvestigationConflict.class);
+    final Conversation.Turn result = reopened.read(id).latest().orElseThrow();
+    assertThat(result.proposals()).containsExactly(draft);
+    assertThat(result.attempt().thread()).contains(thread);
+    assertThat(result.attempt().error()).contains(InvestigationExchanges.REVIEW_WARNING);
   }
 
   @Test

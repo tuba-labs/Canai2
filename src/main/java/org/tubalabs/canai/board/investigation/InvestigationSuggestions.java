@@ -25,11 +25,7 @@ final class InvestigationSuggestions {
     final UUID exchange = turn.attempt().id();
     final Path path = files.attempt(turn.message(), turn.attempt());
     if (drafts.isPresent()) {
-      int number = 0;
-      for (final Proposal draft : drafts.get().tickets()) {
-        files.save(path.resolve("drafts").resolve(++number + ".yml"),
-            new DraftDbo(exchange, number, draft));
-      }
+      saveDrafts(turn, "drafts", drafts.get());
     }
     if (knowledge.isPresent()) {
       files.save(path.resolve("suggestion.yml"), knowledge.get());
@@ -49,13 +45,27 @@ final class InvestigationSuggestions {
     }
   }
 
-  List<Proposal> drafts(Path path, UUID exchange) throws IOException {
+  void saveDrafts(Turn turn, String folder, Proposals drafts) throws IOException {
+    final Path path = files.attempt(turn.message(), turn.attempt()).resolve(folder);
+    int number = 0;
+    for (final Proposal draft : drafts.tickets()) {
+      files.save(path.resolve(++number + ".yml"),
+          new DraftDbo(turn.attempt().id(), number, draft));
+    }
+  }
+
+  List<Proposal> drafts(Path path, ExchangeDbo exchange) throws IOException {
     final List<Proposal> result = new ArrayList<>();
-    final Path directory = path.resolve("drafts");
+    final boolean reviewed = exchange.draftReview()
+        .equals(Optional.of(ExchangeDbo.DraftReview.REVIEWED));
+    final Path directory = path.resolve(reviewed ? "reviewed" : "drafts");
     final int count = records(directory).size();
+    if (reviewed && count != count(path)) {
+      throw new IOException("Incomplete reviewed ticket suggestions.");
+    }
     for (int i = 1; i <= count; i++) {
       final DraftDbo item = files.read(directory.resolve(i + ".yml"), DraftDbo.class);
-      if (item.number() != i || !exchange.equals(item.exchange())) {
+      if (item.number() != i || !exchange.id().equals(item.exchange())) {
         throw new IOException("Invalid draft identity.");
       }
       result.add(item.draft());
