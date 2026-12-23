@@ -33,6 +33,27 @@ class CategoryInstructionsTest {
   }
 
   @Test
+  void rechecksBothFieldsAgainstDiskBeforePublishingEither(@TempDir Path board) throws IOException {
+    final MemoryService editor = MemoryService.products(board);
+    editor.createCategory("UI");
+    final MemoryService other = MemoryService.products(board);
+    editor.saveCategory("UI", "", "", "Review focus", "#2AB345");
+    assertThatThrownBy(() -> other.saveCategory("UI", "", "#2ab345", "Old", "#000000"))
+        .isInstanceOf(MemoryReviewConflict.class);
+    final String revision = other.categoryInstructions(List.of("UI")).getFirst().revision();
+    assertThatThrownBy(() -> other.saveCategory("UI", revision, "", "Old", ""))
+        .isInstanceOf(MemoryReviewConflict.class);
+    final MemoryService reopened = MemoryService.products(board);
+    assertThat(reopened.categoryColors().get("UI").rgb()).isEqualTo("#2ab345");
+    assertThat(reopened.categoryInstructions(List.of("UI")).getFirst().markdown())
+        .isEqualTo("Review focus");
+    reopened.saveCategory("UI", revision, "#2ab345", "", "");
+    editor.refresh();
+    assertThat(editor.categoryColors()).isEmpty();
+    assertThat(editor.categoryInstructions(List.of("UI")).getFirst().markdown()).isEmpty();
+  }
+
+  @Test
   void preservesLegacyNamesAndMarkdownAcrossReopenAndRefresh(@TempDir Path board,
       @TempDir Path other) throws IOException {
     final Path directory = Files.createDirectories(board.resolve(".canai/memories"));

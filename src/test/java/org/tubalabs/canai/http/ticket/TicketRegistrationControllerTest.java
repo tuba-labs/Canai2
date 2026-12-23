@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.file.Files;
@@ -83,6 +84,8 @@ import org.tubalabs.canai.app.settings.ManualTestHookSuccessDbo;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
 import org.tubalabs.canai.app.settings.ModelPricingDbo;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
+import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
@@ -1792,6 +1795,8 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(path).session(session).header("X-Canai-Board-Revision", base))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("data-card-color=\"TEAL\"")));
+    catalog.saveCategory("Design", "", CardColor.TEAL.rgb(), "", "#2a3b4c");
+    mvc.perform(get(path)).andExpect(content().string(containsString("--card-color: #2a3b4c")));
     store.categories().remove(id, "Design");
     mvc.perform(get(path)).andExpect(content().string(not(containsString("data-card-color="))));
   }
@@ -3359,11 +3364,15 @@ class TicketRegistrationControllerTest {
   @DirtiesContext
   void separatesRunningAndWaitingTicketsAndSavesAnAnswer(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
-      @Autowired RestartAdmission admission) throws Exception {
+      @Autowired RestartAdmission admission, @Autowired BoardAppearanceService appearance)
+      throws Exception {
     final RestartAdmission.Permit worker = admission.worker().orElseThrow();
     admission.request();
     registerBoard("waiting", "Waiting", true);
-    final TicketGitRepoStorage store = all.forBoard(boards.find("waiting").orElseThrow());
+    final BoardBaseDbo board = boards.find("waiting").orElseThrow();
+    appearance.save(board, BoardTheme.HOME_BASE, true, false, InputStream.nullInputStream());
+    final String hidden = "(?s).*<section(?=[^>]*data-stage=\"NEEDS_INPUT\")[^>]*\\bhidden\\b.*";
+    final TicketGitRepoStorage store = all.forBoard(board);
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final TicketDbo initial = store.tickets().createTicket(new TicketDraft("Update checkout", "",
         TicketPriority.MEDIUM, true, engine, engine));
@@ -3372,6 +3381,7 @@ class TicketRegistrationControllerTest {
         .status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
+        .andExpect(content().string(matchesPattern(hidden)))
         .andExpect(content().string(containsString("Waiting for design")))
         .andExpect(content().string(containsString("Running: 0 · Queued: 1")))
         .andExpect(content().string(not(containsString("<progress"))))
@@ -3391,6 +3401,7 @@ class TicketRegistrationControllerTest {
     final TicketInputDbo request = store.input().request(running.id(), running.version(),
         "Which regions should be supported?");
     final String parkedBoard = mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
+        .andExpect(content().string(not(matchesPattern(hidden))))
         .andExpect(content().string(containsString("No tickets running")))
         .andExpect(content().string(containsString("Which regions should be supported?")))
         .andExpect(content().string(not(containsString(">Ready</span>"))))
@@ -3414,6 +3425,7 @@ class TicketRegistrationControllerTest {
             .param("version", Long.toString(request.ticketVersion())).param("answer", "Europe only."))
         .andExpect(redirectedUrl(ticketPath + "#ticket-input"));
     mvc.perform(get("/r/waiting/"))
+        .andExpect(content().string(not(matchesPattern(hidden))))
         .andExpect(content().string(containsString("Design - Questions (1/1)")))
         .andExpect(content().string(not(containsString("data-blocker="))))
         .andExpect(content().string(containsString("class=\"ticket-ready-label\">Ready")))
@@ -3431,6 +3443,8 @@ class TicketRegistrationControllerTest {
         .contains("Europe only.");
     assertThat(store.input().current(running.id())).isEmpty();
     assertThat(store.metadata(running.id()).ready()).isFalse();
+    mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
+        .andExpect(content().string(matchesPattern(hidden)));
   }
 
   @Test

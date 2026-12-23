@@ -7,6 +7,7 @@ final class AnswerPreview {
   }
 
   private static final String REQUEST_KEY = "\"saveRequest\"";
+  private String extraKey = REQUEST_KEY;
   private int keyIndex;
   private State state = State.OBJECT;
   private final StringBuilder text = new StringBuilder();
@@ -31,11 +32,14 @@ final class AnswerPreview {
     for (int i = 0; i < delta.length() && state != State.INVALID; i++) {
       final char ch = delta.charAt(i);
       if (state == State.EXTRA) {
-        if (keyIndex == REQUEST_KEY.length()) {
+        if (keyIndex == 1 && ch == 'c') {
+          extraKey = "\"categoryChange\"";
+        }
+        if (keyIndex == extraKey.length()) {
           break;
         }
         if ((keyIndex > 0 || !Character.isWhitespace(ch))
-            && ch != REQUEST_KEY.charAt(keyIndex++)) {
+            && ch != extraKey.charAt(keyIndex++)) {
           state = State.INVALID;
         }
       } else if (state == State.KEY_TEXT || state == State.TEXT) {

@@ -16,7 +16,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
-import org.tubalabs.canai.board.CardColor;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge;
@@ -93,7 +93,7 @@ public class BoardMemoryManager {
         .map(MemoryService::aliases).orElse(CategoryAliases.NONE);
   }
 
-  public Map<String, CardColor> categoryColors(BoardBaseDbo board) {
+  public Map<String, CardTint> categoryColors(BoardBaseDbo board) {
     return Optional.ofNullable(opened.get(board)).map(Catalog::products)
         .map(MemoryService::categoryColors).orElseGet(Map::of);
   }

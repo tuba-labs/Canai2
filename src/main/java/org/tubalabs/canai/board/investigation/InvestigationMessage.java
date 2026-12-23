@@ -17,12 +17,13 @@ public record InvestigationMessage(Kind kind, String text, List<TicketAttachment
                                    Optional<InterviewStep> interview,
                                    Optional<TicketOrder> order,
                                    Optional<InvestigationTicket> ticket,
-                                   Optional<DreamSnapshot> dream) {
+                                   Optional<DreamSnapshot> dream,
+                                   Optional<CategoryDraft> sourceCategory) {
   public InvestigationMessage(Kind kind, String text, List<TicketAttachmentUpload> uploads,
       Optional<EngineChoice> initialEngine, Optional<List<String>> categories,
       Optional<InterviewStep> interview, Optional<TicketOrder> order) {
     this(kind, text, uploads, initialEngine, categories, interview, order, Optional.empty(),
-        Optional.empty());
+        Optional.empty(), Optional.empty());
   }
 
   public InvestigationMessage(Kind kind, String text, List<TicketAttachmentUpload> uploads,

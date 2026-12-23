@@ -879,6 +879,138 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void reviewsCategoryAcrossTurnsAndChecksBothSidesBeforeMerging(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired InvestigationManager manager,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    catalog.createProduct("Focus", List.of("Interface"), "Keep keyboard focus.");
+    catalog.createCategory("Layout");
+    catalog.createCategory("Accessibility");
+    memories.lessonsForBoard(board).create("Verify", "Measure contrast.", List.of("Layout"),
+        Optional.empty());
+    catalog.saveCategory("Layout", "", "", "Check layout.", "#137abc");
+    catalog.saveCategory("Interface", "", "", "Review navigation.", "");
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedInvestigationEngine(Optional.of(engine)).build());
+    final UUID key = UUID.randomUUID();
+    path = "/r/" + board.id() + "/investigations/" + key;
+    final String draft = body(mvc.perform(post(path + "?draft=true").session(session)
+        .param("ticketToken", token).param("category", "Layout").param("color", "#137abc")
+        .param("instructions", "Check spacing.")).andExpect(status().isOk()).andReturn());
+    assertThat(draft).contains("source-category", "Check spacing.")
+        .doesNotContain("id=\"yolo-mode");
+    assertThat(manager.exists(board, key)).isFalse();
+    assertThat(pending).isEmpty();
+    mvc.perform(local("messages", "new").param("sourceCategory", "Layout")
+        .param("categoryColor", "#137abc").param("categoryInstructions", "Check spacing.")
+        .param("categories", "Accessibility").param("text", "Are these categories related?"))
+        .andExpect(status().isAccepted());
+    room = manager.room(board, key);
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(first.request().prompt()).contains("Check spacing.", "Check layout.", "#137abc",
+        "Measure contrast.", "Interface", "categoryChange", "Accessibility");
+    first.complete("""
+        {"answer":"Should both cover navigation?"}
+        """, thread);
+    final Conversation asked = finished();
+    assertThat(asked.categories()).containsExactly("Accessibility");
+    mvc.perform(local("messages", asked.revision()).param("text", "Yes, combine them."))
+        .andExpect(status().isAccepted());
+    final Pending follow = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(follow.request().prompt()).contains("Check layout.", "categoryChange");
+    follow.complete("""
+        {"answer":"One category can cover spacing and navigation.","categoryChange":{
+        "action":"MERGE","other":"Interface","survivor":"Interface","color":"#318fbe",
+        "instructions":"Check spacing and navigation.","reason":"Both cover interface changes."}}
+        """, thread);
+    final Conversation reviewed = finished();
+    final String exchange = reviewed.lastAnswer().orElseThrow().id().toString();
+    final String expected = preview(mvc, exchange);
+    assertThat(catalog.listCategories()).contains("Layout", "Interface");
+    question(mvc, "Why keep Interface?");
+    assertThat(room.read().categories()).containsExactly("Accessibility");
+    assertThat(body(mvc.perform(get(path)).andReturn())).contains("source-category", "Layout");
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.history[1].categoryChange.action").value("MERGE"));
+    assertThat(preview(mvc, exchange)).isEqualTo(expected);
+    assertThat(pending).isEmpty();
+    confirmMerge(mvc, catalog, exchange, expected);
+  }
+
+  private String preview(MockMvc mvc, String exchange) throws Exception {
+    final String json = body(mvc.perform(get(path + "/category/" + exchange))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.conflict").value(true)).andReturn());
+    return new JsonMapper().readTree(json).get("expected").asText();
+  }
+
+  private void confirmMerge(MockMvc mvc, MemoryService catalog, String exchange, String expected)
+      throws Exception {
+    final String revision = catalog.categoryInstructions(List.of("Interface"))
+        .getFirst().revision();
+    catalog.saveCategory("Interface", revision, "", "Use keyboard navigation.", "#663344");
+    mvc.perform(local("category", "").param("exchange", exchange).param("expected", expected)
+        .param("survivor", "Interface").param("resolution", "Stale"))
+        .andExpect(status().isBadRequest());
+    final String renewed = preview(mvc, exchange);
+    mvc.perform(local("category", "").param("exchange", exchange).param("expected", renewed)
+        .param("survivor", "Interface")).andExpect(status().isBadRequest());
+    final MockHttpServletRequestBuilder approval = local("category", "")
+        .param("exchange", exchange).param("expected", renewed).param("survivor", "Interface")
+        .param("resolution", "Check spacing and navigation.");
+    mvc.perform(approval).andExpect(status().isNoContent());
+    mvc.perform(approval).andExpect(status().isConflict());
+    catalog.refresh();
+    assertThat(catalog.aliases().canonical("Layout")).isEqualTo("Interface");
+    assertThat(catalog.categoryColors().get("INTERFACE").rgb()).isEqualTo("#318fbe");
+    assertThat(catalog.categoryInstructions(List.of("Interface")).getFirst().markdown())
+        .isEqualTo("Check spacing and navigation.");
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.history[1].categoryChange").doesNotExist());
+  }
+
+  @Test
+  void disabledKnowledgeAllowsOnlyCategoryEdits(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired InvestigationManager manager,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    catalog.createProduct("Layout rule", List.of("Layout"), "Hidden product.");
+    memories.lessonsForBoard(board).create("Verify", "Hidden lesson.", List.of("Layout"),
+        Optional.empty());
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedInvestigationEngine(Optional.of(engine)).build());
+    settings.knowledgeEnabled(board, false);
+    final String editor = "/r/" + board.id() + "/knowledge/categories";
+    assertThat(body(mvc.perform(get(editor)).andExpect(status().isOk()).andReturn()))
+        .contains("Write with AI").doesNotContain("Delete category");
+    final UUID key = UUID.randomUUID();
+    path = "/r/" + board.id() + "/investigations/" + key;
+    mvc.perform(local("messages", "new").param("sourceCategory", "Layout")
+        .param("categoryColor", "").param("categoryInstructions", "Review spacing.")
+        .param("text", "Help with spacing.")).andExpect(status().isAccepted());
+    room = manager.room(board, key);
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(first.request().prompt()).contains("Review spacing.", "categoryChange")
+        .doesNotContain("Hidden product.", "Hidden lesson.", "saveRequest");
+    first.complete("""
+        {"answer":"Check gutters.","categoryChange":{"action":"EDIT","color":"#236afe",
+        "instructions":"Review gutters.","reason":"Keep layouts consistent."}}
+        """, thread);
+    final String exchange = finished().lastAnswer().orElseThrow().id().toString();
+    final String data = body(mvc.perform(get(path + "/category/" + exchange))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(data).doesNotContain("Hidden product.", "Hidden lesson.");
+    final String expected = new JsonMapper().readTree(data).get("expected").asText();
+    mvc.perform(local("category", "").param("expected", expected).param("exchange", exchange))
+        .andExpect(status().isNoContent());
+    assertThat(catalog.categoryColors().get("LAYOUT").rgb()).isEqualTo("#236afe");
+    assertThat(catalog.categoryInstructions(List.of("Layout")).getFirst().markdown())
+        .isEqualTo("Review gutters.");
+  }
+
+  @Test
   void waitsForPermissionAndRejectsReplay(@Autowired MockMvc mvc,
       @Autowired BoardMemoryManager memories) throws Exception {
     final Conversation chat = saveRequest(mvc, "PRODUCT");

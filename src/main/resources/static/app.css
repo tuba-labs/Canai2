@@ -1001,6 +1001,24 @@ textarea#interview-answer, .interview-comment textarea {
   overflow-wrap: anywhere;
 }
 .save-review[open], .save-review section { display: grid; gap: .85rem; grid-template-columns: minmax(0, 1fr); }
+.investigation dialog.category-review { width: min(52rem, 94vw); }
+.category-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: .9rem;
+  align-items: start;
+}
+.category-review section { min-width: 0; }
+.category-review summary { cursor: pointer; }
+.category-review details > * + * { margin-block-start: .4rem; }
+.category-review input[type=text] { display: block; width: 100%; margin-top: .4rem; padding: .5rem; }
+.category-color > span {
+  width: 1.6rem;
+  height: 1.2rem;
+  border-radius: .25rem;
+  border: 1px solid var(--control-line);
+}
+#source-category { overflow-wrap: anywhere; font-weight: 600; padding-inline-start: 0; }
 .save-review h2 { font-size: 1.25rem; }
 .save-review h3 { font-size: 1.05rem; }
 .save-review :is(h2, h3, p, pre) { margin: 0; }
@@ -2182,6 +2200,31 @@ details.dependency-review { margin-block: .6rem; }
   color: var(--ink);
   font: inherit;
   resize: vertical;
+}
+.category-color, .category-color label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+}
+.category-color label { gap: .3rem; }
+.category-color output { font-family: monospace; }
+.category-color input[type=color] {
+  width: 4rem;
+  height: 2rem;
+  padding: .1rem;
+  background: var(--surface);
+  border: 1px solid var(--control-line);
+  border-radius: .3rem;
+  cursor: pointer;
+}
+.category-current { display: none; }
+[data-submit-error] ~ .category-current { display: inline-block; }
+.category-removal {
+  margin-top: 1.25rem;
+  padding-top: .8rem;
+  border-top: 1px solid var(--line);
+  text-align: end;
 }
 .knowledge-editor textarea[readonly] { background: var(--paper); }
 .knowledge-metrics {

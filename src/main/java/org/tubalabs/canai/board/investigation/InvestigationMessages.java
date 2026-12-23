@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.categories.CategoryChange;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
@@ -126,6 +127,7 @@ final class InvestigationMessages {
     final List<ExchangeDbo> history = exchanges.history(message);
     final ExchangeDbo current = history.getLast();
     String answer = "";
+    Optional<CategoryChange> change = Optional.empty();
     Optional<KnowledgeRequest> request = Optional.empty();
     Optional<PromptReply.Interview> assessment = Optional.empty();
     List<PromptReply.Proposal> drafts = List.of();
@@ -139,6 +141,10 @@ final class InvestigationMessages {
       } else if (message.kind().answer() || message.automatic()) {
         final PromptReply.Answer reply = JSON.readValue(raw, PromptReply.Answer.class);
         answer = reply.answer();
+        if (message.kind() == Kind.CHAT && reply.categoryChange() != null
+            && !files.occupied(files.attempt(message, current).resolve("category.yml"))) {
+          change = Optional.of(reply.categoryChange());
+        }
         if (message.kind() == Kind.CHAT && reply.saveRequest() != null
             && !files.occupied(files.attempt(message, current).resolve("knowledge.yml"))) {
           request = Optional.of(reply.saveRequest());
@@ -156,6 +162,6 @@ final class InvestigationMessages {
         message.automatic() ? List.of() : attempts.pending(message).stream()
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
-        assessment, request, live.list(message, history));
+        assessment, request, live.list(message, history), change);
   }
 }

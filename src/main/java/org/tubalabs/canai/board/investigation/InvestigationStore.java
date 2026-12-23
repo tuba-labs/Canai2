@@ -22,6 +22,8 @@ import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.memories.CategoryApplication;
+import org.tubalabs.canai.board.memories.CategoryDecisionDbo;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
@@ -119,6 +121,14 @@ public final class InvestigationStore {
     files.prepareIgnoredDirectory(files.root);
     save(item);
     return item;
+  }
+
+  public void apply(Conversation chat, CategoryDecisionDbo choice, CategoryApplication catalog)
+      throws IOException {
+    final Turn turn = chat.categoryRequest(choice.exchange());
+    catalog.apply(chat.header().sourceCategory().orElseThrow().name(),
+        turn.categoryChange().orElseThrow(), choice);
+    files.save(files.attempt(turn.message(), turn.attempt()).resolve("category.yml"), choice);
   }
 
   public void decide(Conversation chat, KnowledgeDecisionDbo decision,
@@ -288,6 +298,9 @@ public final class InvestigationStore {
         || item.privateTicket() != message.ticket().filter(InvestigationTicket::privateTicket)
             .isPresent()) {
       throw new InvestigationConflict("Check the investigation ticket reference.");
+    }
+    if (!item.sourceCategory().equals(message.sourceCategory())) {
+      throw new InvestigationConflict("Check the investigation category reference.");
     }
     if (!item.sourceDream().equals(message.dream().map(DreamSnapshot::label))) {
       throw new InvestigationConflict("Check the investigation dream reference.");

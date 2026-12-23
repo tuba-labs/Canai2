@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.ApplicationEventPublisher;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
@@ -25,14 +26,15 @@ class BoardAppearanceServiceTest {
     assertThat(service().load(board)).isEqualTo(BoardAppearanceDbo.DEFAULT);
     Files.writeString(file, "background: '#aa22ff'\niconBase64: 'YWJj'\n");
     assertThat(service().load(board))
-        .isEqualTo(new BoardAppearanceDbo(BoardTheme.HOME_BASE, "YWJj"));
-    service().save(board, BoardTheme.FIREFLY, false, InputStream.nullInputStream());
+        .isEqualTo(new BoardAppearanceDbo(BoardTheme.HOME_BASE, "YWJj", false));
+    service().save(board, BoardTheme.FIREFLY, true, false, InputStream.nullInputStream());
     assertThat(Files.readString(file)).doesNotContain("background");
-    assertThat(service().load(board)).isEqualTo(new BoardAppearanceDbo(BoardTheme.FIREFLY, "YWJj"));
+    assertThat(service().load(board))
+        .isEqualTo(new BoardAppearanceDbo(BoardTheme.FIREFLY, "YWJj", true));
   }
 
   private BoardAppearanceService service() {
     final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
-    return new BoardAppearanceService(boards, yaml);
+    return new BoardAppearanceService(boards, yaml, mock(ApplicationEventPublisher.class));
   }
 }
