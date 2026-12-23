@@ -1,0 +1,23 @@
+id: "CA-261223-S5HDUE"
+version: 3
+title: "Add the prompting skill for Canai prompt authors"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T20:08:36.01326Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
