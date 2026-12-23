@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Rename Manual test to Ready for RC and add optional AI-only ticket testing</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T04:01:10.167674600Z">23 Dec 2026 · 04:01 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Rename Manual test to Ready for RC and add optional AI-only ticket testing</h1>
+    <div class="meta">
+      <span>CA-261223-YZNCSW</span>
+      <a href="CA-261223-YZNCSW-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>The Manual test column is now called Ready for RC. Boards can optionally use AI-only testing for tickets that already have AI tests enabled.</p>
+      <p>Open Board settings and enable AI-only testing under Ticket testing. You can still write and edit goals during registration. In Ready for RC, eligible tickets show read-only AI results and evidence, with a visible warning when AI could not verify a goal.</p>
+      <p>Tickets without AI tests and recovery tickets retain human testing. Turning the setting off restores manual controls and preserves previous results. Release candidate testing and final human approval remain unchanged.</p>
+      
+      <figure>
+        <a href="CA-261223-YZNCSW-1-0.png">
+          <img src="CA-261223-YZNCSW-1-0.png" alt="Board settings with AI-only testing enabled under Ticket testing.">
+        </a>
+        <figcaption>Board settings with AI-only testing enabled under Ticket testing.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-YZNCSW-1-1.png">
+          <img src="CA-261223-YZNCSW-1-1.png" alt="Ready for RC showing a manually tested ticket beside an AI-only ticket with an Unable to test warning.">
+        </a>
+        <figcaption>Ready for RC showing a manually tested ticket beside an AI-only ticket with an Unable to test warning.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-YZNCSW-1-2.png">
+          <img src="CA-261223-YZNCSW-1-2.png" alt="Read-only ticket goals showing a passed AI check and an Unable to test warning with supporting evidence.">
+        </a>
+        <figcaption>Read-only ticket goals showing a passed AI check and an Unable to test warning with supporting evidence.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T04:01:06.671060800Z">23 Dec 2026 · 04:01 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The board column is labelled Ready for RC with AI-only testing both enabled and disabled, including after automatic board refreshes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The AI-only testing setting is disabled by default, persists independently for each board and leaves existing ticket AI test selections and registration defaults unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Users can still enter and edit testable goals during registration regardless of the AI-only testing setting.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>With AI-only testing enabled, a ticket with AI tests enabled displays its goals, AI verdicts and evidence without human verdict buttons, test response fields, uploads, first-goal entry or human approval counters.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>On a board containing both AI-enabled and AI-disabled tickets, human testing remains available for AI-disabled tickets. Bulk approval cannot record human results for AI-only tickets, and statistics remain accessible.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Individual and bulk requests cannot create or replace human test responses for AI-only tickets, including submissions from stale pages. Existing human test history remains intact.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An Unable to test AI verdict permits progression to Ready for RC and produces a visible warning. It is never presented as a passed test, and confirmed AI failures retain their existing review workflow.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Disabling AI-only testing restores the existing manual testing experience without losing goals, AI evidence or historical human responses.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The release candidate board retains its existing manual testing, AI testing, goal approval and release approval behaviour regardless of the new board setting.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>

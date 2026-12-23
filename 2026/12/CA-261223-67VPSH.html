@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Enable MCP-driven investigations with approved plans for board information, suggestions and backlog management</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T05:00:03.058781900Z">23 Dec 2026 · 05:00 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Enable MCP-driven investigations with approved plans for board information, suggestions and backlog management</h1>
+    <div class="meta">
+      <span>CA-261223-67VPSH</span>
+      <a href="CA-261223-67VPSH-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Investigations can now answer questions about the live board, including priorities, dependencies, blockers, worker queues and Problems.</p>
+      <p>Ask Canai to propose a backlog change, such as raising the priority of up to ten tickets that unblock other work. Review the objective, eligible tickets, permitted changes and consequences before approving, rejecting or requesting changes.</p>
+      <p>Once approved, Canai can choose individual changes within your limits. Follow progress, pause or stop execution, and inspect completed, skipped and failed operations. Create tickets and knowledge suggestions retain their familiar review controls.</p>
+      
+      <figure>
+        <a href="CA-261223-67VPSH-1-0.png">
+          <img src="CA-261223-67VPSH-1-0.png" alt="Dark investigation view showing a proposed priority change, eleven eligible tickets, a ten-ticket limit and approval controls.">
+        </a>
+        <figcaption>Dark investigation view showing a proposed priority change, eleven eligible tickets, a ten-ticket limit and approval controls.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-67VPSH-1-1.png">
+          <img src="CA-261223-67VPSH-1-1.png" alt="Stopped backlog plan showing its decision history and linked completed, skipped and failed operations.">
+        </a>
+        <figcaption>Stopped backlog plan showing its decision history and linked completed, skipped and failed operations.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T05:00:00.249323300Z">23 Dec 2026 · 05:00 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>An investigation can answer questions about current priorities, readiness, dependencies, blockers, queues, worker activity and Problems using board MCP tools without changing board data.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Investigations can prepare ticket and knowledge suggestions through MCP while preserving existing review, editing and registration capabilities.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Before execution, the user can inspect a plan&#39;s objective, permitted operations, target scope, limits and consequences, then approve, reject or request changes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An approved plan can let the AI select and reprioritize eligible backlog tickets within a specified limit without requiring individual approvals.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Approved backlog operations support ticket creation and changes to priorities, categories and dependencies while enforcing existing lifecycle, dependency and concurrent-edit validation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Canai rejects changes before approval, after authorization ends, against another board or investigation, outside permitted operations or targets, and beyond cumulative plan limits.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Changing the approved scope requires fresh human approval. Ordinary investigations and independent MCP clients cannot use another execution&#39;s authorization.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Users can stop execution and inspect completed, skipped and failed operations. Recovery from interrupted execution does not duplicate previously applied changes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing user-initiated shortcuts, including Create tickets, remain available and use the shared workflow for MCP-supported operations.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Hardcoded AI suggestion mechanisms are removed for actions with equivalent MCP support. Users receive no duplicate suggestions, and browser-only actions remain available.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Previously saved investigations, ticket suggestions and knowledge decisions remain readable, and existing human-only workflow decisions cannot be bypassed by an approved plan.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Automated integration tests cover approved execution, authorization boundaries, conflicting edits and interrupted execution. Browser verification covers plan review, approval, rejection, execution progress, results and retained shortcuts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>

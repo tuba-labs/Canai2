@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Add historical CPU and memory usage to the Dashboard with bounded storage</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T20:04:10.265021Z">21 Dec 2026 · 20:04 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Add historical CPU and memory usage to the Dashboard with bounded storage</h1>
     <div class="meta">
@@ -94,6 +95,63 @@
           <li>
             <span>Resource history remains readable on desktop and narrow screens. Failures in historical collection or storage leave agent execution and normal board operations available.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:44.494208500Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The Dashboard displays historical CPU and memory trends with average and observed peak values, absolute units and percentages of available capacity.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Changing the Dashboard period, including custom UTC ranges and the one-year selection, updates resource history consistently with the selected period and identifies the available measurement resolution.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Measurements are collected at the agreed sampling frequency while Canai is running, including when no Dashboard or Metrics page is open.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The Dashboard retains its snapshot behaviour. Opening it, changing the selection or pressing Refresh retrieves updated measurements, while an idle Dashboard generates no recurring requests.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Persisted summaries survive application restarts. Historical data outside the agreed retention periods expires automatically, and simulated operation beyond those periods demonstrates bounded storage growth.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A storage measurement using representative serialized summaries documents the expected retained disk consumption for continuous operation under the agreed retention policy.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Aggregated averages account for valid sample counts and preserve observed peaks. For example, combining CPU readings of 20% and 40% in one interval with 90% in another produces an average of 50% and a peak of 90%.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Unavailable CPU or memory counters, application downtime and periods before collection began produce identifiable gaps or incomplete coverage without introducing artificial zero measurements.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The Dashboard clearly identifies the agreed measurement scope. Measurements shared across boards are stored once, and machine-wide activity is never presented as consumption attributable exclusively to a board.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The agreed benchmark measurements are displayed consistently over the selected period. Any selected agent activity or parallelism comparisons use observations from the corresponding resource measurement periods.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The existing live Metrics page continues to provide bounded recent history, and existing Dashboard statistics, filters, execution inspection and CSV export remain functional.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Resource history remains readable on desktop and narrow screens. Failures in historical collection or storage leave agent execution and normal board operations available.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

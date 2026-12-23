@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Replace custom board backgrounds with ten named color themes</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T19:11:11.983877700Z">21 Dec 2026 · 19:11 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Replace custom board backgrounds with ten named color themes</h1>
     <div class="meta">
@@ -84,6 +85,47 @@
           <li>
             <span>Submitting an unsupported theme value produces a validation error without overwriting the previously saved appearance.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:46.886939900Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Board settings → Appearance offers exactly ten distinct named color themes and no longer offers an unrestricted background color picker or its associated default checkbox.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Each of the ten themes can be selected and saved, and its coordinated colors are visibly applied to the board background, lanes, cards and controls.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Reloading a board or restarting the application retains its saved theme selection.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Two boards can have different saved themes, and changing one board&#39;s theme leaves the other board&#39;s appearance unchanged.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Uploading, replacing or removing a tab image preserves the selected theme, and changing the theme preserves the existing tab image.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Ticket-specific colors, workflow status indicators, warnings and errors remain distinguishable and readable across all ten themes.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The theme selector and themed board remain usable at desktop and narrow viewport widths, including keyboard navigation and visible focus states.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Submitting an unsupported theme value produces a validation error without overwriting the previously saved appearance.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

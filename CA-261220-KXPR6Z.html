@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Add an Install with Codex button for Matrix encryption support</title>
@@ -12,10 +12,11 @@
 <nav><a href="index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-20T14:21:09.342588100Z">20 Dec 2026 · 14:21 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Add an Install with Codex button for Matrix encryption support</h1>
     <div class="meta">
@@ -47,7 +48,7 @@
         <figcaption>Verified Matrix SDK installation with Retry connection and a password re-entry reminder.</figcaption>
       </figure>
       <h3>Testing · Iteration 1</h3>
-      <details class="update" open="open">
+      <details class="update">
         <summary class="meta">
           <time datetime="2026-12-20T13:50:25.263544600Z">20 Dec 2026 · 13:50 UTC</time>
           <strong class="TESTING">In testing</strong>
@@ -88,6 +89,51 @@
           <li>
             <span>Unencrypted rooms and unrelated notification providers continue to work without requiring the Matrix encryption SDK or invoking Codex.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:24.690344500Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Connecting to an encrypted Matrix room with a missing SDK, incorrect SDK version or unloadable native binary displays an Install with Codex button beneath the error.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Clicking Install with Codex launches a predefined Codex maintenance task without requiring the user to enter a prompt or execute terminal commands.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The settings page displays live progress and prevents concurrent installations, including requests from another board.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A successful installation is confirmed by independently loading the pinned SDK and its native binary before displaying success and offering Retry connection.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>After successful installation, retrying the connection proceeds beyond the SDK check, and other boards can use the installed dependency without reinstalling it.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Unavailable Codex, installation failures, timeouts and unsuccessful verification produce actionable feedback and allow a retry without reporting false success.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The maintenance operation cannot access Matrix credentials, encryption keys or private device state, and these values remain absent from prompts, progress messages and installation logs.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Installation preserves existing Matrix sessions, notification settings and repository contents and creates no tickets, branches or commits.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Unencrypted rooms and unrelated notification providers continue to work without requiring the Matrix encryption SDK or invoking Codex.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

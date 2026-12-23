@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Add reusable ticket templates to ticket creation and investigation drafting</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T01:09:55.175822400Z">23 Dec 2026 · 01:09 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Add reusable ticket templates to ticket creation and investigation drafting</h1>
+    <div class="meta">
+      <span>CA-261223-4LQGFX</span>
+      <a href="CA-261223-4LQGFX-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Open Ticket templates beside Board settings to save reusable ticket configurations. Check only the fields you want to reuse, from knowledge categories to engines, goals and execution options.</p>
+      <p>Once you have a template, the arrow beside Create Ticket opens your saved choices. The main button still creates a regular ticket. You can edit every prefilled value before registering.</p>
+      <p>Investigations can use a template for one ticket, a breakdown or automatic registration. Each draft keeps the template requirements and goals while allowing additional work and categories. Investigation expertise stays independent.</p>
+      <p>Drafts support Implementation, Micro implementation, Maintenance and board-enabled YOLO. Maintenance retains its approval process, and YOLO always requires separate human authorization.</p>
+      
+      <figure>
+        <a href="CA-261223-4LQGFX-1-0.png">
+          <img src="CA-261223-4LQGFX-1-0.png" alt="Dark ticket template editor with selected title, description, goals, categories and execution options.">
+        </a>
+        <figcaption>Dark ticket template editor with selected title, description, goals, categories and execution options.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-4LQGFX-1-1.png">
+          <img src="CA-261223-4LQGFX-1-1.png" alt="Dark Create tickets dialog with a selected template, breakdown mode and automatic registration options.">
+        </a>
+        <figcaption>Dark Create tickets dialog with a selected template, breakdown mode and automatic registration options.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T01:09:53.317700300Z">23 Dec 2026 · 01:09 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>With no templates, every ordinary Create Ticket action retains its existing appearance and behavior without a dropdown or feature setting.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Users can create, edit and delete named templates. Each field starts excluded and disabled, becomes configurable when checked, and retains its selected value after reopening the template.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A category-only template can be saved without a title or description for the resulting ticket. Applying it fills the selected categories and retains current board defaults for all omitted fields.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A template can override an engine choice and explicitly turn off a boolean option that is enabled by board defaults, while excluded options continue to inherit current defaults.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>When templates exist, the shared Create Ticket split button offers them at every ordinary creation entry point. Its primary action always opens a regular ticket. Removing the last template hides the dropdown.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Selecting a template opens the unchanged ticket editor with editable prefilled values. Subsequent edits survive validation errors and registration without the template being reapplied.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ordinary investigations offer optional template selection for single drafts, breakdowns and automatic registration without changing the investigation&#39;s selected expertise.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Every generated draft preserves all template requirements and testable goals, permits additional goals and merges template and AI-selected categories without duplicates.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A template-specified ticket type takes precedence. Otherwise AI can suggest an appropriate type independently for each draft, including when no template is selected.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Investigation interviews, draft review and registration support Implementation, Micro implementation, Maintenance and board-enabled YOLO, preserving the applicable type-specific fields and workflow safeguards.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>YOLO is unavailable when disabled on the board. When enabled, explicit human authorization remains necessary regardless of template settings, AI suggestions, Mark ready selections or automatic registration approval.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Reviewed and automatically generated tickets retain their template-derived values, ticket types and prerequisites through interruption and resume. Existing saved investigations and proposals remain usable.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>

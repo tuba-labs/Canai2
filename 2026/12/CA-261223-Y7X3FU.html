@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Extend the Canai UI skill to all views and standardize short single-choice controls</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T19:23:51.223741900Z">23 Dec 2026 · 19:23 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Extend the Canai UI skill to all views and standardize short single-choice controls</h1>
+    <div class="meta">
+      <span>CA-261223-Y7X3FU</span>
+      <a href="CA-261223-Y7X3FU-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Canai’s UI design skill now covers every view, including boards, dialogs and settings. It brings existing layout, navigation and progress guidance together with practical checks for accessibility and responsive layouts.</p>
+      <p>For future UI work, the skill calls for visible segmented radio buttons when users choose between two and six options. Larger groups can use the control that fits the task, and multiple selections keep their checkboxes. Existing screens are unchanged.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T19:23:48.492347900Z">23 Dec 2026 · 19:23 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The existing ui-design directory exposes an all-UI skill consistent with AGENTS.md. The skill catalog test still verifies in-place renaming and the settings and progress safeguards remain intact.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Applying the guidance to the Investigation picker yields segmented radios for the six Source choices including All sources, permits the seven-choice Field select, and leaves multi-select results as checkboxes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The guidance points to local examples and explains how to check that choices stay visible, keyboard usable and correctly submitted when labels wrap or options refresh. No runtime UI changes or new dependencies are included.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>

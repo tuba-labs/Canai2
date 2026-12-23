@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Keep AI harnesses running across Canai deployments with an independent agent service</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T04:28:06.498648400Z">21 Dec 2026 · 04:28 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Keep AI harnesses running across Canai deployments with an independent agent service</h1>
     <div class="meta">
@@ -83,6 +84,63 @@
           <li>
             <span>Offline automated tests cover handover, result retention, duplicate prevention, failure recovery and resource lease continuity. The managed deployment integration scenario demonstrates application replacement before a blocked harness is allowed to finish.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:04.047619300Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A managed Canai deployment completes while a long-running Codex ticket invocation remains active. The original harness process continues with the same run ID and workspace, without cancellation or another prompt invocation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The replacement Canai instance displays ongoing progress and accounts for occupied execution slots across multiple boards before scheduling additional work.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A harness that finishes during handover has its result collected and validated by the active Canai instance. Its response, supplied telemetry and execution evidence are recorded once, and the ticket advances through the expected workflow.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Repeated submission of the same run ID, repeated result delivery and a lost acknowledgement produce no duplicate harness execution, response record or workflow transition. An explicit retry uses a new exchange UUID.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Managed MCP calls remain usable across application handover with their original board scope and access restrictions. Held resource leases and queued requests retain their capacity and ordering across the restart.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Cancellation and execution deadlines remain effective across application replacement. Restarting Canai does not reset the original timeout or prematurely release resources held by a running process.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A failed deployment restores the previous application owner without interrupting active harnesses. Only the current owner can apply results or schedule work against the affected tickets.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An unavailable service or unknown run cannot cause automatic duplicate execution against a potentially active workspace. Recovery exposes the unresolved state and permits safe reconciliation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A second fixture harness without native conversation resumption can execute through the same service and survive application replacement without provider-specific restart logic.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing interactive AI operations retain their supported behaviour across deployment, with documented and tested reconnection or draining rules for each operation type.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The launcher automatically starts and reuses a compatible agent service across deployments. An intentional service upgrade or full shutdown drains active executions safely.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Offline automated tests cover handover, result retention, duplicate prevention, failure recovery and resource lease continuity. The managed deployment integration scenario demonstrates application replacement before a blocked harness is allowed to finish.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

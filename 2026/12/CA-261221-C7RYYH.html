@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Verify Testable goals during implementation with independent AI and human results</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T08:42:17.880615Z">21 Dec 2026 · 08:42 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Verify Testable goals during implementation with independent AI and human results</h1>
     <div class="meta">
@@ -104,6 +105,67 @@
           <li>
             <span>Passing AI results alone never satisfy human acceptance or release readiness. Existing tickets and historical implementation replies remain readable without fabricated AI results.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:02.337954400Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>AI tests is enabled by default in Board settings and can be overridden on individual implementation tickets, including investigation-generated ticket suggestions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Changing the board default preserves existing ticket selections. Disabling AI tests skips per-goal AI verification while retaining ordinary implementation checks.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An enabled implementation returns exactly one validated AI verdict and explanatory comment for every active goal within the existing implementation invocation. Missing, duplicate or unknown goal results are rejected.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Testable goals display distinct AI and human statuses and comments. Human testers can record independent decisions and attachments without modifying AI evidence.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A goal requiring unavailable equipment receives Unable to test, an explanation and manual verification instructions, and the ticket can proceed to Manual test.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A confirmed failure that remains after attempted repairs pauses the ticket in Needs input before merging, displays failed goals first and explains the attempted repairs.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Revise and resend rejects unchanged submissions, accepts revised requirements or additional guidance, preserves existing work and resumes implementation with the previous failure evidence.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Merge for manual testing requires confirmation, retains the failed AI evidence, records the human decision and preserves normal merge and verification safeguards. A superseded revision cannot reuse the confirmation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Cancel ticket performs the existing protected cleanup and archival workflow and remains unavailable for changes already merged into testing.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Ask AI is available for every Needs input decision, including AI test failures, and can explain the current evidence and recovery options without changing ticket state or submitting decisions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Reimplementation produces fresh AI results. Earlier evidence remains accessible in history and cannot appear as current after relevant goal or implementation changes.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Manual test cards show separate AI and human progress counts, and bulk approval warns about failed or unverified AI goals.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Passing AI results alone never satisfy human acceptance or release readiness. Existing tickets and historical implementation replies remain readable without fabricated AI results.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Use persisted history and manual refresh for app-level Metrics</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T16:02:53.431197900Z">23 Dec 2026 · 16:02 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Use persisted history and manual refresh for app-level Metrics</h1>
+    <div class="meta">
+      <span>CA-261223-5VUKR3</span>
+      <a href="CA-261223-5VUKR3-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Metrics now shows saved resource and token history across Canai restarts. Choose a dashboard period or enter a custom UTC range to review machine-wide averages and peaks alongside token usage across all boards.</p>
+      <p>Token charts show hourly or daily totals, with cached input identified separately. Coverage notes explain missing measurements and incomplete reports.</p>
+      <p>The snapshot stays unchanged while you review it. Press Refresh to load newly recorded measurements without losing your selected period.</p>
+      
+      <figure>
+        <a href="CA-261223-5VUKR3-1-0.png">
+          <img src="CA-261223-5VUKR3-1-0.png" alt="Dark-theme Metrics showing a custom 24-hour period, machine resource averages and peaks, and combined hourly token totals with measurement gaps.">
+        </a>
+        <figcaption>Dark-theme Metrics showing a custom 24-hour period, machine resource averages and peaks, and combined hourly token totals with measurement gaps.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T16:02:50.394061800Z">23 Dec 2026 · 16:02 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Open app-level Metrics after restarting Canai and verify that previously persisted resource and token history remains visible for the selected period.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Select different historical periods, including a period older than 30 days, and verify that resource averages, peaks and coverage agree with the board dashboard for the same period.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>With usage recorded on multiple boards, verify that token totals and trends equal the combined persisted usage for the selected period and that machine-wide measurements are counted only once.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Verify that historical token values are presented as interval totals, with cached input distinguished where available, and that no live tokens-per-minute readings or recent client IPs appear.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Leave Metrics open while new measurements are recorded. Verify that no recurring refresh requests occur and that the displayed snapshot remains unchanged until Refresh is pressed or the period changes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Press Refresh and verify that the selected period is retained, newly persisted measurements appear and the snapshot timestamp updates.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Verify that empty periods, missing measurements, incomplete token reporting and unavailable history are clearly indicated without presenting missing values as measured zeroes. Verify that a failed refresh can be retried manually.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Verify that background collection continues while Metrics is closed and that the board dashboard retains its existing resource and board-specific usage behaviour.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>

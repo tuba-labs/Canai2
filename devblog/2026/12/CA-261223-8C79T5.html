@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Remove the separate Title field from Product knowledge</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T03:20:25.573984600Z">23 Dec 2026 · 03:20 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Remove the separate Title field from Product knowledge</h1>
+    <div class="meta">
+      <span>CA-261223-8C79T5</span>
+      <a href="CA-261223-8C79T5-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Product knowledge now uses Summary as its single label. Creating or editing an entry no longer requires a separate title.</p>
+      <p>Leave Summary blank to use the first nonempty line of the entry text. Search finds entries by summary or content, and lists are sorted by summary.</p>
+      <p>Existing entries retain their saved summaries, content, categories and ticket links. Reviews, investigations and usage views use the same label.</p>
+      
+      <figure>
+        <a href="CA-261223-8C79T5-1-0.png">
+          <img src="CA-261223-8C79T5-1-0.png" alt="Dark-theme Product knowledge editor showing a saved summary, category and entry text alongside the searchable entry list.">
+        </a>
+        <figcaption>Dark-theme Product knowledge editor showing a saved summary, category and entry text alongside the searchable entry list.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T03:20:22.263939300Z">23 Dec 2026 · 03:20 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Creating and editing Product knowledge requires no Title field, and newly saved entries contain no separate title.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Product knowledge lists display and sort entries by Summary. Searching finds entries by summary or entry text.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Changing an entry&#39;s summary updates its displayed label across selection, review and usage views.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Leaving Summary blank in the editor retains the existing fallback based on the first nonempty line of the entry text.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Investigations, Dreaming, proposal reviews and knowledge migration can create and update Product knowledge without generating or requiring a title.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An existing entry with different title and summary values opens under its saved summary and remains editable without losing its content, categories, identity or ticket links.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing review history remains readable, and AI prompts continue to include full text for facts and summaries for references.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Lessons and the existing knowledge suggestion and approval workflows retain their current behaviour.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>

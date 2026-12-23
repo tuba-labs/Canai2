@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Support board-specific YOLO investigations for conversational server administration without tickets</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T17:56:58.083403800Z">21 Dec 2026 · 17:56 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Support board-specific YOLO investigations for conversational server administration without tickets</h1>
     <div class="meta">
@@ -80,6 +81,55 @@
           <li>
             <span>Ordinary investigations retain their existing appearance, read-only session behavior, attachment handling, context compaction and ticket creation functionality. Existing YOLO tickets retain their authorization and acceptance behavior.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:50.154727Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A new board investigation offers an unchecked YOLO checkbox beside Model and Effort when board policy permits it. Disabled boards cannot start YOLO investigations, including through direct requests.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Selecting YOLO immediately applies a mild red investigation background and displays the unrestricted server access warning. Deselecting it before the first message restores the ordinary appearance. Both light and dark themes remain readable on desktop and narrow screens.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>After the first message, the conversation mode cannot be changed. The YOLO warning, background and card badge survive reload, archive and reopen operations. Existing investigations remain read-only.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With planning disabled, an authorized user can submit an administrative task and receive progress, results and verification directly in chat without creating a ticket, branch or development workflow.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A follow-up request referring to a previous operation receives the relevant conversation context and can continue the task using a fresh standalone Codex invocation without resuming a provider thread or receiving a board MCP connection.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With planning enabled, no unrestricted execution occurs before explicit inline approval. Request changes produces a revised read-only plan, Reject prevents execution, and approval authorizes only the reviewed attempt.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Unauthorized requests, stale approvals and attempts to start further execution after disabling YOLO are rejected by the server. Existing conversation history remains accessible under the applicable access policy.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Stopping an operation, losing the connection or restarting Canai cannot automatically replay an unrestricted operation. Interrupted attempts indicate possible partial effects and require fresh authorization before execution is attempted again.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>YOLO investigations work independently of testing branch availability, provide no ticket creation action and keep their history, attachments and execution records outside synchronized board history and public reporting.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Ordinary investigations retain their existing appearance, read-only session behavior, attachment handling, context compaction and ticket creation functionality. Existing YOLO tickets retain their authorization and acceptance behavior.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

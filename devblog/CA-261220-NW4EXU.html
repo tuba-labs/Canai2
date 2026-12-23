@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Record ticket time as a hierarchy and show agent work by activity</title>
@@ -12,10 +12,11 @@
 <nav><a href="index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-20T23:03:47.767031700Z">20 Dec 2026 · 23:03 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Record ticket time as a hierarchy and show agent work by activity</h1>
     <div class="meta">
@@ -90,6 +91,59 @@
           <li>
             <span>The activity table and workflow summary remain readable and aligned on desktop and narrow screens.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:14.955937100Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A ticket exposes an Activity, Time and Share table for Design, Implementation, Merge and total agent work without requiring inspection of individual attempts.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A fixture containing 130 seconds researching, 340 seconds coding, 150 seconds running tests and 60 seconds reviewing changes displays 11m 20s total agent work and respective shares of 19%, 50%, 22% and 9%.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>After reloading a ticket, the recorded hierarchy retains the association between each testing iteration, workflow stage, activity and contributing attempt. Repeated activities and resumed attempts aggregate correctly without duplication.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An agent changing activity while reporting the same completion percentage starts a new measured activity interval. Existing percentage-only and interactive progress reports continue working.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Measured test commands override overlapping reported activities, resource waits remain separate, and unreported intervals remain visible. Activity durations reconcile with total agent work without double counting.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The workflow summary distinguishes initial Ready waiting, subsequent worker queues, merge queue time, merge execution, resource waits and human interruptions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A ticket spending 10 seconds ready in To do, 35 seconds processing implementation, 60 seconds awaiting input, 5 seconds requeued, 20 seconds waiting to merge and 10 seconds processing the merge displays 140 seconds Ready-to-Manual-test elapsed time and 80 seconds active time.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Manual test hook start delay, execution duration and outcome are visible independently for each recorded testing iteration. Skipped or unavailable hooks do not produce invented durations.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A running board card displays the latest available activity and status while preserving progress percentages, worker queue behavior and resource queue positions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Historical tickets with incomplete telemetry remain readable and clearly identify unavailable activity or hook timing. Existing technical timing, token usage and cost details remain accessible.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The activity table and workflow summary remain readable and aligned on desktop and narrow screens.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

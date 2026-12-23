@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Offer a conversational requirements interview before drafting tickets from an investigation</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T17:32:44.300395200Z">21 Dec 2026 · 17:32 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Offer a conversational requirements interview before drafting tickets from an investigation</h1>
     <div class="meta">
@@ -86,6 +87,55 @@
           <li>
             <span>Interviewing and generating suggestions create no tickets or branches. Existing review, editing, explicit registration and later Needs input behaviour remain available.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:51.010097300Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A user can conduct a requirements interview from the investigation&#39;s Create tickets flow before generating either one ticket or a breakdown.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A sufficiently specified request can proceed to ticket suggestions without requiring answers to unnecessary questions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An ambiguous request produces at most four focused questions per round, explaining relevant trade-offs and giving evidence-based recommendations where appropriate.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The interview respects decisions already made in the conversation and avoids asking for information available from the repository.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Users can answer conversationally, correct earlier decisions and request explanations, with subsequent questions and drafts reflecting the latest decisions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Choosing Draft now ends the interview and preserves unresolved decisions as explicit open questions in the relevant ticket descriptions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The selected ticket mode, additional instructions, investigation expertise and relevant attachment references survive the interview and are available when drafting suggestions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Reopening the investigation retains completed interview exchanges and allows the user to continue the discussion or generate suggestions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Generated proposals incorporate confirmed decisions into standalone descriptions and observable testable goals, with independently selected categories and valid dependencies.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Interviewing and generating suggestions create no tickets or branches. Existing review, editing, explicit registration and later Needs input behaviour remain available.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

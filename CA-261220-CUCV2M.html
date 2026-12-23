@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Add a per-destination “Trust all devices in this room” option for Matrix notifications</title>
@@ -12,10 +12,11 @@
 <nav><a href="index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-20T20:45:25.361095300Z">20 Dec 2026 · 20:45 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Add a per-destination “Trust all devices in this room” option for Matrix notifications</h1>
     <div class="meta">
@@ -41,7 +42,7 @@
         <figcaption>Matrix device review showing a manually verified phone, an automatically accepted tablet and an available Send test button.</figcaption>
       </figure>
       <h3>Testing · Iteration 1</h3>
-      <details class="update" open="open">
+      <details class="update">
         <summary class="meta">
           <time datetime="2026-12-20T20:43:41.661129100Z">20 Dec 2026 · 20:43 UTC</time>
           <strong class="TESTING">In testing</strong>
@@ -86,6 +87,55 @@
           <li>
             <span>The Matrix documentation and checkbox description explain automatic inclusion of future members and devices, the destination-specific scope and the risk of unauthorized devices receiving notifications.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:17.748516300Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>New and existing Matrix destinations default to strict verification, and an unverified recipient device continues to block delivery while the checkbox is disabled.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The checkbox can be enabled and disabled on a saved destination without reconnecting or re-entering access details. Its saved state survives reopening settings and restarting Canai.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With the option enabled, a room containing multiple accounts and unverified devices can receive a readable encrypted test message without manual fingerprint verification.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A new member joining the room and an existing member registering another valid device can receive subsequent encrypted notifications without additional approval.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The destination editor and Review devices page show the active policy, distinguish automatically accepted devices from manually verified devices and allow Send test when no other blockers exist.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Two destinations sharing a Matrix sender can use different verification policies. Enabling the option on one leaves the other destination and the sender’s saved trusted fingerprints unchanged.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Disabling the option restores strict verification on the next send while preserving previously verified fingerprints.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Missing or invalid device keys, unavailable session keys and changed previously verified fingerprints continue to block delivery with actionable feedback.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Encrypted notifications, test messages and replies retain their existing encryption and conversation behaviour through both the JVM client and legacy Node helper. The option never authorizes plaintext delivery.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The Matrix documentation and checkbox description explain automatic inclusion of future members and devices, the destination-specific scope and the risk of unauthorized devices receiving notifications.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

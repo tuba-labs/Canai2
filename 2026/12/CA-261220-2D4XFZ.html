@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Recover board updates and investigation conversations safely after temporary network interruptions</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T03:26:08.955604900Z">21 Dec 2026 · 03:26 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Recover board updates and investigation conversations safely after temporary network interruptions</h1>
     <div class="meta">
@@ -86,6 +87,55 @@
           <li>
             <span>Deterministic regression tests cover transient failures, sustained outages, stale revisions, delayed responses and restart recovery. Browser verification confirms draft preservation and automatic recovery. Diagnostics contain no credentials, conversation contents or attachment data.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:09.955751200Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A single failed background availability check followed by a successful check does not trigger the offline banner or suspend board polling.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>During a simulated seven-second network interruption, the board retains its last confirmed contents and automatically refreshes after connectivity returns without requiring a page reload.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A sustained outage produces an accurate connection warning, continues bounded read retries and clears obsolete warnings after successful recovery.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A confirmed restart continues to enforce the existing read and write restrictions, and a failed pre-submission session check never sends the intended mutation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>When an investigation completes during a connection interruption, reconnecting restores the latest conversation, revision and available actions without duplicating messages.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An HTTP 409 caused by an outdated investigation revision triggers a fresh conversation read, preserves unsent text and attachments, and allows explicit resubmission using the refreshed revision.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>When another investigation request is already running, the browser displays its current state without starting a duplicate request or incorrectly reporting that the running investigation was aborted.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Lost submission responses remain visibly unconfirmed until reviewed, and connection recovery never automatically replays a POST or duplicates ticket creation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Multiple open tabs recover correctly with coordinated availability checks where supported, and browsers using the polling fallback recover independently.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Deterministic regression tests cover transient failures, sustained outages, stale revisions, delayed responses and restart recovery. Browser verification confirms draft preservation and automatic recovery. Diagnostics contain no credentials, conversation contents or attachment data.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

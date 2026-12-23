@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Integrate and publish testing changes during implementation with concurrent agents</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T09:36:47.807309600Z">21 Dec 2026 · 09:36 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Integrate and publish testing changes during implementation with concurrent agents</h1>
     <div class="meta">
@@ -91,6 +92,71 @@
           <li>
             <span>Offline automated integration scenarios demonstrate concurrent integration, conflict resolution, permission enforcement, publication recovery and restart compatibility.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:00.516728100Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>An ordinary implementation completes integration and reaches Manual test using its implementation agent without a separate merge stage, merge engine invocation or merge queue.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Eight concurrent implementation workers can enter integration on the same board without waiting for another ticket&#39;s agent execution or verification to finish.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Concurrent tickets publishing from the same initial testing revision automatically incorporate intervening changes and complete without losing any ticket&#39;s work or requiring routine human intervention.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The implementation agent can resolve textual conflicts and correct integration-related compilation or test failures outside Git&#39;s conflicted files while preserving unrelated changes and test coverage.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Local and managed implementation agents have effective permission to refresh testing, integrate, commit and initiate testing publication, including during resume, retry and correction.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Agent publication permissions exclude deployment, release tags, unrelated branches and protected board data. Credentials remain absent from prompts, ticket history and diagnostics.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>All affected bundled prompts, rendered contexts, response contracts, examples and permission configurations agree with the new workflow. Existing overrides retain their inheritance and upgrade review behaviour.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Successful verification is reused when applicable. Intervening changes receive relevant additional checks without automatically repeating the full verification suite.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A push reporting failure when the remote already contains the verified result completes successfully without an unnecessary retry or Needs input state.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Interrupted publication, competing updates and lost acknowledgements recover without duplicate commits, repeated implementation or duplicate manual testing handoffs. Genuine failures remain actionable.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Micro tickets retain their cosmetic verification policy and complete without a separate merge agent when integration succeeds normally.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing tickets awaiting merge or publication remain recoverable after upgrading, and historical exchanges remain readable.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Manual testing records the actual published revision exactly once. Reports, knowledge publication, dependency validation, testing hooks, corrections, cancellation, reverts and release approval continue to work.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Offline automated integration scenarios demonstrate concurrent integration, conflict resolution, permission enforcement, publication recovery and restart compatibility.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

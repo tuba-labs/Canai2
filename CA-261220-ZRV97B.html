@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Manage YouTube, Discord and Slack connections in Board settings</title>
@@ -12,10 +12,11 @@
 <nav><a href="index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-20T21:23:55.424796400Z">20 Dec 2026 · 21:23 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Manage YouTube, Discord and Slack connections in Board settings</h1>
     <div class="meta">
@@ -47,7 +48,7 @@
         <figcaption>A destination using a saved Discord bot with independent channel, delivery, subscription and Send test controls.</figcaption>
       </figure>
       <h3>Testing · Iteration 1</h3>
-      <details class="update" open="open">
+      <details class="update">
         <summary class="meta">
           <time datetime="2026-12-20T21:22:59.198164300Z">20 Dec 2026 · 21:22 UTC</time>
           <strong class="TESTING">In testing</strong>
@@ -92,6 +93,55 @@
           <li>
             <span>Connection settings survive an application restart and remain manageable through the board settings UI.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:16.286727300Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A new board can configure its Google OAuth client, obtain the board-specific callback URL and connect a YouTube channel through the UI without manually editing configuration files.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Connecting YouTube leaves automatic uploads disabled until the user explicitly enables them with the required publishing settings and consent.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Users can create named Discord and Slack bot connections and reuse each connection across multiple destinations on the same board without entering its token again.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Updating a saved bot token updates access for all linked destinations while preserving their individual channel IDs, subscriptions and delivery preferences.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Removing a connection that is still in use is prevented with guidance identifying the affected destinations.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Saved connections cannot be listed, selected or modified from another board, including through direct requests.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing YouTube configurations, Discord and Slack destinations, inherited app defaults, board overrides and Matrix sessions continue working without requiring credential re-entry.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Saved secrets remain absent from rendered forms, validation responses, logs and Git-tracked files. Invalid edits leave previously working credentials intact.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Users can send test messages to saved Discord and Slack destinations while normal delivery is disabled and see the resulting delivery status.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Connection settings survive an application restart and remain manageable through the board settings UI.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

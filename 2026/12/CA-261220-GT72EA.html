@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Allow confirmed replacement of the GitHub Pages homepage and automatically embed recent blog articles</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-20T23:56:52.796371600Z">20 Dec 2026 · 23:56 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Allow confirmed replacement of the GitHub Pages homepage and automatically embed recent blog articles</h1>
     <div class="meta">
@@ -102,6 +103,71 @@
           <li>
             <span>Verify that replacement preserves the standalone branch, generated blog history and unrelated repository files, and that subsequent blog publications never trigger another homepage replacement.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:13.262111800Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Open publishing settings for standalone and integrated boards and verify that homepage setup is discoverable with clear availability requirements.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Open replacement confirmation on an existing customized installation and verify that the destination branch, affected files and consequences for the live website are clearly displayed.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Cancel replacement and verify that no repository files, commits or deployment requests are created.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Confirm replacement on a complete existing installation and verify that customized generated files are replaced together with the updated homepage, build script and workflow in one normal Git commit.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Replace a partial installation and verify that missing generated files are created, conflicting generated files are replaced and unrelated files remain unchanged.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Change the destination branch revision after opening confirmation and verify that replacement is rejected until the updated state has been reviewed.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Build the generated website with no published articles and verify that the homepage remains usable and displays an appropriate empty state.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Build the website with existing published articles and verify that recent titles, dates, previews and article links appear directly on the root homepage in reverse publication order.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Publish a new blog article and verify that GitHub Actions rebuilds the website and automatically includes the article on the homepage without modifying editable homepage sources.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Customize the homepage introduction and styling, add another project page, then publish and correct an article. Verify that customizations survive, navigation works and the article appears only once.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Verify that the generated homepage displays correctly on desktop and mobile, exposes only public article information and uses working links for both project and owner Pages sites.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Verify that installation, replacement, unchanged results and repeated failures provide visible feedback, including actionable permission and branch protection errors without exposing credentials.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Verify that the downloadable setup package includes the same updated homepage, article integration and workflow as automatic installation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Verify that replacement preserves the standalone branch, generated blog history and unrelated repository files, and that subsequent blog publications never trigger another homepage replacement.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

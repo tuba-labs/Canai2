@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Let Codex install and repair Matrix dependencies independently, including Node.js when needed</title>
@@ -12,10 +12,11 @@
 <nav><a href="index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-20T15:25:38.011056600Z">20 Dec 2026 · 15:25 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Let Codex install and repair Matrix dependencies independently, including Node.js when needed</h1>
     <div class="meta">
@@ -41,7 +42,7 @@
         <figcaption>Matrix dependency installation showing native binary download progress at 65 percent.</figcaption>
       </figure>
       <h3>Testing · Iteration 1</h3>
-      <details class="update" open="open">
+      <details class="update">
         <summary class="meta">
           <time datetime="2026-12-20T15:25:35.443595Z">20 Dec 2026 · 15:25 UTC</time>
           <strong class="TESTING">In testing</strong>
@@ -86,6 +87,55 @@
           <li>
             <span>Concurrent installation requests from multiple boards share one installation run and report consistent progress.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:23.147449Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Selecting Matrix in board notification settings exposes Install with Codex before entering credentials or attempting a connection.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>On a supported machine where Codex is available but Node.js or npm is missing or incompatible, installation provisions usable prerequisites and completes without manual dependency setup.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>When compatible Node.js and npm are already available, installation reuses them without unnecessarily replacing the existing system installation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Codex can download the supported Matrix SDK and native binary, diagnose a recoverable installation failure and retry successfully within the same installation attempt.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Canai independently verifies the installed SDK release files and successfully loads its native binary before reporting installation success.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The installed runtime remains usable after restarting Canai and is available to Matrix destinations across boards.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Installation completes without Matrix credentials or homeserver requests and leaves saved sessions, encryption keys, destinations and subscriptions unchanged.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The settings page displays meaningful installation progress and actionable, sanitized failure information without exposing credentials or private command output.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A failed installation can be retried and does not replace a previously working runtime with unverified dependencies.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Concurrent installation requests from multiple boards share one installation run and report consistent progress.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

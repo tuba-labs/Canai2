@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Discover and consolidate equivalent knowledge categories</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T08:06:11.689625900Z">21 Dec 2026 · 08:06 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Discover and consolidate equivalent knowledge categories</h1>
     <div class="meta">
@@ -80,6 +81,55 @@
           <li>
             <span>A stale merge proposal cannot overwrite intervening edits, and an interrupted merge can be recovered without losing category assignments or instructions.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:03.223857900Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A user can initiate category discovery manually with Dreaming disabled, and the discovery capability is reusable by Dreaming.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Equivalent categories such as `prompt` and `prompts` are proposed for consolidation with an explanation, while related categories with distinct purposes remain separate.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The review displays the recommended surviving category and affected knowledge entries, Lessons, ticket associations and instructions, and allows the user to change the surviving category.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Discovery leaves the catalog unchanged until explicit human approval, including when automatic approval of other Dreaming changes is enabled.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Conflicting category instructions prevent a merge until the user resolves them, and the resulting instructions are included exactly once in applicable prompts.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An approved merge preserves knowledge and Lesson identities, content and provenance, leaves each entry assigned to one category and removes duplicate ticket associations without losing unrelated selections.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Tickets previously associated with either category receive the consolidated knowledge, Lessons and instructions in subsequent prompts. Historical prompts and saved knowledge revisions remain unchanged.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Retired category names resolve to the surviving category after a restart, cannot recreate duplicate catalog entries and do not cause missing-category warnings on existing or archived tickets.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A rejected proposal is suppressed on subsequent unchanged scans and can be reconsidered when materially relevant evidence changes.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A stale merge proposal cannot overwrite intervening edits, and an interrupted merge can be recovered without losing category assignments or instructions.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

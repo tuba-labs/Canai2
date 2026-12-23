@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Send investigation follow-ups without confirmation when the answer finishes mid-draft</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T13:11:38.452565500Z">23 Dec 2026 · 13:11 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Send investigation follow-ups without confirmation when the answer finishes mid-draft</h1>
+    <div class="meta">
+      <span>CA-261223-YLR95K</span>
+      <a href="CA-261223-YLR95K-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>You can keep typing while an investigation answer finishes. When the same answer completes normally, click Send or press Enter to post your follow-up without an extra confirmation.</p>
+      <p>Your draft and attachments stay in the composer until you send them. File-only follow-ups work too. If the attempt stops, fails or changes, Canai still asks before sending your draft elsewhere.</p>
+      
+      <figure>
+        <a href="CA-261223-YLR95K-1-0.png">
+          <img src="CA-261223-YLR95K-1-0.png" alt="Completed investigation answer with an unsent follow-up and CSV attachment still in the composer.">
+        </a>
+        <figcaption>Completed investigation answer with an unsent follow-up and CSV attachment still in the composer.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-YLR95K-1-1.png">
+          <img src="CA-261223-YLR95K-1-1.png" alt="The follow-up and CSV attachment appear together in the same investigation.">
+        </a>
+        <figcaption>The follow-up and CSV attachment appear together in the same investigation.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T13:11:35.490332300Z">23 Dec 2026 · 13:11 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Start typing during live chat and let the answer finish normally. One click on Send posts exactly one follow-up in the same investigation without a confirmation dialog.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Compose text with an attachment during live chat. After normal completion, Enter sends both together without a confirmation dialog.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Attach a file without text during live chat. After normal completion, Send posts the file as a follow-up without a confirmation dialog.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>When the answer finishes, the unsent draft and its attachments remain in the composer until the user acts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Sending while the same attempt is still running delivers live input to that attempt without starting a new turn.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>If the attempt stops or fails while a draft is pending, sending it as a new turn still requires confirmation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>If another window retries the attempt or starts a different turn, the pending draft cannot be sent to the new attempt without confirmation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A rejected submission leaves the text and attachments available for review.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>After unconfirmed delivery, refreshing the conversation does not resubmit the message.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>

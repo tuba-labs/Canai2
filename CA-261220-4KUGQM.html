@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Cache Product knowledge, Lessons and reviews per board</title>
@@ -12,10 +12,11 @@
 <nav><a href="index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-20T23:10:15.929499900Z">20 Dec 2026 · 23:10 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Cache Product knowledge, Lessons and reviews per board</h1>
     <div class="meta">
@@ -75,6 +76,55 @@
           <li>
             <span>Normal cache operation introduces no periodic knowledge filesystem scans or filesystem watchers.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:14.220937300Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>After initial loading, repeated Product knowledge, Lesson, category, proposal queue and review history reads perform no further catalog file reads or directory scans, as demonstrated by automated tests.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Opening and filtering Lessons uses the cached collection and category catalog without reconstructing Lessons from disk.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Successful entry edits, category changes, Lesson creation, updates and deletion, proposal submissions and review decisions are immediately reflected in subsequent reads without restarting the application.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Knowledge publication and recovery expose the associated Lessons and proposals together. Unpublished records remain invisible, and failed writes never expose uncommitted content.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Manual Lesson edits and deletions retain their existing revision precedence when a newer Lesson revision is published.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Incoming Git changes, explicit refresh and ownership transfer rebuild the affected board&#39;s cache. A failed rebuild is reported and can recover without another Git advance.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Concurrent readers receive complete, consistent snapshots. Changes to one board do not affect another board&#39;s cached content.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Repeated requests for unchanged current knowledge reuse the captured KnowledgeVersion. Relevant changes produce an updated version, while previously pinned prompt and MCP revisions continue to return their original content.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing stale-write protection, category normalization, review ordering, review counts, approval restrictions and persisted data compatibility remain intact.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Normal cache operation introduces no periodic knowledge filesystem scans or filesystem watchers.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

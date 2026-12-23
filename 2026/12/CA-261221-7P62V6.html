@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Schedule Canai test deployments at configurable intervals and add Deploy now to Manual test</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T16:08:34.754911500Z">21 Dec 2026 · 16:08 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Schedule Canai test deployments at configurable intervals and add Deploy now to Manual test</h1>
     <div class="meta">
@@ -94,6 +95,63 @@
           <li>
             <span>The existing managed deployment integration scenario covers branch advancement during preparation, successful handover and rollback. Browser verification covers settings, Manual test controls and deployment feedback across board refreshes.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:53.585210Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>App settings exposes an automatic deployment toggle and an interval defaulting to 10 minutes. A valid changed interval takes effect without restarting and survives application replacement. Invalid intervals produce a clear validation error.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Automatic deployment checks occur at the configured interval only while enabled. Multiple registered boards and standby application instances do not create duplicate schedules.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Repeated scheduled checks against an unchanged testing revision perform no application build, drain or restart.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Multiple testing commits published between scheduled checks result in one successful deployment containing the latest revision. Per-ticket testing transitions no longer trigger immediate deployment for the migrated installation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The Manual test toolbar provides a Deploy now button that works without selecting tickets and while automatic deployment is disabled. It starts deployment before the next scheduled interval.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Manual deployment leaves ticket selections, approvals, test responses, Statistics and Release Candidate behaviour intact.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Repeated clicks and overlapping manual and scheduled requests cannot create competing deployments or redundant restarts for the same pending revision.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Users receive accurate deployment feedback. Queuing a deployment does not indicate that it completed, and a failed deployment leaves the previous healthy application available for retry.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Manual test deployment evidence correctly identifies tickets included in a successfully deployed revision and excludes later changes.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Board settings displays Restart as soon as safe and Drain all work. Existing saved choices retain their behaviour, and the default remains Restart as soon as safe.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An eligible managed Codex execution continues through scheduled and manual application replacement without cancellation, duplicate invocation or lost results. Interactive operations and application-owned mutations finish safely, and Drain all work remains respected.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The existing managed deployment integration scenario covers branch advancement during preparation, successful handover and rollback. Browser verification covers settings, Manual test controls and deployment feedback across board refreshes.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

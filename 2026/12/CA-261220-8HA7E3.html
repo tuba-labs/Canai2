@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Automatically categorize tickets before design and implementation to improve AI context</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-20T23:56:34.675057800Z">20 Dec 2026 · 23:56 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Automatically categorize tickets before design and implementation to improve AI context</h1>
     <div class="meta">
@@ -80,6 +81,55 @@
           <li>
             <span>Existing ticket rewriting, investigation conversion and manual category selection continue to work.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:12.362138400Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>An uncategorized ticket receives relevant existing categories before its design prompt is rendered, and that prompt includes the associated knowledge, Lessons and category instructions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A ticket configured to skip design is categorized before its first implementation prompt is rendered.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>New information from design or interview answers can add a relevant category before implementation, and the implementation prompt reflects that addition.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Unchanged classification inputs do not cause redundant AI calls during normal progression, retries or recovery.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing manually selected categories remain intact, and repeated suggestions do not create duplicate associations.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The classifier receives only the permitted ticket text and category catalog, with additional design and interview text when reconsidering scope, and cannot access repository contents or board knowledge.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An empty suggestion is accepted without blocking execution, and a board with no categories produces no classification call.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Unknown category names, malformed responses, timeouts and classifier unavailability leave existing selections unchanged and allow the normal work step to proceed.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Classification exchanges are recorded independently and cannot be mistaken for design or implementation replies during retries, recovery or workflow transitions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing ticket rewriting, investigation conversion and manual category selection continue to work.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Redesign Dreaming review with a category-based editor and repository-wide, incremental knowledge discovery</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T00:11:24.307540900Z">23 Dec 2026 · 00:11 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Redesign Dreaming review with a category-based editor and repository-wide, incremental knowledge discovery</h1>
+    <div class="meta">
+      <span>CA-261222-RRLPAY</span>
+      <a href="CA-261222-RRLPAY-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Dreaming now groups findings by category and presents one suggestion at a time. Switch categories, check remaining counts and inspect the evidence before deciding.</p>
+      <p>Create, rename or merge proposed categories while keeping their suggestions pending. Edit the exact wording, preview an AI rewrite or move a finding before accepting it. Decision history preserves the original proposal and accepted text.</p>
+      <p>Regular Dreaming progressively examines new, changed and previously unreviewed files, even on repositories without completed tickets. Choose Review all files to repeat comprehensive discovery. Large reviews continue automatically across batches and can consume more agent allowance.</p>
+      
+      <figure>
+        <a href="CA-261222-RRLPAY-1-0.png">
+          <img src="CA-261222-RRLPAY-1-0.png" alt="Dreaming category review showing outstanding counts, grouped suggestions and category actions.">
+        </a>
+        <figcaption>Dreaming category review showing outstanding counts, grouped suggestions and category actions.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261222-RRLPAY-1-1.png">
+          <img src="CA-261222-RRLPAY-1-1.png" alt="Dreaming finding editor with editable knowledge, evidence, rewrite and move controls.">
+        </a>
+        <figcaption>Dreaming finding editor with editable knowledge, evidence, rewrite and move controls.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T00:11:21.564131800Z">23 Dec 2026 · 00:11 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A Dreaming run containing several categories presents a category dropdown with outstanding counts, overall progress and one finding at a time. Users can browse and switch categories without submitting decisions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A proposed category displays its purpose and dependent suggestions. Creating or renaming it carries its findings into the chosen category without approving them automatically.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Merging a proposed category into another existing or proposed category preserves its pending findings, protects existing knowledge and requires explicit resolution of conflicting instructions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Rejecting a proposed category displays the affected count and rejects its remaining dependent findings together. Rejecting outstanding findings in an existing category leaves the category, accepted entries and other runs unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A reviewer can edit proposed knowledge directly, preview and revise an AI rewrite, move a finding without accepting it, and accept or reject individual findings. Acceptance saves exactly the displayed result and destination.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Review progress and decisions survive reopening the page and restarting Canai. History retains the original proposal, evidence, final decision and accepted wording where applicable.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Start investigation leaves a finding pending, and existing investigation and Development log links open the correct finding. Regression decisions, removal confirmation, stale-write protection and explicit publication consent remain functional.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Deep Dream discovers categories and dependent findings across a repository without completed tickets or existing knowledge in one user-initiated experience, without requiring an intermediate approval or another discovery request.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Deep Dream, scheduled Dreaming and on-demand Dreaming each accept and retain more than 24 distinct valid findings. Duplicate filtering does not cause remaining discoveries to be silently lost, and previously recorded exchanges remain readable.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>On a repository with no Canai tickets, regular Dreaming progressively examines previously unreviewed eligible files in bounded batches. A direct change to the testing branch is discovered independently of ticket activity.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>After all eligible files have been examined, subsequent automatic runs do not select unchanged files again. Adding or changing a file makes it eligible without restarting coverage of the entire repository.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The explicit Review all files action performs comprehensive discovery again, including unchanged files, without requiring the user to reconnect the board or enable scheduled Dreaming.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An interrupted, invalid or incomplete review resumes without marking unfinished files as covered. Successfully reviewed files yielding no findings remain covered, and completed findings are not duplicated.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A fixture containing distinctive instructions in root and nested AGENTS.md files and applicable override files demonstrates that their content is absent from Dreaming agent context and findings. Direct citations to excluded files are rejected, while unrelated repository workflows retain their existing instruction handling.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>General Product knowledge and category descriptions use understandable application terminology. A fixture with contradictory application behaviour produces a clear explanation of the disagreement without presenting an unsupported interpretation as a confirmed requirement.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The review interface remains usable on desktop and narrow screens, and disabling Knowledge continues to prevent Dreaming execution and knowledge mutations while retaining existing review history.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>

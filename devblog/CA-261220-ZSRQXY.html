@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Implement Matrix authentication and room validation through Trixnity</title>
@@ -12,10 +12,11 @@
 <nav><a href="index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-20T17:13:25.545249100Z">20 Dec 2026 · 17:13 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Implement Matrix authentication and room validation through Trixnity</h1>
     <div class="meta">
@@ -30,7 +31,7 @@
       
       
       <h3>Testing · Iteration 1</h3>
-      <details class="update" open="open">
+      <details class="update">
         <summary class="meta">
           <time datetime="2026-12-20T17:04:07.316506400Z">20 Dec 2026 · 17:04 UTC</time>
           <strong class="TESTING">In testing</strong>
@@ -63,6 +64,43 @@
           <li>
             <span>Offline authentication fixtures and relevant settings controller tests cover the connection scenarios without contacting a real homeserver.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:21.894652Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A sender with access to exactly one room can authenticate and validate that room using password login, a dedicated access token or a saved session.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Connection validation handles encrypted rooms and explicitly permitted unencrypted rooms without posting messages or requesting access to unrelated rooms.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Unsupported password login, incorrect credentials, sender or device mismatches, denied room access, unknown rooms, missing membership and insufficient posting rights produce appropriate safe feedback.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Custom HTTPS ports and path prefixes work, trusted private certificates are accepted and redirects or invalid certificates are rejected.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Failed reconnects leave the existing destination and session intact, and only newly created failed password-login sessions are retired.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Passwords, access tokens and private response bodies are absent from logs, diagnostics and rendered validation errors.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Offline authentication fixtures and relevant settings controller tests cover the connection scenarios without contacting a real homeserver.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

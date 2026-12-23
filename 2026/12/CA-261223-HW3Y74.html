@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Replace “Fix it for me” with specific repairs and a visible recovery draft in Needs input</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T17:33:53.878310500Z">23 Dec 2026 · 17:33 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Replace “Fix it for me” with specific repairs and a visible recovery draft in Needs input</h1>
+    <div class="meta">
+      <span>CA-261223-HW3Y74</span>
+      <a href="CA-261223-HW3Y74-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Needs input cards now offer Draft recovery ticket directly. Once registered, the recovery ticket is linked from both the card and the original ticket.</p>
+      <p>For temporary Git or engine failures, choose Inspect error to retry normally or ask AI for read-only advice. Opening a recovery draft starts no work. Review its recommended ticket type, permissions and goals before registering.</p>
+      <p>Ticket details now name the available repair and explain its possible AI cost and automatic resumption. Build repair requires an enabled Verify build repair hook. Linked recovery still requires verification, human confirmation and an explicit Retry.</p>
+      
+      <figure>
+        <a href="CA-261223-HW3Y74-1-0.png">
+          <img src="CA-261223-HW3Y74-1-0.png" alt="Needs input cards showing direct recovery draft buttons and a linked recovery ticket.">
+        </a>
+        <figcaption>Needs input cards showing direct recovery draft buttons and a linked recovery ticket.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-HW3Y74-1-1.png">
+          <img src="CA-261223-HW3Y74-1-1.png" alt="Recovery draft recommending read-only Maintenance and explaining separate authorization for fixes.">
+        </a>
+        <figcaption>Recovery draft recommending read-only Maintenance and explaining separate authorization for fixes.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-HW3Y74-1-2.png">
+          <img src="CA-261223-HW3Y74-1-2.png" alt="Build conflict details with Repair build and resume, verification guidance, Rework, Retry and Ask AI.">
+        </a>
+        <figcaption>Build conflict details with Repair build and resume, verification guidance, Rework, Retry and Ask AI.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T17:33:50.884248900Z">23 Dec 2026 · 17:33 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A local Git startup failure or eligible engine outage shows no generic repair on the card or ticket. Retry follows the normal workflow without an extra repair call. Ask AI remains read-only. A stale direct repair submission cannot start a new attempt for these failures.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An eligible card opens the same editable, initially unready recovery draft as its ticket page. A Git startup failure suggests read-only Maintenance and a likely source defect suggests Implementation. Opening or discarding the draft leaves the original and workspace unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A registered recovery is visible from the card and ticket. Stale or duplicate submissions cannot create a second active recovery. The original remains paused until verified recovery, human confirmation and explicit Retry.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Eligible missing-base, merge-checkout and build repairs name the specific action, state the possible cost and explain resumption. A missing or disabled verification hook prevents starting build repair. The stage hook help uses the new wording.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Successful repairs resume the correct step once. Failed or interrupted repairs preserve work and history without silently retrying. Earlier repair records remain readable.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>

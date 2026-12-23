@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Consolidate ticket statistics into a single hierarchical table</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T09:41:16.457333500Z">21 Dec 2026 · 09:41 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Consolidate ticket statistics into a single hierarchical table</h1>
     <div class="meta">
@@ -84,6 +85,59 @@
           <li>
             <span>Automatic refreshes preserve expansion state.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:59.605786600Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A single table provides an overview of ticket time, token consumption and estimated cost.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A ticket with one implementation run has no redundant grouping or duplicated statistics.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Multiple iterations, stages and runs can be expanded individually.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Leaf durations sum to total elapsed time, subject to display rounding.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Token and cost totals match existing calculations.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>In-progress tickets display meaningful live statistics.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Missing data is distinguishable from measured zero.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Historical tickets remain supported without requiring migration.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing technical diagnostics remain accessible.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Automated tests cover aggregation, overlapping measurements, missing usage data, multiple iterations and in-progress tickets.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Automatic refreshes preserve expansion state.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

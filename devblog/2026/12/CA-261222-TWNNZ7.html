@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Introduce a dedicated release candidate board with consolidated AI regression testing, permanent RC branches and documented release decisions</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-22T13:01:45.447812300Z">22 Dec 2026 · 13:01 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Introduce a dedicated release candidate board with consolidated AI regression testing, permanent RC branches and documented release decisions</h1>
+    <div class="meta">
+      <span>CA-261222-TWNNZ7</span>
+      <a href="CA-261222-TWNNZ7-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Release candidates now have a dedicated testing board. Open the active candidate to review its captured revision, included tickets and progress across To test, Tested OK and Test failed.</p>
+      <p>Run AI checks for individual tickets or the combined release. Choose All, AI only or Manual only, then review the evidence before approving eligible AI passes. Tickets without goals support explicit human verdicts.</p>
+      <p>Approve or reject the candidate with a decision comment. Both decisions preserve the candidate branch, test results and a Markdown report. Approval tags the tested revision and runs the configured deployment hook. Rejection returns the tickets to Manual test.</p>
+      
+      <figure>
+        <a href="CA-261222-TWNNZ7-1-0.png">
+          <img src="CA-261222-TWNNZ7-1-0.png" alt="Dark release candidate board with six tickets across three testing columns and a progress summary.">
+        </a>
+        <figcaption>Dark release candidate board with six tickets across three testing columns and a progress summary.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261222-TWNNZ7-1-1.png">
+          <img src="CA-261222-TWNNZ7-1-1.png" alt="Release approval dialog showing outstanding failures, incomplete testing and the decision comment field.">
+        </a>
+        <figcaption>Release approval dialog showing outstanding failures, incomplete testing and the decision comment field.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-22T13:01:42.399661700Z">22 Dec 2026 · 13:01 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A board can be configured and can process ordinary tickets using only a testing branch. Deployment branch configuration and readiness requirements are removed without deleting existing repository branches or losing historical release information.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Starting an RC creates a uniquely named remote branch at the captured testing commit and records its exact membership. A concurrent or subsequent attempt to start a second active candidate is rejected.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Creating an RC performs no deployment or release tagging. Later testing branch commits do not change the candidate revision, membership or testing results.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The regular board provides an Open release candidate button while an RC is active. Included tickets are identifiable and cannot be modified through regular board controls, bulk actions, stale forms or direct requests. Unrelated tickets remain operational.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The dedicated RC board follows ${attachment:962f270c-0511-4a5c-9fa4-71ae093c1d6e} with To test, Tested OK and Test failed columns, ticket-level actions, goal counts and a summary panel.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Every ticket starts in To test for each new RC, including tickets approved manually or passed by AI in previous iterations. Historical evidence remains accessible without contributing to the new candidate&#39;s results.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Human Pass and Fail actions update ticket placement and summary counts. Tickets without goals are visibly identified and can receive explicit ticket-level decisions without creating artificial goals.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Opening an RC ticket exposes its goals, individual results, supporting AI evidence, human comments and relevant attachments.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Individual AI testing and consolidated AI test all untested, Retest failed and Retest all operations select the appropriate goals. Retest all includes previously passed goals.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A consolidated AI run verifies multiple member tickets against the same captured candidate revision without requeuing their implementation or performing additional source merges. A regression introduced by a later included ticket can be detected against an earlier ticket&#39;s goal.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>AI testing records distinct per-goal evidence for passed, failed and unable-to-test outcomes, including identical goal descriptions on different tickets. Earlier attempts remain available after retesting.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Completing AI testing never automatically approves goals. A separate human bulk action approves only eligible current AI passes and preserves human failures, blocked results and unverified goals.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The RC summary and decision dialog communicate outstanding failures and incomplete testing. A human can approve despite those warnings without converting the underlying results to passed.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Approving an RC records the decision comment, tags the exact tested commit, archives only the included tickets and candidate, and exposes the release tag in their history.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Rejecting an RC records the decision comment, creates no release tag, restores member tickets to normal Manual test operations and preserves the rejected candidate&#39;s test evidence.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Approved and rejected RC branches remain in the application repository after completion, restart and subsequent releases. Canai never automatically removes them.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Approval publishes canai_release_note_{releaseversion}.md and rejection publishes rejected_rc_{rc}.md to the same dedicated reports branch in the application repository without modifying the testing branch, captured RC revision or released source commit.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Both Markdown report types reproduce the decision-time board totals and columns, every included ticket and goal, exact goal text, outcomes, test evidence, human feedback, warnings, candidate revision and decision comment, including tickets without goals.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Completed RC boards remain accessible read-only. Editing or retesting returned tickets and creating later candidates cannot alter historical board snapshots or previously published reports.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An interrupted AI run or failed Git operation can be recovered without losing recorded evidence, duplicating publication, overwriting earlier reports or incorrectly presenting an incomplete release as successful.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing technical release safeguards still reject stale or inconsistent candidate decisions while allowing human approval with test warnings. Full release candidate verification remains in effect.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer><a href="../../index.html">All updates</a><a href="#">Back to top ↑</a></footer>
+</body>
+</html>

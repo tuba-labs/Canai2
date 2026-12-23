@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Let each board choose between draining current work and draining all work before restart</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T04:01:47.055644100Z">21 Dec 2026 · 04:01 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Let each board choose between draining current work and draining all work before restart</h1>
     <div class="meta">
@@ -86,6 +87,55 @@
           <li>
             <span>The replacement resumes outstanding work and pending retries without repeating confirmed deliveries. Failed deployment recovery and standalone shutdown retain their existing safety guarantees.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:05.026319500Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Board settings exposes both restart behaviour options with clear descriptions and retains the selected value after saving, reopening and restarting Canai.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Boards without a saved restart behaviour default to Drain current work.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Drain current work allows admitted workers to finish and leaves queued ticket work for the replacement instance.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Drain all work processes the existing eligible queue and automatic workflow continuations before handover, including when the number of queued tickets exceeds available worker slots.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Boards with different restart policies follow their own selections concurrently while respecting application-wide scheduling limits and manual pauses.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Work submitted after the drain cutoff and tickets requiring human intervention do not indefinitely delay deployment.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Restart notices accurately communicate whether Canai is finishing active workers or draining queued work.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Blog publishing, automatic notifications and Matrix Send test requests continue during preparation under both policies.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Final handover waits for admitted workers and publishing or delivery attempts to finish and persist their outcomes before ownership transfers.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The replacement resumes outstanding work and pending retries without repeating confirmed deliveries. Failed deployment recovery and standalone shutdown retain their existing safety guarantees.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Add a reusable board setup wizard with branch creation and optional Deep Dream discovery</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T19:44:00.868226700Z">21 Dec 2026 · 19:44 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Add a reusable board setup wizard with branch creation and optional Deep Dream discovery</h1>
     <div class="meta">
@@ -101,6 +102,63 @@
           <li>
             <span>Reopening the wizard on an existing board shows its saved configuration. Finishing without changes preserves existing branches, knowledge, unrelated settings and scheduled Dreaming behavior.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:46.086754800Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Connecting a new repository retains the existing checkout progress and error handling and advances to branch configuration on success.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A user can leave setup after checkout, open the board and resume from Board settings → General without repeating checkout. Ready tickets remain queued while required branches are unavailable.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Branch configuration lists available remote branches, suggests `test` and `rc` for an unconfigured board and explains the purpose of each branch.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With only `main` available, the wizard offers to create `test` and `rc` from the displayed source commit. No branch is created before confirmation, and `main` remains unchanged.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Users can select existing branches, create either missing branch independently and save a valid distinct pair. Invalid, reserved or identical names are rejected.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Denied Git access, failed creation and a branch appearing during confirmation produce actionable feedback without overwriting remote branches. Users can retry without reconnecting.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The final step displays separate, explained checkboxes for Categories, Product knowledge, Category instructions and Lessons, together with a single Finish wizard button.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Finishing with no discovery options selected opens the board without starting an agent run or changing the Dreaming schedule.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Finishing with discovery selected starts background analysis for the chosen scope, explains agent usage and leaves the board usable. Repeated submission does not start duplicate runs.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A new board with no completed tickets or knowledge can produce repository-backed discovery findings from the testing revision. Each discovery type can be exercised with suitable repository evidence and category prerequisites.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Discovery results expose supporting evidence and their review state. Existing Dreaming review actions, including Start investigation for pending findings, remain functional.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Reopening the wizard on an existing board shows its saved configuration. Finishing without changes preserves existing branches, knowledge, unrelated settings and scheduled Dreaming behavior.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

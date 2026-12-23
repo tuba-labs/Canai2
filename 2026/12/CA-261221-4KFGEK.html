@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Offer a reviewed recovery ticket whenever an error blocks a ticket</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T03:26:34.342787900Z">21 Dec 2026 · 03:26 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Offer a reviewed recovery ticket whenever an error blocks a ticket</h1>
     <div class="meta">
@@ -98,6 +99,67 @@
           <li>
             <span>Verified recovery makes an explicit retry available for the original unresolved failure without automatically resuming it. Failed, canceled or unverified recovery does not falsely indicate that the problem is resolved.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:07.228355300Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>An unresolved invalid reply, execution error, verification failure, publication failure or cancellation cleanup failure offers Draft recovery ticket alongside applicable existing recovery actions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Ordinary interview questions and pending approval requests do not present themselves as execution errors requiring recovery.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Opening the action produces an editable draft identifying the original ticket, failed attempt, relevant evidence, completed work, uncertainty, proposed recovery steps and verification goals.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A failed push following a verified merge preserves the verified revision in the draft and distinguishes publication failure from merge failure without claiming an unconfirmed root cause.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Operational problems recommend Maintenance with read-only access initially, while source-code defects recommend Implementation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The user sees the consequences of recovery before registration, including applicable risks to files, shared resources, other tickets and agent usage.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Mark ready is initially unchecked even when the board normally marks new tickets ready automatically.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Opening or discarding a recovery draft creates no ticket, starts no recovery operation and leaves the original ticket and workspace unchanged.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Recovery drafts exclude credentials, sensitive environment values and raw execution output, and untrusted diagnostic text cannot grant additional permissions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Destructive or privileged maintenance operations retain the existing explicit local approval requirements.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A registered recovery ticket remains associated with its original failed attempt across restarts, and repeated or concurrent requests do not accidentally register duplicate recovery tickets.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A stale recovery request cannot silently target a different failure after the original ticket changes.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Verified recovery makes an explicit retry available for the original unresolved failure without automatically resuming it. Failed, canceled or unverified recovery does not falsely indicate that the problem is resolved.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         

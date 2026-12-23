@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Fix false dependency failures and safely refresh stale ticket checkouts</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-21T23:00:24.356580100Z">21 Dec 2026 · 23:00 UTC</time></span>
+      <strong class="APPROVED">Approved</strong>
+    </div>
+    <h1>Fix false dependency failures and safely refresh stale ticket checkouts</h1>
+    <div class="meta">
+      <span>CA-261220-BRNMHD</span>
+      <a href="CA-261220-BRNMHD-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Dependent tickets can continue when later work edits files introduced by a verified prerequisite. Missing changes, reversions and uncertain Git history still block processing with a recovery explanation.</p>
+      <p>Canai automatically refreshes an outdated checkout once per required dependency revision when the ticket is idle and safe to refresh. Committed work, interview answers and the previous checkout are preserved.</p>
+      <p>Open the ticket to review refresh attempts and outcomes in History. If recovery requires attention, resolve outstanding changes or conflicts, then use Refresh from testing when available.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:38.127304600Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A dependent ticket that modifies a file introduced by its prerequisite remains eligible when the prerequisite is present, including when the modifications overlap the original changes.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Both observed scenarios involving CA-261219-NNJYFG and CA-261219-ZKMQ8C are covered by reproducible regression fixtures using local Git repositories.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A missing prerequisite, a reverted prerequisite and an external rollback that retains the original merge in history continue to block dependent work.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A genuinely stale, idle and clean checkout refreshes automatically once, preserves committed work and interview answers, and becomes eligible for processing.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Repeated scans, concurrent workers, unrelated testing commits and application restarts do not repeat an automatic refresh for the same required dependency revision.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A newer required dependency revision permits a new automatic recovery attempt when necessary.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Active workers and unanswered interviews prevent automatic refresh. Dirty workspaces and unresolved conflicts retain their contents and produce actionable explanations.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Injected failures during workspace replacement, reference updates and ticket persistence leave recoverable state without falsely reporting a completed restart.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Ticket history distinguishes automatic refresh attempts, successful recovery, failed recovery and manual refreshes.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer><a href="../../index.html">All updates</a><a href="#">Back to top ↑</a></footer>
+</body>
+</html>

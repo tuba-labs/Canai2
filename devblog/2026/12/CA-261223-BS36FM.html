@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Generate increasingly panicked robot reactions for each progress update and show live work status in ticket details</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T15:58:41.534409400Z">23 Dec 2026 · 15:58 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Generate increasingly panicked robot reactions for each progress update and show live work status in ticket details</h1>
+    <div class="meta">
+      <span>CA-261223-BS36FM</span>
+      <a href="CA-261223-BS36FM-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Running tickets now show what the AI is working on directly in ticket details. The description refreshes alongside the progress estimate, even with Show whip turned off.</p>
+      <p>Enable whip mode and click a running ticket to hear from a startled robot. Each progress update brings three increasingly frantic reactions about the work underway.</p>
+      <p>Dismissing the bubble keeps your place. After the third strike, the robot stays at peak panic until its next progress update. Whipping never interrupts the work.</p>
+      
+      <figure>
+        <a href="CA-261223-BS36FM-1-0.png">
+          <img src="CA-261223-BS36FM-1-0.png" alt="Running ticket with its factual work description and a panicked robot reaction in a speech bubble.">
+        </a>
+        <figcaption>Running ticket with its factual work description and a panicked robot reaction in a speech bubble.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-BS36FM-1-1.png">
+          <img src="CA-261223-BS36FM-1-1.png" alt="Running ticket details showing the current work beneath the 55 percent progress estimate.">
+        </a>
+        <figcaption>Running ticket details showing the current work beneath the 55 percent progress estimate.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T15:58:37.675871900Z">23 Dec 2026 · 15:58 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>With Show whip enabled, each ordinary AI ticket progress report requests a factual work description and an ordered array of humorous responses related to that specific work.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Generated responses use a startled robot personality and become increasingly panicked throughout the sequence.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Successive strikes on the same running ticket reveal successive responses in order, including after dismissing or reopening the speech bubble.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Board polling and card replacement preserve the current response position independently for each ticket until a new AI progress report arrives.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A new AI progress report replaces the previous response array and restarts the sequence, even when the progress percentage is unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The running ticket details view visibly displays and refreshes the latest available factual work description alongside existing progress information without requiring hover or whipping.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The factual work description remains visible on the board and in ticket details when Show whip is disabled, and disabled runs omit humorous response instructions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Humorous responses appear only through the whip interaction and never replace the factual progress description.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing whip animation, sound preferences, bubble dismissal, timeout and ticket eligibility behaviour remain functional.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Whipping causes no additional AI invocation, interruption, ticket mutation or persisted feedback record. Reactions from previous attempts cannot appear after completion, cancellation or retry.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Percentage-only reports and reports containing missing, malformed or unsafe reaction data continue to process valid progress information without failing the ticket execution or exposing unsafe text.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
