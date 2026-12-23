@@ -1,10 +1,9 @@
 ticketId: "CA-261223-8442R8"
 id: "e9b1cf09-3868-33f0-86c5-6436cba4c865"
-source: "1508566f291e709bb0ad484aa91885401b4a2279"
+source: "3f774338b0220ed3dbb37de8d6a49c8afb782b73"
 inputs:
   sourceBranch: "canai/CA-261223-8442R8"
-  source: "1508566f291e709bb0ad484aa91885401b4a2279"
+  source: "3f774338b0220ed3dbb37de8d6a49c8afb782b73"
   targetBranch: "test"
-  target: "dac3fce44ce8041f46892e2094bbb6fb6b1be755"
-verified: "38f552e4f8365a3ec4be657cbfb151514a09fb9e"
+  target: "7d218bab5f98fd0f249760256475591410fba5a8"
 publicationIteration: 1
