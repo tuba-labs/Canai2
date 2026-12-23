@@ -1333,12 +1333,14 @@ class TicketRegistrationControllerTest {
     assertThat(before).contains("data-active=\"725000\"");
     assertThat(after).contains("data-active=\"725000\"");
     assertThat(after).contains("2345 ms", "Git fetch", "0 ms", "Unavailable");
-    assertThat(after).containsSubsequence("All", "Only running", "Full statistics",
-        "Implementation only", "Without manual testing", "Copy report",
-        "data-views=\"all implementation without running running-implementation\"", "Coding",
+    assertThat(after)
+        .doesNotContain("Only running", "stat-column", "<select", "data-views=\"running")
+        .containsSubsequence("class=\"segments\"", "role=\"radiogroup\"", "name=\"stat-filter\"",
+            "checked", "Full statistics", "name=\"stat-filter\"", "Implementation only",
+            "name=\"stat-filter\"", "Without manual testing", "Copy report");
+    assertThat(after).containsSubsequence("data-views=\"all implementation without\"", "Coding",
         "Filtered total", "8m 20s", "55k", "550k", "8,000", "$0.98",
-        "Filtered total", "12m 5s", "80k", "800k", "12k", "$1.44",
-        "data-views=\"running\"", "Filtered total", "11m 55s", "80k", "800k", "12k", "$1.44");
+        "Filtered total", "12m 5s", "80k", "800k", "12k", "$1.44");
     mvc.perform(get("/r/activities/preparation")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Fresh workspace")))
         .andExpect(content().string(containsString("2345")));
