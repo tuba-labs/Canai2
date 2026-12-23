@@ -1,10 +1,9 @@
 ticketId: "CA-261222-7CELQM"
 id: "72e7213f-c39e-3451-8871-d9b73a91808e"
-source: "22d2f6567f2d10fedeb9752ad06d9ae7c20b6c0f"
+source: "b2729fe93d369592a6bf54415e8455f827d5a0d7"
 inputs:
   sourceBranch: "canai/CA-261222-7CELQM"
-  source: "22d2f6567f2d10fedeb9752ad06d9ae7c20b6c0f"
+  source: "b2729fe93d369592a6bf54415e8455f827d5a0d7"
   targetBranch: "test"
-  target: "cccb05e78805583320839450960efcf94fe99e7c"
-verified: "4ce96a9f91eaa0537195eaac21ca1c3fc600776a"
+  target: "f76bb90f545ac1fde4b0360e2da5578ca9a5331d"
 publicationIteration: 1
