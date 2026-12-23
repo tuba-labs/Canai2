@@ -1,10 +1,9 @@
 ticketId: "CA-261223-Y7X3FU"
 id: "a8ca4e37-c7bd-3942-bc29-15587f529a04"
-source: "7875f4817c645bf694d04a2e7c05457dc2dd238b"
+source: "94fabefd57fffebc4aea7f1240b093e6b8d2af09"
 inputs:
   sourceBranch: "canai/CA-261223-Y7X3FU"
-  source: "7875f4817c645bf694d04a2e7c05457dc2dd238b"
+  source: "94fabefd57fffebc4aea7f1240b093e6b8d2af09"
   targetBranch: "test"
-  target: "8f1baf881dbf3938ae9e2469e7420c1b9bd0f89d"
-verified: "1faf95c88e1f680a9e2388c8da374aa35ae0fba9"
+  target: "4e271843d7bb0aeba28a5d42a55cb4fa558a7761"
 publicationIteration: 1
