@@ -1,0 +1,9 @@
+ticketId: "CA-261223-67VPSH"
+id: "bea1dfe6-f2a4-4763-aba3-420bbcaaf7a1"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T03:34:33.6895683Z"

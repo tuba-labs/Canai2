@@ -1,0 +1,16 @@
+ticketId: "CA-261223-67VPSH"
+id: "78e3f40f-f057-47f0-b4cc-64012ea67efd"
+timing:
+  started: "2026-12-23T03:34:26.614209Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    INVOCATION: 16128
+    CHECKOUT: 837
+    CLASSIFICATION: 6604
+    PROMPT: 1903
+    FIRST_INVOCATION: 8105
+    LAUNCH: 27
+    WORKSPACE: 429
+    SCHEDULING: 0
+    FETCH: 2254
