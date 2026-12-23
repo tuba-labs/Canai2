@@ -35,6 +35,10 @@ record TicketSuggestionReview(InvestigationRoom room, String revision, Turn turn
     try {
       final Map<Integer, Options> options = readOptions(source);
       for (int number = 1; number < owner; number++) {
+        if (turn.rejected().contains(number)) {
+          options.remove(number);
+          continue;
+        }
         options.putIfAbsent(number, new Options(number, defaults.markReadyByDefault(),
             defaults.skipDesignByDefault(), defaults.aiTestsByDefault(),
             turn.proposal(number).dependsOn(), turn.proposal(number).dependsOnTicketIds()));

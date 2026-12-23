@@ -35,7 +35,7 @@ import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
 import org.tubalabs.canai.integration.ai.prompts.contract.AnswerFile;
 
-/** Board listing reads message headers only. The application serializes writes per conversation. */
+/** Board listing uses message headers and review metadata. Writes serialize per conversation. */
 public final class InvestigationStore {
   private final Map<UUID, Card> summaries = new HashMap<>();
   private Instant loaded = Instant.MIN;
@@ -46,6 +46,7 @@ public final class InvestigationStore {
   private final InvestigationCategories categories;
   private final InvestigationLive live;
   private final InvestigationExchanges exchanges;
+  private final SuggestionRejections rejections;
   final PromotionReceipts receipts;
   final PromotionAttempts attempts;
 
@@ -60,10 +61,11 @@ public final class InvestigationStore {
     exchanges = new InvestigationExchanges(files);
     receipts = new PromotionReceipts(files);
     attempts = new PromotionAttempts(files);
+    rejections = new SuggestionRejections(files);
     live = new InvestigationLive(files, attachments);
     categories = new InvestigationCategories(files);
     messages = new InvestigationMessages(files, attachments, live,
-        categories, exchanges, receipts, attempts);
+        categories, exchanges, receipts, attempts, rejections);
   }
 
   public List<Preparation> preparations() throws IOException {
@@ -170,6 +172,12 @@ public final class InvestigationStore {
     invalidate(item.id());
   }
 
+  public void rejectSuggestion(Conversation chat, UUID turn, int number) throws IOException {
+    attempts.requireIdle(chat);
+    rejections.reject(chat.suggestions(turn), number);
+    invalidate(chat.header().id());
+  }
+
   private InvestigationDbo header(UUID id) throws IOException {
     final Path file = files.home(id).resolve("investigation.yml");
     if (!files.regular(file)) {
@@ -254,7 +262,7 @@ public final class InvestigationStore {
       latest = Optional.of(exchange);
       if (turn.kind() != Kind.COMPACT) {
         message = latest;
-        review = !turn.automatic()
+        review = exchange.status() == Status.COMPLETED && !turn.automatic()
             && (turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN
                 || files.directory(files.attempt(turn, exchange).resolve("drafts")))
             ? Optional.of(turn) : Optional.empty();
@@ -271,14 +279,19 @@ public final class InvestigationStore {
         activity = published;
       }
     }
-    final String revision = Conversation.revision(item, message, latest, promotions,
+    final List<Integer> rejected = review.isPresent()
+        ? rejections.list(review.get(), message.orElseThrow()) : List.of();
+    final String revision = Conversation.revision(item, message, latest, promotions, rejected,
         review.isPresent() && attempts.hasPending(review.get()));
+    final int waiting = review.isPresent() && !item.archived()
+        ? new InvestigationSuggestions(files).waiting(
+            files.attempt(review.get(), message.orElseThrow()), promotions, rejected) : 0;
     final List<TurnDbo> rounds = RequirementsInterview.rounds(item, turns, message);
     final Optional<InvestigationUsage> interview = rounds.isEmpty() ? Optional.empty()
         : Optional.of(InvestigationUsage.from(rounds.stream()
             .flatMap(turn -> interviews.get(turn.id()).stream())));
     final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision,
-        new InvestigationUsage(List.copyOf(measured)), interview);
+        new InvestigationUsage(List.copyOf(measured)), interview, waiting);
     if (cache && latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
@@ -445,7 +458,7 @@ public final class InvestigationStore {
 
   public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers,
                      String revision, InvestigationUsage usage,
-                     Optional<InvestigationUsage> interviewUsage) {
+                     Optional<InvestigationUsage> interviewUsage, int pendingSuggestions) {
     public boolean ongoingInterview() {
       return interviewUsage.isPresent();
     }

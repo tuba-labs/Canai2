@@ -57,6 +57,11 @@ class InvestigationStoreTest {
     assertThat(history.turns().getFirst().answer()).isEqualTo("Start here.");
     assertThat(history.latest().orElseThrow().proposals()).singleElement().satisfies(draft ->
         assertThat(draft.title()).isEqualTo("Search"));
+    assertThat(store.list().getFirst().pendingSuggestions()).isOne();
+    store.rejectSuggestion(history, breakdown.id(), 1);
+    assertThat(store.list().getFirst().pendingSuggestions()).isZero();
+    assertThat(store.list().getFirst().revision()).isEqualTo(store.read(id).revision());
+    assertThat(store.read(id).suggestions(breakdown.id()).rejected()).containsExactly(1);
   }
 
   @Test

@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board.investigation;
 
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 /** Attempts publish their staged suggestions only when the exchange completes. */
 @RequiredArgsConstructor
 final class InvestigationSuggestions {
+  private static final JsonMapper JSON = new JsonMapper();
   private final InvestigationFiles files;
 
   void save(Turn turn, Optional<Proposals> drafts, Optional<KnowledgeRequest> knowledge,
@@ -59,6 +61,21 @@ final class InvestigationSuggestions {
       result.add(item.draft());
     }
     return List.copyOf(result);
+  }
+
+  int waiting(Path path, List<PromotionDbo> promotions, List<Integer> rejected) throws IOException {
+    final long registered = promotions.stream().filter(PromotionDbo::published).count();
+    return Math.max(0, count(path) - rejected.size() - (int) registered);
+  }
+
+  private int count(Path path) throws IOException {
+    final Path directory = path.resolve("drafts");
+    if (files.directory(directory)) {
+      return records(directory).size();
+    }
+    // Legacy breakdowns kept their only copy of the proposals in the response.
+    final Path response = path.resolve("response.txt");
+    return files.regular(response) ? JSON.readTree(files.text(response)).path("tickets").size() : 0;
   }
 
   private List<Path> records(Path directory) throws IOException {

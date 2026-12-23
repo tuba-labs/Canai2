@@ -105,6 +105,7 @@ class TicketSuggestionPage {
     final TicketSuggestionReview review = TicketSuggestionReview.from(room, chat.revision(),
         latest, source, latest.message().defaults(defaults));
     final List<Prerequisite> earlier = IntStream.range(1, source.proposal())
+        .filter(number -> !latest.rejected().contains(number))
         .mapToObj(number -> new Prerequisite(number, latest.proposal(number).title(),
             review.numbers().contains(number), latest.promotions().stream()
                 .filter(item -> item.published() && item.number() == number)

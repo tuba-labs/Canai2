@@ -82,7 +82,7 @@ function existingTickets(choices, ids, board, number) {
   return { read, validate };
 }
 
-function suggestion(card, draft, files, url, register, number, titles, board) {
+function suggestion(card, draft, files, url, register, reject, number, titles, board) {
   const open = card.querySelector("h3 button");
   const labels = card.querySelector(".ticket-category-labels");
   const actions = card.querySelector("footer");
@@ -140,10 +140,14 @@ function suggestion(card, draft, files, url, register, number, titles, board) {
   const hint = actions.querySelector(".chat-info");
   const error = actions.querySelector("[role=alert]");
   hint.setAttribute("role", "status");
-  submit.onclick = () => register([number], message => {
+  const report = message => {
     error.textContent = message;
     error.hidden = !message;
-  });
+  };
+  submit.onclick = () => register([number], report);
+  const decline = button("Reject", () => reject(number, report));
+  decline.setAttribute("aria-label", "Reject " + title.textContent);
+  edit.before(decline);
   function checkEditor(event) {
     if (!existing.validate()) event.preventDefault();
   }
@@ -218,6 +222,14 @@ export function review(turn, files, board, post, source) {
     area.inert = true;
     if (!await post("promote", { turn: turn.id, selected }, report)) area.inert = false;
   }
+  async function reject(number, report) {
+    const linked = [...rows.values()].some(row =>
+      row.edges.some(edge => edge.target === number && edge.input.checked));
+    const effect = linked ? " This will remove it as a prerequisite from other suggestions." : "";
+    if (!confirm("Reject “" + titles[number - 1] + "”?" + effect)) return;
+    area.inert = true;
+    if (!await post("reject-suggestion", { turn: turn.id, number }, report)) area.inert = false;
+  }
   turn.proposals.forEach((draft, index) => {
     const number = index + 1;
     const card = document.importNode(template.content.firstElementChild, true);
@@ -251,7 +263,7 @@ export function review(turn, files, board, post, source) {
     list.append(card);
     const url = source ? new URL("/r/" + board + "/tickets/new", location.origin) : null;
     if (url) url.search = new URLSearchParams({ ...source, proposal: number });
-    rows.set(number, suggestion(card, draft, files, url, register, number, titles, board));
+    rows.set(number, suggestion(card, draft, files, url, register, reject, number, titles, board));
   });
   const selected = () => [...rows.keys()].filter(n => rows.get(n).box.checked);
   const submit = button("Create selected in To do", () => register(selected()));
@@ -278,28 +290,38 @@ export function review(turn, files, board, post, source) {
     createAll.hidden = rows.size < 2;
     actions.hidden = rows.size === 0;
   }
-  function update(promotions, current = revision) {
-    revision = current;
-    for (const { number, ticketId } of promotions) {
-      if (!rows.delete(number)) continue;
-      const card = list.children[number - 1];
-      const focused = card.contains(document.activeElement);
-      card.querySelector("dialog")?.close();
-      const link = ticketLink(board, ticketId, titles[number - 1] + " · " + ticketId);
-      card.replaceChildren(link);
-      card.removeAttribute("data-tone");
-      if (focused) link.focus({ preventScroll: true });
-      if (source) {
-        for (const other of rows.values()) {
-          other.edges.find(edge => edge.target === number)?.row.append(ticketLink(board, ticketId));
-        }
+  function resolve(number, ticketId) {
+    if (!rows.delete(number)) return;
+    const card = list.children[number - 1];
+    const focused = card.contains(document.activeElement);
+    card.querySelector("dialog")?.close();
+    const title = titles[number - 1] + " · " + (ticketId || "Rejected");
+    const result = ticketId ? ticketLink(board, ticketId, title) : element("span", title, "chat-info");
+    if (!ticketId) result.tabIndex = -1;
+    card.replaceChildren(result);
+    card.removeAttribute("data-tone");
+    if (focused) result.focus({ preventScroll: true });
+    if (!source) return;
+    for (const other of rows.values()) {
+      const edge = other.edges.find(edge => edge.target === number);
+      if (!edge) continue;
+      if (ticketId) {
+        edge.row.append(ticketLink(board, ticketId));
+      } else {
+        edge.input.checked = false;
+        edge.row.remove();
       }
     }
+  }
+  function update(promotions, current = revision, rejected = []) {
+    revision = current;
+    for (const number of rejected) resolve(number);
+    for (const { number, ticketId } of promotions) resolve(number, ticketId);
     area.inert = false;
     validate();
   }
   area.addEventListener("input", validate);
-  update(turn.promotions);
+  update(turn.promotions, revision, turn.rejected);
   return { area, update };
 }
 
