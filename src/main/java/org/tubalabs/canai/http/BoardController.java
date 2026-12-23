@@ -44,6 +44,7 @@ import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
 import org.tubalabs.canai.board.memories.MemorySuggestionService.Counts;
 import org.tubalabs.canai.board.memories.MemorySuggestionService.ReviewCounts;
+import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
@@ -136,6 +137,12 @@ class BoardController {
     deployments.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch))
         .ifPresent(status -> model.addAttribute("deployment", status));
     model.addAttribute("showWhip", preferences.map(BoardSettingsDbo::showWhip).orElse(true));
+    model.addAttribute("quickRegister", preferences.map(BoardSettingsDbo::quickRegister)
+        .orElse(false));
+    model.addAttribute("quickYolo", overview.quickYolo());
+    model.addAttribute("quickReady", preferences.map(BoardSettingsDbo::markReadyByDefault)
+        .orElse(false));
+    model.addAttribute("titleMaxLength", TicketFields.TITLE_MAX_LENGTH);
     model.addAttribute("runningPlacement", preferences.flatMap(BoardSettingsDbo::runningPlacement)
         .orElse(RunningPlacement.SWIMLANE));
     model.addAttribute("testingBranch", preferences.flatMap(BoardSettingsDbo::testingBranch)

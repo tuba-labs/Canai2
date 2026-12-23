@@ -199,6 +199,11 @@
           "implementationEngine": {
             "$ref": "#/$defs/engine"
           },
+          "templateValues": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Values by placeholder name for this ticket. Use empty strings for unknowns."
+          },
           "proposedTestableGoals": {
             "type": "array",
             "items": {
@@ -232,11 +237,6 @@
               "minimum": 1
             },
             "description": "Only direct prerequisites, as distinct earlier one-based proposal numbers. Use [] for independent work. Never encode ordering in prose, titles or priority."
-          },
-          "templateValues": {
-            "type": "object",
-            "additionalProperties": { "type": "string" },
-            "description": "Values for this draft by placeholder name. Use an empty string for unknown values."
           },
           "work": {
             "type": "object",

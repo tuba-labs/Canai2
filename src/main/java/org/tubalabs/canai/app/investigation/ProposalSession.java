@@ -156,7 +156,7 @@ public final class ProposalSession implements AutoCloseable {
       final List<DraftText> text = new ArrayList<>();
       for (final Proposal draft : originals) {
         text.add(new DraftText(text.size() + 1, draft.title(), draft.text(),
-            draft.proposedTestableGoals()));
+            draft.proposedTestableGoals(), draft.templateValues()));
       }
       final DraftEditing.Result edit = editing.investigation(board, store, chat, engine, result,
           text, originals);

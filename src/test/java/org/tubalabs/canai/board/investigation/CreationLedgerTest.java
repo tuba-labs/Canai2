@@ -178,7 +178,7 @@ class CreationLedgerTest extends TicketRepositoryFixture {
     final TicketCreation creation = order(new TicketOrder(true, 2, false, true, true, ENGINE,
         CODER, fields.revision(), template));
     assertThat(InvestigationContext.ticketInstructions(creation.context(), false))
-        .contains("Never ask for placeholder values", "Open ${url}", "templateValues");
+        .contains("Never ask the user for placeholder values", "Open ${url}", "templateValues");
     final CreationStateDbo state = creation.read();
     creation.ledger(store).stage(state, batch(view(1, "/settings"), view(2, "/help")));
     open();
@@ -202,6 +202,36 @@ class CreationLedgerTest extends TicketRepositoryFixture {
   private static Draft view(int number, String url) {
     return new Draft(number, "Check " + url, "In view at " + url, List.of("Open " + url),
         List.of(), List.of(), List.of(), TicketWork.IMPLEMENTATION, List.of(), Map.of("url", url));
+  }
+
+  @Test
+  void recoversFilledRequirementsOnceForEachTicket() throws IOException {
+    final TicketTemplateDbo fields = TicketTemplateDbo.builder().id(UUID.randomUUID())
+        .revision(UUID.randomUUID()).name("Views").title("Visit ${url}")
+        .description("Check ${url}").goals(2).build();
+    final TicketTemplate template = new TicketTemplate(fields,
+        List.of("Reload ${url}", "Keyboard works"), List.of());
+    final TicketCreation creation = order(new TicketOrder(true, 2, false, true, true, ENGINE,
+        CODER, fields.revision(), template));
+    final CreationLedger ledger = creation.ledger(store);
+    final CreationStateDbo state = creation.read();
+    ledger.stage(state, batch(
+        new Draft(1, "Visit /settings", "Check /settings", List.of("Reload /settings"),
+            List.of(), List.of(), List.of(), null, List.of(), Map.of("url", "/settings")),
+        new Draft(2, "Visit ${url}", "Extra", List.of("Reload ${url}"),
+            List.of(), List.of(), List.of(), null, List.of(), Map.of("url", "/reports"))));
+    open();
+    final CreationLedger recovered = new InvestigationStore(checkout).creation(chat, turn)
+        .ledger(store);
+    assertThat(recovered.recover(state)).isTrue();
+    assertThat(recovered.page(1)).hasSize(2).allSatisfy(entry -> {
+      final String url = entry.number() == 1 ? "/settings" : "/reports";
+      assertThat(entry.title()).isEqualTo("Visit " + url);
+      assertThat(store.description(entry.id())).containsOnlyOnce("Check " + url)
+          .doesNotContain("${url}");
+      assertThat(store.children(entry.id()).goals()).extracting(goal -> goal.text())
+          .containsExactly("Reload " + url, "Keyboard works");
+    });
   }
 
   @Test

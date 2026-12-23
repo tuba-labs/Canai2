@@ -37,9 +37,8 @@ public record TicketOrder(boolean automatic, int maximum, boolean ready, boolean
     final TicketWork work = requirements.work(draft.work());
     final EngineChoice planner = work.type() == TicketType.MICRO_IMPLEMENTATION
         ? implementation : design;
-    final String title = requirements.fill(draft.title());
-    return draft.toBuilder().title(title)
-        .text(requirements.text(title, requirements.fill(draft.text())))
+    final String title = requirements.title(draft.title());
+    return draft.toBuilder().title(title).text(requirements.text(title, draft.text()))
         .designEngine(PromptEngineChoice.from(planner))
         .implementationEngine(PromptEngineChoice.from(implementation))
         .categories(requirements.categories(draft.categories()))

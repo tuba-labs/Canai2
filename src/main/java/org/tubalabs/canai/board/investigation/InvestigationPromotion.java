@@ -31,7 +31,6 @@ import org.tubalabs.canai.board.ticket.TicketWork;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
-import org.tubalabs.canai.board.ticket.template.TemplateDraft;
 
 /** Each reviewed draft has an independent receipt, including across interrupted batch saves. */
 @RequiredArgsConstructor
@@ -176,7 +175,7 @@ public final class InvestigationPromotion {
                           boolean aiTests, TicketWork work,
                           @JsonProperty(required = true) List<TicketId> dependsOnTicketIds,
                           Map<String, String> templateValues)
-      implements Review, TemplateDraft {
+      implements Review {
     public Selection(int number, String title, String text, List<String> goals,
         List<String> categories, Set<UUID> attachmentIds, List<Integer> dependsOn, boolean ready,
         boolean skipDesign, boolean aiTests, TicketWork work, List<TicketId> dependsOnTicketIds) {

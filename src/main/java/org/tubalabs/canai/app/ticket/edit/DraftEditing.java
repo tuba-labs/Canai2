@@ -14,12 +14,10 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
-import org.tubalabs.canai.board.investigation.DraftRequirements;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.board.prompts.TicketRewriteInput;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
-import org.tubalabs.canai.board.ticket.template.TemplateDraft;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessResult;
@@ -44,12 +42,11 @@ public class DraftEditing {
     return edit(board, input.ticket().designEngine(), List.of(original), Optional.empty(),
         () -> new EditBrief("Original standalone input (goals are human and read-only):\n"
             + AgentJson.encode(input) + "\nGenerated draft:\n" + AgentJson.encode(draft),
-            List.of(original), List.of(new DraftRequirements(null)), false, Set.of()));
+            List.of(original), null, false, Set.of()));
   }
 
   public Result investigation(BoardBaseDbo board, InvestigationStore store, Conversation chat,
-      EngineChoice engine, HarnessResult result, List<DraftText> original,
-      List<? extends TemplateDraft> drafts) {
+      EngineChoice engine, HarnessResult result, List<DraftText> original, List<?> drafts) {
     return edit(board, engine, original, result.threadId(), () -> {
       result.threadId().orElseThrow();
       final Turn turn = chat.latest().orElseThrow();
@@ -64,9 +61,7 @@ public class DraftEditing {
           + "\nDrafting response: " + result.response()
           + "\nTemplate: " + AgentJson.encode(template)
           + "\nFull drafts (other fields are fixed): " + AgentJson.encode(drafts);
-      final List<DraftRequirements> requirements = drafts.stream()
-          .map(item -> new DraftRequirements(template, item.templateValues())).toList();
-      return new EditBrief(context, original, requirements,
+      return new EditBrief(context, original, template,
           turn.message().automatic(), turn.assignments().stream().map(Assignment::number)
               .collect(Collectors.toSet()));
     });

@@ -83,14 +83,25 @@ class TicketMaintenance {
   }
 
   private void execute(TicketExecution execution, Path source, TicketDbo ticket) throws IOException {
-    final Optional<Permit> local = approvals.consume(execution.store(), ticket, source);
-    if (local.isEmpty()) {
+    try {
+      final Permit permit = execution.owned(() -> {
+        if (ticket.maintenance().orElseThrow().scope() == Scope.CODEBASE_MEMORY) {
+          return pending(execution, ticket, source);
+        }
+        return approvals.consume(execution.store(), ticket, source).orElseThrow(() ->
+            new ApprovalUnavailable("Missing, expired or consumed maintenance approval. "
+                + "Inspect the previous result before retrying. No operation repeated."));
+      });
+      confirm(execution, source, ticket, permit);
+    } catch (final ApprovalUnavailable unavailable) {
+      TicketExecution.checkInterrupted();
       replan(execution, latest(execution).map(MaintenanceEventDbo::planId)
-          .orElseGet(UUID::randomUUID), "Missing, expired or consumed maintenance approval. "
-          + "Inspect the previous result before retrying. No operation repeated.");
-      return;
+          .orElseGet(UUID::randomUUID), unavailable.getMessage());
     }
-    final Permit permit = local.orElseThrow();
+  }
+
+  private void confirm(TicketExecution execution, Path source, TicketDbo ticket, Permit permit)
+      throws IOException {
     final Optional<Result> answer = ask(execution, source, ticket, PromptType.MAINTENANCE_EXECUTE,
         "planId " + permit.plan() + "\n" + permit.question().question());
     if (answer.isEmpty()) {
@@ -107,28 +118,71 @@ class TicketMaintenance {
     }
     execution.owned(() -> {
       final TicketDbo current = execution.ticket();
-      if (!current.equals(ticket.toBuilder().ready(false).version(ticket.version() + 1).build())
-          || !approvals.valid(execution.store(), permit)) {
-        replan(execution, permit.plan(), "Approval changed. Nothing executed.");
-        return null;
+      final boolean installation = current.maintenance().orElseThrow().scope()
+          == Scope.CODEBASE_MEMORY;
+      final long version = installation && !ticket.ready()
+          ? ticket.version() : ticket.version() + 1;
+      if (!current.equals(ticket.toBuilder().ready(false).version(version).build())) {
+        throw new ApprovalUnavailable("Ticket changed during confirmation. Nothing executed.");
+      }
+      if (installation) {
+        if (!pending(execution, current, source).equals(permit)) {
+          throw new ApprovalUnavailable("Local approval changed. Installation did not start.");
+        }
+      } else if (!approvals.valid(execution.store(), permit)) {
+        throw new ApprovalUnavailable("Approval changed. Nothing executed.");
       }
       TicketExecution.checkInterrupted();
-      final TicketDbo started = execution.store().advanceMaintenance(current,
-          permit.plan(), Phase.STARTED, "Attempt started. If interrupted, inspect this target "
-              + "before any further action.\n" + permit.operation().describe());
-      try {
-        final String evidence = operations.execute(source, current.maintenance().orElseThrow(),
-            permit.operation());
-        execution.store().advanceMaintenance(started.toBuilder().ready(true)
-            .ticketSubState(Optional.of(STEPS.MAINTENANCE_VERIFY)).build(),
-            permit.plan(), Phase.APPLIED, evidence);
-      } catch (final IOException | IllegalArgumentException failure) {
-        replan(execution, permit.plan(), "Stopped. Target changed or operation failed. "
-            + "Partial results possible. Inspect before approving a new attempt.\n"
-            + permit.operation().observation());
-      }
+      apply(execution, source, current, permit, installation, ticket.version());
       return null;
     });
+  }
+
+  private Permit pending(TicketExecution execution, TicketDbo ticket, Path source) {
+    final MaintenanceEventDbo event = latest(execution).orElseThrow(() ->
+        new ApprovalUnavailable("Missing approval history. No installation attempted."));
+    if (event.phase() == Phase.STARTED || event.phase() == Phase.APPLIED) {
+      throw new ApprovalUnavailable("Installation already started. Approval spent. "
+          + "Inspect the interrupted attempt and target before retrying. No operation repeated.");
+    }
+    if (event.phase() != Phase.APPROVED) {
+      throw new ApprovalUnavailable("No current approval. No installation attempted.");
+    }
+    try {
+      return approvals.pendingInstallation(execution.store(), ticket, source, event);
+    } catch (final ApprovalUnavailable unavailable) {
+      throw new ApprovalUnavailable(unavailable.getMessage() + " Installation did not start.",
+          unavailable);
+    }
+  }
+
+  private void apply(TicketExecution execution, Path source, TicketDbo current, Permit permit,
+      boolean installation, long initialVersion) {
+    final String recovery = installation && initialVersion > permit.queued().version()
+        ? "Resumed read-only confirmation with the original approval. " : "";
+    // Commit the start before retiring the local receipt. Recovery must see it even on a crash.
+    final TicketDbo started = execution.store().advanceMaintenance(current,
+        permit.plan(), Phase.STARTED, recovery + "Attempt started. If interrupted, "
+            + "inspect this target before any further action.\n" + permit.operation().describe());
+    if (installation && new MaintenancePermits(execution.store()).consume(source, permit.queued())
+        .filter(permit::equals).isEmpty()) {
+      replan(execution, permit.plan(), "Could not claim local approval at start. "
+          + "Installer was not invoked. Check prior attempts before retrying.");
+      return;
+    }
+    try {
+      final String evidence = operations.execute(source, current.maintenance().orElseThrow(),
+          permit.operation());
+      execution.store().advanceMaintenance(started.toBuilder().ready(true)
+          .ticketSubState(Optional.of(STEPS.MAINTENANCE_VERIFY)).build(),
+          permit.plan(), Phase.APPLIED, evidence);
+    } catch (final IOException | IllegalArgumentException failure) {
+      final String reason = installation ? "Installation started but failed or was interrupted. "
+          : "Stopped. Target changed or operation failed. ";
+      replan(execution, permit.plan(), reason
+          + "Partial results possible. Inspect before approving a new attempt.\n"
+          + permit.operation().observation());
+    }
   }
 
   private void verify(TicketExecution execution, Path source, TicketDbo ticket) throws IOException {

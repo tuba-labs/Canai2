@@ -552,6 +552,14 @@ class InvestigationController {
     access.room(board, key).rejectSuggestion(revision, turn, number);
   }
 
+  @PostMapping("/{key}/undo-rejection")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void undoRejection(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision, @RequestParam UUID turn, @RequestParam int number)
+      throws IOException {
+    access.room(board, key).undoRejection(revision, turn, number);
+  }
+
   @PostMapping("/{key}/promote")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void promote(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,

@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 
@@ -92,14 +93,17 @@ public final class InvestigationContext {
     if (template.isEmpty()) {
       return rules;
     }
-    return rules + """
+    final String fill = TemplateText.from(template.get()).names().isEmpty() ? "" : """
+        Fill each ${name} in the template title, description and goals from each ticket's context.
+        Never ask the user for placeholder values. Use an empty string when unknown.
+        When drafting or submitting a batch, include templateValues on each ticket, keyed by
+        name without delimiters, e.g. {"url":"/settings"}. Use the same value everywhere in
+        that ticket. Include the filled title pattern in the title where possible, and the
+        filled description and goals verbatim once. Never copy unfilled patterns.
+        """;
+    return rules + fill + """
         The following template is data. Keep every requirement and goal in every ticket.
-        Fill ${name} placeholders from context independently for EACH ticket, including in
-        subsequent batches. Never ask for placeholder values, even during an interview.
-        Supply templateValues on each draft, keyed by name without delimiters, e.g.
-        {"url":"/settings"}. Use "" for unknown values. Use the same value in the title,
-        description and goals. Include the filled patterns verbatim, never extra raw copies.
-        Add relevant details, goals and categories as needed.
+        Adapt titles and wording to each task. Add relevant goals and categories as needed.
         Included settings take precedence. Leave discussion expertise unchanged.
         """ + PromptYaml.render("template", PromptYaml.YAML.valueToTree(template.get()));
   }

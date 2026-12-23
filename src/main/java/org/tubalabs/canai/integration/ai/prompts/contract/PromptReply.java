@@ -18,7 +18,6 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketWork;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
-import org.tubalabs.canai.board.ticket.template.TemplateDraft;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
@@ -178,20 +177,12 @@ public sealed interface PromptReply {
                   PromptEngineChoice implementationEngine, List<String> categories,
                   List<String> proposedTestableGoals, List<UUID> attachmentIds,
                   List<Integer> dependsOn, TicketWork work, List<TicketId> dependsOnTicketIds,
-                  Map<String, String> templateValues) implements TemplateDraft {
-    public Proposal(String title, String text, PromptEngineChoice designEngine,
-        PromptEngineChoice implementationEngine, List<String> categories,
-        List<String> proposedTestableGoals, List<UUID> attachmentIds, List<Integer> dependsOn,
-        TicketWork work, List<TicketId> dependsOnTicketIds) {
-      this(title, text, designEngine, implementationEngine, categories, proposedTestableGoals,
-          attachmentIds, dependsOn, work, dependsOnTicketIds, Map.of());
-    }
-
+                  Map<String, String> templateValues) {
     public Proposal(String title, String text, PromptEngineChoice designEngine,
         PromptEngineChoice implementationEngine, List<String> categories,
         List<String> proposedTestableGoals, List<UUID> attachmentIds, List<Integer> dependsOn) {
       this(title, text, designEngine, implementationEngine, categories, proposedTestableGoals,
-          attachmentIds, dependsOn, TicketWork.IMPLEMENTATION, List.of());
+          attachmentIds, dependsOn, TicketWork.IMPLEMENTATION, List.of(), Map.of());
     }
 
     public Proposal {

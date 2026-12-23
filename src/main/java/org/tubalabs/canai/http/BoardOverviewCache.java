@@ -110,9 +110,21 @@ class BoardOverviewCache {
             usage.put(card.item().id(), metrics.interview(value)));
       }
     }
-    return new Overview(board, boards.list(), readiness.problems(board), preferences(board),
+    final Optional<BoardSettingsDbo> preferences = preferences(board);
+    final boolean quickYolo = preferences.filter(BoardSettingsDbo::quickRegister).isPresent()
+        && yoloEnabled(board);
+    return new Overview(board, boards.list(), readiness.problems(board), preferences, quickYolo,
         cards, Map.copyOf(usage), Map.copyOf(costs), prompts.check(board),
         appearance.display(board), Instant.now());
+  }
+
+  private boolean yoloEnabled(BoardBaseDbo board) {
+    try {
+      return settings.yolo(board).enabled();
+    } catch (final IOException e) {
+      log.warn("Could not load YOLO settings for {}", board.id(), e);
+      return false;
+    }
   }
 
   private Optional<List<Card>> chats(BoardBaseDbo board) {
@@ -134,7 +146,7 @@ class BoardOverviewCache {
   }
 
   record Overview(BoardBaseDbo board, List<BoardBaseDbo> navigation, List<String> problems,
-                  Optional<BoardSettingsDbo> settings, Optional<List<Card>> chats,
+                  Optional<BoardSettingsDbo> settings, boolean quickYolo, Optional<List<Card>> chats,
                   Map<UUID, String> interviewUsage, Map<UUID, BoardCost> investigationCosts,
                   Map<String, Boolean> notices, BoardAppearanceDbo appearance, Instant loaded) {
   }

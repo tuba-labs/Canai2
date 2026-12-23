@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Fill ticket template')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page ticket-registration template-input">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1>Fill ticket template</h1>
+  <form class="settings-shell settings-pane" method="post" autocomplete="off"
+        th:action="@{/r/{id}/tickets/new/template(id=${board.id})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="template" th:value="${template.id}">
+    <input type="hidden" name="revision" th:value="${template.revision}">
+    <section class="settings-group">
+      <h2 th:text="${template.name}"></h2>
+      <p class="settings-note">Each value applies everywhere it appears in this ticket.
+        Leave any field blank to insert empty text.</p>
+      <label class="settings-row" th:each="name, row : ${names}">
+        <span class="settings-label" th:text="${name}"></span>
+        <span class="settings-control ticket-wide-control">
+          <input type="text" th:name="|value.${name}|" th:autofocus="${row.first}">
+        </span>
+      </label>
+    </section>
+    <div class="settings-actions">
+      <button type="submit" class="primary-action">Open ticket editor</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>

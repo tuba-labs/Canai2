@@ -37,8 +37,8 @@
           <svg th:replace="~{fragments/tickets :: typeIcon('MAINTENANCE')}"></svg>
         </option>
       </select>
-      <div id="yolo-warning" class="yolo-warning" data-yolo-only role="alert" th:if="${editorTicket == null}"
-           th:hidden="${form.ticketType != 'YOLO'}">
+      <div id="yolo-warning" class="yolo-warning" data-yolo-only role="alert" th:fragment="yoloWarning"
+           th:if="${editorTicket == null}" th:hidden="${form == null || form.ticketType != 'YOLO'}">
         <strong>Warning — unrestricted server access</strong>
         <p>Codex can run commands on the Canai server without a sandbox or routine permission
           prompts. With sufficient server account privileges, it could permanently delete all

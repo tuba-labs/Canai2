@@ -101,7 +101,7 @@ class TicketRegistrationPage {
         .addObject("categoriesUnavailable", choices.categories().isEmpty());
   }
 
-  private Optional<BoardSettingsDbo> defaults(BoardBaseDbo board) {
+  Optional<BoardSettingsDbo> defaults(BoardBaseDbo board) {
     try {
       return Optional.of(settings.loadTicketDefaults(board));
     } catch (final IOException | IllegalStateException e) {

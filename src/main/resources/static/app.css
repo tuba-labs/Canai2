@@ -121,6 +121,7 @@
   --focus-ring: var(--green);
   --settings-tabs-background: var(--lane);
   --primary-hover: color-mix(in srgb, var(--green) 70%, var(--ink));
+  scrollbar-color: color-mix(in srgb, var(--ink) 65%, var(--paper)) transparent;
 }
 
 * { box-sizing: border-box; }
@@ -789,7 +790,7 @@ h1 {
 /* Mermaid exports transparent diagrams with dark labels and connectors. */
 #history img[src^="data:image/svg+xml"] { background: #f6f8f4; border-radius: 6px; }
 #history .file-link { display: block; margin-block: .5rem; }
-#template-values, #composer, .investigation dialog, #test-approval, #delete-ticket, #category-merge {
+#composer, .investigation dialog, #test-approval, #delete-ticket, #quick-ticket, #category-merge {
   background: var(--surface);
   border-radius: 10px;
   border: 1px solid var(--control-line);
@@ -808,7 +809,7 @@ h1 {
 #interview [role=status] { flex: 1 1 16rem; }
 #interview-title { color: var(--green); }
 #interview-help { margin: .15rem 0 0; }
-#interview-step {
+#interview-step:not([hidden]) {
   display: grid;
   gap: .55rem;
   margin-top: .65rem;
@@ -1013,13 +1014,22 @@ textarea#interview-answer, .interview-comment textarea {
 #composer textarea { font: inherit; }
 #composer textarea:focus-visible { outline: none; }
 #composer .chat-info { flex: 1; }
-.investigation dialog, #test-approval, #delete-ticket { width: min(30rem, 94vw); padding: 1.3rem; }
-.investigation dialog::backdrop, :is(#test-approval, #delete-ticket, #category-merge)::backdrop {
+.investigation dialog, #test-approval, #delete-ticket, #quick-ticket {
+  width: min(30rem, 94vw);
+  padding: 1.3rem;
+}
+.investigation dialog::backdrop, :is(#test-approval, #delete-ticket, #quick-ticket, #category-merge)::backdrop {
   background: var(--backdrop);
 }
-:is(#test-approval, #delete-ticket)[open] { display: grid; gap: .85rem; }
+:is(#test-approval, #delete-ticket, #quick-ticket)[open], #quick-ticket form {
+  display: grid;
+  gap: .85rem;
+}
+#quick-ticket .settings-control { width: 100%; }
+#quick-ticket .settings-label { display: block; padding-top: 0; }
+#quick-ticket .ticket-feedback-actions { margin-top: .35rem; }
 #test-approval [hidden] { display: none; }
-:is(#test-approval, #delete-ticket) h2 { font-size: 1.2rem; }
+:is(#test-approval, #delete-ticket, #quick-ticket) h2 { font-size: 1.2rem; }
 #test-approval progress { width: 100%; height: .8rem; accent-color: var(--green); }
 #test-approval ul {
   margin: 0;
@@ -1028,7 +1038,7 @@ textarea#interview-answer, .interview-comment textarea {
   overflow: auto;
   overflow-wrap: anywhere;
 }
-:is(#test-approval, #delete-ticket) .ticket-feedback-actions { justify-content: end; }
+:is(#test-approval, #delete-ticket, #quick-ticket) .ticket-feedback-actions { justify-content: end; }
 #delete-ticket { overflow-wrap: anywhere; }
 #delete-target { font-weight: 650; }
 #delete-ticket .board-form-error { margin-bottom: .85rem; }
@@ -1159,7 +1169,7 @@ details .context-filters { margin-top: .65rem; }
   grid-template-columns: minmax(0, 1fr);
 }
 .ticket-proposals .proposal-files .settings-label { padding-block: 0; }
-.ticket-proposals .settings-control > div {
+.ticket-proposals .settings-control > div:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   gap: .2rem .6rem;
@@ -1410,8 +1420,8 @@ details .context-filters { margin-top: .65rem; }
 .ticket-delete { max-inline-size: 38rem; }
 .ticket-delete h1 { overflow-wrap: anywhere; }
 .ticket-delete .board-form-error, .ticket-delete .ticket-feedback-actions { margin-top: .75rem; }
-.ticket-delete-submit { border-color: var(--error); background: var(--error); }
-.ticket-delete-submit:hover { background: light-dark(#79251e, #ffc1b8); }
+.ticket-delete-submit, .reject-suggestion { border-color: var(--error); background: var(--error); }
+.ticket-delete-submit:hover, .reject-suggestion:hover { background: light-dark(#79251e, #ffc1b8); }
 .ticket-invalid-reply details { margin-top: .65rem; }
 .ticket-invalid-reply h3 { margin-bottom: .3rem; font-size: .95rem; }
 .ticket-invalid-reply pre {
@@ -2709,6 +2719,8 @@ details.dependency-review { margin-block: .6rem; }
   max-inline-size: 1200px;
 }
 .release-candidate { max-inline-size: 44rem; }
+.template-input { max-inline-size: 44rem; margin-inline: auto; overflow-wrap: anywhere; }
+.template-input .settings-note { margin-bottom: .7rem; }
 .release-source { margin-block: .37rem 0; overflow-wrap: anywhere; }
 
 .ticket-fields .settings-row { padding-block: .4rem; }
@@ -3483,12 +3495,6 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 .template-page textarea { resize: vertical; }
 .template-page .settings-control .template-list { margin: 0; }
 .template-page #starter { flex: 1 1 12rem; }
-#template-values { width: min(36rem, 94vw); padding: 1.5rem; }
-#template-values::backdrop { background: var(--backdrop); }
-#template-values h2 { margin-top: 0; overflow-wrap: anywhere; }
-#template-values .settings-label { overflow-wrap: anywhere; }
-#template-values input { width: 100%; }
-#template-values .settings-actions { gap: .5rem; }
 .template-categories {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));

@@ -525,7 +525,9 @@ class BoardSettingsControllerTest {
     assertThat(settings.boardOverrides(board).testingBranch()).contains("new");
     assertThat(settings.boardOverrides(board).aiOnlyTesting()).isFalse();
     assertThat(settings.boardOverrides(board).editTicketDrafts()).isFalse();
+    assertThat(settings.boardOverrides(board).quickRegister()).isFalse();
     mvc.perform(submit(page, path).param("section", "GENERAL").param("testingBranch", "next")
+            .param("quickRegister", "true")
             .param("aiOnlyTesting", "true").param("editTicketDrafts", "true"))
         .andExpect(redirectedUrl(path));
     mvc.perform(submit(page, path).param("section", "DEFAULTS").param("markReadyByDefault", "true")
@@ -533,6 +535,9 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(path + "#board-defaults"));
     assertThat(settings.loadTicketDefaults(board).aiOnlyTesting()).isTrue();
     assertThat(settings.loadTicketDefaults(board).editTicketDrafts()).isTrue();
+    assertThat(settings.loadTicketDefaults(board).quickRegister()).isTrue();
+    mvc.perform(get(path)).andExpect(content().string(
+        containsString("name=\"quickRegister\" value=\"true\" checked")));
     mvc.perform(get(path)).andExpect(content().string(
         containsString("name=\"editTicketDrafts\" value=\"true\" checked")));
     assertThat(settings.loadTicketDefaults(board).aiTestsByDefault()).isFalse();

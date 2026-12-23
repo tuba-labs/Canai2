@@ -72,7 +72,8 @@ class TicketWorkReports {
         return switch (prompts.validateSaved(request, response.message())) {
           case PromptReply.FeatureReport work -> Optional.of(new Report(label,
               work.checks().stream().map(check -> check.verdict().replace('_', ' ') + " · "
-                  + check.request() + "\n" + check.observed()).collect(Collectors.joining("\n\n"))));
+                  + check.request() + "\n" + check.observed())
+                  .collect(Collectors.joining("\n\n"))));
           case PromptReply.YoloResult work -> Optional.of(new Report(label,
               work.summary() + "\n\nVerification\n" + work.verification()));
           case PromptReply.MicroImplementation work ->

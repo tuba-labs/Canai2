@@ -47,7 +47,7 @@ public final class CreationSession implements AutoCloseable {
     }
     final List<Selection> originals = ledger.stagedSelections();
     final List<DraftText> text = originals.stream().map(item -> new DraftText(item.number(),
-        item.title(), item.text(), item.goals())).toList();
+        item.title(), item.text(), item.goals(), item.templateValues())).toList();
     final DraftEditing.Result reviewed = editing.investigation(board, store, chat, engine,
         result, text, originals);
     if (!reviewed.failed()) {

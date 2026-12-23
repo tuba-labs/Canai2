@@ -5,30 +5,35 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.TicketWork;
+import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 
 /** Enforce the saved minimum even when a model omits it or a batch is replayed. */
-public record DraftRequirements(TicketTemplate template, Map<String, String> values) {
-  private static final Pattern SLOT = Pattern.compile("\\$\\{([^{}\\s:]+)}",
-      Pattern.UNICODE_CHARACTER_CLASS);
+public final class DraftRequirements {
+  private final TicketTemplate template;
+  private final Map<String, String> values = new LinkedHashMap<>();
+  private final TemplateText required;
 
-  public DraftRequirements(TicketTemplate template) {
-    this(template, Map.of());
+  public DraftRequirements(TicketTemplate template, Map<String, String> supplied) {
+    this.template = template;
+    if (template == null) {
+      required = null;
+      return;
+    }
+    final TemplateText patterns = TemplateText.from(template);
+    for (final String name : patterns.names()) {
+      values.put(name, supplied.getOrDefault(name, ""));
+    }
+    required = patterns.fill(values);
   }
 
-  public String fill(String pattern) {
-    if (template == null || pattern == null) {
-      return pattern;
-    }
-    return SLOT.matcher(pattern).replaceAll(match ->
-        Matcher.quoteReplacement(values.getOrDefault(match.group(1), "")));
+  public String title(String title) {
+    return values.isEmpty() ? title : TemplateText.substitute(title, values);
   }
 
   TicketWork work(TicketWork proposed) {
@@ -47,17 +52,18 @@ public record DraftRequirements(TicketTemplate template, Map<String, String> val
     return new TicketWork(type, scope, resource);
   }
 
-  public String text(String title, String text) {
+  public String text(String title, String proposed) {
     if (template == null) {
-      return text;
+      return proposed;
     }
+    final String text = TemplateText.substitute(proposed, values);
     final List<String> missing = new ArrayList<>();
-    final String heading = fill(template.fields().title());
+    final String heading = required.title();
     if (heading != null && !heading.isBlank() && !title.contains(heading)
         && !text.contains(heading)) {
       missing.add(heading);
     }
-    final String description = fill(template.fields().description());
+    final String description = required.description();
     if (description != null && !description.isBlank() && !text.contains(description)) {
       missing.add(description);
     }
@@ -66,9 +72,12 @@ public record DraftRequirements(TicketTemplate template, Map<String, String> val
   }
 
   public List<String> goals(List<String> suggested) {
-    return template == null ? suggested
-        : Stream.concat(template.goals().stream(), suggested.stream()).map(this::fill)
-            .filter(goal -> !goal.isBlank()).distinct().toList();
+    if (template == null) {
+      return suggested;
+    }
+    return Stream.concat(required.goals().stream(), suggested.stream()
+        .map(goal -> TemplateText.substitute(goal, values)))
+        .filter(goal -> !goal.isBlank()).distinct().toList();
   }
 
   List<String> categories(List<String> suggested) {

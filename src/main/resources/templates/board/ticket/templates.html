@@ -49,11 +49,12 @@
         </label>
         <p class="settings-note">Check the fields to reuse. Unchecked fields use the current defaults.
           Add files and dependencies to individual tickets.</p>
-        <p class="settings-note">Use <code>${name}</code> in titles, descriptions and goals.
-          Enter each value once when creating a ticket. Investigations fill values per draft.</p>
       </div>
       <section class="settings-group">
         <h2>Ticket details</h2>
+        <p class="settings-note">Use <code>${url}</code> or another named placeholder in the title,
+          description and testable goals. Create Ticket asks once per name.
+          Investigations fill values for each ticket.</p>
         <div class="settings-row">
           <label class="settings-label">
             <input type="checkbox" name="included" value="ticketType" th:checked="${included.contains('ticketType')}">

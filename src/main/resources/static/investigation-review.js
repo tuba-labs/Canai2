@@ -129,7 +129,8 @@ function suggestion(card, draft, files, url, register, reject, number, titles, b
     return { target, input, row };
   });
   const existing = existingTickets(choices, draft.dependsOnTicketIds || [], board, number);
-  const selected = () => edges.filter(edge => edge.input.checked).map(edge => edge.target);
+  const selected = () => edges.filter(edge => !edge.row.hidden && edge.input.checked)
+    .map(edge => edge.target);
   const read = () => ({
     number, title: draft.title, text: draft.text, goals: draft.proposedTestableGoals,
     categories: draft.categories, attachmentIds: draft.attachmentIds,
@@ -146,6 +147,7 @@ function suggestion(card, draft, files, url, register, reject, number, titles, b
   };
   submit.onclick = () => register([number], report);
   const decline = button("Reject", () => reject(number, report));
+  decline.className = "primary-action reject-suggestion";
   decline.setAttribute("aria-label", "Reject " + title.textContent);
   edit.before(decline);
   function checkEditor(event) {
@@ -170,7 +172,27 @@ function suggestion(card, draft, files, url, register, reject, number, titles, b
     hint.hidden = !required.length;
     hint.textContent = "Will register first · " + required.map(n => titles[n - 1]).join(", ");
   }
-  return { box, edges, read, update, validate: existing.validate };
+  const controls = [...card.children];
+  let declined = false;
+  function rejection(rejected, undo) {
+    if (rejected === declined) return;
+    declined = rejected;
+    const focused = card.contains(document.activeElement);
+    if (rejected) {
+      const restore = button("Undo rejection", undo);
+      restore.className = "secondary-action";
+      restore.setAttribute("aria-label", "Undo rejection of " + title.textContent);
+      const notice = element("div", "", "chat-actions");
+      notice.append(element("span", title.textContent + " · Rejected", "chat-info"), restore);
+      card.replaceChildren(notice);
+      card.removeAttribute("data-tone");
+      if (focused) restore.focus({ preventScroll: true });
+    } else {
+      card.replaceChildren(...controls);
+      if (focused) decline.focus({ preventScroll: true });
+    }
+  }
+  return { box, edges, read, update, rejection, validate: existing.validate };
 }
 
 function ticketLink(board, id, text = id) {
@@ -205,7 +227,8 @@ export function review(turn, files, board, post, source) {
   area.append(list);
   const template = document.getElementById("ticket-proposal");
   const titles = turn.proposals.map((draft, index) => (index + 1) + ". " + draft.title);
-  const rows = new Map();
+  const pending = new Map();
+  let rows = new Map();
   let revision = source?.revision;
   function options() {
     const choices = new Map();
@@ -229,6 +252,10 @@ export function review(turn, files, board, post, source) {
     if (!confirm("Reject “" + titles[number - 1] + "”?" + effect)) return;
     area.inert = true;
     if (!await post("reject-suggestion", { turn: turn.id, number }, report)) area.inert = false;
+  }
+  async function undo(number) {
+    area.inert = true;
+    if (!await post("undo-rejection", { turn: turn.id, number })) area.inert = false;
   }
   turn.proposals.forEach((draft, index) => {
     const number = index + 1;
@@ -265,7 +292,7 @@ export function review(turn, files, board, post, source) {
     list.append(card);
     const url = source ? new URL("/r/" + board + "/tickets/new", location.origin) : null;
     if (url) url.search = new URLSearchParams({ ...source, proposal: number });
-    rows.set(number, suggestion(card, draft, files, url, register, reject, number, titles, board));
+    pending.set(number, suggestion(card, draft, files, url, register, reject, number, titles, board));
   });
   const selected = () => [...rows.keys()].filter(n => rows.get(n).box.checked);
   const submit = button("Create selected in To do", () => register(selected()));
@@ -293,7 +320,7 @@ export function review(turn, files, board, post, source) {
     actions.hidden = rows.size === 0;
   }
   function resolve(number, ticketId) {
-    if (!rows.delete(number)) return;
+    if (!pending.delete(number)) return;
     const card = list.children[number - 1];
     const focused = card.contains(document.activeElement);
     card.querySelector("dialog")?.close();
@@ -304,22 +331,28 @@ export function review(turn, files, board, post, source) {
     card.removeAttribute("data-tone");
     if (focused) result.focus({ preventScroll: true });
     if (!source) return;
-    for (const other of rows.values()) {
+    for (const other of pending.values()) {
       const edge = other.edges.find(edge => edge.target === number);
-      if (!edge) continue;
-      if (ticketId) {
-        edge.row.append(ticketLink(board, ticketId));
-      } else {
-        edge.input.checked = false;
-        edge.row.remove();
-      }
+      if (edge) edge.row.append(ticketLink(board, ticketId));
     }
   }
   function update(promotions, current = revision, rejected = []) {
     revision = current;
-    for (const number of rejected) resolve(number);
+    if (!source) {
+      for (const number of rejected) resolve(number);
+    }
     for (const { number, ticketId } of promotions) resolve(number, ticketId);
     area.inert = false;
+    if (!source) return;
+    const excluded = new Set(rejected);
+    const active = new Map();
+    for (const [number, row] of pending) {
+      const declined = excluded.has(number);
+      row.rejection(declined, () => undo(number));
+      if (!declined) active.set(number, row);
+      for (const edge of row.edges) edge.row.hidden = excluded.has(edge.target);
+    }
+    rows = active;
     validate();
   }
   area.addEventListener("input", validate);

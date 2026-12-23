@@ -136,6 +136,7 @@ public class BoardSettingsManager {
           : overrides.toBuilder().cacheSeconds(previous.cacheSeconds()).build();
       store.saveBoard(board, updated);
       if (updated.aiOnlyTesting() != previous.aiOnlyTesting()
+          || updated.quickRegister() != previous.quickRegister()
           || !updated.showWhip().equals(previous.showWhip())
           || !updated.runningPlacement().equals(previous.runningPlacement())) {
         events.publishEvent(new BoardLayoutChanged(board));
@@ -151,6 +152,7 @@ public class BoardSettingsManager {
     return base.toBuilder().testingBranch(source.testingBranch())
         .aiOnlyTesting(source.aiOnlyTesting())
         .editTicketDrafts(source.editTicketDrafts())
+        .quickRegister(source.quickRegister())
         .maxFactCharacters(source.maxFactCharacters())
         .build();
   }

@@ -48,11 +48,12 @@ public record MaintenanceOperation(Scope scope, Path target, String fingerprint)
           + "\nSource " + MavenDistribution.URL + "\nSHA-256 " + MavenDistribution.SHA256
           + "\nExtract to a new directory and verify installed bytes. PATH stays unchanged.";
     };
+    final String identity = scope == Scope.CODEBASE_MEMORY ? "Release cache " : "File identity ";
     return "Operation " + name() + " · " + scope + "\n" + action + "\nTarget " + target
         + "\nAccess " + (scope == Scope.ADMINISTRATOR
             ? "Administrator. Requires existing machine installation rights. No automatic elevation."
             : "Current user. No elevation.")
-        + (fingerprint.isEmpty() ? "" : "\nFile identity " + fingerprint);
+        + (fingerprint.isEmpty() ? "" : "\n" + identity + fingerprint);
   }
 
   public String review(MaintenancePlan plan) {
