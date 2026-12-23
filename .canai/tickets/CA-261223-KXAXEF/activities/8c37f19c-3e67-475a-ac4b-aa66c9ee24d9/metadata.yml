@@ -1,0 +1,10 @@
+ticketId: "CA-261223-KXAXEF"
+id: "8c37f19c-3e67-475a-ac4b-aa66c9ee24d9"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "1e388085-d550-4b33-a454-60fef81f69f7"
+interval:
+  startMs: 788589
+  endMs: 801844
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"
