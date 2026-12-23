@@ -1,0 +1,9 @@
+ticketId: "CA-261223-R7VA29"
+id: "bb464fde-92aa-307a-ae26-82b5cb72c18b"
+source: "1f466375e9b54873a711a1204b7c84fa86f7eece"
+inputs:
+  sourceBranch: "canai/CA-261223-R7VA29"
+  source: "1f466375e9b54873a711a1204b7c84fa86f7eece"
+  targetBranch: "test"
+  target: "06ed2d9ede5bbc3affae070896ae61e398f4d5bc"
+publicationIteration: 1
