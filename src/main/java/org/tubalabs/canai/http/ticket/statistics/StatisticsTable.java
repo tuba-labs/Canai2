@@ -12,9 +12,7 @@ record StatisticsTable(List<Entry> rows, List<Entry> totals) {
   private static final List<View> VIEWS = List.of(
       new View("all", item -> true),
       new View("implementation", StatisticsTable::implementation),
-      new View("without", item -> !item.label().equals(WorkflowWindow.MANUAL_TESTING)),
-      new View("running", Statistic::inRunningColumn),
-      new View("running-implementation", item -> item.inRunningColumn() && implementation(item)));
+      new View("without", item -> !item.label().equals(WorkflowWindow.MANUAL_TESTING)));
 
   static StatisticsTable from(List<Row> rows, Row total) {
     final List<Entry> entries = new ArrayList<>();
