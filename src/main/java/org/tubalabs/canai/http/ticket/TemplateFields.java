@@ -136,6 +136,6 @@ record TemplateFields(List<String> included) {
             .orElse(base.implementationEngine()),
         choices.aliases().selection(template.categories()), List.of(), null,
         Objects.toString(fields.ticketType(), base.ticketType()),
-        Objects.toString(fields.scope(), "READ_ONLY"), fields.resource());
+        Objects.toString(fields.scope(), "READ_ONLY"), fields.resource(), "");
   }
 }

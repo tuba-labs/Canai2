@@ -11,13 +11,23 @@ import java.util.function.BiFunction;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.ticket.execution.SubtaskCommand;
 import org.tubalabs.canai.app.ticket.execution.TestingOperations;
 
 @Component
 record TestingTools(TestingOperations operations) implements BoardToolSet {
   record Call(BoardBaseDbo board, UUID exchange, Optional<String> source,
-              Optional<String> target, List<String> reviewedFiles, List<?> goalResults) {
+              Optional<String> target, List<String> reviewedFiles, List<?> goalResults,
+              Optional<SubtaskCommand> subtask) {
+    Call(BoardBaseDbo board, UUID exchange, Optional<String> source, Optional<String> target,
+        List<String> reviewedFiles, List<?> goalResults) {
+      this(board, exchange, source, target, reviewedFiles, goalResults, Optional.empty());
+    }
+
     Optional<String> execute(TestingOperations operations) {
+      if (subtask != null && subtask.isPresent()) {
+        return operations.subtask(board, exchange, subtask.get());
+      }
       return operations.invoke(board, exchange, source, target, reviewedFiles,
           goalResults == null ? List.of() : goalResults);
     }
@@ -34,7 +44,12 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
     return List.of(
         tool("refresh_testing", "Commit reviewed edits and integrate testing. Implement first "
             + "unless reconciling a possible publication. On NO_CHANGES, continue implementing.",
-            Map.of(), execute),
+            Map.of("subtask", Map.of("type", "object", "additionalProperties", false,
+                "required", List.of("action", "sequence", "item", "evidence"),
+                "properties", Map.of("action", Map.of("type", "string",
+                    "enum", List.of("status", "complete", "correct", "fail", "inspect")),
+                    "sequence", Map.of("type", "integer"), "item", Map.of("type", "integer"),
+                    "evidence", Map.of("type", "string")))), execute),
         tool("publish_testing", "Publish the READY source against its exact target. "
             + "Use [] for reviewedFiles except for Micro. When AI tests are enabled, "
             + "include the final goalResults array. Never publish with a failed goal.",
@@ -46,7 +61,7 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
   private static BoardTool tool(String name, String help, Map<String, Object> fields,
       BiFunction<Call, Run, String> execute) {
     final List<String> required = fields.keySet().stream()
-        .filter(field -> !field.equals("goalResults")).toList();
+        .filter(field -> !field.equals("goalResults") && !field.equals("subtask")).toList();
     final Tool tool = Tool.builder(name, Map.<String, Object>of("type", "object",
         "properties", fields, "additionalProperties", false, "required", required))
         .description(help).annotations(ToolAnnotations.builder().readOnlyHint(false)
@@ -63,7 +78,9 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
         return execute.apply(new Call(scope.board(), scope.implementation().orElseThrow(),
             Optional.ofNullable((String) args.get("source")),
             Optional.ofNullable((String) args.get("target")), reviewed,
-            args.get("goalResults") instanceof List<?> goals ? goals : List.of()),
+            args.get("goalResults") instanceof List<?> goals ? goals : List.of(),
+            args.get("subtask") instanceof Map<?, ?> values
+                ? Optional.of(SubtaskCommand.parse(values)) : Optional.empty()),
             scope.run().orElseThrow());
       }).orElse("NOT_AUTHORIZED");
       return CallToolResult.builder().addTextContent(result).isError(result.startsWith("BLOCKED")

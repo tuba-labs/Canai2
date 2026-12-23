@@ -138,6 +138,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
@@ -586,6 +587,54 @@ class TicketRegistrationControllerTest {
         .andExpect(status().is3xxRedirection());
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
     assertThat(store.tested(id, 1)).isEmpty();
+  }
+
+  @Test
+  void sequentialRegistrationAndRecovery(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("sequence", "Library", true);
+    final BoardBaseDbo board = boards.find("sequence").orElseThrow();
+    final String path = "/r/sequence/tickets";
+    final MvcResult form = mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Create with AI"))).andReturn();
+    final String names = "Delta\r\nAlpha\r\nDelta\r\n" + "Beta\n".repeat(29997);
+    final MvcResult saved = mvc.perform(submit(form, board.id()).param("priority", "HIGH")
+        .param("ticketType", "SEQUENTIAL").param("title", "Update catalog")
+        .param("description", "Update each unit and check its labels.").param("subtasks", names))
+        .andExpect(redirectedUrl("/r/sequence/")).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final TicketGitRepoStorage store = all.forBoard(board);
+    assertThat(store.subtasks().names(id).lines().toList()).isEqualTo(names.lines().toList());
+    final String home = mvc.perform(get("/r/sequence/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(home).containsOnlyOnce("data-board-card=\"" + id + "\"")
+        .contains("1/30000", "Delta").doesNotContain("Beta");
+    final String detail = path + "/" + id;
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
+        .status(TicketStatus.RUNNING).ready(false).ticketSubState(Optional.of(
+            TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketPromptRequestDbo work = store.prompts().create(id, PromptType.IMPLEMENTATION,
+        running.suggestedImplementationEngine(), "Fixture", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, work.id(), true,
+        "Fixture", work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    final SubtaskWorkflow workflow = new SubtaskWorkflow(names.lines().toList());
+    store.subtasks().record(store.subtasks().progress(id),
+        workflow.failed(store.subtasks().progress(id), work.id()), 1,
+        "Failed", "Missing label", "");
+    store.recordWorkFailure(new TicketWorkFailureDbo(id, work.id(), "Missing label",
+        TicketWorkFailureDbo.Kind.AGENT));
+    final MvcResult failure = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
+    final String html = failure.getResponse().getContentAsString();
+    assertThat(html).contains("Attempt 1", "Missing label", "Ask AI", ">Retry<",
+        "Skip subtask", "Skip all failing subtasks after N retries", "Cancel all",
+        "Stop here and merge").doesNotContain(">Cancel ticket<");
+    mvc.perform(withToken(post(detail + "/subtasks"), failure)
+        .param("version", Long.toString(running.version())).param("blocker", work.id().toString())
+        .param("decision", "AUTOMATIC").param("retries", "2"))
+        .andExpect(status().is3xxRedirection());
+    assertThat(store.subtasks().progress(id).limit()).contains(2);
+    assertThat(store.currentRetry(id)).isPresent();
   }
 
   @Test

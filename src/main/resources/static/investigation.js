@@ -521,6 +521,7 @@ function show(next) {
     context?.finish();
     byId("investigation-engine")?.remove();
     composer.elements.ticket?.remove();
+    byId("subtask-question")?.remove();
     byId("ticket-hint")?.remove();
     composer.elements.dreamRun?.remove();
     composer.elements.dreamReview?.remove();

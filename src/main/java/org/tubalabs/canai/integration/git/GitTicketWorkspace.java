@@ -60,6 +60,10 @@ public interface GitTicketWorkspace {
 
   void requireReviewed(Checkout checkout);
 
+  String checkpoint(Path board, Checkout checkout, String message);
+
+  void isolateFailedItem(Path board, Checkout checkout);
+
   String publish(Path board, Checkout checkout, String commitMessage);
 
   @Builder(toBuilder = true)
