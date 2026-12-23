@@ -1,0 +1,18 @@
+ticketId: "CA-261223-RGWVH3"
+id: "0c3884d7-c31b-4b94-824e-262b8de69b2d"
+successfullyCalled: true
+timestamp: "2026-12-23T08:31:33.0019927Z"
+tokenUse:
+  inputTokens: 5170
+  cachedInputTokens: 3072
+  outputTokens: 8
+timing:
+  elapsedMs: 3148
+  testMs: 0
+  commandMs: 0
+  modelMs: 1117
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00024452"
