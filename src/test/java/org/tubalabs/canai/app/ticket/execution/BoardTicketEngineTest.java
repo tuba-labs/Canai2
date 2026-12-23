@@ -1678,33 +1678,219 @@ class BoardTicketEngineTest {
     verify(operations).execute(any(), any(), any());
   }
 
-  @Test
-  void codebaseInstallationWaitsForApprovalAndVerification() throws IOException {
-    final TicketGitRepoStorage store = tickets.forBoard(board);
-    final Maintenance request = new Maintenance(Maintenance.Scope.CODEBASE_MEMORY, "");
-    final TicketId id = maintenance(store, request);
+  private static final Maintenance CODEBASE =
+      new Maintenance(Maintenance.Scope.CODEBASE_MEMORY, "");
+
+  private TicketId planInstallation(TicketGitRepoStorage store) throws IOException {
+    final TicketId id = maintenance(store, CODEBASE);
     final Path source = boards.sourceCheckoutDirectory(board);
-    final MaintenanceOperation install =
-        new MaintenanceOperation(request.scope(), home.resolve("codebase-memory-mcp"), "");
-    doReturn(install).when(operations).inspect(source, request, false);
-    doReturn("Verified installation").when(operations).execute(source, request, install);
+    final MaintenanceOperation install = new MaintenanceOperation(CODEBASE.scope(),
+        home.resolve("codebase-memory-mcp"), home.resolve("release.zip").toString());
+    doReturn(install).when(operations).inspect(source, CODEBASE, false);
+    doReturn("Verified installation").when(operations).execute(source, CODEBASE, install);
     doReturn("Archive local-release.zip\nMatching SHA-256 abc123")
         .when(operations).verifyCodebaseInstallation();
     when(harness.start(any())).thenReturn(completed(PLAN.replace("INSPECT", install.name())));
     run(next(""));
-    assertThat(store.input().current(id)).isPresent();
+    final TicketInputDbo round = store.input().current(id).orElseThrow();
+    assertThat(store.inputQuestions().list(id, round.id())).singleElement()
+        .satisfies(question -> assertThat(question.question()).contains(install.describe(),
+            "CBM Lens", "release.zip", "Current user. No elevation.", "SHA-256"));
     verify(operations, never()).execute(any(), any(), any());
+    return id;
+  }
+
+  @Test
+  void codebaseRejectionArchivesWithoutInstalling() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = planInstallation(store);
+    review(store, id, MaintenanceApproval.Decision.REJECT, "Stop");
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(eligible()).isEmpty();
+    verify(operations, never()).execute(any(), any(), any());
+  }
+
+  @Test
+  void codebaseInstallationWaitsForApprovalAndVerification() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = planInstallation(store);
+    final Path source = boards.sourceCheckoutDirectory(board);
+    final MaintenanceOperation install = operations.inspect(source, CODEBASE, false);
     final UUID plan = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
     when(harness.start(any())).thenReturn(confirm(plan), completed("""
         {"outcome":"verified","evidence":"Verified installed binary."}
         """));
     run(next(""));
     run(next(""));
-    verify(operations).execute(source, request, install);
+    verify(operations).execute(source, CODEBASE, install);
     verify(harness).start(argThat(call -> call.access() == Access.READ_ONLY
         && call.prompt().contains("Archive local-release.zip")
         && call.prompt().contains("Matching SHA-256 abc123")));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.maintenanceEvents().list(id)).extracting(MaintenanceEventDbo::phase)
+        .containsExactlyInAnyOrder(MaintenanceEventDbo.Phase.APPROVED,
+            MaintenanceEventDbo.Phase.STARTED, MaintenanceEventDbo.Phase.APPLIED,
+            MaintenanceEventDbo.Phase.VERIFIED);
+  }
+
+  @Test
+  void codebaseApprovalWaitsForAnExclusiveWorker() throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = planInstallation(store);
+    final TicketId other = implementationTicket(store);
+    final StartupChecks startup = mock(StartupChecks.class);
+    when(startup.ready()).thenReturn(true);
+    final CountDownLatch finish = new CountDownLatch(1);
+    final BoardTicketWorkflow hold = spy(workflow);
+    doAnswer(call -> {
+      final TicketExecution execution = call.getArgument(0);
+      finish.await(10, TimeUnit.SECONDS);
+      store.tickets().saveTicket(execution.ticket().toBuilder().ready(false).build());
+      return null;
+    }).when(hold).run(any(), argThat(ticket -> ticket.id().equals(other)));
+    final BoardTicketEngine engine =
+        new BoardTicketEngine(startup, settings, queue, hold, admission);
+    try {
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).containsExactly(other);
+      final UUID plan = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+      when(harness.start(any())).thenReturn(confirm(plan));
+      engine.poll();
+      assertThat(store.metadata(id).ready()).isTrue();
+      verify(operations, never()).execute(any(), any(), any());
+      finish.countDown();
+      await().until(() -> engine.activeTickets(board.id()).isEmpty());
+      engine.poll();
+      await().until(() -> store.metadata(id).ticketSubState()
+          .filter(TicketStatus.RUNNING.substate().MAINTENANCE_VERIFY::equals).isPresent());
+      verify(operations).execute(any(), eq(CODEBASE), any());
+      assertThat(store.input().history(id)).hasSize(1);
+    } finally {
+      finish.countDown();
+      engine.beginDrain();
+      engine.awaitIdle();
+    }
+  }
+
+  @Test
+  void codebaseInterruptedConfirmationRecoversOnTheSameServer() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = planInstallation(store);
+    final UUID plan = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.MAINTENANCE_EXECUTE,
+        new PromptInput.Saved(id));
+    store.startWork(id, store.metadata(id).version(), ENGINE, prompt);
+    final TicketGitRepoStorage fresh = reopened();
+    final TicketWorkCandidate recovery = queue.scan(settings.loadScheduling(),
+        Instant.now().plus(Duration.ofDays(1)), key -> false).getFirst();
+    when(harness.start(any())).thenReturn(confirm(plan));
+    run(new TicketWorkCandidate(board, fresh, fresh.metadata(id), recovery.tier(),
+        recovery.cutoff(), Instant.MAX));
+    assertThat(fresh.input().history(id)).hasSize(1);
+    assertThat(fresh.maintenanceEvents().list(id))
+        .anyMatch(event -> event.detail().contains("original approval"));
+    verify(operations).execute(any(), eq(CODEBASE), any());
+  }
+
+  @Test
+  void codebaseFailedConfirmationRetryRetainsApproval() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = planInstallation(store);
+    final UUID plan = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    when(harness.start(any())).thenReturn(completed("""
+        {"outcome":"failed","reason":"Interrupted during confirmation.","progress":"Read only."}
+        """), confirm(plan));
+    run(next(""));
+    verify(operations, never()).execute(any(), any(), any());
+    final UUID failed = store.blocker(id).orElseThrow().reference();
+    store.retryExecution(id, store.metadata(id).version(), failed);
+    run(next(""));
+    assertThat(store.input().history(id)).hasSize(1);
+    verify(operations).execute(any(), eq(CODEBASE), any());
+  }
+
+  @Test
+  void codebaseExpiredApprovalRecordsQueueDelay() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = planInstallation(store);
+    approvals = new MaintenanceApproval(prompts, operations,
+        Clock.offset(Clock.systemUTC(), Duration.ofHours(-1)));
+    review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    run(next(""));
+    assertThat(store.maintenanceEvents().list(id)).anySatisfy(event ->
+        assertThat(event.detail()).contains("expired", "queued", "Installation did not start"));
+    verify(operations, never()).execute(any(), any(), any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"package", "version", "destination", "privileges"})
+  void codebaseDriftDuringConfirmationStopsBeforeStart(String change) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = planInstallation(store);
+    final UUID plan = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    final Path source = boards.sourceCheckoutDirectory(board);
+    final MaintenanceOperation approved = operations.inspect(source, CODEBASE, false);
+    final MaintenanceOperation changed = new MaintenanceOperation(
+        change.equals("privileges") ? Maintenance.Scope.ADMINISTRATOR : approved.scope(),
+        switch (change) {
+          case "destination" -> home.resolve("other");
+          case "version" -> home.resolve("canai-cbm-0.14.0/codebase-memory-mcp");
+          default -> approved.target();
+        }, change.equals("package") ? "different-release.zip" : approved.fingerprint());
+    when(harness.start(any())).thenAnswer(call -> {
+      doReturn(changed).when(operations).inspect(source, CODEBASE, false);
+      return confirm(plan);
+    });
+    run(next(""));
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MAINTENANCE_PLAN);
+    final String reason = change.equals("version") ? "destination" : change;
+    assertThat(store.maintenanceEvents().list(id))
+        .noneMatch(event -> event.phase() == MaintenanceEventDbo.Phase.STARTED)
+        .anySatisfy(event -> assertThat(event.detail())
+            .contains(reason, "Installation did not start"));
+    verify(operations, never()).execute(any(), any(), any());
+  }
+
+  @Test
+  void codebaseCopiedHistoryHasNoLocalPermission() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = planInstallation(store);
+    review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    final BoardBaseDbo other = secondBoard();
+    final TicketGitRepoStorage copy = tickets.forBoard(other);
+    final Path relative = Path.of(".canai/tickets").resolve(id.value());
+    FileSystemUtils.copyRecursively(store.checkout().resolve(relative),
+        copy.checkout().resolve(relative));
+    copy.refresh();
+    run(new TicketWorkCandidate(other, copy, copy.metadata(id), Tier.NEEDS_INPUT,
+        Instant.MIN, Instant.MAX));
+    assertThat(copy.maintenanceEvents().list(id)).anySatisfy(event ->
+        assertThat(event.detail()).contains("No local approval", "Installation did not start"));
+    verify(operations, never()).execute(any(), any(), any());
+  }
+
+  @Test
+  void codebaseCrashAfterStartPreservesEvidenceAndCannotReplay() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = planInstallation(store);
+    final UUID plan = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    final TicketDbo queued = store.tickets().find(id).orElseThrow();
+    when(harness.start(any())).thenReturn(confirm(plan));
+    doThrow(new IllegalStateException("Simulated crash")).when(operations)
+        .execute(any(), eq(CODEBASE), any());
+    assertThatThrownBy(() -> run(next(""))).hasMessageContaining("Simulated crash");
+    final TicketGitRepoStorage fresh = reopened();
+    assertThat(approvals.consume(fresh, queued, boards.sourceCheckoutDirectory(board))).isEmpty();
+    run(new TicketWorkCandidate(board, fresh, fresh.metadata(id), Tier.RECOVERY,
+        Instant.now().plus(Duration.ofDays(1)), Instant.MAX));
+    assertThat(fresh.maintenanceEvents().list(id))
+        .allMatch(event -> event.planId().equals(plan))
+        .anyMatch(event -> event.detail().contains("Attempt started"))
+        .anyMatch(event -> event.detail().contains("Installation already started"));
+    assertThat(fresh.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MAINTENANCE_PLAN);
+    verify(operations).execute(any(), eq(CODEBASE), any());
   }
 
   @Test
