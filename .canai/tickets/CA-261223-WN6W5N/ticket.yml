@@ -1,0 +1,23 @@
+id: "CA-261223-WN6W5N"
+version: 2
+title: "When using non standard board color scrollbars sometimes look bad"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T16:12:47.0717721Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

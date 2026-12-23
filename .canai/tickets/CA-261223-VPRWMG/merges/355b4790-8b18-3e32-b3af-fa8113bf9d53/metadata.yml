@@ -1,10 +1,9 @@
 ticketId: "CA-261223-VPRWMG"
 id: "355b4790-8b18-3e32-b3af-fa8113bf9d53"
-source: "c078cf881812bf65a1043f6a478258f7e3525145"
+source: "1c82728f856bb23b09065905d86b58af3fc6bd90"
 inputs:
   sourceBranch: "canai/CA-261223-VPRWMG"
-  source: "c078cf881812bf65a1043f6a478258f7e3525145"
+  source: "1c82728f856bb23b09065905d86b58af3fc6bd90"
   targetBranch: "test"
-  target: "b4d760462a49c54a0ca039b3d723fb2553fbacf8"
-verified: "b70cbbdf0f122d9e5f175bbaf9abc6a3421d61ad"
+  target: "36461b989741c50ac0a0f6df707b9f25c674f3ad"
 publicationIteration: 1

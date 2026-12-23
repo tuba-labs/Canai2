@@ -1,0 +1,10 @@
+ticketId: "CA-261223-JCK5E8"
+id: "a27a413d-6848-4a6d-941d-81af4ec231ae"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "891815b4-d2ec-4be7-8680-bef51296bc7f"
+interval:
+  startMs: 8759
+  endMs: 62247
+  activity: "RESEARCHING"
+  source: "REPORTED"

@@ -1,0 +1,9 @@
+ticketId: "CA-261223-PYLFV7"
+id: "4ae875ad-e293-3ee3-bac3-6747b64f3101"
+source: "0527b22ca11f9719171cb01ebcdc9ecd28d27892"
+inputs:
+  sourceBranch: "canai/CA-261223-PYLFV7"
+  source: "0527b22ca11f9719171cb01ebcdc9ecd28d27892"
+  targetBranch: "test"
+  target: "36461b989741c50ac0a0f6df707b9f25c674f3ad"
+publicationIteration: 1
