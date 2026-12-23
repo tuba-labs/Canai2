@@ -38,7 +38,8 @@ board.addEventListener("click", async event => {
   status.textContent = "Requesting deployment…";
   try {
     const response = await mutate(button.dataset.url, {
-      method: "POST", body: new URLSearchParams({ ticketToken: "" }),
+      method: "POST", progress: "Requesting deployment…", trigger: button,
+      body: new URLSearchParams({ ticketToken: "" }),
       signal: AbortSignal.timeout(15000)
     });
     if (!response.ok) throw new Error();

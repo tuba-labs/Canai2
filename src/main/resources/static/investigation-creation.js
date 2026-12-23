@@ -91,6 +91,7 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
   title.setAttribute("role", "status");
   const bar = element("progress");
   bar.setAttribute("aria-label", "Tickets registered");
+  bar.hidden = true;
   const settings = [
     "Maximum " + order.maximum, order.ready ? "Mark ready" : "Leave unready",
     order.skipDesign ? "Skip design" : "Design stage", order.aiTests ? "AI tests" : "No AI tests"
@@ -140,11 +141,13 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
         const accepted = await submit(path, { command, version }, text => error.textContent = text);
         if (accepted) {
           version = null;
+          bar.hidden = command === "STOP" || command === "PAUSE";
           title.textContent = command === "PAUSE" || command === "STOP"
             ? "Finishing the current batch…" : "Starting ticket creation…";
         }
       } finally {
-        sending = controls.inert = false;
+        sending = false;
+        controls.inert = !version;
         refresh();
       }
     });
@@ -161,6 +164,8 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
     if (state.estimate) {
       bar.max = Math.max(state.registered, state.estimate);
       bar.value = state.registered;
+    } else {
+      bar.removeAttribute("value");
     }
     remaining.textContent = state.remaining ? "Remaining work · " + state.remaining : "";
     remaining.hidden = !state.remaining;
