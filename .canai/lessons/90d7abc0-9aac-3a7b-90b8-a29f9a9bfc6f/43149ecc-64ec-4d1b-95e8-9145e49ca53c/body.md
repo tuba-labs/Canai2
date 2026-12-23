@@ -1,0 +1,1 @@
+Imported thread IDs cannot prove ownership. Keep local receipts for later Ask AI forks. Require a unique match to board, ticket, operation and exchange before reuse, even with valid-looking history.

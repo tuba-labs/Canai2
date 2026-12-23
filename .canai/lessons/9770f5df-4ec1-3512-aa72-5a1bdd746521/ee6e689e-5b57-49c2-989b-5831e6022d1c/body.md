@@ -1,0 +1,1 @@
+An inert form hides its live progress from assistive technology. Put status outside the form and wait for inert to clear before asserting async errors. A timer can beat response parsing.

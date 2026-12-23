@@ -1,0 +1,11 @@
+id: "8d9da9fd-e4df-3d49-a8a6-c449e1af8b78"
+revision: "25508fa8-4ff4-4683-beeb-aefa2664acee"
+base: "e2a81f5b-636e-490b-843f-0a353a286c8f"
+deleted: false
+summary: "Disambiguate historical reply contracts by matching their complete trusted\
+  \ schemas."
+count: 1
+origin:
+  ticketId: "CA-261221-2J87N9"
+  exchange: "e2a81f5b-636e-490b-843f-0a353a286c8f"
+  source: "6abce537f3c8176e86bc2ed91ecd13b5edc8b17c"

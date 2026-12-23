@@ -1,0 +1,10 @@
+id: "e255c039-ad65-3624-a4a3-4f7729bd8974"
+revision: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
+base: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
+deleted: true
+summary: "Use a saved investigation when probing browser reconnection across deployments."
+count: 1
+origin:
+  ticketId: "CA-261220-KVAX9K"
+  exchange: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
+  source: "2658122eb1bc5636ca532f5b5b5ded3f9bcbd1a1"

@@ -1,0 +1,11 @@
+id: "33fa4931-6b4c-3fb4-871a-8915ef8a78cc"
+revision: "b20164e5-8ed8-431f-8d2f-6a19881611b0"
+base: "b20164e5-8ed8-431f-8d2f-6a19881611b0"
+deleted: true
+summary: "Exercise cancellation before the first test iteration when checking maintenance\
+  \ acceptance."
+count: 1
+origin:
+  ticketId: "CA-261221-4KFGEK"
+  exchange: "b20164e5-8ed8-431f-8d2f-6a19881611b0"
+  source: "653292d368d062aee51ab22cb61a5762bb0139e4"

@@ -1,0 +1,10 @@
+id: "44ee11da-a9fb-37d3-a636-6158d3543851"
+revision: "fd2155b4-e752-4d96-babf-091b385b9ae2"
+base: "c5dabe3a-fe67-496f-aefc-ee3cfa2e834e"
+deleted: false
+summary: "Read existing ticket evidence before opening the write journal"
+count: 1
+origin:
+  ticketId: "CA-261219-Z25EUV"
+  exchange: "c5dabe3a-fe67-496f-aefc-ee3cfa2e834e"
+  source: "b621c80ae812dedab0603360048312a9dbe96c00"

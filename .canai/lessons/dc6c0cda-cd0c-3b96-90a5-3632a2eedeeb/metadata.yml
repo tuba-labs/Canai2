@@ -1,7 +1,7 @@
 id: "dc6c0cda-cd0c-3b96-90a5-3632a2eedeeb"
 revision: "edec492a-cad9-4454-b39e-51e261a0b4cd"
 base: "6c3ec3f4-f0f0-4ed8-a17d-152e9c8e5090"
-deleted: false
+deleted: true
 summary: "Validate live Matrix recipient signatures independently of cached device\
   \ inventory."
 count: 1

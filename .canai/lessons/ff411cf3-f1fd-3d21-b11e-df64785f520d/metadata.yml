@@ -1,0 +1,10 @@
+id: "ff411cf3-f1fd-3d21-b11e-df64785f520d"
+revision: "e8a55068-4779-40db-a456-37e573a25a64"
+base: "ccc384a4-332f-4010-a635-b9be03fa1632"
+deleted: false
+summary: "Prepare browser audio before acquiring the cross-tab playback lock."
+count: 1
+origin:
+  ticketId: "CA-261219-4RY32K"
+  exchange: "ccc384a4-332f-4010-a635-b9be03fa1632"
+  source: "adc07257980151be567b6b259d681c6673899679"

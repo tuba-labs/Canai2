@@ -1,0 +1,10 @@
+id: "6917735c-d741-3e71-bd3a-0846929c61d0"
+revision: "3144422f-44f5-4096-b42d-e104c6faf386"
+base: "a1a63596-c295-4a11-b90f-308a27be30cb"
+deleted: false
+summary: "Recover uncertain publication acknowledgements before retrying delivery"
+count: 1
+origin:
+  ticketId: "CA-261219-3NYFXR"
+  exchange: "a1a63596-c295-4a11-b90f-308a27be30cb"
+  source: "dba37dc7dadeaa4d1a849618763fede883b57787"

@@ -1,0 +1,11 @@
+id: "8631c3e1-2b03-32ef-a802-ef0d87bce68c"
+revision: "b201a2af-05b5-478d-a8dc-d29b335ddab6"
+base: "b201a2af-05b5-478d-a8dc-d29b335ddab6"
+deleted: true
+summary: "Verify Matrix login and delivery through a private HTTPS endpoint and a\
+  \ separate recipient device."
+count: 1
+origin:
+  ticketId: "CA-261220-ZSRQXY"
+  exchange: "b201a2af-05b5-478d-a8dc-d29b335ddab6"
+  source: "a83d9a2625fca950757ba45a9aec4c024095b0f1"

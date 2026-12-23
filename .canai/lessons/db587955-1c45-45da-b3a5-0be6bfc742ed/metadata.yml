@@ -1,6 +1,6 @@
 id: "db587955-1c45-45da-b3a5-0be6bfc742ed"
 revision: "db587955-1c45-45da-b3a5-0be6bfc742ed"
-deleted: false
+deleted: true
 summary: "Trace changed APIs and workflow contracts into cleanly merged callers and\
   \ test fixtures."
 count: 1

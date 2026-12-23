@@ -1,0 +1,10 @@
+id: "411b9c64-c39f-3cad-9074-db503b2499e6"
+revision: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"
+base: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"
+deleted: true
+summary: "Keep ticket access checks independent of board synchronization locks."
+count: 1
+origin:
+  ticketId: "CA-261221-5J5TMW"
+  exchange: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"
+  source: "6afeb3494d07d2c632f5121b48e38b77bbc23f57"

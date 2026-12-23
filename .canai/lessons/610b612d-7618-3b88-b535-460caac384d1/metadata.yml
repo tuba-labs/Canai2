@@ -1,0 +1,10 @@
+id: "610b612d-7618-3b88-b535-460caac384d1"
+revision: "bba66854-68b5-4250-8fe3-573319aa2f7e"
+base: "bba66854-68b5-4250-8fe3-573319aa2f7e"
+deleted: true
+summary: "Evaluate configurable fact limits when rendering prompts."
+count: 1
+origin:
+  ticketId: "CA-261219-5A9C23"
+  exchange: "bba66854-68b5-4250-8fe3-573319aa2f7e"
+  source: "2906417e2758a38c46dce626c0d2ff8c09a2da2e"

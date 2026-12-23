@@ -1,0 +1,1 @@
+Mix saved and legacy prices for identical model usage. Change rates and expect only legacy costs to move. Sum before rounding. Three $0.016 charges display as $0.05 together.

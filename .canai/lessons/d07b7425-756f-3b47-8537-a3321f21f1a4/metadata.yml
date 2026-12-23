@@ -1,0 +1,11 @@
+id: "d07b7425-756f-3b47-8537-a3321f21f1a4"
+revision: "a15aef50-78c7-4aa0-b940-9e290a9105f2"
+base: "a15aef50-78c7-4aa0-b940-9e290a9105f2"
+deleted: true
+summary: "Test Slack transport failures separately from API-level errors and missing\
+  \ thread parents."
+count: 1
+origin:
+  ticketId: "CA-261219-GE32EE"
+  exchange: "a15aef50-78c7-4aa0-b940-9e290a9105f2"
+  source: "1c74dedf2f8116fa20d531f3d0ead2c3713c2ec5"

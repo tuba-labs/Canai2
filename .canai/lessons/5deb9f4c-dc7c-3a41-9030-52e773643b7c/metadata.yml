@@ -1,0 +1,11 @@
+id: "5deb9f4c-dc7c-3a41-9030-52e773643b7c"
+revision: "c5a59803-ab53-4a78-a76f-e233f262c7dd"
+base: "c5a59803-ab53-4a78-a76f-e233f262c7dd"
+deleted: true
+summary: "Bind reviewed multi-file GitHub updates to the expected branch revision\
+  \ atomically."
+count: 1
+origin:
+  ticketId: "CA-261220-GT72EA"
+  exchange: "c5a59803-ab53-4a78-a76f-e233f262c7dd"
+  source: "47508fac9daf4641f6043142b447dc1e1f68d969"

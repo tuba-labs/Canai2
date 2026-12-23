@@ -1,0 +1,10 @@
+id: "26c845ea-0e26-3033-adf0-e09ca9aafbb3"
+revision: "d65fdc82-13a0-4581-9e77-416d9bfd79e8"
+base: "d65fdc82-13a0-4581-9e77-416d9bfd79e8"
+deleted: true
+summary: "Refresh time-dependent board labels on unchanged polls"
+count: 1
+origin:
+  ticketId: "CA-261219-ZK6BUV"
+  exchange: "d65fdc82-13a0-4581-9e77-416d9bfd79e8"
+  source: "b3881e07a7cc01ea099febad74948dd70c7f5966"

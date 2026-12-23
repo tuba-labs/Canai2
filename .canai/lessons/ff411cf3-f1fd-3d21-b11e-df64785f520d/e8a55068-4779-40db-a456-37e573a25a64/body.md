@@ -1,0 +1,1 @@
+Bound audio preparation before taking the Web Lock. Under it recheck eligibility, reserve the event and await playback. Undo failed playback, but keep the reservation if recording success fails.

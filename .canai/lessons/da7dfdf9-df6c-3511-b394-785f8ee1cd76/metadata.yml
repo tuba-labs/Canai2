@@ -1,0 +1,10 @@
+id: "da7dfdf9-df6c-3511-b394-785f8ee1cd76"
+revision: "08917a77-fce0-49bc-b05a-d5dd88fd4ed2"
+base: "08917a77-fce0-49bc-b05a-d5dd88fd4ed2"
+deleted: true
+summary: "Exclude review-generated archives from incremental evidence selection."
+count: 1
+origin:
+  ticketId: "CA-261221-UFX4RB"
+  exchange: "08917a77-fce0-49bc-b05a-d5dd88fd4ed2"
+  source: "5ae965f783edf6cf81715b99cdf08686a89ccef9"

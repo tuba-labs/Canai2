@@ -1,0 +1,10 @@
+id: "93cebf05-056d-375a-afef-f879f7bca13c"
+revision: "ef72156f-767b-4633-895d-4f20048fe78f"
+base: "587ed079-6c38-4a12-93e3-b6a0533b61da"
+deleted: false
+summary: "Check creation receipts when a remote branch appears at the requested commit."
+count: 1
+origin:
+  ticketId: "CA-261221-L4VP9D"
+  exchange: "587ed079-6c38-4a12-93e3-b6a0533b61da"
+  source: "f82a9b0a4828401eecc582877dc1f2a7f15f20cd"

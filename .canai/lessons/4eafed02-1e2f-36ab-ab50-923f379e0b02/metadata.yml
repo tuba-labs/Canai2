@@ -1,0 +1,11 @@
+id: "4eafed02-1e2f-36ab-ab50-923f379e0b02"
+revision: "4f4f6b78-7bb6-47b7-a9d3-3644b4f2eaa3"
+base: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
+deleted: false
+summary: "Test event-driven scheduling with real Spring listeners and a controlled\
+  \ executor."
+count: 1
+origin:
+  ticketId: "CA-261220-KVAX9K"
+  exchange: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
+  source: "2658122eb1bc5636ca532f5b5b5ded3f9bcbd1a1"

@@ -1,0 +1,1 @@
+After an uncertain Matrix send, keep the route, device, parent, event type and transaction ID. A later refusal cannot clear uncertainty. Recover any saved event ID before checking the parent.

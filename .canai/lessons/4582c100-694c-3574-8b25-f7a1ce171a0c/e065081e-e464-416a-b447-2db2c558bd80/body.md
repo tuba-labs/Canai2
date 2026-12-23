@@ -1,0 +1,1 @@
+TARGET_CHANGED also covers failed history checks. Auto-retry only with confirmed different revisions and evidence the result was not already published. Otherwise preserve the failure for review.

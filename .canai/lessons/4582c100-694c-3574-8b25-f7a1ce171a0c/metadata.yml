@@ -1,0 +1,10 @@
+id: "4582c100-694c-3574-8b25-f7a1ce171a0c"
+revision: "e065081e-e464-416a-b447-2db2c558bd80"
+base: "5ed1b3ee-11a3-4449-9eec-a314b0b90cbb"
+deleted: false
+summary: "Distinguish confirmed target changes from failed Git ancestry checks"
+count: 1
+origin:
+  ticketId: "CA-261220-4YLX3B"
+  exchange: "5ed1b3ee-11a3-4449-9eec-a314b0b90cbb"
+  source: "050b50ace47e52afc4e8f12da257c7a9313b097f"

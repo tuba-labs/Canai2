@@ -1,0 +1,10 @@
+id: "5ff10c3e-9854-3f09-a098-2ba3e590d858"
+revision: "f2c9cbdb-15d3-47d7-8ed3-8fbb60dc8fa6"
+base: "f2c9cbdb-15d3-47d7-8ed3-8fbb60dc8fa6"
+deleted: true
+summary: "Test operational links through each provider's rendered message."
+count: 1
+origin:
+  ticketId: "CA-261219-ZKMQ8C"
+  exchange: "f2c9cbdb-15d3-47d7-8ed3-8fbb60dc8fa6"
+  source: "b50bc9aa4735a23f815e1e616b9b0f55a24c4a7d"

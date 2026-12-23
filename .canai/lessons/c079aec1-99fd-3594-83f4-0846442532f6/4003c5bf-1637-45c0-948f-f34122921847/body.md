@@ -1,0 +1,1 @@
+Save the resumable upload session before media transfer. On interruption probe for completion or resume after the inclusive last byte. Hold ambiguous expired sessions for review to avoid duplicates.

@@ -1,0 +1,10 @@
+id: "d8675daa-1efa-3917-9132-53c6e474aaf6"
+revision: "f8ced794-d6d2-4520-a5ce-33cb4d8a6a73"
+base: "f8ced794-d6d2-4520-a5ce-33cb4d8a6a73"
+deleted: true
+summary: "Enumerate registered prompt definitions when testing bundled templates"
+count: 1
+origin:
+  ticketId: "CA-261220-JCCGP6"
+  exchange: "f8ced794-d6d2-4520-a5ce-33cb4d8a6a73"
+  source: "8f094f6c9cd7e5019f38d3d9052c08defe7dce91"

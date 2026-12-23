@@ -1,0 +1,1 @@
+A real 204 can expose a stream that cannot be rebuilt with a Blob. Pass bodyless statuses through. Test loopback success and lost acknowledgements, counting fetches, requests and accepted writes.

@@ -1,0 +1,1 @@
+An editor can change silently after an AI response. Compare entry, draft, request and selected revisions both on arrival and at acceptance, including changes that fire no input event.

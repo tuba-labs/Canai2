@@ -1,0 +1,1 @@
+Standby also runs startup code. Defer persistent initialization until ownership and reload cached aggregates on every reacquisition. Test a second owner writing before the first returns.

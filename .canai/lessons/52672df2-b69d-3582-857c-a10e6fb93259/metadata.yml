@@ -1,0 +1,10 @@
+id: "52672df2-b69d-3582-857c-a10e6fb93259"
+revision: "f877d784-e090-4f2b-9010-93fc0a5444d4"
+base: "ebce1fdc-d58c-474f-bb17-c752d14a8c82"
+deleted: false
+summary: "Synchronize deployment probes with worker detachment and admission state."
+count: 1
+origin:
+  ticketId: "CA-261220-UEM68T"
+  exchange: "ebce1fdc-d58c-474f-bb17-c752d14a8c82"
+  source: "b7e1965d9a1f372a0d093bc08f4821a971534f3d"

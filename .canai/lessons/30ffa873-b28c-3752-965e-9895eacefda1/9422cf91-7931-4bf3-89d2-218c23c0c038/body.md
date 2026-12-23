@@ -1,0 +1,1 @@
+MCP validation can fail before the tool handler runs. Count authenticated calls to registered tools once around dispatch, including error results. Exclude discovery and rejected authentication.

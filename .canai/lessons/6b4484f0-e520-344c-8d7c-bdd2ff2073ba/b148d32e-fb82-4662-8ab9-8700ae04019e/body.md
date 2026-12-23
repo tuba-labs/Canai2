@@ -1,0 +1,1 @@
+Future cancellation can precede exit. Reserve before claiming work and release on exit or failed submission. Drain before cleanup. After reacquisition reject stale callbacks even at equal intervals.

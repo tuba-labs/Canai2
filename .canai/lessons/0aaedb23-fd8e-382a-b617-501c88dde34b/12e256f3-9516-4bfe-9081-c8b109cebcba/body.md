@@ -1,0 +1,1 @@
+A catalog ID can miss instruction edits. Reuse guidance only when selected categories, rendered text and reference revisions match. Resend after uncertain delivery and explicitly clear old guidance.

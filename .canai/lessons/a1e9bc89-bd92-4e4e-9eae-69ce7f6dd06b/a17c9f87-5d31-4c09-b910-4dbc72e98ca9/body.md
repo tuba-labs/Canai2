@@ -1,0 +1,1 @@
+Deleting a canceled delivery can let event replay enqueue it again. Persist CANCELLED and keep receipts while removing it from pending work. Account for sends already held by dispatch.

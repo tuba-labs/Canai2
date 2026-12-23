@@ -1,0 +1,10 @@
+id: "8c77fb6d-90eb-34de-8f96-2525d3bdd0a4"
+revision: "ac1e0aae-d898-465b-a62b-3ede5585717b"
+base: "22f140df-fa78-46b1-9ce7-995cd681a647"
+deleted: false
+summary: "Distinguish rejected conversation setup from uncertain model submission."
+count: 1
+origin:
+  ticketId: "CA-261219-EWJULH"
+  exchange: "22f140df-fa78-46b1-9ce7-995cd681a647"
+  source: "24de4ae15f6b57ef5c92e8bc0f2692a9d0f3be0b"

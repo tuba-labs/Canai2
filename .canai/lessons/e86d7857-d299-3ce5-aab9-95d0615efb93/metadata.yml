@@ -1,0 +1,11 @@
+id: "e86d7857-d299-3ce5-aab9-95d0615efb93"
+revision: "da7b16db-f43b-4071-8773-e945d39e3ba7"
+base: "e5d2a4ff-2a12-4a92-b919-8eb715ef4974"
+deleted: false
+summary: "Include activity timestamps in cached board rows when activity determines\
+  \ ordering."
+count: 1
+origin:
+  ticketId: "CA-261221-M6VSKF"
+  exchange: "e5d2a4ff-2a12-4a92-b919-8eb715ef4974"
+  source: "b33296e90bc893d8aa689563f5a8ecb67253ee46"

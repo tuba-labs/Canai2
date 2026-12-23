@@ -1,0 +1,10 @@
+id: "6c7982c9-0cba-3191-839d-aaf1b28fdfa1"
+revision: "527bf9be-ae6c-4c6e-89b7-09f2725e4886"
+base: "40adbb2e-c170-46ea-82a6-47b0639bde22"
+deleted: false
+summary: "Avoid prompt review APIs in read-only settings previews."
+count: 1
+origin:
+  ticketId: "CA-261221-8UK8DA"
+  exchange: "40adbb2e-c170-46ea-82a6-47b0639bde22"
+  source: "c51df2a828b2b1fa06cc1ba7bdcbc07db9bb684e"

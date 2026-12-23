@@ -1,0 +1,10 @@
+id: "c079aec1-99fd-3594-83f4-0846442532f6"
+revision: "4003c5bf-1637-45c0-948f-f34122921847"
+base: "c64f9d95-91ee-4211-8783-6bcb786234db"
+deleted: false
+summary: "Recover resumable video uploads before attempting another transfer."
+count: 1
+origin:
+  ticketId: "CA-261220-W6968C"
+  exchange: "c64f9d95-91ee-4211-8783-6bcb786234db"
+  source: "398b1ed209d02f736621c175d424999ebf64f727"

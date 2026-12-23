@@ -1,5 +1,5 @@
 id: "b58a8c77-28a9-4d6a-90e2-8335fd07f96c"
 revision: "b58a8c77-28a9-4d6a-90e2-8335fd07f96c"
-deleted: false
+deleted: true
 summary: "Preserve Codex sessions needed by Ask AI when designing execution cleanup."
 count: 1

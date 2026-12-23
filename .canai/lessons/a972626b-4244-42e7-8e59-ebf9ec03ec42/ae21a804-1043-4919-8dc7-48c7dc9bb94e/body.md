@@ -1,0 +1,1 @@
+A GitHub App permissions warning can mask a network error. Check nearby board sync logs before changing access. They can support a diagnosis but cannot prove why a particular request failed.

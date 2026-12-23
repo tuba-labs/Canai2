@@ -1,0 +1,10 @@
+id: "76c3aa31-5b7a-3a40-9ced-369af51a9e83"
+revision: "96af1bf0-1369-4392-86b7-ac313433eb86"
+base: "29540ff6-dc18-436b-b746-7a642ed932a5"
+deleted: false
+summary: "Retire stale investigation subscriptions before applying recovery snapshots."
+count: 1
+origin:
+  ticketId: "CA-261220-2D4XFZ"
+  exchange: "29540ff6-dc18-436b-b746-7a642ed932a5"
+  source: "72fb6402c0819ac5df5ebc1c438f6f33c85b5fa0"

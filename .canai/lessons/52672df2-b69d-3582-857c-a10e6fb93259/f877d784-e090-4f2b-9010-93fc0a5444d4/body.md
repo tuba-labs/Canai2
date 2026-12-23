@@ -1,0 +1,1 @@
+A drain log line can precede detachment. Hold an admitted write and the harness independently. Wait for closed admission and zero workers, then verify reattachment and retained final usage.

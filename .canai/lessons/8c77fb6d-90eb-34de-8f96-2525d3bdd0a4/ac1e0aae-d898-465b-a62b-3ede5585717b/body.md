@@ -1,0 +1,1 @@
+Allow one fresh attempt only after explicit pre-submission fork rejection. Once a turn write begins, a disconnect is uncertain. Never replay it or resume an unvalidated thread.

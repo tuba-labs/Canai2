@@ -1,0 +1,10 @@
+id: "2a6363bb-325e-3c4f-99ef-c0f6ad1857c2"
+revision: "1c57fa5d-0d74-4fb5-931f-aea161851514"
+base: "ae331a56-dcf7-4cda-af08-e780a420b999"
+deleted: false
+summary: "Observe resource lease occupancy without draining the scheduling queue."
+count: 1
+origin:
+  ticketId: "CA-261219-2Z9DGT"
+  exchange: "ae331a56-dcf7-4cda-af08-e780a420b999"
+  source: "857f5fb6ad6d8cd921e417afd5de7c871aecf889"

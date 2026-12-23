@@ -1,0 +1,1 @@
+Test profiles disable the engine, hiding conditional listeners. Enable it in the fixture, register real listeners without polling and queue executor work to prove the event triggered it.

@@ -1,0 +1,1 @@
+Recovery GETs can outrun old polls and SharedWorker history. Retire both sources before reading, ignore late events and rejoin without cached history. Test with a second tab still connected.

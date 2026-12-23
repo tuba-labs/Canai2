@@ -1,0 +1,1 @@
+An identical concurrent branch can make creation report up-to-date. Require a new-ref receipt for every requested branch and confirm the remote heads. Test same-commit and fast-forward collisions.

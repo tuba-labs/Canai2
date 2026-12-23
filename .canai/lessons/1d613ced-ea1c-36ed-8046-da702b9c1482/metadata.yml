@@ -1,0 +1,10 @@
+id: "1d613ced-ea1c-36ed-8046-da702b9c1482"
+revision: "d3fae872-9064-4bd8-9f37-6210b7dc4ca7"
+base: "d3fae872-9064-4bd8-9f37-6210b7dc4ca7"
+deleted: true
+summary: "Measure contrast against rendered ticket tints in both brightness modes"
+count: 1
+origin:
+  ticketId: "CA-261221-AXTC6R"
+  exchange: "d3fae872-9064-4bd8-9f37-6210b7dc4ca7"
+  source: "5ea575a48cc4a647312bd0079f81cccb38e6a040"

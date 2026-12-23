@@ -1,0 +1,1 @@
+A layout change must invalidate both overview and card reuse. Keep hidden stages in the DOM for poll validation. Test a 204 that updates clocks, then change layout and require replacement markup.

@@ -1,0 +1,1 @@
+A saved reply can replay a completed discovery batch. Persist exchange ID and pinned manifest together, skip recorded IDs on recovery and publish coverage only after the complete review.

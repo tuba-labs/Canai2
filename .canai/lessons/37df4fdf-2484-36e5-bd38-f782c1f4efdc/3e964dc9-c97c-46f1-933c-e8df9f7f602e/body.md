@@ -1,0 +1,1 @@
+A fixed clock can tie new work to an older reply. Check readiness and transition version, then stop merge history at the newest implementation. Test rework plus human confirmation on one timestamp.

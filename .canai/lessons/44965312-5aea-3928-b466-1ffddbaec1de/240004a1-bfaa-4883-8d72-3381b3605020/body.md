@@ -1,0 +1,1 @@
+Malformed devices can vanish in SDK decoding. Require an explicitly empty raw lookup before creating an identity. On reopen verify the independent receipt, checkpoint and keys before client startup.

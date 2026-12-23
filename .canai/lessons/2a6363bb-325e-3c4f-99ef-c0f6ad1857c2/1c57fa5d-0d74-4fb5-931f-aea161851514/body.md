@@ -1,0 +1,1 @@
+ResourceLeaseManager.positions can drain the queue. Use occupancy or observePositions for monitoring. Advance a test clock past expiry and verify observation alone leaves the waiter untouched.

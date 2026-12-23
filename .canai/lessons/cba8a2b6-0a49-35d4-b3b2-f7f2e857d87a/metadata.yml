@@ -1,0 +1,10 @@
+id: "cba8a2b6-0a49-35d4-b3b2-f7f2e857d87a"
+revision: "c24a32ac-829e-4f3b-9100-1d35f24eed72"
+base: "c24a32ac-829e-4f3b-9100-1d35f24eed72"
+deleted: true
+summary: "Test Discord rate limits across both bot credentials and channel boundaries."
+count: 1
+origin:
+  ticketId: "CA-261219-NNJYFG"
+  exchange: "c24a32ac-829e-4f3b-9100-1d35f24eed72"
+  source: "086c1e6c42f273e5de041404ab15a8500e7c53d3"

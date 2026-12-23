@@ -1,0 +1,1 @@
+Prompt review can write the first baseline for a legacy override. For read-only previews enumerate PromptCatalog.types(), skipping legacy enum values, and assert no baseline was created.

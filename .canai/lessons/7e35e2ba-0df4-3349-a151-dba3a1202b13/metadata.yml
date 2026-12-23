@@ -1,0 +1,10 @@
+id: "7e35e2ba-0df4-3349-a151-dba3a1202b13"
+revision: "fefeff2f-78a3-471b-b11d-c97d39d31615"
+base: "fefeff2f-78a3-471b-b11d-c97d39d31615"
+deleted: true
+summary: "Use distinctive fixture values when testing excluded prompt context."
+count: 1
+origin:
+  ticketId: "CA-261223-FRD9DB"
+  exchange: "fefeff2f-78a3-471b-b11d-c97d39d31615"
+  source: "d9993946df0c6c13e720a35977e9d627b4d04fa4"

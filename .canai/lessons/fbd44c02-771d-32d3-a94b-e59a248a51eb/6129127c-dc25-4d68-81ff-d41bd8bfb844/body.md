@@ -1,0 +1,1 @@
+To expose stale file caches, replace text at equal length and restore its timestamp. Advance to full expiry. Live active and archived reads must refresh while a pinned display keeps its old text.

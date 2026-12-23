@@ -1,0 +1,11 @@
+id: "f333ccaa-0d44-3293-a304-b0598e6ba505"
+revision: "9d51421a-d99d-40b9-bcc3-37a6970266bc"
+base: "9d51421a-d99d-40b9-bcc3-37a6970266bc"
+deleted: true
+summary: "Validate ticket pages, accepted finding pages and automatic Dreaming anchors\
+  \ separately in website builds."
+count: 1
+origin:
+  ticketId: "CA-261221-AXEMFH"
+  exchange: "9d51421a-d99d-40b9-bcc3-37a6970266bc"
+  source: "16c12f5db8b1cf82ef899495f8a88998fd63c89f"

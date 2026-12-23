@@ -1,0 +1,1 @@
+CLI flags alone cannot prove prompt isolation. Use distinct global and project markers with a synthetic provider and inspect the actual input, tool list and file grants.

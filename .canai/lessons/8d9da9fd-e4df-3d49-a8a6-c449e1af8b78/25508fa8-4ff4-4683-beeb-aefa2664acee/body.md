@@ -1,0 +1,1 @@
+Two reply shapes share a version. Match the first header and full trusted fixed schema, then rebuild dynamic candidates from original choices. Never execute a schema copied from ticket history.

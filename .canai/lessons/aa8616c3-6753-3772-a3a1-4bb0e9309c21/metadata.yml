@@ -1,0 +1,10 @@
+id: "aa8616c3-6753-3772-a3a1-4bb0e9309c21"
+revision: "5f6790b7-5385-4a32-af4a-a02181a7715e"
+base: "78e3f40f-f057-47f0-b4cc-64012ea67efd"
+deleted: false
+summary: "Exercise successful HTTP 204 submissions through a real browser connection."
+count: 1
+origin:
+  ticketId: "CA-261223-67VPSH"
+  exchange: "78e3f40f-f057-47f0-b4cc-64012ea67efd"
+  source: "2bdda27322d09986005a64311ec2c0104c7796a6"

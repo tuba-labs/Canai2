@@ -1,0 +1,1 @@
+Persist the first receipt with the pending body before sending it. Use distinct stable keys per part. Keep the thread root separate from the immediate reply target, especially for Slack.

@@ -1,0 +1,10 @@
+id: "445e4153-2d8f-3787-be5f-c9a9d2ac2f43"
+revision: "3bd666ad-0f83-401a-bd11-1f6db581d62b"
+base: "3bd666ad-0f83-401a-bd11-1f6db581d62b"
+deleted: true
+summary: "Verify completion-only Codex usage through the retained result."
+count: 1
+origin:
+  ticketId: "CA-261222-STWJBN"
+  exchange: "3bd666ad-0f83-401a-bd11-1f6db581d62b"
+  source: "5f7b79f56d5bf66e34f397cd86ffad2c81874cf4"

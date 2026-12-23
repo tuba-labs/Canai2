@@ -1,0 +1,1 @@
+Recurring scans can starve a restart drain. Track them separately, reserve before capturing stores or submitting tasks, and close admission atomically with final drain. Test a queued scan at cutoff.

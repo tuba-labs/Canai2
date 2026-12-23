@@ -1,7 +1,7 @@
 id: "3b2ea701-c422-3632-adc5-fe87839873f5"
 revision: "566e3900-d04f-44d2-b312-e2af1fe148bb"
 base: "bb4abf92-7991-4d06-b810-23981d87de13"
-deleted: false
+deleted: true
 summary: "Verify Matrix device checkpoints against independent identity and room protection\
   \ receipts."
 count: 1

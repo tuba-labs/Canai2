@@ -1,0 +1,11 @@
+id: "44965312-5aea-3928-b466-1ffddbaec1de"
+revision: "240004a1-bfaa-4883-8d72-3381b3605020"
+base: "46cbc5ea-11a6-4bee-a519-d4d8775f9819"
+deleted: false
+summary: "Validate raw Matrix device-key responses before allowing Trixnity identity\
+  \ creation."
+count: 1
+origin:
+  ticketId: "CA-261220-4FPPLD"
+  exchange: "46cbc5ea-11a6-4bee-a519-d4d8775f9819"
+  source: "bb57cf9cbea433340305e1d64d006369d17fbffd"

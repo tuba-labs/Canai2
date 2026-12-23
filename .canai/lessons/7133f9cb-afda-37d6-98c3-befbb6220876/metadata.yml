@@ -1,0 +1,10 @@
+id: "7133f9cb-afda-37d6-98c3-befbb6220876"
+revision: "de63f684-2944-400d-b546-1144995b66c4"
+base: "de63f684-2944-400d-b546-1144995b66c4"
+deleted: true
+summary: "Preserve investigation draft edits across promotion updates"
+count: 1
+origin:
+  ticketId: "CA-261219-C6CYTQ"
+  exchange: "de63f684-2944-400d-b546-1144995b66c4"
+  source: "1c82ce20889524a9b3ddcab80ba0bee53c0d08b5"

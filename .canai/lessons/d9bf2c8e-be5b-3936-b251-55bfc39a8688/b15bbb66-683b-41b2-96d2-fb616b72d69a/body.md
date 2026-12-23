@@ -1,0 +1,1 @@
+Drafting on a fork leaves the parent under its interview contract. Restore ordinary chat instructions on resume. Test interview, forked draft and chat on the original thread.

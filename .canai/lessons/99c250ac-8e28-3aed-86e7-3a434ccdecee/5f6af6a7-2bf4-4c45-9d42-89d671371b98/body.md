@@ -1,0 +1,1 @@
+Pin both revisions through the last archive page or inserts before the cursor can vanish. Exclude Dreaming and Code health archives to avoid self-triggering. Advance only after recording all pages.

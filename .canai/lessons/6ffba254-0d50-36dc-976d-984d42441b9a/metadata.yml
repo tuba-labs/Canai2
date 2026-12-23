@@ -1,0 +1,10 @@
+id: "6ffba254-0d50-36dc-976d-984d42441b9a"
+revision: "45cbdb3b-5a7c-43da-9c66-2a52882c2a4b"
+base: "45cbdb3b-5a7c-43da-9c66-2a52882c2a4b"
+deleted: true
+summary: "Keep required board columns in the DOM when hiding them."
+count: 1
+origin:
+  ticketId: "CA-261223-L3YJAB"
+  exchange: "45cbdb3b-5a7c-43da-9c66-2a52882c2a4b"
+  source: "ca9d5f420f1596d6fbdeb56797d170fb64accef6"

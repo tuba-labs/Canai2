@@ -1,0 +1,11 @@
+id: "d9bf2c8e-be5b-3936-b251-55bfc39a8688"
+revision: "b15bbb66-683b-41b2-96d2-fb616b72d69a"
+base: "5d2e2142-b9d7-4c28-82a5-3799697f5c83"
+deleted: false
+summary: "Restore the conversation reply contract after drafting on an independent\
+  \ fork."
+count: 1
+origin:
+  ticketId: "CA-261221-CSDDAY"
+  exchange: "5d2e2142-b9d7-4c28-82a5-3799697f5c83"
+  source: "454a0980ccef798798fe066334f8ad03d5f686f9"

@@ -1,0 +1,10 @@
+id: "99ba7cae-88f7-315d-8bce-91989a61ba83"
+revision: "0439a61d-1c52-4153-bb0c-b3ed460ee42f"
+base: "0439a61d-1c52-4153-bb0c-b3ed460ee42f"
+deleted: true
+summary: "Exercise stale schedule callbacks after ownership changes."
+count: 1
+origin:
+  ticketId: "CA-261221-7P62V6"
+  exchange: "0439a61d-1c52-4153-bb0c-b3ed460ee42f"
+  source: "57b0a838f6e9fb5616c39a9c5d526740b94eb6ee"

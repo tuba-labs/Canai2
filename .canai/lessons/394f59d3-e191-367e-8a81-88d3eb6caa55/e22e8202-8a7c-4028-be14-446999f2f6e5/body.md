@@ -1,0 +1,1 @@
+SnakeYAML marks count code points. Convert to UTF-16 offsets before editing Java strings, replace owned scalars from the end and reparse. Test a supplementary character before the edited field.

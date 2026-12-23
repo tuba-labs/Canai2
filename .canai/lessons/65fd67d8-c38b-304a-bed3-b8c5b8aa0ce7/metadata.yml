@@ -1,0 +1,11 @@
+id: "65fd67d8-c38b-304a-bed3-b8c5b8aa0ce7"
+revision: "73d2e0c2-9479-4c3b-9dc9-edd4d9acb271"
+base: "73d2e0c2-9479-4c3b-9dc9-edd4d9acb271"
+deleted: true
+summary: "Verify JVM native integrations through the executable Spring Boot JAR and\
+  \ isolated class loaders."
+count: 1
+origin:
+  ticketId: "CA-261220-UAKWZQ"
+  exchange: "73d2e0c2-9479-4c3b-9dc9-edd4d9acb271"
+  source: "30bf71ab5eada5362e0f4605bb971bcb2f08bcca"

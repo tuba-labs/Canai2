@@ -1,0 +1,10 @@
+id: "cf0ea211-4ee8-3f06-b0f6-f99065dedc08"
+revision: "2ce36939-5070-4ab5-a5a2-5cd6a6467303"
+base: "2ce36939-5070-4ab5-a5a2-5cd6a6467303"
+deleted: true
+summary: "Preserve usable widths when moving CSS limits to page containers"
+count: 1
+origin:
+  ticketId: "CA-261219-MXY8TV"
+  exchange: "2ce36939-5070-4ab5-a5a2-5cd6a6467303"
+  source: "d683894bd7efe946bf255c1bc0ac3a399fbbd969"

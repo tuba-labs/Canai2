@@ -1,0 +1,11 @@
+id: "0aaedb23-fd8e-382a-b617-501c88dde34b"
+revision: "12e256f3-9516-4bfe-9081-c8b109cebcba"
+base: "7dfa4375-7628-4462-b280-9ac9e88fe69c"
+deleted: false
+summary: "Invalidate resumed conversation guidance using selected content and reference\
+  \ revisions."
+count: 1
+origin:
+  ticketId: "CA-261221-D4LCVA"
+  exchange: "7dfa4375-7628-4462-b280-9ac9e88fe69c"
+  source: "5d5b1d852c7f28d09ae8c3eb5a8cd8d8abdb4679"

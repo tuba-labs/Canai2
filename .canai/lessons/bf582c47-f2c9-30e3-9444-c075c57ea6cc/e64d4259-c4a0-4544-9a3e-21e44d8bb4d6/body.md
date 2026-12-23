@@ -1,0 +1,1 @@
+editedTab switches the shared editor between savedForm and settingsForm. Supply both or use a separate error flag. Check the intercepted alert and the directly rendered error tab independently.

@@ -1,0 +1,1 @@
+Polling replaces lanes during confirmation. Keep dialogs outside them, capture selected revisions and revalidate before each write. Lock dismissal while saving and restore it on completion.

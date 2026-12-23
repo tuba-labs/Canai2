@@ -1,0 +1,10 @@
+id: "51e0a901-59e4-30c8-914c-cd51635a8e72"
+revision: "b1318ecb-f0ea-40a9-be32-1913caa5bc8d"
+base: "0dc6c178-d58f-44c6-b216-feb00e9d6cc0"
+deleted: false
+summary: "Inspect actual Codex provider inputs when isolating a text-only turn."
+count: 1
+origin:
+  ticketId: "CA-261220-8HA7E3"
+  exchange: "0dc6c178-d58f-44c6-b216-feb00e9d6cc0"
+  source: "6971259a0a16827c47f31edba2598c8a0bb48770"

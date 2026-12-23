@@ -1,0 +1,10 @@
+id: "643c2d6a-767b-3fc2-b937-f304499e5e64"
+revision: "465aad87-f17d-4c35-b53f-24eda868dd27"
+base: "465aad87-f17d-4c35-b53f-24eda868dd27"
+deleted: true
+summary: "Verify deployed article revisions before announcing publication"
+count: 1
+origin:
+  ticketId: "CA-261219-GHE6VE"
+  exchange: "465aad87-f17d-4c35-b53f-24eda868dd27"
+  source: "fd189f26f1ba4e46f3a0aab34ed7f073831874c8"

@@ -1,0 +1,11 @@
+id: "4848e479-6bf7-3f7c-86df-bba2ad18abf5"
+revision: "d034a9f9-e453-4ef6-a101-c9c770c61001"
+base: "d034a9f9-e453-4ef6-a101-c9c770c61001"
+deleted: true
+summary: "Test cost rounding with component amounts whose rounded sum differs from\
+  \ the rounded total."
+count: 1
+origin:
+  ticketId: "CA-261219-P7ZU8D"
+  exchange: "d034a9f9-e453-4ef6-a101-c9c770c61001"
+  source: "fcd0942c07b2f5c0c9ec4ba6cb93373510f89432"

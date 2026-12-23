@@ -1,0 +1,10 @@
+id: "6b4484f0-e520-344c-8d7c-bdd2ff2073ba"
+revision: "b148d32e-fb82-4662-8ab9-8700ae04019e"
+base: "f2ad1153-3bd0-4b3d-af5d-0afa16ca94e7"
+deleted: false
+summary: "Track actual worker completion independently of Future cancellation."
+count: 1
+origin:
+  ticketId: "CA-261219-R37YCT"
+  exchange: "f2ad1153-3bd0-4b3d-af5d-0afa16ca94e7"
+  source: "7f386b688a761fbc383de7d1d133c89091a63709"

@@ -1,0 +1,10 @@
+id: "58529c6d-7bb5-3179-8350-2c42b0758ac2"
+revision: "49746c5f-c566-489d-b234-97150e519ac1"
+base: "a02302aa-bf82-48f4-acb4-2049fe68ba70"
+deleted: false
+summary: "Preserve Matrix transaction scope across uncertain sends and parent changes."
+count: 1
+origin:
+  ticketId: "CA-261220-BXHW8H"
+  exchange: "a02302aa-bf82-48f4-acb4-2049fe68ba70"
+  source: "20d624397d9bbb0fdb40c8d431195df885e0271e"

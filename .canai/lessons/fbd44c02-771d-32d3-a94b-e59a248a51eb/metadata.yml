@@ -1,0 +1,11 @@
+id: "fbd44c02-771d-32d3-a94b-e59a248a51eb"
+revision: "6129127c-dc25-4d68-81ff-d41bd8bfb844"
+base: "89c71260-9452-4bbe-a81a-21f0e07ef8f0"
+deleted: false
+summary: "Test full ticket expiry with unchanged file stamps and a pinned display\
+  \ snapshot."
+count: 1
+origin:
+  ticketId: "CA-261220-4WLQTN"
+  exchange: "89c71260-9452-4bbe-a81a-21f0e07ef8f0"
+  source: "efb25217cf8c70cef2ef07677ba127b1e6b4175d"

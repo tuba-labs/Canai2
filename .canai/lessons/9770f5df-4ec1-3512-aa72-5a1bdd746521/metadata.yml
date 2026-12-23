@@ -1,0 +1,11 @@
+id: "9770f5df-4ec1-3512-aa72-5a1bdd746521"
+revision: "ee6e689e-5b57-49c2-989b-5831e6022d1c"
+base: "39e2b784-0028-402d-85d7-dc9aa9c3caa5"
+deleted: false
+summary: "Keep live progress outside inert forms and synchronize browser checks with\
+  \ form restoration."
+count: 1
+origin:
+  ticketId: "CA-261223-JNBAJF"
+  exchange: "39e2b784-0028-402d-85d7-dc9aa9c3caa5"
+  source: "93d6cb8b66ccb4402a5c022644b2562d04cb0bc2"

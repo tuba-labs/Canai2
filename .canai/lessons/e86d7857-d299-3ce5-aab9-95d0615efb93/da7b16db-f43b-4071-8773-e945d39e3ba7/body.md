@@ -1,0 +1,1 @@
+Map equality ignores row order. Put the sort key in the cached card from the same snapshot. A comment-only update must reorder cards even when the ticket version stays fixed.

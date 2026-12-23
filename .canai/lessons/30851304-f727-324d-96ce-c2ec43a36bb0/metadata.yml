@@ -1,0 +1,11 @@
+id: "30851304-f727-324d-96ce-c2ec43a36bb0"
+revision: "420ebb94-2d24-417a-bd4c-932e3c011af3"
+base: "7375628c-1ef8-498c-8d9c-0baf139d9b24"
+deleted: false
+summary: "Initialize persistent runtime services on ownership acquisition and refresh\
+  \ caches on reacquisition."
+count: 1
+origin:
+  ticketId: "CA-261219-9CZ9WW"
+  exchange: "7375628c-1ef8-498c-8d9c-0baf139d9b24"
+  source: "bdfbe20076388d4f1fef25fcaf53081bb5fe0a31"

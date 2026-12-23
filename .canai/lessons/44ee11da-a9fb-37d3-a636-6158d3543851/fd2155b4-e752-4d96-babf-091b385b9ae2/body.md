@@ -1,0 +1,1 @@
+A live lookup can mistake your own open ticket journal for interrupted work. Under the ticket lock read and validate all prior evidence before starting the write, then stage related changes together.

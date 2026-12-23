@@ -1,0 +1,10 @@
+id: "ac3ab24d-5b73-3179-b609-d6753c4f4db8"
+revision: "778bccf3-f03a-413c-8fcb-b071ed802638"
+base: "7bad41f4-4239-408a-b6cf-1dd455ddf00d"
+deleted: false
+summary: "Recheck asynchronous suggestions when accepting them into an editor."
+count: 1
+origin:
+  ticketId: "CA-261221-3G5K99"
+  exchange: "7bad41f4-4239-408a-b6cf-1dd455ddf00d"
+  source: "b832fc254a01042bc9eb5b9141bde055e60cfbd6"

@@ -1,0 +1,11 @@
+id: "eab65df0-8378-385b-aa6f-285adb91920c"
+revision: "f269e4c9-ccfb-4ab2-ac36-7f5494ce3710"
+base: "f269e4c9-ccfb-4ab2-ac36-7f5494ce3710"
+deleted: true
+summary: "Count browser fetch calls, HTTP requests and accepted writes separately\
+  \ when testing lost acknowledgements."
+count: 1
+origin:
+  ticketId: "CA-261220-8EZQ6A"
+  exchange: "f269e4c9-ccfb-4ab2-ac36-7f5494ce3710"
+  source: "e5498d0d914e020a839e499d7577c3e155e597d8"
