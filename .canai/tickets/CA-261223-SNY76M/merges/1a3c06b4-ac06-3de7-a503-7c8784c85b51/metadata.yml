@@ -1,0 +1,9 @@
+ticketId: "CA-261223-SNY76M"
+id: "1a3c06b4-ac06-3de7-a503-7c8784c85b51"
+source: "30322ca278098e8d98e60ae4c2d6e6bd27be85bd"
+inputs:
+  sourceBranch: "canai/CA-261223-SNY76M"
+  source: "30322ca278098e8d98e60ae4c2d6e6bd27be85bd"
+  targetBranch: "test"
+  target: "41eb0c0d7465f17912581f0d717a30635d8c57a2"
+publicationIteration: 1
