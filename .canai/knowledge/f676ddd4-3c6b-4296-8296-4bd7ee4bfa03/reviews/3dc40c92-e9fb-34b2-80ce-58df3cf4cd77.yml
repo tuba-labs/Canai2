@@ -8,6 +8,21 @@ proposal: !<update>
   content: "Usage stays local. Dashboard and Metrics load on open, selection change\
     \ or Refresh only. Machine history follows the period across boards. Metrics combines\
     \ persisted token usage across boards."
+publication:
+  revision: "ae65490d94606a41c13381d4d3197984c57c062524609e77379b7650ad0962da"
+  result:
+    memoryId: "66db3c8f-dd64-31f1-b8f7-27e024104967.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Keep Dashboard and Metrics local, historical and manually refreshed."
+    memory: "Usage stays local. Dashboard and Metrics load on open, selection change\
+      \ or Refresh only. Machine history follows the period across boards. Metrics\
+      \ combines persisted token usage across boards."
+    entryId: "c7ed8f4c-a5a3-3429-a04a-b1ec99596330"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-23T16:18:26.001352800Z"
 origin:
   ticketId: "CA-261223-5VUKR3"
   exchange: "f676ddd4-3c6b-4296-8296-4bd7ee4bfa03"
