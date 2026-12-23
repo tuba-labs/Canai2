@@ -1,0 +1,9 @@
+ticketId: "CA-261223-S2T8G3"
+id: "7f290c4b-3374-3473-a1c2-ab6c20022f93"
+source: "2b301eddb324128e75028a57a2753a536b9a1a67"
+inputs:
+  sourceBranch: "canai/CA-261223-S2T8G3"
+  source: "2b301eddb324128e75028a57a2753a536b9a1a67"
+  targetBranch: "test"
+  target: "beac82f2bdb669b084a1c555c807c3955c428562"
+publicationIteration: 1

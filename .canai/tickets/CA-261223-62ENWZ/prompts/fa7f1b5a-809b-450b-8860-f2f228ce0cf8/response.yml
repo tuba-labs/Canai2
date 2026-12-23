@@ -1,0 +1,20 @@
+ticketId: "CA-261223-62ENWZ"
+id: "fa7f1b5a-809b-450b-8860-f2f228ce0cf8"
+successfullyCalled: true
+timestamp: "2026-12-23T14:18:06.8450986Z"
+tokenUse:
+  inputTokens: 2830782
+  cachedInputTokens: 2765249
+  outputTokens: 7750
+sessionId: "01a2a338-394c-7d43-8db0-3181b75514f3"
+timing:
+  elapsedMs: 786566
+  testMs: 227978
+  commandMs: 92659
+  modelMs: 240882
+  resourceWaitMs: 20767
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.94036360"

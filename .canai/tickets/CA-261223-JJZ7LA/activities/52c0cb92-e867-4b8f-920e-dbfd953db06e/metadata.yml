@@ -1,0 +1,10 @@
+ticketId: "CA-261223-JJZ7LA"
+id: "52c0cb92-e867-4b8f-920e-dbfd953db06e"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "2df3b99d-947d-465b-a79a-753f335ff547"
+interval:
+  startMs: 565980
+  endMs: 566438
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

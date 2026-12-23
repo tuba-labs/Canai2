@@ -1,9 +1,10 @@
 ticketId: "CA-261223-DWCRFR"
 id: "a29f888b-bb1d-3126-afb1-caec613edd85"
-source: "65bd66636227bdd6d45e42a899d0d7796adc163d"
+source: "db5b1d57744ca33ade142fdb84e10f6a847fa139"
 inputs:
   sourceBranch: "canai/CA-261223-DWCRFR"
-  source: "65bd66636227bdd6d45e42a899d0d7796adc163d"
+  source: "db5b1d57744ca33ade142fdb84e10f6a847fa139"
   targetBranch: "test"
-  target: "2154632f743a48925cef94a7c57d92c8f464e5ee"
+  target: "794ba03d7b1e33a926dbe20c1ed33ecab038e9fc"
+verified: "ec63285cccd556497b9db8cbf33b902f0664d2fe"
 publicationIteration: 1

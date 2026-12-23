@@ -1,0 +1,10 @@
+ticketId: "CA-261223-62ENWZ"
+id: "822506d2-37c2-4b7b-8db3-59e743539eb4"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "fa7f1b5a-809b-450b-8860-f2f228ce0cf8"
+interval:
+  startMs: 451332
+  endMs: 644585
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"
