@@ -1,0 +1,26 @@
+id: "3ad15efd-a0b0-3b6e-8460-579db2db8ce5"
+sequence: 103
+ticket: "CA-261223-SDLD7K"
+proposal: !<update>
+  filename: "fbdf5f63-2f42-3b3f-98c9-7c86ec4f2e72.md"
+  addCategories: []
+  removeCategories: []
+  content: "Equivalent categories can fragment agent context. Discovery, Dreaming\
+    \ and investigations may suggest consolidation, but every merge requires human\
+    \ approval. Reviewers choose the survivor and resolve conflicting instructions.\
+    \ Manual Merge and delete keeps destination settings. Keep the survivor's primary\
+    \ UUID and alternate IDs, adding every retired UUID directly to the survivor.\
+    \ Existing references may remain in place. Deduplicate associations by primary\
+    \ ID. Retire the source settings and name aliases, and never forward stale edits\
+    \ or deletions to the survivor. A reused name gets a fresh identity. Keep running\
+    \ work associated with its original category and preserve historical exchanges\
+    \ and knowledge revisions. Suppress rejected pairs in either direction until relevant\
+    \ evidence changes."
+origin:
+  ticketId: "CA-261223-SDLD7K"
+  exchange: "16bd54a0-baf1-475a-9fc2-f1af3d9cd75c"
+  source: "6df2c4f0a4da340905ef3384cce77cb65226a709"
+summary: "Require human approval for category consolidation and preserve references\
+  \ through direct alternate IDs."
+entryId: "3e160ec3-b08f-321d-bed2-a8c36aa456f7"
+lesson: false
