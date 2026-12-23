@@ -17,6 +17,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryDraft;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -37,9 +38,11 @@ record TicketRegistrationForm(
     UUID rewriteKey,
     String ticketType,
     String scope,
-    String resource) {
+    String resource,
+    String subtasks) {
 
   TicketRegistrationForm {
+    subtasks = Objects.toString(subtasks, "");
     ticketType = Objects.toString(ticketType, "IMPLEMENTATION");
     color = Objects.toString(color, "");
     title = Objects.toString(title, "");
@@ -68,11 +71,11 @@ record TicketRegistrationForm(
             .orElse(TicketEngineSelection.EMPTY),
         defaults.suggestedImplementationEngine().map(TicketEngineSelection::from)
             .orElse(TicketEngineSelection.EMPTY),
-        List.of(), List.of(), null, type, Maintenance.Scope.READ_ONLY.name(), "");
+        List.of(), List.of(), null, type, Maintenance.Scope.READ_ONLY.name(), "", "");
   }
 
   static TicketRegistrationForm from(TicketDbo ticket, List<String> categoryIds,
-      List<TicketId> dependencies) {
+      List<TicketId> dependencies, String subtasks) {
     return new TicketRegistrationForm(ticket.title(), ticket.text(),
         TicketBranchName.suffix(ticket), ticket.priority().name(),
         ticket.color().map(Enum::name).orElse(""), Boolean.toString(ticket.ready()),
@@ -81,7 +84,7 @@ record TicketRegistrationForm(
         TicketEngineSelection.from(ticket.suggestedImplementationEngine()), categoryIds,
         dependencies.stream().map(TicketId::value).toList(), null, ticket.type().name(),
         ticket.maintenance().map(value -> value.scope().name()).orElse(null),
-        ticket.maintenance().map(Maintenance::resource).orElse(null));
+        ticket.maintenance().map(Maintenance::resource).orElse(null), subtasks);
   }
 
   static TicketRegistrationForm installCodebase(Choices choices, boolean yolo) {
@@ -93,7 +96,7 @@ record TicketRegistrationForm(
             + (yolo ? " Place the executable in ~/.local/bin." : ""),
         "", TicketPriority.MEDIUM.name(), "", "false", "false", defaults.aiTests(),
         defaults.designEngine(), defaults.implementationEngine(), List.of(), List.of(), null,
-        yolo ? "YOLO" : "MAINTENANCE", yolo ? null : "CODEBASE_MEMORY", "");
+        yolo ? "YOLO" : "MAINTENANCE", yolo ? null : "CODEBASE_MEMORY", "", "");
   }
 
   static TicketRegistrationForm recovery(RecoveryDraft draft, Choices choices) {
@@ -102,7 +105,7 @@ record TicketRegistrationForm(
         TicketPriority.MEDIUM.name(), "", "false", "false", defaults.aiTests(),
         defaults.designEngine(),
         defaults.implementationEngine(), List.of(), List.of(), null, draft.type().name(),
-        Maintenance.Scope.READ_ONLY.name(), "");
+        Maintenance.Scope.READ_ONLY.name(), "", "");
   }
 
   Optional<TicketDraft> draft(BindingResult binding, HarnessRegistry harnesses,
@@ -116,6 +119,10 @@ record TicketRegistrationForm(
       }
     }
     final Optional<Maintenance> maintenance = maintenance(binding);
+    final boolean sequential = "SEQUENTIAL".equals(ticketType);
+    if (sequential && (description.isBlank() || subtasks.isBlank())) {
+      binding.rejectValue("subtasks", "required");
+    }
     final boolean yolo = "YOLO".equals(ticketType);
     if (!yolo && !"TEST_FEATURE".equals(ticketType) && maintenance.isEmpty()
         && !branchSuffix.equals(savedBranchSuffix)
@@ -145,7 +152,9 @@ record TicketRegistrationForm(
     }
     return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder()
         .type(TicketType.valueOf(ticketType))
-        .title(title).text(description).priority(selected.orElseThrow()).color(chosen)
+        .title(title)
+        .text(sequential ? new SubtaskList(description, subtasks).draft() : description)
+        .priority(selected.orElseThrow()).color(chosen)
         .maintenance(maintenance).branchSuffix(maintenance.isPresent() ? "" : branchSuffix)
         .ready(markReady).skipDesign(maintenance.isEmpty() && skip).aiTests(tests)
         .designEngine(design.orElseThrow())
@@ -153,7 +162,8 @@ record TicketRegistrationForm(
   }
 
   private Optional<Maintenance> maintenance(BindingResult binding) {
-    if ("IMPLEMENTATION".equals(ticketType) || "MICRO_IMPLEMENTATION".equals(ticketType)
+    if ("SEQUENTIAL".equals(ticketType)
+        || "IMPLEMENTATION".equals(ticketType) || "MICRO_IMPLEMENTATION".equals(ticketType)
         || "TEST_FEATURE".equals(ticketType) || "YOLO".equals(ticketType)) {
       return Optional.empty();
     }

@@ -24,6 +24,8 @@ import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
 import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
@@ -62,7 +64,10 @@ class TicketSuggestionPage {
         .map(text -> new TicketGoalEdit(Optional.empty(), text)).toList());
     final Optional<TicketTemplateDbo> fields = latest.message().order().map(TicketOrder::template)
         .map(TicketTemplate::fields);
-    final TicketRegistrationForm form = new TicketRegistrationForm(draft.title(), draft.text(),
+    final Optional<SubtaskList> list = draft.work().type() == TicketType.SEQUENTIAL
+        ? Optional.of(SubtaskList.parse(draft.text())) : Optional.empty();
+    final TicketRegistrationForm form = new TicketRegistrationForm(draft.title(),
+        list.map(SubtaskList::instructions).orElse(draft.text()),
         fields.map(TicketTemplateDbo::branchSuffix).orElse(""),
         fields.map(TicketTemplateDbo::priority).orElse(InvestigationPromotion.PRIORITY).name(),
         fields.map(TicketTemplateDbo::color).orElse(""),
@@ -73,7 +78,7 @@ class TicketSuggestionPage {
         TicketEngineSelection.from(draft.implementationEngine().toChoice()),
         choices.aliases().selection(draft.categories()),
         source.existingOr(draft.dependsOnTicketIds()), null, draft.work().type().name(),
-        draft.work().scope(), draft.work().resource());
+        draft.work().scope(), draft.work().resource(), list.map(SubtaskList::names).orElse(""));
     return page.render(board, session, form, choices, HttpStatus.OK);
   }
 

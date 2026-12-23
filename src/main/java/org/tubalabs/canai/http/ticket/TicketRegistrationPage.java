@@ -23,6 +23,8 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
@@ -53,7 +55,8 @@ class TicketRegistrationPage {
     final List<String> selected = children.categories().stream()
         .map(TicketMemoryCategoryDbo::categoryId).toList();
     return render(board, session, TicketRegistrationForm.from(ticket, selected,
-        children.dependsOn()),
+        children.dependsOn(), ticket.type() == TicketType.SEQUENTIAL
+            && ticket.status() == TicketStatus.TODO ? store.subtasks().names(ticket.id()) : ""),
         new Choices(defaults(board), memories.displayCategories(board), memories.aliases(board))
             .withCategories(selected), HttpStatus.OK, ticket.metadata(), store)
         .addObject("editorTicket", ticket)
@@ -86,6 +89,7 @@ class TicketRegistrationPage {
     return view
         .addObject("board", board)
         .addObject("form", form)
+        .addObject("discoveryKey", java.util.UUID.randomUUID())
         .addObject("ticketToken", FormToken.forSession(session))
         .addObject("titleMaxLength", TicketFields.TITLE_MAX_LENGTH)
         .addObject("branchNamespace", TicketBranchName.NAMESPACE)

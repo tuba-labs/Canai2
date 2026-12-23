@@ -9,7 +9,9 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.contract.ResponseContract;
@@ -23,12 +25,12 @@ import org.tubalabs.canai.integration.git.MergeRefs;
 record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
                       DependencyGate dependencies, GitTicketWorkspace git, Path directory,
                       PromptType type, AttemptDiagnostics attempt, BoardBranches branches,
-                      ResponseContract contract) {
+                      ResponseContract contract, List<String> items) {
   TicketExecution execution() {
     return plan.execution();
   }
 
-  private TicketDbo current() throws IOException {
+  TicketDbo current() throws IOException {
     final TicketExecution run = execution();
     final TicketDbo ticket = run.owned(run::ticket);
     final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
@@ -51,8 +53,18 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
             .isPresent());
   }
 
+  private void requireFinished(TicketDbo ticket) {
+    if (ticket.type() == TicketType.SEQUENTIAL) {
+      final SubtaskProgressDbo state = execution().store().subtasks().progress(ticket.id());
+      if (!state.finished() || state.failure().isPresent() || state.pending().isPresent()) {
+        throw GitFailure.CHECKPOINT_MISSING.failure();
+      }
+    }
+  }
+
   String refresh() throws IOException {
     final TicketDbo ticket = current();
+    requireFinished(ticket);
     final String testing = TicketMergePlan.testingBranch(branches, ticket);
     final String branch = TicketBranchName.forTicket(ticket.metadata());
     final Optional<TicketMergeDbo> saved = active(execution());
@@ -67,6 +79,20 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
     }
     final Checkout checkout = git.open(plan.board(), directory, branch, target, false);
     final Optional<String> pending = git.pending(directory);
+    if (ticket.type() == TicketType.SEQUENTIAL && ticket.responseVersion() == 0
+        && saved.isEmpty() && pending.isEmpty()) {
+      final SubtaskProgressDbo state = execution().store().subtasks().progress(ticket.id());
+      if (state.completed() == 0) {
+        return "BLOCKED No completed changes to merge. Leave testing unchanged.";
+      }
+      if (!checkout.head().equals(state.head())
+          && !plan.git().includes(plan.board(), checkout.head(), state.head())) {
+        throw GitFailure.SOURCE_CHANGED.failure();
+      }
+      if (checkout.head().equals(state.head())) {
+        git.requireReviewed(checkout);
+      }
+    }
     final Checkout pinned = new Checkout(directory, branch, attempt.source().orElseThrow(),
         checkout.base(), pending);
     final String source;
@@ -108,6 +134,7 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
   String publish(String source, String target, List<String> reviewed, List<?> goalResults)
       throws IOException {
     final TicketDbo ticket = current();
+    requireFinished(ticket);
     if (!contract.permitsPublication(goalResults)) {
       return "REVIEW_REQUIRED Check goalResults against the reply schema. "
           + "Return unresolved failures for human review without publishing.";

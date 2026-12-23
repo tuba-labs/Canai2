@@ -30,6 +30,30 @@
     <a th:href="@{/r/{id}/tickets/{key}/candidate(id=${board.id},key=${entry.id.value})}"
        th:text="|Release history · ${entry.label} · ${entry.id.value}|"></a>
   </p>
+  <section th:if="${subtaskPage != null && writeProtected}" id="subtasks-report"
+           class="settings-shell settings-pane ticket-feedback-section" th:with="list=${subtaskPage}">
+    <h2>Sequential subtasks</h2>
+    <p th:text="${list.state.label()}"></p>
+    <p class="settings-note" th:if="${list.state.limit.isPresent()}"
+       th:text="|Skip failing items after ${list.state.limit.get()} retries each.|"></p>
+    <details>
+      <summary th:text="|Items ${list.first} to ${list.last} of ${list.state.total}|"></summary>
+      <div class="settings-row" th:each="row : ${list.rows}">
+        <span class="settings-label" th:text="|${row.number}. ${row.name}|"></span>
+        <div class="settings-control">
+          <span th:text="|${row.status} &middot; Attempts ${#lists.size(row.attempts)}|"></span>
+          <details th:each="attempt : ${row.attempts}">
+            <summary th:text="|${attempt.outcome} ${attempt.commit}|"></summary>
+            <p th:text="${attempt.evidence}"></p>
+          </details>
+        </div>
+      </div>
+    </details>
+    <div class="settings-actions">
+      <a th:if="${list.first > 1}" th:href="@{?item={n}#subtasks-report(n=${list.first - 1})}">Previous</a>
+      <a th:if="${list.last < list.state.total}" th:href="@{?item={n}#subtasks-report(n=${list.last + 1})}">Next</a>
+    </div>
+  </section>
   <section th:replace="~{fragments/recovery :: draft}"></section>
   <div th:replace="~{fragments/recovery :: history}"></div>
   <th:block th:replace="~{fragments/ticket-history :: tabs}"></th:block>
@@ -143,6 +167,23 @@
               <th:block th:if="${writeProtected}">
                 <div th:replace="~{fragments/markdown :: viewer(${form.description})}"></div>
               </th:block>
+            </div>
+          </div>
+          <div class="settings-row" data-sequential th:unless="${writeProtected}"
+               th:hidden="${form.ticketType != 'SEQUENTIAL'}">
+            <label class="settings-label" for="subtasks">Ordered subtasks</label>
+            <div class="settings-control ticket-wide-control">
+              <textarea id="subtasks" rows="7" th:field="*{subtasks}" aria-describedby="item-help"
+                        placeholder="One name per line"></textarea>
+              <p id="item-help" class="settings-note">Use Description for shared instructions.
+                Paste names in order, one per line. Each gets its own commit on one branch.</p>
+              <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('subtasks')}">
+                Enter shared instructions and at least one subtask.</p>
+              <a class="secondary-action" th:if="${editorTicket == null && suggestion == null}"
+                 th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${discoveryKey},draft=true,sequential=true)}">
+                Create with AI</a>
+              <span class="settings-note" th:if="${editorTicket == null && suggestion == null}">
+                Opens an investigation without saving this form.</span>
             </div>
           </div>
         </div>
@@ -401,7 +442,7 @@
       <summary>Technicals</summary>
       <fieldset class="ticket-editor-fields" th:disabled="${writeProtected == true}">
       <div class="settings-row" data-implementation-only
-           th:hidden="${form.ticketType != 'IMPLEMENTATION' && form.ticketType != 'MICRO_IMPLEMENTATION'}"
+           th:hidden="${form.ticketType != 'SEQUENTIAL' && form.ticketType != 'IMPLEMENTATION' && form.ticketType != 'MICRO_IMPLEMENTATION'}"
            th:with="invalid=${#fields.hasErrors('branchSuffix')}">
         <label class="settings-label" for="ticket-branch-name">Branch name</label>
         <div class="settings-control ticket-wide-control">
@@ -451,12 +492,12 @@
             Mark ready
           </label>
           <label class="settings-toggle" data-implementation-only data-skip-design
-                 th:hidden="${form.ticketType != 'IMPLEMENTATION' && form.ticketType != 'TEST_FEATURE'}">
+                 th:hidden="${form.ticketType != 'SEQUENTIAL' && form.ticketType != 'IMPLEMENTATION' && form.ticketType != 'TEST_FEATURE'}">
             <input type="checkbox" name="skipDesign" value="true"
                    th:checked="${form.skipDesign == 'true'}">
             Skip design
           </label>
-          <label class="settings-toggle" data-implementation-only th:hidden="${form.ticketType != 'IMPLEMENTATION'}">
+          <label class="settings-toggle" data-implementation-only th:hidden="${form.ticketType != 'SEQUENTIAL' && form.ticketType != 'IMPLEMENTATION'}">
             <input type="checkbox" name="aiTests" value="true" th:checked="${form.aiTests == 'true'}">
             AI tests
           </label>

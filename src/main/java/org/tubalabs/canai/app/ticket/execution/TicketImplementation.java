@@ -11,9 +11,12 @@ import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo.Verdict;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
@@ -50,7 +53,8 @@ class TicketImplementation {
         || ticket.responseVersion() > 0 || TicketStepHistory.hasAttempts(execution, ticket);
     final PromptType type = resuming ? PromptType.IMPLEMENTATION_RESUME : PromptType.IMPLEMENTATION;
     final PromptWork context = PromptWork.builder()
-        .progress(history.implementationProgress(execution, ticket).or(() -> escalation))
+        .progress(SubtaskInstructions.progress(execution, ticket.type(),
+            history.implementationProgress(execution, ticket).or(() -> escalation)))
         .targetRef(checkout.reworkTarget())
         .reason(review.map(DependencyReviewDbo::correction)
             .or(() -> rework.flatMap(id ->
@@ -67,6 +71,9 @@ class TicketImplementation {
 
   private void apply(TicketExecution execution, Path board, Checkout checkout, long entry,
       PromptWork context, Result result, Optional<UUID> rework) throws IOException {
+    if (execution.ticket().type() == TicketType.SEQUENTIAL && !canIntegrate(execution, result)) {
+      return;
+    }
     if (!(result.reply() instanceof PromptReply.Implementation work)) {
       TicketStepOutcome.park(execution, result);
       return;
@@ -118,5 +125,30 @@ class TicketImplementation {
           .reportExchange(work.report().map(report -> exchange)).build();
       return execution.store().beginIntegration(next, merge, images, tests);
     });
+  }
+
+  private boolean canIntegrate(TicketExecution execution, Result result) {
+    final SubtaskProgressDbo state = execution.store().subtasks().progress(execution.id());
+    if (state.finished() && state.pending().isEmpty()) {
+      return true;
+    }
+    if (result.reply() instanceof PromptReply.Failure failure
+        && state.failure().isEmpty() && state.pending().isEmpty()
+        && state.lastExchange().filter(result.request().id()::equals).isPresent()
+        && failure.reason().equals("SUBTASK_BATCH")) {
+      execution.owned(() -> execution.store().tickets().saveTicket(
+          execution.ticket().toBuilder().ready(true).build()));
+    } else if (state.failure().isPresent()
+        || result.reply() instanceof PromptReply.Implementation) {
+      final String reason = state.failure().isPresent()
+          ? execution.store().subtasks().history(execution.id(), state.item()).getLast().evidence()
+          : "Complete the ordered list before verification.";
+      TicketStepOutcome.record(execution, result.diagnostics().agent(
+          new PromptReply.Failure("failed", reason, state.label())), reason,
+          TicketWorkFailureDbo.Kind.AGENT);
+    } else {
+      TicketStepOutcome.park(execution, result);
+    }
+    return false;
   }
 }

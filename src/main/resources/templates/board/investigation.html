@@ -70,6 +70,11 @@
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>
   </div>
   <form id="composer" hidden>
+    <div id="subtask-question" th:if="${openingQuestion != null}">
+      <input type="hidden" name="sequential" value="true">
+      <strong>Sequential subtasks</strong>
+      <p th:text="${openingQuestion}"></p>
+    </div>
     <th:block th:if="${draft and sourceDream != null}">
       <input type="hidden" name="dreamRun" th:value="${sourceDream.run}">
       <input type="hidden" name="dreamReview" th:value="${sourceDream.review}">

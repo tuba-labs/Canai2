@@ -2821,6 +2821,7 @@ details.dependency-review { margin-block: .6rem; }
 .ticket-registration [data-ticket-ready][hidden],
 .ticket-registration [data-yolo-only][hidden],
 .ticket-registration [data-micro-only][hidden],
+.ticket-registration [data-sequential][hidden],
 .ticket-registration:has(#ticket-type option[value="MICRO_IMPLEMENTATION"]:checked)
   .engine-settings:has([name="designEngine.harness"]),
 .ticket-registration [data-maintenance-only][hidden],
@@ -3323,7 +3324,11 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   gap: .5rem;
   margin-bottom: .5rem;
 }
-.ticket-goal-input textarea {
+#subtasks { display: block; width: 100%; }
+#subtasks-report, #subtasks-report summary { overflow-wrap: anywhere; }
+#subtasks-report .settings-control { min-width: 0; }
+#cancel-ticket input[name="retries"] { width: 5rem; padding: .3rem; }
+.ticket-goal-input textarea, #subtasks {
   flex: 1;
   min-inline-size: 0;
   padding: .4rem .55rem;

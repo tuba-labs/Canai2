@@ -230,6 +230,38 @@ final class GitTicketCli implements GitTicketWorkspace {
   }
 
   @Override
+  public String checkpoint(Path board, Checkout checkout, String message) {
+    final Path directory = checkout.directory();
+    final String actual = verifyBranch(directory, checkout.branch());
+    final Checkout current = checkout.toBuilder().head(actual).build();
+    verifyImplementation(board, current);
+    if (!actual.equals(checkout.head())) {
+      // The commit may have completed just before the process stopped. Accept only our
+      // exact receipt and never stage later edits into the recovered checkpoint.
+      requireReviewed(current);
+      final String receipt = LocalGitCommand.run(directory, "log", "-1", "--format=%P %s")
+          .require("Read the item checkpoint");
+      if (!receipt.equals(checkout.head() + " " + message)) {
+        throw GitFailure.SOURCE_CHANGED.failure();
+      }
+    }
+    final String saved = publish(board, checkout, message);
+    if (saved.equals(checkout.head())) {
+      throw GitFailure.NO_TICKET_COMMIT.failure();
+    }
+    requireReviewed(current.toBuilder().head(saved).build());
+    return saved;
+  }
+
+  @Override
+  public void isolateFailedItem(Path board, Checkout checkout) {
+    verifyImplementation(board, checkout);
+    LocalGitCommand.run(checkout.directory(), "stash", "push", "--include-untracked",
+        "--message", "Incomplete sequential subtask").require("Isolate incomplete work");
+    requireReviewed(checkout);
+  }
+
+  @Override
   public String publish(Path board, Checkout checkout, String commitMessage) {
     final Path directory = checkout.directory();
     final String head = verifyBranch(directory, checkout.branch());
