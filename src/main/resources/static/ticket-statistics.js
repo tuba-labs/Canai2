@@ -35,9 +35,7 @@ function tick() {
 }
 
 function display() {
-  const time = section.querySelector("#stat-filter").value;
-  const running = section.querySelector("#stat-running").checked;
-  const filter = running ? (time === "implementation" ? "running-implementation" : "running") : time;
+  const filter = section.querySelector("[name=stat-filter]:checked").value;
   section.querySelector("#stat-copy-status").textContent = "";
   section.querySelector("#stat-report").hidden = true;
   const visible = [true];
@@ -101,10 +99,8 @@ async function refresh() {
     const updated = page.getElementById(section.id);
     if (!updated || !window.getSelection().isCollapsed) return;
     if (document.activeElement?.id === "stat-report") return;
-    const filter = section.querySelector("#stat-filter");
-    if (CSS.supports("selector(:open)") && filter.matches(":open")) return;
-    updated.querySelector("#stat-filter").value = filter.value;
-    updated.querySelector("#stat-running").checked = section.querySelector("#stat-running").checked;
+    const filter = section.querySelector("[name=stat-filter]:checked");
+    updated.querySelector("#" + filter.id).checked = true;
     const focus = section.contains(document.activeElement) ? document.activeElement : null;
     const scroll = section.querySelector(".stat-scroll").scrollLeft;
     const attempts = section.querySelectorAll(".preparation");
