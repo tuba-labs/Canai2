@@ -1,0 +1,1 @@
+Existing eligible workspaces for tickets in Test and archived tickets with confirmed Test handoffs are automatically reclaimed without requiring another ticket transition.

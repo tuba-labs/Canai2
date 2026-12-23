@@ -1,0 +1,9 @@
+ticketId: "CA-261223-WN6W5N"
+id: "c6676e23-721f-39ae-9ce4-00b4df51cb79"
+source: "e5300223c9dff04b7fb9b827df78d2fcd7b3af6b"
+inputs:
+  sourceBranch: "canai/CA-261223-WN6W5N"
+  source: "e5300223c9dff04b7fb9b827df78d2fcd7b3af6b"
+  targetBranch: "test"
+  target: "efd01cb2bf5991fa5c57d45fc7ba4acc6d2e4ad3"
+publicationIteration: 1

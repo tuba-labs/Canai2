@@ -1,0 +1,1 @@
+Reverting a tested ticket and completing a release continue to work after workspace cleanup using the retained Git history and tested revision records.

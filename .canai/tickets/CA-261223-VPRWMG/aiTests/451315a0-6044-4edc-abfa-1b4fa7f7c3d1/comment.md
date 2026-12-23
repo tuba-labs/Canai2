@@ -1,0 +1,2 @@
+Ran BoardTicketMaintenanceTest and GitWorkspaceCleanupIT with a published separate merge.
+Observed: The recurring job ran on opening and again after 60 seconds. Cleanup removed the implementation, merge checkout and linked testing mirror while the ticket remained in Test.

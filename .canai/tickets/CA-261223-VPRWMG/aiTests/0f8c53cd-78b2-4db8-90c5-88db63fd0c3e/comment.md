@@ -1,0 +1,2 @@
+Ran separate merge retention and Windows junction scenarios in GitWorkspaceCleanupIT.
+Observed: Reports, screenshot fixture, execution and hook logs, unrelated mirror and revert paths, Git recovery refs and tested history survived. A junction blocked retirement and its target stayed intact.

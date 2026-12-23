@@ -1,0 +1,2 @@
+Ran integratedPublicationSurvivesCleanupFixAndRevert with a failed human test fixture and a queued fix.
+Observed: The recreated checkout matched the saved source and original base. The correction published and entered Test iteration two.

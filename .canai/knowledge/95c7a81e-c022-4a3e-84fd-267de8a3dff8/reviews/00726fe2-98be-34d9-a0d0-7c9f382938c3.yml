@@ -8,6 +8,21 @@ proposal: !<create>
   content: "Refresh Problems per board without requiring lookups or alert subscriptions.\
     \ Investigations use the latest completed results and distinguish unavailable\
     \ checks from a clean board."
+publication:
+  revision: ""
+  result:
+    memoryId: "d0070a9e-563c-35c6-93df-e4b1639b7c53.md"
+    isFact: true
+    category:
+    - "caching"
+    memorySummary: "Keep investigation Problems available through background refreshes."
+    memory: "Refresh Problems per board without requiring lookups or alert subscriptions.\
+      \ Investigations use the latest completed results and distinguish unavailable\
+      \ checks from a clean board."
+    entryId: "1820136e-2492-3fe1-bd5c-75801a774d4e"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-23T16:17:14.824643600Z"
 origin:
   ticketId: "CA-261223-KRMZ2Q"
   exchange: "95c7a81e-c022-4a3e-84fd-267de8a3dff8"

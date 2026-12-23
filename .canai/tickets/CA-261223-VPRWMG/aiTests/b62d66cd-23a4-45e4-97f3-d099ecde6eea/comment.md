@@ -1,0 +1,2 @@
+Exercised GitWorkspaceCleanupIT safeguards and TicketWorkspaceCleanupTest concurrent fix handling.
+Observed: Staged edits, untracked files, ignored local settings, unpublished commits, pending merges, missing branch or base, live workers and pending refreshes prevented retirement. A concurrent fix waited for the rename.

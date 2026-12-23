@@ -1,0 +1,10 @@
+ticketId: "CA-261223-VPRWMG"
+id: "b58c60f5-3713-43e7-881b-aa9028bfd4f6"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "00199c49-382a-49b9-a0b9-b3cd007461ca"
+interval:
+  startMs: 1449318
+  endMs: 1575742
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

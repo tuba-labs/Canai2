@@ -8,6 +8,21 @@ proposal: !<create>
   content: "Investigation Send is an exception to modal submission progress. Use the\
     \ existing conversation progress bar and disable Send while the message is being\
     \ submitted."
+publication:
+  revision: ""
+  result:
+    memoryId: "72c6568d-4976-3b8f-9918-f6b579b93a83.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Use inline progress for ordinary investigation messages."
+    memory: "Investigation Send is an exception to modal submission progress. Use\
+      \ the existing conversation progress bar and disable Send while the message\
+      \ is being submitted."
+    entryId: "867b0e51-c75e-3761-bbbe-815b71731036"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-23T16:17:01.628230200Z"
 origin:
   ticketId: "CA-261223-8442R8"
   exchange: "4de16042-ad3f-439e-aca7-d33f42116d33"

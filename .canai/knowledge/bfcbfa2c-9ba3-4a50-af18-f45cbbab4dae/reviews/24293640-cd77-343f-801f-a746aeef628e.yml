@@ -13,6 +13,27 @@ proposal: !<update>
     \ reviews without source changes permit explicit human acceptance without a recorded\
     \ verdict in AI-only mode. Release candidate testing and human release approval\
     \ remain unchanged."
+publication:
+  revision: "0892a2e0f303854ce50b654c54eccc6d0c14b5ee42df04e09933f18f2c829b09"
+  result:
+    memoryId: "ba651705-61dd-436e-95fd-0c42b85f0517.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Keep AI-only ticket testing optional and preserve human recovery\
+      \ and release decisions."
+    memory: "AI-only testing defaults off per board and applies only to tickets with\
+      \ AI tests enabled. Preserve registration goals, ticket selections, AI evidence\
+      \ and human test history. In Ready for RC, show eligible tickets’ results read-only\
+      \ and exclude them from human approval. Unable to test warns without blocking\
+      \ progression. Recovery tickets still require passing human tests. Code health\
+      \ reviews without source changes permit explicit human acceptance without a\
+      \ recorded verdict in AI-only mode. Release candidate testing and human release\
+      \ approval remain unchanged."
+    entryId: "ba651705-61dd-436e-95fd-0c42b85f0517"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-23T16:15:39.063088200Z"
 origin:
   ticketId: "CA-261223-YZNCSW"
   exchange: "bfcbfa2c-9ba3-4a50-af18-f45cbbab4dae"
