@@ -1,0 +1,1 @@
+Browser and server validation reveal the affected sections, link errors to their fields alongside help and focus the first invalid control after unlocking. Correction clears stale errors. Unrelated alerts and form-level failures do not become field errors.

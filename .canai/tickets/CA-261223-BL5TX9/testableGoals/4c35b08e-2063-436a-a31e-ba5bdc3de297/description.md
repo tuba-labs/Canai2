@@ -1,0 +1,1 @@
+Recoverable failures retain safe branch and discovery inputs, ticket creation options, current interview answers, comments and goal responses. Credentials and sensitive uploads are excluded from restored server-side form data. The application never repopulates file inputs and explains any required re-entry. Client-side validation need not clear an existing browser file selection.
