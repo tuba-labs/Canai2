@@ -1,0 +1,13 @@
+ticketId: "CA-261223-8442R8"
+id: "af9d9432-0d30-4d91-a44b-3496eb0e479f"
+timing:
+  started: "2026-12-23T13:15:34.006406500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 25235
+    MODEL_REQUEST: 27146
+    PROMPT: 235
+    LAUNCH: 41
+    FIRST_INVOCATION: 25235
+    STARTUP: 1911
