@@ -1,0 +1,9 @@
+ticketId: "CA-261223-4YJQZG"
+id: "430b997a-11a1-30b7-b2f0-5706ec875650"
+source: "9854215c3c2900d81d36ac6cd087962b9226c330"
+inputs:
+  sourceBranch: "canai/CA-261223-4YJQZG"
+  source: "9854215c3c2900d81d36ac6cd087962b9226c330"
+  targetBranch: "test"
+  target: "1371a1cd21b4aac9063d91f9e372a18c56b8a534"
+publicationIteration: 1
