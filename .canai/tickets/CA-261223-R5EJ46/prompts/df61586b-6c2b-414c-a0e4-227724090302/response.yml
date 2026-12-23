@@ -1,0 +1,20 @@
+ticketId: "CA-261223-R5EJ46"
+id: "df61586b-6c2b-414c-a0e4-227724090302"
+successfullyCalled: true
+timestamp: "2026-12-23T03:44:53.868857Z"
+tokenUse:
+  inputTokens: 16853081
+  cachedInputTokens: 16702649
+  outputTokens: 20307
+sessionId: "01a2a0d1-793a-7cc2-a056-8b9229dbb8b7"
+timing:
+  elapsedMs: 3081972
+  testMs: 1136052
+  commandMs: 28936
+  modelMs: 706534
+  resourceWaitMs: 882009
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "8.69679560"

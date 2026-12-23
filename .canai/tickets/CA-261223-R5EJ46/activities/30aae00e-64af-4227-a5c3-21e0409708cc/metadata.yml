@@ -1,0 +1,10 @@
+ticketId: "CA-261223-R5EJ46"
+id: "30aae00e-64af-4227-a5c3-21e0409708cc"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "df61586b-6c2b-414c-a0e4-227724090302"
+interval:
+  startMs: 2773649
+  endMs: 2903058
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

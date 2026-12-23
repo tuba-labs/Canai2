@@ -1,0 +1,10 @@
+ticketId: "CA-261223-R5EJ46"
+id: "f569fba9-a567-4a4e-a2b5-fe1f8f71a595"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "df61586b-6c2b-414c-a0e4-227724090302"
+interval:
+  startMs: 2614768
+  endMs: 2766811
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
