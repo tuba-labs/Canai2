@@ -79,6 +79,7 @@ class BoardSettingsController {
   ModelAndView saveAppearance(@PathVariable String id,
       @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam(defaultValue = "") String theme,
+      @RequestParam(defaultValue = "false") boolean autoHideNeedsInput,
       @RequestParam(defaultValue = "false") boolean removeImage,
       @RequestParam(required = false) MultipartFile tabImage,
       HttpSession session, RedirectAttributes redirect) throws IOException {
@@ -90,7 +91,7 @@ class BoardSettingsController {
           && !tabImage.getOriginalFilename().isEmpty()) {
         throw new IllegalArgumentException("Choose a non-empty tab image.");
       }
-      appearance.save(board, BoardTheme.parse(theme), removeImage, input);
+      appearance.save(board, BoardTheme.parse(theme), autoHideNeedsInput, removeImage, input);
     } catch (final IllegalArgumentException e) {
       return appearanceError(id, session, HttpStatus.BAD_REQUEST, e.getMessage());
     } catch (final IOException e) {

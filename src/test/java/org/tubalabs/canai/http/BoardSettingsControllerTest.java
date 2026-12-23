@@ -253,6 +253,43 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void autoHideNeedsInputUpdatesAnOpenBoardAndCanBeCleared(@Autowired MockMvc mvc)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    registerBoard();
+    final String save = BOARD_SETTINGS + "/appearance";
+    final String checked = "name=\"autoHideNeedsInput\"[^>]*checked";
+    final String hidden = "<section(?=[^>]*data-stage=\"NEEDS_INPUT\")[^>]*\\bhidden\\b";
+    final MvcResult page = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString())
+        .containsSubsequence("Board appearance", "name=\"autoHideNeedsInput\"", "Save appearance")
+        .doesNotContainPattern(checked);
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult initial = mvc.perform(get("/r/team/").session(session))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(initial.getResponse().getContentAsString()).contains("Needs input (0)")
+        .doesNotContainPattern(hidden);
+    mvc.perform(submit(page, save).param("theme", "HAPPY").param("autoHideNeedsInput", "on"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS + "#appearance"));
+    assertThat(mvc.perform(get(BOARD_SETTINGS)).andReturn().getResponse().getContentAsString())
+        .containsPattern(checked);
+    final String header = "X-Canai-Board-Revision";
+    final MvcResult updated = mvc.perform(get("/r/team/").session(session).header(header,
+        initial.getModelAndView().getModel().get("boardRevision")))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(updated.getResponse().getContentAsString()).containsPattern(hidden);
+    final Object revision = updated.getModelAndView().getModel().get("boardRevision");
+    mvc.perform(get("/r/team/").session(session).header(header, revision))
+        .andExpect(status().isNoContent());
+    mvc.perform(submit(page, save).param("theme", "HAPPY"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS + "#appearance"));
+    final MvcResult restored = mvc.perform(get("/r/team/").session(session).header(header, revision))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(restored.getResponse().getContentAsString()).contains("Needs input (0)")
+        .doesNotContainPattern(hidden);
+  }
+
+  @Test
   void themeAndTabImageAreIndependentAndLocalToOneBoard(@Autowired MockMvc mvc) throws Exception {
     when(startup.ready()).thenReturn(true);
     registerBoard();
