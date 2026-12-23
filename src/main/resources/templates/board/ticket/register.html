@@ -30,7 +30,7 @@
     <a th:href="@{/r/{id}/tickets/{key}/candidate(id=${board.id},key=${entry.id.value})}"
        th:text="|Release history · ${entry.label} · ${entry.id.value}|"></a>
   </p>
-  <section th:if="${subtaskPage != null && writeProtected}" id="subtasks-report"
+  <section th:if="${subtaskPage != null && writeProtected == true}" id="subtasks-report"
            class="settings-shell settings-pane ticket-feedback-section" th:with="list=${subtaskPage}">
     <h2>Sequential subtasks</h2>
     <p th:text="${list.state.label()}"></p>

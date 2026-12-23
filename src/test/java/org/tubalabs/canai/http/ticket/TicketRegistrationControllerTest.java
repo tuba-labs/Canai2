@@ -605,11 +605,18 @@ class TicketRegistrationControllerTest {
     final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
     final TicketGitRepoStorage store = all.forBoard(board);
     assertThat(store.subtasks().names(id).lines().toList()).isEqualTo(names.lines().toList());
+    final String detail = path + "/" + id;
+    final String editor = mvc.perform(get(detail)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(editor).contains("Ordered subtasks").doesNotContain("id=\"subtasks-report\"");
+    final Matcher field = Pattern.compile(
+        "<textarea[^>]*name=\"subtasks\"[^>]*>\\R?([^<]*)</textarea>").matcher(editor);
+    assertThat(field.find()).isTrue();
+    assertThat(field.group(1).lines().toList()).isEqualTo(names.lines().toList());
     final String home = mvc.perform(get("/r/sequence/")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(home).containsOnlyOnce("data-board-card=\"" + id + "\"")
         .contains("1/30000", "Delta").doesNotContain("Beta");
-    final String detail = path + "/" + id;
     final TicketDbo ticket = store.tickets().find(id).orElseThrow();
     final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
         .status(TicketStatus.RUNNING).ready(false).ticketSubState(Optional.of(
@@ -626,9 +633,10 @@ class TicketRegistrationControllerTest {
         TicketWorkFailureDbo.Kind.AGENT));
     final MvcResult failure = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
     final String html = failure.getResponse().getContentAsString();
-    assertThat(html).contains("Attempt 1", "Missing label", "Ask AI", ">Retry<",
+    assertThat(html).contains("id=\"subtasks-report\"", "Items 1 to 50 of 30000",
+        "Attempt 1", "Missing label", "Ask AI", ">Retry<",
         "Skip subtask", "Skip all failing subtasks after N retries", "Cancel all",
-        "Stop here and merge").doesNotContain(">Cancel ticket<");
+        "Stop here and merge").doesNotContain(">Cancel ticket<", "name=\"subtasks\"");
     mvc.perform(withToken(post(detail + "/subtasks"), failure)
         .param("version", Long.toString(running.version())).param("blocker", work.id().toString())
         .param("decision", "AUTOMATIC").param("retries", "2"))
