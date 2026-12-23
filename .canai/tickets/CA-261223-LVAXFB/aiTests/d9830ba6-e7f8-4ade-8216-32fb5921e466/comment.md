@@ -1,0 +1,2 @@
+Validated a proposal against the schema returned by tools/list in an ordinary Investigation and called stage_ticket_drafts.
+Observed: SEQUENTIAL with empty scope and resource passed and staged. Contract tests rejected nonempty values.

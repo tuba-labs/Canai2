@@ -1,0 +1,1 @@
+Missing shared instructions, a missing `## Ordered subtasks` heading and an empty list each produce an actionable validation error without partial staging. A corrected proposal can be staged even after earlier chat messages.

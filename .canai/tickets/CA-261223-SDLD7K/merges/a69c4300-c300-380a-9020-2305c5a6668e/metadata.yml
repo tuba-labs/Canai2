@@ -1,0 +1,9 @@
+ticketId: "CA-261223-SDLD7K"
+id: "a69c4300-c300-380a-9020-2305c5a6668e"
+source: "79731c00ca1d8c126b6e54888aaa2e40b220e2ac"
+inputs:
+  sourceBranch: "canai/CA-261223-SDLD7K"
+  source: "79731c00ca1d8c126b6e54888aaa2e40b220e2ac"
+  targetBranch: "test"
+  target: "010c7afe3d65926e72ea092aaea07ee5c0e0b3ad"
+publicationIteration: 1

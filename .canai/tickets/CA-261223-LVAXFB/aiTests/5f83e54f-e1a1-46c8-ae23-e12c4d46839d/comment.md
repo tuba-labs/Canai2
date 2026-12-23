@@ -1,0 +1,2 @@
+Submitted missing instructions, a wrong heading and an empty list in the second proposal of a batch, then corrected the same follow-up.
+Observed: Each error identified the missing part. No partial draft survived and the corrected submission staged exactly one proposal.

@@ -1,0 +1,2 @@
+Checked both saved parents and attachment references in controller tests. Verified the requested prerequisite in Chrome on both paths.
+Observed: Goals, copied attachment references, category and distinct design and implementation engines survived. Only the requested existing prerequisite was linked.

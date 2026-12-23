@@ -1,0 +1,2 @@
+Registered directly from the card in Chrome and verified stored subtask state in the controller test.
+Observed: One Sequential parent was created. The controller fixture saved West then East, with West current at 1/2.

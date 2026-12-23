@@ -1,0 +1,1 @@
+After reload, Edit ticket opens with Sequential subtasks selected, the shared instructions in Description and the requested items in their original order in Ordered subtasks. Both fields are editable.

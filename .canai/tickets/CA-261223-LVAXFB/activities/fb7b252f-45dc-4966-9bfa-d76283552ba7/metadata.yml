@@ -1,0 +1,10 @@
+ticketId: "CA-261223-LVAXFB"
+id: "fb7b252f-45dc-4966-9bfa-d76283552ba7"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "1abe44a4-80ac-471d-bb70-d92e2a857bc9"
+interval:
+  startMs: 123236
+  endMs: 434363
+  activity: "CODING"
+  source: "REPORTED"

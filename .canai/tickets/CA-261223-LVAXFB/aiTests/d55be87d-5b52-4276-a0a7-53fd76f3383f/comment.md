@@ -1,0 +1,2 @@
+Applied a template with a placeholder and required goal, then accepted an automated wording edit and reloaded the result.
+Observed: The shared instructions contained the filled requirement once. The ordered list remained West, East, West and the required goal survived.

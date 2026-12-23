@@ -1,0 +1,1 @@
+Both registration paths preserve goals, attachments, categories, engine choices and explicitly requested prerequisites without adding dependencies to represent the sequence.
