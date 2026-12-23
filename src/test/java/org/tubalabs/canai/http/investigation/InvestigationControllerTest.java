@@ -818,7 +818,9 @@ class InvestigationControllerTest {
     assertThat(start.categories()).containsExactly("UI", "Writing");
     catalog.createProduct("More", List.of("Other"), "Another unrelated fact.");
     assertThat(question(mvc, "Continue", "Writing", "UI"))
-        .doesNotContain("Check spacing.", "Allow space.", "Read it aloud.", "unrelated");
+        .doesNotContain("Check spacing.", "Allow space.", "Read it aloud.",
+            "Another unrelated fact.", "Unrelated fact.", "Unrelated instructions.",
+            "Unrelated tip", "Something else.");
     final String revision = catalog.current().revision();
     final String old = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
     catalog.saveCategoryInstructions("UI", "Check alignment.", old);
@@ -1799,19 +1801,21 @@ class InvestigationControllerTest {
       throws Exception {
     question(mvc, "Add export");
     final Pending first = interview(mvc, "SINGLE", "Use CSV");
-    first.complete("""
+    final TokenUsage usage = new TokenUsage(100, OptionalLong.empty(), 50);
+    first.completion().complete(new HarnessResult("""
         {"answer":"Too many","questions":["A?","B?","C?","D?","E?"]}
-        """, thread);
+        """, Optional.of(first.request().choice()), Optional.of(usage), Optional.of(thread)));
     final Conversation rejected = finished();
     assertThat(rejected.turns().getLast().attempt().status()).isEqualTo(Status.FAILED);
     assertThat(rejected.turns().getLast().answer()).isEmpty();
     room.retry(rejected.revision());
     final Pending retry = pending.poll(5, TimeUnit.SECONDS);
     assertThat(retry.request().prompt()).contains("Use CSV", "investigation-interview-v1");
-    retry.complete("""
+    retry.completion().complete(new HarnessResult("""
         {"answer":"CSV confirmed.","questions":["Which columns?"]}
-        """, thread);
+        """, Optional.of(retry.request().choice()), Optional.of(usage), Optional.of(thread)));
     assertThat(finished().turns()).hasSize(2);
+    checkInterviewUsage(mvc, "300 tokens · Cost unavailable");
     final Pending answer = interview(mvc, "REPLY", "Visible columns.");
     answer.complete("""
         {"answer":"Visible columns only.","questions":[]}
@@ -1857,6 +1861,46 @@ class InvestigationControllerTest {
         {"answer":"Tab separated with headers.","questions":["Which rows?"]}
         """, thread);
     finished();
+  }
+
+  @Test
+  void totalsOnlyTheCurrentInterviewOnBoardAndInSnapshot(@Autowired MockMvc mvc)
+      throws Exception {
+    question(mvc, "Add a CSV export");
+    room.change(room.read().revision(), "CSV export", false);
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), null);
+    when(harness.cost(engine)).thenReturn(Optional.of(TokenCost.perMillion(
+        BigDecimal.TEN, BigDecimal.valueOf(2), BigDecimal.valueOf(40))));
+    final TokenUsage usage = new TokenUsage(1800, OptionalLong.of(1500), 200);
+    final Pending first = interview(mvc, "SINGLE", "Export selected rows");
+    checkInterviewUsage(mvc, "Usage pending");
+    first.completion().complete(new HarnessResult("""
+        {"answer":"Selected rows only.","questions":["Which columns should be exported?"]}
+        """, Optional.of(engine), Optional.of(usage), Optional.of(thread)));
+    finished();
+    checkInterviewUsage(mvc, "2,000 tokens · ~$0.01");
+    final Pending next = interview(mvc, "REPLY", "Visible columns");
+    checkInterviewUsage(mvc, "2,000 tokens · ~$0.01");
+    next.completion().complete(new HarnessResult("""
+        {"answer":"Visible columns only.","questions":["Should the file include a header row?",
+         "What should the file be called?"]}
+        """, Optional.of(engine), Optional.of(usage), Optional.of(thread)));
+    final Conversation asked = finished();
+    checkInterviewUsage(mvc, "4,000 tokens · ~$0.03");
+    mvc.perform(local("end-interview", asked.revision())).andExpect(status().isNoContent());
+    assertThat(body(mvc.perform(get("/r/" + board.id() + "/")).andReturn()))
+        .doesNotContain("interview-usage");
+    interview(mvc, "BREAKDOWN", "Export all rows").complete("""
+        {"answer":"All rows.","questions":["Which columns?"]}
+        """, thread);
+    finished();
+    checkInterviewUsage(mvc, "Usage unavailable");
+  }
+
+  private void checkInterviewUsage(MockMvc mvc, String expected) throws Exception {
+    assertThat(body(mvc.perform(get("/r/" + board.id() + "/")).andReturn()))
+        .containsSubsequence("Interview in progress", "interview-usage", expected);
+    mvc.perform(get(path + "/snapshot")).andExpect(jsonPath("$.interview.usage").value(expected));
   }
 
   @Test

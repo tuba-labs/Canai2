@@ -1066,7 +1066,7 @@ textarea#interview-answer, .interview-comment textarea {
 .proposal-files { border: none; min-width: 0; margin: 0; padding: 0 0 .65rem; gap: .3rem; }
 @media (max-width: 480px) {
   .ticket-proposals .settings-row { grid-template-columns: minmax(0, 1fr); }
-  #composer .chat-info { display: none; }
+  #composer > .chat-actions > .chat-info { display: none; }
   #composer .chat-actions { justify-content: space-between; }
 }
 [data-stage="RUNNING"] h2::before { background: light-dark(#447d9b, #7cbede); }

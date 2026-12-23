@@ -472,8 +472,8 @@ function show(next) {
   const lastMessage = next.history.findLast(turn => turn.kind !== "COMPACT");
   const sameReview = latestReview && latestReview.id === lastMessage?.id
     && !latestReview.pending && !lastMessage.pending.length && !next.archived;
-  const sameHistory = chat?.history?.at(-1)?.live?.at(-1)?.id
-    === next.history.at(-1)?.live?.at(-1)?.id;
+  const sameHistory = chat?.interview?.usage === next.interview?.usage
+    && chat?.history?.at(-1)?.live?.at(-1)?.id === next.history.at(-1)?.live?.at(-1)?.id;
   if (chat && sameHistory && chat.canCompact === next.canCompact && (chat.revision === next.revision ||
       (sameReview && chat.revision.split("/review/")[0] === next.revision.split("/review/")[0]))) {
     if (latestReview) {

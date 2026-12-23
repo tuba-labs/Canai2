@@ -23,6 +23,7 @@ import org.tubalabs.canai.board.investigation.PromotionDbo;
 import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
+import org.tubalabs.canai.http.InterviewMetrics;
 import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.http.preparation.PreparationView;
@@ -92,7 +93,8 @@ class InvestigationView {
               item.order().orElse(null), item.round(), item.questions().stream()
                   .map(q -> markdown.render(links.labelFiles(q.question()), links::resolve))
                   .toList(), item.questions().stream()
-                      .map(AnswerField::new).toList());
+                      .map(AnswerField::new).toList(),
+              new InterviewMetrics(pricing).format(item.usage()));
         }).orElse(null));
   }
 
@@ -136,7 +138,7 @@ class InvestigationView {
   }
 
   record Interview(String mode, String instructions, boolean ready, TicketOrder order, UUID round,
-                   List<String> questionsHtml, List<AnswerField> fields) {
+                   List<String> questionsHtml, List<AnswerField> fields, String usage) {
   }
 
   record AnswerField(InputQuestion.Type type, List<String> options, String other) {

@@ -12,7 +12,7 @@ import org.tubalabs.canai.board.ticket.input.InputQuestion;
 /** Reconstruct the current request from the same ordered messages used for retry and reopen. */
 public record RequirementsInterview(Kind mode, String instructions, boolean ready,
                                     Optional<TicketOrder> order, UUID round,
-                                    List<InputQuestion> questions) {
+                                    List<InputQuestion> questions, InterviewUsage usage) {
   static Optional<RequirementsInterview> active(InvestigationDbo header, List<Turn> turns) {
     final List<Turn> rounds = rounds(header, turns);
     if (rounds.isEmpty()) {
@@ -26,18 +26,18 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
         .orElse(List.of());
     return Optional.of(new RequirementsInterview(mode, request.text(),
         last.assessment().isPresent() && questions.isEmpty(), request.message().order(),
-        last.message().id(), questions));
+        last.message().id(), questions,
+        InterviewUsage.from(rounds.stream().flatMap(turn -> turn.attempts().stream()))));
   }
 
   public static List<Turn> rounds(InvestigationDbo header, List<Turn> turns) {
     final Optional<ExchangeDbo> latest = Conversation.latestMessage(turns).map(Turn::attempt);
-    return activeTurns(header, turns, Turn::message, latest).stream()
-        .filter(turn -> turn.message().interview().isPresent()).toList();
+    return activeTurns(header, turns, Turn::message, latest);
   }
 
-  static boolean ongoing(InvestigationDbo header, List<TurnDbo> turns,
+  static List<TurnDbo> rounds(InvestigationDbo header, List<TurnDbo> turns,
       Optional<ExchangeDbo> latestMessage) {
-    return !activeTurns(header, turns, Function.identity(), latestMessage).isEmpty();
+    return activeTurns(header, turns, Function.identity(), latestMessage);
   }
 
   private static <T> List<T> activeTurns(InvestigationDbo header, List<T> turns,
@@ -55,7 +55,8 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
         break;
       }
       if (message.interview().orElseThrow().startsInterview()) {
-        return turns.subList(i, turns.size());
+        return turns.subList(i, turns.size()).stream()
+            .filter(turn -> messageOf.apply(turn).interview().isPresent()).toList();
       }
     }
     return List.of();

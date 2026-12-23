@@ -87,6 +87,7 @@ class InvestigationStoreTest {
         Optional.of(InterviewStep.SINGLE));
     turn(item, 3, Kind.COMPACT, Status.COMPLETED, 4);
     assertThat(store.list().getFirst().ongoingInterview()).isTrue();
+    assertThat(store.list().getFirst().interviewUsage().orElseThrow().attempts()).hasSize(1);
 
     store.save(item.toBuilder().endedInterview(Optional.of(request.id())).build());
     assertThat(store.list().getFirst().ongoingInterview()).isFalse();
