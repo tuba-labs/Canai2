@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.web.context.WebServerInitializedEvent;
@@ -49,8 +50,17 @@ class KnowledgeToolsTest {
     final InMemoryMcp transport = new InMemoryMcp();
     final McpStatelessSyncServer server = transport.start(tools, board);
     try (final McpSyncClient client = transport.client()) {
-      assertThat(client.listTools().tools()).extracting(Tool::name).containsExactlyInAnyOrder(
+      final Map<String, String> descriptions = client.listTools().tools().stream()
+          .collect(Collectors.toMap(Tool::name, Tool::description));
+      assertThat(descriptions.keySet()).containsExactlyInAnyOrder(
           "get_product_knowledge", "get_lesson", "search_knowledge", "list_categories");
+      assertThat(descriptions.get("get_product_knowledge")).contains("approved Product knowledge",
+          "product behaviour, requirements and their rationale");
+      assertThat(descriptions.get("get_lesson")).contains("advisory Lesson",
+          "reusable engineering discoveries, techniques and pitfalls",
+          "never override product requirements");
+      assertThat(descriptions.get("search_knowledge")).contains("approved Product knowledge",
+          "product behaviour, requirements", "advisory engineering Lessons");
       final CallToolResult old = client.callTool(new CallToolRequest("get_product_knowledge",
           Map.of("id", id, "revision", revision), Map.of()));
       assertThat(old.isError()).isFalse();

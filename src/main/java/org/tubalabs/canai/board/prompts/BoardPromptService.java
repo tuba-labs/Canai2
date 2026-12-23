@@ -143,6 +143,20 @@ public final class BoardPromptService implements PromptGeneratorService {
       staged suggestions in your answer. Follow the active reply schema, even on resumed threads.
       """;
 
+  private static final String KNOWLEDGE_SUGGESTIONS = """
+      For a durable finding, optionally call stage_knowledge once for human review.
+      Product knowledge (PRODUCT) covers durable product behaviour, requirements and
+      their rationale. Distinguish observed behaviour from confirmed intent.
+      Lessons (LESSON) are advisory. They capture concrete, reusable engineering discoveries,
+      techniques and pitfalls.
+      Skip generic advice, incidental implementation choices and ticket summaries.
+      Never infer a broader requirement from a specific decision without supporting evidence.
+      Removing a redundant Title field alone cannot justify a rule for all persisted fields.
+      Skip stage_knowledge when neither kind qualifies. Each request needs a short summary,
+      one category and complete standalone content.
+      Avoid duplicates and private data. Never write or claim it was saved. The user decides.
+      """;
+
   private static final String LIVE = """
       While working, send public progress as separate commentary JSON. Explain specific checks,
       assumptions, preliminary findings and next steps. No reasoning traces, tool output,
@@ -164,8 +178,8 @@ public final class BoardPromptService implements PromptGeneratorService {
         : contracts.forRequest(ReplyKind.INVESTIGATION, List.of(), List.of());
     final String review = category.isEmpty() ? "" : new CategoryContext(category.get(),
         CategoryDiscussion.read(tickets.get(), memories.get(), !disabled)).guidance();
-    final String instruction = LIVE + (!tools ? "" : TOOLS + (disabled ? "" :
-        "Use stage_knowledge for a durable new finding. A person decides whether to save it.\n"));
+    final String instruction = LIVE + (!tools ? "" : TOOLS)
+        + (tools && !disabled ? KNOWLEDGE_SUGGESTIONS : "");
     if (!resume) {
       final PromptTemplate original = templates.get(PromptType.INVESTIGATION);
       final PromptTemplate template = disabled ? withoutKnowledge(original) : original;
