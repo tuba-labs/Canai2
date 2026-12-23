@@ -20,7 +20,7 @@ final class RunActivities {
     this.limit = limit;
   }
 
-  static Statistic row(StatisticsRun run, long ms) {
+  static Statistic row(StatisticsRun run, long ms, boolean inRunningColumn) {
     final RunActivities activities = new RunActivities(ms);
     final StringBuilder hint = new StringBuilder(run.name()).append(" · ")
         .append(run.attempt().request().timestamp());
@@ -42,9 +42,9 @@ final class RunActivities {
     });
     final List<Statistic> children = activities.parts.entrySet().stream()
         .map(entry -> Statistic.leaf(entry.getKey(), "", entry.getValue(),
-            run.pending() && entry.getKey().equals(activities.last))).toList();
+            run.pending() && entry.getKey().equals(activities.last), inRunningColumn)).toList();
     return new Statistic("run-" + run.attempt().request().id(), run.stage() + run.suffix(),
-        hint.toString(), ms, run.pending(), List.of(run), children,
+        hint.toString(), ms, run.pending(), inRunningColumn, List.of(run), children,
         run.attempt().measurement().map(m -> TimingBreakdown.of(m.timing())).orElse(null));
   }
 
