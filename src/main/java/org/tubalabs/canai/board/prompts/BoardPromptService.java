@@ -129,9 +129,17 @@ public final class BoardPromptService implements PromptGeneratorService {
       Write answer first. For a durable finding, optionally include one saveRequest after answer.
       Product knowledge (PRODUCT) covers durable product behaviour, requirements and
       their rationale. Distinguish observed behaviour from confirmed intent.
-      Lessons (LESSON) are advisory. They capture concrete, reusable engineering discoveries,
-      techniques and pitfalls.
-      Skip generic advice, incidental implementation choices and ticket summaries.
+      Lessons (LESSON) are advisory.
+      Default to no Lesson. Require a non-obvious, evidence-backed engineering discovery.
+      Explain the surprising problem, its cause and how a reusable technique or insight
+      changes future work. Skip it if the evidence or practical benefit is unclear.
+      Exclude API descriptions, data structures, existing workflows, readily discoverable
+      code behaviour, routine troubleshooting and generic advice, even in combination.
+      Propose Product knowledge only if it independently qualifies.
+      Keep useful explanations in answer. Omit saveRequest for API details plus routine checks.
+      A test that falsely matched a substring in ordinary text can qualify if distinctive
+      fixture values demonstrably prevent the failure and the Lesson is new to the catalog.
+      Skip incidental implementation choices and ticket summaries.
       Never infer a broader requirement from a specific decision without supporting evidence.
       Removing a redundant Title field alone cannot justify a rule for all persisted fields.
       Omit saveRequest when neither kind qualifies. Each request needs a short summary,
