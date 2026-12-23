@@ -2266,6 +2266,7 @@ details.dependency-review { margin-block: .6rem; }
   padding-top: .8rem;
   border-top: 1px solid var(--line);
 }
+.settings-saved + .read-only-knowledge:has(#create-category) { margin-top: .8rem; }
 #create-category[hidden], #merge-category[hidden] { display: none; }
 #create-category { margin-bottom: .5rem; }
 #category-create .settings-label { display: block; }

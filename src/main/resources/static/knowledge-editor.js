@@ -43,6 +43,10 @@ function bindCategoryCreation(dialog) {
   const input = dialog.querySelector("#category-name");
   const error = dialog.querySelector("[data-submit-error]");
   open.hidden = false;
+  if (document.querySelector(".settings-saved")) {
+    document.querySelector(".knowledge-list [aria-current]")
+      ?.scrollIntoView({ block: "nearest", container: "nearest" });
+  }
   open.onclick = () => {
     input.value = "";
     error.hidden = true;
@@ -62,7 +66,7 @@ function bindCategoryCreation(dialog) {
   new MutationObserver(() => {
     input.setAttribute("aria-invalid", String(!error.hidden));
     if (!error.hidden) input.focus();
-  }).observe(error, { attributes: true, attributeFilter: ["hidden"] });
+  }).observe(error, { childList: true, attributeFilter: ["hidden"] });
   input.form.onsubmit = event => {
     if (categoryChanged() && !confirm("Discard unsaved category changes and open this category?")) {
       event.preventDefault();
