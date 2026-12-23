@@ -226,10 +226,12 @@ public sealed interface PromptReply {
   }
 
   record MicroImplementation(String outcome, String summary, List<String> reviewedFiles,
-                             String browserVerification, Optional<String> testingCommit)
+                             String browserVerification, Optional<String> testingCommit,
+                             List<ImplementationReport.Image> images)
       implements PromptReply {
     public MicroImplementation {
       reviewedFiles = List.copyOf(reviewedFiles);
+      images = images == null ? List.of() : ImplementationReport.validatedImages(images);
     }
 
     public String evidence() {

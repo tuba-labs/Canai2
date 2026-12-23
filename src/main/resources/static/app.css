@@ -2921,6 +2921,23 @@ details.dependency-review { margin-block: .6rem; }
 .ticket-timeline time { display: block; color: var(--muted); font-size: .82rem; }
 .ticket-feedback { margin-block-start: .75rem; }
 .ticket-work-report { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ticket-report-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .75rem;
+  margin-top: .75rem;
+}
+.ticket-report-images a {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.ticket-report-images a:is(:hover, :focus-visible) { border-color: currentColor; }
+.ticket-report-images img { display: block; width: 100%; max-height: 20rem; object-fit: contain; }
 .ticket-timing { font-size: .93rem; font-variant-numeric: tabular-nums; }
 .ticket-timing .settings-row { align-items: center; }
 .ticket-timing { --time-width: min(100%, calc(var(--settings-label-width) + var(--settings-gap) + 32rem)); }

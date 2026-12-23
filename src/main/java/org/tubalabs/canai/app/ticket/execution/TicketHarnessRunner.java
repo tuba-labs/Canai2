@@ -80,7 +80,8 @@ public class TicketHarnessRunner {
 
   PromptReply run(TicketExecution execution, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Path workspace, AttemptDiagnostics attempt) {
-    final boolean implementation = request.type().operation().hasReportDirectory();
+    final boolean implementation = request.type() == PromptType.IMPLEMENTATION
+        || request.type() == PromptType.IMPLEMENTATION_RESUME;
     final int iteration = implementation ? execution.ticket().responseVersion() + 1 : 0;
     final Optional<TicketAgentTurn> managed = TicketAgentTurn.managed(execution, request, attempt);
     Optional<String> video = Optional.empty();

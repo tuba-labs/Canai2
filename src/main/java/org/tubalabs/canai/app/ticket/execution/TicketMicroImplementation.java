@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
@@ -23,6 +24,7 @@ class TicketMicroImplementation {
   private final TicketStageHooks hooks;
   private final TicketSource sources;
   private final TestingHandoff handoff;
+  private final TicketRunFiles files;
 
   Optional<MicroMerge> run(TicketExecution execution, Path board, Checkout checkout)
       throws IOException {
@@ -60,8 +62,12 @@ class TicketMicroImplementation {
       return Optional.empty();
     }
     if (work.testingCommit().isPresent()) {
-      handoff.complete(execution, board, checkout, result, work.testingCommit().orElseThrow(),
-          Optional.empty(), List.of());
+      final Optional<List<ReportScreenshot>> images = files.screenshots(execution, result,
+          work.images());
+      if (images.isPresent()) {
+        handoff.complete(execution, board, checkout, result, work.testingCommit().orElseThrow(),
+            Optional.empty(), images.orElseThrow());
+      }
       return Optional.empty();
     }
     // Recover an implementation reply recorded before in-turn publication.

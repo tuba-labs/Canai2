@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -28,7 +27,6 @@ import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 
 @Component
 @RequiredArgsConstructor
-@Slf4j
 class TicketImplementation {
   private final TicketWorkspace workspaces;
   private final TicketStepHistory history;
@@ -73,16 +71,12 @@ class TicketImplementation {
       TicketStepOutcome.park(execution, result);
       return;
     }
-    final List<ReportScreenshot> images;
-    try {
-      images = files.screenshots(execution.board(), result.request(),
-          work.report().map(ImplementationReport::images).orElse(List.of()));
-    } catch (final IOException e) {
-      log.warn("Cannot import report images for {}", execution.id(), e);
-      TicketStepAttempts.invalid(execution, result.diagnostics().reportImage(),
-          "A screenshot is missing, unsafe or invalid. Check the report directory and retry.");
+    final Optional<List<ReportScreenshot>> imported = files.screenshots(execution, result,
+        work.report().map(ImplementationReport::images).orElse(List.of()));
+    if (imported.isEmpty()) {
       return;
     }
+    final List<ReportScreenshot> images = imported.orElseThrow();
     final Optional<UUID> staged;
     try {
       staged = knowledge.validate(execution, result.request().id(), work);
