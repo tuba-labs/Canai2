@@ -1,0 +1,10 @@
+ticketId: "CA-261223-VVHFAG"
+id: "0deaa3c7-0e47-4e27-bf65-8ec425ea728a"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "fc895b94-94a0-4ec3-ab5d-36387b2ccc2b"
+interval:
+  startMs: 628805
+  endMs: 635946
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

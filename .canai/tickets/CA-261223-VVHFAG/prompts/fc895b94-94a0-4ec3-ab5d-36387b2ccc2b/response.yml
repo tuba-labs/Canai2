@@ -1,0 +1,20 @@
+ticketId: "CA-261223-VVHFAG"
+id: "fc895b94-94a0-4ec3-ab5d-36387b2ccc2b"
+successfullyCalled: true
+timestamp: "2026-12-23T01:30:16.8606072Z"
+tokenUse:
+  inputTokens: 8584200
+  cachedInputTokens: 8444476
+  outputTokens: 21061
+sessionId: "01a2a075-1947-7722-9bef-8ac4028ce5a2"
+timing:
+  elapsedMs: 1058670
+  testMs: 305679
+  commandMs: 20895
+  modelMs: 543373
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "5.33802240"
