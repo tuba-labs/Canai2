@@ -1,0 +1,10 @@
+ticketId: "CA-261223-L3YJAB"
+id: "e671ee2f-cea7-40fc-8136-6d3ad5e4138d"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "45cbdb3b-5a7c-43da-9c66-2a52882c2a4b"
+interval:
+  startMs: 451767
+  endMs: 452625
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

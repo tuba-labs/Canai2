@@ -1,0 +1,13 @@
+entryId: "6ffba254-0d50-36dc-976d-984d42441b9a"
+summary: "Keep required board columns in the DOM when hiding them."
+content: "Board polling rejects responses missing a required stage. Use the hidden\
+  \ attribute on an optional column so its stage remains available for response validation\
+  \ and replacement. Check that automatic refresh restores a populated column and\
+  \ that hiding it releases its grid space."
+categories:
+- "Board layout"
+origin:
+  ticketId: "CA-261223-L3YJAB"
+  exchange: "45cbdb3b-5a7c-43da-9c66-2a52882c2a4b"
+  source: "ca9d5f420f1596d6fbdeb56797d170fb64accef6"
+revision: "45cbdb3b-5a7c-43da-9c66-2a52882c2a4b"

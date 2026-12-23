@@ -1,0 +1,1 @@
+The feature introduces no individual reviewer statistics, chat ratings, AI-based interpretation of free-text answers or changes to human approval and resume requirements.
