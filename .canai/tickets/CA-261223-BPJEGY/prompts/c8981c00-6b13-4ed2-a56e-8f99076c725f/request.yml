@@ -1,0 +1,10 @@
+ticketId: "CA-261223-BPJEGY"
+id: "c8981c00-6b13-4ed2-a56e-8f99076c725f"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T19:46:56.2722706Z"
+contextRevision: "5c4788b71fd1e9fe0c36979cbc95729a640daf7d"

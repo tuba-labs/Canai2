@@ -1,0 +1,18 @@
+ticketId: "CA-261223-BPJEGY"
+id: "7c9ad01f-e5dd-4aa4-903d-3ebde4071024"
+successfullyCalled: true
+timestamp: "2026-12-23T19:46:55.2235718Z"
+tokenUse:
+  inputTokens: 5004
+  cachedInputTokens: 3072
+  outputTokens: 8
+timing:
+  elapsedMs: 3101
+  testMs: 0
+  commandMs: 0
+  modelMs: 766
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00022792"

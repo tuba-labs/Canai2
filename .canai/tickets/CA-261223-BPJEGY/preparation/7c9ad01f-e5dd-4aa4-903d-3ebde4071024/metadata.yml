@@ -1,0 +1,13 @@
+ticketId: "CA-261223-BPJEGY"
+id: "7c9ad01f-e5dd-4aa4-903d-3ebde4071024"
+timing:
+  started: "2026-12-23T19:46:32.092288600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 2104
+    PROMPT: 269
+    LAUNCH: 30
+    MODEL_REQUEST: 21992
+    FIRST_INVOCATION: 19888
+    INVOCATION: 19888
