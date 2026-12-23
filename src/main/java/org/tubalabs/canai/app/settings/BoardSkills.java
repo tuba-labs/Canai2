@@ -25,6 +25,12 @@ public class BoardSkills {
   private final GitSkills git;
   private final SkillLibraryCache cache;
 
+  public void invalidate(BoardBaseDbo board) {
+    synchronized (settings.branchLock(board)) {
+      cache.invalidate(board);
+    }
+  }
+
   public Library open(BoardBaseDbo board, boolean refresh) throws IOException {
     synchronized (settings.branchLock(board)) {
       final BoardBranches branches = settings.loadBranches(board);

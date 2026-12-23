@@ -42,7 +42,7 @@ final class BoardTicketMaintenance {
   private final Clock clock;
   private final Executor executor;
   private final Map<Task, Instant> finished = new ConcurrentHashMap<>();
-  private final Set<String> changedHooks = ConcurrentHashMap.newKeySet();
+  private final Set<Task> requested = ConcurrentHashMap.newKeySet();
 
   @Autowired
   BoardTicketMaintenance(BoardTicketManager tickets, DependencyGate dependencies,
@@ -55,12 +55,22 @@ final class BoardTicketMaintenance {
   @EventListener(OwnershipAcquired.class)
   void reset() {
     finished.clear();
-    changedHooks.clear();
+    requested.clear();
   }
 
   @EventListener
   void invalidate(HookCoverageChanged change) {
-    changedHooks.add(change.board().id());
+    requested.add(new Task(change.board().id(), Job.HOOKS));
+  }
+
+  void reloadTickets(BoardBaseDbo board) {
+    requested.add(new Task(board.id(), Job.ACTIVE));
+    requested.add(new Task(board.id(), Job.ARCHIVE));
+  }
+
+  void clearCoverage(BoardBaseDbo board) {
+    hooks.invalidate(board);
+    requested.add(new Task(board.id(), Job.HOOKS));
   }
 
   // Keep display maintenance independent of the worker queue's remote Git checks.
@@ -98,11 +108,8 @@ final class BoardTicketMaintenance {
     schedule(new Task(board.id(), Job.WORKSPACES), 60, () -> workspaces.scan(board, store));
     schedule(new Task(board.id(), Job.DEPENDENCIES), 15,
         () -> dependencies.verifyForDisplay(board, store));
-    final int interval = changedHooks.contains(board.id()) ? 0 : times.backgroundStatus();
-    schedule(new Task(board.id(), Job.HOOKS), interval, () -> {
-      changedHooks.remove(board.id());
-      hooks.verifyForDisplay(board, store);
-    });
+    schedule(new Task(board.id(), Job.HOOKS), times.backgroundStatus(),
+        () -> hooks.verifyForDisplay(board, store));
   }
 
   private void scan(BoardBaseDbo board, Job job, int lifetime, TicketGitRepoStorage store) {
@@ -116,7 +123,8 @@ final class BoardTicketMaintenance {
       case PRODUCTS, LESSONS, REVIEWS -> clock.instant();
       default -> Instant.MIN;
     });
-    if (last == Instant.MAX || last.plusSeconds(seconds).isAfter(clock.instant())) {
+    if (last == Instant.MAX
+        || !requested.contains(task) && last.plusSeconds(seconds).isAfter(clock.instant())) {
       return;
     }
     final Optional<Permit> permit = switch (task.job()) {
@@ -132,6 +140,8 @@ final class BoardTicketMaintenance {
       executor.execute(() -> {
         try (permit) {
           try {
+            // A request arriving during the scan must trigger another pass.
+            requested.remove(task);
             action.run();
           } catch (final IOException | RuntimeException e) {
             log.warn("Board maintenance failed for {}", task.job(), e);

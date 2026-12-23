@@ -77,6 +77,19 @@ class BoardProblemLookupTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void emptyingProblemsDiscardsAnInFlightResultAndMakesAnotherCheckDue() throws IOException {
+    when(tickets.forBoard(BOARD)).thenAnswer(call -> {
+      schedule.cache().invalidate(BOARD);
+      return List.of(issue("board-history"));
+    }).thenReturn(List.of());
+    schedule.tick(0);
+    assertThat(lookup(0).content()).containsExactly(new TextContent("UNAVAILABLE"));
+    schedule.tick(1);
+    assertThat(page(0)).contains("\"items\":[]");
+    verify(tickets, times(2)).forBoard(BOARD);
+  }
+
+  @Test
   void servesOnlyCompletedChecksWhileASecondScanIsPaused() throws Exception {
     final CountDownLatch started = new CountDownLatch(1);
     final CountDownLatch resume = new CountDownLatch(1);

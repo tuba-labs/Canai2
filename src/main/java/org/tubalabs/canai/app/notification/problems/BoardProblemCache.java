@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +25,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 public final class BoardProblemCache {
   private final BoardProblemSource source;
   private final Clock clock;
-  private final Map<BoardBaseDbo, Check> completed = new ConcurrentHashMap<>();
+  private final Map<BoardBaseDbo, AtomicReference<Check>> completed = new ConcurrentHashMap<>();
 
   @Autowired
   BoardProblemCache(BoardProblemSource source) {
@@ -36,17 +37,26 @@ public final class BoardProblemCache {
     completed.clear();
   }
 
+  public void invalidate(BoardBaseDbo board) {
+    completed.remove(board);
+  }
+
+  private AtomicReference<Check> publication(BoardBaseDbo board) {
+    return completed.computeIfAbsent(board, ignored -> new AtomicReference<>());
+  }
+
   boolean due(BoardBaseDbo board, int seconds) {
-    final Check check = completed.get(board);
+    final Check check = publication(board).get();
     return check == null || !clock.instant().isBefore(check.finished().plusSeconds(seconds));
   }
 
   Snapshot refresh(BoardBaseDbo board) {
+    final AtomicReference<Check> slot = publication(board);
     final Snapshot snapshot;
     try {
       snapshot = source.read(board);
     } catch (final RuntimeException failure) {
-      completed.put(board, new Check(clock.instant(), List.of(
+      slot.set(new Check(clock.instant(), List.of(
           new Summary("STORAGE", "Board checks", "Current status unavailable"))));
       throw failure;
     }
@@ -56,12 +66,12 @@ public final class BoardProblemCache {
     }
     snapshot.unknown().forEach(area -> items.add(
         new Summary(area.name(), "Board checks", "Current status unavailable")));
-    completed.put(board, new Check(clock.instant(), List.copyOf(items)));
+    slot.set(new Check(clock.instant(), List.copyOf(items)));
     return snapshot;
   }
 
   public Optional<List<Summary>> latest(BoardBaseDbo board) {
-    return Optional.ofNullable(completed.get(board)).map(Check::items);
+    return Optional.ofNullable(publication(board).get()).map(Check::items);
   }
 
   private record Check(Instant finished, List<Summary> items) {

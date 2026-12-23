@@ -74,6 +74,18 @@ class BoardSkillsTest {
   }
 
   @Test
+  void emptyingOneLibraryDefersGitUntilTheNextVisit() throws IOException {
+    final BoardBaseDbo other = BOARD.toBuilder().id("other").build();
+    final Library first = skills.open(BOARD, false);
+    final Library second = skills.open(other, false);
+    skills.invalidate(BOARD);
+    assertThat(skills.open(other, false)).isSameAs(second);
+    verify(git, times(2)).read(any());
+    assertThat(skills.open(BOARD, false)).isNotSameAs(first);
+    verify(git, times(3)).read(any());
+  }
+
+  @Test
   void failedRefreshCannotLeaveAnOldLibraryInUse() throws IOException {
     when(git.read(any())).thenReturn(snapshot("a")).thenThrow(new GitCheckoutException("offline"))
         .thenReturn(snapshot("b"));

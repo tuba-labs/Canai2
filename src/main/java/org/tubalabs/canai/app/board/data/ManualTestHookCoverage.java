@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,15 +45,23 @@ public class ManualTestHookCoverage {
   private final DeploymentLauncher launcher;
   private final BoardHookSettings hooks;
   private final JobHistory history;
-  private final Map<String, Snapshot> published = new ConcurrentHashMap<>();
+  private final Map<String, AtomicReference<Snapshot>> published = new ConcurrentHashMap<>();
 
   @EventListener(OwnershipAcquired.class)
   void clear() {
     published.clear();
   }
 
+  void invalidate(BoardBaseDbo board) {
+    published.remove(board.id());
+  }
+
+  private AtomicReference<Snapshot> publication(BoardBaseDbo board) {
+    return published.computeIfAbsent(board.id(), ignored -> new AtomicReference<>());
+  }
+
   public Display display(BoardBaseDbo board, Optional<String> branch) {
-    final Snapshot snapshot = published.get(board.id());
+    final Snapshot snapshot = publication(board).get();
     if (snapshot == null || branch.filter(snapshot.success().testingBranch()::equals).isEmpty()) {
       return new Display(false, Map.of());
     }
@@ -83,6 +92,8 @@ public class ManualTestHookCoverage {
   }
 
   private void verify(BoardBaseDbo board, TicketGitRepoStorage store, History runs, boolean fresh) {
+    // Invalidation detaches this slot even if Git is still checking old evidence.
+    final AtomicReference<Snapshot> slot = publication(board);
     try {
       final Optional<String> branch = settings.loadBranches(board).testingBranch();
       final boolean managed = launcher.manages(board);
@@ -90,20 +101,20 @@ public class ManualTestHookCoverage {
       final Optional<ManualTestHookSuccessDbo> latest = branch.isEmpty() ? Optional.empty()
           : evidence(board, branch.orElseThrow(), managed, scheduled);
       if (latest.isEmpty()) {
-        published.remove(board.id());
+        slot.set(null);
         runs.finish(Instant.now(), "Warning", "No deployment evidence.");
         return;
       }
       final Snapshot result = check(board, store.display(), latest.orElseThrow(),
-          managed || scheduled, fresh);
-      published.put(board.id(), result);
+          managed || scheduled, fresh ? null : slot.get());
+      slot.set(result);
       final Map<TicketMergeDbo, Boolean> results = result.display().results();
       final long covered = results.values().stream().filter(Boolean::booleanValue).count();
       runs.finish(Instant.now(), covered == results.size() ? "Successful" : "Warning",
           covered + " of " + results.size() + " tested revisions covered");
     } catch (final IOException | RuntimeException e) {
       runs.finish(Instant.now(), "Failed", "Cannot verify coverage.");
-      published.remove(board.id());
+      slot.set(null);
       log.warn("Could not read manual test hook evidence for {}", board.id(), e);
     }
   }
@@ -122,11 +133,10 @@ public class ManualTestHookCoverage {
   }
 
   private Snapshot check(BoardBaseDbo board, TicketGitRepoStorage view,
-      ManualTestHookSuccessDbo success, boolean deployed, boolean fresh) throws IOException {
+      ManualTestHookSuccessDbo success, boolean deployed, Snapshot previous) throws IOException {
     final Path source = boards.sourceCheckoutDirectory(board);
-    final Snapshot previous = published.get(board.id());
     final Map<TicketMergeDbo, Boolean> cached =
-        !fresh && previous != null && previous.success().equals(success)
+        previous != null && previous.success().equals(success)
             ? previous.display().results() : Map.of();
     final Map<TicketMergeDbo, Boolean> results = new HashMap<>();
     for (final TicketMetadata ticket : view.tickets().listActive()) {
