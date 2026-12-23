@@ -1,0 +1,41 @@
+name: Publish Devblog to gh-pages
+
+on:
+  push:
+    branches: [canai-blog]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: canai-blog-to-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'tuba-labs/Canai2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out the website publisher
+        uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+      - name: Test article selection and publication
+        run: node --test .github/*.test.mjs
+      - name: Confirm the Pages source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pages" |
+            jq -e '.build_type == "legacy" and .source.branch == "gh-pages" and .source.path == "/"'
+      - name: Publish the latest generated articles
+        id: sync
+        run: bash .github/sync.sh
+      - name: Request the Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Verify the public site
+        run: node .github/verify.mjs "${{ steps.sync.outputs.commit }}"
