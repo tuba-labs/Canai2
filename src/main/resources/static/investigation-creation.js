@@ -3,6 +3,8 @@ import { element, button } from "./investigation-review.js";
 export function setupOrder(dialog) {
   const { automatic, maximum, ready, interview } = dialog.querySelector("form").elements;
   const engines = dialog.querySelector("details");
+  const skip = dialog.querySelector("#skip-interview");
+  skip.onchange = update;
   if (engines.querySelector("select:invalid")) engines.open = true;
   engines.addEventListener("invalid", () => { engines.open = true; }, true);
   function update() {
@@ -14,7 +16,8 @@ export function setupOrder(dialog) {
       ? "Approve one plan, then create tickets in the background. You can pause or stop between batches."
       : "Review and edit suggestions before registration.";
     dialog.querySelector("[value=suggest]").textContent =
-      auto ? "Prepare plan" : single ? "Prepare draft" : "Prepare drafts";
+      skip.checked ? (auto ? "Plan now" : "Draft now")
+        : auto ? "Prepare plan" : single ? "Prepare draft" : "Prepare drafts";
   }
   const form = dialog.querySelector("form");
   const selector = form.elements.template;

@@ -180,7 +180,13 @@
       <p th:if="${yolo.enabled}" class="yolo-warning">YOLO tickets stay unready, even with Mark ready.
         Unrestricted Codex execution can permanently delete server data or restart the server.
         Each attempt requires separate human authorization.</p>
-      <p>The AI will use this conversation and ask only if a decision affects what to build.</p>
+      <label class="settings-row">
+        <span class="settings-label">Requirements</span>
+        <span class="settings-control">
+          <span><input type="checkbox" id="skip-interview"> Skip interview</span>
+          <span class="settings-note">Leave unresolved decisions as open questions.</span>
+        </span>
+      </label>
       <div class="settings-row" role="group" aria-labelledby="ticket-mode">
         <span id="ticket-mode" class="settings-label">Output</span>
         <div class="settings-control">

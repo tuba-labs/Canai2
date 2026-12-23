@@ -309,6 +309,10 @@ if (options) options.querySelector("form").onsubmit = async event => {
   options.close();
   if (byId("suggest").disabled || chat.interview) return;
   const form = new FormData(event.target);
+  if (byId("skip-interview").checked) {
+    form.set("kind", form.get("interview"));
+    form.delete("interview");
+  }
   const selection = new FormData(composer).getAll("categories");
   for (const name of selection.length ? selection : [""]) form.append("categories", name);
   if (await post("messages", form)) {
