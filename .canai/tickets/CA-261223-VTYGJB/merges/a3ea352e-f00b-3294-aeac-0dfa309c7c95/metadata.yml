@@ -1,10 +1,9 @@
 ticketId: "CA-261223-VTYGJB"
 id: "a3ea352e-f00b-3294-aeac-0dfa309c7c95"
-source: "af81011554a1c6e029a765e71aef7d062e166759"
+source: "dc5310ce27d4bbc33b1e55f56bc8c426efdfcb20"
 inputs:
   sourceBranch: "canai/CA-261223-VTYGJB"
-  source: "af81011554a1c6e029a765e71aef7d062e166759"
+  source: "dc5310ce27d4bbc33b1e55f56bc8c426efdfcb20"
   targetBranch: "test"
-  target: "bb3ea0d2f346b9740b5e9be7da93f149723b6a62"
-verified: "19eaf2a57ce4e2957d501db0ccbf216401ef3ad6"
+  target: "c92c19b2423e6292270180216cfc4850ef227273"
 publicationIteration: 1
