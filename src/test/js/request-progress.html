@@ -131,8 +131,14 @@
   check(discover.inert && progress.checkVisibility() && !progress.closest("[inert]") &&
     progress.querySelector("progress:indeterminate") && !bar(), "Expected only inline progress");
   check(calls.filter(call => call === "POST /discover").length === 1, "Repeated discovery");
-  discovery.resolve(new Response('<p role="alert">Discovery failed.</p>', {status: 502}));
-  await wait(0);
+  await new Promise(resolve => {
+    const restored = new MutationObserver(() => {
+      restored.disconnect();
+      resolve();
+    });
+    restored.observe(discover, {attributeFilter: ["inert"]});
+    discovery.resolve(new Response('<p role="alert">Discovery failed.</p>', {status: 502}));
+  });
   check(!discover.inert && !progress.checkVisibility() &&
     discover.querySelector("[data-submit-error]")?.textContent === "Discovery failed.",
     "Failed discovery did not restore the form");
