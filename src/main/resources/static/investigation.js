@@ -40,6 +40,7 @@ const jump = byId("jump-bottom");
 let chat;
 let events;
 let sending = false;
+let latestProgress;
 let pinned = true;
 let preview;
 let latestReview;
@@ -148,7 +149,7 @@ function reconcile(action, conflict) {
   else connect(true);
 }
 
-async function post(action, data, report) {
+async function post(action, data, report, progressOptions) {
   if (posting || refreshing || (!warning.hidden && action !== "stop") || !chat
       || (running() && !["stop", "steer", "knowledge", "category"].includes(action))) {
     return false;
@@ -160,7 +161,7 @@ async function post(action, data, report) {
   error();
   updateActions();
   try {
-    const accepted = await submit(action, data, report);
+    const accepted = await submit(action, data, report, progressOptions);
     // Until a receipt or a new turn arrives, the displayed actions are still the old ones.
     if (accepted && live) {
       if (!chat.history.at(-1)?.live?.some(item => item.id === data.get("submission"))) {
@@ -263,10 +264,13 @@ composer.onsubmit = async event => {
   byId("files").inert = true;
   const engine = byId("investigation-engine");
   if (engine) engine.disabled = true;
-  if (await post(live ? "steer" : "messages", form)) {
+  // Ticket requests also post to messages. Only the ordinary Send button uses the chat bar.
+  const localProgress = !replying && !form.has("yolo");
+  if (localProgress) renderProgress({ message: "Sending message…", submitting: true });
+  try {
+    if (!await post(live ? "steer" : "messages", form, error, { localProgress })) return;
     if (!events) {
       window.history.replaceState(null, "", base);
-      byId("send").disabled = true;
       showProgress({ message: "Connecting…" });
       connect();
     }
@@ -281,15 +285,16 @@ composer.onsubmit = async event => {
     }
     pinned = true;
     follow();
-  } else if (engine) {
-    engine.disabled = false;
+  } finally {
+    if (engine?.isConnected) engine.disabled = false;
+    text.readOnly = false;
+    byId("files").inert = false;
+    sending = false;
+    renderProgress(latestProgress);
+    trackDraft();
+    updateActions();
+    if (!chat.interview) text.focus();
   }
-  text.readOnly = false;
-  byId("files").inert = false;
-  sending = false;
-  trackDraft();
-  updateActions();
-  if (!chat.interview) text.focus();
 };
 async function compact() {
   if (sending || !chat.canCompact) return;
@@ -464,10 +469,16 @@ function showPreview(update) {
   follow();
 }
 
-function showProgress({ message, percent, attempt }) {
+function showProgress(update) {
+  // A live attempt can advance while its follow-up message is in flight.
+  latestProgress = update;
+  if (!sending) renderProgress(update);
+}
+
+function renderProgress({ message, percent, attempt, submitting }) {
   const bar = byId("chat-progress");
   const estimated = attempt && Number.isInteger(percent) && percent >= 0 && percent < 100;
-  bar.hidden = !attempt;
+  bar.hidden = !attempt && !submitting;
   if (estimated) {
     bar.value = percent;
     bar.title = "Estimated " + percent + "%";
@@ -475,7 +486,7 @@ function showProgress({ message, percent, attempt }) {
     bar.removeAttribute("value");
     bar.removeAttribute("title");
   }
-  byId("typing").hidden = !message && !attempt;
+  byId("typing").hidden = !message && bar.hidden;
   byId("chat-status").textContent = message + (estimated ? " · ~" + percent + "%" : "");
 }
 

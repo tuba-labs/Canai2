@@ -160,7 +160,14 @@ public final class BoardPromptService implements PromptGeneratorService {
       For a durable finding, optionally call stage_knowledge once for human review.
       Product knowledge (PRODUCT) covers durable product behaviour, requirements and
       their rationale. Distinguish observed behaviour from confirmed intent.
+      For every Product create or update, supply a verbatim `quote` from the user or material
+      they supplied, its `source` reference and a `justification` explaining how it supports
+      this specific durable claim. Never infer broader intent from observed behaviour.
+      Skip the suggestion if the evidence is missing or private.
       Lessons (LESSON) are advisory.
+      For every Lesson create or update, provide `evidence` of the non-obvious problem, its
+      cause and how the discovery changes future work. In `repositoryRelevance`, explain
+      which conditions in this repository make that discovery useful.
       Default to no Lesson. Require a non-obvious, evidence-backed engineering discovery.
       Explain the surprising problem, its cause and how a reusable technique or insight
       changes future work. Skip it if the evidence or practical benefit is unclear.
@@ -256,7 +263,11 @@ public final class BoardPromptService implements PromptGeneratorService {
       if (settings.get().knowledgeDisabled()) {
         throw new IllegalStateException("Knowledge is disabled.");
       }
-      return assemble(original, Map.of("dreamEvidence", dream.evidence(),
+      final PromptTemplate template = dream.discovery()
+          ? new PromptTemplate(type, original.origin(), original.text()
+              .replaceFirst("(?ms)^## Regular review only\\R.*?(?=^## Findings\\R)", ""))
+          : original;
+      return assemble(template, Map.of("dreamEvidence", dream.evidence(),
           "maxFactCharacters", Integer.toString(settings.get().factLimit())),
           dream.discovery() ? contracts.discovery()
               : contracts.forRequest(kind, List.of(), List.of()));

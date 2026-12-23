@@ -54,18 +54,19 @@ final class DreamPages {
   }
 
   Dream combined(Dream reply) {
-    if (reply.findings().stream().anyMatch(item -> !DreamFile.eligible(item.citation()))) {
+    final List<DreamFinding> allowed = full.allowed(reply.findings());
+    if (allowed.stream().anyMatch(item -> !DreamFile.eligible(item.citation()))) {
       throw new IllegalArgumentException("Excluded discovery citation.");
     }
     final List<String> batch = current().files().stream().map(DreamFile::path).toList();
     if (!Set.copyOf(reply.files()).equals(Set.copyOf(batch))
         || !reply.checked().isEmpty() || !reply.tickets().isEmpty()
-        || !batch.isEmpty() && reply.findings().stream()
+        || !batch.isEmpty() && allowed.stream()
             .anyMatch(item -> !batch.contains(item.citation()))) {
       throw new IllegalArgumentException("Incomplete discovery batch or invalid citation.");
     }
     final List<DreamFinding> findings = new ArrayList<>(prior);
-    findings.addAll(reply.findings());
+    findings.addAll(allowed);
     full.discovery().orElseThrow().validate(full.catalog(), findings);
     return new Dream(String.join("\n", examined) + "\n" + reply.examined(), List.of(), List.of(),
         findings, Map.of(), full.files().stream().map(DreamFile::path).toList());
@@ -74,7 +75,7 @@ final class DreamPages {
   void save(UUID exchange, Dream reply) throws IOException {
     final DreamRunDbo page = new DreamRunDbo(exchange, full.at().plusNanos(offset),
         full.testing(), "", "", "", "", full.id().toString(), reply.examined(), false);
-    final List<DreamReviewDbo> reviews = reply.findings().stream().map(item ->
+    final List<DreamReviewDbo> reviews = full.allowed(reply.findings()).stream().map(item ->
         new DreamReviewDbo(exchange, UUID.randomUUID(), item, DreamReviewDbo.State.PENDING,
             Optional.empty(), "", "", "", "")).toList();
     pages.record(page, List.of(), reviews, current().files());
@@ -84,7 +85,7 @@ final class DreamPages {
   private void advance(DreamRunDbo page, List<DreamReviewDbo> reviews) {
     exchanges.add(page.id());
     examined.add(page.examined());
-    reviews.forEach(review -> prior.add(review.finding()));
+    prior.addAll(full.allowed(reviews.stream().map(DreamReviewDbo::finding).toList()));
     offset += PAGE_SIZE;
   }
 }

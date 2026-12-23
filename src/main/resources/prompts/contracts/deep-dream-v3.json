@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["examined", "checked", "tickets", "findings"],
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S", "maxLength": 8000},
+    "id": {"type": "string", "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"}
+  },
+  "properties": {
+    "examined": {"$ref": "#/$defs/text"},
+    "checked": {"type": "array", "maxItems": 0, "items": {"$ref": "#/$defs/id"}},
+    "tickets": {"type": "array", "maxItems": 0, "items": {"type": "string"}},
+    "files": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+    "findings": {
+      "type": "array", "uniqueItems": true,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["action", "kind", "summary", "category", "content", "citation", "evidence", "reason"],
+        "if": {"properties": {"kind": {"const": "LESSON"}}},
+        "then": {"required": ["repositoryRelevance"]},
+        "properties": {
+          "action": {"const": "CREATE"},
+          "kind": {"enum": ["LESSON", "CATEGORY", "INSTRUCTIONS"]},
+          "summary": {"$ref": "#/$defs/text", "maxLength": 256},
+          "category": {"type": "string", "maxLength": 256},
+          "content": {"type": "string", "maxLength": 32000},
+          "citation": {"$ref": "#/$defs/text", "maxLength": 512},
+          "evidence": {"$ref": "#/$defs/text"},
+          "repositoryRelevance": {"$ref": "#/$defs/text"},
+          "reason": {"$ref": "#/$defs/text"}
+        }
+      }
+    }
+  },
+  "examples": [
+    {"examined": "Examined the pinned source tree, tests and documentation.", "checked": [], "tickets": [], "files": [], "findings": []}
+  ]
+}

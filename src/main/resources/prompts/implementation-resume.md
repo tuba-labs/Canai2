@@ -29,9 +29,16 @@ Return durable findings in two arrays. Use empty arrays when none qualify.
   (e.g. preserve board filters across refreshes for unattended monitoring).
   Distinguish observed behaviour from confirmed intent. Proposals require human review
   and become binding only on approval.
+  For every Product create or update, supply a verbatim `quote` from the user or material
+  they supplied, its `source` reference and a `justification` explaining how it supports
+  this specific durable claim. Never infer broader intent from observed behaviour.
+  Skip the suggestion if the evidence is missing or private.
   Prefer a standalone fact in `content`. Use familiar shorthand only when unambiguous.
   Use a longer reference only if shortening would obscure the rule, scope, exceptions or rationale.
 - `lessons` — Canai publishes these automatically after the verified testing merge.
+  For every Lesson create or update, provide `evidence` of the non-obvious problem, its
+  cause and how the discovery changes future work. In `repositoryRelevance`, explain
+  which conditions in this repository make that discovery useful.
   Default to no Lesson. Require a non-obvious, evidence-backed engineering discovery.
   Explain the surprising problem, its cause and how a reusable technique or insight
   changes future work. Skip it if the evidence or practical benefit is unclear.

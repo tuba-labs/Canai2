@@ -70,7 +70,7 @@ public final class DreamMaintenance {
   public TicketId reviewAll(BoardBaseDbo board) throws IOException {
     return discover(board, settings.loadBranches(board).testingBranch()
         .orElseThrow(() -> new IllegalArgumentException("Choose a testing branch.")),
-        Set.of(Kind.values()));
+        Set.of(Kind.CATEGORY, Kind.INSTRUCTIONS, Kind.LESSON));
   }
 
   public synchronized TicketId runNow(BoardBaseDbo board) throws IOException {
