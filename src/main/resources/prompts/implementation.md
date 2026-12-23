@@ -27,6 +27,8 @@ Return durable findings in two arrays. Use empty arrays when none qualify.
   Default to no Lesson. Require a non-obvious, evidence-backed engineering discovery.
   Explain the surprising problem, its cause and how a reusable technique or insight
   changes future work. Skip it if the evidence or practical benefit is unclear.
+  For example, a controllable clock showed that two refreshes shared a timestamp.
+  Completing the older request last reproduced a stale overwrite. Sequence numbers prevented it.
   Exclude API descriptions, data structures, existing workflows, readily discoverable
   code behaviour, routine troubleshooting and generic advice, even in combination.
   Propose Product knowledge only if it independently qualifies.
