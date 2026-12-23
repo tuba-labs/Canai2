@@ -1,0 +1,1 @@
+General Product knowledge and category descriptions use understandable application terminology. A fixture with contradictory application behaviour produces a clear explanation of the disagreement without presenting an unsupported interpretation as a confirmed requirement.

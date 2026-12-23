@@ -1,0 +1,2 @@
+Ran empty-board setup, 70-file recovery and two-exchange ticket fixtures.
+Observed: One ticket continued automatically. A first-batch category and later dependent appeared together for human review. Setup also retained instructions and Lessons.

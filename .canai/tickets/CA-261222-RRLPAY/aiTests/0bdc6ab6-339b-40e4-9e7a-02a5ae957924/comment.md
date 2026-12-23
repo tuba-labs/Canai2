@@ -1,0 +1,2 @@
+Reloaded Chrome and reopened the same data in a fresh JVM with unchanged Dreaming persistence.
+Observed: Three pending items and seven decisions persisted with the original proposal, citation, accepted wording and destination.

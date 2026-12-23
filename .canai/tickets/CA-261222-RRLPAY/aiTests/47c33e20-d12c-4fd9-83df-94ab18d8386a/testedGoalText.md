@@ -1,0 +1,1 @@
+The explicit Review all files action performs comprehensive discovery again, including unchanged files, without requiring the user to reconnect the board or enable scheduled Dreaming.

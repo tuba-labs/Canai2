@@ -1,0 +1,8 @@
+ticketId: "CA-261222-RRLPAY"
+id: "8bda4e6c-ffe3-4035-a111-775dcc208681"
+goalId: "ad9b33d0-3269-403d-a133-2f61708df283"
+implementation:
+  exchange: "bcdb15c4-104d-4e11-b4ae-96c585b5d8b1"
+  source: "2f86bd275a57ceea078667c597db8fca06ead576"
+created: "2026-12-22T23:26:17.5262708Z"
+verdict: "PASSED"

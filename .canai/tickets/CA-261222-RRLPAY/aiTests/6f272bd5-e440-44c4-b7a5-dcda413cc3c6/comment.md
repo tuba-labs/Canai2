@@ -1,0 +1,2 @@
+Rejected incomplete coverage, reopened a completed page and tested replay and empty results.
+Observed: Unfinished files remained eligible. Discovery resumed at file 65 of 70 and retained both findings once. Empty successful batches stayed covered.

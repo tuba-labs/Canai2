@@ -1,0 +1,14 @@
+entryId: "094bb3d8-900d-34a5-9081-289851e592a3"
+summary: "Prevent replay of completed discovery batches during recovery."
+content: "Persist each validated intermediate batch with its exchange UUID and pinned\
+  \ file manifest. Exclude recorded exchanges from both recovery and saved-reply reuse.\
+  \ Reopen the journal in a test and verify that processing starts with the first\
+  \ unfinished batch, while final coverage remains unpublished until the complete\
+  \ review is recorded."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261222-RRLPAY"
+  exchange: "bcdb15c4-104d-4e11-b4ae-96c585b5d8b1"
+  source: "2f86bd275a57ceea078667c597db8fca06ead576"
+revision: "bcdb15c4-104d-4e11-b4ae-96c585b5d8b1"

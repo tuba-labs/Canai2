@@ -1,0 +1,1 @@
+Rejecting a proposed category displays the affected count and rejects its remaining dependent findings together. Rejecting outstanding findings in an existing category leaves the category, accepted entries and other runs unchanged.

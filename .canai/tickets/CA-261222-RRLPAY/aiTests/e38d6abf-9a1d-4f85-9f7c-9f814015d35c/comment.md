@@ -1,0 +1,2 @@
+Followed investigation and Development log links in Chrome. Ran investigation, regression, setup and workflow tests.
+Observed: Investigation returned to the same pending item. The log opened the automatic decision. Regression choices, removal confirmation, stale-write rejection and public consent checks passed.

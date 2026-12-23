@@ -1,0 +1,1 @@
+Deep Dream discovers categories and dependent findings across a repository without completed tickets or existing knowledge in one user-initiated experience, without requiring an intermediate approval or another discovery request.

@@ -1,0 +1,2 @@
+Edited, previewed fixture rewrites, moved, reloaded, accepted and rejected in Chrome.
+Observed: A stale preview could not overwrite newer text. The revised draft stayed pending after Move. The catalog saved ‘Saved exactly.’ in Navigation. Reject advanced the queue.

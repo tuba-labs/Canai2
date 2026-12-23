@@ -1,0 +1,1 @@
+A proposed category displays its purpose and dependent suggestions. Creating or renaming it carries its findings into the chosen category without approving them automatically.

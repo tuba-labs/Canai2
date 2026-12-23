@@ -1,0 +1,2 @@
+Merged into proposed and existing categories in DreamWorkflowTest and Chrome.
+Observed: Dependents stayed pending. Existing text survived. Conflicting instructions required confirmation against the current revision.

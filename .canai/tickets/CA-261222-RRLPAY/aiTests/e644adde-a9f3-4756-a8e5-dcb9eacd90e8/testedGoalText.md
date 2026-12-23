@@ -1,0 +1,1 @@
+Merging a proposed category into another existing or proposed category preserves its pending findings, protects existing knowledge and requires explicit resolution of conflicting instructions.

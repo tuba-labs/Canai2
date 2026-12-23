@@ -1,0 +1,2 @@
+Confirmed Reject all in Chrome and reopened two runs in DreamWorkflowTest.
+Observed: The dialog counted two Labels suggestions and both left the queue. Rejecting remaining Board suggestions preserved the category, accepted entry and another run's pending finding.

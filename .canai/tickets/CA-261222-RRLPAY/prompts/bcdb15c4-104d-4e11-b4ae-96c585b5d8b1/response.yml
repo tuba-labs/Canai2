@@ -1,0 +1,20 @@
+ticketId: "CA-261222-RRLPAY"
+id: "bcdb15c4-104d-4e11-b4ae-96c585b5d8b1"
+successfullyCalled: true
+timestamp: "2026-12-23T00:11:08.4042155Z"
+tokenUse:
+  inputTokens: 22221448
+  cachedInputTokens: 22022481
+  outputTokens: 21951
+sessionId: "01a2a013-bf28-7932-8af3-e145a8889f1d"
+timing:
+  elapsedMs: 2690305
+  testMs: 1857752
+  commandMs: 85945
+  modelMs: 629236
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "11.27876840"
