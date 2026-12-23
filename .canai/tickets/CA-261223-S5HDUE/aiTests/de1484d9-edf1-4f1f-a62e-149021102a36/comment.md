@@ -1,0 +1,2 @@
+Compared the file byte for byte with the ticket’s fenced Markdown and verified its raw Git object ID against the READY blob.
+Observed: All 2,064 bytes matched, including front matter, opening, four sections and final newline.

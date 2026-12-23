@@ -1,0 +1,10 @@
+ticketId: "CA-261223-S5HDUE"
+id: "ded472ef-b67b-4522-a666-c7c2ea01b7a2"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "3239277a-34ee-4937-b7ce-0c49a50b954e"
+interval:
+  startMs: 41662
+  endMs: 60084
+  activity: "WRITING_DOCUMENTATION"
+  source: "REPORTED"

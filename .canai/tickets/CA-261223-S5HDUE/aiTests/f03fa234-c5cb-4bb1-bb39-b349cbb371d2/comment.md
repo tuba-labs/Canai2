@@ -1,0 +1,2 @@
+Ran Canai’s SkillTree.read and SkillCatalog on the READY commit and asserted the name, count and full description.
+Observed: The catalog listed prompting once alongside ui-design, with the exact requested description.

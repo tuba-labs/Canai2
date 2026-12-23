@@ -1,0 +1,1 @@
+Canai lists `prompting` as a repository skill with the specified description.
