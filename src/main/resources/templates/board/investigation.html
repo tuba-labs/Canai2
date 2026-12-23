@@ -34,16 +34,22 @@
         <p th:if="${yolo.enabled && !yolo.planningRequired}">Sending a message authorizes one unrestricted attempt.</p>
       </div>
     </div>
-    <div class="chat-actions" id="chat-actions" th:hidden="${draft}">
-      <button th:unless="${chat.yolo}" id="suggest" class="primary-action" disabled>Create tickets</button>
-      <details id="chat-menu">
-        <summary class="secondary-action">Manage</summary>
-        <div>
-          <button id="rename">Rename</button>
-          <button id="archive" th:text="${chat.archived ? 'Reopen' : 'Archive'}"></button>
-          <button id="trash" disabled>Trash</button>
-        </div>
-      </details>
+    <div class="chat-actions">
+      <form method="post" th:action="@{/r/{id}/investigations(id=${board.id})}">
+        <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+        <button type="submit" class="secondary-action">New investigation</button>
+      </form>
+      <div class="chat-actions" id="chat-actions" th:hidden="${draft}">
+        <button th:unless="${chat.yolo}" id="suggest" class="primary-action" disabled>Create tickets</button>
+        <details id="chat-menu">
+          <summary class="secondary-action">Manage</summary>
+          <div>
+            <button id="rename">Rename</button>
+            <button id="archive" th:text="${chat.archived ? 'Reopen' : 'Archive'}"></button>
+            <button id="trash" disabled>Trash</button>
+          </div>
+        </details>
+      </div>
     </div>
   </header>
   <p id="chat-error" class="board-form-error" role="alert" hidden></p>
@@ -69,6 +75,7 @@
       <div class="chat-actions">
         <div role="status">
           <strong id="interview-title"></strong>
+          <div id="interview-usage" class="chat-info"></div>
           <div id="interview-help" class="settings-note"></div>
         </div>
         <button type="button" class="secondary-action" id="draft-now" hidden>Resume drafting</button>

@@ -24,6 +24,7 @@ final class InvestigationMessages {
   private static final JsonMapper JSON = new JsonMapper();
   private final InvestigationFiles files;
   private final InvestigationAttachments attachments;
+  private final InvestigationLive live;
   private final InvestigationCategories categories;
   private final InvestigationExchanges exchanges;
   private final PromotionReceipts receipts;
@@ -155,6 +156,6 @@ final class InvestigationMessages {
         message.automatic() ? List.of() : attempts.pending(message).stream()
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
-        assessment, request);
+        assessment, request, live.list(message, history));
   }
 }

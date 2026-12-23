@@ -223,6 +223,8 @@
               <span th:if="${entry.item.yolo}" class="yolo-badge">YOLO</span>
               <strong th:text="${entry.item.title}"></strong>
               <span th:if="${entry.ongoingInterview}" class="ongoing-interview">Interview in progress</span>
+              <span th:if="${entry.ongoingInterview}" class="interview-usage"
+                    th:text="${interviewUsage.get(entry.item.id)}"></span>
               <b hidden th:attr="data-chat=${entry.item.id},
                                  data-answers=${#strings.listJoin(entry.answers, ',')}"></b>
               <span th:with="unit=${entry.turns == 1 ? 'turn' : 'turns'}"

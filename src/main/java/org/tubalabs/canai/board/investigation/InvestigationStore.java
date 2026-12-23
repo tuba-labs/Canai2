@@ -37,6 +37,7 @@ public final class InvestigationStore {
   private final boolean local;
   private final InvestigationAttachments attachments;
   private final InvestigationMessages messages;
+  private final InvestigationLive live;
   private final InvestigationExchanges exchanges;
   final PromotionReceipts receipts;
   final PromotionAttempts attempts;
@@ -52,8 +53,9 @@ public final class InvestigationStore {
     exchanges = new InvestigationExchanges(files);
     receipts = new PromotionReceipts(files);
     attempts = new PromotionAttempts(files);
-    messages = new InvestigationMessages(files, attachments, new InvestigationCategories(files),
-        exchanges, receipts, attempts);
+    live = new InvestigationLive(files, attachments);
+    messages = new InvestigationMessages(files, attachments, live,
+        new InvestigationCategories(files), exchanges, receipts, attempts);
   }
 
   public List<Preparation> preparations() throws IOException {
@@ -86,6 +88,21 @@ public final class InvestigationStore {
     final Path workspace = files.home(id).resolve("workspace");
     files.createDirectories(workspace);
     return workspace;
+  }
+
+  public InvestigationLive live() {
+    return live;
+  }
+
+  public String stageInput(Conversation chat, UUID id, InvestigationMessage message)
+      throws IOException {
+    final Turn current = chat.latest().orElseThrow();
+    if (current.attempt().status() != Status.RUNNING || current.message().kind() != Kind.CHAT
+        || current.message().interview().isPresent() || message.kind() != Kind.CHAT) {
+      throw new InvestigationConflict("Live input requires a running discussion.");
+    }
+    validate(chat, message);
+    return live.stage(chat, id, message);
   }
 
   public InvestigationExchanges exchanges() {
@@ -163,13 +180,18 @@ public final class InvestigationStore {
 
   private Card summarize(InvestigationDbo item) throws IOException {
     final List<TurnDbo> turns = messages.list(item.id());
+    final Map<UUID, List<ExchangeDbo>> interviews = new HashMap<>();
     final List<UUID> answers = new ArrayList<>();
     Instant activity = item.modified();
     Optional<ExchangeDbo> latest = Optional.empty();
     Optional<ExchangeDbo> message = Optional.empty();
     Optional<TurnDbo> review = Optional.empty();
     for (final TurnDbo turn : turns) {
-      final ExchangeDbo exchange = exchanges.latest(turn);
+      final List<ExchangeDbo> history = exchanges.history(turn);
+      if (turn.interview().isPresent()) {
+        interviews.put(turn.id(), history);
+      }
+      final ExchangeDbo exchange = history.getLast();
       final Instant last = exchange.completed().orElse(exchange.started());
       if (last.isAfter(activity)) {
         activity = last;
@@ -195,8 +217,11 @@ public final class InvestigationStore {
     }
     final String revision = Conversation.revision(item, message, latest, promotions,
         review.isPresent() && attempts.hasPending(review.get()));
-    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision,
-        RequirementsInterview.ongoing(item, turns, message));
+    final List<TurnDbo> rounds = RequirementsInterview.rounds(item, turns, message);
+    final Optional<InterviewUsage> usage = rounds.isEmpty() ? Optional.empty()
+        : Optional.of(InterviewUsage.from(rounds.stream()
+            .flatMap(turn -> interviews.get(turn.id()).stream())));
+    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision, usage);
     if (latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
@@ -325,8 +350,12 @@ public final class InvestigationStore {
 
   public List<File> references(Conversation chat, boolean all) throws IOException {
     final List<File> result = new ArrayList<>();
-    for (final InvestigationFileDbo file : all ? chat.files().toList()
-        : chat.turns().getLast().attachments()) {
+    final Turn current = chat.turns().getLast();
+    final Set<UUID> mentioned = TicketAttachmentReferences.in(current.text());
+    for (final InvestigationFileDbo file : chat.files().toList()) {
+      if (!all && !current.attachments().contains(file) && !mentioned.contains(file.id())) {
+        continue;
+      }
       result.add(attachments.reference(chat.header().id(), file));
     }
     return result;
@@ -347,7 +376,11 @@ public final class InvestigationStore {
   }
 
   public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers,
-                     String revision, boolean ongoingInterview) {
+                     String revision, Optional<InterviewUsage> interviewUsage) {
+    public boolean ongoingInterview() {
+      return interviewUsage.isPresent();
+    }
+
     public String when() {
       return DateTimeFormatter.ofPattern("dd MMM HH:mm").withZone(ZoneId.systemDefault())
           .format(activity);

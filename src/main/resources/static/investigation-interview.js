@@ -39,6 +39,7 @@ export function interviewComposer(composer, updateActions, post) {
     }
     interview = next;
     if (!next) return;
+    byId("interview-usage").textContent = "Interview · " + next.usage;
     const automatic = next.order?.automatic;
     const output = next.mode === "SINGLE" ? "One ticket" : "Breakdown";
     const result = automatic ? "a plan for approval" : next.mode === "SINGLE"

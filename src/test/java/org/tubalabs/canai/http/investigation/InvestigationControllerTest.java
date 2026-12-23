@@ -22,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -126,6 +127,7 @@ import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.HarnessThread;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.TokenCost;
@@ -289,7 +291,10 @@ class InvestigationControllerTest {
         .doesNotContain("Later amendment");
     final Conversation saved = finished();
     assertThat(saved.turns().getFirst().text()).isEqualTo(question);
-    assertThat(body(mvc.perform(get(path)).andReturn())).contains(link)
+    assertThat(body(mvc.perform(get(path).session(session)).andReturn())).contains(link)
+        .containsSubsequence("class=\"chat-heading\"", "method=\"post\"",
+            "action=\"" + home + "investigations\"", "name=\"ticketToken\"",
+            "value=\"" + token + "\"", "New investigation</button>", "</form>")
         .doesNotContain("Preserve the selected region", "name=\"ticket\"");
     mvc.perform(local("messages", saved.revision()).param("ticket", id.value()).param("text", "?"))
         .andExpect(status().isBadRequest());
@@ -509,6 +514,8 @@ class InvestigationControllerTest {
         .param("model", "chat").param("effort", "LOW").with(remote()))
         .andExpect(status().isAccepted());
     final Pending first = standalone(HarnessRequest.Access.YOLO);
+    mvc.perform(steer(room.read().revision(), UUID.randomUUID(), "change plan"))
+        .andExpect(status().isConflict());
     first.request().progress().accept(new HarnessProgress(OptionalInt.of(33), "Inspecting"));
     mvc.perform(get(path + "/snapshot").header("Host", LOCAL))
         .andExpect(jsonPath("$.progress.message").value("Inspecting"))
@@ -815,7 +822,9 @@ class InvestigationControllerTest {
     assertThat(start.categories()).containsExactly("UI", "Writing");
     catalog.createProduct("More", List.of("Other"), "Another unrelated fact.");
     assertThat(question(mvc, "Continue", "Writing", "UI"))
-        .doesNotContain("Check spacing.", "Allow space.", "Read it aloud.", "unrelated");
+        .doesNotContain("Check spacing.", "Allow space.", "Read it aloud.",
+            "Another unrelated fact.", "Unrelated fact.", "Unrelated instructions.",
+            "Unrelated tip", "Something else.");
     final String revision = catalog.current().revision();
     final String old = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
     catalog.saveCategoryInstructions("UI", "Check alignment.", old);
@@ -1580,6 +1589,8 @@ class InvestigationControllerTest {
     final Conversation initial = finished();
     final String instructions = "Keep the columns in " + reference;
     final Pending check = interview(mvc, "BREAKDOWN", instructions);
+    mvc.perform(steer(room.read().revision(), UUID.randomUUID(), "skip"))
+        .andExpect(status().isConflict());
     assertThat(check.request().prompt()).contains("A breakdown", instructions, "sample.csv",
         "meaningful alternatives with their trade-offs", "Recommend an option", "read-only",
         "decisions already made", "available in the repository", "Live investigation progress");
@@ -1794,19 +1805,21 @@ class InvestigationControllerTest {
       throws Exception {
     question(mvc, "Add export");
     final Pending first = interview(mvc, "SINGLE", "Use CSV");
-    first.complete("""
+    final TokenUsage usage = new TokenUsage(100, OptionalLong.empty(), 50);
+    first.completion().complete(new HarnessResult("""
         {"answer":"Too many","questions":["A?","B?","C?","D?","E?"]}
-        """, thread);
+        """, Optional.of(first.request().choice()), Optional.of(usage), Optional.of(thread)));
     final Conversation rejected = finished();
     assertThat(rejected.turns().getLast().attempt().status()).isEqualTo(Status.FAILED);
     assertThat(rejected.turns().getLast().answer()).isEmpty();
     room.retry(rejected.revision());
     final Pending retry = pending.poll(5, TimeUnit.SECONDS);
     assertThat(retry.request().prompt()).contains("Use CSV", "investigation-interview-v1");
-    retry.complete("""
+    retry.completion().complete(new HarnessResult("""
         {"answer":"CSV confirmed.","questions":["Which columns?"]}
-        """, thread);
+        """, Optional.of(retry.request().choice()), Optional.of(usage), Optional.of(thread)));
     assertThat(finished().turns()).hasSize(2);
+    checkInterviewUsage(mvc, "300 tokens · Cost unavailable");
     final Pending answer = interview(mvc, "REPLY", "Visible columns.");
     answer.complete("""
         {"answer":"Visible columns only.","questions":[]}
@@ -1852,6 +1865,46 @@ class InvestigationControllerTest {
         {"answer":"Tab separated with headers.","questions":["Which rows?"]}
         """, thread);
     finished();
+  }
+
+  @Test
+  void totalsOnlyTheCurrentInterviewOnBoardAndInSnapshot(@Autowired MockMvc mvc)
+      throws Exception {
+    question(mvc, "Add a CSV export");
+    room.change(room.read().revision(), "CSV export", false);
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), null);
+    when(harness.cost(engine)).thenReturn(Optional.of(TokenCost.perMillion(
+        BigDecimal.TEN, BigDecimal.valueOf(2), BigDecimal.valueOf(40))));
+    final TokenUsage usage = new TokenUsage(1800, OptionalLong.of(1500), 200);
+    final Pending first = interview(mvc, "SINGLE", "Export selected rows");
+    checkInterviewUsage(mvc, "Usage pending");
+    first.completion().complete(new HarnessResult("""
+        {"answer":"Selected rows only.","questions":["Which columns should be exported?"]}
+        """, Optional.of(engine), Optional.of(usage), Optional.of(thread)));
+    finished();
+    checkInterviewUsage(mvc, "2,000 tokens · ~$0.01");
+    final Pending next = interview(mvc, "REPLY", "Visible columns");
+    checkInterviewUsage(mvc, "2,000 tokens · ~$0.01");
+    next.completion().complete(new HarnessResult("""
+        {"answer":"Visible columns only.","questions":["Should the file include a header row?",
+         "What should the file be called?"]}
+        """, Optional.of(engine), Optional.of(usage), Optional.of(thread)));
+    final Conversation asked = finished();
+    checkInterviewUsage(mvc, "4,000 tokens · ~$0.03");
+    mvc.perform(local("end-interview", asked.revision())).andExpect(status().isNoContent());
+    assertThat(body(mvc.perform(get("/r/" + board.id() + "/")).andReturn()))
+        .doesNotContain("interview-usage");
+    interview(mvc, "BREAKDOWN", "Export all rows").complete("""
+        {"answer":"All rows.","questions":["Which columns?"]}
+        """, thread);
+    finished();
+    checkInterviewUsage(mvc, "Usage unavailable");
+  }
+
+  private void checkInterviewUsage(MockMvc mvc, String expected) throws Exception {
+    assertThat(body(mvc.perform(get("/r/" + board.id() + "/")).andReturn()))
+        .containsSubsequence("Interview in progress", "interview-usage", expected);
+    mvc.perform(get(path + "/snapshot")).andExpect(jsonPath("$.interview.usage").value(expected));
   }
 
   @Test
@@ -2061,6 +2114,8 @@ class InvestigationControllerTest {
       final InvestigationView.Snapshot busy = snapshot(view, room.read());
       assertThat(busy.progress().message()).isEqualTo("Compacting…");
       assertThat(busy.canCompact()).isFalse();
+      mvc.perform(steer(busy.revision(), UUID.randomUUID(), "new"))
+          .andExpect(status().isConflict());
       for (final String action : List.of("compact", "retry", "messages")) {
         mvc.perform(post(path + "/" + action).session(session).param("ticketToken", token)
             .param("revision", busy.revision()).param("kind", "SINGLE"))
@@ -2286,7 +2341,7 @@ class InvestigationControllerTest {
 
   @Test
   void streamsFullPrefixesToTwoWindowsAndReconnectsWithoutRecordingThem(
-      @Autowired MockMvc mvc, @Autowired BoardBaseService boards,
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired InvestigationView view,
       @Autowired InvestigationManager manager) throws Exception {
     room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), Optional.empty());
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
@@ -2334,9 +2389,150 @@ class InvestigationControllerTest {
     for (final MvcResult window : List.of(first, second, reconnect)) {
       events(window, "\"status\":\"COMPLETED\"", "<strong>Read</strong>");
       assertThat(body(window).substring(body(window).lastIndexOf("event:conversation")))
-          .doesNotContain("First", "Checking callers", "\"percent\":65");
+          .doesNotContain("First").contains("Checking callers", "\"percent\":65");
+      final InvestigationView.Snapshot completed = snapshot(view, chat);
+      assertThat(completed.progress().message()).isEmpty();
+      assertThat(completed.progress().percent()).isNull();
       window.getRequest().getAsyncContext().complete();
     }
+  }
+
+  private MockHttpServletRequestBuilder steer(String revision, UUID id, String text) {
+    return local("steer", revision).param("submission", id.toString()).param("text", text);
+  }
+
+  @Test
+  void deliversFilesAndTextToOneAttemptAndRestoresHistory(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards) throws Exception {
+    room.send(room.read().revision(), Kind.CHAT, "Check filters", List.of(), Optional.empty());
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    final String revision = room.read().revision();
+    final List<String> inputs = new ArrayList<>();
+    final HarnessRequest.ResponseText listener = run.request().responseText().orElseThrow();
+    listener.steering((input, receipt) -> {
+      inputs.add(input);
+      receipt.accept(Delivery.ACCEPTED);
+    });
+    final UUID submission = UUID.randomUUID();
+    final UUID file = UUID.randomUUID();
+    final String reference = "${attachment:" + file + "}";
+    final String correction = "Check saved selections instead";
+    mvc.perform(steer(revision, submission, correction)).andExpect(status().isAccepted());
+    mvc.perform(steer(revision, submission, correction)).andExpect(status().isConflict());
+    mvc.perform(steer(revision, UUID.randomUUID(), reference)).andExpect(status().isBadRequest());
+    listener.reply("I will check saved selections.");
+    run.request().progress().accept(new HarnessProgress(OptionalInt.of(41), "Checking storage"));
+    run.request().progress().accept(new HarnessProgress(OptionalInt.of(42), "token=private"));
+    listener.reply("Bearer private");
+    for (final String text : List.of("", "See " + reference)) {
+      final UUID upload = text.isEmpty() ? file : UUID.randomUUID();
+      mvc.perform(multipart(path + "/steer").file(new MockMultipartFile("attachments",
+          "note.txt", "text/plain", "evidence".getBytes(StandardCharsets.UTF_8))).session(session)
+          .param("ticketToken", token).param("revision", revision).param("text", text)
+          .param("submission", UUID.randomUUID().toString())
+          .param("attachmentIds", upload.toString())).andExpect(status().isAccepted());
+      final String data = inputs.getLast();
+      final String location = new JsonMapper().readTree(data.substring(data.indexOf('{')))
+          .path("attachments").get(0).path("path").asText();
+      assertThat(Path.of(location)).hasContent("evidence");
+    }
+    assertThat(inputs).hasSize(3);
+    assertThat(pending).isEmpty();
+    assertThat(room.read().lastAnswer()).isEmpty();
+    assertThat(body(mvc.perform(get(path + "/snapshot")).andReturn()))
+        .containsSubsequence(correction, "I will check", "Checking storage", "note.txt")
+        .doesNotContain("token=private", "Bearer private");
+    run.complete(ANSWER, thread);
+    final Conversation chat = finished();
+    final InvestigationStore store = new InvestigationStore(boards.sourceCheckoutDirectory(board));
+    final Conversation saved = store.read(chat.header().id());
+    assertThat(saved.turns()).hasSize(1);
+    assertThat(saved.files()).hasSize(2);
+    assertThat(saved.turns().getFirst().answer()).startsWith("**Read**");
+    mvc.perform(get(path + "/files/" + file)).andExpect(status().isOk())
+        .andExpect(content().string("evidence"));
+    mvc.perform(steer(revision, UUID.randomUUID(), "late")).andExpect(status().isConflict());
+    room.send(chat.revision(), Kind.CHAT, "Continue with " + reference, List.of(),
+        Optional.empty());
+    final Pending next = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(next.request().prompt()).contains(correction, "I will check", "note.txt", reference)
+        .doesNotContain("Checking storage");
+    next.complete(ANSWER, thread);
+    room.send(finished().revision(), Kind.SINGLE, "Draft", List.of(), Optional.empty());
+    final Pending draft = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(draft.request().prompt()).contains(correction, "note.txt", file.toString());
+    mvc.perform(steer(room.read().revision(), UUID.randomUUID(), "new"))
+        .andExpect(status().isConflict());
+    room.stop(room.read().revision());
+    finished();
+  }
+
+  @Test
+  void isolatesConcurrentDiscussionsAndClosesOutstandingReceipts(@Autowired MockMvc mvc,
+      @Autowired InvestigationManager manager) throws Exception {
+    final InvestigationRoom other = manager.room(board, manager.create(board, "Other").id());
+    room.send(room.read().revision(), Kind.CHAT, "First", List.of(), Optional.empty());
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    other.send(other.read().revision(), Kind.CHAT, "Second", List.of(), Optional.empty());
+    final Pending second = pending.poll(5, TimeUnit.SECONDS);
+    final String revision = room.read().revision();
+    final CompletableFuture<Runnable> acknowledgement = new CompletableFuture<>();
+    first.request().responseText().orElseThrow().steering((input, receipt) ->
+        acknowledgement.complete(() -> receipt.accept(Delivery.ACCEPTED)));
+    second.request().responseText().orElseThrow().steering((input, receipt) ->
+        receipt.accept(Delivery.ACCEPTED));
+    try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      mvc.perform(steer(other.read().revision(), UUID.randomUUID(), "wrong"))
+          .andExpect(status().isConflict());
+      final Future<Delivery> sending = pool.submit(() ->
+          room.steer(revision, UUID.randomUUID(), "waiting", List.of()));
+      final Runnable late = acknowledgement.get(5, TimeUnit.SECONDS);
+      mvc.perform(steer(revision, UUID.randomUUID(), "overlap")).andExpect(status().isConflict());
+      assertThat(other.steer(other.read().revision(), UUID.randomUUID(), "independent", List.of()))
+          .isEqualTo(Delivery.ACCEPTED);
+      room.stop(revision);
+      assertThat(sending.get(5, TimeUnit.SECONDS)).isEqualTo(Delivery.UNCONFIRMED);
+      late.run();
+      assertThat(finished().turns().getFirst().live()).noneMatch(entry ->
+          List.of("wrong", "waiting", "overlap", "independent").contains(entry.text()));
+      assertThat(other.read().turns().getFirst().live().getLast().text()).isEqualTo("independent");
+    } finally {
+      first.complete(ANSWER, thread);
+      second.complete(ANSWER, UUID.randomUUID());
+      await().until(() -> !other.running());
+    }
+  }
+
+  @Test
+  void uncertainInputAndRetryNeverRedirectMessages(@Autowired MockMvc mvc) throws Exception {
+    room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), Optional.empty());
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    final String original = room.read().revision();
+    final AtomicInteger sends = new AtomicInteger();
+    final HarnessRequest.ResponseText listener = first.request().responseText().orElseThrow();
+    listener.steering((input, receipt) -> {
+      sends.incrementAndGet();
+      receipt.accept(Delivery.UNCONFIRMED);
+    });
+    final UUID id = UUID.randomUUID();
+    mvc.perform(steer(original, id, "maybe")).andExpect(status().isBadGateway());
+    mvc.perform(steer(original, id, "maybe")).andExpect(status().isConflict());
+    room.stop(original);
+    room.retry(finished().revision());
+    final Pending retry = pending.poll(5, TimeUnit.SECONDS);
+    retry.request().responseText().orElseThrow().steering((input, receipt) -> {
+      sends.incrementAndGet();
+      receipt.accept(Delivery.UNSUPPORTED);
+    });
+    listener.reply("late");
+    mvc.perform(steer(original, UUID.randomUUID(), "stale")).andExpect(status().isConflict());
+    mvc.perform(steer(room.read().revision(), UUID.randomUUID(), "unsupported"))
+        .andExpect(status().is(422));
+    assertThat(sends.get()).isEqualTo(2);
+    assertThat(retry.request().prompt()).doesNotContain("maybe", "stale");
+    retry.complete(ANSWER, thread);
+    assertThat(finished().turns().getFirst().live()).noneMatch(entry ->
+        List.of("maybe", "late", "stale", "unsupported").contains(entry.text()));
   }
 
   @Test

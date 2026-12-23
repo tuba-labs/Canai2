@@ -7,9 +7,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.Conversation.LiveEntry;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InterviewStep;
+import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.RequirementsInterview;
 import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
@@ -95,6 +97,33 @@ public final class InvestigationContext {
   }
 
   public static String message(Conversation chat) {
+    final ArrayNode updates = PromptYaml.NODES.arrayNode();
+    for (final Turn turn : chat.turns()) {
+      if (turn.attempt().status() == Status.COMPLETED) {
+        addDiscussion(turn, updates);
+      }
+    }
+    return (updates.isEmpty() ? "" : "Earlier live discussion for context only. "
+        + "Later decisions take precedence.\n" + PromptYaml.render("updates", updates) + "\n")
+        + currentMessage(chat);
+  }
+
+  private static void addDiscussion(Turn turn, ArrayNode history) {
+    for (final LiveEntry entry : turn.live()) {
+      if (!entry.item().attemptId().equals(turn.attempt().id())) {
+        continue;
+      }
+      switch (entry.item().kind()) {
+        case USER -> history.addObject().put("user", entry.text())
+            .putPOJO("attachmentIds", entry.attachments().stream()
+                .map(InvestigationFileDbo::id).toList());
+        case REPLY -> history.addObject().put("interimReply", entry.text());
+        case PROGRESS -> { }
+      }
+    }
+  }
+
+  private static String currentMessage(Conversation chat) {
     final Turn current = chat.turns().getLast();
     if (current.message().automatic()) {
       return """
@@ -122,7 +151,11 @@ public final class InvestigationContext {
     final ArrayNode history = PromptYaml.NODES.arrayNode();
     for (final Turn turn : chat.turns()) {
       if (turn.message().kind() == Kind.CHAT || turn == chat.turns().getLast()) {
-        history.addObject().put("user", turn.text()).put("answer", turn.answer());
+        final ObjectNode message = history.addObject().put("user", turn.text());
+        addDiscussion(turn, history);
+        final ObjectNode response = message == history.get(history.size() - 1) ? message
+            : history.addObject();
+        response.put("answer", turn.answer());
       }
     }
     return PromptYaml.render("conversation", history);

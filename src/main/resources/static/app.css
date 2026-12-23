@@ -722,6 +722,10 @@ h1 {
 :is(#history, .advice-history) .chat-user { justify-self: end; background: var(--selected); padding: .6rem 1rem; border-radius: .9rem; max-width: 90%; }
 :is(#history, .advice-history) .message-heading { font-size: .83rem; color: var(--muted); margin-bottom: .3rem; }
 :is(#history, .advice-history) .message-heading strong { color: var(--green); }
+.chat-progress-log { font-size: .88rem; color: var(--muted); overflow-wrap: anywhere; }
+.chat-progress-log summary { cursor: pointer; width: fit-content; }
+.chat-progress-log ol { padding-inline-start: 1.6rem; margin-block: .5rem 0; line-height: 1.5; }
+.chat-progress-log li + li { margin-block-start: .35rem; }
 #history .chat-content > * + * { margin-block-start: .65rem; }
 .context-usage {
   display: flex;
@@ -1063,7 +1067,7 @@ textarea#interview-answer, .interview-comment textarea {
 .proposal-files { border: none; min-width: 0; margin: 0; padding: 0 0 .65rem; gap: .3rem; }
 @media (max-width: 480px) {
   .ticket-proposals .settings-row { grid-template-columns: minmax(0, 1fr); }
-  #composer .chat-info { display: none; }
+  #composer > .chat-actions > .chat-info { display: none; }
   #composer .chat-actions { justify-content: space-between; }
 }
 [data-stage="RUNNING"] h2::before { background: light-dark(#447d9b, #7cbede); }

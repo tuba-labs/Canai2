@@ -53,7 +53,9 @@ final class InvestigationAttachments {
   }
 
   Path content(UUID investigation, InvestigationFileDbo file) {
-    return files.home(investigation).resolve("messages").resolve(file.turnId().toString())
+    final Path turn = files.home(investigation).resolve("messages")
+        .resolve(file.turnId().toString());
+    return file.contribution().map(id -> turn.resolve("live").resolve(id.toString())).orElse(turn)
         .resolve("attachments").resolve(file.id().toString()).resolve("content");
   }
 
