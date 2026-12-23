@@ -1,0 +1,14 @@
+ticketId: "CA-261223-8LBNJ3"
+id: "19087a37-4485-34fc-ba7e-9814e1dabd0a"
+source: "faed745fa37e8127bce82fe0dfa7b898df9d6a6e"
+inputs:
+  sourceBranch: "canai/CA-261223-8LBNJ3"
+  source: "faed745fa37e8127bce82fe0dfa7b898df9d6a6e"
+  targetBranch: "test"
+  target: "d5165a672d404f22010d21b66dfee9edae7c4719"
+verified: "22e5bb6ba729a88b05e49f9c3c990a47ab1a7285"
+reportExchange: "4f2b7033-6add-4a2e-a1da-d07b1d78647d"
+implementation:
+  exchange: "4f2b7033-6add-4a2e-a1da-d07b1d78647d"
+  source: "faed745fa37e8127bce82fe0dfa7b898df9d6a6e"
+publicationIteration: 1

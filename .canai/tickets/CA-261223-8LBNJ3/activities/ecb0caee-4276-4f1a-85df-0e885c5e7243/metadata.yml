@@ -1,0 +1,10 @@
+ticketId: "CA-261223-8LBNJ3"
+id: "ecb0caee-4276-4f1a-85df-0e885c5e7243"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "4f2b7033-6add-4a2e-a1da-d07b1d78647d"
+interval:
+  startMs: 144586
+  endMs: 156109
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

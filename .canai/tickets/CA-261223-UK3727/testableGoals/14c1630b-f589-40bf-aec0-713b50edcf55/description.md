@@ -1,0 +1,1 @@
+Opening Board settings still requests Codex MCP status separately with `cached=true`.

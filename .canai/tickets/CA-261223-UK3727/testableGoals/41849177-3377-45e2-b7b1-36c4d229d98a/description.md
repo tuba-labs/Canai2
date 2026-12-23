@@ -1,0 +1,1 @@
+With the display cache populated, opening Board settings performs no per-ticket filesystem checks for Code health.
