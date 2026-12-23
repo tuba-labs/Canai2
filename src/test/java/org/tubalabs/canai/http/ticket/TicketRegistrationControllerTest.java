@@ -222,8 +222,17 @@ class TicketRegistrationControllerTest {
     final String home = "/r/presets/";
     final String catalog = home + "ticket-templates";
     mvc.perform(get(home)).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString(">Ticket templates</a>"))))
         .andExpect(content().string(not(containsString("ticket-template-menu"))));
+    final MvcResult settingsPage = mvc.perform(get(home + "settings"))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(settingsPage.getResponse().getContentAsString()).containsSubsequence(
+        "data-tab=\"ticket-templates\"", "href=\"" + catalog + "\"", ">Ticket templates</a>",
+        "data-tab=\"prompts\"");
     final MvcResult empty = mvc.perform(get(catalog)).andExpect(status().isOk()).andReturn();
+    assertThat(empty.getResponse().getContentAsString()).containsSubsequence(
+        "data-active-tab=\"ticket-templates\"", "data-settings-panel=\"ticket-templates\"",
+        "New template", "Save template");
     mvc.perform(category(empty, "presets").param("name", "Build")).andExpect(status().isOk());
     final MvcResult result = mvc.perform(withToken(post(catalog), empty)
         .param("templateName", "Builders").param("included", "categoryIds")
