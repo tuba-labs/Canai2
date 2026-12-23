@@ -96,9 +96,11 @@ import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.investigation.InvestigationMessage;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.PromotionPlan;
+import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
@@ -1194,6 +1196,105 @@ class InvestigationControllerTest {
       assertThat(question(mvc, "Unchanged")).doesNotContain(lesson.entryId().toString());
     } finally {
       access.listening(0);
+    }
+  }
+
+  @Test
+  void reportsSelectedInvestigationsAndExportsAttempts(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards) throws Exception {
+    final InvestigationStore store = new InvestigationStore(boards.sourceCheckoutDirectory(board));
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), null);
+    when(harness.cost(engine)).thenReturn(Optional.of(TokenCost.perMillion(
+        BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE)));
+    final Conversation first = pricedChat(store, engine, "Search suggestions", 1,
+        List.of("Search", "Interface"));
+    final Conversation second = pricedChat(store, engine, "Filter by date", 2, List.of("Search"));
+    final Conversation third = pricedChat(store, engine, "Keyboard navigation", 3,
+        List.of("Interface"));
+    final Conversation last = pricedChat(store, engine, "Index refresh", 4, List.of());
+    final String home = "/r/" + board.id() + "/";
+    final String action = home + "investigations/statistics";
+    final String page = body(mvc.perform(get(home).session(session)).andReturn());
+    assertThat(page).containsSubsequence("investigation-actions", "formaction=\"" + action + "\"",
+        "Statistics</button>");
+    final String[] selected = {selection(first), selection(second), selection(third),
+        selection(last), selection(first)};
+    final String html = body(mvc.perform(post(action).session(session).param("ticketToken", token)
+        .param("selected", selected)).andExpect(status().isOk()).andReturn());
+    assertThat(html).containsOnlyOnce(selection(first)).containsSubsequence(
+        "Investigation statistics", "data-download", "action=\"" + action + "\"",
+        selection(second), "Export HTML report", "Selected investigations", ">4<", "$10.02",
+        "10,016,000", "Active", "Elapsed", "Most expensive", "Index refresh", "$4.00",
+        "Keyboard navigation", "Filter by date", "Cheapest", "Search suggestions", "$1.00",
+        "Filter by date", "Keyboard navigation", "Investigations by category", "Interface",
+        ">2<", "Search", ">2<", "Uncategorized", ">1<", "Usage by investigation",
+        home + "investigations/" + first.header().id(), "1,000,000", "3,000", "1,000",
+        "1,004,000", "Total", "$10.02")
+        .doesNotContain("Questions", "Private question", "Private prompt", "Private reply");
+    final String report = body(mvc.perform(post(action).session(session).param("ticketToken", token)
+            .param("selected", selected).param("download", "true"))
+        .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith("text/html"))
+        .andExpect(header().string("Content-Disposition",
+            "attachment; filename=\"investigation-statistics.html\"")).andReturn());
+    assertThat(report).containsSubsequence("Generated", "Investigation statistics", "UTC",
+        "Selected investigations", "$10.02", "10,016,000", "Most expensive",
+        "href=\"#" + last.header().id() + "\"", "Cheapest", "Investigations by category",
+        "Usage by investigation", "id=\"" + first.header().id() + "\"", "Search suggestions",
+        "Uncached input", "1,000,000", "Run 1", "Chat", "Attempt 1", "Failed", "Started",
+        "Finished", "Run 2", "Attempt 2", "Cached input", "3,000")
+        .doesNotContain("Questions", "Private question", "Private prompt", "Private reply",
+            "Private error", token, "ticketToken", "<script", "<link", "<form", home);
+    assertThat(store.read(first.header().id())).isEqualTo(first);
+  }
+
+  private Conversation pricedChat(InvestigationStore store, EngineChoice engine, String title,
+      int units, List<String> categories) throws IOException {
+    final UUID id = store.create(title).id();
+    final TurnDbo turn = store.begin(store.read(id), new InvestigationMessage(Kind.CHAT,
+        "Private question", List.of(), Optional.of(engine), Optional.of(categories)));
+    if (units == 1) {
+      store.exchanges().record(turn, new HarnessResult("Private reply", Optional.of(engine),
+          Optional.of(new TokenUsage(1000, OptionalLong.of(0), 0))));
+      store.exchanges().finish(turn, Status.FAILED, Optional.empty(), Optional.of("Private error"));
+      store.retry(store.read(id));
+    }
+    store.exchanges().prepare(turn, "test", FIRST, engine, "Private prompt", Optional.empty());
+    final long input = units * 1_000_000L + (units == 1 ? 2000 : 3000);
+    final TokenUsage usage = new TokenUsage(input, OptionalLong.of(3000), 1000);
+    store.exchanges().record(turn, new HarnessResult("{\"answer\":\"Private reply\"}",
+        Optional.of(engine), Optional.of(usage)));
+    store.exchanges().finish(turn, Status.COMPLETED, Optional.of(thread), Optional.empty());
+    return store.read(id);
+  }
+
+  @Test
+  void guardsInvestigationStatisticsAndLabelsMissingUsage(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards) throws Exception {
+    final String home = "/r/" + board.id() + "/";
+    final String action = home + "investigations/statistics";
+    final String empty = selection(room.read());
+    final InvestigationStore store = new InvestigationStore(boards.sourceCheckoutDirectory(board));
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("unpriced"), null);
+    final Conversation chat = pricedChat(store, engine, "Review <script>", 2, List.of());
+    mvc.perform(post(action).session(session).param("selected", empty).param("download", "true"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(action).session(session).param("ticketToken", token))
+        .andExpect(redirectedUrl(home));
+    mvc.perform(post(action).session(session).param("ticketToken", token).param("selected", "bad"))
+        .andExpect(status().isBadRequest());
+    final String html = body(mvc.perform(post(action).session(session).param("ticketToken", token)
+            .param("selected", empty, selection(chat)).param("download", "true"))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(html).contains("No fully priced investigations", "2,004,000 partial",
+        "Model pricing unavailable", "No runs recorded", "Review &lt;script&gt;")
+        .doesNotContain("<script>");
+    room.archive(room.read().revision());
+    final List<String> stale = List.of(empty, selection(room.read()), UUID.randomUUID() + ":gone");
+    for (final String invalid : stale) {
+      mvc.perform(post(action).session(session).param("ticketToken", token)
+              .param("selected", selection(chat), invalid).param("download", "true"))
+          .andExpect(redirectedUrl(home)).andExpect(header().doesNotExist("Content-Disposition"))
+          .andExpect(flash().attribute("ticketActionError", containsString("selection changed")));
     }
   }
 

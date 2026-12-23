@@ -3,6 +3,7 @@ package org.tubalabs.canai.http.ticket.statistics;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,8 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.http.statistics.ReportItem;
+import org.tubalabs.canai.http.statistics.SelectionReport;
 
 @Controller
 @RequiredArgsConstructor
@@ -54,14 +57,20 @@ class ManualTestStatisticsController {
     final TicketCostEstimator estimator = new TicketCostEstimator(pricing);
     try {
       model.addAttribute("board", board);
-      model.addAttribute("report", ManualTestStatistics.from(checks, store, estimator));
+      final OffsetDateTime asOf = store.timeLog().now();
+      final long now = StatisticsRun.millis(asOf);
+      final List<ReportItem> items = checks.stream()
+          .map(check -> check.read(store, estimator, now)).toList();
+      model.addAttribute("report", SelectionReport.from(items, asOf));
+      model.addAttribute("investigation", false);
       if (download) {
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
             "attachment; filename=\"manual-test-statistics.html\"");
         return "board/statistics-report";
       }
       model.addAttribute("ticketToken", token);
-      model.addAttribute("checks", checks);
+      model.addAttribute("checks", checks.stream()
+          .map(check -> check.id().value() + ":" + check.iteration()).toList());
       return "board/statistics";
     } catch (final NoSuchElementException | TicketOptimisticLockingException e) {
       redirect.addFlashAttribute("ticketActionError",

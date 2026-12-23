@@ -99,6 +99,51 @@ class MemoryControllerTest {
   }
 
   @Test
+  void rewritesAnExistingEntryDraftWithoutSavingIt(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings, @Autowired BoardPromptManager prompts)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "library");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().maxFactCharacters(Optional.of(80))
+        .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, null))).build());
+    prompts.forBoard(board).templates().save(PromptType.FACT_REWRITE,
+        "Shorten to ${maxFactCharacters}\n${entryText}");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo saved = catalog.createProduct("Board filters", List.of("Board"),
+        "Keep filters when the board refreshes.\n"
+            + "People monitoring a busy board should always see the same category after a refresh.");
+    final String path = "/r/library/knowledge/entries";
+    final String url = path + "/rewrite";
+    final String entry = saved.entryId().toString();
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String html = mvc.perform(get(path).session(session).param("entry", entry))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("data-rewrite-url=\"" + url + "\"", "data-fact-limit=\"80\"",
+        "Rewrite to fact", "Use in entry", "Save entry");
+    doReturn(true).when(harness).enabled();
+    doReturn(completed("Keep category and search filters on refresh.")).when(harness).start(any());
+    final String body = saved.memory() + " Keep the search filter too.";
+    mvc.perform(post(url).session(session).param("token", "wrong").param("entry", entry)
+        .param("revision", saved.revision()).param("body", body)).andExpect(status().isForbidden());
+    mvc.perform(post(url).session(session).param("token", token).param("entry", entry)
+        .param("revision", "stale").param("body", body)).andExpect(status().isConflict());
+    mvc.perform(post(url).session(session).param("token", token).param("entry", entry)
+        .param("revision", saved.revision()).param("body", body))
+        .andExpect(status().isOk())
+        .andExpect(content().json("{\"fact\":\"Keep category and search filters on refresh.\"}"));
+    final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(request.capture());
+    assertThat(request.getValue().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(request.getValue().prompt()).endsWith("Shorten to 80\n" + body);
+    assertThat(catalog.find(saved.entryId())).contains(saved);
+    settings.knowledgeEnabled(board, false);
+    mvc.perform(post(url).session(session).param("token", token).param("entry", entry)
+        .param("revision", saved.revision()).param("body", body)).andExpect(status().isConflict());
+  }
+
+  @Test
   void rewritesOnlyPendingResultsWithoutPublishingOrReplacingEdits(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
       @Autowired BoardSettingsManager settings, @Autowired BoardPromptManager prompts)
@@ -122,8 +167,9 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("data-rewrite-url=\"" + url + "\"")))
         .andExpect(content().string(containsString("data-fact-limit=\"4\"")))
         .andExpect(content().string(containsString("17 characters")));
-    mvc.perform(get(path + "/new")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("data-fact-limit=\"4\"")));
+    final String create = mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(create).contains("data-fact-limit=\"4\"").doesNotContain("data-rewrite-fact");
     mvc.perform(post(url).session(session).param("token", "wrong").param("body", "Draft"))
         .andExpect(status().isForbidden());
     mvc.perform(post(url).session(session).param("token", token).param("body", "Draft")
@@ -482,7 +528,7 @@ class MemoryControllerTest {
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(html).contains("Delayed response", "Use a fake clock.", origin.source(),
         origin.exchange().toString(), "/r/advice/tickets/" + ticket.id(), "cannot override")
-        .doesNotContain("Another lesson");
+        .doesNotContain("Another lesson", "data-rewrite-fact");
     final String action = lessons + "/" + lesson.entryId();
     final MockHttpSession session = new MockHttpSession();
     final String token = FormToken.forSession(session);

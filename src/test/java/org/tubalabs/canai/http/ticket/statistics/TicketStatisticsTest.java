@@ -22,6 +22,8 @@ import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Request;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Response;
+import org.tubalabs.canai.http.statistics.ReportItem;
+import org.tubalabs.canai.http.statistics.SelectionReport;
 import org.tubalabs.canai.http.ticket.statistics.StatisticsHierarchy.Row;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.RunTiming;
@@ -76,14 +78,14 @@ class TicketStatisticsTest {
   @Test
   void reportDatesUseUtcAndRequireAllHandoffsForAnEndDate() {
     final OffsetDateTime created = OffsetDateTime.parse("2026-12-20T01:00+02:00");
-    final SelectedTest.Snapshot known = new SelectedTest.Snapshot(ID, "Test", List.of(),
+    final ReportItem known = new ReportItem(ID.value(), "Test", List.of(),
         List.of(), 0, 0, created, Optional.of(created.plusHours(2)));
-    final SelectedTest.Snapshot missing = new SelectedTest.Snapshot(ID, "Legacy", List.of(),
+    final ReportItem missing = new ReportItem(ID.value(), "Legacy", List.of(),
         List.of(), 0, 0, START, Optional.empty());
     final LocalDate date = LocalDate.of(2026, 12, 19);
-    assertThat(ManualTestStatistics.Period.from(List.of(known)))
-        .isEqualTo(new ManualTestStatistics.Period(date, Optional.of(date.plusDays(1))));
-    assertThat(ManualTestStatistics.Period.from(List.of(known, missing)).lastManualTest())
+    assertThat(SelectionReport.Period.from(List.of(known)))
+        .isEqualTo(new SelectionReport.Period(date, Optional.of(date.plusDays(1))));
+    assertThat(SelectionReport.Period.from(List.of(known, missing)).lastActivity())
         .isEmpty();
   }
 
@@ -146,11 +148,41 @@ class TicketStatisticsTest {
   }
 
   @Test
+  void filtersByColumnEvenWhenWorkerAdmissionAndPausesShareTheSamePhaseAcrossColumns() {
+    final List<TicketTransitionDbo> changes = List.of(
+        new TicketTransitionDbo(ID, UUID.randomUUID(), 1, START, TicketStatus.TODO,
+            Optional.empty(), Optional.empty()),
+        new TicketTransitionDbo(ID, UUID.randomUUID(), 3, START.plusSeconds(20),
+            TicketStatus.RUNNING, ticket(1).ticketSubState(), Optional.empty()),
+        arrival(5, 60));
+    final List<TicketTimeDbo> events = List.of(event(1, 0, Phase.READY),
+        event(2, 5, Phase.WORKING), event(2, 15, Phase.PAUSED), event(3, 20, Phase.WORKING),
+        event(3, 30, Phase.NEEDS_INPUT), event(4, 40, Phase.PAUSED),
+        event(4, 50, Phase.QUEUED), event(5, 60, Phase.MANUAL_TEST));
+    final Optional<TokenUsage> usage = Optional.of(new TokenUsage(30, OptionalLong.of(10), 5));
+    final StatisticsTable table = new TicketStatistics.History(ticket(1), events, changes,
+        new WorkflowHistory(1, changes), List.of(), Optional.empty(), START.plusSeconds(100))
+        .summarize(List.of(new TicketRunEstimate(completed(5, usage), Optional.empty()),
+            new TicketRunEstimate(completed(20, usage), Optional.empty()))).table();
+    assertThat(table.totals()).extracting(entry -> entry.row().share())
+        .containsExactly("100%", "20%", "60%", "40%", "10%");
+    assertThat(table.totals()).filteredOn(entry -> entry.views().startsWith("running"))
+        .extracting(entry -> entry.row().usage().cells().getFirst().text())
+        .containsExactly("20", "20");
+    assertThat(table.rows()).filteredOn(entry -> entry.views().contains("running"))
+        .extracting(entry -> entry.row().item().label())
+        .contains("Human input", "Paused", "Worker queue", "Running tests")
+        .doesNotContain("Waiting in To do", "Manual testing", "Run 1");
+  }
+
+  @Test
   void filtersRetryGapsAndManualTestsWithoutChangingTheElapsedDenominator() {
     final List<TicketTimeDbo> events = List.of(event(1, 0, Phase.WORKING),
         event(2, 35, Phase.MANUAL_TEST), event(3, 50, Phase.WORKING),
         event(4, 60, Phase.MANUAL_TEST));
-    final List<TicketTransitionDbo> changes = List.of(arrival(2, 35), arrival(4, 60));
+    final List<TicketTransitionDbo> changes = List.of(arrival(2, 35),
+        new TicketTransitionDbo(ID, UUID.randomUUID(), 3, START.plusSeconds(50),
+            TicketStatus.RUNNING, ticket(2).ticketSubState(), Optional.empty()), arrival(4, 60));
     final Optional<TokenUsage> usage = Optional.of(new TokenUsage(30, OptionalLong.of(10), 5));
     final List<TicketPromptExchange> history = List.of(completed(0, PromptType.DESIGN, usage),
         completed(10, usage), completed(25, PromptType.IMPLEMENTATION_RESUME, usage),
@@ -160,16 +192,18 @@ class TicketStatisticsTest {
         .summarize(history.stream().map(run -> new TicketRunEstimate(run, Optional.empty()))
             .toList()).table();
     assertThat(table.totals()).extracting(entry -> entry.row().share())
-        .containsExactly("100%", "30%", "45%");
+        .containsExactly("100%", "30%", "45%", "45%", "30%");
     assertThat(table.totals()).extracting(entry -> entry.row().item().live())
-        .containsExactly(true, false, false);
+        .containsExactly(true, false, false, false, false);
     assertThat(table.totals()).extracting(entry -> entry.row().usage().cells().getFirst().text())
-        .containsExactly("80", "60", "80");
+        .containsExactly("80", "60", "80", "80", "60");
     assertThat(table.rows()).filteredOn(entry -> entry.views().equals("implementation"))
         .extracting(entry -> entry.row().duration()).containsExactly("20s", "20s", "10s");
     assertThat(table.rows()).filteredOn(entry -> entry.views().equals("without"))
         .extracting(entry -> entry.row().duration()).containsExactly("35s", "25s", "10s");
-    assertThat(table.rows()).filteredOn(entry -> entry.views().equals("all implementation without"))
+    assertThat(table.rows()).filteredOn(entry -> entry.views().equals("running"))
+        .extracting(entry -> entry.row().duration()).containsExactly("35s", "25s", "10s");
+    assertThat(table.rows()).filteredOn(entry -> entry.views().startsWith("all implementation"))
         .extracting(entry -> entry.row().item().label())
         .contains("Run 2", "Run 3", "Implementation", "Running tests", "Resource wait")
         .doesNotContain("Design", "Manual testing", "Workflow overhead");
