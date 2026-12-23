@@ -1,0 +1,9 @@
+ticketId: "CA-261223-G737QH"
+id: "16c6454e-90bc-343d-9bd8-0f2e7b89f2b0"
+source: "7e95a07cdef4d0214ab16349a17dd209faba6313"
+inputs:
+  sourceBranch: "canai/CA-261223-G737QH"
+  source: "7e95a07cdef4d0214ab16349a17dd209faba6313"
+  targetBranch: "test"
+  target: "f76bb90f545ac1fde4b0360e2da5578ca9a5331d"
+publicationIteration: 1
