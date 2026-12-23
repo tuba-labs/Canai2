@@ -1540,7 +1540,7 @@ class InvestigationControllerTest {
         .getResponse().getContentAsString(StandardCharsets.UTF_8);
     assertThat(html).contains("name=\"interview\" value=\"SINGLE\"",
         "name=\"interview\" value=\"BREAKDOWN\"", "value=\"suggest\"")
-        .doesNotContain("value=\"draft\"", "name=\"kind\"");
+        .doesNotContain("value=\"draft\"", "name=\"kind\"", "id=\"order-yolo-warning\"");
     assertThat(html).contains("name=\"aiTests\" checked=\"checked\"");
     assertThat(html).contains("id=\"ticket-proposal\"", "class=\"ticket-card\"",
         "aria-haspopup=\"dialog\"", "data-priority=\"MEDIUM\"", "<code></code>",
@@ -3135,6 +3135,10 @@ class InvestigationControllerTest {
         .revision(UUID.randomUUID()).name("Server").ticketType(TicketType.YOLO)
         .implementationEngine(new EngineChoice("codex", null, null)).ready(true).build();
     templates.save(board, new TicketTemplate(fields, List.of(), List.of()), Optional.empty());
+    final String page = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
+    assertThat(page).contains("data-type=\"YOLO\"",
+            "Each attempt requires separate human authorization.")
+        .containsPattern("id=\"order-yolo-warning\"[^>]*\\bhidden\\b");
     question(mvc, "Server work");
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
         .param("revision", finished().revision()).param("interview", "SINGLE")

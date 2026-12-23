@@ -177,7 +177,8 @@
         </select>
       </label>
       <p class="settings-note" id="order-template-note" hidden></p>
-      <p th:if="${yolo.enabled}" class="yolo-warning">YOLO tickets stay unready, even with Mark ready.
+      <p th:if="${yolo.enabled}" id="order-yolo-warning" class="yolo-warning" role="alert" hidden>
+        YOLO tickets stay unready, even with Mark ready.
         Unrestricted Codex execution can permanently delete server data or restart the server.
         Each attempt requires separate human authorization.</p>
       <label class="settings-row">
