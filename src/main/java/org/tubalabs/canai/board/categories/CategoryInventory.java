@@ -18,6 +18,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.CategoryUsage;
 
 /** Read the archive too. Private ticket titles never leave the local board. */
 public final class CategoryInventory {
@@ -61,17 +62,30 @@ public final class CategoryInventory {
   public CategoryScan scan(TicketGitRepoStorage store) {
     for (final TicketId id : store.history().allIds()) {
       store.readSnapshot(id, () -> {
-        final TicketMetadata ticket = store.metadata(id);
-        final boolean redact = discussion && ticket.type() == TicketType.YOLO;
-        final String title = ticket.type() == TicketType.YOLO ? "Private ticket" : ticket.title();
-        for (final TicketMemoryCategoryDbo link : store.categoryLinks(id)) {
-          final String key = MemoryCategoryName.key(aliases.canonical(link.categoryId()));
-          usage.computeIfAbsent(key, ignored -> new ArrayList<>()).add(
-              new Usage(redact ? "" : id.value(), title, link.id() + "/" + link.timestamp()));
-        }
+        include(store.metadata(id), store.categoryLinks(id));
         return null;
       });
     }
+    return result();
+  }
+
+  public CategoryScan scan(List<CategoryUsage> records) {
+    records.forEach(record -> include(record.ticket(), record.links()));
+    return result();
+  }
+
+  private void include(TicketMetadata ticket, List<TicketMemoryCategoryDbo> links) {
+    final boolean redact = discussion && ticket.type() == TicketType.YOLO;
+    final String id = redact ? "" : ticket.id().value();
+    final String title = ticket.type() == TicketType.YOLO ? "Private ticket" : ticket.title();
+    for (final TicketMemoryCategoryDbo link : links) {
+      final String key = MemoryCategoryName.key(aliases.canonical(link.categoryId()));
+      usage.computeIfAbsent(key, ignored -> new ArrayList<>()).add(
+          new Usage(id, title, link.id() + "/" + link.timestamp()));
+    }
+  }
+
+  private CategoryScan result() {
     return new CategoryScan(categories.stream().map(this::evidence).toList());
   }
 
