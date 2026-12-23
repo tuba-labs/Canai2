@@ -1,0 +1,1 @@
+Opening the Metrics page displays a clearly labelled App uptime value showing the elapsed duration since the current Canai application instance started.

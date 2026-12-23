@@ -1,0 +1,10 @@
+ticketId: "CA-261223-HVQMUD"
+id: "909e9792-d35e-4f5a-815c-279a37d70209"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "4967a6ae-7805-4c66-87e0-34289343efcc"
+interval:
+  startMs: 275266
+  endMs: 343870
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

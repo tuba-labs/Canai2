@@ -1,0 +1,2 @@
+Switched all four chart windows in Chrome with a simulated multi-day snapshot. Advanced the service test clock past retention.
+Observed: Every window retained 3d 14h 27m 05s. The service reported three days and six seconds even after every sample expired.

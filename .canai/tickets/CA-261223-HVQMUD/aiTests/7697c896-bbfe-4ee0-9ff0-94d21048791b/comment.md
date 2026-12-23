@@ -1,0 +1,2 @@
+Ran the ticket and investigation Statistics controller scenarios with explicit checks on both rendered pages and both HTML exports.
+Observed: All four outputs retained their expected statistics and omitted App uptime.

@@ -1,0 +1,1 @@
+Uptime advances automatically with the existing five-second Metrics refresh and remains accurate after reloading the page.

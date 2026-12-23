@@ -1,0 +1,2 @@
+Opened Metrics in isolated Chrome and compared the displayed duration with the live snapshot and demo launch time.
+Observed: The header showed App uptime 19s. The snapshot also reported 19 seconds, placing startup about 1.3 seconds after Java launched.

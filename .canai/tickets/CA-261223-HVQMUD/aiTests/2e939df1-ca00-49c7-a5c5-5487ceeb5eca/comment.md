@@ -1,0 +1,2 @@
+Stopped the demo, launched a fresh instance and checked Metrics in Chrome. Also tested a fresh service at startup.
+Observed: The new instance showed 21s after the previous instance had reached 25s. Its calculated start followed the previous reading and was within two seconds of the new Java launch. The service started at zero.

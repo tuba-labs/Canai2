@@ -1,0 +1,1 @@
+Ticket and investigation Statistics reports remain unchanged and do not display app uptime.

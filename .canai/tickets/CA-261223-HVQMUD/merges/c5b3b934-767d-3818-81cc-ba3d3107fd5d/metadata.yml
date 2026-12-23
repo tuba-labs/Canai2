@@ -1,0 +1,14 @@
+ticketId: "CA-261223-HVQMUD"
+id: "c5b3b934-767d-3818-81cc-ba3d3107fd5d"
+source: "91846525ae296a629743747a9b846e309e02ffc6"
+inputs:
+  sourceBranch: "canai/CA-261223-HVQMUD"
+  source: "91846525ae296a629743747a9b846e309e02ffc6"
+  targetBranch: "test"
+  target: "cd38aa20c7a80e7712a838c7ff47273e25070c26"
+verified: "81b13f5083e5a3b386c0bdfae6c87801349cc9aa"
+reportExchange: "4967a6ae-7805-4c66-87e0-34289343efcc"
+implementation:
+  exchange: "4967a6ae-7805-4c66-87e0-34289343efcc"
+  source: "91846525ae296a629743747a9b846e309e02ffc6"
+publicationIteration: 1

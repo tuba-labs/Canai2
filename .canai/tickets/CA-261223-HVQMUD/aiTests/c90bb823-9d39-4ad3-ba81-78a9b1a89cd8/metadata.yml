@@ -1,0 +1,8 @@
+ticketId: "CA-261223-HVQMUD"
+id: "c90bb823-9d39-4ad3-ba81-78a9b1a89cd8"
+goalId: "3c1c1528-54b9-42e2-a0c9-8ab16561652b"
+implementation:
+  exchange: "4967a6ae-7805-4c66-87e0-34289343efcc"
+  source: "91846525ae296a629743747a9b846e309e02ffc6"
+created: "2026-12-23T15:39:21.7058722Z"
+verdict: "PASSED"

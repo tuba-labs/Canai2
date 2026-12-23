@@ -1,0 +1,1 @@
+After an application restart, Metrics shows the uptime of the new instance.
