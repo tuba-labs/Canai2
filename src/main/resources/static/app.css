@@ -721,6 +721,10 @@ h1 {
 :is(#history, .advice-history) .chat-user { justify-self: end; background: var(--selected); padding: .6rem 1rem; border-radius: .9rem; max-width: 90%; }
 :is(#history, .advice-history) .message-heading { font-size: .83rem; color: var(--muted); margin-bottom: .3rem; }
 :is(#history, .advice-history) .message-heading strong { color: var(--green); }
+.chat-progress-log { font-size: .88rem; color: var(--muted); overflow-wrap: anywhere; }
+.chat-progress-log summary { cursor: pointer; width: fit-content; }
+.chat-progress-log ol { padding-inline-start: 1.6rem; margin-block: .5rem 0; line-height: 1.5; }
+.chat-progress-log li + li { margin-block-start: .35rem; }
 #history .chat-content > * + * { margin-block-start: .65rem; }
 .context-usage {
   display: flex;
@@ -2034,7 +2038,9 @@ details.dependency-review { margin-block: .6rem; }
 .document-review { overflow-wrap: anywhere; }
 .knowledge-page .read-only-knowledge { border: 0; margin: 0; padding: 0; min-width: 0; }
 .knowledge-page pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.skill-toolbar { justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
+.skill-toolbar { gap: .5rem; overflow-wrap: anywhere; }
+.skill-toolbar > span { margin-inline-end: auto; }
+.skill-toolbar .secondary-action { margin-inline-start: 0; }
 .knowledge-list small { display: block; font-weight: 400; color: var(--muted); }
 #skill-instructions, .skill-comparison pre {
   font: .9rem/1.5 ui-monospace, Consolas, monospace;

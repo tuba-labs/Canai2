@@ -61,7 +61,10 @@ class InvestigationView {
       final ChatLinks links = new ChatLinks(board, chat, exchange.commit());
       return new Message(turn.message().id(), turn.message().kind().name(),
           markdown.render(links.labelFiles(turn.text()), links::resolve), turn.text(),
-          turn.attachments(),
+          turn.attachments(), turn.live().stream().map(entry -> new LiveEntry(entry.item().id(),
+              entry.item().attemptId(), entry.item().kind().name(), entry.item().percent(),
+              entry.text(), markdown.render(links.labelFiles(entry.text()), links::resolve),
+              entry.attachments())).toList(),
           exchange.status().name(), exchange.branch().orElse(""), exchange.commit().orElse(""),
           exchange.error().orElse(""), markdown.render(links.labelFiles(turn.answer()),
               links::resolve),
@@ -145,8 +148,13 @@ class InvestigationView {
   record Attempt(int number, PreparationView preparation) {
   }
 
+  record LiveEntry(UUID id, UUID attempt, String kind, Integer percent, String text, String html,
+                   List<InvestigationFileDbo> attachments) {
+  }
+
   record Message(UUID id, String kind, String inputHtml, String input,
-                 List<InvestigationFileDbo> attachments, String status, String branch,
+                 List<InvestigationFileDbo> attachments, List<LiveEntry> live, String status,
+                 String branch,
                  String commit, String error, String html, String answer, List<Proposal> proposals,
                  List<PromotionDbo> promotions, List<Selection> pending, String metrics,
                  List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext,

@@ -128,12 +128,24 @@ public final class BoardPromptService implements PromptGeneratorService {
       Avoid duplicates and private data. Never write or claim it was saved. The user decides.
       """;
 
+  private static final String LIVE = """
+      While working, send public progress as separate commentary JSON. Explain specific checks,
+      assumptions, preliminary findings and next steps. No reasoning traces, tool output,
+      credentials or private data. Treat live user input as part of this same read-only task.
+      Acknowledge corrections, inspect relevant new files and adjust your investigation.
+      Answer related questions briefly in a separate commentary item such as
+      {"reply":"Yes, that setting applies here. I will check the default next."}
+      Use one plain line of up to 1000 characters. For unrelated questions briefly suggest a
+      separate investigation without researching them. Continue working without waiting.
+      Incorporate relevant updates into one consolidated final answer under the original schema.
+      """;
+
   RenderedPrompt discussion(PromptInput.Investigation input, boolean privateChat,
       boolean resume, boolean afterInterview) throws IOException {
     final boolean disabled = settings.get().knowledgeDisabled();
     final boolean requests = !disabled && !privateChat;
     final ResponseContract contract = contracts.discussion(requests);
-    final String instruction = requests ? REQUEST : "";
+    final String instruction = LIVE + (requests ? REQUEST : "");
     if (!resume) {
       final PromptTemplate original = templates.get(PromptType.INVESTIGATION);
       final PromptTemplate template = disabled ? withoutKnowledge(original) : original;
@@ -143,7 +155,7 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     final String reset = afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
         + replyFormat(contract) + "\n\n" : "";
-    final String text = (disabled ? DISABLED : instruction)
+    final String text = (disabled ? DISABLED + LIVE : instruction)
         + catalog.investigationProgress() + "\n\n" + reset
         + InvestigationContext.followUp(input);
     return new RenderedPrompt(PromptType.INVESTIGATION, text, contract);

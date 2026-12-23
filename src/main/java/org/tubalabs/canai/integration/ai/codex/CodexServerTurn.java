@@ -101,7 +101,9 @@ final class CodexServerTurn {
     }
     if (id.equals(commentary)) {
       commentary = null;
-      report(text);
+      if ("commentary".equals(item.path("phase").textValue())) {
+        report(text);
+      }
     } else if (id.equals(active) && eligible(item)) {
       active = null;
       if (!report(text)) {
@@ -112,7 +114,19 @@ final class CodexServerTurn {
 
   private boolean report(String text) {
     try {
-      return text.length() <= 4096 && progress.message(text, reader);
+      if (text.length() > 4096) {
+        return false;
+      }
+      final JsonNode item = reader.readTree(text);
+      if (item != null && item.isObject() && item.size() == 1 && item.has("reply")) {
+        final String reply = item.path("reply").textValue();
+        if (reply != null && !reply.isBlank() && reply.length() <= 1000
+            && reply.codePoints().noneMatch(Character::isISOControl)) {
+          listener.reply(reply);
+        }
+        return true;
+      }
+      return progress.message(item);
     } catch (final IOException ignored) {
       // Non-progress text is validated separately as a complete response.
       return false;

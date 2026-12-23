@@ -5,6 +5,11 @@
 <section th:fragment="library" th:with="skillsUrl=@{/r/{id}/knowledge/skills(id=${board.id})}">
   <div class="knowledge-sections skill-toolbar">
     <span>Repository skills on <strong th:text="${branch}"></strong></span>
+    <form id="skill-refresh" method="get" th:action="${skillsUrl}">
+      <input type="hidden" name="directory" th:if="${selected != null}" th:value="${selected.directory()}">
+      <input type="hidden" name="refresh" value="true">
+      <button type="submit" class="secondary-action">Refresh</button>
+    </form>
     <a class="secondary-action" th:if="${selected != null or skill == null}"
        th:href="@{/r/{id}/knowledge/skills(id=${board.id},create=true)}">New skill</a>
     <a class="secondary-action" th:unless="${selected != null or skill == null}"
@@ -71,8 +76,9 @@
       <details th:replace="~{fragments/instruction-assistant :: assistant}"></details>
       <p class="board-form-error" role="alert" hidden></p>
       <div class="settings-actions">
-        <a target="_blank" rel="noopener" th:href="${selected == null} ? ${skillsUrl}
-             : @{/r/{id}/knowledge/skills(id=${board.id},directory=${selected.directory()})}">Open latest in new tab</a>
+        <a target="_blank" rel="noopener" th:href="${selected == null}
+             ? @{/r/{id}/knowledge/skills(id=${board.id},refresh=true)}
+             : @{/r/{id}/knowledge/skills(id=${board.id},refresh=true,directory=${selected.directory()})}">Open latest in new tab</a>
         <button class="primary-action" type="submit">Review changes</button>
       </div>
     </form>
