@@ -1,0 +1,1 @@
+The running ticket details view visibly displays and refreshes the latest available factual work description alongside existing progress information without requiring hover or whipping.

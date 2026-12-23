@@ -1,0 +1,2 @@
+Checked visible Chrome text before and during strikes and asserted the controller progress JSON excluded reactions.
+Observed: Only the speech bubble displayed humor. The card kept its factual description and ticket details received no reaction text.

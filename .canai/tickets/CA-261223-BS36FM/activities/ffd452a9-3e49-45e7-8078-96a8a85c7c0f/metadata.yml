@@ -1,0 +1,10 @@
+ticketId: "CA-261223-BS36FM"
+id: "ffd452a9-3e49-45e7-8078-96a8a85c7c0f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "170a0935-c6c1-44fa-add2-5e13490caedf"
+interval:
+  startMs: 609081
+  endMs: 755147
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

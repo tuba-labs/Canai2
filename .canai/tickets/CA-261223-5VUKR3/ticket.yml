@@ -1,9 +1,8 @@
 id: "CA-261223-5VUKR3"
-version: 3
+version: 5
 title: "Use persisted history and manual refresh for app-level Metrics"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T15:41:12.6120109Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

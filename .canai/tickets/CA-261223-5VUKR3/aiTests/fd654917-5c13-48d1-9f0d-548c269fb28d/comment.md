@@ -1,0 +1,2 @@
+Pressed Refresh after persisting 500 input and 50 output tokens in the selected custom interval.
+Observed: One request retained the period, raised the total from 599,500 to 600,050 and advanced the UTC snapshot from 15:57:40 to 15:58:44.

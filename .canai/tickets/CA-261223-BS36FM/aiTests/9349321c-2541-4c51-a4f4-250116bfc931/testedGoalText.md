@@ -1,0 +1,1 @@
+Generated responses use a startled robot personality and become increasingly panicked throughout the sequence.

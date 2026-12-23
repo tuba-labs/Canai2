@@ -1,0 +1,2 @@
+BoardPromptServiceTest rendered enabled and disabled ticket prompts and compared final schemas.
+Observed: Enabled prompts request factual status and a fresh ordered array of three reactions tied to each update. Reporting cadence and final schemas stayed unchanged.

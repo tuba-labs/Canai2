@@ -1,9 +1,15 @@
 ticketId: "CA-261223-5VUKR3"
 id: "b318bea3-12ae-3598-8f71-995a339fe537"
-source: "1996e49959eb89ab2831e965672bcec09dbe6d30"
+source: "67e58dfb6e7b41803213e9186a6e681c6446a5e5"
 inputs:
   sourceBranch: "canai/CA-261223-5VUKR3"
-  source: "1996e49959eb89ab2831e965672bcec09dbe6d30"
+  source: "67e58dfb6e7b41803213e9186a6e681c6446a5e5"
   targetBranch: "test"
-  target: "81b13f5083e5a3b386c0bdfae6c87801349cc9aa"
+  target: "1ceb996cec7776ff584525e9eb9c2b5c71ff8afb"
+verified: "b4d760462a49c54a0ca039b3d723fb2553fbacf8"
+knowledgeExchange: "f676ddd4-3c6b-4296-8296-4bd7ee4bfa03"
+reportExchange: "f676ddd4-3c6b-4296-8296-4bd7ee4bfa03"
+implementation:
+  exchange: "f676ddd4-3c6b-4296-8296-4bd7ee4bfa03"
+  source: "67e58dfb6e7b41803213e9186a6e681c6446a5e5"
 publicationIteration: 1

@@ -1,0 +1,20 @@
+ticketId: "CA-261223-BS36FM"
+id: "170a0935-c6c1-44fa-add2-5e13490caedf"
+successfullyCalled: true
+timestamp: "2026-12-23T15:58:23.2711921Z"
+tokenUse:
+  inputTokens: 10843609
+  cachedInputTokens: 10707838
+  outputTokens: 20339
+sessionId: "01a2a38f-519a-7020-b4ab-6087b8691198"
+timing:
+  elapsedMs: 1095080
+  testMs: 329135
+  commandMs: 100452
+  modelMs: 561868
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "6.18286320"

@@ -1,0 +1,16 @@
+ticketId: "CA-261223-JCK5E8"
+id: "891815b4-d2ec-4be7-8680-bef51296bc7f"
+timing:
+  started: "2026-12-23T16:01:40.016528100Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 12828
+    CHECKOUT: 590
+    LAUNCH: 19
+    FETCH: 2680
+    WORKSPACE: 8999
+    PROMPT: 518
+    CLASSIFICATION: 3547
+    INVOCATION: 17492
+    SCHEDULING: 0

@@ -1,0 +1,2 @@
+Compared totals and each measured hourly interval against two persisted board reports. TokenReportTest also exercised duplicate attempts and daily grouping.
+Observed: 545,000 input including 272,500 cached plus 54,500 output gave 599,500 tokens. All measured intervals matched the board sums and the resource count stayed at 264.

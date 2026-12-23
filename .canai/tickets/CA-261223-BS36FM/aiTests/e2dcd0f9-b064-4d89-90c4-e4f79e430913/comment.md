@@ -1,0 +1,2 @@
+Checked canvas drawing, MP3 playback position, sound preference, close and five-second timeout in Chrome. Node covered reduced motion, resource waits and Escape.
+Observed: The animation drew and cleared. Playback advanced only with sound enabled. Dismissal and timeout worked, waits blocked reactions and Escape exited whip mode.

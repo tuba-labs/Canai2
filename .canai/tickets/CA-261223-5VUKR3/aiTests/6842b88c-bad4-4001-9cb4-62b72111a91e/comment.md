@@ -1,0 +1,2 @@
+Compared sample counts before opening Metrics, exercised the five-second sampler test and checked the board dashboard after restart.
+Observed: The sample count increased while Metrics was closed. The board displayed 125 tokens for an hour with 365 across boards and shared the same resource history.

@@ -1,0 +1,2 @@
+Inspected rendered Chrome text for custom and 90-day periods, ran the JavaScript interval tests and checked the controller response.
+Observed: Metrics showed hourly and daily totals with separate cached input. The page had no rolling rate or client list and the response excluded live samples and clients.

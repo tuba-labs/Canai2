@@ -1,0 +1,18 @@
+ticketId: "CA-261223-JCK5E8"
+id: "523f786f-6bb3-4765-9c3a-31078c66dd68"
+successfullyCalled: true
+timestamp: "2026-12-23T16:01:55.9263468Z"
+tokenUse:
+  inputTokens: 4547
+  cachedInputTokens: 3072
+  outputTokens: 11
+timing:
+  elapsedMs: 2925
+  testMs: 0
+  commandMs: 0
+  modelMs: 817
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00018372"

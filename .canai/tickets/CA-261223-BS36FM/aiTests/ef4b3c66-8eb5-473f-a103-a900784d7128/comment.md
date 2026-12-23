@@ -1,0 +1,2 @@
+Interleaved strikes on two cards in Node and replaced a running card through the Chrome board poll.
+Observed: Each ticket kept its own position. The replacement card continued at the next line, including after dismissal.

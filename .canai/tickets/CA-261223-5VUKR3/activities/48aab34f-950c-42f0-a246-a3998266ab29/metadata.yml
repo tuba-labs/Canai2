@@ -1,0 +1,10 @@
+ticketId: "CA-261223-5VUKR3"
+id: "48aab34f-950c-42f0-a246-a3998266ab29"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "f676ddd4-3c6b-4296-8296-4bd7ee4bfa03"
+interval:
+  startMs: 1197030
+  endMs: 1204117
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

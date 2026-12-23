@@ -1,0 +1,8 @@
+ticketId: "CA-261223-BS36FM"
+id: "0d237d17-3fd7-4b1a-bd5b-8ec31257a7d1"
+goalId: "115e3ffb-641b-4317-96fc-19f9fcd79754"
+implementation:
+  exchange: "170a0935-c6c1-44fa-add2-5e13490caedf"
+  source: "e77c740ed03283cfbbd0e4feab6896d170f26ed9"
+created: "2026-12-23T15:40:07.7148358Z"
+verdict: "PASSED"

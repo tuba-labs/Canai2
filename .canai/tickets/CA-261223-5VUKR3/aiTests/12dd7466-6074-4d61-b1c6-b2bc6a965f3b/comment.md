@@ -1,0 +1,2 @@
+Exercised empty and partial periods, unreadable board history, a blocked Chrome request and manual retry. ResourceHistoryTest covered storage failure and recovery.
+Observed: Missing CPU and cache values showed Unavailable while measured memory and tokens showed zero. Empty and incomplete periods were labelled. Good totals survived a damaged board and Refresh recovered the blocked request.

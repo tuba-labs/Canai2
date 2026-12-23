@@ -1,0 +1,2 @@
+CodexProgressTest and TicketProgressTest exercised percentage-only, missing, mixed-type, excessive, multiline, markup and credential-like inputs.
+Observed: Valid progress continued, percentage-only updates cleared reactions while preserving factual work, and invalid or unsafe lists were withheld.

@@ -1,0 +1,1 @@
+Existing whip animation, sound preferences, bubble dismissal, timeout and ticket eligibility behaviour remain functional.

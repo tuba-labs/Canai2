@@ -1,0 +1,1 @@
+The factual work description remains visible on the board and in ticket details when Show whip is disabled, and disabled runs omit humorous response instructions.

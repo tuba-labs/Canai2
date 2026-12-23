@@ -1,0 +1,2 @@
+Compared complete resource responses from Metrics and two board dashboards for a recent day and an hour 40 days earlier. Checked coverage in Chrome.
+Observed: Both boards matched Metrics exactly. Recent history used minute summaries. The older hour used hourly summaries with two samples, a 3-core average, a 4-core peak and partial coverage.

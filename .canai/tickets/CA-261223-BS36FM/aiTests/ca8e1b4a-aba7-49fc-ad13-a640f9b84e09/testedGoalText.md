@@ -1,0 +1,1 @@
+Successive strikes on the same running ticket reveal successive responses in order, including after dismissing or reopening the speech bubble.

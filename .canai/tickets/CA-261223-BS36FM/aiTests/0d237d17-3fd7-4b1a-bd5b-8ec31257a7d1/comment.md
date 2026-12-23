@@ -1,0 +1,2 @@
+Tracked Chrome requests and exercised completion, cancellation, handover and retry with AgentRunsTest, TicketProgressTest and browser fixtures.
+Observed: The muted strike loaded only the cursor. No strike API call or write occurred. Terminal snapshots omitted reactions and retry removed the old bubble and restarted with the new run.

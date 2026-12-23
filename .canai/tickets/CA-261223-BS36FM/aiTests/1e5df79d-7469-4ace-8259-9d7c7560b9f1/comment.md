@@ -1,0 +1,2 @@
+Checked the rendered details header in Chrome, refreshed the progress response at 55 percent and tested a 360-pixel viewport.
+Observed: The factual line appeared below the running step without interaction, updated with the percentage unchanged, wrapped on mobile and cleared on completion.
