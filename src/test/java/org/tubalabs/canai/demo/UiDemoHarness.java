@@ -95,25 +95,25 @@ final class UiDemoHarness implements Harness {
           "examined":["AGENTS.md"],"locations":["design"],"sections":[
           {"file":"AGENTS.md","kind":"INSTRUCTION","reason":"Explicit authority",
           "excerpt":"Maintain product requirements in CanAI Knowledge",
-          "entry":"","title":"","category":""}]}
+          "entry":"","summary":"","category":""}]}
           """;
     }
     final String findings = request.prompt().contains("Analyze migration") ? """
         ,{"file":"design/Combat.md","kind":"PRODUCT","reason":"New movement rule",
         "excerpt":"Players can block while moving.",
-        "entry":"","title":"Blocking while moving","category":"Gameplay"},
+        "entry":"","summary":"Blocking while moving","category":"Gameplay"},
         {"file":"design/Combat.md","kind":"TECHNICAL","reason":"Implementation guidance",
-        "excerpt":"Use the combat state machine.","entry":"","title":"","category":""}
+        "excerpt":"Use the combat state machine.","entry":"","summary":"","category":""}
         """ : "";
     return """
         {"complete":true,"directs":false,"explanation":"The combat guide sets gameplay rules.",
         "examined":["AGENTS.md","design/Combat.md"],"locations":["design"],"sections":[
         {"file":"AGENTS.md","kind":"CONFLICT","reason":"Agents must update a separate guide.",
         "excerpt":"Maintain gameplay requirements in [Combat](design/Combat.md).",
-        "entry":"","title":"","category":""},
+        "entry":"","summary":"","category":""},
         {"file":"design/Combat.md","kind":"OVERLAP","reason":"An approved focus rule applies.",
         "excerpt":"Return focus after closing the inventory.",
-        "entry":"%s","title":"","category":""}%s]}
+        "entry":"%s","summary":"","category":""}%s]}
         """.formatted(MemoryDbo.entryId("keyboard-focus.md"), findings);
   }
 

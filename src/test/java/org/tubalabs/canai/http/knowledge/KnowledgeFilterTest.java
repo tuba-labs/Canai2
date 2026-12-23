@@ -12,13 +12,13 @@ import org.tubalabs.canai.board.memories.MemoryDbo;
 
 class KnowledgeFilterTest {
   private final MemoryDbo entry = MemoryDbo.draft("example.md", List.of("Board"), "Keep C++.")
-      .toBuilder().title("Labels").memorySummary("Language options").build();
+      .toBuilder().memorySummary("Language labels").build();
   private final LessonDbo lesson = LessonDbo.builder().entryId(UUID.randomUUID())
       .revision(UUID.randomUUID()).categories(List.of("Board")).summary("Check labels")
       .content("Test the C++ option.").build();
 
   @Test
-  void matchesLiteralTextAcrossTitlesSummariesAndBodies() {
+  void matchesLiteralTextAcrossSummariesAndBodies() {
     assertThat(new KnowledgeFilter(null, "LABEL").matches(entry)).isTrue();
     assertThat(new KnowledgeFilter("", " language ").matches(entry)).isTrue();
     assertThat(new KnowledgeFilter("", "label").matches(lesson)).isTrue();
