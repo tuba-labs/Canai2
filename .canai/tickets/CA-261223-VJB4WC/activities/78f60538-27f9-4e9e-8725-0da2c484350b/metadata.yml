@@ -1,0 +1,10 @@
+ticketId: "CA-261223-VJB4WC"
+id: "78f60538-27f9-4e9e-8725-0da2c484350b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "fab6b1c3-d419-4e7e-84e0-c64c03ef8504"
+interval:
+  startMs: 424261
+  endMs: 439514
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

@@ -1,0 +1,14 @@
+ticketId: "CA-261223-VJB4WC"
+id: "ca4db601-7ec7-323f-b994-00dcc9fce47d"
+source: "d7e8c12f3a446c6580ed5a6403397a572d6e8de1"
+inputs:
+  sourceBranch: "canai/CA-261223-VJB4WC"
+  source: "d7e8c12f3a446c6580ed5a6403397a572d6e8de1"
+  targetBranch: "test"
+  target: "58000bb566942fb2c478e015b7e62ab044cc9b1a"
+verified: "04a3d5b8f473ec7c1343358eea61ef1cc9f315dd"
+reportExchange: "fab6b1c3-d419-4e7e-84e0-c64c03ef8504"
+implementation:
+  exchange: "fab6b1c3-d419-4e7e-84e0-c64c03ef8504"
+  source: "d7e8c12f3a446c6580ed5a6403397a572d6e8de1"
+publicationIteration: 1
