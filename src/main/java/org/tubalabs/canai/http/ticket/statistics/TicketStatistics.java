@@ -55,7 +55,7 @@ public record TicketStatistics(List<Row> rows, Row total, long active, String st
         return "Done";
       }
       if (ticket.status() == TicketStatus.TEST) {
-        return "Manual test";
+        return "Ready for RC";
       }
       return current.status();
     }
@@ -64,7 +64,7 @@ public record TicketStatistics(List<Row> rows, Row total, long active, String st
       final String first = events.stream().findFirst()
           .filter(event -> event.phase() == TicketTimeDbo.Phase.READY)
           .flatMap(event -> workflow.firstTest().map(test -> millis(test) - millis(event.at())))
-          .filter(ms -> ms >= 0).map(ms -> " Ready to first Manual test " + duration(ms) + ".")
+          .filter(ms -> ms >= 0).map(ms -> " Time from Ready to Ready for RC " + duration(ms) + ".")
           .orElse(events.isEmpty() ? " Detailed timing may be incomplete." : "");
       return "Creation through completion or now. Each interval counts once." + first;
     }

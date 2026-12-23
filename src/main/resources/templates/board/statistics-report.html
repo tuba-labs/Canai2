@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:with="heading=${investigation ? 'Investigation statistics' : 'Manual test statistics'},
+      th:with="heading=${investigation ? 'Investigation statistics' : 'Ready for RC statistics'},
                noun=${investigation ? 'investigation' : 'ticket'}">
 <head>
   <meta charset="utf-8">
@@ -78,7 +78,7 @@
     <span th:if="${end != null}">to
       <time th:datetime="${end}" th:text="${#temporals.format(end, 'd MMM yyyy')}"></time>
     </span> UTC · <span th:text="${investigation ? 'First investigation creation to latest run'
-        : 'First ticket creation to latest handoff for manual testing'}"></span>
+        : 'First ticket creation to latest handoff to Ready for RC'}"></span>
     <span th:if="${end == null}">(end date unavailable)</span>
   </p>
   <th:block th:replace="~{board/statistics :: overview}"></th:block>
@@ -98,7 +98,7 @@
     <p th:if="${investigation}">Expand an investigation for token costs, then a run for timing.
       <span th:replace="~{board/statistics :: investigationTime}"></span></p>
     <p th:unless="${investigation}">Expand a ticket for token costs, then a run for timing. Elapsed time starts at creation.
-      Active time includes queues and excludes pauses, human input and manual testing.</p>
+      Active time includes queues and excludes pauses, human input and time in Ready for RC.</p>
     <details th:each="item : ${report.items}" th:with="metrics=${item.totals}">
       <summary th:id="${item.id}">
         <span th:text="${item.title}"></span> <code th:text="${item.id}"></code>

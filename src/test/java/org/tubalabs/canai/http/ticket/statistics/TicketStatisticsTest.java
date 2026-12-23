@@ -108,7 +108,7 @@ class TicketStatisticsTest {
     assertThat(view.total().duration()).isEqualTo("2m 30s");
     assertThat(view.rows()).extracting(row -> row.item().label()).containsExactly(
         "Waiting in To do", "Workflow overhead", "Human input", "Worker queue",
-        "Workflow overhead", "Merge queue", "Merge execution", "Manual testing");
+        "Workflow overhead", "Merge queue", "Merge execution", "Ready for RC");
     assertThat(view.rows()).extracting(Row::duration)
         .containsExactly("10s", "20s", "1m 0s", "5s", "15s", "20s", "10s", "10s");
   }
@@ -173,7 +173,7 @@ class TicketStatisticsTest {
     assertThat(table.rows()).filteredOn(entry -> entry.views().contains("without"))
         .extracting(entry -> entry.row().item().label())
         .contains("Waiting in To do", "Human input", "Paused", "Worker queue", "Running tests")
-        .doesNotContain("Manual testing");
+        .doesNotContain("Ready for RC");
   }
 
   @Test
@@ -205,7 +205,7 @@ class TicketStatisticsTest {
     assertThat(table.rows()).filteredOn(entry -> entry.views().startsWith("all implementation"))
         .extracting(entry -> entry.row().item().label())
         .contains("Run 2", "Run 3", "Implementation", "Running tests", "Resource wait")
-        .doesNotContain("Design", "Manual testing", "Workflow overhead");
+        .doesNotContain("Design", "Ready for RC", "Workflow overhead");
   }
 
   @Test

@@ -37,7 +37,7 @@ function showCandidateFilter(root, filter) {
   if (!button) return;
   button.hidden = false;
   button.textContent = filter;
-  button.title = "Filter Manual test by release candidate · " + filter
+  button.title = "Filter Ready for RC by release candidate · " + filter
     + " · Show " + nextFilter[filter] + " next";
   button.setAttribute("aria-label", button.title);
 }

@@ -14,7 +14,7 @@
       <label><input type="radio" name="stat-filter" value="implementation" id="stat-implementation"
                     aria-controls="stat-table">Implementation only</label>
       <label><input type="radio" name="stat-filter" value="without" id="stat-without"
-                    aria-controls="stat-table">Without manual testing</label>
+                    aria-controls="stat-table">Without Ready for RC</label>
     </div>
     <button type="button" class="secondary-action" id="stat-copy"
             title="Copy the ticket summary and visible statistics rows to the clipboard">Copy report</button>
@@ -25,7 +25,7 @@
     <div th:title="${statistics.hint}">
       <dt>Elapsed</dt><dd data-elapsed-time th:text="${total.duration()}"></dd>
     </div>
-    <div title="Includes Ready, queues and resource waits. Stops for human input, pauses and manual testing.">
+    <div title="Includes Ready, queues and resource waits. Stops for human input, pauses and time in Ready for RC.">
       <dt>Active</dt><dd th:data-active="${statistics.active}" th:data-ticking="${statistics.ticking}"
                         th:text="${statistics.activeTime()}"></dd>
     </div>
