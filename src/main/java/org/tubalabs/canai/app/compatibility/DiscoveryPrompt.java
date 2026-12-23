@@ -23,7 +23,7 @@ final class DiscoveryPrompt {
       Return only JSON with every field present:
       {"complete":boolean,"directs":boolean,"explanation":string,"examined":[string],
       "locations":[string],"sections":[{"file":string,"excerpt":string,"kind":string,
-      "reason":string,"entry":string,"title":string,"category":string}]}
+      "reason":string,"entry":string,"summary":string,"category":string}]}
       Set complete false for unavailable tools, failed reads or incomplete inspection.
       List all examined regular files including root AGENTS.md if present. List relevant
       documentation directories to watch recursively for new files, or [] if none.
@@ -45,7 +45,7 @@ final class DiscoveryPrompt {
       Include headings for homogeneous sections. Classify PRODUCT (new requirement),
       EQUIVALENT (already approved), EXTEND (compatible addition), TECHNICAL (retain),
       CONFLICT (disputed or contradictory), AMBIGUOUS (human judgment). EQUIVALENT and
-      EXTEND require entry. For PRODUCT supply title and one category without commas.
+      EXTEND require entry. For PRODUCT supply a summary and one category without commas.
       Avoid duplicates. Only move requirements in Markdown documents (.md, .mdx,
       .markdown). Retain instructions, skills, code, technical and disputed material.
       """;

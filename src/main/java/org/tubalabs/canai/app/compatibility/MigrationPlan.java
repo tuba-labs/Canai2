@@ -57,8 +57,7 @@ public record MigrationPlan(Result review, Map<String, String> changes,
       if (part.kind() == Kind.EQUIVALENT || current.memory().contains(part.excerpt())) {
         return current;
       }
-      return current.toBuilder().memory(current.memory() + "\n\n" + part.excerpt())
-          .memorySummary("").build();
+      return current.toBuilder().memory(current.memory() + "\n\n" + part.excerpt()).build();
     }
     for (final Map<UUID, MemoryDbo> catalog : List.of(entries, draft)) {
       for (final MemoryDbo entry : catalog.values()) {
@@ -68,7 +67,8 @@ public record MigrationPlan(Result review, Map<String, String> changes,
       }
     }
     final UUID id = UUID.randomUUID();
-    return MemoryDbo.draft(id + ".md", List.of(part.category()), part.excerpt())
-        .toBuilder().entryId(id).title(part.title()).build();
+    return MemoryDbo.draft(id + ".md", List.of(part.category()), part.summary(),
+        part.excerpt())
+        .toBuilder().entryId(id).build();
   }
 }

@@ -54,11 +54,11 @@ final class UiDemoMemories {
     }
     memories.saveMemory(MemoryDbo.draft("board-filters.md", List.of(UiDemoTickets.CATEGORY),
         "Board filters belong to the current board and persist across reloads.")
-        .toBuilder().title("Saved board filters").build());
+        .toBuilder().memorySummary("Saved board filters").build());
     memories.saveMemory(MemoryDbo.draft("keyboard-focus.md",
         List.of("Accessibility"),
         "When a dialog closes, return focus to the control that opened it.")
-        .toBuilder().title("Focus after closing dialogs").build());
+        .toBuilder().memorySummary("Focus after closing dialogs").build());
     memories.saveMemory(MemoryDbo.draft("filter-checklist.md", List.of("Testing"), """
         How to verify saved board filters.
 
@@ -66,7 +66,7 @@ final class UiDemoMemories {
         2. Switch to a second board and check that its selection is independent.
         3. Return to the first board and clear the filter. Reload to check that all tickets
            are still visible.
-        """).toBuilder().title("Filter checklist").build());
+        """).toBuilder().memorySummary("Filter checklist").build());
   }
 
   static void lessons(LessonService lessons, TicketId archived) throws IOException {
