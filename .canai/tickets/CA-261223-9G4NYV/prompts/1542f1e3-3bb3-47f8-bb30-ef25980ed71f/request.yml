@@ -1,0 +1,10 @@
+ticketId: "CA-261223-9G4NYV"
+id: "1542f1e3-3bb3-47f8-bb30-ef25980ed71f"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T02:59:09.7839484Z"
+contextRevision: "3fe6ac0a7b2b79a2328b21332029e34a1e6a9e04"
