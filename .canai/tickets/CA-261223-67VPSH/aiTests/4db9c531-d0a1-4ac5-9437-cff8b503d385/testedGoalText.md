@@ -1,0 +1,1 @@
+Investigations can prepare ticket and knowledge suggestions through MCP while preserving existing review, editing and registration capabilities.

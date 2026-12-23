@@ -1,0 +1,1 @@
+Automated integration tests cover approved execution, authorization boundaries, conflicting edits and interrupted execution. Browser verification covers plan review, approval, rejection, execution progress, results and retained shortcuts.

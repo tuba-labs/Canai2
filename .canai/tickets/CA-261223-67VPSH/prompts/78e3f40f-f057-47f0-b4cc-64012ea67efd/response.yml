@@ -1,0 +1,20 @@
+ticketId: "CA-261223-67VPSH"
+id: "78e3f40f-f057-47f0-b4cc-64012ea67efd"
+successfullyCalled: true
+timestamp: "2026-12-23T04:59:40.370309Z"
+tokenUse:
+  inputTokens: 43083157
+  cachedInputTokens: 42703783
+  outputTokens: 45951
+sessionId: "01a2a0f7-2cb6-7a33-a9fc-4ed246ac3c29"
+timing:
+  elapsedMs: 5097607
+  testMs: 3711863
+  commandMs: 180342
+  modelMs: 928936
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "21.95454520"

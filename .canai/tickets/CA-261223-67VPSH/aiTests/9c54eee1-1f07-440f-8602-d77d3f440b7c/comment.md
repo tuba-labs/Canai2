@@ -1,0 +1,2 @@
+InvestigationStoreTest, InvestigationPromotionTest and controller scenarios loaded legacy data and tested private chat, YOLO, maintenance and independent test decisions.
+Observed: Saved answers, breakdowns, registrations and knowledge decisions remained readable. Private chat stayed read-only, YOLO registration remained unready and the separate human approval checks held.

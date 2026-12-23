@@ -1,0 +1,2 @@
+The isolated Spring demo in Chrome exercised Create tickets, Draft now and an interview followed by automatic planning and approval.
+Observed: Draft now produced one editable MCP draft. Automatic planning defaulted to unready and produced one linked registration receipt after approval. Single and breakdown controls remained available.

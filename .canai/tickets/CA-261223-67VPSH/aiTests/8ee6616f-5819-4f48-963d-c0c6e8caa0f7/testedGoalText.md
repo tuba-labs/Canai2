@@ -1,0 +1,1 @@
+An approved plan can let the AI select and reprioritize eligible backlog tickets within a specified limit without requiring individual approvals.

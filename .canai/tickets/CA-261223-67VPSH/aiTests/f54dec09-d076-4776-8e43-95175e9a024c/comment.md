@@ -1,0 +1,2 @@
+CreationLedgerTest reopened interrupted edits and batches. Chrome exercised pause, resume, Stop, linked results and a lost approval acknowledgement.
+Observed: Recovery matched saved receipts without duplicate changes. Stop prevented further admission. The browser showed two completed, one skipped and one failed operation, and sent only one approval during the simulated gateway failure.
