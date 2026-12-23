@@ -1,0 +1,2 @@
+Rendered all workflows and exercised empty replies, including answer-only investigation and empty discovery.
+Observed: All defaulted to no Lesson when evidence or benefit was unclear and required independent Product qualification. Empty examples produced no suggestions.

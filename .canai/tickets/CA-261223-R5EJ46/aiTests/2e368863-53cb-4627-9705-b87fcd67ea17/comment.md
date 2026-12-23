@@ -1,0 +1,2 @@
+InvestigationControllerTest reproduced the collision in a follow-up prompt and submitted a fixture Lesson against an empty Lesson catalog.
+Observed: Other matched Otherwise while the distinctive excluded category was absent. The Lesson was pending review and both catalogs stayed empty.

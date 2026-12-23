@@ -1,0 +1,2 @@
+BoardPromptServiceTest checked eight rendered prompt variants.
+Observed: All excluded API descriptions, data structures, existing workflows, readily discoverable code behaviour, routine troubleshooting and generic advice even in combination.

@@ -1,0 +1,2 @@
+Ran prompt, contract, controller, Dreaming and publication checks including both example replies. Rechecked prompt and category interactions after integration.
+Observed: Private and disabled discussions rejected save requests, disabled Dreaming stayed blocked, and contract, human review and publication tests passed.
