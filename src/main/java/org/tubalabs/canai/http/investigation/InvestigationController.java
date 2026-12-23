@@ -381,12 +381,12 @@ class InvestigationController {
   @PostMapping("/{key}/knowledge")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void decide(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
-      @RequestParam String revision, @RequestParam UUID exchange,
+      @RequestParam UUID exchange,
       @RequestParam KnowledgeDecisionDbo.Action action, @RequestParam Optional<UUID> target,
       @RequestParam(defaultValue = "") String expected) throws IOException {
     final KnowledgeDecisionDbo decision = new KnowledgeDecisionDbo(exchange, action, target,
         expected);
-    access.room(board, key).decide(revision, decision, memories.investigation(board));
+    access.room(board, key).decide(decision, memories.investigation(board));
   }
 
   @PostMapping("/{key}/promote")

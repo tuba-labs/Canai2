@@ -143,8 +143,7 @@ public final class InvestigationRoom {
   }
 
   void liveChanged() {
-    snapshot++;
-    update(progress);
+    publish(progress);
   }
 
   public void compact(String revision) throws IOException {
@@ -461,9 +460,10 @@ public final class InvestigationRoom {
     save(chat.header().toBuilder().title(title.strip()).archived(archived).build());
   }
 
-  public synchronized void decide(String revision, KnowledgeDecisionDbo decision,
-      InvestigationKnowledge catalog) throws IOException {
-    final Conversation chat = check(revision);
+  public synchronized void decide(KnowledgeDecisionDbo decision, InvestigationKnowledge catalog)
+      throws IOException {
+    // The immutable exchange identifies the reviewed request even as later turns arrive.
+    final Conversation chat = read();
     store.requireIdle(chat);
     store.decide(chat, decision, catalog);
     save(chat.header());
@@ -480,7 +480,7 @@ public final class InvestigationRoom {
 
   private void save(InvestigationDbo item) throws IOException {
     store.save(item.toBuilder().modified(Instant.now()).build());
-    publish("");
+    publish(progress);
   }
 
   public enum Command {
@@ -585,8 +585,12 @@ public final class InvestigationRoom {
   }
 
   private void publish(String text) {
+    publish(new HarnessProgress(OptionalInt.empty(), text));
+  }
+
+  private void publish(HarnessProgress report) {
     snapshot++;
-    update(new HarnessProgress(OptionalInt.empty(), text));
+    update(report);
   }
 
   private void update(HarnessProgress report) {

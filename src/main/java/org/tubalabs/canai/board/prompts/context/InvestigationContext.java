@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.prompts.context;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.tubalabs.canai.board.investigation.Conversation;
@@ -12,10 +13,38 @@ import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.RequirementsInterview;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
+import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 
 public final class InvestigationContext {
   private InvestigationContext() {
+  }
+
+  public static String timing(TicketGitRepoStorage store, TicketMetadata ticket, Instant now) {
+    if (ticket.status() != TicketStatus.RUNNING) {
+      return "";
+    }
+    final ObjectNode snapshot = PromptYaml.NODES.objectNode();
+    final ObjectNode timing = snapshot.putObject("workflowTiming");
+    timing.put("capturedAt", now.toString());
+    final List<TicketTransitionDbo> changes = store.history().transitions(ticket.id());
+    if (!changes.isEmpty()) {
+      final TicketTransitionDbo latest = changes.getLast();
+      if (latest.status() == ticket.status() && latest.step().equals(ticket.ticketSubState())) {
+        timing.put("stepEnteredAt", latest.entered().toString());
+      }
+    }
+    final List<TicketTimeDbo> events = store.timeLog().history(ticket.id());
+    final ArrayNode phases = timing.putArray("recentRecordedPhases");
+    final int start = Math.max(0, events.size() - 10);
+    for (final TicketTimeDbo event : events.subList(start, events.size())) {
+      phases.addObject().put("at", event.at().toString()).put("phase", event.phase().name());
+    }
+    return PromptYaml.render("workflowTiming", snapshot);
   }
 
   public static Map<String, String> fields(Investigation input, List<String> categories) {

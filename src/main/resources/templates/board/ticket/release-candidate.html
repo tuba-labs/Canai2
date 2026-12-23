@@ -8,12 +8,13 @@
   <h1>Release Candidate</h1>
   <a class="primary-action" th:if="${editorTicket != null && writeProtected && editorTicket.releaseCandidate.get().targetBranch.startsWith('canai-rc/')}"
      th:href="@{/r/{id}/tickets/{key}/candidate(id=${board.id},key=${editorTicket.id.value})}">Open release candidate</a>
-  <p class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
+  <div class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
     <code th:text="${editorTicket.id.value}"></code>
     <span th:if="${feedback != null && !#strings.isEmpty(feedback.stage)}"
           th:text="${feedback.stage}"></span>
     <span th:if="${writeProtected}">Read-only details</span>
-  </p>
+    <form th:replace="~{fragments/tickets :: investigate(${editorTicket}, false)}"></form>
+  </div>
   <th:block th:replace="~{fragments/ticket-history :: tabs}"></th:block>
   <div id="ticket-panel" role="tabpanel" aria-labelledby="ticket-tab"
        th:remove="${editorTicket == null ? 'tag' : 'none'}">

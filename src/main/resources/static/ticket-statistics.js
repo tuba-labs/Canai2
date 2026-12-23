@@ -33,23 +33,31 @@ function tick() {
 }
 
 function display() {
+  const filter = section.querySelector("#stat-filter").value;
   const visible = [true];
-  for (const row of section.querySelectorAll("[data-depth]")) {
+  let empty = true;
+  for (const row of section.querySelectorAll("[data-views]")) {
+    const matches = row.dataset.views.split(" ").includes(filter);
+    row.hidden = !matches;
+    if (row.dataset.depth === undefined) continue;
     const depth = Number(row.dataset.depth);
-    row.hidden = !visible[depth];
+    row.hidden ||= !visible[depth];
+    if (!row.hidden) empty = false;
     for (const button of row.querySelectorAll("button")) {
       const key = row.dataset.key + button.className;
       const open = expanded.get(key) ?? button.getAttribute("aria-expanded") === "true";
       button.setAttribute("aria-expanded", String(open));
       if (button.classList.contains("stat-info")) row.nextElementSibling.hidden = row.hidden || !open;
-      else visible[depth + 1] = !row.hidden && open;
+      else if (matches) visible[depth + 1] = !row.hidden && open;
     }
   }
+  section.querySelector(".stat-empty").hidden = !empty;
 }
 
 function initialize() {
   sampled = performance.now();
   display();
+  section.addEventListener("change", display);
   section.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
@@ -68,6 +76,9 @@ async function refresh() {
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
     const updated = page.getElementById(section.id);
     if (!updated || !window.getSelection().isCollapsed) return;
+    const filter = section.querySelector("#stat-filter");
+    if (CSS.supports("selector(:open)") && filter.matches(":open")) return;
+    updated.querySelector("#stat-filter").value = filter.value;
     const focus = section.contains(document.activeElement) ? document.activeElement : null;
     const scroll = section.querySelector(".stat-scroll").scrollLeft;
     const attempts = section.querySelectorAll(".preparation");
@@ -78,9 +89,11 @@ async function refresh() {
     section = updated;
     initialize();
     section.querySelector(".stat-scroll").scrollLeft = scroll;
-    if (focus?.closest("tr")) {
+    if (focus === filter) {
+      section.querySelector("#stat-filter").focus({preventScroll: true});
+    } else if (focus?.closest("tr")) {
       const key = focus.closest("tr").dataset.key;
-      section.querySelector('[data-key="' + key + '"] .' + focus.className)?.focus({preventScroll: true});
+      section.querySelector('[data-key="' + key + '"]:not([hidden]) .' + focus.className)?.focus({preventScroll: true});
     }
   } catch {
     // Keep the last snapshot during a network interruption.

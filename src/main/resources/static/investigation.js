@@ -2,7 +2,7 @@ import { interviewComposer } from "./investigation-interview.js";
 import { setupOrder, creationProgress } from "./investigation-creation.js";
 import { investigationMode, planReview } from "./investigation-yolo.js";
 import { investigationPost } from "./investigation-post.js";
-import { knowledgeRequest } from "./investigation-knowledge.js";
+import { knowledgeRequest, syncKnowledgeReview } from "./investigation-knowledge.js";
 import { restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
 import { investigationExpertise } from "./investigation-expertise.js";
@@ -107,9 +107,12 @@ function updateActions() {
   interview?.controls(locked || busy || resuming || chat.archived);
   byId("stop").hidden = !busy;
   byId("stop").disabled = posting || refreshing;
-  const controls = "#chat-menu button, #compact-context, [data-retry-message], .save-request";
+  const controls = "#chat-menu button, #compact-context, [data-retry-message]";
   for (const control of page.querySelectorAll(controls)) {
     control.disabled = locked || busy || resuming;
+  }
+  for (const request of history.querySelectorAll(".save-request")) {
+    request.disabled = locked || resuming;
   }
   if (latestReview) latestReview.area.inert = locked || busy;
   if (!warning.hidden) warning.querySelector("button").disabled = refreshing;
@@ -146,7 +149,7 @@ function reconcile(action, conflict) {
 
 async function post(action, data, report) {
   if (posting || refreshing || (!warning.hidden && action !== "stop") || !chat
-      || (running() && action !== "stop" && action !== "steer")) {
+      || (running() && !["stop", "steer", "knowledge"].includes(action))) {
     return false;
   }
   const before = chat.revision;
@@ -574,6 +577,7 @@ function show(next) {
       history.append(warning);
     }
   }
+  syncKnowledgeReview(page);
   observeReplies();
   diagrams(history);
   showPreview(chat.preview);

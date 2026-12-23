@@ -1,6 +1,7 @@
 import { withProgress } from "./request-progress.js";
 
-const nav = document.querySelector(".board-settings-nav");
+const nav = document.querySelector(".settings-tabs");
+const tabList = nav.matches('[role="tablist"]');
 const tabs = [...nav.querySelectorAll("[data-tab]")];
 const panels = [...document.querySelectorAll("[data-settings-panel]")];
 const input = document.getElementById("settings-search");
@@ -26,11 +27,12 @@ function index(panel) {
       text: [title, title.replaceAll("-", " ")].join(" ").toLowerCase()});
   }
   for (const row of panel.querySelectorAll(".settings-row")) {
-    const label = row.querySelector("label.settings-label, span.settings-label, dt.settings-label, h2.settings-label");
+    const label = row.querySelector(
+        ":is(label, span, dt, h2).settings-label, [data-search-label]");
     if (!label) continue;
     const title = label.textContent.trim().replace(/\s+/g, " ");
     const section = row.closest(".settings-group");
-    const group = section?.querySelector("h2")?.textContent.trim() || "";
+    const group = section?.querySelector("h2")?.textContent.trim() || section?.ariaLabel || "";
     const engine = row.closest(".engine-settings")?.querySelector(".settings-label")?.textContent;
     const descriptions = [...row.querySelectorAll("[data-search-description]"),
       ...section?.querySelectorAll(":scope > [data-search-description]") || []];
@@ -53,7 +55,7 @@ function index(panel) {
 function selected() {
   const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
   return target?.closest("[data-settings-panel]")?.dataset.settingsPanel ||
-      nav.querySelector("nav").dataset.activeTab;
+      nav.dataset.activeTab;
 }
 
 function render() {
@@ -62,8 +64,15 @@ function render() {
   for (const panel of panels) panel.hidden = !!query || active !== panel.dataset.settingsPanel;
   const matches = query ? entries.filter(entry => entry.text.includes(query)) : [];
   for (const tab of tabs) {
-    if (tab.dataset.tab === active) tab.setAttribute("aria-current", "page");
-    else tab.removeAttribute("aria-current");
+    const isActive = tab.dataset.tab === active;
+    if (tabList) {
+      tab.setAttribute("aria-selected", String(isActive));
+      tab.tabIndex = isActive ? 0 : -1;
+    } else if (isActive) {
+      tab.setAttribute("aria-current", "page");
+    } else {
+      tab.removeAttribute("aria-current");
+    }
     const count = matches.filter(entry => entry.tab === tab).length;
     if (count) tab.dataset.matches = count;
     else delete tab.dataset.matches;
@@ -72,7 +81,8 @@ function render() {
   clear.hidden = !input.value;
   list.replaceChildren();
   if (!query) return;
-  message.textContent = matches.length ? matches.length + " matching settings" :
+  message.textContent = matches.length === 1 ? "1 matching setting" :
+      matches.length ? matches.length + " matching settings" :
       loading ? "Searching settings…" : "No matching settings";
   if (!loading && loaded.size < tabs.length) message.textContent += " · Some tabs could not be searched";
   for (const {tab, title, group, url} of matches) {
@@ -104,11 +114,7 @@ function filter() {
   render();
 }
 
-panels.forEach(index);
-nav.querySelector(".settings-filter").hidden = false;
-input.addEventListener("input", filter);
-clear.addEventListener("click", () => { input.value = ""; render(); input.focus(); });
-nav.addEventListener("click", event => {
+function navigate(event) {
   const link = event.target.closest("a");
   if (!link || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
   const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
@@ -124,15 +130,41 @@ nav.addEventListener("click", event => {
     if (!target.matches("input, select, button, textarea, a")) target.tabIndex = -1;
     target.focus({preventScroll: true});
   }
-});
-nav.querySelector("nav").addEventListener("keydown", event => {
+}
+
+panels.forEach(index);
+if (tabList) {
+  for (const tab of tabs) {
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", tab.dataset.tab);
+  }
+  for (const panel of panels) {
+    panel.setAttribute("role", "tabpanel");
+    panel.tabIndex = 0;
+  }
+}
+input.closest(".settings-filter").hidden = false;
+input.addEventListener("input", filter);
+clear.addEventListener("click", () => { input.value = ""; render(); input.focus(); });
+nav.addEventListener("click", navigate);
+results.addEventListener("click", navigate);
+nav.addEventListener("keydown", event => {
   const current = tabs.indexOf(event.target);
   if (current < 0 || event.ctrlKey || event.metaKey || event.altKey) return;
   const index = {ArrowLeft: (current + tabs.length - 1) % tabs.length,
     ArrowRight: (current + 1) % tabs.length, Home: 0, End: tabs.length - 1}[event.key];
-  if (index !== undefined) { event.preventDefault(); tabs[index].focus(); }
+  if (index !== undefined) {
+    event.preventDefault();
+    if (tabList) tabs[index].click();
+    tabs[index].focus();
+  }
   if (event.key === " ") { event.preventDefault(); event.target.click(); }
 });
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", () => {
+  render();
+  if (tabList && nav.contains(document.activeElement)) {
+    nav.querySelector('[aria-selected="true"]')?.focus();
+  }
+});
 window.addEventListener("popstate", () => { input.value = ""; render(); });
 render();

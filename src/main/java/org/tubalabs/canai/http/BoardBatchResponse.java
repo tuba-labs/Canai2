@@ -23,8 +23,7 @@ public final class BoardBatchResponse {
   public String send(HttpHeaders headers, HttpServletResponse response, RedirectAttributes redirect,
       Function<ProgressReporter, Result> batch) {
     if (headers.getAccept().stream().anyMatch(MediaType.APPLICATION_NDJSON::includes)) {
-      new OperationStream(json, "Could not finish the board action.").writeProgress(response,
-          updates -> ResponseEntity.ok(batch.apply(updates)));
+      stream(response, batch);
       return null;
     }
     final Result result = batch.apply(ProgressReporter.NONE);
@@ -35,6 +34,11 @@ public final class BoardBatchResponse {
       redirect.addFlashAttribute("ticketActionError", String.join(" ", result.issues()));
     }
     return "redirect:/r/{id}/";
+  }
+
+  void stream(HttpServletResponse response, Function<ProgressReporter, ?> batch) {
+    new OperationStream(json, "Could not finish the board action.").writeProgress(response,
+        updates -> ResponseEntity.ok(batch.apply(updates)));
   }
 
   public static void checking(ProgressReporter updates, int done, int total, String item) {
