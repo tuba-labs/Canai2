@@ -1,0 +1,13 @@
+ticketId: "CA-261223-QGR689"
+id: "d7599f76-e378-445b-b5b0-d3513fe4f4ad"
+timing:
+  started: "2026-12-23T15:55:34.525058700Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 1870
+    LAUNCH: 28
+    PROMPT: 255
+    MODEL_REQUEST: 20668
+    INVOCATION: 18798
+    FIRST_INVOCATION: 18798

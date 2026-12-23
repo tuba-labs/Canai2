@@ -1,0 +1,9 @@
+ticketId: "CA-261223-QGR689"
+id: "d7599f76-e378-445b-b5b0-d3513fe4f4ad"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T15:55:53.188942Z"
