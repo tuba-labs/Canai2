@@ -23,6 +23,8 @@ import org.tubalabs.canai.board.investigation.PromotionDbo;
 import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
+import org.tubalabs.canai.board.ticket.template.TicketTemplate;
+import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.http.InterviewMetrics;
 import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
@@ -75,7 +77,8 @@ class InvestigationView {
               attempt.preparation().map(PreparationView::from).orElse(null))).toList(),
           exchange.status() == Status.COMPLETED ? exchange.context().orElse(null) : null,
           exchange.beforeContext().orElse(null), turn.message().interview().isPresent(),
-          turn.message().order().orElse(null), exchange.id(),
+          turn.message().order().orElse(null), turn.message().order().map(TicketOrder::template)
+              .map(TicketTemplate::fields).orElse(null), exchange.id(),
           chat.header().privateChat() ? null : turn.saveRequest().orElse(null));
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
@@ -160,7 +163,7 @@ class InvestigationView {
                  String commit, String error, String html, String answer, List<Proposal> proposals,
                  List<PromotionDbo> promotions, List<Selection> pending, String metrics,
                  List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext,
-                 boolean interview, TicketOrder order, UUID exchange,
+                 boolean interview, TicketOrder order, TicketTemplateDbo preset, UUID exchange,
                  KnowledgeRequest saveRequest) {
   }
 }

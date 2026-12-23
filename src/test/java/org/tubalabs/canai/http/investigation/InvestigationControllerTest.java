@@ -74,6 +74,7 @@ import org.springframework.util.MultiValueMap;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.data.TicketTemplates;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.dream.DreamReviewDbo;
@@ -97,6 +98,7 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
+import org.tubalabs.canai.board.investigation.PromotionPlan;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
@@ -112,6 +114,8 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
+import org.tubalabs.canai.board.ticket.template.TicketTemplate;
+import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
@@ -2756,9 +2760,14 @@ class InvestigationControllerTest {
   @Test
   void automaticPlanAuthorizesOnlyItsOwnBatchAndKeepsChatIndependent(@Autowired MockMvc mvc,
       @Autowired BoardMcpAccess access, @Autowired BoardTicketManager tickets,
-      @Autowired UsageHistory usage) throws Exception {
+      @Autowired UsageHistory usage, @Autowired TicketTemplates templates) throws Exception {
     final long started = System.currentTimeMillis();
     question(mvc, "Model a forest");
+    final TicketTemplateDbo fields = TicketTemplateDbo.builder().id(UUID.randomUUID())
+        .revision(UUID.randomUUID()).name("Forest").description("Preserve native habitat.")
+        .goals(1).categories(0).ticketType(TicketType.IMPLEMENTATION).build();
+    templates.save(board, new TicketTemplate(fields, List.of("Habitat survives"), List.of()),
+        Optional.empty());
     when(harness.supportsBoardMcp()).thenReturn(true);
     when(harness.name()).thenReturn("Local engine");
     when(harnesses.modelsByHarness()).thenReturn(Map.of("fixture",
@@ -2769,12 +2778,15 @@ class InvestigationControllerTest {
         "Design engine", "Implementation engine", "Skip design stage", "AI tests");
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
         .param("revision", room.read().revision()).param("interview", "BREAKDOWN")
+        .param("template", fields.id().toString())
         .param("text", "Native species").param("automatic", "on").param("maximum", "3")
         .param("skipDesign", "on").param("designEngine.harness", "fixture")
         .param("designEngine.model", "planner").param("designEngine.effort", "HIGH")
         .param("implementationEngine.harness", "fixture")
         .param("implementationEngine.model", "coder")).andExpect(status().isAccepted());
     final Pending assessment = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(assessment.request().prompt()).contains("Preserve native habitat.");
+    templates.delete(board, fields.id(), fields.revision());
     final McpConnection ordinary = assessment.request().mcp().orElseThrow();
     assertThat(batchCall(mvc, ordinary.token())).contains("NOT_AUTHORIZED");
     assessment.complete("""
@@ -2826,6 +2838,10 @@ class InvestigationControllerTest {
     assertThat(ticket.ready()).isFalse();
     assertThat(ticket.skipDesign()).isTrue();
     assertThat(ticket.aiTests()).isFalse();
+    assertThat(ticket.type()).isEqualTo(TicketType.IMPLEMENTATION);
+    assertThat(repository.description(id)).contains("Preserve native habitat.");
+    assertThat(repository.children(id).goals()).extracting(goal -> goal.text())
+        .containsExactly("Habitat survives", "Trees fit");
     assertThat(ticket.suggestedDesignEngine().mode().modelName()).isEqualTo("planner");
     assertThat(ticket.suggestedImplementationEngine().mode().modelName()).isEqualTo("coder");
     repository.tickets().createTicket(TicketDraft.builder()
@@ -2858,6 +2874,143 @@ class InvestigationControllerTest {
     discussion.complete(ANSWER, thread);
     assertThat(finished().turns().getLast().answer()).contains("Read");
     assertThat(room.progress(turn).registered()).isOne();
+  }
+
+  @Test
+  void singleYoloTemplateNeverGrantsPermission(@Autowired MockMvc mvc,
+      @Autowired TicketTemplates templates, @Autowired BoardSettingsManager settings,
+      @Autowired BoardTicketManager boards) throws Exception {
+    settings.saveYolo(board, true, false);
+    when(harnesses.find("codex")).thenReturn(Optional.of(harness));
+    final TicketTemplateDbo fields = TicketTemplateDbo.builder().id(UUID.randomUUID())
+        .revision(UUID.randomUUID()).name("Server").ticketType(TicketType.YOLO)
+        .implementationEngine(new EngineChoice("codex", null, null)).ready(true).build();
+    templates.save(board, new TicketTemplate(fields, List.of(), List.of()), Optional.empty());
+    question(mvc, "Server work");
+    mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", finished().revision()).param("interview", "SINGLE")
+        .param("designEngine.harness", "fixture").param("template", fields.id().toString())
+        .param("ready", "true")).andExpect(status().isAccepted());
+    pending.poll(5, TimeUnit.SECONDS).complete("""
+        {"answer":"Access discussed.","questions":[]}
+        """, thread);
+    pending.poll(5, TimeUnit.SECONDS).complete("""
+        {"tickets":[{"title":"Inspect","text":"Inspect server.",
+         "designEngine":{"harness":"fixture","model":null,"effort":null},
+         "implementationEngine":{"harness":"fixture","model":null,"effort":null},
+         "categories":[],"attachmentIds":[],"dependsOn":[],"proposedTestableGoals":["Report"],
+         "work":{"type":"IMPLEMENTATION","scope":"","resource":""}}]}
+        """, UUID.randomUUID());
+    final Conversation chat = finished();
+    final Conversation.Turn turn = chat.latest().orElseThrow();
+    assertThat(turn.message().order().orElseThrow().ready()).isFalse();
+    assertThat(turn.proposal(1).work().type()).isEqualTo(TicketType.YOLO);
+    final Selection selection = PromotionPlan.suggested(turn, 1, true, true, true, List.of());
+    final TicketId id = room.promote(chat.revision(), turn.message().id(), List.of(selection),
+        "Reviewer").getFirst();
+    final TicketGitRepoStorage store = boards.forBoard(board);
+    assertThat(store.metadata(id).type()).isEqualTo(TicketType.YOLO);
+    assertThat(store.metadata(id).ready()).isFalse();
+  }
+
+  @Test
+  void breakdownWithoutTemplateKeepsIndependentTypeChoices(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager boards) throws Exception {
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("test.csv", "text/csv",
+        () -> new ByteArrayInputStream(new byte[0]));
+    room.send(room.read().revision(), Kind.CHAT, "Export rows", List.of(file), Optional.empty());
+    pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread);
+    mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", finished().revision()).param("kind", "BREAKDOWN")
+        .param("designEngine.harness", "fixture").param("implementationEngine.harness", "fixture"))
+        .andExpect(status().isAccepted());
+    pending.poll(5, TimeUnit.SECONDS).complete(exportProposals(file.id())
+        .replace("\"title\":\"Add export action\"", """
+            "work":{"type":"MICRO_IMPLEMENTATION","scope":"","resource":""},
+            "title":"Style export action"
+            """), UUID.randomUUID());
+    final Conversation chat = finished();
+    final Conversation.Turn turn = chat.latest().orElseThrow();
+    final Selection selection = PromotionPlan.suggested(turn, 2, true, false, true, List.of(1));
+    final List<TicketId> ids = room.promote(chat.revision(), turn.message().id(),
+        List.of(selection), "Reviewer");
+    final TicketGitRepoStorage store = boards.forBoard(board);
+    assertThat(store.metadata(ids.getFirst()).type()).isEqualTo(TicketType.IMPLEMENTATION);
+    assertThat(store.metadata(ids.getLast()).type()).isEqualTo(TicketType.MICRO_IMPLEMENTATION);
+    assertThat(store.metadata(ids.getLast()).aiTests()).isFalse();
+    assertThat(store.metadata(ids.getLast()).skipDesign()).isTrue();
+  }
+
+  @Test
+  void templateInterviewPreservesExpertiseAndTypedPrerequisites(@Autowired MockMvc mvc,
+      @Autowired TicketTemplates templates, @Autowired BoardMemoryManager memories,
+      @Autowired BoardTicketManager boards, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    for (final String name : List.of("Discussion", "Storage", "UI")) {
+      catalog.createCategory(name);
+    }
+    settings.saveYolo(board, true, false);
+    final EngineChoice coder = new EngineChoice("codex", new AIModel("custom"), AIEffort.HIGH);
+    when(harnesses.find("codex")).thenReturn(Optional.of(harness));
+    final TicketTemplateDbo fields = TicketTemplateDbo.builder().id(UUID.randomUUID())
+        .revision(UUID.randomUUID()).name("Shared").title("Handle keyboard navigation")
+        .description("Support high contrast.").goals(1).categories(1).priority(TicketPriority.HIGH)
+        .implementationEngine(coder).skipDesign(false).aiTests(false).ready(true).build();
+    templates.save(board, new TicketTemplate(fields, List.of("Focus is visible."),
+        List.of("Storage")), Optional.empty());
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("test.csv", "text/csv",
+        () -> new ByteArrayInputStream(new byte[0]));
+    room.send(room.read().revision(), Kind.CHAT, "Export rows", List.of(file), Optional.empty());
+    pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread);
+    mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", finished().revision()).param("interview", "BREAKDOWN")
+        .param("categories", "Discussion").param("template", fields.id().toString())
+        .param("designEngine.harness", "fixture").param("aiTests", "true"))
+        .andExpect(status().isAccepted());
+    final Pending interview = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(interview.request().prompt()).contains("YOLO may be discussed",
+        "Support high contrast.", "Focus is visible.");
+    interview.complete("""
+        {"answer":"Discussed access.","questions":[]}
+        """, thread);
+    final Pending fork = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(fork.request().prompt()).contains("Focus is visible.", "Discussion",
+        "investigation-to-tickets-v2");
+    fork.complete(exportProposals(file.id())
+        .replace("\"title\":\"Export CSV\"", """
+            "work":{"type":"MAINTENANCE","scope":"REPOSITORY","resource":"data.csv"},
+            "title":"Export CSV"
+            """)
+        .replace("\"title\":\"Add export action\"", """
+            "work":{"type":"YOLO","scope":"","resource":""},"title":"Add export action"
+            """), UUID.randomUUID());
+    final Conversation chat = finished();
+    assertThat(chat.categories()).containsExactly("Discussion");
+    final Conversation.Turn turn = chat.latest().orElseThrow();
+    assertThat(turn.proposals()).hasSize(2).allSatisfy(proposal -> {
+      assertThat(proposal.text()).contains("Support high contrast.", "Handle keyboard navigation");
+      assertThat(proposal.proposedTestableGoals()).hasSize(2).contains("Focus is visible.");
+      assertThat(proposal.implementationEngine().toChoice()).isEqualTo(coder);
+    });
+    assertThat(turn.proposal(1).categories()).containsExactly("Storage");
+    assertThat(turn.proposal(2).categories()).containsExactly("Storage", "UI");
+    assertThat(turn.message().order().orElseThrow().aiTests()).isFalse();
+    final String url = "/r/" + board.id() + "/tickets/new";
+    final String editor = body(mvc.perform(get(url).param("investigation", chat.header().id().toString())
+        .param("turn", turn.message().id().toString()).param("proposal", "1")
+        .param("revision", chat.revision())).andExpect(status().isOk()).andReturn());
+    assertThat(editor).contains("data.csv", "Focus is visible.", "custom");
+    final Selection selection = PromotionPlan.suggested(turn, 2, true, true, true, List.of(1));
+    final List<TicketId> ids = room.promote(chat.revision(), turn.message().id(),
+        List.of(selection), "Reviewer");
+    final TicketGitRepoStorage store = boards.forBoard(board);
+    assertThat(store.metadata(ids.getFirst()).type()).isEqualTo(TicketType.MAINTENANCE);
+    assertThat(store.metadata(ids.getFirst()).maintenance().orElseThrow().resource())
+        .isEqualTo("data.csv");
+    assertThat(store.metadata(ids.getLast()).type()).isEqualTo(TicketType.YOLO);
+    assertThat(store.metadata(ids.getLast()).ready()).isFalse();
+    assertThat(store.dependencies().list(ids.getLast())).containsExactly(ids.getFirst());
   }
 
   @Test
@@ -2911,6 +3064,7 @@ class InvestigationControllerTest {
     return creationCall(mvc, credential, """
         {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"submit_ticket_batch",
          "arguments":{"tickets":[{"number":1,"title":"Terrain","text":"Make terrain",
+         "work":{"type":"MICRO_IMPLEMENTATION","scope":"","resource":""},
          "goals":["Trees fit"],"categories":[],"attachmentIds":[],"dependsOn":[]}],
          "remaining":"Add trees","complete":false}}}
         """);

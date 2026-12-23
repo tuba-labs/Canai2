@@ -26,6 +26,7 @@ import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketWork;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -84,6 +85,7 @@ public final class InvestigationPromotion {
           .map(edit -> item(turn, edit, receipts.get(edit.number()))).toList();
       attempt = new PromotionAttempt(UUID.randomUUID(), items);
       if (!items.isEmpty()) {
+        PromotionDrafts.validate(turn, items, tickets);
         store.attempts.begin(turn.message(), attempt);
       }
     }
@@ -168,8 +170,15 @@ public final class InvestigationPromotion {
                           @JsonProperty(required = true)
                           @JsonDeserialize(contentUsing = ProposalNumber.class)
                           List<Integer> dependsOn, boolean ready, boolean skipDesign,
-                          boolean aiTests)
+                          boolean aiTests, TicketWork work)
       implements Review {
+    public Selection(int number, String title, String text, List<String> goals,
+        List<String> categories, Set<UUID> attachmentIds, List<Integer> dependsOn, boolean ready,
+        boolean skipDesign, boolean aiTests) {
+      this(number, title, text, goals, categories, attachmentIds, dependsOn, ready, skipDesign,
+          aiTests, null);
+    }
+
     public Selection {
       goals = List.copyOf(goals);
       categories = List.copyOf(categories);

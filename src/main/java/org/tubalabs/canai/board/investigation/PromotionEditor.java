@@ -7,12 +7,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Registration;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
+import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -35,7 +38,8 @@ final class PromotionEditor {
       files.save(directory.resolve("attempts").resolve(position++ + ".yml"), attempt);
     }
     files.save(directory.resolve("editor.yml"), new Fields(draft.priority(), draft.branchSuffix(),
-        draft.designEngine(), draft.implementationEngine(), index, position, edit.uploads().size()));
+        draft.designEngine(), draft.implementationEngine(), index, position, edit.uploads().size(),
+        draft.type(), draft.maintenance().orElse(null), draft.color().orElse(null)));
   }
 
   Optional<Registration> read(PromotionDbo receipt, Selection selection) throws IOException {
@@ -47,6 +51,8 @@ final class PromotionEditor {
     final TicketDraft draft = TicketDraft.builder().title(selection.title()).text(selection.text())
         .priority(fields.priority()).branchSuffix(fields.branchSuffix()).ready(selection.ready())
         .skipDesign(selection.skipDesign()).aiTests(selection.aiTests())
+        .type(fields.type()).maintenance(Optional.ofNullable(fields.maintenance()))
+        .color(Optional.ofNullable(fields.color()))
         .designEngine(fields.design())
         .implementationEngine(fields.implementation()).build();
     final List<TicketId> links = new ArrayList<>();
@@ -74,6 +80,7 @@ final class PromotionEditor {
   }
 
   private record Fields(TicketPriority priority, String branchSuffix, EngineChoice design,
-                        EngineChoice implementation, int links, int attempts, int uploads) {
+                        EngineChoice implementation, int links, int attempts, int uploads,
+                        TicketType type, Maintenance maintenance, CardColor color) {
   }
 }

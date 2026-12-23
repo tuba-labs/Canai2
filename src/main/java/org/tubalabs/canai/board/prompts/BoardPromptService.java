@@ -107,7 +107,8 @@ public final class BoardPromptService implements PromptGeneratorService {
         expose credentials, run work or make other changes. Only submit_ticket_batch may write.
         Cover the requested scope once, prerequisites first. Use inspect_creation for earlier
         numbers and coverage. Never repeat registered work. Number tickets consecutively from %d.
-        Give each a standalone description, observable goals, relevant catalog categories
+        Supply work (type, scope and resource), a standalone description, observable goals,
+        relevant catalog categories
         and relevant attachment IDs. Use ${attachment:UUID} in text and goals, never paths.
         Keep unresolved decisions as open questions. The server applies execution settings.
         dependsOn contains only direct earlier ticket numbers across this entire order.
@@ -223,7 +224,7 @@ public final class BoardPromptService implements PromptGeneratorService {
           ? withoutKnowledge(original) : original;
       return assemble(discussion, InvestigationContext.fields(conversation, categories),
           contracts.forRequest(kind, proposals ? RewriteEngines.choices(harnesses, List.of())
-              : List.of(), categories));
+              : List.of(), categories, conversation.yoloEnabled()));
     }
     if (input instanceof PromptInput.Investigation) {
       throw new IllegalArgumentException("Expected investigation prompt.");

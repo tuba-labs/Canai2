@@ -317,6 +317,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return core;
   }
 
+  public boolean yoloEnabled() throws IOException {
+    return board.yoloEnabled.get();
+  }
+
   public void allowYoloWhen(IoSupplier<Boolean> enabled) {
     board.yoloEnabled = enabled;
   }

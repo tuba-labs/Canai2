@@ -15,6 +15,8 @@ import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.ticket.template.TemplateSnapshot;
+import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 @RequiredArgsConstructor
@@ -43,7 +45,17 @@ final class InvestigationMessages {
       if (!turn.investigationId().equals(id) || !files.turn(turn).equals(dir)) {
         throw new IOException("Invalid message identity.");
       }
-      result.add(turn);
+      if (turn.order().map(TicketOrder::templateRevision).isPresent()) {
+        final TicketOrder order = turn.order().orElseThrow();
+        final TicketTemplate template = new TemplateSnapshot(files, dir.resolve("template")).read();
+        if (!template.fields().revision().equals(order.templateRevision())) {
+          throw new IOException("Invalid investigation template revision.");
+        }
+        result.add(turn.toBuilder().order(Optional.of(order.toBuilder()
+            .template(template).build())).build());
+      } else {
+        result.add(turn);
+      }
     }
     result.sort(Comparator.comparingInt(TurnDbo::sequence));
     return List.copyOf(result);
@@ -96,6 +108,10 @@ final class InvestigationMessages {
 
   private void stage(Path staging, TurnDbo turn, InvestigationMessage message,
       Conversation chat) throws IOException {
+    final Optional<TicketTemplate> template = turn.order().map(TicketOrder::template);
+    if (template.isPresent()) {
+      new TemplateSnapshot(files, staging.resolve("template")).save(template.get());
+    }
     files.save(staging.resolve("metadata.yml"), turn);
     files.writeText(staging.resolve("message.md"), message.text());
     categories.stage(staging, turn.id(), message.selection(chat));

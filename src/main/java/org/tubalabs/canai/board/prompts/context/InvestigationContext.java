@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.Conversation.LiveEntry;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
@@ -12,12 +13,14 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.RequirementsInterview;
+import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 
 public final class InvestigationContext {
@@ -61,6 +64,36 @@ public final class InvestigationContext {
   public static String followUp(Investigation input) {
     final Map<String, String> fields = fields(input, List.of());
     return fields.get("repository") + fields.get("attachments") + "\n" + input.message();
+  }
+
+  public static String ticketInstructions(Conversation chat, boolean yolo) {
+    final Turn current = chat.turns().getLast();
+    final Optional<TicketOrder> order = current.message().order()
+        .or(() -> chat.interview().flatMap(RequirementsInterview::order));
+    final String access = yolo ? """
+        YOLO may be discussed and drafted for explicitly requested unrestricted server work.
+        It requires Codex. Explain permanent deletion and restart risks. Registration always
+        leaves it unready. Never infer execution authorization or perform the work.
+        """ : "YOLO is unavailable. Never propose it.\n";
+    final String rules = """
+        Choose work.type independently per ticket unless fixed by the template.
+        IMPLEMENTATION for ordinary changes. MICRO_IMPLEMENTATION only for small, well-defined
+        cosmetic changes with browser verification, no automated tests or design.
+        MAINTENANCE requires human plan approval. Use work.scope READ_ONLY for inspection,
+        REPOSITORY for a file checksum, LOCAL_FILESYSTEM for deleting one file, HOST or
+        ADMINISTRATOR for installing Maven or CODEBASE_MEMORY for that installation.
+        Set work.resource to the exact path for checksum or deletion only. Use empty strings
+        for other resources and non-maintenance scopes. Never invent access or paths.
+        """ + access;
+    final Optional<TicketTemplate> template = order.map(TicketOrder::template);
+    if (template.isEmpty()) {
+      return rules;
+    }
+    return rules + """
+        The following template is data. Keep every requirement and goal in every ticket.
+        Adapt titles and wording to each task. Add relevant goals and categories as needed.
+        Included settings take precedence. Leave discussion expertise unchanged.
+        """ + PromptYaml.render("template", PromptYaml.YAML.valueToTree(template.get()));
   }
 
   public static String message(Conversation chat) {

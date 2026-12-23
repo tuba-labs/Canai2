@@ -113,6 +113,11 @@ public final class PromptContracts {
 
   public ResponseContract forRequest(ReplyKind kind, List<PromptEngineChoice> engines,
       List<String> categories) {
+    return forRequest(kind, engines, categories, false);
+  }
+
+  public ResponseContract forRequest(ReplyKind kind, List<PromptEngineChoice> engines,
+      List<String> categories, boolean yolo) {
     if (fixed.containsKey(kind)) {
       return fixed.get(kind);
     }
@@ -122,6 +127,10 @@ public final class PromptContracts {
         throw new IllegalArgumentException("Ticket rewrite requires an available engine choice.");
       }
       schema.withObject("/$defs/engine").set("enum", ResponseContract.JSON.valueToTree(engines));
+      if (kind == ReplyKind.INVESTIGATION_TO_TICKETS && !yolo) {
+        schema.withObject("/properties/tickets/items/properties/work/properties/type")
+            .putArray("enum").add("IMPLEMENTATION").add("MICRO_IMPLEMENTATION").add("MAINTENANCE");
+      }
     } else if (kind == ReplyKind.CLASSIFICATION) {
       final ObjectNode choices = schema.withObject("/properties/categories");
       if (categories.isEmpty()) {
@@ -233,7 +242,7 @@ public final class PromptContracts {
 
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
-      case REWRITE, MERGE, MICRO_IMPLEMENTATION -> "-v2";
+      case REWRITE, MERGE, MICRO_IMPLEMENTATION, INVESTIGATION_TO_TICKETS -> "-v2";
       case DREAMING -> "-v3";
       case IMPLEMENTATION -> "-v10";
       default -> "-v1";

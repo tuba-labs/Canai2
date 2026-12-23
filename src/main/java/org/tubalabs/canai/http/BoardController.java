@@ -29,6 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
+import org.tubalabs.canai.app.board.data.TicketTemplates;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.deployment.TestDeployment;
@@ -73,6 +74,7 @@ class BoardController {
   private final Optional<TicketWorkerActivity> activity;
   private final BoardCardCache cache;
   private final InvestigationManager investigations;
+  private final TicketTemplates templates;
 
   @GetMapping("/")
   String home(Model model) throws IOException {
@@ -101,6 +103,12 @@ class BoardController {
             () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board")));
     final BoardBaseDbo board = overview.board();
     model.addAttribute("board", board);
+    try {
+      model.addAttribute("ticketTemplates", templates.list(board));
+    } catch (final IOException error) {
+      log.warn("Could not list ticket templates for {}", id, error);
+      model.addAttribute("ticketTemplates", List.of());
+    }
     model.addAttribute("boards", overview.navigation());
     model.addAllAttributes(overview.notices());
     model.addAttribute("branchProblems", overview.problems());

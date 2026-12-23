@@ -98,6 +98,7 @@ import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketService;
@@ -207,6 +208,70 @@ class TicketRegistrationControllerTest {
   @BeforeEach
   void ready() {
     when(startup.ready()).thenReturn(true);
+  }
+
+  @Test
+  void categoryTemplateAppliesOnlyOnceAndCanBeRenamedAndDeleted(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("presets", "Presets", true);
+    final BoardBaseDbo board = boards.find("presets").orElseThrow();
+    final String home = "/r/presets/";
+    final String catalog = home + "ticket-templates";
+    mvc.perform(get(home)).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("ticket-template-menu"))));
+    final MvcResult empty = mvc.perform(get(catalog)).andExpect(status().isOk()).andReturn();
+    mvc.perform(category(empty, "presets").param("name", "Build")).andExpect(status().isOk());
+    final MvcResult result = mvc.perform(withToken(post(catalog), empty)
+        .param("templateName", "Builders").param("included", "categoryIds")
+        .param("categoryIds", "Build").param("title", "Ignored"))
+        .andExpect(status().is3xxRedirection()).andReturn();
+    final String location = result.getResponse().getRedirectedUrl();
+    final MvcResult saved = mvc.perform(get(location)).andExpect(status().isOk()).andReturn();
+    final String id = saved.getModelAndView().getModel().get("templateId").toString();
+    mvc.perform(get(home)).andExpect(content().string(containsString("ticket-template-menu")))
+        .andExpect(content().string(containsString("tickets/new?template=" + id)));
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().markReadyByDefault(true)
+        .skipDesignByDefault(true).aiTestsByDefault(true).build());
+    final MvcResult opened = mvc.perform(get(home + "tickets/new").param("template", id))
+        .andExpect(status().isOk()).andReturn();
+    final TicketRegistrationForm form =
+        (TicketRegistrationForm) opened.getModelAndView().getModel().get("form");
+    assertThat(form.title()).isEmpty();
+    assertThat(form.description()).isEmpty();
+    assertThat(form.categoryIds()).containsExactly("Build");
+    assertThat(form.ready()).isEqualTo("true");
+    assertThat(form.aiTests()).isEqualTo("true");
+    assertThat(form.skipDesign()).isEqualTo("true");
+    final String revision = saved.getModelAndView().getModel().get("revision").toString();
+    mvc.perform(withToken(post(catalog), saved).param("template", id).param("revision", revision)
+        .param("templateName", "Testing").param("included", "aiTests", "goals")
+        .param("aiTests", "false").param("goals", "One, two", "Three"))
+        .andExpect(redirectedUrl(location));
+    final MvcResult edited = mvc.perform(get(location)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Testing"))).andReturn();
+    assertThat(edited.getModelAndView().getModel().get("goals")).isEqualTo(List.of("One, two",
+        "Three"));
+    final MvcResult invalid = mvc.perform(withToken(post(home + "tickets"), opened)
+        .param("title", "Changed").param("description", "User text").param("priority", "BAD")
+        .param("goals", "Edited goal")).andExpect(status().isBadRequest()).andReturn();
+    final TicketRegistrationForm retained =
+        (TicketRegistrationForm) invalid.getModelAndView().getModel().get("form");
+    assertThat(retained.title()).isEqualTo("Changed");
+    assertThat(retained.categoryIds()).isEmpty();
+    mvc.perform(withToken(post(home + "tickets"), opened).param("title", "Changed")
+        .param("description", "User text").param("priority", "LOW").param("goals", "Edited goal")
+        .param("implementationEngine.harness", "codex").param("designEngine.harness", "codex"))
+        .andExpect(status().is3xxRedirection());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketMetadata ticket = store.tickets().listActive().getFirst();
+    assertThat(ticket.title()).isEqualTo("Changed");
+    assertThat(store.children(ticket.id()).categories()).isEmpty();
+    assertThat(store.children(ticket.id()).goals().getFirst().text()).isEqualTo("Edited goal");
+    mvc.perform(withToken(post(catalog + "/delete"), edited).param("template", id)
+        .param("revision", edited.getModelAndView().getModel().get("revision").toString()))
+        .andExpect(redirectedUrl(catalog));
+    mvc.perform(get(home)).andExpect(content().string(not(containsString("ticket-template-menu"))));
   }
 
   @Test
@@ -3562,6 +3627,22 @@ class TicketRegistrationControllerTest {
     mvc.perform(get("/r/missing/tickets/new")).andExpect(status().isNotFound());
     mvc.perform(submit(page, "missing").param("title", "Wrong board").param("priority", "LOW"))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void fallbackStillCreatesRegularAndTemplatedDrafts(@Autowired MockMvc mvc) throws Exception {
+    registerBoard("fallback-presets", "Fallback", false);
+    final String home = "/r/fallback-presets/";
+    final String catalog = home + "ticket-templates";
+    mvc.perform(get(home)).andExpect(content().string(containsString(">Create Ticket</a>")))
+        .andExpect(content().string(not(containsString("ticket-template-menu"))));
+    final MvcResult empty = mvc.perform(get(catalog)).andExpect(status().isOk()).andReturn();
+    mvc.perform(withToken(post(catalog), empty).param("templateName", "Offline")
+        .param("included", "title").param("title", "Keep the draft"))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(get(home)).andExpect(content().string(containsString(">Create Ticket</a>")))
+        .andExpect(content().string(containsString("tickets/new?template=")))
+        .andExpect(content().string(containsString("ticket-template-menu")));
   }
 
   @Test

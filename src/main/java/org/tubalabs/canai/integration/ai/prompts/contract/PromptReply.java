@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.TicketWork;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 
@@ -144,8 +145,16 @@ public sealed interface PromptReply {
   record Proposal(String title, String text, PromptEngineChoice designEngine,
                   PromptEngineChoice implementationEngine, List<String> categories,
                   List<String> proposedTestableGoals, List<UUID> attachmentIds,
-                  List<Integer> dependsOn) {
+                  List<Integer> dependsOn, TicketWork work) {
+    public Proposal(String title, String text, PromptEngineChoice designEngine,
+        PromptEngineChoice implementationEngine, List<String> categories,
+        List<String> proposedTestableGoals, List<UUID> attachmentIds, List<Integer> dependsOn) {
+      this(title, text, designEngine, implementationEngine, categories, proposedTestableGoals,
+          attachmentIds, dependsOn, TicketWork.IMPLEMENTATION);
+    }
+
     public Proposal {
+      work = work == null ? TicketWork.IMPLEMENTATION : work;
       TicketFields.title(title);
       categories = categoryNames(categories);
       proposedTestableGoals = List.copyOf(proposedTestableGoals);

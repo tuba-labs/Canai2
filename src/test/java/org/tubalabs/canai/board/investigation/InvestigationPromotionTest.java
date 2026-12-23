@@ -12,16 +12,19 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Registration;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionAttempt.Item;
 import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
+import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Origin;
@@ -116,6 +119,27 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     store.attachments().copyContent(id, extra.id(), bytes);
     assertThat(bytes.toByteArray()).containsExactly(1, 2, 3);
+  }
+
+  @Test
+  void resumesReviewedMaintenanceWithAccessAndColor() throws IOException {
+    final TicketRewriteDraft rewrite = new TicketRewriteDraft(store.tickets().newDraftId());
+    final Maintenance access = new Maintenance(Maintenance.Scope.REPOSITORY, "pom.xml");
+    final TicketDraft fields = draft.toBuilder().maintenance(Optional.of(access))
+        .color(Optional.of(CardColor.TEAL)).build();
+    final Registration editor = new Registration(first, fields, List.of(), List.of(), rewrite);
+    final PromotionDbo receipt = new PromotionDbo(turn, UUID.randomUUID(), 1,
+        rewrite.candidate(), false);
+    new InvestigationStore(checkout).attempts.begin(message, new PromotionAttempt(UUID.randomUUID(),
+        List.of(new Item(receipt, first, Optional.of(editor)))));
+    open();
+    final InvestigationStore restarted = new InvestigationStore(checkout);
+    final TicketId id = new InvestigationPromotion(restarted, store)
+        .create(conversation(List.of(), List.of(first)), turn, List.of(first), "reviewer").getFirst();
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    assertThat(ticket.type()).isEqualTo(TicketType.MAINTENANCE);
+    assertThat(ticket.maintenance()).contains(access);
+    assertThat(ticket.color()).contains(CardColor.TEAL);
   }
 
   @Test

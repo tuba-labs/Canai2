@@ -96,8 +96,9 @@
       </div>
     </section>
     <div class="board-actions board-toolbar">
-      <a class="primary-action" th:if="${ticketLoadError}"
-         th:href="@{/r/{id}/tickets/new(id=${board.id})}">Create Ticket</a>
+      <th:block th:if="${ticketLoadError}">
+        <th:block th:replace="~{fragments/tickets :: createTicket(false)}"></th:block>
+      </th:block>
       <button id="running-toggle" class="secondary-action" type="button" hidden
               aria-controls="running-tickets" aria-expanded="true" th:unless="${ticketLoadError}"
               th:with="queued=${#maps.size(runningTickets.queued)}"
@@ -125,6 +126,7 @@
             <path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z"/>
           </svg>
         </a>
+        <a class="secondary-action" th:href="@{/r/{id}/ticket-templates(id=${board.id})}">Ticket templates</a>
         <a class="secondary-action" th:href="@{/r/{id}/settings(id=${board.id})}"
            th:title="${board.gitPath}">Board settings</a>
       </div>

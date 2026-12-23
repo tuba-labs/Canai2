@@ -29,6 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.data.TicketTemplates;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
@@ -49,6 +50,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryDraft;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
+import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
@@ -66,6 +68,7 @@ class TicketRegistrationController {
   private final TicketRegistrationPage page;
   private final HarnessRegistry harnesses;
   private final TicketSuggestionPage suggestions;
+  private final TicketTemplates templates;
   private final DependencyGate dependencies;
 
   @PostMapping("/{ticketId}/refresh")
@@ -117,7 +120,7 @@ class TicketRegistrationController {
   ModelAndView form(@PathVariable("id") String id,
       @ModelAttribute("source") TicketSuggestionSource source,
       @RequestParam Optional<Boolean> ready, @RequestParam Optional<Boolean> skipDesign,
-      @RequestParam Optional<Boolean> aiTests,
+      @RequestParam Optional<Boolean> aiTests, @RequestParam Optional<UUID> template,
       Model model,
       @RequestParam(required = false) String recovery, HttpSession session)
       throws IOException {
@@ -129,6 +132,17 @@ class TicketRegistrationController {
       return suggestions.open(board, source, ready, skipDesign, aiTests, model, session);
     }
     final Choices choices = page.choices(board);
+    if (recovery == null && template.isPresent()) {
+      try {
+        final TicketTemplate saved = templates.available(board, template.get());
+        return page.render(board, session, TemplateFields.apply(saved, choices), choices,
+            HttpStatus.OK).addObject("goalRows", saved.goals().stream()
+                .map(text -> new TicketGoalEdit(Optional.empty(), text)).toList());
+      } catch (final IllegalArgumentException invalid) {
+        return new ModelAndView("redirect:/r/{id}/ticket-templates?template=" + template.get()
+            + "&unavailable=true");
+      }
+    }
     if (recovery == null) {
       return page.render(board, session, TicketRegistrationForm.empty(choices), choices,
           HttpStatus.OK);
@@ -245,7 +259,7 @@ class TicketRegistrationController {
     model.addAttribute("reselectAttachments", !children.uploads().isEmpty());
     model.addAttribute("draftAttachments", children.uploads());
     if ("YOLO".equals(form.ticketType()) && editing == null
-        && (!page.yoloEnabled(board) || suggestion.isPresent() || requestFor.isPresent())) {
+        && (!page.yoloEnabled(board) || requestFor.isPresent())) {
       binding.rejectValue("ticketType", "disabled");
     }
     final Optional<TicketDraft> draft = form.draft(binding, harnesses, choices.design(),

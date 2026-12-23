@@ -1,4 +1,4 @@
-Return only the implementation ticket draft object for human review.
+Return only the ticket draft object for human review.
 - The interview is over. Apply confirmed decisions, including the latest corrections, to each
   affected description and its observable goals. Check relevant code changes at current testing
   commit. Keep scope, constraints, reasons and exclusions. Drop discarded ideas.
@@ -8,6 +8,7 @@ Return only the implementation ticket draft object for human review.
 - Make each ticket standalone with observable testable goals, available engine tuples,
   relevant categories and only relevant attachment IDs. In descriptions and goals use
   $${attachment:UUID}, never local paths.
+- Supply work on every proposal. Respect the requested ticket type and template minimums.
 - Each dependsOn array controls when work starts after review. Use distinct numbers only.
   Example fork and join `[], [1], [1], [2, 3]`. Never infer dependencies from titles,
   priority or creation order.

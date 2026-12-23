@@ -3,11 +3,13 @@ package org.tubalabs.canai.board.investigation;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.Builder;
 import lombok.NonNull;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
 /** One user operation. Retries belong to this same turn. */
+@Builder(toBuilder = true)
 public record TurnDbo(@NonNull UUID investigationId, @NonNull UUID id, int sequence,
                       @NonNull Kind kind, @NonNull Instant created,
                       Optional<EngineChoice> initialEngine, Optional<InterviewStep> interview,

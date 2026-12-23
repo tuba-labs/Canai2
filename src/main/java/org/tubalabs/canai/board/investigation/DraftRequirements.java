@@ -1,0 +1,65 @@
+package org.tubalabs.canai.board.investigation;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
+import org.tubalabs.canai.board.memories.MemoryCategoryName;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.TicketWork;
+import org.tubalabs.canai.board.ticket.template.TicketTemplate;
+import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
+
+/** Enforce the saved minimum even when a model omits it or a batch is replayed. */
+record DraftRequirements(TicketTemplate template) {
+  TicketWork work(TicketWork proposed) {
+    if (template == null) {
+      return proposed;
+    }
+    final TicketTemplateDbo fields = template.fields();
+    final TicketType type = Objects.requireNonNullElse(fields.ticketType(), proposed.type());
+    if (type != TicketType.MAINTENANCE) {
+      return new TicketWork(type, "", "");
+    }
+    final String scope = Objects.toString(fields.scope(),
+        proposed.scope().isEmpty() ? "READ_ONLY" : proposed.scope());
+    final String resource = Objects.toString(fields.resource(),
+        scope.equals(proposed.scope()) ? proposed.resource() : "");
+    return new TicketWork(type, scope, resource);
+  }
+
+  String text(String title, String text) {
+    if (template == null) {
+      return text;
+    }
+    final List<String> missing = new ArrayList<>();
+    final String heading = template.fields().title();
+    if (heading != null && !heading.isBlank() && !title.contains(heading)
+        && !text.contains(heading)) {
+      missing.add(heading);
+    }
+    final String description = template.fields().description();
+    if (description != null && !description.isBlank() && !text.contains(description)) {
+      missing.add(description);
+    }
+    return missing.isEmpty() ? text
+        : text + "\n\n## Template requirements\n\n" + String.join("\n\n", missing);
+  }
+
+  List<String> goals(List<String> suggested) {
+    return template == null ? suggested
+        : Stream.concat(template.goals().stream(), suggested.stream()).distinct().toList();
+  }
+
+  List<String> categories(List<String> suggested) {
+    if (template == null) {
+      return suggested;
+    }
+    final Map<String, String> unique = new LinkedHashMap<>();
+    Stream.concat(template.categories().stream(), suggested.stream()).forEach(name ->
+        unique.putIfAbsent(MemoryCategoryName.key(name), name));
+    return List.copyOf(unique.values());
+  }
+}
