@@ -1,10 +1,9 @@
 ticketId: "CA-261223-R5EJ46"
 id: "1f66da06-a1c0-38eb-b452-c76eef521484"
-source: "6f0a7873d8ace73342e0c18e2558a06d53807681"
+source: "c69bbafdd7dfa14fb676d41a1612a17c9f108dff"
 inputs:
   sourceBranch: "canai/CA-261223-R5EJ46"
-  source: "6f0a7873d8ace73342e0c18e2558a06d53807681"
+  source: "c69bbafdd7dfa14fb676d41a1612a17c9f108dff"
   targetBranch: "test"
-  target: "bb3ea0d2f346b9740b5e9be7da93f149723b6a62"
-verified: "140888257fae2cd947a774bf970ede37cb6df740"
+  target: "c92c19b2423e6292270180216cfc4850ef227273"
 publicationIteration: 1
