@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Show the latest investigation update beside the progress count</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T01:43:51.097610100Z">23 Dec 2026 · 01:43 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Show the latest investigation update beside the progress count</h1>
+    <div class="meta">
+      <span>CA-261223-5G5V93</span>
+      <a href="CA-261223-5G5V93-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Collapsed investigation progress now shows the latest update beside the entry count. You can see what is being checked and add context without opening the history.</p>
+      <p>Select the heading to read every update in order. Your expansion choice stays in place as new updates arrive, and each group retains its latest message when you reopen the investigation.</p>
+      
+      <figure>
+        <a href="CA-261223-5G5V93-1-0.png">
+          <img src="CA-261223-5G5V93-1-0.png" alt="Two collapsed progress groups showing their latest updates on either side of a user message.">
+        </a>
+        <figcaption>Two collapsed progress groups showing their latest updates on either side of a user message.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-5G5V93-1-1.png">
+          <img src="CA-261223-5G5V93-1-1.png" alt="An expanded progress group showing two chronological updates and their estimated percentages.">
+        </a>
+        <figcaption>An expanded progress group showing two chronological updates and their estimated percentages.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T01:43:48.392128200Z">23 Dec 2026 · 01:43 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A collapsed progress group displays its entry count and latest public progress message without requiring expansion.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>When another progress update arrives, the count and displayed message update automatically without a page refresh.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Progress history starts collapsed, expands to show all entries in chronological order and preserves the user&#39;s expansion choice when new updates arrive.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>After completion, page reload or reopening an investigation, each collapsed progress group displays its own latest saved message and correct count.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Progress groups separated by user messages, interim replies or retry attempts remain distinct and display the correct latest message for each group.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Long progress messages remain readable on desktop and narrow screens without horizontal overflow or obstructing the expansion control.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
