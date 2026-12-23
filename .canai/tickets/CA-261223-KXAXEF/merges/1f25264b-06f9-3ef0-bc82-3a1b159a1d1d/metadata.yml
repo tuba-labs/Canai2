@@ -1,10 +1,9 @@
 ticketId: "CA-261223-KXAXEF"
 id: "1f25264b-06f9-3ef0-bc82-3a1b159a1d1d"
-source: "b9653e474762689d9d7838ad2ded554eb3a8f0e4"
+source: "bda77e15640287f92f349fbd3c0c775c858bef3b"
 inputs:
   sourceBranch: "canai/CA-261223-KXAXEF"
-  source: "b9653e474762689d9d7838ad2ded554eb3a8f0e4"
+  source: "bda77e15640287f92f349fbd3c0c775c858bef3b"
   targetBranch: "test"
-  target: "67457ec3dc6958c66ab72dc62d58c3c2f59d23f8"
-verified: "6e53f9635cb5b1c4b0eb9f58be553c7d818a96b6"
+  target: "9de08d0e9663f94023e90c1996d0b76abd610bbd"
 publicationIteration: 1
