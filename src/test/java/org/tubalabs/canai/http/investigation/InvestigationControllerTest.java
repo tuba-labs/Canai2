@@ -287,7 +287,10 @@ class InvestigationControllerTest {
         .doesNotContain("Later amendment");
     final Conversation saved = finished();
     assertThat(saved.turns().getFirst().text()).isEqualTo(question);
-    assertThat(body(mvc.perform(get(path)).andReturn())).contains(link)
+    assertThat(body(mvc.perform(get(path).session(session)).andReturn())).contains(link)
+        .containsSubsequence("class=\"chat-heading\"", "method=\"post\"",
+            "action=\"" + home + "investigations\"", "name=\"ticketToken\"",
+            "value=\"" + token + "\"", "New investigation</button>", "</form>")
         .doesNotContain("Preserve the selected region", "name=\"ticket\"");
     mvc.perform(local("messages", saved.revision()).param("ticket", id.value()).param("text", "?"))
         .andExpect(status().isBadRequest());
