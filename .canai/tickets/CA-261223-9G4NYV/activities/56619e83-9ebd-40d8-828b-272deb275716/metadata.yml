@@ -1,0 +1,10 @@
+ticketId: "CA-261223-9G4NYV"
+id: "56619e83-9ebd-40d8-828b-272deb275716"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "1542f1e3-3bb3-47f8-bb30-ef25980ed71f"
+interval:
+  startMs: 1368413
+  endMs: 1435696
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
