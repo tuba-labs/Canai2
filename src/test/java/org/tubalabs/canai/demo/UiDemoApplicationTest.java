@@ -39,7 +39,6 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
-import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Round;
@@ -87,7 +86,7 @@ class UiDemoApplicationTest {
     final BoardBaseDbo board = boards.find("ui-demo").orElseThrow();
     final String url = "/r/ui-demo/dashboard/snapshot";
     final Instant reply = DashboardInterviews.investigation(
-        new InvestigationStore(boards.sourceCheckoutDirectory(board)));
+        boards.sourceCheckoutDirectory(board));
     mvc.perform(get(url).param("range", "15m"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.recommendations.total.agreed").value(3))
         .andExpect(jsonPath("$.recommendations.total.disagreed").value(0));
