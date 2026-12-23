@@ -235,6 +235,7 @@
               <span th:if="${entry.ongoingInterview}" class="interview-usage"
                     th:text="${interviewUsage.get(entry.item.id)}"></span>
               <b hidden th:attr="data-chat=${entry.item.id},
+                                 data-suggestions=${entry.pendingSuggestions},
                                  data-answers=${#strings.listJoin(entry.answers, ',')}"></b>
               <span th:with="unit=${entry.turns == 1 ? 'turn' : 'turns'}"
                     th:text="|${entry.turns} ${unit} · ${entry.when()}|"></span>

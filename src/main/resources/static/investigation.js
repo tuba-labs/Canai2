@@ -503,7 +503,7 @@ function show(next) {
   if (chat && sameHistory && chat.canCompact === next.canCompact && (chat.revision === next.revision ||
       (sameReview && chat.revision.split("/review/")[0] === next.revision.split("/review/")[0]))) {
     if (latestReview) {
-      latestReview.update(lastMessage.promotions, next.revision);
+      latestReview.update(lastMessage.promotions, next.revision, lastMessage.rejected);
     }
     chat = next;
     showPreview(chat.preview);
@@ -593,7 +593,7 @@ function show(next) {
       const saved = editable && retainedReview;
       const suggestions = saved || review(turn, files, page.dataset.board, post,
         editable ? { investigation: chatId, turn: turn.id, revision: chat.revision } : null);
-      if (saved) suggestions.update(turn.promotions, chat.revision);
+      if (saved) suggestions.update(turn.promotions, chat.revision, turn.rejected);
       history.append(suggestions.area);
       if (editable) {
         latestReview = { ...suggestions, id: turn.id, pending: resuming };

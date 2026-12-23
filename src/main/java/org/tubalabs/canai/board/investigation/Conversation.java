@@ -91,20 +91,22 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
     final Optional<Turn> message = latestMessage();
     return revision(header, message.map(Turn::attempt), latest().map(Turn::attempt),
         message.map(Turn::promotions).orElse(List.of()),
+        message.map(Turn::rejected).orElse(List.of()),
         message.map(turn -> !turn.pending().isEmpty()).orElse(false));
   }
 
   static String revision(InvestigationDbo header, Optional<ExchangeDbo> message,
-      Optional<ExchangeDbo> latest, List<PromotionDbo> receipts, boolean pending) {
+      Optional<ExchangeDbo> latest, List<PromotionDbo> receipts, List<Integer> rejected,
+      boolean pending) {
     final String compact = message.equals(latest) ? ""
         : "/compact" + attemptKey(latest.orElseThrow());
     final String base = header.modified() + message.map(Conversation::attemptKey).orElse("")
         + compact;
-    if (receipts.isEmpty() && !pending) {
+    if (receipts.isEmpty() && rejected.isEmpty() && !pending) {
       return base;
     }
     final String state = receipts.stream().sorted(Comparator.comparing(PromotionDbo::id))
-        .toList() + "/" + pending;
+        .toList() + "/" + pending + (rejected.isEmpty() ? "" : "/" + rejected);
     return base + "/review/" + UUID.nameUUIDFromBytes(state.getBytes(StandardCharsets.UTF_8));
   }
 
@@ -147,16 +149,19 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
                      Optional<KnowledgeRequest> saveRequest, List<LiveEntry> live,
                      Optional<BacklogPlan> backlogPlan, Optional<CategoryChange> categoryChange,
                      List<CreationPlan.Assignment> assignments,
-                     List<InvestigationFileDbo> answerFiles) {
+                     List<InvestigationFileDbo> answerFiles, List<Integer> rejected) {
     public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
         ExchangeDbo attempt, String answer, List<Proposal> proposals,
         List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
       this(message, text, attachments, attempt, answer, proposals, promotions, pending,
           List.of(attempt), List.of(), Optional.empty(), Optional.empty(), List.of(),
-          Optional.empty(), Optional.empty(), List.of(), List.of());
+          Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
     }
 
     public Proposal proposal(int number) {
+      if (rejected.contains(number)) {
+        throw new InvestigationConflict("Ticket suggestion " + number + " was rejected.");
+      }
       if (number < 1 || number > proposals.size()) {
         throw new IllegalArgumentException("Unknown ticket suggestion.");
       }

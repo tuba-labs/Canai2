@@ -1998,6 +1998,52 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void rejectingOneDraftRemovesItFromReviewAndBlocksStaleRegistration(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager tickets, @Autowired InvestigationManager manager)
+      throws Exception {
+    final Pending run = planning();
+    final String drafts = proposals(UUID.randomUUID(), 2)
+        .replaceAll("\"attachmentIds\":\\[\"[^\"]+\"\\]", "\"attachmentIds\":[]");
+    submitDrafts(run, drafts);
+    final Conversation chat = finished();
+    final Conversation.Turn turn = chat.latest().orElseThrow();
+    final UUID id = turn.message().id();
+    final String home = "/r/" + board.id() + "/";
+    assertThat(body(mvc.perform(get(home)).andReturn())).contains("data-suggestions=\"2\"");
+    mvc.perform(local("reject-suggestion", chat.revision()).param("turn", id.toString())
+        .param("number", "1")).andExpect(status().isNoContent());
+    mvc.perform(local("reject-suggestion", chat.revision()).param("turn", id.toString())
+        .param("number", "2")).andExpect(status().isConflict());
+    mvc.perform(get(path + "/snapshot")).andExpect(jsonPath("$.history[0].rejected[0]").value(1));
+    final Conversation current = room.read();
+    assertThat(manager.list(board).getFirst().pendingSuggestions()).isOne();
+    assertThat(manager.list(board).getFirst().revision()).isEqualTo(current.revision());
+    final MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+    params.set("investigation", chat.header().id().toString());
+    params.set("turn", id.toString());
+    params.set("revision", chat.revision());
+    params.set("proposal", "1");
+    mvc.perform(get(home + "tickets/new").params(params)).andExpect(status().isConflict());
+    params.set("proposal", "2");
+    params.set("reviewed", "true");
+    params.set("prerequisites", "1");
+    mvc.perform(get(home + "tickets/new").params(params)).andExpect(status().isConflict());
+    params.remove("prerequisites");
+    assertThat(body(mvc.perform(get(home + "tickets/new").params(params))
+        .andExpect(status().isOk()).andReturn())).doesNotContain("name=\"prerequisites\"");
+    final Selection dependent = PromotionPlan.suggested(turn, 2, false, false, true, List.of(1));
+    assertThatThrownBy(() -> room.promote(current.revision(), id, List.of(dependent), "Reviewer"))
+        .isInstanceOf(InvestigationConflict.class);
+    assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
+    room.promote(current.revision(), id,
+        List.of(dependent.toBuilder().dependsOn(List.of()).build()), "Reviewer");
+    assertThat(tickets.forBoard(board).tickets().listActive()).hasSize(1);
+    assertThat(manager.list(board).getFirst().pendingSuggestions()).isZero();
+    mvc.perform(local("reject-suggestion", room.read().revision()).param("turn", id.toString())
+        .param("number", "2")).andExpect(status().isConflict());
+  }
+
+  @Test
   void clearRequestAutomaticallyForksOnceWithoutWaitingForAnAnswer(@Autowired MockMvc mvc,
       @Autowired BoardTicketManager tickets) throws Exception {
     final TicketAttachmentUpload file = new TicketAttachmentUpload("report.csv", "text/csv",
@@ -2022,6 +2068,12 @@ class InvestigationControllerTest {
     assertThat(result.turns()).hasSize(3);
     assertThat(result.interview()).isEmpty();
     assertThat(result.turns().getLast().proposals()).hasSize(1);
+    final String home = "/r/" + board.id() + "/";
+    assertThat(body(mvc.perform(get(home)).andReturn())).contains("data-suggestions=\"1\"");
+    mvc.perform(local("reject-suggestion", result.revision()).param("number", "1")
+        .param("turn", result.turns().getLast().message().id().toString()))
+        .andExpect(status().isNoContent());
+    assertThat(body(mvc.perform(get(home)).andReturn())).contains("data-suggestions=\"0\"");
     assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
     assertThat(question(mvc, "Back to the code")).contains("End the interview",
         "## Final reply (investigation-chat-v1)").doesNotContain("investigation-interview-v1");
