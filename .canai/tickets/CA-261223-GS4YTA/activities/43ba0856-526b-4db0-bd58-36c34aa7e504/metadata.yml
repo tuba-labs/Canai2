@@ -1,0 +1,10 @@
+ticketId: "CA-261223-GS4YTA"
+id: "43ba0856-526b-4db0-bd58-36c34aa7e504"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "5559f7c8-c3f9-46fb-a3c9-a4152f949107"
+interval:
+  startMs: 2434456
+  endMs: 2454381
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

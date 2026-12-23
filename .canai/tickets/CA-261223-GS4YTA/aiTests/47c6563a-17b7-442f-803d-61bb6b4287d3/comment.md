@@ -1,0 +1,2 @@
+A scripted correction added check evidence to item 2 without replaying item 3 or moving the cursor. Autonomous diagnosis requires a live model, excluded from this run.
+Manual check: Expose a mistake in item 2 through a later check. Verify the worker identifies affected work, reruns relevant checks, commits the correction and skips unrelated work.

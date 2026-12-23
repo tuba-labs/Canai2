@@ -1,0 +1,9 @@
+ticketId: "CA-261223-T5PYFE"
+id: "02930b11-19ea-3faf-8d26-57cfc5cf2013"
+source: "4fae8a964baca7ce5bf79a006b484f3e571dff82"
+inputs:
+  sourceBranch: "canai/CA-261223-T5PYFE"
+  source: "4fae8a964baca7ce5bf79a006b484f3e571dff82"
+  targetBranch: "test"
+  target: "4e271843d7bb0aeba28a5d42a55cb4fa558a7761"
+publicationIteration: 1

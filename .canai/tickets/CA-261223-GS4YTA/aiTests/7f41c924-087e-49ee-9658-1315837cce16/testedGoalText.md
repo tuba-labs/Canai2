@@ -1,0 +1,1 @@
+With N set to 2, each persistently failing item gets two retries before automatic skipping, including after a restart.

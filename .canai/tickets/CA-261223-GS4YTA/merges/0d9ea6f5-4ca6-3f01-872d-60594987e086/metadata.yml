@@ -1,10 +1,14 @@
 ticketId: "CA-261223-GS4YTA"
 id: "0d9ea6f5-4ca6-3f01-872d-60594987e086"
-source: "0e022801e64eba39241e1c0e6f08bf92fcb1802f"
+source: "ce3cbac63a031c009b82e440fd9c7009c4d69459"
 inputs:
   sourceBranch: "canai/CA-261223-GS4YTA"
-  source: "0e022801e64eba39241e1c0e6f08bf92fcb1802f"
+  source: "ce3cbac63a031c009b82e440fd9c7009c4d69459"
   targetBranch: "test"
-  target: "8f1baf881dbf3938ae9e2469e7420c1b9bd0f89d"
-verified: "a2b40a8c1a26f71c115fdd1b31e7efed5ab7651c"
+  target: "4e271843d7bb0aeba28a5d42a55cb4fa558a7761"
+verified: "725eae75ec47d7d75254ec46ad5941eb8badc7a6"
+reportExchange: "5559f7c8-c3f9-46fb-a3c9-a4152f949107"
+implementation:
+  exchange: "5559f7c8-c3f9-46fb-a3c9-a4152f949107"
+  source: "ce3cbac63a031c009b82e440fd9c7009c4d69459"
 publicationIteration: 1

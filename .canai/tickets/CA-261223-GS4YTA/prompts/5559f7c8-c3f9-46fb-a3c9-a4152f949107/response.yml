@@ -1,0 +1,20 @@
+ticketId: "CA-261223-GS4YTA"
+id: "5559f7c8-c3f9-46fb-a3c9-a4152f949107"
+successfullyCalled: true
+timestamp: "2026-12-23T19:18:26.1822276Z"
+tokenUse:
+  inputTokens: 31123824
+  cachedInputTokens: 30785673
+  outputTokens: 60970
+sessionId: "01a2a42c-2336-7382-901c-0817f47e87ff"
+timing:
+  elapsedMs: 2820724
+  testMs: 1102661
+  commandMs: 75850
+  modelMs: 1355346
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "17.45827720"
