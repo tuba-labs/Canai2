@@ -678,7 +678,7 @@ h1 {
 .yolo-review .primary-action { background: #a03530; color: white; border-color: #a03530; }
 .yolo-review .primary-action:hover { background: #782520; }
 .investigation .board-back-link { align-self: start; margin: 0; }
-.chat-heading, .chat-actions, .message-heading {
+.chat-heading, .chat-actions, .composer-actions, .message-heading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -986,7 +986,6 @@ textarea#interview-answer, .interview-comment textarea {
     gap: .55rem;
   }
   #investigation-engine {
-    order: -1;
     flex-basis: 100%;
     max-width: none;
     grid-template-columns: minmax(0, 3fr) minmax(12rem, 2fr);
@@ -1014,7 +1013,8 @@ textarea#interview-answer, .interview-comment textarea {
 }
 #composer textarea { font: inherit; }
 #composer textarea:focus-visible { outline: none; }
-#composer .chat-info { flex: 1; }
+#composer > .chat-actions > .chat-info { flex: 1 1 16rem; }
+.composer-actions { margin-inline-start: auto; justify-content: flex-end; }
 .investigation dialog, #test-approval, #delete-ticket, #quick-ticket {
   width: min(30rem, 94vw);
   padding: 1.3rem;
