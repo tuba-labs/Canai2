@@ -1792,6 +1792,8 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(path).session(session).header("X-Canai-Board-Revision", base))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("data-card-color=\"TEAL\"")));
+    catalog.saveCategory("Design", "", CardColor.TEAL.rgb(), "", "#2a3b4c");
+    mvc.perform(get(path)).andExpect(content().string(containsString("--card-color: #2a3b4c")));
     store.categories().remove(id, "Design");
     mvc.perform(get(path)).andExpect(content().string(not(containsString("data-card-color="))));
   }

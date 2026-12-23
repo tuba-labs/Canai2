@@ -29,8 +29,10 @@ public final class PromptContracts {
   private final ResponseContract discovery;
   private final ReplySchema investigation;
   private final ResponseContract discussion;
+  private final ReplySchema categoryChange;
 
   public PromptContracts() throws IOException {
+    categoryChange = ReplySchema.read("category-change-v1");
     investigation = ReplySchema.read("investigation-v2");
     discussion = new ResponseContract(ReplyKind.INVESTIGATION, "investigation-v2",
         investigation.json());
@@ -94,6 +96,17 @@ public final class PromptContracts {
 
   public ResponseContract discussion(boolean allowRequests) {
     return allowRequests ? discussion : fixed.get(ReplyKind.INVESTIGATION);
+  }
+
+  public ResponseContract categoryDiscussion(boolean knowledge) {
+    final ObjectNode schema = (knowledge ? investigation : schemas.get(ReplyKind.INVESTIGATION))
+        .json().deepCopy();
+    final ObjectNode change = categoryChange.json().deepCopy();
+    if (!knowledge) {
+      change.withObject("/properties/action").putArray("enum").add("EDIT");
+    }
+    schema.withObject("/properties").set("categoryChange", change);
+    return new ResponseContract(ReplyKind.INVESTIGATION, "category-discussion-v1", schema);
   }
 
   public Preview discussionPreview() {
