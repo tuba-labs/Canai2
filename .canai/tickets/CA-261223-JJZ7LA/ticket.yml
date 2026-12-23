@@ -1,0 +1,23 @@
+id: "CA-261223-JJZ7LA"
+version: 2
+title: "Font size in tab controller causes linebreaks when selecting long tabs"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T14:01:34.8264459Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

@@ -1,0 +1,11 @@
+ticketId: "CA-261223-JJZ7LA"
+id: "05091de9-2cee-4d4b-9f36-8ed8369cbac3"
+timing:
+  started: "2026-12-23T14:01:51.475478800Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 10408
+    FIRST_INVOCATION: 10408
+    PROMPT: 220
+    LAUNCH: 46
