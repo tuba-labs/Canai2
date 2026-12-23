@@ -1,0 +1,23 @@
+id: "CA-261223-9G4NYV"
+version: 2
+title: "canai/settings#appearance should not have two save buttons"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T02:58:26.0945769Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

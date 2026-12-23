@@ -1,0 +1,10 @@
+ticketId: "CA-261223-Z7EMP9"
+id: "8f06a291-e973-4fe4-82a4-0d0710d05d83"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "b0a68e3c-969d-4492-b209-dd9d599efc6f"
+interval:
+  startMs: 5261
+  endMs: 41354
+  activity: "RESEARCHING"
+  source: "REPORTED"

@@ -1,0 +1,20 @@
+ticketId: "CA-261223-Z7EMP9"
+id: "b0a68e3c-969d-4492-b209-dd9d599efc6f"
+successfullyCalled: true
+timestamp: "2026-12-23T02:58:49.8028321Z"
+tokenUse:
+  inputTokens: 1953029
+  cachedInputTokens: 1902293
+  outputTokens: 7333
+sessionId: "01a2a0bc-fe73-7412-8505-f40aa78f2549"
+timing:
+  elapsedMs: 1659887
+  testMs: 83895
+  commandMs: 40115
+  modelMs: 236568
+  resourceWaitMs: 1219347
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.46012520"
