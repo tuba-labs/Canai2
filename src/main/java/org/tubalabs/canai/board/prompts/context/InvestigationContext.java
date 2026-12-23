@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.Conversation.LiveEntry;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
+import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
@@ -96,14 +97,23 @@ public final class InvestigationContext {
         """ + PromptYaml.render("template", PromptYaml.YAML.valueToTree(template.get()));
   }
 
-  public static String message(Conversation chat) {
+  public static String message(Conversation chat, Optional<ExchangeDbo> previous) {
     final ArrayNode updates = PromptYaml.NODES.arrayNode();
+    // A different harness cannot resume the other provider's thread.
+    boolean missing = previous.isEmpty();
     for (final Turn turn : chat.turns()) {
       if (turn.attempt().status() == Status.COMPLETED) {
-        addDiscussion(turn, updates);
+        if (missing && turn.message().kind() == Kind.CHAT) {
+          addExchange(turn, updates);
+        } else {
+          addDiscussion(turn, updates);
+        }
+        if (previous.filter(turn.attempt()::equals).isPresent()) {
+          missing = true;
+        }
       }
     }
-    return (updates.isEmpty() ? "" : "Earlier live discussion for context only. "
+    return (updates.isEmpty() ? "" : "Earlier discussion for context only. "
         + "Later decisions take precedence.\n" + PromptYaml.render("updates", updates) + "\n")
         + currentMessage(chat);
   }
@@ -165,17 +175,21 @@ public final class InvestigationContext {
     final ArrayNode history = PromptYaml.NODES.arrayNode();
     for (final Turn turn : chat.turns()) {
       if (turn.message().kind() == Kind.CHAT || turn == chat.turns().getLast()) {
-        final ObjectNode message = history.addObject().put("user", turn.text());
-        addDiscussion(turn, history);
-        final ObjectNode response = message == history.get(history.size() - 1) ? message
-            : history.addObject();
-        response.put("answer", turn.answer());
-        if (turn.message().automatic()) {
-          response.putPOJO("assignments", turn.assignments());
-        }
+        addExchange(turn, history);
       }
     }
     return PromptYaml.render("conversation", history);
+  }
+
+  private static void addExchange(Turn turn, ArrayNode history) {
+    final ObjectNode message = history.addObject().put("user", turn.text());
+    addDiscussion(turn, history);
+    final ObjectNode response = message == history.get(history.size() - 1) ? message
+        : history.addObject();
+    response.put("answer", turn.answer());
+    if (turn.message().automatic()) {
+      response.putPOJO("assignments", turn.assignments());
+    }
   }
 
   private static String assess(RequirementsInterview interview, Conversation chat) {

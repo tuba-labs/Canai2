@@ -109,6 +109,8 @@ class BoardSettingsResolver {
             defaults.suggestedImplementationEngine(), overrides.suggestedImplementationEngine()))
         .suggestedInvestigationEngine(BoardEngineSettings.overlay(
             defaults.suggestedInvestigationEngine(), overrides.suggestedInvestigationEngine()))
+        .suggestedInvestigationInterviewEngine(overrides.suggestedInvestigationInterviewEngine()
+            .or(defaults::suggestedInvestigationInterviewEngine))
         .suggestedMergeEngine(BoardEngineSettings.overlay(defaults.suggestedMergeEngine(),
             overrides.suggestedMergeEngine()))
         .suggestedWithdrawTicketEngine(BoardEngineSettings.overlay(
