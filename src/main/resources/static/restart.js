@@ -1,4 +1,5 @@
 import { guardForms } from "./restart-forms.js";
+import { beginModal } from "./modal-progress.js";
 import { withProgress } from "./request-progress.js";
 import { sharedStatus } from "./shared-status.js";
 import { connectionDiagnostics } from "./connection-diagnostics.js";
@@ -252,9 +253,20 @@ function refresh(shared) {
   return checking;
 }
 
-export function mutate(url, { localProgress, ...options }, ai = false) {
-  const request = sendMutation(url, options, ai);
-  return localProgress ? request : withProgress(request);
+export async function mutate(url, {
+  localProgress, disposable, progress = "Submitting changes…", trigger, ...options
+}, ai = false) {
+  if (localProgress) return sendMutation(url, options, ai);
+  if (disposable) return withProgress(sendMutation(url, options, ai));
+  const { finish } = beginModal(progress, trigger);
+  try {
+    const response = await sendMutation(url, options, ai);
+    // Fetch resolves at headers. Buffer ordinary JSON/text replies before unlocking.
+    // Streams and attachments own their modal through the terminal event instead.
+    return response.body ? new Response(await response.blob(), response) : response;
+  } finally {
+    finish();
+  }
 }
 
 // Only GETs reconnect. An uncertain POST must never be sent a second time.

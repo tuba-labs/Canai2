@@ -62,8 +62,13 @@ async function runBrowser(t, file, posts) {
 
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
 
-test("slow foreground requests share a bar and fast or background work stays quiet", options, async t => {
+test("unsafe submissions lock navigation until completion or confirmed background execution", options, async t => {
   const stdout = await runBrowser(t, "request-progress.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
+test("streams keep estimates modal until failure or explicit cancellation", options, async t => {
+  const stdout = await runBrowser(t, "stream-progress.html", []);
   assert.match(stdout, /<output>Passed<\/output>/);
 });
 
