@@ -1,0 +1,1 @@
+The new investigation starts a fresh AI thread without copying prior transcripts into the prompt.

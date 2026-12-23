@@ -1,0 +1,2 @@
+Loaded the demo archive before opening a draft and combined DONE, archived and creation dates in Chrome. Tested inclusive boundaries in Node.
+Observed: Only the archived Done ticket matched. Active state or an earlier end date excluded it. Same-day bounds included the matching ticket.

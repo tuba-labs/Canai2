@@ -1,0 +1,1 @@
+Filtering with a cold or incomplete cache triggers no reads of source records from disk.

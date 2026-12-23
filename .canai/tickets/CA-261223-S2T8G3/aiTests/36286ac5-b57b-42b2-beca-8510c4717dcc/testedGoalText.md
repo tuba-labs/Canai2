@@ -1,0 +1,1 @@
+Product knowledge and Lesson searches match the existing text and category filters.

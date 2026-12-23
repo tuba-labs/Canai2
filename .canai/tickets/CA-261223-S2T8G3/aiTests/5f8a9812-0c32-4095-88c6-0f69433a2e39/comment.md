@@ -1,0 +1,2 @@
+Compared two selected tickets against the existing investigation ticket renderer in InvestigationControllerTest, normalizing only elapsed ages.
+Observed: Both full rendered contexts appeared in the first prompt, including descriptions, comments and goals.

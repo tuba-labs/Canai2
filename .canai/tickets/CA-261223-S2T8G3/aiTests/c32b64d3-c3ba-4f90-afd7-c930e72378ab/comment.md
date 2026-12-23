@@ -1,0 +1,2 @@
+Ran the browser filter on empty and partial arrays with fetch set to fail in Node. Monitored Chrome index requests during searches.
+Observed: Zero lookups occurred during filtering. Missing records remained absent without a disk fallback.

@@ -1,0 +1,1 @@
+A field-specific search can match a category by its instructions.

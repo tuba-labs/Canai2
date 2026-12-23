@@ -1,0 +1,20 @@
+ticketId: "CA-261223-S2T8G3"
+id: "a85b71df-7f67-4588-85f2-f0e933ccf1d9"
+successfullyCalled: true
+timestamp: "2026-12-23T14:39:49.974133Z"
+tokenUse:
+  inputTokens: 28785810
+  cachedInputTokens: 28469454
+  outputTokens: 49928
+sessionId: "01a2a332-7a72-7152-bf18-be76e1b16a6a"
+timing:
+  elapsedMs: 2466239
+  testMs: 946138
+  commandMs: 393931
+  modelMs: 952187
+  resourceWaitMs: 13203
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "15.91574960"

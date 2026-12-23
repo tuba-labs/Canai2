@@ -1,0 +1,2 @@
+Called the same MCP reader for an existing unselected chat and tested private selections through the controller.
+Observed: The reader returned Unavailable investigation reference. Private records were omitted from the index and refused on submission.

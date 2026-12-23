@@ -1,0 +1,2 @@
+Submitted duplicate Layout selections, overlapping direct entries and a category shared with Expertise in the controller test.
+Observed: Instructions, associated knowledge and shared entries appeared once each.

@@ -1,0 +1,2 @@
+Typed /addContext character by character after a draft in Chrome and monitored message requests.
+Observed: The picker opened, the command disappeared, the draft remained intact and no message was sent.

@@ -1,0 +1,10 @@
+ticketId: "CA-261223-S2T8G3"
+id: "7fbaaaeb-b5b9-4a93-8b99-8887727b34ba"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a85b71df-7f67-4588-85f2-f0e933ccf1d9"
+interval:
+  startMs: 1432578
+  endMs: 1433217
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
