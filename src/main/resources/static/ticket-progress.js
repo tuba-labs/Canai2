@@ -68,7 +68,8 @@ async function refreshRepair() {
       if (result.ok && !result.redirected) {
         const page = new DOMParser().parseFromString(await result.text(), "text/html");
         const current = page.getElementById("ticket-repair");
-        if (current && current.dataset.repairPending !== repair.dataset.repairPending) {
+        if (current && current.dataset.repairPending !== repair.dataset.repairPending
+            && !document.querySelector("dialog:modal")) {
           location.reload();
           return;
         }

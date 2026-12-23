@@ -443,23 +443,43 @@ class BoardSettingsControllerTest {
         .runningPlacement(Optional.of(RunningPlacement.FIRST_COLUMN)).build();
     settings.saveBoardSettings(board, original);
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
-    assertThat(page.getResponse().getContentAsString().replaceAll("\\s+", " "))
+    final String html = page.getResponse().getContentAsString().replaceAll("\\s+", " ");
+    final String panel = html.substring(html.indexOf("data-settings-panel=\"appearance\""),
+        html.indexOf("data-settings-panel=\"jobs\""));
+    assertThat(html)
         .containsOnlyOnce("name=\"runningPlacement\"").containsOnlyOnce("name=\"showWhip\"")
-        .containsSubsequence("data-settings-panel=\"appearance\"", "Save appearance", "</form>",
-            "name=\"section\" value=\"LAYOUT\"", "Board layout", "name=\"runningPlacement\"",
-            "value=\"FIRST_COLUMN\" selected", "name=\"showWhip\"", "Save board layout",
-            "data-settings-panel=\"board-defaults\"", "Ticket defaults");
+        .containsOnlyOnce("name=\"autoHideNeedsInput\"").doesNotContain("Save board layout");
+    assertThat(panel).containsOnlyOnce("<form ").containsOnlyOnce("type=\"submit\"")
+        .containsSubsequence("multipart/form-data", "Board appearance", "name=\"theme\"",
+            "name=\"tabImage\"", "Board layout", "name=\"runningPlacement\"",
+            "value=\"FIRST_COLUMN\" selected", "name=\"autoHideNeedsInput\"", "name=\"showWhip\"",
+            "Save appearance", "</form>");
 
+    final String save = path + "/appearance";
     for (final String invalid : List.of("UNKNOWN", "")) {
-      mvc.perform(submit(page, path).param("section", "LAYOUT").param("runningPlacement", invalid))
+      mvc.perform(submit(page, save).param("theme", "HAPPY").param("runningPlacement", invalid)
+              .param("_showWhip", "on"))
           .andExpect(status().isBadRequest())
           .andExpect(content().string(containsString("data-active-tab=\"appearance\"")))
           .andExpect(content().string(containsString("Choose a Running placement from the list.")));
     }
+    final MockHttpSession session = (MockHttpSession) page.getRequest().getSession(false);
+    final String token = (String) page.getModelAndView().getModel().get("settingsToken");
+    mvc.perform(multipart(save).file("tabImage", new byte[] {1, 2, 3}).session(session)
+            .param("settingsToken", token).param("theme", "HAPPY")
+            .param("runningPlacement", "LAST_COLUMN").param("_showWhip", "on"))
+        .andExpect(status().isBadRequest());
+    assertThat(root.resolve("appearance.yml")).doesNotExist();
     assertThat(settings.boardOverrides(board)).isEqualTo(original);
-    mvc.perform(submit(page, path).param("section", "LAYOUT")
+    mvc.perform(multipart(save).session(session).param("settingsToken", token)
+            .param("theme", "FIREFLY").param("autoHideNeedsInput", "on")
             .param("runningPlacement", "LAST_COLUMN").param("_showWhip", "on"))
         .andExpect(redirectedUrl(path + "#appearance"));
+    final String saved = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
+    assertThat(saved).containsPattern("name=\"theme\"[^>]*value=\"FIREFLY\"[^>]*checked")
+        .containsPattern("name=\"autoHideNeedsInput\"[^>]*checked")
+        .contains("value=\"LAST_COLUMN\" selected")
+        .doesNotContainPattern("name=\"showWhip\"[^>]*checked");
     final BoardSettingsDbo updated = original.toBuilder().showWhip(false)
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN)).build();
     assertThat(settings.boardOverrides(board)).isEqualTo(updated);

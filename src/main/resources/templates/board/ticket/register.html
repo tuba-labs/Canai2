@@ -84,7 +84,9 @@
   <th:block th:if="${dependencyReviews != null && !dependencyReviews.isEmpty()}">
     <details th:replace="~{fragments/dependency-review :: history}"></details>
   </th:block>
-  <form id="ticket-editor" class="settings-shell settings-pane settings-editor"
+  <form id="ticket-editor"
+        th:data-submit-progress="${editorTicket == null ? 'Registering ticket…' : 'Saving ticket…'}"
+        class="settings-shell settings-pane settings-editor"
         method="post" enctype="multipart/form-data"
         th:classappend="${writeProtected == true ? 'ticket-editor-readonly' : null}"
         th:attr="data-attachment-form=${writeProtected == true ? null : 'ticket'}"

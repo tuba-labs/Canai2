@@ -1,3 +1,4 @@
+import { mutate } from "./restart.js";
 import { withProgress } from "./request-progress.js";
 
 function enhanceModelPickers() {
@@ -121,7 +122,8 @@ function enhanceMcp(form) {
     showDetails();
     try {
       const response = publish
-          ? await fetch(form.action, {method: "POST", body: new URLSearchParams(new FormData(form))})
+          ? await mutate(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)),
+              progress: "Updating repository configuration…", trigger: install })
           : await fetch(form.dataset.inspect + (cached ? "?cached=true" : ""), {cache: "no-store"});
       if (!response.ok) throw new Error();
       saved = await response.json();
@@ -152,7 +154,7 @@ function enhanceMcp(form) {
   form.addEventListener("submit", event => {
     event.preventDefault();
     update();
-    if (!install.disabled) withProgress(request(true));
+    if (!install.disabled) request(true);
   });
   request(false, true);
 }
