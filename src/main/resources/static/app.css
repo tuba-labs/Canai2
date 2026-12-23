@@ -818,6 +818,15 @@ h1 {
 #interview-question { overflow-wrap: anywhere; max-height: 18dvh; overflow: auto; }
 #interview-question > * + * { margin-top: .5rem; }
 #interview-question img { max-width: 100%; }
+.interview-recommendation {
+  padding: .35rem .65rem;
+  border-inline-start: .2rem solid var(--green);
+  overflow-wrap: anywhere;
+  max-height: 12dvh;
+  overflow: auto;
+}
+.interview-recommendation strong { color: var(--green); margin-right: .35rem; }
+.interview-recommendation span { white-space: pre-wrap; }
 .answer-field {
   display: flex;
   flex-wrap: wrap;
@@ -2984,6 +2993,9 @@ details.dependency-review { margin-block: .6rem; }
 .stat-summary div { display: flex; gap: .5rem; }
 .stat-summary dd { margin: 0; color: var(--ink); font-weight: 600; }
 .stat-scroll { overflow-x: auto; }
+.agreement-page { max-inline-size: 54rem; margin-inline: auto; }
+.agreement-page .work-table { width: 100%; min-width: 41rem; table-layout: auto; margin-block: 1rem; }
+.agreement-page .work-table tbody tr:first-child { font-weight: 700; }
 .preparation-page { max-inline-size: 54rem; margin-inline: auto; }
 .preparation-page .work-table { width: 100%; min-width: 32rem; font-size: .93rem; }
 .preparation-page .work-table th:first-child { width: 43%; }

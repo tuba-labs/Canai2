@@ -149,9 +149,11 @@ class InvestigationView {
                    List<String> questionsHtml, List<AnswerField> fields, String usage) {
   }
 
-  record AnswerField(InputQuestion.Type type, List<String> options, String other) {
+  record AnswerField(InputQuestion.Type type, List<String> options, String other,
+                     String recommendation) {
     AnswerField(InputQuestion question) {
-      this(question.type(), question.options(), question.otherAnswer().orElse(null));
+      this(question.type(), question.options(), question.otherAnswer().orElse(null),
+          question.recommendation());
     }
   }
 

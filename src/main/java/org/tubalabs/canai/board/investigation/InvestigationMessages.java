@@ -65,7 +65,8 @@ final class InvestigationMessages {
   TurnDbo append(Conversation chat, InvestigationMessage message) throws IOException {
     final UUID id = chat.header().id();
     final TurnDbo turn = new TurnDbo(id, UUID.randomUUID(), chat.turns().size() + 1, message.kind(),
-        Instant.now(), message.initialEngine(), message.interview(), message.order());
+        Instant.now(), message.initialEngine(), message.interview(), message.order(),
+        message.results());
     final Path parent = files.turn(turn).getParent();
     files.createDirectories(parent);
     final Path staging = Files.createTempDirectory(parent, ".message-");

@@ -361,7 +361,7 @@ class InvestigationController {
         throw new IllegalArgumentException("Submit only answers for this interview round.");
       }
       access.room(board, key).answer(revision, fields.getOrDefault("answer", List.of()),
-          fields.getOrDefault("comment", List.of()),
+          fields.getOrDefault("comment", List.of()), fields.getOrDefault("skipped", List.of()),
           TicketRegistrationChildren.uploads(attachments, attachmentIds), expertise);
       return;
     }

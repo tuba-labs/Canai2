@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
+import org.tubalabs.canai.board.ticket.input.InterviewResults;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
@@ -38,6 +39,33 @@ class FileTicketInputTest extends TicketRepositoryFixture {
     running = store.tickets().saveTicket(create().toBuilder().status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     ticket = running.id();
+  }
+
+  @Test
+  void countsOnlyTheFinalEditAtResumeAcrossReopenAndArchive() throws IOException {
+    final InputQuestion question = new InputQuestion("Title?", InputQuestion.Type.TEXT,
+        List.of("Export"), "Export\nreport");
+    final TicketInputDbo round = store.input().requestQuestions(ticket, running.version(),
+        List.of(question), Optional.empty(), Optional.empty(), Optional.empty());
+    final UUID id = store.inputQuestions().list(ticket, round.id()).getFirst().id();
+    for (final String text : List.of("Export", "Export\nreport", "Export report")) {
+      final TicketInputDbo current = store.input().current(ticket).orElseThrow();
+      final TicketInputDbo saved = store.input().saveAnswer(ticket, current.ticketVersion(),
+          round.id(), new TicketInputService.Answer(id, text, "Tester", List.of()));
+      assertThat(saved.results()).isEmpty();
+      open();
+      assertThat(store.inputQuestions().find(ticket, round.id(), id).orElseThrow().definition())
+          .isEqualTo(question);
+    }
+    final long version = store.input().current(ticket).orElseThrow().ticketVersion();
+    final TicketInputDbo resumed = store.input().resume(ticket, version, round.id());
+    assertThat(resumed.results()).contains(new InterviewResults(0, 1, 0, 0));
+    assertThatThrownBy(() -> store.input().resume(ticket, version, round.id()))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    store.tickets().saveTicket(store.tickets().find(ticket).orElseThrow().toBuilder()
+        .status(TicketStatus.DONE).ticketSubState(Optional.empty()).build());
+    open();
+    assertThat(store.input().history(ticket)).containsExactly(resumed);
   }
 
   @Test
@@ -119,6 +147,23 @@ class FileTicketInputTest extends TicketRepositoryFixture {
         new TicketInputService.Answer(question, "No", "  ", "Tester", List.of()));
     assertThat(file).doesNotExist();
     assertThat(store.inputQuestions().list(ticket, round.id()).getFirst().comment()).isEmpty();
+  }
+
+  @Test
+  void resumesOlderQuestionsWithoutInferringARecommendation() throws IOException {
+    final TicketInputDbo first = ask("I recommend CSV. Format?");
+    final UUID id = store.inputQuestions().list(ticket, first.id()).getFirst().id();
+    final Path file = active(ticket).resolve("input").resolve(first.id().toString())
+        .resolve("questions").resolve(id.toString()).resolve("metadata.yml");
+    Files.writeString(file, Files.readString(file).replaceAll("(?m)^skipped:.*$", ""));
+    open();
+    final TicketInputDbo answered = store.input().answer(ticket, first.ticketVersion(),
+        first.id(), "CSV");
+    final TicketInputDbo resumed =
+        store.input().resume(ticket, answered.ticketVersion(), first.id());
+    assertThat(resumed.results()).contains(InterviewResults.EMPTY);
+    assertThat(store.inputQuestions().find(ticket, first.id(), id).orElseThrow().answer())
+        .contains("CSV");
   }
 
   @Test

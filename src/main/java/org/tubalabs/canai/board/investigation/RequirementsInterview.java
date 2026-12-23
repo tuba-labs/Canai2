@@ -7,7 +7,9 @@ import java.util.function.Function;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
+import org.tubalabs.canai.board.ticket.input.InterviewResults;
 
 /** Reconstruct the current request from the same ordered messages used for retry and reopen. */
 public record RequirementsInterview(Kind mode, String instructions, boolean ready,
@@ -62,7 +64,9 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
     return List.of();
   }
 
-  public String reply(List<String> answers, List<String> comments) {
+  public InvestigationMessage reply(List<String> answers, List<String> comments,
+      List<String> skipped, List<TicketAttachmentUpload> uploads,
+      Optional<List<String>> categories) {
     if (questions.isEmpty()) {
       throw new InvestigationConflict("There are no interview questions to answer.");
     }
@@ -72,12 +76,20 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
     if (!comments.isEmpty() && comments.size() != questions.size()) {
       throw new IllegalArgumentException("Match comments to the questions in this round.");
     }
+    if (!skipped.isEmpty() && skipped.size() != questions.size()) {
+      throw new IllegalArgumentException("Match skips to the questions in this round.");
+    }
+    InterviewResults results = InterviewResults.EMPTY;
     final StringBuilder text = new StringBuilder();
     for (int i = 0; i < answers.size(); i++) {
       final String comment = comments.isEmpty() ? "" : comments.get(i);
-      if (!InputQuestion.NO_ANSWER.equals(answers.get(i))) {
-        questions.get(i).validate(answers.get(i), comment);
+      final String answer = answers.get(i);
+      final boolean skip = InputQuestion.NO_ANSWER.equals(answer)
+          && (skipped.isEmpty() || "true".equals(skipped.get(i)));
+      if (!skip) {
+        questions.get(i).validate(answer, comment);
       }
+      results = results.recordAnswer(questions.get(i), answer, skip);
       final String number = (i + 1) + ". ";
       final String indent = " ".repeat(number.length());
       text.append(number).append(answers.get(i).strip().replace("\n", "\n" + indent)).append("\n");
@@ -86,7 +98,9 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
             .append(comment.strip().replace("\n", "\n" + indent)).append("\n");
       }
     }
-    return text.toString().stripTrailing();
+    return new InvestigationMessage(Kind.CHAT, text.toString().stripTrailing(), uploads,
+        Optional.empty(), categories, Optional.of(InterviewStep.REPLY), Optional.empty(),
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(results));
   }
 
   public InvestigationMessage draft() {

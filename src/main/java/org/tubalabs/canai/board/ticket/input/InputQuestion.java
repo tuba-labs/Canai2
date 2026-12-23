@@ -8,7 +8,8 @@ import java.util.Optional;
 import lombok.NonNull;
 
 /** Options constrain a choice, but only suggest values for text and integer questions. */
-public record InputQuestion(@NonNull String question, @NonNull Type type, List<String> options) {
+public record InputQuestion(@NonNull String question, @NonNull Type type,
+                            List<String> options, String recommendation) {
   public static final String SKIPPED = "Use your best judgement.";
   public static final String NO_ANSWER = "No answer";
 
@@ -19,6 +20,10 @@ public record InputQuestion(@NonNull String question, @NonNull Type type, List<S
   @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
   public InputQuestion(String question) {
     this(question, Type.TEXT, List.of());
+  }
+
+  public InputQuestion(String question, Type type, List<String> options) {
+    this(question, type, options, null);
   }
 
   public InputQuestion {
@@ -41,6 +46,16 @@ public record InputQuestion(@NonNull String question, @NonNull Type type, List<S
         throw new IllegalArgumentException("Supply single-line options without skip messages.");
       }
       validate(type, options, option);
+    }
+    if (recommendation != null && recommendation.isBlank()) {
+      recommendation = null;
+    }
+    if (recommendation != null) {
+      recommendation = recommendation.replace("\r\n", "\n").replace('\r', '\n');
+      if (recommendation.equals(SKIPPED) || recommendation.equals(NO_ANSWER)) {
+        throw new IllegalArgumentException("Cannot recommend a skip.");
+      }
+      validate(type, options, recommendation);
     }
   }
 

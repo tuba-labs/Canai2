@@ -161,7 +161,7 @@ class TicketFeedbackController {
     return change(id, ticketId, "#ticket-input", "Answer saved.",
         redirect, (store, key) -> store.input().saveAnswer(key, version, TicketFields.uuid(roundId),
             new Answer(TicketFields.uuid(questionId), text, comment, userId(user),
-                TicketRegistrationChildren.uploads(files, attachmentIds))));
+                TicketRegistrationChildren.uploads(files, attachmentIds), skip)));
   }
 
   @PostMapping("/goals/first")

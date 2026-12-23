@@ -87,6 +87,9 @@
       </div>
       <div id="interview-step" hidden>
         <div id="interview-question" class="chat-content"></div>
+        <div id="interview-recommendation" class="interview-recommendation" hidden>
+          <strong>AI recommendation</strong> <span></span>
+        </div>
         <details class="interview-comment">
           <summary>Comment (optional)</summary>
           <textarea id="interview-comment" rows="2" maxlength="100000"
@@ -94,7 +97,7 @@
                     placeholder="Add context for this question"></textarea>
         </details>
         <textarea id="interview-answer" rows="3" maxlength="100000" placeholder="Your answer"
-                  aria-labelledby="interview-question" aria-describedby="interview-title"></textarea>
+                  aria-labelledby="interview-question" aria-describedby="interview-title interview-recommendation"></textarea>
         <label><input type="checkbox" id="no-answer"> No answer</label>
       </div>
     </section>
