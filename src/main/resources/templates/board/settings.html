@@ -314,6 +314,8 @@
               'Refresh pending proposals and ticket review counts.')}"></div>
           <div th:replace="~{fragments/cache-interval :: row('investigations', 'Investigations',
               'Rebuild conversation summaries when the list is next opened.')}"></div>
+          <div th:replace="~{fragments/cache-interval :: row('problems', 'Problems',
+              'Refresh board Problems in the background for investigations. Alert checks can update results sooner.')}"></div>
           <div th:replace="~{fragments/cache-interval :: row('backgroundStatus', 'Background status checks',
               'Check Codex MCP configuration and manual test hook coverage. Check status runs immediately.')}"></div>
         </section>

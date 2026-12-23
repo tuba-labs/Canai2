@@ -296,18 +296,21 @@ class BoardSettingsManagerTest {
   void scopesLifetimesToOneBoardAndResolvesMissingFieldsAfterRestart() throws IOException {
     final BoardBaseDbo first = board("one");
     final BoardBaseDbo second = board("two");
-    final CacheLifetimesDbo times = CacheLifetimesDbo.builder().tickets(41).backgroundStatus(3).build();
+    final CacheLifetimesDbo times = CacheLifetimesDbo.builder().tickets(41).backgroundStatus(3)
+        .problems(600).build();
     settings.saveCacheLifetimes(first, times);
     final BoardSettingsManager reopened =
         createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
     assertThat(reopened.cacheLifetimes(first)).isEqualTo(times);
     assertThat(reopened.cacheLifetimes(second)).isEqualTo(CacheLifetimesDbo.DEFAULTS);
+    assertThat(reopened.cacheLifetimes(second).problems()).isEqualTo(300);
     final Path file = boards.checkoutDirectory(first).resolve(".canai/board-settings.yml");
     Files.writeString(file, "testingBranch: retained\nrecoveryTimeoutSeconds: 99\n"
         + "cacheSeconds:\n  lessons: 77\n  active: 7\n  archive: 0\n  mcp: -1\n");
     final CacheLifetimesDbo edited = CacheLifetimesDbo.builder().lessons(77).build();
     assertThat(reopened.loadTicketDefaults(first).cacheSeconds()).contains(edited);
     assertThat(reopened.cacheLifetimes(first)).isEqualTo(edited);
+    assertThat(edited.problems()).isEqualTo(300);
     reopened.saveCacheLifetimes(first, edited);
     assertThat(settings.loadBranches(first).testingBranch()).contains("retained");
     assertThat(settings.boardOverrides(first).cacheSeconds()).contains(edited);

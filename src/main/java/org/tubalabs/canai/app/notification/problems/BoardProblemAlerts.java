@@ -18,7 +18,7 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 @RequiredArgsConstructor
 final class BoardProblemAlerts {
   private final NotificationSettings settings;
-  private final BoardProblemSource source;
+  private final BoardProblemCache cache;
   private final ProblemWatchRepository repository;
   private final NotificationQueue queue;
 
@@ -29,7 +29,7 @@ final class BoardProblemAlerts {
     if (subscribers.isEmpty()) {
       return;
     }
-    final Snapshot snapshot = source.read(board);
+    final Snapshot snapshot = cache.refresh(board);
     IOException firstFailure = null;
     for (final View view : subscribers) {
       try {
