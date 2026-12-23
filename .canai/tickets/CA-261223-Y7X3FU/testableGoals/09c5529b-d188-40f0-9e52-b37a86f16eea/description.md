@@ -1,0 +1,1 @@
+The guidance points to local examples and explains how to check that choices stay visible, keyboard usable and correctly submitted when labels wrap or options refresh. No runtime UI changes or new dependencies are included.

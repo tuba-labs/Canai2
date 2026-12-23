@@ -1,0 +1,1 @@
+Applying the guidance to the Investigation picker yields segmented radios for the six Source choices including All sources, permits the seven-choice Field select, and leaves multi-select results as checkboxes.

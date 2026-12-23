@@ -1,0 +1,1 @@
+The existing ui-design directory exposes an all-UI skill consistent with AGENTS.md. The skill catalog test still verifies in-place renaming and the settings and progress safeguards remain intact.
