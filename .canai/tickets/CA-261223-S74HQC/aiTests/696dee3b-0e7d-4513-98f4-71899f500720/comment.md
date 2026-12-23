@@ -1,0 +1,2 @@
+Tested the rendered accessibility, single-indicator and cleanup rules and checked the localProgress option against mutate.
+Observed: The rules specify aria-label, a wrapping status message, suppression of duplicate global progress and cleanup with control restoration on success, failure or cancellation.

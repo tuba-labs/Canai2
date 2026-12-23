@@ -1,0 +1,2 @@
+Asserted the unknown and measurable progress rules and the fixed message example in the rendered section.
+Observed: Unknown progress omits value and keeps a fixed message. Percentages require a reported estimate or a completed count against a known total.

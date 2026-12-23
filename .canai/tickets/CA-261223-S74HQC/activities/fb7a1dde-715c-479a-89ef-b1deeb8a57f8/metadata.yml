@@ -1,0 +1,10 @@
+ticketId: "CA-261223-S74HQC"
+id: "fb7a1dde-715c-479a-89ef-b1deeb8a57f8"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "1e4b0a2a-1e42-4c21-afee-fb7244231233"
+interval:
+  startMs: 306792
+  endMs: 374556
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

@@ -1,0 +1,1 @@
+The guidance distinguishes ordinary foreground requests from longer-running operations requiring inline progress.

@@ -1,0 +1,8 @@
+ticketId: "CA-261223-S74HQC"
+id: "7d25c3c9-a547-4e33-aa38-90005ef392ba"
+goalId: "af31d058-e805-40b7-8f85-c426d48227df"
+implementation:
+  exchange: "1e4b0a2a-1e42-4c21-afee-fb7244231233"
+  source: "c1f0871eb0b477dcc6be0aeb7f71b894ed89b5b8"
+created: "2026-12-23T01:55:52.1635734Z"
+verdict: "PASSED"

@@ -1,0 +1,1 @@
+The guidance explains when to use indeterminate progress, fixed status messages and genuine percentage estimates.
