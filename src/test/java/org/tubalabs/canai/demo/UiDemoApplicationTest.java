@@ -65,14 +65,16 @@ class UiDemoApplicationTest {
     final long minute = System.currentTimeMillis() / 60_000 * 60_000 - 3_600_000;
     final MachineUsage machine = new MachineUsage(Optional.of(10), Optional.of(4.0),
         Optional.of(20.0), Optional.of(8.0));
-    history.record(new MetricSample(minute, machine, Optional.empty(), 3,
+    history.record(new MetricSample(minute, machine, 3,
         new Occupancy(1, Optional.of(2), 2)));
-    for (final String board : List.of("ui-demo", "ui-demo-setup")) {
-      mvc.perform(get("/r/" + board + "/dashboard/snapshot").param("range", "custom")
+    for (final String path : List.of("/r/ui-demo/dashboard", "/r/ui-demo-setup/dashboard",
+        "/metrics")) {
+      mvc.perform(get(path + "/snapshot").param("range", "custom")
           .param("from", Long.toString(minute)).param("to", Long.toString(minute + 60_000))
           .param("Harness", "absent"))
           .andExpect(status().isOk()).andExpect(jsonPath("$.resources.resolutionMs").value(60_000))
           .andExpect(jsonPath("$.resources.totals.cpuPercent.average").value(40))
+          .andExpect(jsonPath("$.resources.totals.cpuPercent.count").value(1))
           .andExpect(jsonPath("$.resources.points[0].readings.waiting.peak").value(2));
     }
     mvc.perform(get("/r/ui-demo/dashboard/snapshot").param("range", "1y"))
