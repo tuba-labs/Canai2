@@ -204,7 +204,17 @@ class MemoryControllerTest {
     final MemoryService catalog = knowledge.forBoard(board);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     catalog.createProduct("Template variables", List.of("prompts"), "Expand variables once.");
+    final String path = "/r/templates/knowledge/merges";
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(model().attribute("canDiscover", false))
+        .andExpect(content().string(containsString("Add at least two categories")));
     catalog.createCategory("workflow");
+    final String html = mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(model().attribute("canDiscover", true))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("data-submit-progress=\"category-discovery-progress\"",
+        "</form>", "role=\"status\"", "id=\"category-discovery-progress\" hidden",
+        "aria-label=\"Category comparison\"", "Comparing categories…");
     knowledge.lessonsForBoard(board).create("Test literal placeholders", "Try nested variables.",
         List.of("prompt"), Optional.empty());
     catalog.saveCategoryInstructions("prompts", "Keep template examples current.", "");
@@ -216,7 +226,6 @@ class MemoryControllerTest {
     final RenderedPrompt before = prompts.forBoard(board).render(PromptType.DESIGN, input);
     final TicketPromptRequestDbo saved = store.prompts().create(id, PromptType.DESIGN, engine,
         before.text(), before.contextRevision());
-    final String path = "/r/templates/knowledge/merges";
     final MockHttpSession session = new MockHttpSession();
     final String token = FormToken.forSession(session);
     final String reply = """
