@@ -1,0 +1,1 @@
+The warning remains hidden when no templates are available or the selected template has an unspecified or non-YOLO ticket type.

@@ -1,0 +1,1 @@
+Opening Create tickets on a YOLO-enabled board with No template selected displays no YOLO warning.

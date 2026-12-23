@@ -1,0 +1,1 @@
+Actual YOLO proposals retain their warnings, remain unready upon registration and require separate human authorization for execution.

@@ -1,0 +1,13 @@
+ticketId: "CA-261223-82PWUX"
+id: "c53066de-57ed-4717-b858-5dc49ddc4a64"
+timing:
+  started: "2026-12-23T02:16:46.070590800Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 9935
+    LAUNCH: 26
+    FIRST_INVOCATION: 9935
+    STARTUP: 1513
+    MODEL_REQUEST: 11448
+    PROMPT: 253

@@ -1,0 +1,23 @@
+id: "CA-261223-82PWUX"
+version: 3
+title: "Show the YOLO warning in Create tickets only when a YOLO template is selected"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T02:16:38.7137128Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
