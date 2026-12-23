@@ -1,0 +1,2 @@
+Simulated failed and interrupted reviews, interrupted answer collection, restart, disabled review on Resume, stale callbacks and an existing ticket allocation in controller, store and ledger tests.
+Observed: The unchanged original and warning survived interruption. A fully collected answer file and upload remained available. Unreviewed batches stayed pending without tickets until successful retry. Stale results were rejected or ignored and registered content stayed intact.

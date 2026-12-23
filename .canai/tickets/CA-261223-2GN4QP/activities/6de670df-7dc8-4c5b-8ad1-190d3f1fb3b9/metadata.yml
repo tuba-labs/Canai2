@@ -1,0 +1,10 @@
+ticketId: "CA-261223-2GN4QP"
+id: "6de670df-7dc8-4c5b-8ad1-190d3f1fb3b9"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "1627f22c-3545-4963-8baa-28a1a5af71f7"
+interval:
+  startMs: 257893
+  endMs: 292253
+  activity: "PLANNING"
+  source: "REPORTED"

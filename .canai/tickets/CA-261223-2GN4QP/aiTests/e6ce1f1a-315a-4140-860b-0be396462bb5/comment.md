@@ -1,0 +1,2 @@
+Ran InvestigationControllerTest with a one-to-two goal split, an attachment and three objections, plus EditBriefTest for template and structural protections.
+Observed: The investigator saw both goals. Each objection reached the next editor or final resolution. No intermediate proposal was visible. The final suggestion kept both goals and the file reference. Template requirements survived and invalid fields, fixed-title changes and duplicate goals were rejected.

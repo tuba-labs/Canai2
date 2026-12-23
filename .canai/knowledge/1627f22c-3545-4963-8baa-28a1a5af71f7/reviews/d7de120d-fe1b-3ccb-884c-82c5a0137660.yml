@@ -1,0 +1,17 @@
+id: "d7de120d-fe1b-3ccb-884c-82c5a0137660"
+sequence: 102
+ticket: "CA-261223-2GN4QP"
+proposal: !<create>
+  filename: "9622107d-302f-3a0f-959c-df30671f2110.md"
+  categories:
+  - "workflow"
+  content: "Automatic batches requiring AI review stay pending through failure and\
+    \ recovery. Reuse completed reviews after restart and register each reviewed batch\
+    \ only once."
+origin:
+  ticketId: "CA-261223-2GN4QP"
+  exchange: "1627f22c-3545-4963-8baa-28a1a5af71f7"
+  source: "1435de5e59781cc83ae7c03e95f7207d40826041"
+summary: "Require completed independent review before automatic registration."
+entryId: "bc2bd365-e914-3a9e-a0a1-c7378a9ccf80"
+lesson: false

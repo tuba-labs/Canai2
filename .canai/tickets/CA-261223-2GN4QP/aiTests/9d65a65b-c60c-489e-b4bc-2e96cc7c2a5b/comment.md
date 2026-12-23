@@ -1,0 +1,2 @@
+Held the editor and investigator replies separately in InvestigationControllerTest. Reopened ticket storage and replayed recovery in CreationLedgerTest.
+Observed: The board stayed empty during both calls. Approval registered the reviewed title and two goals. Reopening reused the completed two-ticket review, kept registration options and dependencies, and repeated recovery created no duplicates.
