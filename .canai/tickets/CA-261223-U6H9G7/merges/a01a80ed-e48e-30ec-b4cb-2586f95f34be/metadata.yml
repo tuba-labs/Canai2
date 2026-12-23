@@ -1,0 +1,9 @@
+ticketId: "CA-261223-U6H9G7"
+id: "a01a80ed-e48e-30ec-b4cb-2586f95f34be"
+source: "4467a108ade4af526cc3a0ef6129fbda38efb71b"
+inputs:
+  sourceBranch: "canai/CA-261223-U6H9G7"
+  source: "4467a108ade4af526cc3a0ef6129fbda38efb71b"
+  targetBranch: "test"
+  target: "3d8d90b529ed37b159cdaa2747dcc5f991275655"
+publicationIteration: 1
