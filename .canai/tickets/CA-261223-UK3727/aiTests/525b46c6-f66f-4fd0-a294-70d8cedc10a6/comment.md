@@ -1,0 +1,2 @@
+Opened General through MockMvc with a warm ticket store containing a task and a review. A manager spy checked live store access. TicketCacheTest also exercised pinned reads after removing ticket files.
+Observed: Settings rendered review progress with zero calls to the live ticket store. A pinned display continued to show version 2 after the live ticket reached version 3.

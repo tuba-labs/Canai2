@@ -1,0 +1,1 @@
+For a running review, Board settings links to the cached review ticket and shows its progress.

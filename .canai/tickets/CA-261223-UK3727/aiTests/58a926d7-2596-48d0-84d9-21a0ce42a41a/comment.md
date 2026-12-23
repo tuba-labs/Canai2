@@ -1,0 +1,2 @@
+Recorded Chrome requests for idle, running and paused settings pages and verified MCP interactions in the controller tests.
+Observed: Each page opening sent a separate GET to /r/review/settings/mcp?cached=true. Rendering settings triggered no MCP inspection.

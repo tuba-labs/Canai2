@@ -1,0 +1,1 @@
+For a paused review, Continue review submits the displayed review version.

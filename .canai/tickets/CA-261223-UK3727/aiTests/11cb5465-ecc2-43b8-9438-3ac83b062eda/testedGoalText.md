@@ -1,0 +1,1 @@
+With no active review and Knowledge enabled, Board settings offers Run Code health now.

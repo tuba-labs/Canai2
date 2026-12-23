@@ -1,0 +1,2 @@
+BoardTicketEngineTest pinned an empty display, started a review and started again with that display still empty.
+Observed: The second start returned the original ticket ID. Only that ticket was active.

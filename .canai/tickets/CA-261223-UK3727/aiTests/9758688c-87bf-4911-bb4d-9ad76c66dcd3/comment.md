@@ -1,0 +1,2 @@
+Ran scheduled maintenance at 03:00 UTC in an enabled 02:00–04:00 window with an active review omitted from the pinned display.
+Observed: The live active list contained only the original review ID after maintenance.

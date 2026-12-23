@@ -1,0 +1,10 @@
+ticketId: "CA-261223-UK3727"
+id: "b5125c4f-e000-418f-93f3-c95c567e2bfa"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "957e5745-7b33-4c33-a59a-b315d5f42996"
+interval:
+  startMs: 109400
+  endMs: 159550
+  activity: "CODING"
+  source: "REPORTED"
