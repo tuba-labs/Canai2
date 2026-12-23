@@ -146,10 +146,9 @@ function suggestion(card, draft, files, url, register, reject, number, titles, b
     error.hidden = !message;
   };
   submit.onclick = () => register([number], report);
-  const decline = button("Reject", () => reject(number, report));
-  decline.className = "primary-action reject-suggestion";
+  const decline = actions.querySelector(".reject-suggestion");
+  decline.onclick = () => reject(number, report);
   decline.setAttribute("aria-label", "Reject " + title.textContent);
-  edit.before(decline);
   function checkEditor(event) {
     if (!existing.validate()) event.preventDefault();
   }

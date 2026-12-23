@@ -1189,9 +1189,9 @@ details .context-filters { margin-top: .65rem; }
 }
 .proposal-summary :is(button, a)::after { content: ""; position: absolute; inset: 0; }
 .proposal-summary :is(button, a):hover { text-decoration: underline; }
-.ticket-proposals .ticket-card-footer label { display: flex; align-items: center; gap: .35rem; }
+.proposal-options { margin-inline-start: auto; justify-content: end; }
+.proposal-options label:not([hidden]) { display: flex; align-items: center; gap: .35rem; }
 .ticket-proposals .ticket-card-footer p { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
-.ticket-proposals [data-review] { margin-inline-start: auto; }
 .ticket-proposals [data-register]:disabled { opacity: .6; cursor: default; }
 .investigation .proposal-details {
   --settings-label-width: 10rem;

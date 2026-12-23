@@ -1836,11 +1836,12 @@ class InvestigationControllerTest {
         "name=\"interview\" value=\"BREAKDOWN\"", "value=\"suggest\"")
         .doesNotContain("value=\"draft\"", "name=\"kind\"", "id=\"order-yolo-warning\"");
     assertThat(html).contains("name=\"aiTests\" checked=\"checked\"");
-    assertThat(html).contains("id=\"ticket-proposal\"", "class=\"ticket-card\"",
+    assertThat(html).containsSubsequence("id=\"ticket-proposal\"", "class=\"ticket-card\"",
         "aria-haspopup=\"dialog\"", "data-priority=\"MEDIUM\"", "<code></code>",
         "class=\"ticket-category-labels\"", "class=\"ticket-card-footer\"",
+        "Edit ticket", "Register ticket", "Reject",
         "name=\"ready\" checked=\"checked\"", "Mark ready", "name=\"skipDesign\"",
-        "Skip design", "Edit ticket", "Register ticket", "<dialog class=\"proposal-details\"")
+        "Skip design", "name=\"aiTests\"", "AI tests", "<dialog class=\"proposal-details\"")
         .doesNotContain("name=\"skipDesign\" checked");
   }
 
