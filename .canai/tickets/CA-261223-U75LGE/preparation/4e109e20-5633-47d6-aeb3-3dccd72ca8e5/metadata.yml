@@ -1,0 +1,16 @@
+ticketId: "CA-261223-U75LGE"
+id: "4e109e20-5633-47d6-aeb3-3dccd72ca8e5"
+timing:
+  started: "2026-12-23T23:18:06.021467200Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    WORKSPACE: 6895
+    CLASSIFICATION: 3746
+    INVOCATION: 14373
+    CHECKOUT: 478
+    PROMPT: 435
+    FETCH: 2086
+    FIRST_INVOCATION: 9719
+    SCHEDULING: 0
+    LAUNCH: 17

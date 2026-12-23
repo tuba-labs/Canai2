@@ -1,0 +1,23 @@
+id: "CA-261223-U75LGE"
+version: 3
+title: "Fix HTTP 500 when opening editable Sequential tickets in To do"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T23:18:03.0376263Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

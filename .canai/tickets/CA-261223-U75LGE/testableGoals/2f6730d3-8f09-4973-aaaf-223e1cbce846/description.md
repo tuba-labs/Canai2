@@ -1,0 +1,1 @@
+Opening a newly registered Sequential ticket in To do returns HTTP 200.

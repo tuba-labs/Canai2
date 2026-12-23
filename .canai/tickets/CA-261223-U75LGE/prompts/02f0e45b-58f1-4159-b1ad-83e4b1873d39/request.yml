@@ -1,0 +1,9 @@
+ticketId: "CA-261223-U75LGE"
+id: "02f0e45b-58f1-4159-b1ad-83e4b1873d39"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T23:18:15.6384277Z"
