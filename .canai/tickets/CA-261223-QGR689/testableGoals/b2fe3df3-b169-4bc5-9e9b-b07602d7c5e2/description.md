@@ -1,0 +1,1 @@
+Two investigation drafts for different views show their respective URLs in the filled template text at review.

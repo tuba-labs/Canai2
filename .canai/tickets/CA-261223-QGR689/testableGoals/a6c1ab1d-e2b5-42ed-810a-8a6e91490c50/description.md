@@ -1,0 +1,1 @@
+An investigation using a placeholder template reaches drafting without asking the user for placeholder values.
