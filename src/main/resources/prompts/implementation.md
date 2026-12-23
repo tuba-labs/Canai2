@@ -23,11 +23,17 @@ Return durable findings in two arrays. Use empty arrays when none qualify.
   and become binding only on approval.
   Prefer a standalone fact in `content`. Use familiar shorthand only when unambiguous.
   Use a longer reference only if shortening would obscure the rule, scope, exceptions or rationale.
-- `lessons` — concrete, reusable engineering discoveries, techniques and pitfalls
-  (e.g. test stale refreshes with a controllable clock and finish the old request after a
-  filter change). Canai publishes these automatically after the verified testing merge.
+- `lessons` — Canai publishes these automatically after the verified testing merge.
+  Default to no Lesson. Require a non-obvious, evidence-backed engineering discovery.
+  Explain the surprising problem, its cause and how a reusable technique or insight
+  changes future work. Skip it if the evidence or practical benefit is unclear.
+  For example, a controllable clock showed that two refreshes shared a timestamp.
+  Completing the older request last reproduced a stale overwrite. Sequence numbers prevented it.
+  Exclude API descriptions, data structures, existing workflows, readily discoverable
+  code behaviour, routine troubleshooting and generic advice, even in combination.
+  Propose Product knowledge only if it independently qualifies.
   Never recast a rejected product proposal as a Lesson.
-- Skip generic advice, incidental implementation choices and ticket summaries.
+- Skip incidental implementation choices and ticket summaries.
   Never infer a broader requirement from a specific decision without supporting evidence.
 - Use both only for distinct purposes. Check context and search MCP before creating entries.
   Skip duplicates and obvious or temporary details.

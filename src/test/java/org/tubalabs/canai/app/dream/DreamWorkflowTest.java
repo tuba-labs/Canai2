@@ -267,7 +267,7 @@ class DreamWorkflowTest {
         .build();
     assertThat(scope.prompt()).contains("Discover only the selected kinds", "CREATE only",
         "For PRODUCT, distinguish observed behaviour from confirmed intent",
-        "For LESSON, describe a reusable engineering discovery, technique or pitfall",
+        "For LESSON, apply the Knowledge findings criteria below even on an empty board",
         "All proposals await human review");
     final Dream reply = (Dream) new PromptContracts().discovery().validate("""
         {"examined":"Only a redundant Title field was removed.","checked":[],"tickets":[],
