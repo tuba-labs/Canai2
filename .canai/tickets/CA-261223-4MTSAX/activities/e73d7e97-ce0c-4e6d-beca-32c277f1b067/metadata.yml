@@ -1,0 +1,10 @@
+ticketId: "CA-261223-4MTSAX"
+id: "e73d7e97-ce0c-4e6d-beca-32c277f1b067"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "5a4870d2-05ec-4c17-82a6-9665389206a6"
+interval:
+  startMs: 0
+  endMs: 9197
+  activity: "OTHER"
+  source: "UNREPORTED"

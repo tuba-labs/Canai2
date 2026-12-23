@@ -1,9 +1,8 @@
 id: "CA-261223-4MTSAX"
-version: 2
+version: 4
 title: "Use an icon for cbm lens"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MICRO_IMPLEMENTATION"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-23T01:01:08.4384948Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "MICRO_IMPLEMENTATION"
