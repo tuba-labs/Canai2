@@ -11,8 +11,17 @@ Write category purposes, general Product knowledge and reviewer explanations for
 know the application but have never read its code. Say what people can do, what happens and
 which exceptions apply. Put class names and implementation details in evidence. Keep precise
 technical language for technical subjects, category instructions and engineering Lessons.
-Distinguish observations from confirmed requirements. When behaviour differs, explain both
-outcomes and where each occurs. Flag uncertainty and never invent which one is intended.
+When behaviour differs, explain both outcomes and where each occurs. Flag uncertainty and
+never invent which one is intended.
+
+## Knowledge findings
+- Product knowledge (PRODUCT) covers durable product behaviour, requirements and their rationale.
+  Distinguish observed behaviour from confirmed intent.
+- Lessons (LESSON) are advisory. They capture concrete, reusable engineering discoveries,
+  techniques and pitfalls.
+- Skip generic advice, incidental implementation choices and ticket summaries.
+  Never infer a broader requirement from a specific decision without supporting evidence.
+  Suggest no Product knowledge or Lessons when neither qualifies.
 
 ## Regular review only
 - Discover useful behaviour and engineering practices in each assigned file independently of
