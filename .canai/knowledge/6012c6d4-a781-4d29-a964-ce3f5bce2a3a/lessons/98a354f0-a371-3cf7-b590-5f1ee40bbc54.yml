@@ -1,0 +1,14 @@
+entryId: "98a354f0-a371-3cf7-b590-5f1ee40bbc54"
+summary: "Distinguish browser transport retries from application replay during delivery\
+  \ recovery."
+content: "Dropping a reused Chrome connection before response headers produced two\
+  \ HTTP POSTs from one fetch. The revision check allowed one turn. Count fetches,\
+  \ requests and accepted writes separately. Interrupt a response body after headers\
+  \ to exercise unconfirmed delivery without that transport retry."
+categories:
+- "test"
+origin:
+  ticketId: "CA-261223-YLR95K"
+  exchange: "6012c6d4-a781-4d29-a964-ce3f5bce2a3a"
+  source: "60e73b004307535a92b9654c015918762e31150e"
+revision: "6012c6d4-a781-4d29-a964-ce3f5bce2a3a"

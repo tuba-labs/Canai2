@@ -1,0 +1,1 @@
+Attach a file without text during live chat. After normal completion, Send posts the file as a follow-up without a confirmation dialog.

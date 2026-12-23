@@ -1,0 +1,2 @@
+Typed in Chrome during a running chat, streamed completion from a loopback fixture and clicked Send once.
+Observed: One messages POST used the same investigation and completed revision. One follow-up appeared without a dialog.

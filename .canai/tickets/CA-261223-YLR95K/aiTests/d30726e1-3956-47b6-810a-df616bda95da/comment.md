@@ -1,0 +1,2 @@
+Streamed STOPPED and FAILED separately with a pending draft in Chrome, clicked Send and dismissed each prompt.
+Observed: Both asked to send to a new turn. Neither sent a request and both retained the text and file.

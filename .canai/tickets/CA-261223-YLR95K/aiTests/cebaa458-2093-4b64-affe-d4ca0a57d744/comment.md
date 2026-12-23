@@ -1,0 +1,2 @@
+Composed text with rows.csv during live chat and pressed Enter after completion in Chrome.
+Observed: One multipart follow-up contained the text, file ID, filename and exact CSV bytes. No confirmation appeared.

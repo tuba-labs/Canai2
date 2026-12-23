@@ -1,0 +1,10 @@
+ticketId: "CA-261223-YLR95K"
+id: "4ef33621-9b07-4537-906c-4f8da1340ba6"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "6012c6d4-a781-4d29-a964-ce3f5bce2a3a"
+interval:
+  startMs: 589472
+  endMs: 651333
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

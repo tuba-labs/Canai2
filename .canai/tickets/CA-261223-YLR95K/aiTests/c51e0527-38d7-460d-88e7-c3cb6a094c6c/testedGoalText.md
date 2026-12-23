@@ -1,0 +1,1 @@
+A rejected submission leaves the text and attachments available for review.

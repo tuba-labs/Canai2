@@ -1,0 +1,8 @@
+ticketId: "CA-261223-YLR95K"
+id: "999fe06c-9ba5-47d5-bd8b-74b2171069a0"
+goalId: "a2f30284-b9e9-4e26-b0e8-ff90b4d77859"
+implementation:
+  exchange: "6012c6d4-a781-4d29-a964-ce3f5bce2a3a"
+  source: "60e73b004307535a92b9654c015918762e31150e"
+created: "2026-12-23T13:00:21.9090957Z"
+verdict: "PASSED"
