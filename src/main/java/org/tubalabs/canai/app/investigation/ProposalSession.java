@@ -27,7 +27,9 @@ import org.tubalabs.canai.board.investigation.PlanScope;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.TicketWork;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.export.AttemptExports;
@@ -103,7 +105,21 @@ public final class ProposalSession implements AutoCloseable {
     }
   }
 
+  private boolean discovering() {
+    return chat.turns().size() == 1 && chat.turns().getFirst().text()
+        .startsWith(SubtaskList.QUESTION + "\nUser reply: ");
+  }
+
   public synchronized void stage(BoardBaseDbo target, Proposals value) throws IOException {
+    if (discovering()) {
+      if (value.tickets().size() != 1) {
+        throw new IllegalArgumentException("Propose one sequential parent.");
+      }
+      final Proposal parent = value.tickets().getFirst();
+      final SubtaskList list = SubtaskList.parse(parent.text());
+      value = new Proposals(List.of(parent.toBuilder().text(list.draft())
+          .work(new TicketWork(TicketType.SEQUENTIAL, "", "")).build()));
+    }
     check(target, Tool.STAGE_TICKET_DRAFTS, plan.isEmpty() && drafts.orElse(value).equals(value));
     final Turn turn = chat.latest().orElseThrow();
     final List<UUID> files = chat.files().map(InvestigationFileDbo::id).toList();
@@ -158,14 +174,15 @@ public final class ProposalSession implements AutoCloseable {
       throws IOException {
     close();
     final Turn turn = chat.latest().orElseThrow();
-    if (turn.message().kind() != Kind.CHAT && plan.isEmpty() && drafts.isEmpty()) {
+    if ((discovering() || turn.message().kind() != Kind.CHAT)
+        && plan.isEmpty() && drafts.isEmpty()) {
       throw new InvestigationConflict("No proposal staged. Retry the ticket request.");
     }
     if (knowledge.isPresent()) {
       memories.requireEnabled(board);
     }
     final InvestigationExchanges exchanges = store.exchanges();
-    if (drafts.isPresent()) {
+    if (drafts.isPresent() && !discovering()) {
       final List<Proposal> originals = drafts.get().tickets().stream()
           .map(input -> turn.message().order().map(order -> order.apply(input)).orElse(input))
           .toList();

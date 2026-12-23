@@ -266,7 +266,8 @@ export function review(turn, files, board, post, source) {
     }
     const type = draft.work?.type || "IMPLEMENTATION";
     const summary = card.querySelector(".proposal-summary");
-    const label = type === "TEST_FEATURE" ? "Test feature"
+    const label = type === "SEQUENTIAL" ? "Sequential subtasks"
+      : type === "TEST_FEATURE" ? "Test feature"
       : type === "MICRO_IMPLEMENTATION" ? "Micro implementation"
       : type === "YOLO" ? "YOLO" : type === "MAINTENANCE" ? "Maintenance" : "Implementation";
     const info = [label, draft.work?.scope, draft.work?.resource, turn.preset?.branchSuffix,
@@ -280,7 +281,7 @@ export function review(turn, files, board, post, source) {
       const priority = summary.querySelector(".ticket-priority-static");
       priority.replaceWith(element("span", turn.preset.priority));
     }
-    if (type !== "IMPLEMENTATION") {
+    if (type !== "IMPLEMENTATION" && type !== "SEQUENTIAL") {
       for (const key of type === "YOLO" ? ["ready", "skipDesign", "aiTests"] : ["skipDesign", "aiTests"]) {
         if (type === "TEST_FEATURE" && key === "skipDesign") continue;
         const field = card.querySelector("[name=" + key + "]");

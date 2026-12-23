@@ -41,6 +41,7 @@ import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.http.FormToken;
 
@@ -274,6 +275,18 @@ class TicketFeedbackController {
         default -> throw new IllegalArgumentException("Unknown AI test decision.");
       }
     });
+  }
+
+  @PostMapping("/subtasks")
+  String decideSubtask(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam UUID blocker,
+      @RequestParam SubtaskWorkflow.Decision decision,
+      @RequestParam(defaultValue = "0") int retries,
+      @RequestParam(defaultValue = "") String ticketToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, ticketToken, "Reload the ticket before deciding.");
+    return change(id, ticketId, "#subtasks-report", "Decision saved.", redirect,
+        (store, key) -> store.decideSubtask(key, version, blocker, decision, retries));
   }
 
   @PostMapping("/cancel")

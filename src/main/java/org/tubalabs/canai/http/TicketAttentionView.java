@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
@@ -72,7 +73,10 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
     final boolean ready = ticket.ready();
     final String reason = invalid ? "Invalid AI reply" : store.prompts()
         .workFailure(ticket.id(), blocker.reference()).map(failure -> switch (failure.kind()) {
-          case AGENT -> "Agent reported a failure";
+          case AGENT -> ticket.type() == TicketType.SEQUENTIAL
+              && store.subtasks().progress(ticket.id()).failure().filter(
+                  blocker.reference()::equals).isPresent()
+              ? "Subtask failed" : "Agent reported a failure";
           case BUILD_CONFLICT -> "Build conflict";
           case MERGE_RETRIES_EXHAUSTED -> "Automatic merge retries exhausted";
           case VERIFICATION -> new TicketDiagnostics(store)

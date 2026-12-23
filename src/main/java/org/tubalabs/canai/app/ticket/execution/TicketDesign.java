@@ -24,7 +24,9 @@ class TicketDesign {
   void run(TicketExecution execution, Path board, TicketDbo ticket, Checkout checkout)
       throws IOException {
     final long entry = TicketStepHistory.transition(execution).ticketVersion();
-    final PromptWork work = PromptWork.builder().progress(history.progress(execution, ticket))
+    final PromptWork work = PromptWork.builder()
+        .progress(SubtaskInstructions.design(execution, ticket.type(),
+            history.progress(execution, ticket)))
         .sourceRef(Optional.of(checkout.base()))
         .boardCheckout(Optional.of(execution.store().checkout().toString()))
         .build();

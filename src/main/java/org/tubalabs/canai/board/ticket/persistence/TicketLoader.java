@@ -19,10 +19,12 @@ final class TicketLoader {
   private final TicketBoard board;
   private final Map<String, Map<String, TicketDocument<?>>> documents = new HashMap<>();
   private final String interviews;
+  private final String attempts;
 
   TicketLoader(TicketBoard board, TicketDocuments formats) {
     this.board = board;
     interviews = formats.interviewRounds().folder();
+    attempts = formats.subtaskAttempts().folder();
     for (final TicketDocument<?> document : formats.children()) {
       documents.computeIfAbsent(document.folder(), key -> new HashMap<>())
           .put(document.metadata(), document);
@@ -32,7 +34,7 @@ final class TicketLoader {
   CachedTicket load(Path directory, CachedTicket previous) throws IOException {
     final TicketFiles files = board.files();
     files.requireDirectory(directory);
-    final TicketTree tree = TicketTree.scan(directory);
+    final TicketTree tree = TicketTree.scan(directory, directory.resolve(attempts));
     if (previous != null && tree.unchanged(previous.tree())) {
       return previous;
     }

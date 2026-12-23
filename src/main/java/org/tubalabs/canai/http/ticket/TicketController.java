@@ -29,6 +29,7 @@ import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.actions.TicketActionManager;
 import org.tubalabs.canai.board.ticket.actions.TicketActionState;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
@@ -51,7 +52,7 @@ class TicketController {
 
   @GetMapping
   ModelAndView view(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
-      HttpSession session) throws IOException {
+      @RequestParam(defaultValue = "0") int item, HttpSession session) throws IOException {
     if (!startup.ready()) {
       return new ModelAndView("redirect:/setup");
     }
@@ -68,7 +69,16 @@ class TicketController {
       return new ModelAndView("redirect:/r/{id}/tickets/" + candidate.get().value()
           + "/candidate#" + key.value());
     }
-    return page.view(board, session, view, key);
+    final ModelAndView result = page.view(board, session, view, key);
+    if (view.metadata(key).type() == TicketType.SEQUENTIAL) {
+      final TicketGitRepoStorage live = tickets.forBoard(board);
+      final SubtaskPage list = live.readSnapshot(key,
+          () -> SubtaskPage.read(live.subtasks(), key, item));
+      result.addObject("subtaskPage", list)
+          .addObject("itemFailure", list.state().failure().filter(idValue -> view.blocker(key)
+              .filter(blocker -> blocker.reference().equals(idValue)).isPresent()).isPresent());
+    }
+    return result;
   }
 
   @GetMapping("/report-images/{imageId}")

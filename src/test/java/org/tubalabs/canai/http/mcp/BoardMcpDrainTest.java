@@ -51,6 +51,7 @@ import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
+import org.tubalabs.canai.app.ticket.execution.SubtaskCommand;
 import org.tubalabs.canai.app.ticket.execution.TestingOperations;
 import org.tubalabs.canai.app.ticket.execution.WorkDrain;
 import org.tubalabs.canai.integration.ai.McpConnection;
@@ -121,6 +122,21 @@ class BoardMcpDrainTest {
     mvc.perform(post("/r/team-1/tickets")).andExpect(status().isServiceUnavailable());
     mvc.perform(post(PATH + "/edit")).andExpect(status().isServiceUnavailable());
     mvc.perform(put(PATH)).andExpect(status().isServiceUnavailable());
+  }
+
+  @Test
+  void sequentialCheckpointUsesTheBoundExchange(@Autowired MockMvc mvc,
+      @Autowired BoardMcpAccess access) throws Exception {
+    final UUID exchange = UUID.randomUUID();
+    doReturn(Optional.of("CONTINUE")).when(testing).subtask(board, exchange,
+        new SubtaskCommand("complete", 111, 112, "Unit checks passed"));
+    try (final McpConnection writer = access.connectWrite(board, Optional.empty(),
+        exchange, Duration.ofMinutes(1), true).orElseThrow()) {
+      final JsonNode result = call(mvc, writer.token(), "refresh_testing", Map.of("subtask",
+          Map.of("action", "complete", "sequence", 111, "item", 112,
+              "evidence", "Unit checks passed")));
+      assertThat(result.at("/content/0/text").asText()).isEqualTo("CONTINUE");
+    }
   }
 
   @Test

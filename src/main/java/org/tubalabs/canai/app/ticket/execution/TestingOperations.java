@@ -14,6 +14,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.prompts.contract.ResponseContract;
@@ -47,7 +48,9 @@ public final class TestingOperations {
       final TestingSession session = new TestingSession(
           new TicketMergePlan(execution, board, boards, git), settings, dependencies, workspace,
           TicketWorkspace.directory(runtime, execution.board(), execution.id()), request.type(),
-          attempt, settings.loadBranches(execution.board()), contract);
+          attempt, settings.loadBranches(execution.board()), contract,
+          execution.ticket().type() == TicketType.SEQUENTIAL
+              ? execution.store().subtasks().names(execution.id()).lines().toList() : List.of());
       if (sessions.putIfAbsent(request.id(), session) != null) {
         throw new AgentException("Implementation already attached.");
       }
@@ -63,6 +66,25 @@ public final class TestingOperations {
 
   public Optional<String> invoke(BoardBaseDbo board, UUID exchange, Optional<String> source,
       Optional<String> target, List<String> reviewed, List<?> goalResults) {
+    return withSession(board, exchange, session -> source.isEmpty() ? session.refresh()
+        : session.publish(source.orElseThrow(), target.orElseThrow(), reviewed, goalResults));
+  }
+
+  public Optional<String> subtask(BoardBaseDbo board, UUID exchange, SubtaskCommand command) {
+    return withSession(board, exchange, session -> {
+      if (session.current().type() != TicketType.SEQUENTIAL) {
+        return "BLOCKED This ticket has no ordered list.";
+      }
+      return session.execution().owned(() -> new SubtaskCheckpoints(session).apply(command));
+    });
+  }
+
+  @FunctionalInterface
+  private interface Action {
+    String apply(TestingSession session) throws IOException;
+  }
+
+  private Optional<String> withSession(BoardBaseDbo board, UUID exchange, Action action) {
     final TestingSession session = sessions.get(exchange);
     if (session == null || !board.equals(session.execution().board())) {
       return Optional.empty();
@@ -72,8 +94,7 @@ public final class TestingOperations {
         return Optional.empty();
       }
       try {
-        return Optional.of(source.isEmpty() ? session.refresh()
-            : session.publish(source.orElseThrow(), target.orElseThrow(), reviewed, goalResults));
+        return Optional.of(action.apply(session));
       } catch (final IOException e) {
         return Optional.of("BLOCKED Check board settings and source checkout access.");
       } catch (final RuntimeException e) {

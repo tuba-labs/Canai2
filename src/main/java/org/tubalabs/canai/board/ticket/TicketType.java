@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.ticket;
 
 public enum TicketType {
   IMPLEMENTATION,
+  SEQUENTIAL,
   MICRO_IMPLEMENTATION,
   TEST_FEATURE,
   MAINTENANCE,
@@ -15,6 +16,6 @@ public enum TicketType {
   }
 
   public boolean standardImplementation() {
-    return this == IMPLEMENTATION || this == CODE_HEALTH;
+    return this == IMPLEMENTATION || this == SEQUENTIAL || this == CODE_HEALTH;
   }
 }

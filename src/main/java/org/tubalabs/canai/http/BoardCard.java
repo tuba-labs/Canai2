@@ -14,6 +14,7 @@ import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOriginDbo;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
@@ -28,7 +29,8 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
                  Optional<TicketAttentionView> attention, Optional<ManualTestCard> manual,
                  Optional<TicketMergeDbo> tested,
                  Dependencies dependencies, TicketRepairView repair, Optional<String> mergeRetry,
-                 Optional<RetrySelection> retry, Optional<UUID> recoveryAttempt) {
+                 Optional<RetrySelection> retry, Optional<UUID> recoveryAttempt,
+                 String subtaskLabel) {
   static BoardCard read(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketCostEstimator estimator) {
     final Optional<TicketAttentionView> attention = attention(store, ticket);
@@ -40,7 +42,9 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
         TicketRepairView.read(store, ticket, Optional.empty()),
         new MergeRetries(store).progress(ticket),
         attention.flatMap(view -> retry(store, ticket)),
-        attention.flatMap(view -> recoveryAttempt(store, ticket)));
+        attention.flatMap(view -> recoveryAttempt(store, ticket)),
+        ticket.type() == TicketType.SEQUENTIAL ? store.subtasks().progress(ticket.id()).label()
+            : "");
   }
 
   private static Optional<UUID> recoveryAttempt(TicketGitRepoStorage store, TicketMetadata ticket) {

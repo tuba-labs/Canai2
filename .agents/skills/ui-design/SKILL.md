@@ -1,22 +1,47 @@
 ---
-name: settings-ui
-description: Use when modifying settings or configuration views.
+name: ui-design
+description: Use for all Canai UI changes, from board views and dialogs to settings.
 ---
 
-Follow JetBrains-style settings design.
+Identify the user's task and the closest existing Canai view. Reuse its
+interaction patterns, shared template fragments and the theme variables in
+`src/main/resources/static/app.css`. Make the current state and next action
+easy to find.
 
-- Group related settings into logically named sections.
-- Use a consistent two-column layout: label on the left, control on the right.
-- Align labels and controls across rows.
-- Use consistent control widths, heights and spacing.
-- Arrange settings in a logical order, not implementation order.
-- Use subtle separators between sections rather than cards.
-- Keep descriptions directly below their associated setting.
-- Reorganize existing settings when adding new ones if necessary.
-- Keep the interface compact, predictable and visually consistent.
-- When a color picker has a **No color** checkbox, leave the swatch and color
-  value blank while checked, including on initial load. Keep the picker usable.
-  Choosing a color clears the checkbox. Unchecking it restores the current color.
+## Choice controls
+
+- For independent flags or multiple selections, keep checkboxes.
+- For a single choice, count the full option set before temporary filtering or
+  disabling. Count meaningful choices like **All** even with an empty value.
+  Exclude prompts like **Choose…**.
+- With 2–6 choices, always show all options in a `.segments` group. Wrap each
+  native `<input type="radio">` in a label and give the radios the same `name`.
+  With 7 or more, choose the control that fits the task.
+  For example, the Investigation picker calls for six Source segments including
+  **All sources**. Field can stay a seven-choice select. Results use checkboxes.
+- Preserve the accessible group label, submitted names and values, defaults,
+  disabled states, validation and when filtering or saving runs. Keep selection
+  and keyboard focus on refresh while the choice remains available.
+- Let long labels wrap and segments stack on narrow screens. Remove the group's
+  height cap locally if it hides choices. See the Dashboard filters
+  (`board/dashboard.html`, `dashboard-filters.js`) and ticket statistics
+  (`fragments/ticket-statistics.html`) for dynamic and static groups.
+
+## Settings
+
+Use a compact JetBrains layout for settings. Group and order settings by task
+in named sections. Use subtle dividers and avoid cards. Regroup existing
+settings as needed. Align labels on the left and controls on the right in two
+columns, with consistent widths, heights and spacing. Put descriptions directly
+below their settings.
+
+## Color pickers
+
+When a color picker has a **No color** checkbox, leave the swatch and color
+value blank while checked, including on initial load. Keep the picker usable.
+Choosing a color clears the checkbox. Unchecking it restores the current color.
+
+## Page layout and navigation
 
 Center width-constrained pages horizontally as one column, including headings,
 notices, validation errors, forms, feedback and actions. Keep global navigation
@@ -57,3 +82,15 @@ and what a user can recover after reopening the page.
 - Clear busy state and restore controls and focus on success, failure, explicit
   cancellation or confirmed handoff. Explain how to check an uncertain result.
   Never automatically replay an interrupted write.
+
+## Check the affected flow
+
+- Walk through the task in a browser in light and dark themes. Try a narrow
+  screen and long text. Check that all segments, their labels, selection and
+  focus ring stay visible without clipping or scrolling within the group.
+- Tab into and out of the group, use arrow keys and Space to choose, then
+  refresh the options and repeat. Check focus, selection and disabled choices.
+  Inspect the submitted data for the expected single name and value, including
+  the default after reset. Verify when the filter runs or the change is saved.
+- Exercise relevant empty, loading and error states. Check that the user can
+  recover and finish the task once controls and focus return.

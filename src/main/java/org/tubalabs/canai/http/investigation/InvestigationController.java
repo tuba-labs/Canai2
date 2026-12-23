@@ -76,6 +76,7 @@ import org.tubalabs.canai.board.memories.InvestigationKnowledge.Target;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.http.BoardBatchResponse;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.investigation.InvestigationBatch.Action;
@@ -203,7 +204,8 @@ class InvestigationController {
     if (access.exists(board, key)) {
       throw new InvestigationConflict("Open a fresh category investigation.");
     }
-    return chat(board, key, true, Optional.empty(), Optional.empty(), Optional.empty(), session)
+    return chat(board, key, false, true, Optional.empty(), Optional.empty(), Optional.empty(),
+        session)
         .addObject("sourceCategory", draft);
   }
 
@@ -225,6 +227,7 @@ class InvestigationController {
 
   @GetMapping("/{key}")
   ModelAndView chat(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam(defaultValue = "false") boolean sequential,
       @RequestParam(defaultValue = "false") boolean draft, @RequestParam Optional<String> ticket,
       @RequestParam Optional<UUID> dreamRun, @RequestParam Optional<UUID> dreamReview,
       HttpSession session) throws IOException {
@@ -241,6 +244,7 @@ class InvestigationController {
     return new ModelAndView("board/investigation")
         .addObject("yolo", policy)
         .addObject("draft", unsaved)
+        .addObject("openingQuestion", unsaved && sequential ? SubtaskList.QUESTION : null)
         .addObject("canAddContext", unsaved && (source == null || !tickets.forBoard(board)
             .isYolo(source)))
         .addObject("sourceTicket", source)
@@ -387,7 +391,9 @@ class InvestigationController {
         ? Optional.of(access.snapshot(board, ticket.get())) : Optional.empty();
     final InvestigationRoom room = source.filter(InvestigationTicket::privateTicket).isPresent()
         ? investigations.room(board, key, true) : access.room(board, key);
-    room.send(revision, new InvestigationMessage(kind, text,
+    final String message = "new".equals(revision) && fields.containsKey("sequential")
+        ? SubtaskList.discovery(text) : text;
+    room.send(revision, new InvestigationMessage(kind, message,
         TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, expertise,
         interview, order.selection(harnesses,
             template.isPresent() ? templates.available(board, template.get()) : null,
