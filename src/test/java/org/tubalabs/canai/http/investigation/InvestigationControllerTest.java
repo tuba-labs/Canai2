@@ -3895,7 +3895,8 @@ class InvestigationControllerTest {
     question(mvc, "Export CSV from /settings and /reports");
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
         .param("revision", room.read().revision()).param("interview", "BREAKDOWN")
-        .param("template", fields.id().toString()).param("designEngine.harness", "fixture"))
+        .param("template", fields.id().toString()).param("designEngine.harness", "fixture")
+        .param("implementationEngine.harness", "fixture"))
         .andExpect(status().isAccepted());
     final Pending interview = pending.poll(5, TimeUnit.SECONDS);
     assertThat(interview.request().prompt()).contains("Never ask the user for placeholder values");
@@ -3922,6 +3923,15 @@ class InvestigationControllerTest {
     assertThat(turn.proposal(1).proposedTestableGoals()).containsOnlyOnce("Reload /settings");
     assertThat(turn.proposal(2).proposedTestableGoals()).containsOnlyOnce("Reload /reports");
     assertThat(turn.proposals().toString()).doesNotContain("${url}", "${detail}");
+    for (int number = 1; number <= 2; number++) {
+      final String url = number == 1 ? "/settings" : "/reports";
+      final String editor = body(mvc.perform(get("/r/" + board.id() + "/tickets/new")
+          .param("investigation", chat.header().id().toString())
+          .param("turn", turn.message().id().toString()).param("proposal", "" + number)
+          .param("revision", chat.revision())).andExpect(status().isOk()).andReturn());
+      assertThat(editor).contains("Export at " + url, "In view at " + url, "Reload " + url)
+          .doesNotContain("${url}", "Fill ticket template");
+    }
   }
 
   @Test
