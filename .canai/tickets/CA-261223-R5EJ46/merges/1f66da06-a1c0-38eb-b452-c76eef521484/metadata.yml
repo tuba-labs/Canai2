@@ -1,0 +1,9 @@
+ticketId: "CA-261223-R5EJ46"
+id: "1f66da06-a1c0-38eb-b452-c76eef521484"
+source: "849fc5bce4f75eb669bb7b6cd9b476dc430ab9fe"
+inputs:
+  sourceBranch: "canai/CA-261223-R5EJ46"
+  source: "849fc5bce4f75eb669bb7b6cd9b476dc430ab9fe"
+  targetBranch: "test"
+  target: "ce98dfbffd832635ff6e620708ffd3f0a8817ac9"
+publicationIteration: 1

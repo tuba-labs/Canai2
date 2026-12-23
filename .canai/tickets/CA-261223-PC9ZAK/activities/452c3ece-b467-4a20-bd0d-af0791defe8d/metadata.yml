@@ -1,0 +1,10 @@
+ticketId: "CA-261223-PC9ZAK"
+id: "452c3ece-b467-4a20-bd0d-af0791defe8d"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "c4f26e94-fe0a-4446-8912-16ea0509208c"
+interval:
+  startMs: 1784543
+  endMs: 1785627
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
