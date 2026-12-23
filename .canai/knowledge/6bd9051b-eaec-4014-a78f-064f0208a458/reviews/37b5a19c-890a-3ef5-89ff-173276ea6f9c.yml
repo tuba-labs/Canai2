@@ -10,6 +10,25 @@ proposal: !<update>
     \ AI opens a read-only investigation with the editor snapshot and permitted board\
     \ evidence. The subject stays separate from Expertise. Recommendations remain\
     \ accessible on their original replies until explicitly applied after review."
+publication:
+  revision: "0a097f993a5d3694c7fd59116bc6a3b63eb91ec32a8c9d948d3692fe86564853"
+  result:
+    memoryId: "0e772080-4cce-33ab-8354-8de883c16f16.md"
+    isFact: false
+    category:
+    - "prompts"
+    memorySummary: "Separate repository skill drafting from category investigations."
+    memory: "Repository skill Ask AI uses only the editor draft, request and selected\
+      \ Lessons. Acceptance edits the draft and a person saves it. Category Write\
+      \ with AI opens a read-only investigation with the editor snapshot and permitted\
+      \ board evidence. The subject stays separate from Expertise. Recommendations\
+      \ remain accessible on their original replies until explicitly applied after\
+      \ review."
+    entryId: "22ec2745-648a-3ea4-b037-cbf5b607f68d"
+    title: "Keep instruction assistance scoped to the editor and under human control."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-23T02:22:34.860572900Z"
 origin:
   ticketId: "CA-261223-RNJG7R"
   exchange: "6bd9051b-eaec-4014-a78f-064f0208a458"
