@@ -1,0 +1,1 @@
+Product knowledge lists display and sort entries by Summary. Searching finds entries by summary or entry text.

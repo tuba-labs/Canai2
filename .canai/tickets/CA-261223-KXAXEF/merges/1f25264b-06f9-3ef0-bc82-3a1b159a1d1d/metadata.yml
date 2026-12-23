@@ -1,0 +1,9 @@
+ticketId: "CA-261223-KXAXEF"
+id: "1f25264b-06f9-3ef0-bc82-3a1b159a1d1d"
+source: "bfca40f1062b9cceb0c8a6a1e0356dea304234dc"
+inputs:
+  sourceBranch: "canai/CA-261223-KXAXEF"
+  source: "bfca40f1062b9cceb0c8a6a1e0356dea304234dc"
+  targetBranch: "test"
+  target: "c92c19b2423e6292270180216cfc4850ef227273"
+publicationIteration: 1

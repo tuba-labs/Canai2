@@ -1,0 +1,2 @@
+Ran investigation, Dreaming, regression decision, proposal and migration scenarios with fixture replies.
+Observed: Creation and updates succeeded without titles. Migration preserved the summary when extending an entry.

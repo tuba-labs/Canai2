@@ -1,0 +1,10 @@
+ticketId: "CA-261223-67VPSH"
+id: "be2f45f4-c7ac-44c8-b0be-9b0b26aa17d7"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "5e4d0242-23a5-4320-883e-2de857533162"
+interval:
+  startMs: 6533851
+  endMs: 6535204
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

@@ -1,0 +1,1 @@
+Lessons and the existing knowledge suggestion and approval workflows retain their current behaviour.

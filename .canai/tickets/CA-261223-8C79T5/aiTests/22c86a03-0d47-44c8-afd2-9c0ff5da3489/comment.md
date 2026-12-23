@@ -1,0 +1,2 @@
+Ran Lesson, suggestion, approval and recovery tests and checked the Lesson editor in Chrome.
+Observed: Lessons remained separate with required summaries. Approval, rejection, stale edits and replay protection passed.
