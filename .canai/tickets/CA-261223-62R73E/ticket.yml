@@ -1,8 +1,9 @@
 id: "CA-261223-62R73E"
-version: 1
+version: 2
 title: "in cache add a button next to each cache to \"empty now\""
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "MICRO_IMPLEMENTATION"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-23T17:20:29.5108929Z"
