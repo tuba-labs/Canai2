@@ -25,6 +25,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -127,6 +130,7 @@ import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.http.FormToken;
@@ -239,8 +243,10 @@ class InvestigationControllerTest {
     path = "/r/" + id + "/investigations/" + key;
   }
 
-  @Test
-  void sequentialDiscovery(@Autowired MockMvc mvc, @Autowired InvestigationManager manager,
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void sequentialDiscovery(boolean nativeType, @Autowired MockMvc mvc,
+      @Autowired InvestigationManager manager,
       @Autowired BoardTicketManager tickets) throws Exception {
     final UUID key = UUID.randomUUID();
     final String url = "/r/" + board.id() + "/investigations/" + key;
@@ -252,11 +258,15 @@ class InvestigationControllerTest {
         .param("sequential", "true"))
         .andExpect(status().isAccepted());
     final Pending chat = pending.poll(5, TimeUnit.SECONDS);
-    assertThat(chat.request().prompt()).contains(SubtaskList.QUESTION, "Check every named unit");
-    final UUID file = UUID.randomUUID();
-    final String proposal = proposals(file, true).replace("\"" + file + "\"", "")
-        .replace("Apply", "Check units\\n## Ordered subtasks\\nWest\\nEast");
-    assertThat(tool(chat.request(), "stage_ticket_drafts", proposal)).contains("Staged");
+    assertThat(chat.request().prompt()).contains(SubtaskList.QUESTION, "Check every named unit",
+        "exactly one SEQUENTIAL proposal");
+    assertThat(tool(chat.request(), "stage_ticket_drafts", proposals(UUID.randomUUID(), false)))
+        .contains("Propose one sequential parent");
+    final ObjectNode proposal = sequentialDraft("Check units\n## Ordered subtasks\nWest\nEast");
+    if (!nativeType) {
+      ((ObjectNode) proposal.at("/tickets/0")).remove("work");
+    }
+    assertThat(tool(chat.request(), "stage_ticket_drafts", proposal.toString())).contains("Staged");
     chat.complete(ANSWER, thread);
     final InvestigationRoom saved = manager.room(board, key);
     await().until(() -> !saved.running());
@@ -272,6 +282,65 @@ class InvestigationControllerTest {
       assertThat(SubtaskList.parse(draft.text()).ordered()).containsExactly("West", "East");
     });
     assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
+  }
+
+  private static ObjectNode sequentialDraft(String text) throws IOException {
+    final JsonMapper json = new JsonMapper();
+    final ObjectNode drafts = (ObjectNode) json.readTree(proposals(UUID.randomUUID(), true));
+    final ObjectNode draft = (ObjectNode) drafts.at("/tickets/0");
+    draft.putArray("attachmentIds");
+    draft.put("text", text).putObject("work").put("type", "SEQUENTIAL")
+        .put("scope", "").put("resource", "");
+    return drafts;
+  }
+
+  @Test
+  void ordinaryChatAdvertisesAndStagesSequentialWork(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager boards) throws Exception {
+    final Pending run = discussion(mvc, "One sequential ticket to check West then East.");
+    final JsonMapper json = new JsonMapper();
+    final String list = creationCall(mvc, run.request().mcp().orElseThrow().token(), """
+        {"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}
+        """);
+    final JsonNode tool = json.readTree(list).at("/result/tools").valueStream()
+        .filter(item -> "stage_ticket_drafts".equals(item.path("name").asText()))
+        .findFirst().orElseThrow();
+    assertThat(tool.path("description").asText()).contains("SEQUENTIAL", "## Ordered subtasks");
+    final Schema schema = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
+        .getSchema(tool.path("inputSchema"));
+    final ObjectNode input = sequentialDraft("Check units\r\n## Ordered subtasks\r\nWest\r\nEast");
+    assertThat(schema.validate(input)).isEmpty();
+    assertThat(tool(run.request(), "stage_ticket_drafts", input.toString())).contains("Staged");
+    run.complete(ANSWER, thread);
+    final Conversation.Turn turn = finished().latest().orElseThrow();
+    assertThat(turn.proposals()).singleElement().satisfies(draft -> {
+      assertThat(draft.work().type()).isEqualTo(TicketType.SEQUENTIAL);
+      assertThat(draft.text()).isEqualTo("Check units\n\n## Ordered subtasks\nWest\nEast");
+    });
+    assertThat(boards.forBoard(board).tickets().listActive()).isEmpty();
+  }
+
+  @Test
+  void correctsRejectedSequencesInTheSameFollowUp(@Autowired MockMvc mvc) throws Exception {
+    question(mvc, "Check West and then East.");
+    final Pending run = discussion(mvc, "Make one Sequential subtasks ticket for both.");
+    assertThat(run.request().thread()).contains(new HarnessThread(thread, false));
+    final String tool = "stage_ticket_drafts";
+    assertThat(tool(run.request(), tool, sequentialDraft("## Ordered subtasks\nWest").toString()))
+        .contains("shared instructions before ## Ordered subtasks");
+    assertThat(tool(run.request(), tool, sequentialDraft("Check\n# Ordered subtasks\nWest")
+        .toString())).contains("exact heading ## Ordered subtasks");
+    final ObjectNode batch = sequentialDraft("Check\n## Ordered subtasks\nWest");
+    batch.withArray("tickets").add(sequentialDraft("Check\n## Ordered subtasks").at("/tickets/0"));
+    assertThat(tool(run.request(), tool, batch.toString()))
+        .contains("at least one subtask after ## Ordered subtasks");
+    assertThat(room.read().latest().orElseThrow().proposals()).isEmpty();
+    final String valid = sequentialDraft("Check\n## Ordered subtasks\nWest\nEast").toString();
+    assertThat(tool(run.request(), tool, valid)).contains("Staged");
+    run.complete(ANSWER, thread);
+    assertThat(finished().latest().orElseThrow().proposals()).singleElement()
+        .satisfies(draft -> assertThat(SubtaskList.parse(draft.text()).ordered())
+            .containsExactly("West", "East"));
   }
 
   @Test
@@ -2227,6 +2296,136 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void mentioningSubtasksDoesNotConvertAnImplementation(@Autowired MockMvc mvc)
+      throws Exception {
+    final Pending chat = discussion(mvc, "An Implementation ticket about subtask headings.");
+    final ObjectNode draft = sequentialDraft("Document this example\n## Ordered subtasks\nWest");
+    ((ObjectNode) draft.at("/tickets/0/work")).put("type", "IMPLEMENTATION");
+    assertThat(tool(chat.request(), "stage_ticket_drafts", draft.toString())).contains("Staged");
+    chat.complete(ANSWER, thread);
+    final Conversation.Turn turn = finished().latest().orElseThrow();
+    assertThat(turn.proposal(1).work().type()).isEqualTo(TicketType.IMPLEMENTATION);
+    assertThat(turn.proposal(1).text()).isEqualTo(draft.at("/tickets/0/text").asText());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void registersOneSequentialParentFromReopenedChat(boolean manual, @Autowired MockMvc mvc,
+      @Autowired BoardTicketManager boards, @Autowired BoardMemoryManager memories,
+      @Autowired BoardBaseService bases) throws Exception {
+    memories.forBoard(board).createCategory("Storage");
+    final TicketId base = prerequisite(boards);
+    final EngineChoice planner = new EngineChoice("fixture", new AIModel("planner"), AIEffort.LOW);
+    final EngineChoice coder = new EngineChoice("fixture", new AIModel("coder"), AIEffort.HIGH);
+    when(harness.supportedChoices()).thenReturn(List.of(planner, coder));
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("units.txt", "text/plain",
+        () -> new ByteArrayInputStream("West\nEast".getBytes(StandardCharsets.UTF_8)));
+    room.send(room.read().revision(), Kind.CHAT, "Check West then East.", List.of(file),
+        Optional.empty());
+    pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread);
+    room.archive(finished().revision());
+    room.change(room.read().revision(), "Units", false);
+    final Pending chat = discussion(mvc, "One Sequential subtasks ticket. Wait for " + base);
+    assertThat(chat.request().thread()).contains(new HarnessThread(thread, false));
+    final String reference = "${attachment:" + file.id() + "}";
+    final ObjectNode input = sequentialDraft(
+        "Check " + reference + "\n## Ordered subtasks\nWest\nEast");
+    final ObjectNode draft = (ObjectNode) input.at("/tickets/0");
+    draft.putArray("categories").add("Storage");
+    draft.putArray("attachmentIds").add(file.id().toString());
+    draft.putArray("dependsOnTicketIds").add(base.value());
+    draft.putArray("proposedTestableGoals").add("Report for " + reference);
+    draft.withObject("/designEngine").put("model", "planner").put("effort", "LOW");
+    draft.withObject("/implementationEngine").put("model", "coder").put("effort", "HIGH");
+    assertThat(tool(chat.request(), "stage_ticket_drafts", input.toString())).contains("Staged");
+    chat.complete(ANSWER, thread);
+    final InvestigationStore reopened =
+        new InvestigationStore(bases.sourceCheckoutDirectory(board));
+    final Conversation saved = reopened.read(finished().header().id());
+    final Conversation.Turn turn = saved.latest().orElseThrow();
+    assertThat(turn.proposals()).hasSize(1);
+    assertThat(turn.promotions()).isEmpty();
+    mvc.perform(get(path + "/snapshot")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.history[1].proposals[0].work.type").value("SEQUENTIAL"));
+    final TicketGitRepoStorage store = boards.forBoard(board);
+    assertThat(store.tickets().listActive()).hasSize(1);
+    if (manual) {
+      editSequence(mvc, saved, turn, file.id(), base, reference);
+    } else {
+      final Selection selection = PromotionPlan.suggested(turn, 1, false, false, true, List.of());
+      promote(mvc, new JsonMapper().writeValueAsString(Map.of("revision", saved.revision(),
+          "turn", turn.message().id(), "selected", List.of(selection))))
+          .andExpect(status().isNoContent());
+    }
+    final TicketId id = room.read().suggestions(turn.message().id()).promotions().getFirst()
+        .ticketId();
+    verifySequence(store, id, manual, base, planner, coder);
+    mvc.perform(get("/r/" + board.id() + "/tickets/" + id).session(session))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString(store.subtasks().names(id))));
+  }
+
+  private static void verifySequence(TicketGitRepoStorage store, TicketId id, boolean manual,
+      TicketId base, EngineChoice planner, EngineChoice coder) {
+    assertThat(store.tickets().listActive()).hasSize(2);
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    assertThat(ticket.type()).isEqualTo(TicketType.SEQUENTIAL);
+    assertThat(ticket.title()).isEqualTo(manual ? "Reviewed" : "Draft");
+    assertThat(ticket.priority()).isEqualTo(manual ? TicketPriority.HIGH : TicketPriority.MEDIUM);
+    assertThat(ticket.ready()).isFalse();
+    assertThat(ticket.suggestedDesignEngine()).isEqualTo(planner);
+    assertThat(ticket.suggestedImplementationEngine()).isEqualTo(coder);
+    assertThat(store.dependencies().list(id)).containsExactly(base);
+    assertThat(store.categories().list(id)).extracting(item -> item.categoryId())
+        .containsExactly("Storage");
+    assertThat(store.attachments().list(id)).extracting(item -> item.originalFilename())
+        .containsExactly("units.txt");
+    final String copied = "${attachment:" + store.attachments().list(id).getFirst().id() + "}";
+    assertThat(ticket.text()).isEqualTo((manual ? "Audit " : "Check ") + copied);
+    assertThat(store.children(id).goals()).extracting(goal -> goal.text())
+        .containsExactly((manual ? "Audit report for " : "Report for ") + copied);
+    assertThat(store.subtasks().names(id)).isEqualTo(manual ? "East\nNorth\nWest" : "West\nEast");
+    final SubtaskProgressDbo progress = store.subtasks().progress(id);
+    assertThat(progress.item()).isOne();
+    assertThat(progress.total()).isEqualTo(manual ? 3 : 2);
+    assertThat(progress.current()).isEqualTo(manual ? "East" : "West");
+  }
+
+  private void editSequence(MockMvc mvc, Conversation saved, Conversation.Turn turn, UUID file,
+      TicketId base, String reference) throws Exception {
+    final String tickets = "/r/" + board.id() + "/tickets";
+    final MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+    params.set("investigation", saved.header().id().toString());
+    params.set("turn", turn.message().id().toString());
+    params.set("revision", saved.revision());
+    params.set("proposal", "1");
+    final String page = body(mvc.perform(get(tickets + "/new").session(session).params(params))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(page).contains("value=\"SEQUENTIAL\" selected", "Check " + reference,
+        "name=\"subtasks\"", "West\nEast", "Keep prerequisite " + base, "units.txt",
+        "Storage", "planner", "coder", "Report for " + reference)
+        .doesNotContain("## Ordered subtasks");
+    params.set("ticketToken", token);
+    params.set("ticketType", "SEQUENTIAL");
+    params.set("title", "Reviewed");
+    params.set("description", "Audit " + reference);
+    params.set("subtasks", "East\nNorth\nWest");
+    params.set("priority", "HIGH");
+    params.set("goals", "Audit report for " + reference);
+    params.set("retainedAttachments", file.toString());
+    params.set("categoryIds", "Storage");
+    params.set("dependsOn", base.value());
+    params.set("designEngine.harness", "fixture");
+    params.set("designEngine.model", "planner");
+    params.set("designEngine.effort", "LOW");
+    params.set("implementationEngine.harness", "fixture");
+    params.set("implementationEngine.model", "coder");
+    params.set("implementationEngine.effort", "HIGH");
+    mvc.perform(post(tickets).session(session).params(params))
+        .andExpect(status().is3xxRedirection());
+  }
+
+  @Test
   void fullEditorCreatesReviewedPrerequisitesAndRedirectsToTheEditedTicket(@Autowired MockMvc mvc,
       @Autowired BoardTicketManager boards) throws Exception {
     final TicketId base = prerequisite(boards);
@@ -2924,6 +3123,72 @@ class InvestigationControllerTest {
       assertThat(answer.size()).isEqualTo(EXPORT_LIMIT);
     });
     assertThat(review.completion().isCancelled()).isTrue();
+  }
+
+  @Test
+  void reviewedTemplateAndEditOnlyExtendSharedInstructions(@Autowired MockMvc mvc,
+      @Autowired TicketTemplates templates, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    enableEditing(settings);
+    final TicketTemplateDbo fields = TicketTemplateDbo.builder().id(UUID.randomUUID())
+        .revision(UUID.randomUUID()).name("Checks").description("Document ${area}.")
+        .goals(1).build();
+    templates.save(board, new TicketTemplate(fields, List.of("Record results."), List.of()),
+        Optional.empty());
+    question(mvc, "Check West then East, then revisit West.");
+    mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", finished().revision()).param("kind", "SINGLE")
+        .param("text", "One Sequential subtasks ticket")
+        .param("designEngine.harness", "fixture").param("implementationEngine.harness", "fixture")
+        .param("template", fields.id().toString())).andExpect(status().isAccepted());
+    final Pending fork = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(fork.request().prompt()).contains("one parent with work.type SEQUENTIAL",
+        "Create exactly one ticket", "Document ${area}.");
+    final ObjectNode input = sequentialDraft("Check units\n## Ordered subtasks\nWest\nEast\nWest");
+    ((ObjectNode) input.at("/tickets/0")).putObject("templateValues").put("area", "changes");
+    submitDrafts(fork, input.toString());
+    final Pending edit = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(edit.request().prompt()).contains("Document changes.", "## Ordered subtasks");
+    edit.complete("""
+        [{"number":1,"title":"Unit checks","goals":[],
+          "text":"Inspect each unit.\\n## Ordered subtasks\\nWest\\nEast\\nWest"}]
+        """, UUID.randomUUID());
+    agree();
+    final Conversation.Turn turn = finished().latest().orElseThrow();
+    assertThat(turn.attempt().draftReview()).contains(ExchangeDbo.DraftReview.REVIEWED);
+    assertThat(turn.proposal(1).proposedTestableGoals()).containsExactly("Record results.");
+    final SubtaskList list = SubtaskList.parse(turn.proposal(1).text());
+    assertThat(list.instructions()).contains("Inspect each unit.")
+        .containsOnlyOnce("Document changes.");
+    assertThat(list.ordered()).containsExactly("West", "East", "West");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"West", "East\nWest", "West\nEast\nSouth", ""})
+  void rejectedRewriteLeavesSequentialDraftEditable(String changed, @Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    enableEditing(settings);
+    final Pending run = discussion(mvc, "One sequential ticket for West then East.");
+    final String draft = sequentialDraft("Check units\n## Ordered subtasks\nWest\nEast").toString();
+    assertThat(tool(run.request(), "stage_ticket_drafts", draft)).contains("Staged");
+    run.complete(ANSWER, thread);
+    final Pending edit = pending.poll(5, TimeUnit.SECONDS);
+    if (changed.isEmpty()) {
+      edit.completion().completeExceptionally(new IOException("Offline"));
+    } else {
+      edit.complete(edited("Revised").replace("Keep CSV headers.",
+          "Check\\n## Ordered subtasks\\n" + changed.replace("\n", "\\n")), UUID.randomUUID());
+    }
+    final Conversation chat = finished();
+    final Conversation.Turn turn = chat.latest().orElseThrow();
+    assertThat(turn.attempt().draftReview()).contains(ExchangeDbo.DraftReview.INCOMPLETE);
+    assertThat(turn.attempt().error()).isPresent();
+    assertThat(turn.proposal(1).text()).isEqualTo("Check units\n\n## Ordered subtasks\nWest\nEast");
+    mvc.perform(get("/r/" + board.id() + "/tickets/new").session(session)
+        .param("investigation", chat.header().id().toString()).param("revision", chat.revision())
+        .param("turn", turn.message().id().toString()).param("proposal", "1"))
+        .andExpect(status().isOk()).andExpect(content().string(containsString("West\nEast")));
+    assertThat(pending).isEmpty();
   }
 
   @Test
@@ -4155,6 +4420,9 @@ class InvestigationControllerTest {
     final Pending fork = pending.poll(5, TimeUnit.SECONDS);
     assertThat(fork.request().prompt()).contains("Never ask the user for placeholder values",
         "View at ${url}", "templateValues", "stage_ticket_drafts");
+    assertThat(tool(fork.request(), "stage_ticket_drafts",
+        sequentialDraft("Check views\n## Ordered subtasks\nHelp").toString()))
+        .contains("template fixes a different ticket type");
     final String proposal = """
         {"title":"Test ${url}","text":"Check navigation.","templateValues":{"url":"%s"},
          "designEngine":{"harness":"fixture","model":null,"effort":null},
