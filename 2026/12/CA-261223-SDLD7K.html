@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Rename categories by stable ID and simplify merges with AKA IDs</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T23:44:58.525337400Z">23 Dec 2026 · 23:44 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Rename categories by stable ID and simplify merges with AKA IDs</h1>
+    <div class="meta">
+      <span>CA-261223-SDLD7K</span>
+      <a href="CA-261223-SDLD7K-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Open Knowledge → Categories and choose Rename beside the selected category. You can correct spelling or capitalization without losing ticket links, colors, instructions or unsaved editor changes.</p>
+      <p>Categories now have permanent identities. Existing tickets, saved templates and investigation selections follow renamed categories. Reusing an old name creates a separate category without inheriting its links.</p>
+      <p>Approved merges keep existing references working through the surviving category. Earlier prompts and conversations retain their original wording, and deleted targets remain visible in Problems.</p>
+      
+      <figure>
+        <a href="CA-261223-SDLD7K-1-0.png">
+          <img src="CA-261223-SDLD7K-1-0.png" alt="Dark theme Rename category dialog with UI entered and Cancel and Rename actions.">
+        </a>
+        <figcaption>Dark theme Rename category dialog with UI entered and Cancel and Rename actions.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-SDLD7K-1-1.png">
+          <img src="CA-261223-SDLD7K-1-1.png" alt="The renamed UI category remains selected with its saved ticket color and instructions.">
+        </a>
+        <figcaption>The renamed UI category remains selected with its saved ticket color and instructions.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T23:44:55.356231100Z">23 Dec 2026 · 23:44 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Upgrade a board with explicit categories and categories inferred from knowledge entries and instructions. Verify one UUID per distinct category, correct resolution of all valid references under existing normalization and legacy alias rules, and missing targets visible in Problems.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Interrupt and resume migration, retry it and reopen the board. Assigned IDs remain unchanged and no links are lost.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>With only one category, verify that Rename appears beside its name and opens a dialog following the Create pattern with the current name prefilled and Rename and Cancel actions. Change the proposed name and cancel. Saved data and unsaved color and instruction edits remain untouched.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Rename the only category from “ui” to “UI”. Unsaved color and instruction edits are protected. The new spelling remains selected after the rename and on reload and appears once in Categories and ticket choices.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Try invalid names, another category&#39;s name or alias, and a stale rename submission. Each leaves saved data and unsaved edits unchanged and shows a recoverable error. For conflicts, the dialog retains the user&#39;s input and explains the conflict. No rename implicitly merges categories.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Rename both an explicitly created category and one inferred from its contents. Rename a populated category twice, including a case-only change. Only the stored name changes. The primary UUID, AKA IDs, color and instructions remain unchanged, Product knowledge and Lessons retain their entry IDs and text, and linked ticket and knowledge files are not rewritten.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>After each rename, verify that cached cards, active and archived tickets, saved ticket templates, investigation selections and new prompts use the current name. Tickets show the category once with the same color and working links. Search finds it by its current name.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Issue a prompt, rename its category, then create a different category using the previous name. The new category receives a fresh UUID and inherits no links or settings. A reply to the earlier prompt still refers to the original category, and the running ticket can finish.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Verify that manual, discovery and investigation merges require human approval, explain how old references will resolve, preserve existing conflict resolution and honor the agreed survivor settings. Merge and delete keeps the destination&#39;s settings.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Merge A into B, then B into C. After restart, A&#39;s and B&#39;s IDs and all inherited AKA IDs resolve directly to C in one board lookup. C retains its primary ID and existing AKA IDs. Only C is selectable among the three, and the retired categories&#39; settings and name aliases are gone.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Reuse A&#39;s former name for a new category. It gets a fresh UUID and inherits no links or settings. Stale edits or deletions targeting the retired A do not affect the survivor.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Leave existing UUID references in place during a merge. A ticket linked to both sides shows the survivor once. Removing the association clears all equivalent links. New associations store the survivor&#39;s primary ID.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Verify that active and archived tickets, Product knowledge, Lessons, saved ticket templates, reusable investigation selections, search, new prompts and running work resolve the survivor correctly through old UUIDs.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Reject a proposed merge. Category identities, settings and associations remain unchanged, and the rejection is recorded to suppress repeat proposals.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Submit a stale merge. Verify that category identities, settings, associations and existing rejection records remain unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Interrupt a merge and verify that recovery leaves no partial changes or duplicate UUID ownership.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Delete the survivor. Its AKA mappings are removed and unresolved ticket links appear in Problems.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Verify that migration, renaming and merging leave historical exchanges, earlier prompts, snapshots, saved knowledge revisions and past investigation turns unchanged, including the category names shown at the time.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>With Knowledge set to read-only, verify that a rename attempt respects existing restrictions and leaves protected Knowledge unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Verify that concurrent edits or an interrupted rename do not cause partial changes or lost edits.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
