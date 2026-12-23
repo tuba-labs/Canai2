@@ -1,0 +1,17 @@
+id: "82e71fb2-693d-3c02-a2ec-3d568e43f5d5"
+sequence: 100
+ticket: "CA-261223-62HZJ4"
+proposal: !<create>
+  filename: "70e2309c-5ac2-36f9-94f8-c25e7281d4a2.md"
+  categories:
+  - "workflow"
+  content: "Release candidate attachments remain downloadable with their captured\
+    \ bytes after source changes. A failed transfer must leave no partially published\
+    \ candidate attachment."
+origin:
+  ticketId: "CA-261223-62HZJ4"
+  exchange: "28b77be1-e7ec-4ec7-a74d-06fcabead7b1"
+  source: "4dd0cea95dfc34e1e7291029bbeb2c8589deb0fa"
+summary: "Keep release candidate attachments independent of their source tickets."
+entryId: "2adc6557-a155-319e-847b-8b3d1c270a8b"
+lesson: false

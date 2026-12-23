@@ -1,0 +1,2 @@
+Ran TicketRegistrationControllerTest#downloadsArchivedCandidateAttachmentAfterSourceReplacement. Archived the candidate, replaced the member file under the same ID and downloaded the candidate copy through MockMvc.
+Observed: HTTP 200 returned the original five bytes, including NUL, CRLF and 0xFF, with the source ticket ID and original filename in Content-Disposition. The candidate record retained text/csv.

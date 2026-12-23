@@ -1,0 +1,2 @@
+Ran both CandidateAttachmentsTest#discardsTheWholeSnapshotOnTransferErrorOrShortRead cases. After one complete transfer, the second wrote one byte and then threw an IOException or returned a short count.
+Observed: Both attempts left the draft unchanged, with no active release, membership, snapshot or candidate attachment files. Source records and bytes remained intact. Retrying captured both files successfully.

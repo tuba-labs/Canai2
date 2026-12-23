@@ -1,0 +1,15 @@
+ticketId: "CA-261223-62HZJ4"
+id: "28b77be1-e7ec-4ec7-a74d-06fcabead7b1"
+successfullyCalled: true
+timestamp: "2026-12-23T19:12:52.2029571Z"
+tokenUse:
+  inputTokens: 7381576
+  cachedInputTokens: 7259795
+  outputTokens: 17266
+sessionId: "01a2a441-eb87-74f1-9f0d-3a10e992d3ed"
+timing:
+  elapsedMs: 1059219
+  testMs: 350475
+  commandMs: 42872
+  modelMs: 478942
+  resourceWaitMs: 0

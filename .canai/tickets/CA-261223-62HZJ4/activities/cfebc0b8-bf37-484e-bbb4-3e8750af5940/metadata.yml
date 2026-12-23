@@ -1,0 +1,10 @@
+ticketId: "CA-261223-62HZJ4"
+id: "cfebc0b8-bf37-484e-bbb4-3e8750af5940"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "28b77be1-e7ec-4ec7-a74d-06fcabead7b1"
+interval:
+  startMs: 190308
+  endMs: 221102
+  activity: "PLANNING"
+  source: "REPORTED"
