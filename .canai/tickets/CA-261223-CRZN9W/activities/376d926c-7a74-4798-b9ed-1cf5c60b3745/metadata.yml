@@ -1,0 +1,10 @@
+ticketId: "CA-261223-CRZN9W"
+id: "376d926c-7a74-4798-b9ed-1cf5c60b3745"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "1792ae59-cf2e-4f41-8605-dfde6089f2c1"
+interval:
+  startMs: 301730
+  endMs: 302868
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

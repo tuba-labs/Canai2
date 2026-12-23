@@ -1,9 +1,8 @@
 id: "CA-261223-CRZN9W"
-version: 2
+version: 4
 title: "Skills should be cached, right now ui lags when you swithc to the tab."
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T00:05:11.0425923Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

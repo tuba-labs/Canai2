@@ -1,0 +1,20 @@
+ticketId: "CA-261223-CRZN9W"
+id: "1792ae59-cf2e-4f41-8605-dfde6089f2c1"
+successfullyCalled: true
+timestamp: "2026-12-23T00:18:19.8020406Z"
+tokenUse:
+  inputTokens: 6608831
+  cachedInputTokens: 6499792
+  outputTokens: 15480
+sessionId: "01a2a037-8ca5-74e1-809b-0887cf618d1d"
+timing:
+  elapsedMs: 775466
+  testMs: 229361
+  commandMs: 75961
+  modelMs: 387843
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "4.09142880"
