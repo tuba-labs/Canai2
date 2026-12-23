@@ -1,0 +1,23 @@
+id: "CA-261223-PC9ZAK"
+version: 2
+title: "radio buttons for filter in knowledge"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T02:28:29.6840541Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
