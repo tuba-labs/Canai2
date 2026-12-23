@@ -79,6 +79,7 @@ record RecoveryPlan(TicketType type, String subject, String recommendation, Stri
       String risk, String goal) {
     return new RecoveryPlan(TicketType.MAINTENANCE, subject,
         "Maintenance recommended. Start with read-only inspection to establish the cause."
+            + " Any fix it identifies needs separate authorization."
             + " Choose Implementation for version-controlled changes, including Canai fixes.",
         uncertainty, steps, risk, goal);
   }

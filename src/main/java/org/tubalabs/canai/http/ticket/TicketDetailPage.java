@@ -21,6 +21,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
@@ -70,6 +71,7 @@ class TicketDetailPage {
   private final InvestigationManager investigations;
   private final ModelPricingService pricing;
   private final TicketProgress progress;
+  private final BoardHookSettings hooks;
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, TicketGitRepoStorage store,
       TicketId key) throws IOException {
@@ -150,6 +152,13 @@ class TicketDetailPage {
     if (snapshot.feedback() == null) {
       return view.addObject("ticketActionError", "Ticket feedback could not be read. See Problems.");
     }
+    if (snapshot.feedback().repair().build()) {
+      try {
+        view.addObject("buildRepairEnabled", hooks.buildVerifier(board).isPresent());
+      } catch (final IOException unavailable) {
+        view.addObject("buildRepairEnabled", false);
+      }
+    }
     return view.addObject("feedback", snapshot.feedback())
         .addObject("workReports", snapshot.reports())
         .addObject("preparations", snapshot.preparations())
@@ -228,7 +237,7 @@ class TicketDetailPage {
           invalid, attention, cancellation,
           executionError.map(id -> store.publications().exchange(key, id)).orElse(null),
           workFailure, diagnostic,
-          TicketRepairView.read(store, ticket.metadata()),
+          TicketRepairView.read(store, ticket.metadata(), executionError),
           store.comments().list(key), store.humanCommentsAllowed(key),
           store.design().getDesignDocument(key).orElse(""),
           stage, ticket.status() == TicketStatus.TEST && store.testing().aiOnly(ticket.metadata()),
