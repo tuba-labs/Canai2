@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.settings;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -10,8 +11,10 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.deployment.DeploymentLauncher;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 import org.tubalabs.canai.board.hooks.HookCommand;
+import org.tubalabs.canai.board.hooks.TicketHook;
 
 /** Executable configuration is local to the board registration. */
 @Service
@@ -33,6 +36,11 @@ public class BoardHookSettings {
   public BoardHookSettingsDbo load(BoardBaseDbo board) throws IOException {
     return store.load(file(board), BoardHookSettingsDbo.class)
         .orElseGet(() -> new BoardHookSettingsDbo(Map.of()));
+  }
+
+  public Optional<Hook> buildVerifier(BoardBaseDbo board) throws IOException {
+    return Optional.ofNullable(load(board).commands().get(TicketHook.VERIFY_REPAIR))
+        .filter(hook -> hook.enabled() && !hook.command().isBlank());
   }
 
   public void save(BoardBaseDbo board, BoardHookSettingsDbo settings) throws IOException {

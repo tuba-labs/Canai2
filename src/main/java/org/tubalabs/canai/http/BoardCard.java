@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.recovery.RecoveryFailure;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
 /** Cached ticket data. Live progress, reviews and dependency decisions stay separate. */
@@ -27,7 +28,7 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
                  Optional<TicketAttentionView> attention, Optional<ManualTestCard> manual,
                  Optional<TicketMergeDbo> tested,
                  Dependencies dependencies, TicketRepairView repair, Optional<String> mergeRetry,
-                 Optional<RetrySelection> retry) {
+                 Optional<RetrySelection> retry, Optional<UUID> recoveryAttempt) {
   static BoardCard read(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketCostEstimator estimator) {
     final Optional<TicketAttentionView> attention = attention(store, ticket);
@@ -36,8 +37,18 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
         store.categories().list(ticket.id()), attention,
         manual(store, ticket, estimator),
         ManualTestHookCoverage.tested(store, ticket), dependencies(store, ticket.id()),
-        TicketRepairView.read(store, ticket), new MergeRetries(store).progress(ticket),
-        attention.flatMap(view -> retry(store, ticket)));
+        TicketRepairView.read(store, ticket, Optional.empty()),
+        new MergeRetries(store).progress(ticket),
+        attention.flatMap(view -> retry(store, ticket)),
+        attention.flatMap(view -> recoveryAttempt(store, ticket)));
+  }
+
+  private static Optional<UUID> recoveryAttempt(TicketGitRepoStorage store, TicketMetadata ticket) {
+    try {
+      return RecoveryFailure.executionAttempt(store, ticket);
+    } catch (final TicketDataException unavailable) {
+      return Optional.empty();
+    }
   }
 
   private static Optional<RetrySelection> retry(TicketGitRepoStorage store, TicketMetadata ticket) {

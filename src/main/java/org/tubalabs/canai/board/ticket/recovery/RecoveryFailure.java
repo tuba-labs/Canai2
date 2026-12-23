@@ -34,16 +34,39 @@ public record RecoveryFailure(UUID attempt, Kind kind, Optional<TicketExplanatio
           .map(job -> new RecoveryFailure(job.exchange().orElseThrow(), Kind.CLEANUP,
               diagnostics.cleanup(job)));
     }
-    if (ticket.releaseCandidate().isPresent() && ticket.ticketSubState()
-        .filter(step -> step == STEPS.PREPARATION_FAILED || step == STEPS.AWAITING_ACCEPTANCE)
-        .isPresent()) {
+    if (releaseDecision(ticket)) {
       return release(store.history().transitions(id));
     }
-    return store.blocker(id).filter(item -> item.kind() != TicketBlocker.Kind.INTERVIEW)
-        .filter(item -> store.currentRetry(id).isEmpty())
+    return parkedBlocker(store, ticket)
         .map(item -> new RecoveryFailure(item.reference(),
             item.kind() == TicketBlocker.Kind.INVALID_REPLY ? Kind.INVALID_REPLY : Kind.EXECUTION,
             diagnostics.explain(ticket, item)));
+  }
+
+  /** Cards need the same parked exchange without loading the full diagnostic. */
+  public static Optional<UUID> executionAttempt(TicketGitRepoStorage store, TicketMetadata ticket) {
+    if (releaseDecision(ticket) || ticket.ticketSubState().filter(STEPS.CANCELING::equals)
+        .isPresent()) {
+      return Optional.empty();
+    }
+    return parkedBlocker(store, ticket)
+        .filter(item -> item.kind() == TicketBlocker.Kind.EXECUTION_ERROR)
+        .map(TicketBlocker::reference);
+  }
+
+  private static boolean releaseDecision(TicketMetadata ticket) {
+    return ticket.releaseCandidate().isPresent() && ticket.ticketSubState()
+        .filter(step -> step == STEPS.PREPARATION_FAILED || step == STEPS.AWAITING_ACCEPTANCE)
+        .isPresent();
+  }
+
+  private static Optional<TicketBlocker> parkedBlocker(TicketGitRepoStorage store,
+      TicketMetadata ticket) {
+    if (ticket.status() != TicketStatus.RUNNING || ticket.ready()) {
+      return Optional.empty();
+    }
+    return store.blocker(ticket.id()).filter(item -> item.kind() != TicketBlocker.Kind.INTERVIEW)
+        .filter(item -> store.currentRetry(ticket.id()).isEmpty());
   }
 
   private static Optional<RecoveryFailure> release(List<TicketTransitionDbo> changes) {

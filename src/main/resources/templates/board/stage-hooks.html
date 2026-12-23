@@ -108,7 +108,7 @@
               Paused while test deployments are scheduled. Switching the schedule off restores this setting.
             </p>
             <p data-search-description class="settings-note" th:if="${stage.name() == 'VERIFY_REPAIR'}">
-              Required for Fix it for me on build conflicts. Use a trusted, non-destructive
+              Required for Repair build and resume on build conflicts. Use a trusted, non-destructive
               build and test command. It runs in the ticket checkout and must exit with zero
               only when the build passes.
             </p>

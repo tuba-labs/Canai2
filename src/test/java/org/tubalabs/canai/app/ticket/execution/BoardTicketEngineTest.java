@@ -4459,27 +4459,46 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  void repairRequiresTheFailedEngineToRespondAndTheCheckoutToMatch() throws IOException {
+  void engineOutageRetriesWithoutARepairCall() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
     final HarnessRun failed = mock(HarnessRun.class);
     when(failed.completion()).thenReturn(CompletableFuture.failedFuture(
         new AgentExitException(17, "RAW_LOG secret=private")));
-    when(harness.start(any())).thenReturn(failed, completed("""
-        {"operation":"EXECUTION","summary":"The engine responds again.","replacements":[]}
-        """));
+    when(harness.start(any())).thenReturn(failed, completed(QUESTION));
     run(next(""));
-    Files.createDirectories(home.resolve(CanaiDirectory.NAME).resolve("runs/one")
-        .resolve(id.value()).resolve("workspace/.git"));
+    assertThat(diagnostic(store, id).toString()).contains("HARNESS_EXIT_FAILED", "17")
+        .doesNotContain("RAW_LOG", "secret=private");
+    retryWithoutRepair(store, id);
+    verify(harness, times(2)).start(any());
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = GitFailure.class, names = {"LOCAL_GIT_FAILED", "GIT_TIMEOUT",
+      "CHECKOUT_CREATE_FAILED"})
+  void checkoutOutageRetriesWithoutARepairCall(GitFailure failure) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    doThrow(failure.failure()).when(git).open(any(), any(), anyString(), anyString(), eq(true));
+    when(harness.start(any())).thenReturn(completed(QUESTION));
+    run(next(""));
+    assertThat(diagnostic(store, id).code()).isEqualTo(failure.name());
+    retryWithoutRepair(store, id);
+    verify(harness).start(any());
+  }
+
+  private void retryWithoutRepair(TicketGitRepoStorage store, TicketId id) throws IOException {
     final UUID blocker = store.blocker(id).orElseThrow().reference();
-    store.repairs().queue(id, store.metadata(id).version(), blocker);
+    final long version = store.metadata(id).version();
+    assertThatThrownBy(() -> store.repairs().queue(id, version, blocker))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(store.repairs().history(id)).isEmpty();
+    store.retryExecution(id, version, blocker);
     run(next(""));
-    final TicketRepairDbo attempt = store.repairs().history(id).getFirst();
-    assertThat(attempt.result()).contains("Engine responded");
-    assertThat(store.prompts().find(id, attempt.id()).orElseThrow().message())
-        .contains("HARNESS_EXIT_FAILED", "17").doesNotContain("RAW_LOG", "secret=private");
-    verify(git).verifyRepair(any(), any());
-    assertThat(store.currentRetry(id).orElseThrow().id()).isEqualTo(blocker);
+    assertThat(store.input().current(id)).isPresent();
+    assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
+        .doesNotContain(PromptType.REPAIR);
+    verify(git, never()).verifyRepair(any(), any());
   }
 
   @Test
@@ -4551,13 +4570,13 @@ class BoardTicketEngineTest {
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.access()).isEqualTo(Access.READ_ONLY);
-      assertThat(request.prompt()).contains("CHECKOUT_CREATE_FAILED", blocker.toString(),
+      assertThat(request.prompt()).contains("BASE_MISSING", blocker.toString(),
           "Region", BASE, "[redacted]").doesNotContain("private-token", "environment-value");
       assertThat(store.repairs().pending(id).orElseThrow().state())
           .isEqualTo(TicketRepairDbo.State.RUNNING);
       assertThat(store.prompts().history(id).getLast().request().type()).isEqualTo(PromptType.REPAIR);
       return completed("""
-          {"operation":"CHECKOUT","summary":"Reopen the workspace.","replacements":[]}
+          {"operation":"CHECKOUT","summary":"Restore the missing base.","replacements":[]}
           """);
     }).thenReturn(completed(EMPTY), completed(MERGED));
     workflow.run(new TicketExecution(board, store, lease), queued.ticket());
@@ -4569,6 +4588,7 @@ class BoardTicketEngineTest {
       assertThat(store.promptResponses().find(id, attempt.id())).isPresent();
     });
     assertThat(store.currentRetry(id).orElseThrow().id()).isEqualTo(blocker);
+    verify(git).restoreBase(any(), any(), anyString());
     verify(git).verifyRepair(any(), any());
     run(next(""));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
@@ -4580,9 +4600,11 @@ class BoardTicketEngineTest {
     final TicketId id = store.tickets().createTicket(new TicketDraft("Region",
         "password=private-token\nCANAI_HOME=environment-value", TicketPriority.HIGH, true,
         ENGINE, ENGINE).toBuilder().skipDesign(true).build()).id();
-    doThrow(GitFailure.CHECKOUT_CREATE_FAILED.failure()).when(git)
+    doThrow(GitFailure.BASE_MISSING.failure()).when(git)
         .open(any(), any(), anyString(), anyString(), eq(true));
     run(next(""));
+    Files.createDirectories(home.resolve(CanaiDirectory.NAME).resolve("runs/one")
+        .resolve(id.value()).resolve("workspace/.git"));
     return id;
   }
 
@@ -4671,7 +4693,10 @@ class BoardTicketEngineTest {
       }
       return null;
     }).when(hooks).verifyRepair(any(), any(), any(), eq(directory));
-    store.repairs().queue(id, store.metadata(id).version(), blocker);
+    assertThatThrownBy(() -> store.repairs().queue(id, store.metadata(id).version(), blocker))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Verify build repair");
+    assertThat(store.repairs().history(id)).isEmpty();
+    store.repairs().queue(id, store.metadata(id).version(), blocker, () -> true);
     run(next(""));
     final TicketRepairDbo attempt = store.repairs().history(id).getFirst();
     assertThat(store.prompts().find(id, attempt.id()).orElseThrow().message())
