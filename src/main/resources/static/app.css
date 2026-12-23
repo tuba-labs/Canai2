@@ -1159,7 +1159,7 @@ details .context-filters { margin-top: .65rem; }
   grid-template-columns: minmax(0, 1fr);
 }
 .ticket-proposals .proposal-files .settings-label { padding-block: 0; }
-.ticket-proposals .settings-control > div {
+.ticket-proposals .settings-control > div:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   gap: .2rem .6rem;
@@ -1410,8 +1410,8 @@ details .context-filters { margin-top: .65rem; }
 .ticket-delete { max-inline-size: 38rem; }
 .ticket-delete h1 { overflow-wrap: anywhere; }
 .ticket-delete .board-form-error, .ticket-delete .ticket-feedback-actions { margin-top: .75rem; }
-.ticket-delete-submit { border-color: var(--error); background: var(--error); }
-.ticket-delete-submit:hover { background: light-dark(#79251e, #ffc1b8); }
+.ticket-delete-submit, .reject-suggestion { border-color: var(--error); background: var(--error); }
+.ticket-delete-submit:hover, .reject-suggestion:hover { background: light-dark(#79251e, #ffc1b8); }
 .ticket-invalid-reply details { margin-top: .65rem; }
 .ticket-invalid-reply h3 { margin-bottom: .3rem; font-size: .95rem; }
 .ticket-invalid-reply pre {

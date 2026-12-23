@@ -578,6 +578,12 @@ public final class InvestigationRoom {
     publish("");
   }
 
+  public synchronized void undoRejection(String revision, UUID turn, int number)
+      throws IOException {
+    store.undoRejection(check(revision), turn, number);
+    publish("");
+  }
+
   public synchronized List<TicketId> promote(String revision, UUID turn,
       List<? extends Review> selected, String user) throws IOException {
     final Conversation chat = read();
