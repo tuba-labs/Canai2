@@ -8,6 +8,7 @@ import java.util.TreeMap;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.ai.HarnessActivity;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
@@ -24,12 +25,14 @@ public final class MetricsService {
   private final HarnessActivity activity;
   private final ResourceLeaseManager leases;
   private final Clock clock;
+  private final long startedAt;
   private final NavigableMap<Long, MetricSample> history = new TreeMap<>();
   private final RecentClients clients = new RecentClients();
 
   @Autowired
-  MetricsService(MachineProbe machine, HarnessActivity activity, ResourceLeaseManager leases) {
-    this(machine, activity, leases, Clock.systemUTC());
+  MetricsService(MachineProbe machine, HarnessActivity activity, ResourceLeaseManager leases,
+      ApplicationContext context) {
+    this(machine, activity, leases, Clock.systemUTC(), context.getStartupDate());
   }
 
   MetricSample sample() {
@@ -61,7 +64,9 @@ public final class MetricsService {
     expire(now);
     final NavigableMap<Long, MetricSample> updates = history.containsKey(after)
         ? history.tailMap(after, false) : history;
-    return new Snapshot(now, history.size(), List.copyOf(updates.values()), clients.snapshot());
+    final long uptimeSeconds = Math.max(0, now - startedAt) / 1000;
+    return new Snapshot(now, uptimeSeconds, history.size(), List.copyOf(updates.values()),
+        clients.snapshot());
   }
 
   private void expire(long now) {
@@ -72,6 +77,7 @@ public final class MetricsService {
   }
 
   public record Snapshot(
-      long now, int size, List<MetricSample> samples, List<ClientActivity> clients) {
+      long now, long uptimeSeconds, int size, List<MetricSample> samples,
+      List<ClientActivity> clients) {
   }
 }

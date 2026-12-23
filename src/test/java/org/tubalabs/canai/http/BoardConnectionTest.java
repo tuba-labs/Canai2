@@ -115,10 +115,11 @@ class BoardConnectionTest {
     final String metrics = mvc.perform(get("/metrics")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(metrics).contains("Machine-wide CPU", "data-url=\"/metrics/samples\"",
-        "value=\"60\" selected", "src=\"/metrics.js\"")
+        "App uptime", "id=\"app-uptime\"", "value=\"60\" selected", "src=\"/metrics.js\"")
         .containsSubsequence("5 minutes", "15 minutes", "1 hour", "6 hours",
             "IP address", "First active", "Last active");
     mvc.perform(get("/metrics/samples")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.uptimeSeconds").isNumber())
         .andExpect(jsonPath("$.samples[0].timestamp").isNumber())
         .andExpect(jsonPath("$.samples[0].leases.occupied").value(0))
         .andExpect(jsonPath("$.samples[0].leases.capacity").isNumber())

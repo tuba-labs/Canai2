@@ -1,5 +1,5 @@
 import { frozen } from "./restart.js";
-import { mergeHistory, summary, timeWindow } from "./metrics-data.js";
+import { formatUptime, mergeHistory, summary, timeWindow } from "./metrics-data.js";
 import { sampleTime, setupCharts } from "./metrics-charts.js";
 
 const endpoint = document.querySelector("main.metrics").dataset.url;
@@ -54,6 +54,7 @@ async function refresh() {
     const snapshot = await response.json();
     history = mergeHistory(history, snapshot);
     now = snapshot.now;
+    document.getElementById("app-uptime").textContent = formatUptime(snapshot.uptimeSeconds);
     render();
     renderClients(snapshot.clients);
     warning.hidden = true;
