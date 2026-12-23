@@ -24,6 +24,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval.Decision;
@@ -51,6 +52,7 @@ class TicketFeedbackController {
 
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
+  private final BoardHookSettings hooks;
   private final StartupChecks startup;
   private final MaintenanceApproval approvals;
   private final YoloApproval yolo;
@@ -299,7 +301,8 @@ class TicketFeedbackController {
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before requesting a repair.");
     return change(id, ticketId, "#ticket-repair", "Repair requested.", redirect,
-        (store, key) -> store.repairs().queue(key, version, TicketFields.uuid(exchange)));
+        (store, key) -> store.repairs().queue(key, version, TicketFields.uuid(exchange),
+            () -> hooks.buildVerifier(boards.find(id).orElseThrow()).isPresent()));
   }
 
   @PostMapping("/execution-error/{exchangeId}/rework")

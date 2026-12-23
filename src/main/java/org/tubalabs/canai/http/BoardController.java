@@ -190,8 +190,11 @@ class BoardController {
     final Set<TicketId> hookSucceeded = new HashSet<>();
     final Map<TicketId, String> mergeRetries = new HashMap<>();
     final Map<TicketId, String> retries = new HashMap<>();
+    final Map<TicketId, TicketRecoveryView> recoveries = new HashMap<>();
     for (final BoardCard card : cards) {
       final TicketMetadata ticket = card.ticket();
+      TicketRecoveryView.onBoard(repository, card)
+          .ifPresent(recovery -> recoveries.put(ticket.id(), recovery));
       card.mergeRetry().ifPresent(label -> mergeRetries.put(ticket.id(), label));
       card.attention().ifPresent(view -> attention.put(ticket.id(), view));
       card.manual().ifPresent(summary -> manual.put(ticket.id(), summary));
@@ -254,7 +257,7 @@ class BoardController {
     model.addAttribute("runningTickets", running);
     model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
         waiting, titles, promoting, hookSucceeded, included, memories.categoryColors(board),
-        retries, aiOnlyTesting));
+        retries, recoveries, aiOnlyTesting));
     model.addAttribute("ticketsByStatus", lanes);
   }
 

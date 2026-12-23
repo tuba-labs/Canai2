@@ -126,8 +126,7 @@ class TicketRepairWorker {
         repairs.requireCurrent(execution.lease(), attempt);
         return workspace.reopen(attempt.operation());
       });
-      result = (attempt.operation() == Operation.EXECUTION ? "Engine responded. " : "")
-          + "Ticket checkout reopened. Verified branch, base and HEAD " + checkout.head()
+      result = "Git base restored. Verified branch, base and HEAD " + checkout.head()
           + ". Failed step requeued.";
     }
     synchronized (execution.store().dependencies()) {
