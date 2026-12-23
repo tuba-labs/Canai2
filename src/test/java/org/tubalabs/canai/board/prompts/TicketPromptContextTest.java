@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board.prompts;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -10,13 +11,17 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo.AuthorType;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
@@ -122,6 +127,57 @@ class TicketPromptContextTest extends BoardPromptFixture {
     assertThat(archived.path("designDocument").asText()).isEqualTo(design);
     assertThat(store.unresolvedMemories(memories)).hasSize(1)
         .anyMatch(problem -> problem.name().contains("missing.md"));
+  }
+
+  @Test
+  void listsFilesOnceAndLinksFeedbackByOwnerWithoutCopyingPayloads() throws IOException {
+    final TicketDbo ticket = create();
+    final TicketId id = ticket.id();
+    store.attachments().add(id, "User", "ticket.txt", "text/plain",
+        new ByteArrayInputStream("payload-ticket".getBytes(UTF_8)));
+    final TicketAttachmentUpload note = upload("comment");
+    final UUID comment = store.comments().add(id, "User", "Please check", Optional.empty(),
+        List.of(note)).id();
+    final UUID goal = store.goals().add(id, 1, "User", "Opens").id();
+    final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    final TicketInputDbo round = store.input().request(id, running.version(), "Which file?");
+    final UUID question = store.input().transcript(id).getFirst().questions().getFirst().id();
+    final TicketAttachmentUpload answer = upload("answer");
+    final TicketInputDbo saved = store.input().saveAnswer(id, round.ticketVersion(), round.id(),
+        new Answer(question, "Example", "User", List.of(answer)));
+    store.input().resume(id, saved.ticketVersion(), round.id());
+    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
+        .status(TicketStatus.TEST).ticketSubState(Optional.empty()).build());
+    final TicketAttachmentUpload test = upload("test");
+    store.testResponses().record(id, goal, 1, "User", TestResult.FAILED, "Check",
+        List.of(test));
+    open();
+    assertThat(store.attachments().find(id, note.id()).orElseThrow().target())
+        .contains(TicketAttachmentTarget.comment(comment));
+    assertThat(store.attachments().find(id, answer.id()).orElseThrow().target())
+        .contains(TicketAttachmentTarget.answer(question));
+    assertThat(store.attachments().find(id, test.id()).orElseThrow().target())
+        .contains(TicketAttachmentTarget.testResponse(goal, 1));
+    prompts.templates().save(PromptType.IMPLEMENTATION_RESUME,
+        "${fullTicket}\n${testResults}\nEND");
+    final RenderedPrompt prompt = prompts.render(PromptType.IMPLEMENTATION_RESUME,
+        new PromptInput.Saved(id));
+    assertThat(prompt.text()).doesNotContain("payload-").containsOnlyOnce("ticket.txt")
+        .containsOnlyOnce("comment.txt").containsOnlyOnce("answer.txt")
+        .containsOnlyOnce("test.txt");
+    final JsonNode context = yaml(prompt);
+    assertThat(context.at("/comments/0/attachmentIds/0").asText()).isEqualTo(note.id().toString());
+    assertThat(context.at("/interviewRounds/0/questions/0/attachmentIds/0").asText())
+        .isEqualTo(answer.id().toString());
+    assertThat(context.at("/testResults/0/attachmentIds/0").asText())
+        .isEqualTo(test.id().toString());
+  }
+
+  private static TicketAttachmentUpload upload(String name) {
+    return new TicketAttachmentUpload(name + ".txt", "text/plain",
+        () -> new ByteArrayInputStream(("payload-" + name).getBytes(UTF_8)));
   }
 
   @Test

@@ -115,9 +115,11 @@ public class HarnessRunManager {
         || Thread.currentThread().isInterrupted()) {
       throw new AgentException("Investigation proposals require read-only board MCP access.");
     }
-    final HarnessRun run = tracked(board, attempt, request.counters(),
+    final Attempt usage = session.downloadsOnly() ? privateAttempt(board, request) : attempt;
+    final HarnessRun run = tracked(board, usage, request.counters(),
         () -> admitted(request, () -> launch(harness, request,
-            access -> access.propose(board, revision, session))));
+            access -> access.propose(board, session.downloadsOnly() ? Optional.empty() : revision,
+                session))));
     return awaitConversation(harness, run, discard, started);
   }
 
@@ -182,11 +184,14 @@ public class HarnessRunManager {
     return tracked(board, attempt, request.counters(), () -> start(harness, request));
   }
 
+  private static Attempt privateAttempt(BoardBaseDbo board, HarnessRequest request) {
+    return Attempt.interactive(board.id(), UUID.randomUUID(), request.choice(),
+        "Private work", List.of());
+  }
+
   public HarnessRun privateInvestigation(BoardBaseDbo board, HarnessRequest request,
       Supplier<HarnessRun> authorized) {
-    final Attempt attempt = Attempt.interactive(board.id(), UUID.randomUUID(), request.choice(),
-        "Private work", List.of());
-    return tracked(board, attempt, request.counters(), () -> {
+    return tracked(board, privateAttempt(board, request), request.counters(), () -> {
       final HarnessRun run = request.access() == Access.READ_ONLY
           ? admitted(request, authorized) : authorized.get();
       activity.observe(run, request.counters());

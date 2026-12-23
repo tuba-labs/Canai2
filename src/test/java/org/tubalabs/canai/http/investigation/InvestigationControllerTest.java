@@ -474,11 +474,22 @@ class InvestigationControllerTest {
         .header("Origin", "null").header("Sec-Fetch-Site", "cross-site"))
         .andExpect(status().isAccepted());
     final Pending first = pending.poll(5, TimeUnit.SECONDS);
-    first.complete(ANSWER, thread);
     assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
-    assertThat(first.request().prompt()).contains("Check disk space")
-        .doesNotContain("saveRequest", "generate_attachment", "fileId");
-    assertThat(first.request().mcp()).isEmpty();
+    assertThat(first.request().prompt()).contains("Check disk space", "generate_attachment",
+        "fileId").doesNotContain("saveRequest", "stage_knowledge", "get_board_status", "base64");
+    assertThat(first.request().reportDirectory()).isEmpty();
+    final JsonMapper json = new JsonMapper();
+    final String list = creationCall(mvc, first.request().mcp().orElseThrow().token(), """
+        {"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}
+        """);
+    assertThat(json.readTree(list).at("/result/tools")).hasSize(1);
+    assertThat(json.readTree(list).at("/result/tools/0/name").asText())
+        .isEqualTo("generate_attachment");
+    assertThat(tool(first.request(), "list_categories", "{}")).contains("error");
+    final UUID export = generate(first, "private-notes.txt", "DISCUSSION", "");
+    first.complete("""
+        {"answer":"Attached","files":[{"name":"private-notes.txt","fileId":"%s"}]}
+        """.formatted(export), thread);
     assertThat(manager.privateChat(board, key)).isTrue();
     final String draft = "/r/" + board.id() + "/investigations/" + UUID.randomUUID();
     assertThat(body(mvc.perform(get(draft + "/context-index")).andReturn()))
@@ -491,6 +502,19 @@ class InvestigationControllerTest {
     room = manager.room(board, key, true);
     final Conversation saved = finished();
     assertThat(saved.header().yolo()).isFalse();
+    final InvestigationFileDbo file = saved.files().findFirst().orElseThrow();
+    final String download = path + "/files/" + file.id();
+    assertThat(body(mvc.perform(get(download)).andExpect(status().isOk()).andReturn()))
+        .contains("Explain storage").doesNotContain("Check disk space");
+    final Path root = first.request().workspace().getParent();
+    try (final Stream<Path> paths = Files.walk(root)) {
+      assertThat(paths.filter(item -> item.endsWith(file.id() + "/content")).toList())
+          .singleElement().satisfies(item -> assertThat(item.startsWith(root
+              .resolve(CanaiDirectory.NAME).resolve("investigations").resolve(key.toString())))
+              .isTrue());
+    }
+    assertThat(tickets.forBoard(board).attachments().list(id)).isEmpty();
+    assertThat(manager.ordinary(board).exists(key)).isFalse();
     mvc.perform(get(path + "/snapshot")).andExpect(status().isOk());
     mvc.perform(get(path + "/snapshot").header("Host", LOCAL))
         .andExpect(jsonPath("$.canSuggest").value(false));
@@ -975,7 +999,8 @@ class InvestigationControllerTest {
         "Custom investigation\n${repository}\n${attachments}\n${message}");
     final String first = question(mvc, "First", "UI", "ui", "Writing");
     assertThat(first).doesNotContain("generate_attachment", "fileId");
-    assertThat(first).contains("Custom investigation", "investigation-chat-v1", "read-only",
+    assertThat(first).contains("Custom investigation", "investigation-chat-basic-v1", "read-only",
+        "cannot generate downloads",
         "human instructions", "approved Product knowledge", "Lessons are advisory",
         "Order implies no priority").containsOnlyOnce("Check spacing.")
         .containsOnlyOnce("Review ${message}.").containsOnlyOnce("Allow space.")
@@ -984,7 +1009,8 @@ class InvestigationControllerTest {
     final Conversation start = room.read();
     assertThat(start.categories()).containsExactly("UI", "Writing");
     catalog.createProduct("More", List.of("Other"), "Another unrelated fact.");
-    assertThat(question(mvc, "Continue", "Writing", "UI"))
+    assertThat(question(mvc, "Continue", "Writing", "UI")).contains("cannot generate downloads")
+        .doesNotContain("generate_attachment", "fileId", "base64")
         .doesNotContain("Check spacing.", "Allow space.", "Read it aloud.",
             "Another unrelated fact.", "Unrelated fact.", "Unrelated instructions.",
             "Unrelated tip", "Something else.");
@@ -1066,15 +1092,17 @@ class InvestigationControllerTest {
   void downloadsAnswerFilesAfterReloadAndReferencesThemOnFollowUp(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired InvestigationManager manager)
       throws Exception {
-    final Pending first = discussion(mvc, "Compare the routes and attach a CSV and a checklist.");
+    final Pending first = discussion(mvc, "Export this café discussion and sample bytes.");
     assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
-    assertThat(first.request().prompt()).contains("investigation-chat-v2", "download links");
+    assertThat(first.request().prompt()).contains("investigation-chat-v3", "download links")
+        .doesNotContain("base64", "inline files");
+    final UUID sample = generate(first, "sample.bin", "SEQUENCE", ",\"byteCount\":3");
+    generate(first, "unused.bin", "SEQUENCE", ",\"byteCount\":4");
+    final UUID notes = generate(first, "notes.txt", "DISCUSSION", "");
     first.complete("""
-        {"answer":"Both routes accept **GET**. Only the export route returns a CSV. \
-        I attached the comparison and a checklist for testing both routes.",
-        "files":[{"name":"routes.csv","text":"route,method\\r\\n/café,GET\\r\\n/export,GET\\r\\n"},
-        {"name":"checklist.md","text":"- Check the response headers\\n"}]}
-        """, thread);
+        {"answer":"Attached both.","files":[{"name":"notes.txt","fileId":"%s"},
+        {"name":"sample.bin","fileId":"%s"}]}
+        """.formatted(notes, sample), thread);
     final Conversation saved = finished();
     final InvestigationStore reopened = new InvestigationStore(
         boards.sourceCheckoutDirectory(board));
@@ -1082,29 +1110,72 @@ class InvestigationControllerTest {
     final Conversation.Turn turn = chat.latest().orElseThrow();
     assertThat(turn.attachments()).isEmpty();
     assertThat(turn.answerFiles()).extracting(InvestigationFileDbo::name)
-        .containsExactly("routes.csv", "checklist.md");
-    final UUID file = chat.files().filter(item -> item.name().equals("routes.csv"))
-        .findFirst().orElseThrow().id();
+        .containsExactly("notes.txt", "sample.bin");
+    final UUID file = turn.answerFiles().getFirst().id();
     assertThat(saved.file(file).answerAttempt()).contains(turn.attempt().id());
     final String snapshot = body(mvc.perform(get(path + "/snapshot"))
         .andExpect(jsonPath("$.history[0].answerFiles.length()").value(2))
         .andExpect(jsonPath("$.history[0].attachments").isEmpty()).andReturn());
-    assertThat(snapshot).contains("routes.csv", "checklist.md")
-        .doesNotContain("route,method", "Check the response headers");
+    assertThat(snapshot).contains("notes.txt", "sample.bin")
+        .doesNotContain("unused.bin", sample.toString(), notes.toString());
     final String download = path + "/files/" + file;
+    final byte[] expected = "User: Export this café discussion and sample bytes.\n\n"
+        .getBytes(StandardCharsets.UTF_8);
     mvc.perform(get(download).param("inline", "true")).andExpect(status().isOk())
         .andExpect(header().string("Content-Disposition", containsString("attachment")))
         .andExpect(header().string("X-Content-Type-Options", "nosniff"))
-        .andExpect(content().bytes("route,method\r\n/café,GET\r\n/export,GET\r\n"
-            .getBytes(StandardCharsets.UTF_8)));
+        .andExpect(content().bytes(expected));
     final UUID other = manager.create(board, "Other").id();
     mvc.perform(get("/r/" + board.id() + "/investigations/" + other + "/files/" + file))
         .andExpect(status().isNotFound());
     final Pending next = discussion(mvc, "Check ${attachment:" + file + "}");
-    assertThat(next.request().prompt()).contains("routes.csv", "download links");
+    assertThat(next.request().prompt()).contains("notes.txt", "download links", file.toString(),
+        "investigation-chat-v3").doesNotContain("User: Export this", "base64");
     next.complete(ANSWER, thread);
     room.archive(finished().revision());
-    mvc.perform(get(download)).andExpect(status().isOk());
+    mvc.perform(get(download)).andExpect(status().isOk()).andExpect(content().bytes(expected));
+  }
+
+  private UUID generate(Pending run, String name, String format, String options) throws Exception {
+    final String result = tool(run.request(), "generate_attachment", """
+        {"name":"%s","format":"%s"%s}
+        """.formatted(name, format, options));
+    final JsonMapper json = new JsonMapper();
+    final String metadata = json.readTree(result).at("/result/content/0/text").asText();
+    return UUID.fromString(json.readTree(metadata).get("fileId").asText());
+  }
+
+  @Test
+  void promotesOnlyTheSelectedDownloadAndRemapsBothReferences(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager boards) throws Exception {
+    final Pending first = discussion(mvc, "Generate sample data");
+    final UUID export = generate(first, "pattern.bin", "SEQUENCE", ",\"byteCount\":4");
+    first.complete(generatedAnswer(export), thread);
+    final UUID file = finished().files().findFirst().orElseThrow().id();
+    final String reference = "${attachment:" + file + "}";
+    final Pending next = discussion(mvc, "Use " + reference);
+    assertThat(next.request().prompt()).contains("pattern.bin", file.toString())
+        .doesNotContain(export.toString());
+    assertThat(tool(next.request(), "stage_ticket_drafts", proposals(file, true)))
+        .contains("Staged");
+    next.complete(ANSWER, thread);
+    final Conversation review = finished();
+    final UUID turn = review.latest().orElseThrow().message().id();
+    final Selection selection = new Selection(1, "Sample", reference, List.of("Check " + reference),
+        List.of(), Set.of(file), List.of(), false, false, true);
+    final TicketId ticket = room.promote(review.revision(), turn, List.of(selection), "Tester")
+        .getFirst();
+    room.trash(room.read().revision());
+    mvc.perform(get(path + "/files/" + file)).andExpect(status().isNotFound());
+    final TicketGitRepoStorage store = boards.forBoard(board);
+    final UUID copy = store.attachments().list(ticket).getFirst().id();
+    assertThat(copy).isNotEqualTo(file);
+    final String remapped = "${attachment:" + copy + "}";
+    assertThat(store.description(ticket)).isEqualTo(remapped);
+    assertThat(store.goals().list(ticket, false).getFirst().text()).isEqualTo("Check " + remapped);
+    final ByteArrayOutputStream content = new ByteArrayOutputStream();
+    store.attachments().copyContent(ticket, copy, content);
+    assertThat(content.toByteArray()).containsExactly(0, 1, 2, 3);
   }
 
   @Test
@@ -1143,6 +1214,9 @@ class InvestigationControllerTest {
         .andExpect(content().bytes(expected));
     assertThat(body(mvc.perform(get(path + "/snapshot")).andReturn()))
         .contains("pattern.bin").doesNotContain(id.toString(), run.request().workspace().toString());
+    room.archive(saved.revision());
+    mvc.perform(get(path + "/files/" + file.id())).andExpect(status().isOk())
+        .andExpect(content().bytes(expected));
   }
 
   @Test
@@ -1210,7 +1284,7 @@ class InvestigationControllerTest {
   }
 
   @Test
-  void rejectsCombinedCollectionOverBudgetBeforePublishingAnyFile(@Autowired MockMvc mvc)
+  void rejectsInlineFilesAlongsideValidReferencesBeforePublishingAnyFile(@Autowired MockMvc mvc)
       throws Exception {
     final Pending run = discussion(mvc, "Attach two files.");
     final UUID id = generateSequence(run);
@@ -1256,9 +1330,11 @@ class InvestigationControllerTest {
     assertThat(failed.latest().orElseThrow().attempt().status()).isEqualTo(Status.FAILED);
     assertThat(failed.files()).isEmpty();
     room.retry(failed.revision());
-    pending.poll(5, TimeUnit.SECONDS).complete("""
-        {"answer":"Sample","files":[{"name":"data.bin","base64":"AP8="}]}
-        """, thread);
+    final Pending retry = pending.poll(5, TimeUnit.SECONDS);
+    final UUID output = generate(retry, "data.bin", "SEQUENCE", ",\"byteCount\":2,\"step\":255");
+    retry.complete("""
+        {"answer":"Sample","files":[{"name":"data.bin","fileId":"%s"}]}
+        """.formatted(output), thread);
     final Conversation chat = finished();
     assertThat(chat.files()).singleElement().extracting(InvestigationFileDbo::name)
         .isEqualTo("data.bin");
@@ -1372,13 +1448,18 @@ class InvestigationControllerTest {
     mvc.perform(local("messages", asked.revision()).param("text", "Yes, combine them."))
         .andExpect(status().isAccepted());
     final Pending follow = pending.poll(5, TimeUnit.SECONDS);
-    assertThat(follow.request().prompt()).contains("Check layout.", "categoryChange");
+    assertThat(follow.request().prompt()).contains("Check layout.", "categoryChange",
+        "category-discussion-v4", "fileId").doesNotContain("base64");
+    final UUID export = generate(follow, "review.txt", "DISCUSSION", "");
     follow.complete("""
-        {"answer":"One category can cover spacing and navigation.","categoryChange":{
+        {"answer":"One category can cover spacing and navigation.",
+        "files":[{"name":"review.txt","fileId":"%s"}],"categoryChange":{
         "action":"MERGE","other":"Interface","survivor":"Interface","color":"#318fbe",
         "instructions":"Check spacing and navigation.","reason":"Both cover interface changes."}}
-        """, thread);
+        """.formatted(export), thread);
     final Conversation reviewed = finished();
+    assertThat(reviewed.files()).extracting(InvestigationFileDbo::name)
+        .containsExactly("review.txt");
     final String exchange = reviewed.lastAnswer().orElseThrow().id().toString();
     final String expected = preview(mvc, exchange);
     assertThat(catalog.listCategories()).contains("Layout", "Interface");
@@ -2483,7 +2564,7 @@ class InvestigationControllerTest {
     assertThat(body(mvc.perform(get(home)).andReturn())).contains("data-suggestions=\"0\"");
     assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
     assertThat(question(mvc, "Back to the code")).contains("End the interview",
-        "## Final reply (investigation-chat-v2)").doesNotContain("investigation-interview-v1");
+        "## Final reply (investigation-chat-v3)").doesNotContain("investigation-interview-v1");
   }
 
   @Test
@@ -2674,7 +2755,7 @@ class InvestigationControllerTest {
     assertThat(reopened.list().getFirst().ongoingInterview()).isFalse();
     room.change(saved.revision(), saved.header().title(), false);
     assertThat(question(mvc, "Explain the filters")).contains("End the interview",
-        "## Final reply (investigation-chat-v2)").doesNotContain("investigation-interview-v1");
+        "## Final reply (investigation-chat-v3)").doesNotContain("investigation-interview-v1");
     interview(mvc, "SINGLE", "Export visible columns").complete("""
         {"answer":"Visible columns.","questions":["Which format?"]}
         """, thread);
@@ -3034,7 +3115,7 @@ class InvestigationControllerTest {
         .param("answer", "Visible")).andExpect(status().isConflict());
     assertThat(pending).isEmpty();
     assertThat(question(mvc, "Explain the filters")).contains("End the interview",
-        "## Final reply (investigation-chat-v2)").doesNotContain("investigation-interview-v1");
+        "## Final reply (investigation-chat-v3)").doesNotContain("investigation-interview-v1");
   }
 
   private Pending interview(MockMvc mvc, String step, String... values) throws Exception {

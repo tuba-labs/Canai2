@@ -8,18 +8,27 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.SequenceInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
+import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.AttachmentNames;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
+import org.tubalabs.canai.tools.BoardFileSize;
 import org.tubalabs.canai.tools.PortableFilename;
 
 class FileAttachmentsTest extends TicketRepositoryFixture {
@@ -67,6 +76,40 @@ class FileAttachmentsTest extends TicketRepositoryFixture {
     assertThat(store.attachments().find(id, first.id())).contains(replaced);
     store.attachments().delete(id, second.id());
     assertThat(store.attachments().list(id)).doesNotContain(second).contains(third, replaced);
+  }
+
+  @Test
+  void oversizedFeedbackIsRejectedBeforeOpeningAndRollsBackTheComment() {
+    final TicketId ticket = create().id();
+    final TicketAttachmentUpload large = new TicketAttachmentUpload(UUID.randomUUID(), "big.bin",
+        "application/octet-stream", () -> {
+          throw new AssertionError("Do not open an oversized upload");
+        }, OptionalLong.of(BoardFileSize.MAX_BYTES + 1));
+    final TicketAttachmentUpload small = new TicketAttachmentUpload("small.txt", "text/plain",
+        () -> new ByteArrayInputStream(BYTES));
+    assertThatThrownBy(() -> store.comments().add(ticket, "User", "Review", Optional.empty(),
+        List.of(small, large))).isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("50 MiB");
+    assertThat(store.comments().list(ticket)).isEmpty();
+    assertThat(store.attachments().list(ticket)).isEmpty();
+    assertThat(store.problems()).isEmpty();
+  }
+
+  @Test
+  void anUploadWithNoDeclaredSizeCannotExceedTheBoardLimit() throws IOException {
+    final TicketId ticket = create().id();
+    final byte[] block = new byte[1024 * 1024];
+    final List<ByteArrayInputStream> blocks = IntStream.range(0, 50)
+        .mapToObj(index -> new ByteArrayInputStream(block)).toList();
+    try (final InputStream content = new SequenceInputStream(
+        new SequenceInputStream(Collections.enumeration(blocks)),
+        new ByteArrayInputStream(new byte[]{1}))) {
+      assertThatThrownBy(() -> store.attachments().add(ticket, "User", "big.bin",
+          "application/octet-stream", content)).isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("50 MiB");
+    }
+    assertThat(store.attachments().list(ticket)).isEmpty();
+    assertThat(store.problems()).isEmpty();
   }
 
   @Test

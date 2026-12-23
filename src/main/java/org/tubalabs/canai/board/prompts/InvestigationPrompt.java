@@ -9,6 +9,7 @@ import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.prompts.BoardPromptService.ChatTools;
 import org.tubalabs.canai.board.prompts.context.InvestigationGuidance;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -50,7 +51,8 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
       final String reset = resume && previouslySelected(chat) ? CLEAR : "";
       return new InvestigationPrompt(withContext(base, reset, Optional.empty()), Optional.empty());
     }
-    final InvestigationGuidance context = service.guidance(expertise, tools);
+    final InvestigationGuidance context = service.guidance(expertise,
+        tools && !chat.header().privateChat());
     final boolean reuse = resume && previous.equals(chat.lastAnswer())
         && current.attempt().number() == 1
         && reusable(chat).filter(context.fingerprint()::equals).isPresent();
@@ -87,18 +89,16 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
     if (chat.turns().getLast().message().interview().isPresent()) {
       return service.render(PromptType.INVESTIGATION_INTERVIEW, input);
     }
-    if (!resume) {
-      return service.discussion(input, tools && !chat.header().privateChat(), false, false,
-          chat.header().sourceCategory());
-    }
+    final ChatTools access = !tools ? ChatTools.NONE
+        : chat.header().privateChat() ? ChatTools.DOWNLOADS_ONLY : ChatTools.BOARD;
     // A proposal fork doesn't reset the interview contract on the original thread.
-    final boolean afterInterview = chat.turns().reversed().stream().skip(1)
+    final boolean afterInterview = resume && chat.turns().reversed().stream().skip(1)
         .filter(turn -> turn.message().kind() == Kind.CHAT)
         .takeWhile(turn -> turn.message().interview().isPresent()
             || turn.attempt().status() != Status.COMPLETED)
         .anyMatch(turn -> turn.message().interview().isPresent());
-    return service.discussion(input, tools && !chat.header().privateChat(), true,
-        afterInterview, chat.header().sourceCategory());
+    return service.discussion(input, access, resume, afterInterview,
+        chat.header().sourceCategory());
   }
 
   // Proposal forks leave the original thread untouched. Compaction or uncertain delivery

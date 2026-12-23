@@ -27,6 +27,7 @@ import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
+import org.tubalabs.canai.tools.BoardFileSize;
 
 public final class FileAttachments implements TicketAttachmentService {
   private final TicketRecordStore board;
@@ -88,6 +89,9 @@ public final class FileAttachments implements TicketAttachmentService {
       // Unlike a display list, a snapshot must fail if any attachment is unreadable.
       for (final Path path : board.read(parent, () -> board.files().entries(parent))) {
         final TicketAttachmentDbo file = board.read(path, () -> read(source, path));
+        if (write.gitBacked()) {
+          BoardFileSize.requireFits(file.size());
+        }
         final TicketAttachmentUpload upload = new TicketAttachmentUpload(
             source + "-" + file.originalFilename(), file.mimeType(),
             () -> board.files().input(path.resolve(file.storedFilename())));
@@ -162,9 +166,16 @@ public final class FileAttachments implements TicketAttachmentService {
     final String filename = AttachmentNames.available(original, occupied);
     occupied.add(filename);
     final UUID id = upload.id();
+    if (write.gitBacked()) {
+      upload.size().ifPresent(BoardFileSize::requireFits);
+    }
     try (final InputStream input = upload.content().open()) {
-      return stage(write.child(records.document().folder(), id), ticket, id, userId, original,
-          filename, upload.mimeType(), input, created, target);
+      final TicketAttachmentDbo saved = stage(write.child(records.document().folder(), id),
+          ticket, id, userId, original, filename, upload.mimeType(), input, created, target);
+      if (upload.size().isPresent() && saved.size() != upload.size().getAsLong()) {
+        throw new IOException("Attachment size changed during transfer.");
+      }
+      return saved;
     }
   }
 

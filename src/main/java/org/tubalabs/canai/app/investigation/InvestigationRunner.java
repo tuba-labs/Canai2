@@ -51,6 +51,7 @@ import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.GitInvestigation;
 
@@ -163,7 +164,7 @@ public class InvestigationRunner {
           previous.flatMap(ExchangeDbo::commit), store.references(chat, fork || interview),
           guidance + InvestigationContext.message(chat, previous), yolo);
       final InvestigationPrompt prompt = InvestigationPrompt.render(prompts.forBoard(board),
-          input, chat, previous, !store.local() && harness.supportsBoardMcp(),
+          input, chat, previous, harness.supportsBoardMcp(),
           turn.sequence() == 1 ? store.contextCategories(turn) : List.of());
       final RenderedPrompt linked = thread.isPresent() ? prompt.rendered()
           : prompt.withSource(chat.header().sourceDream().isPresent()
@@ -182,24 +183,33 @@ public class InvestigationRunner {
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()))
         .toBuilder().timer(Optional.of(updates.timer())).build();
     final HarnessResult result;
-    if (store.local()) {
-      final HarnessRun run = runs.privateInvestigation(board, request, () -> harness.start(request));
-      result = runs.awaitConversation(harness, run, updates.discard(), started);
-    } else if (!interview && harness.supportsBoardMcp()) {
+    if (!interview && harness.supportsBoardMcp()) {
       try (final ProposalSession session = new ProposalSession(board, chat, tickets, settings,
           memories, choice, store, references, outputs)) {
         result = runs.propose(board, harness, request, updates.discard(), started,
             rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
                 choice, rendered.type().name(), chat.categories()), session);
-        session.save(store, editing, result);
+        if (!session.downloadsOnly()) {
+          session.save(store, editing, result);
+        }
       }
+    } else if (store.local()) {
+      final HarnessRun run = runs.privateInvestigation(board, request,
+          () -> harness.start(request));
+      result = runs.awaitConversation(harness, run, updates.discard(), started);
     } else {
       result = runs.converse(board, harness, request, updates.discard(), started,
           rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
               choice, rendered.type().name(), chat.categories()));
     }
+    final PromptReply reply;
+    try {
+      reply = rendered.validateReply(result.response());
+    } catch (final InvalidPromptReplyException invalid) {
+      store.exchanges().recordUsage(turn, result);
+      throw invalid;
+    }
     store.exchanges().record(turn, result);
-    final PromptReply reply = rendered.validateReply(result.response());
     final UUID id = result.threadId().orElseThrow(() -> new AgentException("Missing session."));
     if (thread.isPresent() && thread.get().id().equals(id) == fork) {
       throw new AgentException("Unexpected session returned by the investigation engine.");

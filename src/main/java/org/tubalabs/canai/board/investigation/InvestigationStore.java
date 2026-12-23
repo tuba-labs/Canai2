@@ -35,6 +35,7 @@ import org.tubalabs.canai.integration.ai.export.AttemptExports;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
 import org.tubalabs.canai.integration.ai.prompts.contract.AnswerFile;
+import org.tubalabs.canai.tools.BoardFileSize;
 
 /** Board listing uses message headers and review metadata. Writes serialize per conversation. */
 public final class InvestigationStore {
@@ -493,6 +494,15 @@ public final class InvestigationStore {
       result.add(attachments.reference(chat.header().id(), file));
     }
     return result;
+  }
+
+  void requireTicketFile(UUID id, InvestigationFileDbo file) throws IOException {
+    BoardFileSize.requireFits(file.size());
+    final long size = files.fileAttributes(attachments.content(id, file)).size();
+    BoardFileSize.requireFits(size);
+    if (size != file.size()) {
+      throw new InvestigationConflict("Attachment size changed. Review the selected files.");
+    }
   }
 
   public InputStream open(UUID id, InvestigationFileDbo file) throws IOException {

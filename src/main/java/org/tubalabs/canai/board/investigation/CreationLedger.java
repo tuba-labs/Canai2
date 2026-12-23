@@ -135,7 +135,7 @@ public final class CreationLedger {
           edit.number(), tickets.tickets().newDraftId(), false);
       items.add(new Item(receipt, edit));
     }
-    PromotionDrafts.validate(creation.turn, items, tickets);
+    PromotionDrafts.validate(creation.turn, items, tickets, creation.store, creation.context);
     CreationAssignments.validate(tickets.dependencies(), List.copyOf(required));
     final PromotionAttempt attempt = new PromotionAttempt(UUID.randomUUID(), items);
     creation.files.save(creation.directory().resolve("coverage.yml"),

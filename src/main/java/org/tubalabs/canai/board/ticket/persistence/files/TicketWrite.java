@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.tools.BoardFileSize;
 import org.tubalabs.canai.tools.PortableFilename;
 
 /**
@@ -81,6 +82,10 @@ public final class TicketWrite implements AutoCloseable {
     final Path child = part(staged, collection).resolve(id.toString());
     files.createDirectories(child);
     return new Staged(child);
+  }
+
+  public boolean gitBacked() {
+    return !entity.startsWith(files.privateTickets());
   }
 
   public long upload(String storedName, InputStream content) throws IOException {
@@ -308,7 +313,8 @@ public final class TicketWrite implements AutoCloseable {
     }
 
     public long upload(String name, InputStream content) throws IOException {
-      return Files.copy(content, part(directory, name));
+      final InputStream source = gitBacked() ? BoardFileSize.limit(content) : content;
+      return Files.copy(source, part(directory, name));
     }
   }
 }

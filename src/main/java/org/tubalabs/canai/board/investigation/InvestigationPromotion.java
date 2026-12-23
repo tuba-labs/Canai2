@@ -86,7 +86,7 @@ public final class InvestigationPromotion {
           .map(edit -> item(turn, edit, receipts.get(edit.number()))).toList();
       attempt = new PromotionAttempt(UUID.randomUUID(), items);
       if (!items.isEmpty()) {
-        PromotionDrafts.validate(turn, items, tickets);
+        PromotionDrafts.validate(turn, items, tickets, store, chat);
         store.attempts.begin(turn.message(), attempt);
       }
     }

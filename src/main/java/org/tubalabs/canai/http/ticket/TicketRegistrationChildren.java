@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.MediaType;
@@ -59,7 +60,7 @@ public record TicketRegistrationChildren(List<TicketGoalEdit> goals,
         throw new IllegalArgumentException("Each attachment must have a unique ID.");
       }
       result.add(new TicketAttachmentUpload(id, file.getOriginalFilename(),
-          mimeType(file.getContentType()), file::getInputStream));
+          mimeType(file.getContentType()), file::getInputStream, OptionalLong.of(file.getSize())));
     }
     return List.copyOf(result);
   }

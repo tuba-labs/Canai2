@@ -59,8 +59,8 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   }
 
   public Turn suggestions(UUID turnId) {
-    if (header.yolo()) {
-      throw new InvestigationConflict("YOLO investigations cannot create tickets.");
+    if (header.privateChat()) {
+      throw new InvestigationConflict("Private investigations cannot create tickets.");
     }
     if (header.archived()) {
       throw new InvestigationConflict("Reopen the investigation before creating tickets.");

@@ -9,12 +9,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
+import org.tubalabs.canai.tools.BoardFileSize;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 /** Only the durable ticket and knowledge trees may enter board history. */
 record BoardTree(Path checkout, Set<String> folders) {
-  private static final long MAX_BLOB = 50L * 1024 * 1024;
   private static final Set<String> DURABLE = Set.of("tickets", "tickets_done",
       "promotion-batches", "active-release.yml", "memories", "memory-suggestions",
       "lessons", "knowledge");
@@ -43,7 +43,8 @@ record BoardTree(Path checkout, Set<String> folders) {
     try (final Stream<Path> paths = Files.walk(root)) {
       for (final Path path : paths.toList()) {
         if (!Files.isDirectory(path, NOFOLLOW_LINKS)
-            && (!Files.isRegularFile(path, NOFOLLOW_LINKS) || Files.size(path) > MAX_BLOB)) {
+            && (!Files.isRegularFile(path, NOFOLLOW_LINKS)
+                || Files.size(path) > BoardFileSize.MAX_BYTES)) {
           throw new IOException("Check linked, special or oversized board file " + path);
         }
       }
@@ -61,7 +62,7 @@ record BoardTree(Path checkout, Set<String> folders) {
       final String[] path = fields.length == 2 ? fields[1].split("/") : new String[0];
       if (path.length < 2 || !CanaiDirectory.NAME.equals(path[0]) || !folders.contains(path[1])
           || List.of(path).contains(".tmp") || !parts[0].equals("100644")
-          || !parts[1].equals("blob") || Long.parseLong(parts[3]) > MAX_BLOB) {
+          || !parts[1].equals("blob") || Long.parseLong(parts[3]) > BoardFileSize.MAX_BYTES) {
         throw new GitCheckoutException("Review unexpected or oversized ticket or board content.");
       }
     }

@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -113,7 +114,7 @@ final class PromotionPublisher {
       final UUID copy = UUID.randomUUID();
       references.put(fileId, copy);
       copies.add(new TicketAttachmentUpload(copy, file.name(), file.mediaType(),
-          () -> store.open(id, file)));
+          () -> store.open(id, file), OptionalLong.of(file.size())));
     }
     final TicketDraft draft = PromotionDrafts.draft(turn, item);
     final TicketDraft fields = draft.toBuilder().ready(false)

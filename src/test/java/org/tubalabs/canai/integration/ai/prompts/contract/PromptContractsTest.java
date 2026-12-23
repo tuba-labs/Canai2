@@ -134,19 +134,25 @@ class PromptContractsTest {
   }
 
   @Test
-  void acceptsInlineFilesOnlyInChatAndRejectsAmbiguousOrUnsafeNames() {
+  void rejectsInlineFilesAndUnsafeDownloadNames() {
     final ResponseContract chat = contract(ReplyKind.INVESTIGATION_CHAT);
     final String answer = """
         {"answer":"Attached","files":[{"name":"notes.txt","text":"hi"},
         {"name":"image.bin","base64":"AP8="}]}
         """;
-    chat.validate(answer);
-    contracts.categoryDiscussion(false).validate(answer);
+    rejects(chat, answer);
+    rejects(contracts.categoryDiscussion(false), answer);
+    rejects(contracts.discussion(true, true, true), answer);
     rejects(contract(ReplyKind.INVESTIGATION), answer);
-    rejects(chat, answer.replace("notes.txt", "../notes.txt"),
-        answer.replace("notes.txt", "NUL.txt"), answer.replace("notes.txt", "IMAGE.bin"),
-        answer.replace("\"text\"", "\"path\""),
-        answer.replace("\"text\"", "\"base64\":\"AA==\",\"text\""));
+    final String files = """
+        {"answer":"Attached","files":[{"name":"notes.txt","fileId":"%s"},
+        {"name":"image.bin","fileId":"%s"}]}
+        """.formatted(UUID.randomUUID(), UUID.randomUUID());
+    chat.validate(files);
+    rejects(chat, files.replace("notes.txt", "../notes.txt"),
+        files.replace("notes.txt", "NUL.txt"), files.replace("notes.txt", "IMAGE.bin"),
+        files.replace("\"fileId\"", "\"path\""),
+        files.replace("\"fileId\"", "\"base64\":\"AA==\",\"fileId\""));
   }
 
   @Test

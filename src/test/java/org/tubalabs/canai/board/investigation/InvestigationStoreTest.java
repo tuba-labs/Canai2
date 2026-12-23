@@ -3,8 +3,10 @@ package org.tubalabs.canai.board.investigation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -45,6 +47,40 @@ class InvestigationStoreTest {
     assertThat(pending).doesNotExist();
     assertThat(reopened.read(id).files()).extracting(InvestigationFileDbo::id)
         .containsExactly(upload.id());
+  }
+
+  @Test
+  void reopensInlineTextAndBinaryDownloadsUsingTheirOriginalIdsAndOrder() throws IOException {
+    final UUID id = store.create("Old downloads").id();
+    final TurnDbo turn = store.begin(store.read(id), Kind.CHAT, "Attach", List.of(),
+        Optional.empty());
+    final Path saved = files.attempt(turn, store.exchanges().latest(turn));
+    final byte[] text = "café\r\n".getBytes(StandardCharsets.UTF_8);
+    final byte[] binary = {0, -1};
+    final TicketAttachmentUpload notes = new TicketAttachmentUpload("notes.txt", "text/plain",
+        () -> new ByteArrayInputStream(text));
+    final TicketAttachmentUpload data = new TicketAttachmentUpload("data.bin",
+        "application/octet-stream", () -> new ByteArrayInputStream(binary));
+    final TicketAttachmentUpload extra = new TicketAttachmentUpload("orphan.bin",
+        "application/octet-stream", InputStream::nullInputStream);
+    new InvestigationAttachments(files).stage(saved, turn.id(), List.of(data, notes, extra));
+    final String legacy = """
+        {"answer":"Attached","files":[{"name":"notes.txt","text":"café\\r\\n"},
+        {"name":"data.bin","base64":"AP8="}]}
+        """;
+    files.writeText(saved.resolve("response.txt"), legacy);
+    store.exchanges().finish(turn, Status.COMPLETED, Optional.of(UUID.randomUUID()),
+        Optional.empty());
+    final InvestigationStore reopened = new InvestigationStore(files.root.getParent().getParent());
+    final Conversation chat = reopened.read(id);
+    assertThat(chat.files()).extracting(InvestigationFileDbo::id)
+        .containsExactly(notes.id(), data.id());
+    try (final InputStream first = reopened.open(id, chat.file(notes.id()));
+        final InputStream second = reopened.open(id, chat.file(data.id()))) {
+      assertThat(first.readAllBytes()).isEqualTo(text);
+      assertThat(second.readAllBytes()).isEqualTo(binary);
+    }
+    assertThat(files.text(saved.resolve("response.txt"))).isEqualTo(legacy);
   }
 
   @Test

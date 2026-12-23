@@ -47,7 +47,7 @@
         <dd th:if="${tool.implementationOnly}">Implementation runs only</dd>
         <dd th:if="${tool.creationOnly}">Approved investigation plans only</dd>
         <dd th:if="${tool.proposalOnly}"
-            th:text="${tool.name == 'generate_attachment' ? 'Non-private investigation chats only'
+            th:text="${tool.name == 'generate_attachment' ? 'Investigation chats only, including private ticket chats'
                                                         : 'Investigation proposals for human review'}"></dd>
         <dd th:unless="${tool.implementationOnly or tool.creationOnly or tool.proposalOnly}"
             th:text="${tool.eligibleManagedOnly ? 'Managed runs with resource lease access'
