@@ -1,0 +1,10 @@
+ticketId: "CA-261223-R7VA29"
+id: "f8d016f6-8c0b-440c-909e-649d09ac0aea"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "5562e0ed-d896-434c-a6ad-bcb7e81e1b48"
+interval:
+  startMs: 265674
+  endMs: 267342
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
