@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 // Both the website sync and the standalone gh-pages preview use this parser.
 export function logSections(index) {
   const posts = /<ol class="posts">[\s\S]*?<\/ol>/g;
-  const accepted = /<details open>\s*<summary>Dreaming · Accepted findings<\/summary>[\s\S]*?<\/details>/;
-  const automatic = /<details open>\s*<summary>Dreaming · Automatically approved changes<\/summary>[\s\S]*?<\/details>/;
+  const accepted = /<details(?: open)?>\s*<summary>Dreaming · Accepted findings<\/summary>[\s\S]*?<\/details>/;
+  const automatic = /<details(?: open)?>\s*<summary>Dreaming · Automatically approved changes<\/summary>[\s\S]*?<\/details>/;
   const findings = index.match(accepted)?.[0] ?? '';
   const dreams = index.match(automatic)?.[0] ?? '';
   const lists = index.replace(findings, '').replace(dreams, '').match(posts);

@@ -94,6 +94,23 @@ test('rebuilds from newer owner edits, preserves both URL bases and repeats with
   assert.equal(read(corrected, 'devblog/index.html'), read(tree, 'devblog/index.html'));
 });
 
+test('returns from announcement links to the Devblog without changing canonical pages', t => {
+  const { old, blog, commit, prepare, publication, read } = fixture(t);
+  const page = (prefix, index) => article(1) +
+    '<nav><a href="' + prefix + index + '">Development log</a></nav>' +
+    '<a href="ticket-details.html">Ticket details</a><img src="shot.png">' +
+    '<footer><a href="' + prefix + index + '">All updates</a></footer>';
+  const pages = { [flat]: '', [monthly]: '../../', [details]: '../../' };
+  const source = commit(blog, Object.fromEntries(Object.entries(pages)
+    .map(([path, prefix]) => [path, page(prefix, 'index.html')])));
+  const tree = prepare(old, source);
+  for (const [path, prefix] of Object.entries(pages)) {
+    assert.equal(read(tree, path), page(prefix, 'devblog/'));
+    assert.equal(read(tree, 'devblog/' + path), read(source, path));
+  }
+  assert.equal(prepare(publication(tree, old, source), source), tree);
+});
+
 test('adds and refreshes Dreaming without replacing owner content or the article preview', t => {
   const { old, blog, commit, prepare, publication, read } = fixture(t);
   const posts = read(blog, 'index.html');
@@ -105,21 +122,22 @@ test('adds and refreshes Dreaming without replacing owner content or the article
   assert.ok(home.includes('href="devblog/' + monthly + '"'));
   assert.ok(!home.includes('Dreaming'));
   const log = 'devblog/index.html';
-  assert.equal(read(tree, log), '<nav>Home</nav>' + dreams(dream) + posts);
+  const collapsed = (...ids) => dreams(...ids).replace('<details open>', '<details>');
+  assert.equal(read(tree, log), '<nav>Home</nav>' + collapsed(dream) + posts);
   assert.equal(read(tree, 'devblog/articles.json'), catalog(dream));
   const published = publication(tree, old, mixed);
   assert.equal(prepare(published, mixed), tree);
 
   const owner = section => '<nav>Custom</nav>' + section + '<p>News</p>' + posts;
-  const site = commit(published, { [log]: owner(dreams(dream)) });
+  const site = commit(published, { [log]: owner(collapsed(dream)) });
   const next = commit(mixed, {
     'index.html': dreams(another, dream) + posts, 'articles.json': catalog(another, dream)
   });
   const refreshed = prepare(site, next);
-  assert.equal(read(refreshed, log), owner(dreams(another, dream)));
+  assert.equal(read(refreshed, log), owner(collapsed(another, dream)));
   assert.equal(read(refreshed, 'index.html'), home);
   assert.equal(read(refreshed, 'devblog/articles.json'), catalog(another, dream));
-  const edited = commit(site, { [log]: owner(dreams(dream).replace('Lesson', 'Custom')) });
+  const edited = commit(site, { [log]: owner(collapsed(dream).replace('Lesson', 'Custom')) });
   assert.throws(() => prepare(edited, next), /Review remote edits/);
   const corrected = commit(next, { [monthly]: article(2) });
   const updated = prepare(publication(refreshed, site, next), corrected);
@@ -134,16 +152,17 @@ test('keeps accepted pages separate from automatic anchors and owner content', t
     '<ol class="posts"><li><h2><a href="' + page + '">' + text + '</a></h2></li></ol></details>';
   const index = section('Public') + dreams(dream) + read(blog, 'index.html');
   const mixed = commit(blog, {
-    'index.html': index, [page]: article(1),
+    'index.html': index, [page]: '<a href="index.html">All updates</a>',
     'articles.json': catalog(dream, another).replace('index.html#' + another, page)
   });
   const tree = prepare(old, mixed);
-  assert.equal(read(tree, page), article(1));
-  assert.equal(read(tree, 'devblog/' + page), article(1));
-  assert.equal(read(tree, 'devblog/index.html'), '<nav>Home</nav>' + index);
+  assert.equal(read(tree, page), '<a href="devblog/">All updates</a>');
+  assert.equal(read(tree, 'devblog/' + page), read(mixed, page));
+  const collapsed = index.replaceAll('<details open>', '<details>');
+  assert.equal(read(tree, 'devblog/index.html'), '<nav>Home</nav>' + collapsed);
   assert.ok(!read(tree, 'index.html').includes(page));
   const published = publication(tree, old, mixed);
-  const site = commit(published, { 'devblog/index.html': index.replace('</details>', '</details>Owner') });
+  const site = commit(published, { 'devblog/index.html': collapsed.replace('</details>', '</details>Owner') });
   assert.ok(read(prepare(site, mixed), 'devblog/index.html').includes('</details>Owner'));
   assert.throws(() => prepare(old, commit(mixed, { 'articles.json': catalog(dream) })), /disagree/);
   assert.throws(() => prepare(old, commit(mixed, { 'index.html': index.replace(page, flat) })), /disagree/);

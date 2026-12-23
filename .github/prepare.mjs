@@ -53,7 +53,16 @@ function stage(path, hash, owned = false) {
   changes.push('100644 ' + hash + '\t' + path + '\0');
 }
 
-// The board advertises site-root article links. The homepage links into devblog/.
+// Matrix links to site-root copies. Their index is the project homepage.
+function rootCopy(path, hash) {
+  if (!path.endsWith('.html')) return hash;
+  const prefix = path.includes('/') ? '../../' : '';
+  const html = read(blog, path);
+  const linked = html.replaceAll('<a href="' + prefix + 'index.html">',
+    '<a href="' + prefix + 'devblog/">');
+  return linked === html ? hash : store(linked);
+}
+
 const asset = /^(?:20\d\d\/(?:0[1-9]|1[0-2])\/)?CA-\d{6}-[A-Z2-9]{6}(?:-details\.html|\.html|-\d+-\d+\.png)$/;
 const finding = /^dream-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.html$/;
 for (const [path, file] of generated) {
@@ -66,7 +75,7 @@ for (const [path, file] of generated) {
   }
   if (path === '.nojekyll' || path === 'index.html') continue;
   stage('devblog/' + path, file.hash, true);
-  if (path !== 'articles.json') stage(path, file.hash, true);
+  if (path !== 'articles.json') stage(path, rootCopy(path, file.hash), true);
 }
 if (!generated.has('blog.css') || !generated.has('articles.json')) {
   throw new Error('Incomplete generated site');
@@ -122,6 +131,12 @@ const incoming = logSections(index);
 const articles = [...generated.keys()].filter(path => asset.test(path) && !path.endsWith('.png')
   && !path.endsWith('-details.html'));
 validateCatalog(incoming, articles);
+// Keep the newest tickets visible above the fold, even with many older findings.
+if (articles.length) {
+  for (const section of ['findings', 'dreams']) {
+    incoming[section] = incoming[section].replace('<details open>', '<details>');
+  }
+}
 stage('devblog/index.html', store(updateLog(incoming)));
 
 // Keep the independent gh-pages push workflow compatible with the same log format.
