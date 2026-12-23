@@ -1,10 +1,9 @@
 ticketId: "CA-261223-KKBZ7Q"
 id: "31569e5c-9132-3f1d-ba00-9646491f191e"
-source: "b803805758cddf78e4e38bec6b77050f6e6945ae"
+source: "3f716cc6fcf4a6a366c3a1cb75378850c6b9ae99"
 inputs:
   sourceBranch: "canai/CA-261223-KKBZ7Q"
-  source: "b803805758cddf78e4e38bec6b77050f6e6945ae"
+  source: "3f716cc6fcf4a6a366c3a1cb75378850c6b9ae99"
   targetBranch: "test"
-  target: "fa2e4f48a4897ba14fc6d7bdd6953c687c2df254"
-verified: "88945c190e65995269e483a0614a04a7c557f737"
+  target: "ba7b40e8d6c24c49cc6409bb39cdbc4b7dfba27c"
 publicationIteration: 1
