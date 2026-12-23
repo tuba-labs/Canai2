@@ -117,6 +117,7 @@ class BoardController {
             .ifPresent(value -> activity.put(key, value));
       }
       model.addAttribute("investigations", chats);
+      model.addAttribute("interviewUsage", overview.interviewUsage());
       model.addAttribute("investigationProgress", activity);
     } else {
       model.addAttribute("investigationError", true);
