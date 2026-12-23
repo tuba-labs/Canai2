@@ -42,10 +42,11 @@ function card() {
   const footer = new Element("footer");
   item.fields = { "h3 button": new Element("button"), ".ticket-category-labels": new Element("ul"),
     ".proposal-summary": new Element("div"), footer, dialog: new Element("dialog") };
-  footer.fields = { "[name=ready]": new Element("input"), "[name=skipDesign]": new Element("input"),
-    "[name=aiTests]": new Element("input"),
+  footer.fields = { ".chat-info": new Element("span"), "[role=alert]": new Element("span"),
     "[data-review]": new Element("a"), "[data-register]": new Element("button"),
-    ".chat-info": new Element("span"), "[role=alert]": new Element("span") };
+    ".reject-suggestion": new Element("button"), "[name=ready]": new Element("input"),
+    "[name=skipDesign]": new Element("input"), "[name=aiTests]": new Element("input") };
+  footer.fields[".reject-suggestion"].textContent = "Reject";
   item.append(...Object.values(item.fields));
   footer.append(...Object.values(footer.fields));
   return item;
