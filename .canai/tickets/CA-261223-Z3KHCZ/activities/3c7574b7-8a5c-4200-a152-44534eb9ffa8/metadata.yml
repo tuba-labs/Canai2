@@ -1,0 +1,10 @@
+ticketId: "CA-261223-Z3KHCZ"
+id: "3c7574b7-8a5c-4200-a152-44534eb9ffa8"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "b58ad070-e6fd-4fc6-be2f-0e64477b6e5f"
+interval:
+  startMs: 462547
+  endMs: 471082
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
