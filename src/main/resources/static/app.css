@@ -196,10 +196,7 @@ body:has(> .investigation) {
 
 .brand {
   order: 1;
-  display: flex;
   flex: none;
-  align-items: center;
-  gap: .5rem;
   color: var(--ink);
   font-size: 1.45rem;
   font-weight: 750;
@@ -207,7 +204,6 @@ body:has(> .investigation) {
   text-decoration: none;
 }
 
-.brand img { width: 1.87rem; height: 1.87rem; }
 .nav-icon svg { width: 1.33rem; height: 1.33rem; }
 
 nav { display: flex; gap: .3rem; }
@@ -2039,6 +2035,26 @@ details.dependency-review { margin-block: .6rem; }
   border: 0;
   padding: 0;
 }
+.entry-filter { grid-template-columns: auto minmax(0, 1fr); }
+.entry-filter .settings-control, .entry-categories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem 1rem;
+  width: 100%;
+}
+.entry-filter .settings-control input { flex: 0 1 24rem; min-width: 0; }
+.entry-filter .settings-note { margin: 0; }
+.entry-filter #entry-category-label { align-self: start; }
+.entry-categories label {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding-block: .37rem;
+  cursor: pointer;
+}
+.entry-categories input { flex: none; margin: 0; accent-color: var(--green); }
+.entry-categories label:has(:checked) { color: var(--green); }
 @media (max-width: 54rem) {
   .knowledge-filter { grid-template-columns: auto minmax(0, 1fr); }
   .knowledge-filter .settings-control { width: 100%; }
@@ -2208,7 +2224,7 @@ details.dependency-review { margin-block: .6rem; }
   gap: .6rem;
 }
 .category-color label { gap: .3rem; }
-.category-color output { font-family: monospace; }
+.category-color output { font-family: monospace; min-width: 7ch; }
 .category-color input[type=color] {
   width: 4rem;
   height: 2rem;
@@ -2217,6 +2233,12 @@ details.dependency-review { margin-block: .6rem; }
   border: 1px solid var(--control-line);
   border-radius: .3rem;
   cursor: pointer;
+}
+.category-color:has([name=noColor]:checked) input::-webkit-color-swatch {
+  opacity: 0;
+}
+.category-color:has([name=noColor]:checked) input::-moz-color-swatch {
+  opacity: 0;
 }
 .category-current { display: none; }
 [data-submit-error] ~ .category-current { display: inline-block; }
