@@ -131,7 +131,7 @@ public final class BoardPromptService implements PromptGeneratorService {
       Skip generic advice, incidental implementation choices and ticket summaries.
       Never infer a broader requirement from a specific decision without supporting evidence.
       Removing a redundant Title field alone cannot justify a rule for all persisted fields.
-      Omit saveRequest when neither kind qualifies. Otherwise supply a short summary,
+      Omit saveRequest when neither kind qualifies. Each request needs a short summary,
       one category and complete standalone content.
       Avoid duplicates and private data. Never write or claim it was saved. The user decides.
       """;
