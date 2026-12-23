@@ -24,6 +24,7 @@ public final class CategoryConsolidation {
       throws IOException {
     this.tickets = tickets;
     catalog = RepositoryMemoryService.forCheckout(products, tickets.checkout());
+    catalog.attachTickets(tickets);
     proposals = new CategoryProposalFiles(tickets.checkout());
   }
 
@@ -101,7 +102,8 @@ public final class CategoryConsolidation {
           final CategoryInstructionsDbo keep = review.survivor(survivor.orElseThrow());
           final CategoryInstructionsDbo retire = keep.equals(review.recommended().document())
               ? review.other().document() : review.recommended().document();
-          catalog.consolidate(new CategoryMergeDbo(retire, keep, review.result(resolution)));
+          catalog.consolidate(new CategoryMergeDbo(retire, keep, review.result(resolution)),
+              usage);
         }
       });
     }

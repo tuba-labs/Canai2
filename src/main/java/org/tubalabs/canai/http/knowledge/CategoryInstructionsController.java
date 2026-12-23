@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
@@ -32,6 +33,7 @@ import org.tubalabs.canai.http.FormToken;
 class CategoryInstructionsController {
   private final KnowledgePage page;
   private final BoardMemoryManager knowledge;
+  private final BoardTicketManager tickets;
 
   @GetMapping("/categories")
   ModelAndView editor(@PathVariable("id") String id, HttpSession session,
@@ -68,6 +70,7 @@ class CategoryInstructionsController {
     FormToken.require(session, token, "Reopen the category editor.");
     final BoardBaseDbo board = page.board(id);
     try {
+      tickets.forBoard(board);
       knowledge.forBoard(board).mergeCategory(category, revision, expectedColor, destination);
     } catch (final MemoryReviewConflict e) {
       return KnowledgePage.error(editor(id, session, category), HttpStatus.CONFLICT,
@@ -80,7 +83,8 @@ class CategoryInstructionsController {
     }
     redirect.addAttribute("category", destination);
     redirect.addFlashAttribute("knowledgeNotice",
-        "Merged “" + category + "” into “" + destination + "”.");
+        "Moved entries and ticket links to " + destination + ". Permanently deleted " + category
+            + ".");
     return new ModelAndView("redirect:/r/{id}/knowledge/categories");
   }
 

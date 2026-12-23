@@ -29,14 +29,15 @@
           <option th:value="${item.recommended()}" th:text="${item.recommended()}"></option>
           <option th:value="${item.other()}" th:text="${item.other()}"></option>
         </select>
-        <p class="settings-note">The other name becomes an alias. Tickets using either name receive the combined context once.</p>
+        <p class="settings-note">All entries and ticket links move to the category you keep.
+          The other category and its aliases are permanently deleted.</p>
       </div>
     </div>
     <div class="settings-row" th:if="${review.conflict()}">
       <label class="settings-label" th:for="${'resolve-' + item.id()}">Final instructions</label>
       <div class="settings-control">
         <textarea rows="4" required name="resolution" th:id="${'resolve-' + item.id()}"></textarea>
-        <p class="settings-note">Instructions differ. Enter the Markdown to use for both categories.</p>
+        <p class="settings-note">Instructions differ. Enter the Markdown for the category you keep.</p>
       </div>
     </div>
     <div class="settings-actions">

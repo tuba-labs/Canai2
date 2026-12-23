@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board.memories;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -23,12 +24,16 @@ import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.evidence.TicketFilter;
 import org.tubalabs.canai.board.ticket.evidence.TicketSearch;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 class CategoryConsolidationTest extends TicketRepositoryFixture {
@@ -64,7 +69,15 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     final LessonDbo lesson = lessons.create("Advice", "Text", List.of("prompt"), Optional.empty());
     final KnowledgeVersion pinned = catalog.current();
     final String revision = catalog.categoryInstructions(List.of("prompt")).getFirst().revision();
+    final UUID exchange = store.prompts().create(running.id(), PromptType.TICKET_CLASSIFICATION,
+        ENGINE, "Select prompt", Optional.of(pinned.revision())).id();
     store.readSnapshot(running.id(), () -> {
+      assertThatThrownBy(() -> catalog.mergeCategory("prompt", revision, "#112233", "prompts"))
+          .isInstanceOf(MemoryReviewConflict.class);
+      assertThat(store.categoryLinks(running.id())).isEqualTo(links);
+      return null;
+    });
+    store.readSnapshot(create().id(), () -> {
       assertTimeoutPreemptively(Duration.ofSeconds(5),
           () -> catalog.mergeCategory("prompt", revision, "#112233", "prompts"));
       return null;
@@ -73,21 +86,28 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     open();
     reopen();
     assertThat(catalog.listCategories()).containsExactly("prompts", "workflow");
-    assertThat(catalog.categoryInstructions(List.of("prompt", "prompts")))
+    assertThat(catalog.categoryInstructions(List.of("prompts")))
         .containsExactly(new CategoryInstructionsDbo("prompts", "Keep"));
     assertThat(catalog.categoryColors()).containsOnlyKeys("PROMPTS");
     assertThat(catalog.categoryColors().get("PROMPTS").rgb()).isEqualTo("#abcdef");
     assertThat(store.tickets().find(running.id())).contains(running);
-    assertThat(store.categoryLinks(running.id())).isEqualTo(links);
+    assertThat(store.categoryLinks(running.id())).singleElement().satisfies(link -> {
+      assertThat(link.categoryId()).isEqualTo("prompts");
+      assertThat(link.timestamp()).isEqualTo(links.getFirst().timestamp());
+      assertThat(link.userId()).isEqualTo("Editor");
+    });
+    assertThat(store.prompts().find(running.id(), exchange).orElseThrow().message())
+        .isEqualTo("Select prompt");
     assertThat(store.unresolvedMemories(catalog)).isEmpty();
     assertThat(catalog.getMemoriesByCategory(List.of("prompts")))
         .containsExactly(product.toBuilder().category(List.of("prompts")).build());
     assertThat(lessons.byCategory("prompts"))
-        .containsExactly(lesson.toBuilder().categories(List.of("prompts")).build());
+        .containsExactly(lesson.toBuilder().categories(List.of("prompts"))
+            .revision(lessons.find(lesson.entryId()).orElseThrow().revision()).build());
     assertThat(KnowledgeVersion.read(checkout, pinned.revision())).isEqualTo(pinned);
     catalog.mergeCategory("prompts", catalog.categoryInstructions(List.of("prompts"))
         .getFirst().revision(), "#abcdef", "workflow");
-    assertThat(catalog.categoryInstructions(List.of("prompt")))
+    assertThat(catalog.categoryInstructions(List.of("workflow")))
         .containsExactly(new CategoryInstructionsDbo("workflow", ""));
     assertThat(store.categories().find(running.id(), "workflow")).isPresent();
   }
@@ -127,7 +147,8 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
       return null;
     });
     reopen();
-    assertThat(catalog.aliases().canonical("prompts")).isEqualTo("prompt");
+    assertThat(catalog.aliases()).isEqualTo(CategoryAliases.NONE);
+    assertThat(catalog.listCategories()).doesNotContain("prompts");
     assertThat(catalog.categoryInstructions(List.of("prompt")))
         .containsExactly(new CategoryInstructionsDbo("prompt", "Use examples."));
     assertThat(new CategoryRemoval(store, catalog).review("prompt").color().rgb())
@@ -147,19 +168,18 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     Files.delete(plan);
     Files.delete(journal);
     queue.approve(proposal, "prompt", "");
-    assertThat(catalog.aliases().canonical("prompts")).isEqualTo("prompt");
+    assertThat(catalog.aliases()).isEqualTo(CategoryAliases.NONE);
+    assertThat(catalog.listCategories()).doesNotContain("prompts");
   }
 
   @Test
-  void approvesOnceDuringOpenReadAndPreservesBothOriginalLinks() throws IOException {
+  void approvesOnceDuringOpenReadAndMovesBothLinks() throws IOException {
     final TicketId unrelated = create().id();
     final TicketDbo archived = create();
     final TicketId active = create().id();
     store.categories().add(active, "prompts", "Editor");
     store.categories().add(archived.id(), "prompts", "Editor");
     store.tickets().saveTicket(archived.toBuilder().status(TicketStatus.DONE).build());
-    final List<TicketMemoryCategoryDbo> first = store.categoryLinks(active);
-    final List<TicketMemoryCategoryDbo> second = store.categoryLinks(archived.id());
     catalog.saveCategoryInstructions("prompt", "One", "");
     catalog.saveCategoryInstructions("prompts", "Two", "");
     final UUID proposal = propose().proposal().id();
@@ -170,11 +190,14 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     });
     open();
     reopen();
-    assertThat(catalog.aliases().canonical("prompts")).isEqualTo("prompt");
-    assertThat(catalog.categoryInstructions(List.of("prompts", "prompt")))
+    assertThat(catalog.aliases()).isEqualTo(CategoryAliases.NONE);
+    assertThat(catalog.listCategories()).doesNotContain("prompts");
+    assertThat(catalog.categoryInstructions(List.of("prompt")))
         .containsExactly(new CategoryInstructionsDbo("prompt", "Resolved"));
-    assertThat(store.categoryLinks(active)).isEqualTo(first);
-    assertThat(store.categoryLinks(archived.id())).isEqualTo(second);
+    for (final TicketId ticket : List.of(active, archived.id())) {
+      assertThat(store.categoryLinks(ticket)).extracting(TicketMemoryCategoryDbo::categoryId)
+          .containsExactly("prompt");
+    }
   }
 
   @Test
@@ -188,7 +211,8 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     open();
     reopen();
     assertThat(store.metadata(unrelated.id()).title()).isEqualTo("Updated");
-    assertThat(catalog.aliases().canonical("prompts")).isEqualTo("prompt");
+    assertThat(catalog.aliases()).isEqualTo(CategoryAliases.NONE);
+    assertThat(catalog.listCategories()).doesNotContain("prompts");
   }
 
   @Test
@@ -209,12 +233,12 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     assertThatThrownBy(() -> second.get(5, TimeUnit.SECONDS))
         .isInstanceOf(ExecutionException.class).hasCauseInstanceOf(MemoryReviewConflict.class);
     reopen();
-    assertThat(catalog.aliases().canonical("prompt")).isEqualTo("prompts");
+    assertThat(catalog.aliases().canonical("prompt")).isEqualTo("prompt");
     assertThat(catalog.listCategories()).containsExactly("prompts", "workflow");
   }
 
   @Test
-  void resolvesHistoricalLinksAndEntriesThroughChainedMerges() throws IOException {
+  void persistsLinksAndEntriesThroughChainedMerges() throws IOException {
     final TicketDbo archived = create();
     final TicketId active = create().id();
     for (final String name : List.of("prompt", "prompts", "workflow")) {
@@ -238,35 +262,75 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     reopen();
     assertThat(queue.pending()).isEmpty();
     assertThat(catalog.listCategories()).containsExactly("prompts", "workflow");
-    assertThat(catalog.createCategory(" ＰＲＯＭＰＴ ")).isEqualTo("prompts");
-    assertThat(catalog.getMemoriesByCategory(List.of("Prompt")))
+    assertThat(catalog.aliases()).isEqualTo(CategoryAliases.NONE);
+    assertThat(catalog.getMemoriesByCategory(List.of("prompts")))
         .containsExactly(product.toBuilder().category(List.of("prompts")).build());
-    assertThat(lessons.byCategory("prompt"))
-        .containsExactly(lesson.toBuilder().categories(List.of("prompts")).build());
-    assertThat(store.categoryLinks(active)).isEqualTo(originals);
+    assertThat(lessons.byCategory("prompts"))
+        .containsExactly(lesson.toBuilder().categories(List.of("prompts"))
+            .revision(lessons.find(lesson.entryId()).orElseThrow().revision()).build());
+    assertThat(store.categoryLinks(active)).containsExactlyInAnyOrderElementsOf(
+        originals.stream().filter(link -> !link.categoryId().equals("prompt")).toList());
     assertThat(store.categories().list(active)).extracting(TicketMemoryCategoryDbo::categoryId)
         .containsExactlyInAnyOrder("prompts", "workflow");
     assertThat(store.categories().find(archived.id(), "prompts")).isPresent();
     assertThat(store.unresolvedMemories(catalog)).isEmpty();
     assertThat(new TicketSearch(store).search(new TicketFilter(Optional.empty(),
-        Optional.of("prompt"), Optional.empty()), Optional.empty(), 20).tickets()).hasSize(2);
+        Optional.of("prompts"), Optional.empty()), Optional.empty(), 20).tickets()).hasSize(2);
     assertThat(KnowledgeVersion.read(checkout, before.revision())).isEqualTo(before);
     final KnowledgeVersion current = catalog.current();
     assertThat(KnowledgeVersion.read(checkout, current.revision()).aliases().canonical("PROMPT"))
-        .isEqualTo("prompts");
+        .isEqualTo("PROMPT");
     catalog.rename(product.entryId(), "Renamed");
     catalog.createCategory("templates");
     final CategoryReview next = queue.scan().propose("templates", "prompts", "Same usage");
     queue.suggest(List.of(next));
     queue.approve(next.proposal().id(), "templates", "");
     reopen();
-    assertThat(catalog.createProduct("New", List.of("prompt"), "New text.").category())
+    assertThat(catalog.find(product.entryId()).orElseThrow().category())
         .containsExactly("templates");
-    assertThat(lessons.create("New", "Body", List.of("prompts"), Optional.empty()).categories())
+    assertThat(lessons.find(lesson.entryId()).orElseThrow().categories())
         .containsExactly("templates");
-    store.categories().remove(active, "prompt");
+    assertThat(catalog.listCategories()).containsExactly("templates", "workflow");
+    store.categories().remove(active, "templates");
     assertThat(store.categories().list(active)).extracting(TicketMemoryCategoryDbo::categoryId)
         .containsExactly("workflow");
+  }
+
+  @Test
+  void registrationStagedBeforeApprovalCannotPublishARetiredLink() throws IOException {
+    final UUID proposal = propose().proposal().id();
+    final TicketDraft draft = new TicketDraft("Test", "", TicketPriority.HIGH, false, ENGINE,
+        ENGINE);
+    assertThatThrownBy(() -> store.register(draft, List.of("prompt"), List.of(), List.of(),
+        "Editor", List.of(), Optional.empty(), List.of(), Optional.empty(),
+        ignored -> queue.approve(proposal, "prompts", "")))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(store.history().allIds()).isEmpty();
+    assertThat(catalog.listCategories()).containsExactly("prompts", "workflow");
+  }
+
+  @Test
+  void removesLegacyAliasesAndMigratesTheirEntriesAndLinks() throws IOException {
+    final MemoryDbo entry = catalog.createProduct("Policy", List.of("Legacy"), "Keep this.");
+    final TicketId id = create().id();
+    store.categories().add(id, "Legacy", "Tester");
+    store.categories().add(id, "prompt", "Tester");
+    final Path directory = checkout.resolve(CanaiDirectory.NAME).resolve("memories/.categories");
+    final Path alias = Files.createDirectories(directory)
+        .resolve(UUID.nameUUIDFromBytes("LEGACY".getBytes(UTF_8)) + ".alias");
+    Files.writeString(alias, "{\"retired\":\"Legacy\",\"survivor\":\"prompt\"}");
+    reopen();
+    final KnowledgeVersion before = catalog.current();
+    assertThat(before.aliases().canonical("Legacy")).isEqualTo("prompt");
+    queue.approve(propose().proposal().id(), "prompts", "");
+    open();
+    reopen();
+    assertThat(alias).doesNotExist();
+    assertThat(catalog.aliases()).isEqualTo(CategoryAliases.NONE);
+    assertThat(catalog.find(entry.entryId()).orElseThrow().category()).containsExactly("prompts");
+    assertThat(store.categoryLinks(id)).extracting(TicketMemoryCategoryDbo::categoryId)
+        .containsExactly("prompts");
+    assertThat(KnowledgeVersion.read(checkout, before.revision())).isEqualTo(before);
   }
 
   @Test
@@ -334,7 +398,7 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     assertThatThrownBy(() -> queue.approve(other.proposal().id(), "templates", ""))
         .isInstanceOf(MemoryReviewConflict.class);
     reopen();
-    assertThat(catalog.categoryInstructions(List.of("prompt", "prompts")))
+    assertThat(catalog.categoryInstructions(List.of("prompts")))
         .containsExactly(new CategoryInstructionsDbo("prompts", "Apply once."));
     assertThatThrownBy(() -> queue.scan().propose("templates", "templates", "Same name"))
         .isInstanceOf(IllegalArgumentException.class);
@@ -346,15 +410,30 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
   void replaysInterruptedApprovalAfterSurvivorWasWritten() throws IOException {
     catalog.saveCategoryInstructions("prompt", "One", "");
     catalog.saveCategoryInstructions("prompts", "Two", "");
+    final TicketId first = create().id();
+    final TicketId second = create().id();
+    store.categories().add(first, "prompts", "Already moved");
+    store.categories().add(second, "prompt", "Editor");
+    final MemoryDbo product = catalog.createProduct("Rule", List.of("prompt"), "Keep");
+    final LessonDbo lesson = lessons.create("Tip", "Advice", List.of("prompt"), Optional.empty());
     final CategoryInstructionFiles files = MemoryFiles.products(checkout).instructions();
     files.merges().prepare(new CategoryMergeDbo(new CategoryInstructionsDbo("prompt", "One"),
-        new CategoryInstructionsDbo("prompts", "Two"), "Resolved\n"));
+        new CategoryInstructionsDbo("prompts", "Two"), "Resolved\n").toBuilder()
+        .version(catalog.current().revision()).retiredColor("").build());
     files.save(new CategoryInstructionsDbo("prompts", "Resolved\n"));
     reopen();
     reopen();
-    assertThat(catalog.categoryInstructions(List.of("prompt", "prompts")))
+    assertThat(catalog.categoryInstructions(List.of("prompts")))
         .containsExactly(new CategoryInstructionsDbo("prompts", "Resolved\n"));
     assertThat(files.load()).hasSize(1);
+    assertThat(files.merges().pending()).isEmpty();
+    for (final TicketId id : List.of(first, second)) {
+      assertThat(store.categoryLinks(id)).extracting(TicketMemoryCategoryDbo::categoryId)
+          .containsExactly("prompts");
+    }
+    assertThat(catalog.find(product.entryId()).orElseThrow().category()).containsExactly("prompts");
+    assertThat(lessons.find(lesson.entryId()).orElseThrow().categories())
+        .containsExactly("prompts");
   }
 
   private CategoryReview propose() throws IOException {

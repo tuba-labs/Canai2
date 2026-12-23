@@ -29,8 +29,15 @@ record CategoryRemovalFiles(RepositoryFiles files, Path journal, MemoryFiles pro
       return false;
     }
     final CategoryRemovalDbo plan = YAML.readValue(files.text(journal), CategoryRemovalDbo.class);
-    final KnowledgeVersion approved = KnowledgeVersion.read(products.root(), plan.version());
     final CategoryContents remaining = CategoryContents.from(cache, plan.category());
+    apply(cache, remaining, plan.destination(), validate(cache, remaining, plan));
+    Files.delete(journal);
+    return true;
+  }
+
+  Set<String> validate(MemoryCache cache, CategoryContents remaining, CategoryRemovalDbo plan)
+      throws IOException {
+    final KnowledgeVersion approved = KnowledgeVersion.read(products.root(), plan.version());
     final Set<String> keys = CategoryContents.keys(approved.aliases(), plan.category());
     if (!approved.categories().contains(plan.category()) || !keys.containsAll(remaining.aliases())
         || keys.stream().map(cache.aliases()::canonical).map(MemoryCategoryName::key)
@@ -40,9 +47,7 @@ record CategoryRemovalFiles(RepositoryFiles files, Path journal, MemoryFiles pro
         || !unchanged(plan, remaining, approved)) {
       throw new IOException("Conflicting edits during category removal. Inspect the journal.");
     }
-    apply(cache, remaining, plan.destination(), keys);
-    Files.delete(journal);
-    return true;
+    return keys;
   }
 
   private static boolean unchanged(CategoryRemovalDbo plan, CategoryContents remaining,
@@ -57,7 +62,7 @@ record CategoryRemovalFiles(RepositoryFiles files, Path journal, MemoryFiles pro
             item.equals(approved.snapshot().lessons().get(item.entryId())));
   }
 
-  private void apply(MemoryCache cache, CategoryContents remaining, Optional<String> destination,
+  void apply(MemoryCache cache, CategoryContents remaining, Optional<String> destination,
       Set<String> keys) throws IOException {
     final List<String> names = destination.map(MemoryCategoryName::require).stream().toList();
     final LessonFiles lessons = new LessonFiles(products.root());

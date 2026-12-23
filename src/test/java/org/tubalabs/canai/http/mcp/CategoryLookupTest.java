@@ -18,7 +18,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 
 class CategoryLookupTest extends TicketRepositoryFixture {
   @Test
-  void resolvesAliasesOnlyForRevisionsThatIncludeThem() throws IOException {
+  void searchesOnlyThePersistedNameInEachRevision() throws IOException {
     final MemoryService catalog = MemoryService.products(checkout);
     catalog.createProduct("Product", List.of("prompt"), "Rule");
     new LessonService(checkout, catalog).create("Lesson", "Tip", List.of("prompts"),
@@ -29,8 +29,8 @@ class CategoryLookupTest extends TicketRepositoryFixture {
     queue.suggest(List.of(pair));
     queue.approve(pair.proposal().id(), "prompts", "");
     assertThat(search(before, "prompt")).contains("Product").doesNotContain("Rule", "Lesson");
-    assertThat(search(catalog.current().revision(), "PROMPT")).contains("Product", "Lesson")
-        .isEqualTo(search(catalog.current().revision(), "prompts"));
+    assertThat(search(catalog.current().revision(), "PROMPT")).doesNotContain("Product", "Lesson");
+    assertThat(search(catalog.current().revision(), "prompts")).contains("Product", "Lesson");
   }
 
   private String search(String revision, String category) throws IOException {

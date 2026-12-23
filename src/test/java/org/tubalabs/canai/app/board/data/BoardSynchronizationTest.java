@@ -78,7 +78,7 @@ class BoardSynchronizationTest {
           .doesNotExist();
       final MemoryService saved = MemoryService.products(data);
       assertThat(saved.listCategories()).containsExactly("prompt");
-      assertThat(saved.aliases().canonical("prompts")).isEqualTo("prompt");
+      assertThat(saved.aliases().targets()).isEmpty();
       assertThat(saved.categoryInstructions(List.of("prompt")))
           .containsExactly(new CategoryInstructionsDbo("prompt", "Resolved"));
       return "complete";

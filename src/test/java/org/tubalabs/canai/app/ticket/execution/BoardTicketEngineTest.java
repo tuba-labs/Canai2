@@ -118,6 +118,7 @@ import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
+import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
@@ -2978,6 +2979,44 @@ class BoardTicketEngineTest {
         .containsExactly(PromptType.TICKET_CLASSIFICATION, PromptType.DESIGN);
     assertThat(store.design().getDesignDocument(id)).contains("Use the selected region.");
     assertThat(store.metadata(id).ready()).isTrue();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void continuesImplementationWhenACategoryIsMergedDuringTheCall(boolean empty) throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final MemoryService catalog = memories.forBoard(board);
+    if (empty) {
+      catalog.createCategory("Regions");
+    } else {
+      catalog.createProduct("Policy", List.of("Regions"), "Use the tenant region.");
+    }
+    catalog.createCategory("Testing");
+    store.categories().add(id, "Testing", "Tester");
+    catalog.createCategory("Locations");
+    store.categories().add(id, "Regions", "Tester");
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.prompt()).contains("Regions");
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      catalog.mergeCategory("Regions", "", "", "Locations");
+      assertThat(refresh(exchange)).startsWith("READY");
+      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(IMPLEMENT, HEAD));
+    });
+    run(next(""));
+    verify(harness).start(any());
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.blocker(id)).isEmpty();
+    assertThat(store.unresolvedMemories(catalog)).isEmpty();
+    assertThat(store.categories().find(id, "Locations")).isPresent();
+    assertThat(memories.suggestionsForBoard(board).pending(id).getFirst().categories(true))
+        .containsExactly("Locations");
+    catalog.refresh();
+    assertThat(catalog.listCategories()).containsExactly("Locations", "Testing");
+    assertThat(memories.lessonsForBoard(board).byCategory("Locations")).hasSize(1);
   }
 
   @Test
