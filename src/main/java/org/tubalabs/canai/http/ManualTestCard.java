@@ -1,7 +1,6 @@
 package org.tubalabs.canai.http;
 
 import java.util.List;
-import java.util.StringJoiner;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.data.TicketUsage;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -25,20 +24,8 @@ record ManualTestCard(String cost, String tooltip, ManualTestResults goals, long
         ? goals.total() - passed - failed : 0;
     final TicketUsage usage = TicketUsage.summarize(
         estimator.estimateRuns(store.prompts().history(ticket.id())));
-    if (usage.tokens().isEmpty()) {
-      return new ManualTestCard("—", "No token usage with known rates.", goals,
-          passed, failed, missing, unable, eligible);
-    }
-    final TokenBreakdown breakdown = TokenBreakdown.from(usage);
-    final StringJoiner tooltip = new StringJoiner("\n");
-    tooltip.add((usage.priced() == usage.reported() ? "Tokens in estimate: " : "Reported tokens: ")
-        + breakdown.totalTokens());
-    breakdown.rows().forEach(row -> tooltip.add(row.label() + ": " + row.tokens()));
-    tooltip.add("\nEstimated USD. Subscription allowances and credit pricing may differ.");
-    if (!breakdown.note().isEmpty()) {
-      tooltip.add(breakdown.note());
-    }
-    return new ManualTestCard(breakdown.totalCost(), tooltip.toString(), goals, passed, failed,
+    final BoardCost cost = BoardCost.from(usage);
+    return new ManualTestCard(cost.amount(), cost.tooltip(), goals, passed, failed,
         missing, unable, eligible);
   }
 }
