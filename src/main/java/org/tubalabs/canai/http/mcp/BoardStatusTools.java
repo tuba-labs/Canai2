@@ -15,7 +15,8 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.notification.problems.BoardProblemSource;
+import org.tubalabs.canai.app.notification.problems.BoardProblemCache;
+import org.tubalabs.canai.app.notification.problems.BoardProblemCache.Summary;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress.Estimate;
@@ -37,12 +38,13 @@ final class BoardStatusTools implements BoardToolSet {
       "Active tickets by ID. Read priority, readiness, prerequisite checks, workers and resource "
           + "waits. Follow nextOffset until null. Omitted links are unavailable.");
   static final Tool PROBLEMS = definition("get_board_problems",
-      "Current board Problems grouped by source, without private diagnostics. Follow nextOffset.");
+      "Latest completed background Problems check. UNAVAILABLE before the first result. "
+          + "Unavailable checks do not indicate a clean board. Follow nextOffset.");
   private final BoardTicketManager boards;
   private final DependencyGate dependencies;
   private final Optional<TicketWorkerActivity> workers;
   private final TicketProgress progress;
-  private final BoardProblemSource problems;
+  private final BoardProblemCache problems;
 
   private static Tool definition(String name, String help) {
     return Tool.builder(name, Map.of("type", "object", "additionalProperties", false,
@@ -66,13 +68,19 @@ final class BoardStatusTools implements BoardToolSet {
       if (offset < 0 || limit < 1 || limit > 50) {
         return error("INVALID_INPUT");
       }
-      final TicketGitRepoStorage store = boards.display(board);
       final Page page;
       if (name.equals(PROBLEMS.name())) {
-        final List<?> items = problems.visible(board, id -> visible(store, id));
+        final Optional<List<Summary>> cached = problems.latest(board);
+        if (cached.isEmpty()) {
+          return error("UNAVAILABLE");
+        }
+        final TicketGitRepoStorage store = boards.display(board);
+        final List<Summary> items = cached.get().stream()
+            .filter(item -> item.visible(id -> visible(store, id))).toList();
         page = new Page(items.stream().skip(offset).limit(limit).toList(),
             next(items, offset, limit));
       } else {
+        final TicketGitRepoStorage store = boards.display(board);
         final List<TicketMetadata> tickets = store.tickets().listActive().stream()
             .filter(ticket -> ticket.type() != TicketType.YOLO)
             .sorted(Comparator.comparing(ticket -> ticket.id().value())).toList();
