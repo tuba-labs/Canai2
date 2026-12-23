@@ -1,0 +1,10 @@
+ticketId: "CA-261223-HW3Y74"
+id: "dfea5067-88f5-470b-bbe9-048d40b5b054"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "7898953b-39b7-4174-b516-9bc950a233e8"
+interval:
+  startMs: 999011
+  endMs: 1042845
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

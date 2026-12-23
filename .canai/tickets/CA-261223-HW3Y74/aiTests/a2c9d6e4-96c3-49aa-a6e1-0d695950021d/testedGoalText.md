@@ -1,0 +1,1 @@
+Successful repairs resume the correct step once. Failed or interrupted repairs preserve work and history without silently retrying. Earlier repair records remain readable.

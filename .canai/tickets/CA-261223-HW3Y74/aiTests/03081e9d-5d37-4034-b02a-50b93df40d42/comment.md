@@ -1,0 +1,2 @@
+Checked all three ticket actions, token notices and resumption text in Chrome and controller tests. Tested missing, enabled and disabled hooks, including a stale form and the stage settings help.
+Observed: Each eligible repair named the operation and explained verification and automatic resumption. Missing or disabled verification blocked build repair and left Rework available. Stage hook help named Repair build and resume.

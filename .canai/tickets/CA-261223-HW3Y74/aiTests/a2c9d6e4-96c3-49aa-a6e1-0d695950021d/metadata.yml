@@ -1,0 +1,8 @@
+ticketId: "CA-261223-HW3Y74"
+id: "a2c9d6e4-96c3-49aa-a6e1-0d695950021d"
+goalId: "8bf92d27-03c6-43d4-a1cf-8ad6a014869c"
+implementation:
+  exchange: "7898953b-39b7-4174-b516-9bc950a233e8"
+  source: "e023eefa266b560d72d33c82a56c479595d6e0e4"
+created: "2026-12-23T17:06:18.8875602Z"
+verdict: "PASSED"

@@ -1,0 +1,2 @@
+Exercised Git and engine outages in controller and worker tests, submitted direct repair requests and checked Ask AI access and retry call counts.
+Observed: Neither view offered a generic repair. Direct requests created no attempt. Retry made one normal engine call after Git failure and one additional call after engine failure, with no repair exchange. Ask AI used read-only access.

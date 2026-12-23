@@ -1,0 +1,1 @@
+Eligible missing-base, merge-checkout and build repairs name the specific action, state the possible cost and explain resumption. A missing or disabled verification hook prevents starting build repair. The stage hook help uses the new wording.

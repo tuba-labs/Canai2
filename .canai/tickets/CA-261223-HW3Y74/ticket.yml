@@ -1,10 +1,9 @@
 id: "CA-261223-HW3Y74"
-version: 3
+version: 5
 title: "Replace “Fix it for me” with specific repairs and a visible recovery draft\
   \ in Needs input"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -13,6 +12,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T17:06:02.4221786Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,2 @@
+Compared card and ticket URLs in MockMvc and opened, edited and discarded drafts in isolated Chrome. Checked the original ticket and a workspace file.
+Observed: Both links pinned the same version, attempt and recovery count. Git startup selected read-only Maintenance and a build defect selected Implementation. Both drafts were editable with Mark ready off. No edits, registrations or workspace changes persisted on discard.

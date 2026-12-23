@@ -1,0 +1,2 @@
+Ran worker success, duplicate claim, failure and interruption scenarios, local Git and build hook integration checks, and a legacy engine repair history fixture.
+Observed: Verified base and merge checkout repairs requeued the failed step once. Verified build repair returned to implementation. Failed verification retained edits and the blocker. Interrupted work did not replay. Prior repair results remained readable.

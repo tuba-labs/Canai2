@@ -1,0 +1,1 @@
+A local Git startup failure or eligible engine outage shows no generic repair on the card or ticket. Retry follows the normal workflow without an extra repair call. Ask AI remains read-only. A stale direct repair submission cannot start a new attempt for these failures.

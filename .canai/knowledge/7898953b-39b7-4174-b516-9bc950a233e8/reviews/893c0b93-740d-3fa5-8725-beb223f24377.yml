@@ -1,0 +1,17 @@
+id: "893c0b93-740d-3fa5-8725-beb223f24377"
+sequence: 98
+ticket: "CA-261223-HW3Y74"
+proposal: !<create>
+  filename: "34b5e7da-da28-347e-877e-e983c4f81d29.md"
+  categories:
+  - "workflow"
+  content: "For Git launch, timeout and engine failures needing only diagnosis or\
+    \ validation, offer Retry and Ask AI. Reject repair requests, including stale\
+    \ submissions. Retry adds no repair call."
+origin:
+  ticketId: "CA-261223-HW3Y74"
+  exchange: "7898953b-39b7-4174-b516-9bc950a233e8"
+  source: "e023eefa266b560d72d33c82a56c479595d6e0e4"
+summary: "Keep diagnosis-only failures on normal Retry and read-only Ask AI."
+entryId: "4f99f14b-c3c8-3d40-ba8a-99f2bac5abdb"
+lesson: false
