@@ -71,6 +71,28 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void appliesTheSameEvidenceStandardToAllKnowledgeSuggestions() throws IOException {
+    final PromptInput.Saved ticket = new PromptInput.Saved(create().id());
+    final PromptInput.Investigation chat = new PromptInput.Investigation("test", "a".repeat(40),
+        Optional.empty(), List.of(), "Question");
+    final List<RenderedPrompt> promptsWithSuggestions = List.of(
+        prompts.discussion(chat, false, false, false),
+        prompts.discussion(chat, false, true, false),
+        prompts.render(PromptType.IMPLEMENTATION, ticket),
+        prompts.render(PromptType.IMPLEMENTATION_RESUME, ticket),
+        prompts.render(PromptType.DREAMING, new PromptInput.Dream("Regular review")),
+        prompts.render(PromptType.DREAMING, new PromptInput.Dream("Discovery", true)));
+    for (final RenderedPrompt prompt : promptsWithSuggestions) {
+      assertThat(prompt.text().replaceAll("\\s+", " ")).as(prompt.type().name()).contains(
+          "durable product behaviour, requirements and their rationale",
+          "Distinguish observed behaviour from confirmed intent", "are advisory",
+          "concrete, reusable engineering discoveries, techniques and pitfalls",
+          "Skip generic advice, incidental implementation choices and ticket summaries",
+          "Never infer a broader requirement from a specific decision without supporting evidence");
+    }
+  }
+
+  @Test
   void disabledKnowledgeAppliesBeforeExpandingCustomAndBundledPrompts() throws IOException {
     final PromptInput.Saved input = new PromptInput.Saved(create().id());
     settings = settings.toBuilder().knowledgeDisabled(true).build();
@@ -81,7 +103,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(result.knowledgeRevisions()).isEmpty();
       assertThat(result.suppliedKnowledge()).isEmpty();
       assertThat(result.text()).contains("Knowledge is disabled")
-          .doesNotContain("get_product_knowledge", "get_lesson", "## Board knowledge");
+          .doesNotContain("get_product_knowledge", "get_lesson", "## Board knowledge",
+              "incidental implementation choices");
     }
     prompts.templates().save(PromptType.DESIGN, """
         Read via get_product_knowledge
