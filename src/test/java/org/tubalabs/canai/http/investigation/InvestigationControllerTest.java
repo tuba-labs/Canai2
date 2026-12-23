@@ -3810,7 +3810,7 @@ class InvestigationControllerTest {
     assertThat(tool(run.request(), "edit_backlog_ticket", change)).contains("NOT_AUTHORIZED");
     assertThat(tool(run.request(), "get_board_status", "{\"limit\":2}"))
         .contains("Prerequisite", "nextOffset", "LOW", "ready", "workerActive", "blockers");
-    assertThat(tool(run.request(), "get_board_problems", "{}")).contains("items");
+    assertThat(tool(run.request(), "get_board_problems", "{}")).contains("UNAVAILABLE");
     final UUID turn = propose(run, priorityPlan(10));
     final String url = path + "/creation/" + turn;
     final UUID version = room.progress(turn).revision();
