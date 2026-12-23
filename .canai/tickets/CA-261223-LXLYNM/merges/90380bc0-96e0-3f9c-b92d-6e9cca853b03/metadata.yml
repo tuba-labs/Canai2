@@ -1,0 +1,9 @@
+ticketId: "CA-261223-LXLYNM"
+id: "90380bc0-96e0-3f9c-b92d-6e9cca853b03"
+source: "a4f94078c47013f4fb85016e74ede7dde9913060"
+inputs:
+  sourceBranch: "canai/CA-261223-LXLYNM"
+  source: "a4f94078c47013f4fb85016e74ede7dde9913060"
+  targetBranch: "test"
+  target: "dac3fce44ce8041f46892e2094bbb6fb6b1be755"
+publicationIteration: 1
