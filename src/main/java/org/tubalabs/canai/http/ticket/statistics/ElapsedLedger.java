@@ -45,22 +45,22 @@ final class ElapsedLedger {
     while (!runs.isEmpty() && (last || runs.getFirst().start() < end)) {
       final StatisticsRun run = runs.removeFirst();
       final long start = Math.clamp(run.start(), cursor, end);
-      gap(window, label, start, false);
+      gap(window.iteration(), label, start, false);
       final long until = runs.isEmpty() ? end : Math.clamp(runs.getFirst().start(), start, end);
       final long before = Math.max(0, start - run.start());
       final long ms = Math.clamp(run.duration(end) - before, 0, until - start);
-      final Statistic item = RunActivities.row(run, ms, window.inRunningColumn());
+      final Statistic item = RunActivities.row(run, ms);
       pending = run.pending();
       hierarchy.add(window.iteration() == 0 ? 0 : run.attempt().iteration(), item);
       cursor += ms;
     }
-    gap(window, label, end, live && !pending);
+    gap(window.iteration(), label, end, live && !pending);
   }
 
-  private void gap(WorkflowWindow window, String label, long end, boolean live) {
+  private void gap(int iteration, String label, long end, boolean live) {
     if (end > cursor || live) {
-      hierarchy.add(window.iteration(), Statistic.leaf(label,
-          "From " + Instant.ofEpochMilli(cursor), end - cursor, live, window.inRunningColumn()));
+      hierarchy.add(iteration, Statistic.leaf(label,
+          "From " + Instant.ofEpochMilli(cursor), end - cursor, live));
     }
     cursor = end;
   }

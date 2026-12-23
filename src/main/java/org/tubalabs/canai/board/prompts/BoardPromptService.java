@@ -126,9 +126,16 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   private static final String REQUEST = """
-      Write answer first. Only for a durable finding worth retaining, optionally include one
-      saveRequest after answer. Use PRODUCT for a confirmed product rule or LESSON for reusable
-      engineering advice. Supply a short summary, one category and complete standalone content.
+      Write answer first. For a durable finding, optionally include one saveRequest after answer.
+      Product knowledge (PRODUCT) covers durable product behaviour, requirements and
+      their rationale. Distinguish observed behaviour from confirmed intent.
+      Lessons (LESSON) are advisory. They capture concrete, reusable engineering discoveries,
+      techniques and pitfalls.
+      Skip generic advice, incidental implementation choices and ticket summaries.
+      Never infer a broader requirement from a specific decision without supporting evidence.
+      Removing a redundant Title field alone cannot justify a rule for all persisted fields.
+      Omit saveRequest when neither kind qualifies. Each request needs a short summary,
+      one category and complete standalone content.
       Avoid duplicates and private data. Never write or claim it was saved. The user decides.
       """;
 
