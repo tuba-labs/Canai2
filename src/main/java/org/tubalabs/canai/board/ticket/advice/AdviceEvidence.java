@@ -4,6 +4,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketExplanation;
 import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
@@ -12,6 +13,7 @@ import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.integration.git.MergeRefs;
 
 /** Project only the selected issue. Exclude workflow prompts, logs and raw replies. */
@@ -71,6 +73,17 @@ record AdviceEvidence(TicketGitRepoStorage store, TicketMetadata ticket, BoardBr
     final Optional<TicketDiagnosticDbo> diagnostic = new TicketDiagnostics(store)
         .read(ticket.id(), exchange, ticket.ticketSubState().orElseThrow());
     final StringBuilder text = facts().append("Failed exchange ").append(exchange);
+    if (ticket.type() == TicketType.SEQUENTIAL) {
+      final SubtaskProgressDbo state = store.subtasks().progress(ticket.id());
+      if (state.failure().filter(exchange::equals).isPresent()) {
+        text.append("\n").append(compact(state.label()))
+            .append("\nRetry once, Skip subtask, Skip all failing subtasks after N retries ")
+            .append("per item, Cancel all, or Stop here and merge after verification.");
+        store.subtasks().history(ticket.id(), state.item()).forEach(attempt ->
+            text.append("\n").append(compact(attempt.evidence())));
+        return new AdviceContext(text.toString(), origin);
+      }
+    }
     if (later || origin.isPresent() && diagnostic.filter(data ->
         data.origin() == TicketDiagnosticDbo.Origin.GIT).isPresent()) {
       text.append("\nCanai evidence recorded after the agent returned its reply");

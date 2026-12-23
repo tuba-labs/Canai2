@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
@@ -21,6 +22,8 @@ record RetrySelection(TicketId id, long version, TicketBlocker failure, Instant 
   static Optional<RetrySelection> current(TicketGitRepoStorage store, TicketMetadata ticket) {
     final TicketId id = ticket.id();
     if (ticket.status() != TicketStatus.RUNNING || ticket.ready()
+        || ticket.type() == TicketType.SEQUENTIAL && store.subtasks().progress(id)
+            .failure().isPresent()
         || ticket.releaseCandidate().isPresent()
         || ticket.ticketSubState().filter(TicketStatus.RUNNING.substate().CANCELING::equals)
             .isPresent()

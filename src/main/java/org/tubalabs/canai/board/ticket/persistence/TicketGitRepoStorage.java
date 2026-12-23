@@ -97,6 +97,10 @@ import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
 import org.tubalabs.canai.board.ticket.recovery.TicketRecoveries;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskService;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow.Decision;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalService;
@@ -132,6 +136,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final TicketPromptResponseService.Pricing pricing;
   @Getter(AccessLevel.NONE)
   private final FileTickets core;
+  private final SubtaskService subtasks;
   private final TicketHistoryService history;
   private final ChildRecords<TicketActivityDbo> activities;
   private final ChildRecords<TicketPreparationDbo> preparations;
@@ -214,7 +219,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     dependencies = new TicketDependencies(board,
         live == null ? board.files() : live.board.files(),
         new ChildRecords<>(board, documents.dependencies()), batches);
-    core = new FileTickets(board, ids, batches,
+    subtasks = new SubtaskService(board, documents);
+    core = new FileTickets(board, ids, batches, subtasks,
         new ChildRecords<>(board, documents.ticketTransitions()));
     history = core;
     activities = new ChildRecords<>(board, documents.ticketActivities());
@@ -642,7 +648,35 @@ public final class TicketGitRepoStorage implements ProblemProvider {
           .isEmpty()) {
         throw new TicketOptimisticLockingException("The failed operation changed.");
       }
+      if (board.metadata(dir).type() == TicketType.SEQUENTIAL
+          && subtasks.progress(id).failure().filter(exchange::equals).isPresent()) {
+        decideSubtask(id, version, exchange, Decision.RETRY, 0);
+        return retry(id, exchange).orElseThrow();
+      }
       return recoveries.retry(id, exchange, confirmation, () -> queueExecution(id, exchange));
+    });
+  }
+
+  public void decideSubtask(TicketId id, long version, UUID exchange, Decision decision,
+      int count) {
+    board.at(id, dir -> {
+      final SubtaskProgressDbo state = subtasks.progress(id);
+      if (board.metadata(dir).version() != version || board.metadata(dir).ready()
+          || !state.failure().equals(Optional.of(exchange)) || blocker(id)
+              .filter(item -> item.kind() == Kind.EXECUTION_ERROR
+                  && item.reference().equals(exchange)).isEmpty()) {
+        throw new TicketOptimisticLockingException("Review the current subtask failure.");
+      }
+      final SubtaskWorkflow workflow = new SubtaskWorkflow(subtasks.names(id).lines().toList());
+      final SubtaskProgressDbo next = workflow.decide(state, decision, count);
+      final PromptType operation = prompts.find(id, exchange).orElseThrow().type();
+      try (final TicketWrite write = board.writes().begin(id, dir)) {
+        final long queued = board.stageReadiness(write, dir, true);
+        subtasks.stage(write, state, next);
+        retries.stage(write, id, exchange, queued, operation);
+        write.update();
+      }
+      return null;
     });
   }
 

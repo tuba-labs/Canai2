@@ -35,6 +35,9 @@ import org.tubalabs.canai.board.ticket.release.CandidateEventDbo;
 import org.tubalabs.canai.board.ticket.release.CandidateGoalDbo;
 import org.tubalabs.canai.board.ticket.release.CandidateTicketDbo;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskAttemptDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskPlanDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.AiReviewDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
@@ -50,7 +53,8 @@ import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 @Configuration
 public class TicketDocuments {
   public List<TicketDocument<?>> children() {
-    return List.of(healthBatches(), dependencies(), origins(), planReceipts(), recoveries(),
+    return List.of(subtaskPlans(), subtaskProgress(), subtaskAttempts(),
+        healthBatches(), dependencies(), origins(), planReceipts(), recoveries(),
         maintenanceEvents(),
         releaseMembers(), candidateTickets(), candidateGoals(), candidateEvents(),
         merges(), checkoutRefreshes(), dependencyReviews(),
@@ -61,6 +65,24 @@ public class TicketDocuments {
         diagnostics(), invalidReplies(), retryRequests(), workFailures(), publications(),
         ticketTimes(), preparations(), ticketTransitions(), cancellations(), interviewQuestions(),
         blockerMessages());
+  }
+
+  @Bean
+  public TicketDocument<SubtaskPlanDbo> subtaskPlans() {
+    return new TicketDocument<>(SubtaskPlanDbo.class, "subtaskPlans", "metadata.yml",
+        Map.of("names", "names.txt"));
+  }
+
+  @Bean
+  public TicketDocument<SubtaskProgressDbo> subtaskProgress() {
+    return new TicketDocument<>(SubtaskProgressDbo.class, "subtaskProgress", "metadata.yml",
+        Map.of("current", "current.txt", "summary", "summary.md", "checks", "checks.md"));
+  }
+
+  @Bean
+  public TicketDocument<SubtaskAttemptDbo> subtaskAttempts() {
+    return new TicketDocument<>(SubtaskAttemptDbo.class, "subtaskAttempts", "metadata.yml",
+        Map.of("evidence", "evidence.md"));
   }
 
   @Bean

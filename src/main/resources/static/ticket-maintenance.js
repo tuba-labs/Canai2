@@ -3,6 +3,12 @@ const scope = document.getElementById("maintenance-scope");
 const file = document.getElementById("maintenance-file");
 
 function updateScope() {
+  const list = document.querySelector("[data-sequential]");
+  if (list) {
+    list.hidden = type.value !== "SEQUENTIAL";
+    list.querySelector("textarea").disabled = list.hidden;
+    list.querySelector("textarea").required = !list.hidden;
+  }
   const maintenance = type.value === "MAINTENANCE";
   const micro = type.value === "MICRO_IMPLEMENTATION";
   const feature = type.value === "TEST_FEATURE";

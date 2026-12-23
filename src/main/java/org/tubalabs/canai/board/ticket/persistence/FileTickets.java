@@ -28,12 +28,17 @@ import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskPlanDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskService;
 
 @RequiredArgsConstructor
 final class FileTickets implements TicketService, TicketHistoryService {
   private final TicketBoard board;
   private final TicketIdGenerator ids;
   private final PromotionBatches batches;
+  private final SubtaskService subtasks;
   private final ChildRecords<TicketTransitionDbo> transitions;
 
   @Override
@@ -61,6 +66,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
   }
 
   TicketDbo createTicket(TicketDraft draft, InitialChildren children) {
+    final Optional<SubtaskList> list = subtaskList(draft);
     final OffsetDateTime now = board.now();
     TicketId candidate = draft.candidateId().orElseGet(() -> ids.generateTicketId(now.toInstant()));
     while (true) {
@@ -72,7 +78,8 @@ final class FileTickets implements TicketService, TicketHistoryService {
         if (draft.type() == TicketType.YOLO && !board.yoloEnabled.get()) {
           throw new IllegalArgumentException("YOLO tickets are disabled for this board.");
         }
-        final TicketDbo ticket = draft.allocate(id, now);
+        final TicketDbo ticket = list.map(value -> draft.toBuilder().text(value.instructions())
+            .build()).orElse(draft).allocate(id, now);
         final Path directory = board.headers.location(ticket.metadata());
         try (final TicketWrite write = board.writes().begin(id, directory)) {
           write.yaml("ticket.yml", ticket.metadata());
@@ -86,6 +93,9 @@ final class FileTickets implements TicketService, TicketHistoryService {
               """);
           stageTransition(write, ticket, now, Optional.empty());
           board.timeLog().changed(write, ticket, now);
+          if (list.isPresent()) {
+            subtasks.initialize(write, id, list.get(), Optional.empty(), Optional.empty());
+          }
           children.stage(ticket, write);
           write.create();
         }
@@ -97,6 +107,11 @@ final class FileTickets implements TicketService, TicketHistoryService {
       }
       candidate = ids.generateTicketId(now.toInstant());
     }
+  }
+
+  private static Optional<SubtaskList> subtaskList(TicketDraft draft) {
+    return draft.type() == TicketType.SEQUENTIAL
+        ? Optional.of(SubtaskList.parse(draft.text())) : Optional.empty();
   }
 
   @FunctionalInterface
@@ -207,7 +222,9 @@ final class FileTickets implements TicketService, TicketHistoryService {
         throw new IllegalArgumentException("Use the release editor.");
       }
       requireEditable(current, version, draft.type());
-      final TicketDbo previous = current.withDescription(draft.text());
+      final Optional<SubtaskList> list = subtaskList(draft);
+      final TicketDbo previous = current.withDescription(
+          list.map(SubtaskList::instructions).orElse(draft.text()));
       final String branchName = draft.branchSuffix().equals(TicketBranchName.suffix(previous))
           ? previous.branchName() : TicketBranchName.fromSuffix(id, draft.branchSuffix());
       final TicketDbo input = previous.toBuilder().version(version)
@@ -216,7 +233,19 @@ final class FileTickets implements TicketService, TicketHistoryService {
           .aiTests(draft.aiTests()).branchName(branchName)
           .suggestedDesignEngine(draft.designEngine())
           .suggestedImplementationEngine(draft.implementationEngine()).build();
-      return save(directory, input, current, children.prepare(), Optional.empty());
+      final InitialChildren edits = children.prepare();
+      if (list.isEmpty()) {
+        return save(directory, input, current, edits, Optional.empty());
+      }
+      final Optional<SubtaskPlanDbo> plan = subtasks.plan(id);
+      final SubtaskProgressDbo cursor = subtasks.progress(id);
+      if (cursor.sequence() != 0 || cursor.pending().isPresent()) {
+        throw new TicketOptimisticLockingException("Subtask execution already started.");
+      }
+      return save(directory, input, current, (ticket, write) -> {
+        subtasks.initialize(write, id, list.get(), plan, Optional.of(cursor));
+        edits.stage(ticket, write);
+      }, Optional.empty());
     });
   }
 

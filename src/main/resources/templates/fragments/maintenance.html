@@ -17,6 +17,11 @@
           <svg th:replace="~{fragments/tickets :: typeIcon('CODE_HEALTH')}"></svg>
         </option>
         <option value="IMPLEMENTATION">Implementation</option>
+        <option th:if="${recoveryDraft == null}" value="SEQUENTIAL"
+                th:selected="${form.ticketType == 'SEQUENTIAL'}">
+          <span>Sequential subtasks</span>
+          <svg th:replace="~{fragments/tickets :: typeIcon('SEQUENTIAL')}"></svg>
+        </option>
         <option th:if="${recoveryDraft == null}" value="MICRO_IMPLEMENTATION"
                 th:selected="${form.ticketType == 'MICRO_IMPLEMENTATION'}">
           <span>Micro implementation</span>

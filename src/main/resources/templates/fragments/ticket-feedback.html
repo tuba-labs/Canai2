@@ -235,17 +235,39 @@
          id="execution-error" aria-labelledby="execution-error-title" data-tone="error"
          class="settings-shell settings-pane ticket-feedback-section ticket-attention-panel">
   <div class="ticket-attention-heading">
-    <h2 id="execution-error-title" th:text="${feedback.attention.heading()}"></h2>
+    <h2 id="execution-error-title" th:text="${itemFailure == true ? 'Subtask failed' : feedback.attention.heading()}"></h2>
     <a href="#ticket-editor">Ticket details</a>
   </div>
-  <dl th:replace="~{fragments/ticket-feedback :: diagnostic}"></dl>
+  <th:block th:unless="${itemFailure == true}">
+    <dl th:replace="~{fragments/ticket-feedback :: diagnostic}"></dl>
+  </th:block>
   <details>
     <summary>Inspect error</summary>
     <div th:replace="~{fragments/ticket-feedback :: evidence}"></div>
     <p th:if="${feedback.workFailure != null}" th:text="${feedback.workFailure}"></p>
     <div th:replace="~{fragments/ticket-history :: messages(${feedback.executionError})}"></div>
   </details>
-  <div th:replace="~{fragments/recovery :: action}"></div>
+  <th:block th:if="${itemFailure == true}">
+    <p th:text="|Attempt ${subtaskPage.state.attempts} &middot; ${subtaskPage.state.current}|"></p>
+    <p th:text="${feedback.workFailure}"></p>
+    <p class="settings-note">Retry tries this item once. Cancel all discards unpublished work.
+      Stop here and merge verifies completed work and leaves later items unattempted.</p>
+    <form method="post" class="ticket-feedback-actions" id="cancel-ticket"
+          th:action="@{/r/{id}/tickets/{key}/subtasks(id=${board.id},key=${editorTicket.id.value})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${editorVersion}">
+      <input type="hidden" name="blocker" th:value="${feedback.executionError}">
+      <button class="primary-action" name="decision" value="RETRY">Retry</button>
+      <button class="secondary-action" name="decision" value="SKIP">Skip subtask</button>
+      <label>Retries per item <input type="number" name="retries" min="0" value="2" required></label>
+      <button class="secondary-action" name="decision" value="AUTOMATIC">Skip all failing subtasks after N retries</button>
+      <button class="secondary-action" formnovalidate
+              th:formaction="@{/r/{id}/tickets/{key}/cancel(id=${board.id},key=${editorTicket.id.value})}">Cancel all</button>
+      <button class="secondary-action" name="decision" value="STOP">Stop here and merge</button>
+    </form>
+  </th:block>
+  <th:block th:unless="${itemFailure == true}">
+    <div th:replace="~{fragments/recovery :: action}"></div>
   <th:block th:if="${dependencyDecision == null || dependencyDecision.allowed()}">
     <form th:replace="~{fragments/repair :: action(${editorTicket}, ${feedback.repair})}"></form>
   </th:block>
@@ -266,8 +288,9 @@
             th:text="${actions.retryQueued ? 'Retry queued' : 'Retry'}"></button>
     <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
   </form>
-  <details th:replace="~{fragments/ticket-feedback :: advice(${feedback.attention.cancelReference.orElseThrow()}, null)}"></details>
   <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
+  </th:block>
+  <details th:replace="~{fragments/ticket-feedback :: advice(${feedback.attention.cancelReference.orElseThrow()}, null)}"></details>
 </section>
 
 <section th:fragment="cancellation" th:if="${feedback.cancellation != null}"

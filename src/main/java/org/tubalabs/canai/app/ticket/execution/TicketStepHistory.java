@@ -33,6 +33,9 @@ class TicketStepHistory {
   }
 
   static Optional<SavedReply> reusableReply(TicketExecution execution, TicketDbo ticket) {
+    if (ticket.ready() && ticket.type() == TicketType.SEQUENTIAL) {
+      return Optional.empty();
+    }
     if (ticket.ready() && ticket.ticketSubState()
         .filter(TicketStatus.RUNNING.substate().CODE_HEALTH::equals).isPresent()) {
       return Optional.empty();

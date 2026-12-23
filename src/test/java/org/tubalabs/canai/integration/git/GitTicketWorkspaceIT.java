@@ -29,6 +29,36 @@ class GitTicketWorkspaceIT {
   Path temporary;
 
   @Test
+  void checkpointsSequentialWorkAndShelvesFailedEdits() throws IOException {
+    final Path board = repository("sequence");
+    git(board, "config", "user.email", "tester@example.invalid");
+    git(board, "config", "user.name", "Tester");
+    final Path directory = temporary.resolve("workspace");
+    final String branch = "canai/CA-261220-ABC234";
+    final String base = git(board, "rev-parse", "HEAD");
+    final GitTicketWorkspace workspace = new GitTicketCli();
+    final Checkout start = workspace.open(board, directory, branch, base, true);
+    Files.writeString(directory.resolve("first"), "checked");
+    final String first = workspace.checkpoint(board, start, "First receipt");
+    assertThat(workspace.checkpoint(board, start, "First receipt")).isEqualTo(first);
+    final Checkout next = workspace.open(board, directory, branch, base, false);
+    assertThat(next.head()).isEqualTo(first);
+    Files.writeString(directory.resolve("first"), "broken");
+    Files.writeString(directory.resolve("partial"), "broken");
+    workspace.isolateFailedItem(board, next);
+    Files.writeString(directory.resolve("last"), "checked");
+    final String last = workspace.checkpoint(board, next, "Last receipt");
+    assertThat(git(board, "rev-parse", last + "^")).isEqualTo(first);
+    assertThat(git(board, "show", last + ":first")).isEqualTo("checked");
+    assertThat(git(board, "ls-tree", "--name-only", last)).doesNotContain("partial");
+    final String merged = new GitMergeCli().integrated(board,
+        new MergeRefs(branch, last, "test", base, Optional.empty()));
+    assertThat(git(board, "rev-parse", merged + "^2")).isEqualTo(last);
+    assertThat(git(board, "rev-parse", merged + "^2^")).isEqualTo(first);
+    assertThat(git(board, "rev-parse", "HEAD")).isEqualTo(base);
+  }
+
+  @Test
   void repairsOnlyTheMissingTicketBaseAndVerifiesTheReworkedTree() throws IOException {
     final Path board = repository("repair");
     git(board, "config", "user.email", "tester@example.invalid");

@@ -166,6 +166,8 @@ import org.tubalabs.canai.board.ticket.release.CandidateBoard.Scope;
 import org.tubalabs.canai.board.ticket.release.CandidateEventDbo;
 import org.tubalabs.canai.board.ticket.release.CandidateGoalDbo;
 import org.tubalabs.canai.board.ticket.release.CandidateReport;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow.Decision;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestReadiness;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
@@ -408,6 +410,167 @@ class BoardTicketEngineTest {
             new BuildRepair(hooks, new ResourceLeaseManager(settings), progress)), attempts);
     queue = new BoardTicketQueue(boards, tickets, settings, cleanup, harnesses, readiness,
         dependencies);
+  }
+
+  private TicketId sequential(TicketGitRepoStorage store, int count) {
+    currentContracts();
+    final TicketDraft draft = new TicketDraft("Units", "Check each\n## Ordered subtasks\n"
+        + "Unit\n".repeat(count), TicketPriority.HIGH, true, ENGINE, ENGINE)
+        .toBuilder().type(TicketType.SEQUENTIAL).skipDesign(true).build();
+    return store.register(draft, List.of(), List.of(), List.of(), "User").id();
+  }
+
+  private AtomicInteger checkpointHistory(int commits) {
+    final AtomicInteger number = new AtomicInteger();
+    final AtomicReference<String> revision = new AtomicReference<>(BASE);
+    doAnswer(call -> new Checkout(Files.createDirectories(call.getArgument(1)),
+        call.getArgument(2), revision.get(), BASE)).when(git)
+        .open(any(), any(), any(), any(), anyBoolean());
+    when(git.checkpoint(any(), any(), anyString())).thenAnswer(call -> {
+      final Checkout actual = call.getArgument(1);
+      assertThat(actual.head()).isEqualTo(revision.get());
+      final int index = number.incrementAndGet();
+      revision.set(index == commits ? SOURCE : "%040x".formatted(index));
+      return revision.get();
+    });
+    return number;
+  }
+
+  private String item(UUID exchange, String action, long sequence, int item) {
+    return testing.subtask(board, exchange, new SubtaskCommand(action, sequence, item,
+        action.equals("fail") ? "Label missing" : "Checked " + item)).orElseThrow();
+  }
+
+  @Test
+  void sequentialBatchResumesAndCorrectsOnlyAffectedWork() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = sequential(store, 102);
+    final AtomicInteger commits = checkpointHistory(103);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(request.prompt()).contains("Sequential implementation", "no batch limit");
+      assertThat(store.leases().current(id)).isPresent();
+      if (commits.get() == 0) {
+        assertThat(refresh(exchange)).startsWith("BLOCKED");
+        for (int i = 1; i <= 101; i++) {
+          assertThat(item(exchange, "complete", i - 1, i)).startsWith("CONTINUE");
+        }
+        assertThat(item(exchange, "complete", 100, 101)).contains("102/102");
+        return completed("""
+            {"outcome":"failed","reason":"SUBTASK_BATCH","progress":"Checked 101 items"}
+            """);
+      }
+      assertThat(request.prompt()).contains("Checked 101");
+      assertThat(item(exchange, "status", 0, 0)).contains("102/102");
+      assertThat(item(exchange, "correct", 101, 2)).contains("102/102");
+      assertThat(item(exchange, "complete", 102, 102)).startsWith("VERIFY");
+      assertThat(refresh(exchange)).startsWith("READY");
+      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(SUPPORTED, HEAD));
+    });
+    run(next(""));
+    assertThat(reopened().subtasks().progress(id).completed()).isEqualTo(101);
+    run(next(""));
+    assertThat(commits.get()).isEqualTo(103);
+    assertThat(store.subtasks().history(id, 2)).hasSize(2);
+    assertThat(store.subtasks().history(id, 3)).hasSize(1);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+  }
+
+  @Test
+  void sequentialRetrySkipAndPersistentPolicy() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = sequential(store, 4);
+    final AtomicInteger commits = checkpointHistory(1);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      if (commits.get() == 0) {
+        assertThat(item(exchange, "complete", 0, 1)).startsWith("CONTINUE");
+      }
+      final SubtaskProgressDbo state = store.subtasks().progress(id);
+      final String reply = item(exchange, "fail", state.sequence(), state.item());
+      if (reply.startsWith("VERIFY")) {
+        assertThat(refresh(exchange)).startsWith("READY");
+        assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+        return completed(published(SUPPORTED, HEAD));
+      }
+      final String reason = reply.startsWith("PAUSED") ? "Label missing" : "SUBTASK_BATCH";
+      return completed("""
+          {"outcome":"failed","reason":"%s","progress":"Checked label"}
+          """.formatted(reason));
+    });
+    for (final Decision decision : List.of(Decision.RETRY, Decision.SKIP, Decision.AUTOMATIC)) {
+      run(next(""));
+      assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+      assertThat(store.leases().current(id)).isEmpty();
+      final UUID failed = reopened().subtasks().progress(id).failure().orElseThrow();
+      assertThat(store.blocker(id).orElseThrow().reference()).isEqualTo(failed);
+      store.decideSubtask(id, store.metadata(id).version(), failed, decision, 2);
+    }
+    for (int i = 0; i < 5; i++) {
+      assertThat(reopened().subtasks().progress(id).limit()).contains(2);
+      run(next(""));
+    }
+    assertThat(store.subtasks().history(id, 2)).hasSize(2);
+    assertThat(store.subtasks().history(id, 3)).hasSize(3);
+    assertThat(store.subtasks().history(id, 4)).hasSize(3);
+    assertThat(store.subtasks().progress(id).skipped()).isEqualTo(3);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    verify(git, times(8)).isolateFailedItem(any(), any());
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void sequentialStopOrCancel(boolean cancel) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    when(harness.supportsRepositoryCleanup()).thenReturn(true);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow()
+        .toBuilder().suggestedWithdrawTicketEngine(Optional.of(ENGINE)).build());
+    final TicketId id = sequential(store, 4);
+    final AtomicInteger commits = checkpointHistory(1);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      if (commits.get() == 0) {
+        assertThat(item(exchange, "complete", 0, 1)).startsWith("CONTINUE");
+        assertThat(item(exchange, "fail", 1, 2)).startsWith("PAUSED");
+        return completed("""
+            {"outcome":"failed","reason":"Label missing","progress":"One saved"}
+            """);
+      }
+      if (cancel) {
+        return completed("""
+            {"outcome":"canceled","summary":"Clean","revertedCommits":[],
+             "localBranch":"deleted","remoteBranch":"absent"}
+            """);
+      }
+      assertThat(item(exchange, "status", 0, 0)).startsWith("VERIFY")
+          .contains("1 completed", "0 skipped", "2 unattempted", "1 failed");
+      assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + BASE);
+      return completed("""
+          {"outcome":"failed","reason":"Combined checks failed","progress":"Not published"}
+          """);
+    });
+    run(next(""));
+    final UUID failure = store.subtasks().progress(id).failure().orElseThrow();
+    final long version = store.metadata(id).version();
+    if (cancel) {
+      store.cancellations().request(id, version, failure, "Reviewer");
+    } else {
+      store.decideSubtask(id, version, failure, Decision.STOP, 0);
+    }
+    run(next(""));
+    assertThat(commits.get()).isOne();
+    assertThat(store.metadata(id).status()).isEqualTo(cancel ? TicketStatus.DONE
+        : TicketStatus.RUNNING);
+    if (!cancel) {
+      assertThat(store.blocker(id)).isPresent();
+    }
+    verify(merges, never()).publish(any(), any(), any(), any());
   }
 
   private void currentContracts() {

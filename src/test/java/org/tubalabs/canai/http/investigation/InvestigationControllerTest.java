@@ -125,6 +125,7 @@ import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.http.FormToken;
@@ -231,6 +232,41 @@ class InvestigationControllerTest {
     final UUID key = investigations.create(board, "Questions").id();
     room = investigations.room(board, key);
     path = "/r/" + id + "/investigations/" + key;
+  }
+
+  @Test
+  void sequentialDiscovery(@Autowired MockMvc mvc, @Autowired InvestigationManager manager,
+      @Autowired BoardTicketManager tickets) throws Exception {
+    final UUID key = UUID.randomUUID();
+    final String url = "/r/" + board.id() + "/investigations/" + key;
+    final String page = body(mvc.perform(get(url + "?draft=true&sequential=true").session(session))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(page).contains(SubtaskList.QUESTION);
+    mvc.perform(post(url + "/messages").session(session).param("ticketToken", token)
+        .param("revision", "new").param("text", "Check every named unit")
+        .param("sequential", "true"))
+        .andExpect(status().isAccepted());
+    final Pending chat = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(chat.request().prompt()).contains(SubtaskList.QUESTION, "Check every named unit");
+    final UUID file = UUID.randomUUID();
+    final String proposal = proposals(file, true).replace("\"" + file + "\"", "")
+        .replace("Apply", "Check units\\n## Ordered subtasks\\nWest\\nEast");
+    assertThat(tool(chat.request(), "stage_ticket_drafts", proposal)).contains("Staged");
+    chat.complete(ANSWER, thread);
+    final InvestigationRoom saved = manager.room(board, key);
+    await().until(() -> !saved.running());
+    final Conversation result = saved.read();
+    final Conversation.Turn turn = result.turns().getFirst();
+    final String editor = body(mvc.perform(get("/r/" + board.id() + "/tickets/new")
+        .session(session).param("investigation", key.toString())
+        .param("revision", result.revision()).param("turn", turn.message().id().toString())
+        .param("proposal", "1")).andExpect(status().isOk()).andReturn());
+    assertThat(editor).contains("Check units", "name=\"subtasks\"", "West\nEast");
+    assertThat(turn.proposals()).satisfiesExactly(draft -> {
+      assertThat(draft.work().type()).isEqualTo(TicketType.SEQUENTIAL);
+      assertThat(SubtaskList.parse(draft.text()).ordered()).containsExactly("West", "East");
+    });
+    assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
   }
 
   @Test
