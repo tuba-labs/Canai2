@@ -22,6 +22,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HookCoverageChanged;
+import org.tubalabs.canai.app.ticket.cleanup.TicketWorkspaceCleanup;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -37,6 +38,7 @@ final class BoardTicketMaintenance {
   private final RestartAdmission admission;
   private final BoardMemoryManager memories;
   private final BoardSettingsManager settings;
+  private final TicketWorkspaceCleanup workspaces;
   private final Clock clock;
   private final Executor executor;
   private final Map<Task, Instant> finished = new ConcurrentHashMap<>();
@@ -45,8 +47,8 @@ final class BoardTicketMaintenance {
   @Autowired
   BoardTicketMaintenance(BoardTicketManager tickets, DependencyGate dependencies,
       ManualTestHookCoverage hooks, RestartAdmission admission, BoardMemoryManager memories,
-      BoardSettingsManager settings) {
-    this(tickets, dependencies, hooks, admission, memories, settings, Clock.systemUTC(),
+      BoardSettingsManager settings, TicketWorkspaceCleanup workspaces) {
+    this(tickets, dependencies, hooks, admission, memories, settings, workspaces, Clock.systemUTC(),
         Thread::startVirtualThread);
   }
 
@@ -93,6 +95,7 @@ final class BoardTicketMaintenance {
     final CacheLifetimesDbo times = settings.cacheLifetimes(board);
     scan(board, Job.ACTIVE, times.tickets(), store);
     scan(board, Job.ARCHIVE, times.tickets(), store);
+    schedule(new Task(board.id(), Job.WORKSPACES), 60, () -> workspaces.scan(board, store));
     schedule(new Task(board.id(), Job.DEPENDENCIES), 15,
         () -> dependencies.verifyForDisplay(board, store));
     final int interval = changedHooks.contains(board.id()) ? 0 : times.backgroundStatus();
@@ -148,7 +151,7 @@ final class BoardTicketMaintenance {
   }
 
   private enum Job {
-    ACTIVE, ARCHIVE, DEPENDENCIES, HOOKS, PRODUCTS, LESSONS, REVIEWS
+    ACTIVE, ARCHIVE, DEPENDENCIES, HOOKS, PRODUCTS, LESSONS, REVIEWS, WORKSPACES
   }
 
   private interface Refresh {
