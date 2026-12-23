@@ -1,0 +1,10 @@
+ticketId: "CA-261223-JNBAJF"
+id: "39e2b784-0028-402d-85d7-dc9aa9c3caa5"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T01:56:17.3014662Z"
+contextRevision: "57514ce2bf4df3022aeb24137f6638b33fc49a94"

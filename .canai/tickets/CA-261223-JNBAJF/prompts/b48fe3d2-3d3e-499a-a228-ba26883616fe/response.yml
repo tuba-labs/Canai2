@@ -1,0 +1,18 @@
+ticketId: "CA-261223-JNBAJF"
+id: "b48fe3d2-3d3e-499a-a228-ba26883616fe"
+successfullyCalled: true
+timestamp: "2026-12-23T01:56:16.0365817Z"
+tokenUse:
+  inputTokens: 4946
+  cachedInputTokens: 0
+  outputTokens: 10
+timing:
+  elapsedMs: 2332
+  testMs: 0
+  commandMs: 0
+  modelMs: 703
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00049960"

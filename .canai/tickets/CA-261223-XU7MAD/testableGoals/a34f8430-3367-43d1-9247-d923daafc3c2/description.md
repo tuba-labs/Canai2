@@ -1,0 +1,1 @@
+A category merge and a concurrent unrelated ticket update both complete successfully without losing either change or deadlocking.

@@ -1,0 +1,10 @@
+ticketId: "CA-261223-XU7MAD"
+id: "f847cf73-b3b7-431a-b29e-bff31b4f9a98"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T01:56:36.5000762Z"
+contextRevision: "57514ce2bf4df3022aeb24137f6638b33fc49a94"

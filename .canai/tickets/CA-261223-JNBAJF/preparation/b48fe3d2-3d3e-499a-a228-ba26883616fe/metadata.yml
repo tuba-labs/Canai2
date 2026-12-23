@@ -1,0 +1,13 @@
+ticketId: "CA-261223-JNBAJF"
+id: "b48fe3d2-3d3e-499a-a228-ba26883616fe"
+timing:
+  started: "2026-12-23T01:55:46.195995500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 27242
+    INVOCATION: 27242
+    LAUNCH: 23
+    STARTUP: 1458
+    PROMPT: 551
+    MODEL_REQUEST: 28700
