@@ -1,5 +1,5 @@
 id: "CA-261223-2AAC2G"
-version: 2
+version: 3
 title: "When using colorpicker with a no color checkbox the colorpicker shouldn't\
   \ show a color when no color is checked"
 priority: "MEDIUM"

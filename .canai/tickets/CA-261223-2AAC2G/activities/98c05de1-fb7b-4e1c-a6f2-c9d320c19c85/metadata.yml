@@ -1,0 +1,10 @@
+ticketId: "CA-261223-2AAC2G"
+id: "98c05de1-fb7b-4e1c-a6f2-c9d320c19c85"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "8aa55dc7-2652-467d-84ca-2a807de3d404"
+interval:
+  startMs: 72858
+  endMs: 160407
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"
