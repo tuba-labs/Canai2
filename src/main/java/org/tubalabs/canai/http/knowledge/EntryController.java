@@ -90,12 +90,12 @@ class EntryController {
             .addObject("draft", form).addObject("stale", true);
       }
       final String key = current.map(MemoryDbo::memoryId).orElse(id + ".md");
-      final MemoryDbo result = MemoryDbo.draft(key, names, form.body()).toBuilder()
-          .entryId(id).title(form.title().strip()).memorySummary(form.summary().strip()).build();
+      final MemoryDbo result = MemoryDbo.draft(key, names, form.summary().strip(), form.body())
+          .toBuilder().entryId(id).build();
       catalog.saveReviewed(result, revision);
       redirect.addAttribute("entry", id);
       filter.resolve(catalog.aliases(), categories).afterSave(redirect, names,
-          result.title(), result.memorySummary(), result.memory());
+          result.memorySummary(), result.memory());
     } catch (final KnowledgeForm.Invalid e) {
       final ModelAndView view = entries.editor(board, session, id.toString(), creating, filter);
       return KnowledgePage.error(view, HttpStatus.BAD_REQUEST, e.getMessage())

@@ -157,10 +157,12 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
   const path = "creation/" + turn.id;
   const order = turn.order;
   const plan = turn.backlogPlan;
+  const hasEdits = Boolean(plan?.candidates.length);
   const title = element("strong", "Checking plan…");
   title.setAttribute("role", "status");
   const bar = element("progress");
-  bar.setAttribute("aria-label", "Operations against approved limit");
+  bar.setAttribute("aria-label", hasEdits ? "Operations against approved limit" : "Tickets registered");
+  bar.hidden = true;
   const settings = [
     "Maximum " + order.maximum, order.ready ? "Mark ready" : "Leave unready",
     order.skipDesign ? "Skip design" : "Design stage", order.aiTests ? "AI tests" : "No AI tests"
@@ -213,14 +215,19 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
       try {
         const data = { command, version };
         if (command === "REQUEST_CHANGES") data.feedback = feedback.value.trim();
-        const accepted = await submit(path, data, text => error.textContent = text);
+        const starting = command === "APPROVE" || command === "RESUME";
+        const progress = hasEdits && starting ? "Starting backlog plan…" : undefined;
+        const accepted = await submit(path, data, text => error.textContent = text, progress);
         if (accepted) {
           feedbackDrafts.delete(turn.id);
           version = null;
-          title.textContent = "Refreshing plan…";
+          bar.hidden = !starting;
+          title.textContent = command === "PAUSE" || command === "STOP"
+            ? "Finishing the current batch…" : "Refreshing plan…";
         }
       } finally {
-        sending = controls.inert = false;
+        sending = false;
+        controls.inert = !version;
         refresh();
       }
     });
@@ -239,8 +246,12 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
     title.textContent = labels[state.status] + (state.status === "PLAN"
       ? state.estimate ? " · About " + state.estimate + " tickets" : "" : " · " + summary);
     bar.hidden = state.status !== "RUNNING" && state.status !== "PAUSED";
-    bar.max = order.maximum;
-    bar.value = total;
+    if (hasEdits || state.estimate) {
+      bar.max = hasEdits ? order.maximum : Math.max(total, state.estimate);
+      bar.value = total;
+    } else {
+      bar.removeAttribute("value");
+    }
     results.hidden = !decisions.length && !edits.length && !created.length;
     const log = element("summary", "Decisions and results" + (total ? " · " + total + " of " + order.maximum : ""));
     const nextHistory = JSON.stringify(state.history);

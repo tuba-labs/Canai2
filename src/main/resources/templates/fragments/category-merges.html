@@ -3,19 +3,13 @@
 <body>
 <section th:fragment="reviews">
   <form class="knowledge-filter" method="post" id="category-discovery"
-        data-submit-progress="category-discovery-progress"
+        data-submit-progress="Comparing categories…"
         th:action="@{/r/{id}/knowledge/merges/discover(id=${board.id})}">
     <button type="submit" class="secondary-action" th:disabled="${!canDiscover}">Discover equivalent categories</button>
     <input type="hidden" name="token" th:value="${token}">
     <span class="settings-note" th:if="${canDiscover}">AI compares names and usage. Only you can approve a merge.</span>
     <span class="settings-note" th:unless="${canDiscover}">Add at least two categories to run discovery.</span>
   </form>
-  <div role="status">
-    <div id="category-discovery-progress" hidden>
-      <progress aria-label="Category comparison"></progress>
-      Comparing categories…
-    </div>
-  </div>
   <p class="settings-note" th:if="${merges.isEmpty()}">No category merges awaiting review.</p>
   <form class="settings-group knowledge-review knowledge-editor" method="post"
         th:each="review : ${merges}" th:with="item=${review.proposal()}"
@@ -59,12 +53,12 @@
      th:text="${'Aliases · ' + #strings.listJoin(side.aliases(), ', ')}"></p>
   <details th:attr="open=${!side.products().isEmpty() and side.products().size() <= 3 ? 'open' : null}">
     <summary th:text="${'Product knowledge (' + side.products().size() + ')'}"></summary>
-    <a th:each="entry : ${side.products()}" th:text="${entry.title()}"
+    <a th:each="entry : ${side.products()}" th:text="${entry.summary()}"
        th:href="@{/r/{id}/knowledge(id=${board.id},entry=${entry.id()})}"></a>
   </details>
   <details th:attr="open=${!side.lessons().isEmpty() and side.lessons().size() <= 3 ? 'open' : null}">
     <summary th:text="${'Lessons (' + side.lessons().size() + ')'}"></summary>
-    <a th:each="entry : ${side.lessons()}" th:text="${entry.title()}"
+    <a th:each="entry : ${side.lessons()}" th:text="${entry.summary()}"
        th:href="@{/r/{id}/knowledge/lessons(id=${board.id},lesson=${entry.id()})}"></a>
   </details>
   <details th:attr="open=${!side.tickets().isEmpty() and side.tickets().size() <= 3 ? 'open' : null}">

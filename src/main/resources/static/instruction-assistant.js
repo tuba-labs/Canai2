@@ -63,7 +63,7 @@ function bind(panel) {
     ask.disabled = true;
     try {
       const response = await mutate(panel.dataset.url, {
-        method: "POST",
+        method: "POST", progress: "Preparing a suggestion…", trigger: ask,
         headers: { "Content-Type": "application/json", "X-Canai-Token": fields.token.value },
         body: snapshot.body
       }, true);

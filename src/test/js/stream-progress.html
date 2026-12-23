@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
+     data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
+<main class="add-board">
+  <form class="board-form" action="/connect" method="post">
+    <div class="connection-feedback" hidden>
+      <strong id="connection-stage" role="status"></strong>
+      <span class="connection-numbers"></span>
+      <progress max="100" aria-labelledby="connection-stage"></progress>
+      <p class="settings-note">Progress is for the current step.</p>
+      <a hidden data-open-board></a>
+    </div>
+    <div data-connection-error hidden><span></span><a></a></div>
+    <div class="settings-actions"><button type="submit">Connect board</button></div>
+  </form>
+  <form id="ticket-editor" data-rewrite-url="/rewrite">
+    <div data-ticket-category-picker><div data-ticket-category-list></div></div>
+    <button type="button" id="ticket-rewrite">AI Rewrite</button>
+  </form>
+  <dialog class="ticket-rewrite-review" id="ticket-rewrite-review">
+    <progress data-rewrite-progress max="100" hidden></progress>
+    <p data-rewrite-status role="status"></p>
+    <div data-rewrite-changes></div>
+    <button data-rewrite-dismiss>Keep editing</button>
+    <button data-rewrite-apply hidden>Apply</button>
+  </dialog>
+  <output></output>
+</main>
+<script type="module">
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const result = document.querySelector("output");
+  function check(condition, message) {
+    result.textContent = message;
+    if (!condition) throw new Error(message);
+  }
+  window.BroadcastChannel = undefined;
+  Object.defineProperty(navigator, "locks", {value: undefined});
+  let stream, signal;
+  const calls = [];
+  const send = event => stream.enqueue(new TextEncoder().encode(JSON.stringify(event) + "\n"));
+  window.fetch = async (url, options) => {
+    if (options.method !== "POST") {
+      return Response.json({status: {phase: "NORMAL", instance: "fixture"}, heading: "", detail: ""},
+        {headers: {"X-Canai-Token": "renewed"}});
+    }
+    calls.push(url);
+    signal = options.signal;
+    return new Response(new ReadableStream({ start(controller) { stream = controller; } }),
+      { headers: { "Content-Type": "application/x-ndjson" } });
+  };
+  await import("/board-connection.js");
+  await import("/ticket-rewrite.js");
+  const connect = document.querySelector(".settings-actions button");
+  const rewrite = document.querySelector("#ticket-rewrite");
+  async function estimated(value) {
+    await wait(50);
+    send({type: "progress", progress: value, message: "Working"});
+    await wait(250);
+    const dialog = document.querySelector("dialog:modal");
+    check(dialog?.closedBy === "none" && dialog.querySelector("progress").value === value
+      && dialog.querySelector("[role=status]").textContent === "Working"
+      && !document.querySelector(".request-progress"), "Stream estimate lost or duplicated");
+    return dialog;
+  }
+  connect.click();
+  await estimated(42);
+  stream.close();
+  await wait(100);
+  check(!document.querySelector(":modal") && !connect.disabled && connect.matches(":focus")
+    && document.querySelector("[data-connection-error]").textContent.includes("Check the board list"),
+    "Interrupted connection did not restore the form");
+  rewrite.click();
+  const review = await estimated(35);
+  review.querySelector("[data-rewrite-dismiss]").click();
+  stream.close();
+  await wait(50);
+  check(signal.aborted && !review.open && !rewrite.disabled && rewrite.matches(":focus")
+    && calls.length === 2, "Cancellation did not abort once and restore focus");
+  result.textContent = "Passed";
+</script>
+</html>

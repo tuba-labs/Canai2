@@ -23,12 +23,16 @@ public record CategoryDiscussion(CategoryScan scan, Map<String, CardTint> colors
     final CategoryAliases aliases;
     synchronized (catalog) {
       catalog.requireWritable();
-      inventory = CategoryInventory.discussion(catalog,
-          knowledge ? catalog.cache().lessons().list() : List.of(), knowledge);
+      inventory = inventory(catalog, knowledge);
       colors = catalog.categoryColors();
       aliases = catalog.aliases();
     }
     return new CategoryDiscussion(inventory.scan(tickets), colors, aliases, knowledge);
+  }
+
+  static CategoryInventory inventory(RepositoryMemoryService catalog, boolean knowledge) {
+    return CategoryInventory.discussion(catalog,
+        knowledge ? catalog.cache().lessons().list() : List.of(), knowledge);
   }
 
   public String color(String name) {

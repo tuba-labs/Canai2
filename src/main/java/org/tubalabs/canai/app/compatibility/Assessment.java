@@ -1,5 +1,6 @@
 package org.tubalabs.canai.app.compatibility;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,7 +24,7 @@ public record Assessment(boolean complete, boolean directs, String explanation,
   }
 
   public record Section(String file, String excerpt, Kind kind, String reason, String entry,
-                        String title, String category) {
+                        @JsonAlias("title") String summary, String category) {
     public boolean selectable() {
       return file.matches("(?is).*\\.(md|markdown|mdx)")
           && !ReviewScope.instruction(file) && !file.startsWith(".agents/skills/")

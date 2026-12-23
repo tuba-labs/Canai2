@@ -1,4 +1,4 @@
-import { beginRequest } from "./request-progress.js";
+import { beginModal } from "./modal-progress.js";
 
 // Run after validation, attachment handling and editor-specific submit handlers.
 export function guardForms(mutate, refresh) {
@@ -18,8 +18,8 @@ export function guardForms(mutate, refresh) {
       ? button.formAction : form.getAttribute("action") || location.href;
     const data = new FormData(form, button);
     const body = form.enctype === "multipart/form-data" ? data : new URLSearchParams(data);
+    const { finish } = beginModal(submissionMessage(form, button, download), button);
     form.inert = true;
-    const finish = beginFormProgress(form);
     try {
       const response = await mutate(action, {
         method: "POST", body, headers: { "X-Canai-Form": "1", Accept: "text/html" }
@@ -43,6 +43,7 @@ export function guardForms(mutate, refresh) {
         }
         const url = new URL(next, location.href);
         if (url.origin !== location.origin) throw new Error();
+        finish();
         if (url.pathname === location.pathname && url.search === location.search) {
           history.replaceState(null, "", url);
           location.reload();
@@ -55,20 +56,18 @@ export function guardForms(mutate, refresh) {
     } catch {
       showError(form, "Could not confirm the change. Check the saved result before retrying.");
     } finally {
-      finish();
-      submitting = false;
       form.inert = false;
+      submitting = false;
+      finish();
     }
   });
 }
 
-// Keep the live region outside the inert form so it remains accessible.
-function beginFormProgress(form) {
-  const id = form.dataset.submitProgress;
-  const progress = id && document.getElementById(id);
-  if (!progress) return beginRequest();
-  progress.hidden = false;
-  return () => { progress.hidden = true; };
+function submissionMessage(form, button, download) {
+  if (download) return "Preparing report…";
+  if (form.dataset.submitProgress) return form.dataset.submitProgress;
+  const label = button?.ariaLabel || button?.textContent.trim().replace(/\s+/g, " ");
+  return label ? "Submitting · " + label : "Submitting changes…";
 }
 
 // Native attachment submissions have no completion event. Track preparation until the
@@ -92,7 +91,11 @@ async function failure(response) {
   const messages = Array.from(page.querySelectorAll(".field-error, .board-form-error, [role=alert]"))
     .filter(item => !item.hidden && !item.hasAttribute("data-yolo-only"))
     .map(item => item.textContent.trim()).filter(Boolean);
-  return [...new Set(messages)].join(" ") || "Check your entries and try again.";
+  const detail = [...new Set(messages)].join(" ");
+  if (response.ok || (response.status >= 500 && !detail)) {
+    return "Could not confirm the change. Check the saved result before retrying.";
+  }
+  return detail || "Check your entries and try again.";
 }
 
 function showError(form, message) {
@@ -104,6 +107,7 @@ function showError(form, message) {
     error.setAttribute("role", "alert");
     form.prepend(error);
   }
+  error.hidden = false;
   error.textContent = message;
   error.scrollIntoView({ block: "nearest" });
 }

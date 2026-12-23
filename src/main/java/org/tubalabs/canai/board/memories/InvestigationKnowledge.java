@@ -13,15 +13,15 @@ import org.tubalabs.canai.board.knowledge.LessonDbo;
 /** The reply supplies only the proposed text. A human selects any replacement target. */
 public record InvestigationKnowledge(MemoryService products, LessonService lessons,
                                      MemorySuggestionService reviews) {
-  public record Target(UUID id, String revision, String title, String summary,
+  public record Target(UUID id, String revision, String summary,
                        List<String> categories, String content) {
     Target(MemoryDbo entry) {
-      this(entry.entryId(), entry.revision(), entry.title(), entry.memorySummary(),
+      this(entry.entryId(), entry.revision(), entry.memorySummary(),
           entry.category(), entry.memory());
     }
 
     Target(LessonDbo entry) {
-      this(entry.entryId(), entry.revision().toString(), entry.summary(), entry.summary(),
+      this(entry.entryId(), entry.revision().toString(), entry.summary(),
           entry.categories(), entry.content());
     }
   }
@@ -30,7 +30,7 @@ public record InvestigationKnowledge(MemoryService products, LessonService lesso
     final Stream<Target> entries = kind == Kind.PRODUCT
         ? products.getMemories().stream().map(Target::new)
         : lessons.display().stream().map(Target::new);
-    return entries.sorted(Comparator.comparing(Target::title, String.CASE_INSENSITIVE_ORDER)
+    return entries.sorted(Comparator.comparing(Target::summary, String.CASE_INSENSITIVE_ORDER)
         .thenComparing(Target::id)).toList();
   }
 
@@ -51,9 +51,8 @@ public record InvestigationKnowledge(MemoryService products, LessonService lesso
         products.refreshProducts();
         final Optional<MemoryDbo> current = products.find(id);
         final MemoryDbo entry = MemoryDbo.draft(current.map(MemoryDbo::memoryId).orElse(id + ".md"),
-            List.of(request.category()), request.content()).toBuilder()
-            .entryId(id).title(current.map(MemoryDbo::title).orElse(request.summary()))
-            .memorySummary(request.summary()).build();
+            List.of(request.category()), request.summary(), request.content())
+            .toBuilder().entryId(id).build();
         if (current.filter(entry::equals).isPresent()) {
           return;
         }
