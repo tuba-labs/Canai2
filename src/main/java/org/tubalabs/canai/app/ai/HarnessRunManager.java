@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.CreationSession;
+import org.tubalabs.canai.app.investigation.ProposalSession;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.usage.Attempt;
 import org.tubalabs.canai.app.usage.UsageCollector;
@@ -105,6 +106,19 @@ public class HarnessRunManager {
     }
     return tracked(board, attempt, request.counters(),
         () -> start(harness, request, board, revision));
+  }
+
+  public HarnessResult propose(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      Runnable discard, Consumer<HarnessRun> started, Optional<String> revision, Attempt attempt,
+      ProposalSession session) {
+    if (request.access() != Access.READ_ONLY || !harness.supportsBoardMcp()
+        || Thread.currentThread().isInterrupted()) {
+      throw new AgentException("Investigation proposals require read-only board MCP access.");
+    }
+    final HarnessRun run = tracked(board, attempt, request.counters(),
+        () -> admitted(request, () -> launch(harness, request,
+            access -> access.propose(board, revision, session))));
+    return awaitConversation(harness, run, discard, started);
   }
 
   public void createTickets(BoardBaseDbo board, Harness harness, HarnessRequest request,

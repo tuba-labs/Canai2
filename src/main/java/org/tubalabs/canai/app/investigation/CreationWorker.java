@@ -43,27 +43,48 @@ final class CreationWorker {
     return state;
   }
 
-  synchronized void control(UUID revision, InvestigationRoom.Command command, String user)
+  synchronized TicketCreation.History history() throws IOException {
+    return creation.history();
+  }
+
+  synchronized void control(UUID revision, InvestigationRoom.Command command, String user,
+      String feedback)
       throws IOException {
     final CreationStateDbo state = progress();
-    if (!state.revision().equals(revision) || state.finished() || request != null) {
+    if (!state.revision().equals(revision) || state.finished() || request != null
+        || creation.plan().filter(plan -> !plan.board().equals(board.id())).isPresent()) {
       throw changed();
     }
+    if ((command == InvestigationRoom.Command.REQUEST_CHANGES) == feedback.isBlank()
+        || feedback.length() > 4000) {
+      throw new IllegalArgumentException("Provide feedback only when requesting changes.");
+    }
     switch (command) {
+      case REJECT, REQUEST_CHANGES -> {
+        if (running() || state.status() != Status.PLAN) {
+          throw changed();
+        }
+        creation.decide(state, command.name(), user, feedback);
+        creation.save(state.toBuilder().status(command == InvestigationRoom.Command.REJECT
+            ? Status.REJECTED : Status.CHANGES_REQUESTED).build());
+      }
       case APPROVE, RESUME -> {
         final boolean approve = command == InvestigationRoom.Command.APPROVE;
         if (running() || state.status() != (approve ? Status.PLAN : Status.PAUSED)) {
           throw changed();
         }
+        creation.decide(state, command.name(), user, feedback);
         start(state.toBuilder().user(approve ? user : state.user()).build(), false);
       }
       case PAUSE -> {
         if (!running()) {
           throw changed();
         }
+        creation.decide(state, command.name(), user, feedback);
         endGeneration(Status.PAUSED);
       }
       case STOP -> {
+        creation.decide(state, command.name(), user, feedback);
         if (running()) {
           endGeneration(Status.STOPPED);
         } else if (state.status() == Status.PLAN) {
@@ -110,6 +131,10 @@ final class CreationWorker {
         if (state.finished()) {
           break;
         }
+        if (state.registered() + ledger.edits().size() >= creation.maximum()) {
+          creation.save(state.toBuilder().status(Status.LIMIT).build());
+          break;
+        }
         generate(ledger, state);
         if (request != null) {
           ledger.recover(state);
@@ -123,7 +148,7 @@ final class CreationWorker {
     } catch (final IOException | RuntimeException failure) {
       log.warn("Ticket creation interrupted for {}", initial.attempt(), failure);
       error = failure instanceof InvestigationConflict ? failure.getMessage()
-          : "Creation interrupted. Check the investigation engine and storage, then resume.";
+          : "Plan interrupted. Check the engine and storage before resuming.";
     } finally {
       Thread.interrupted();
       try {

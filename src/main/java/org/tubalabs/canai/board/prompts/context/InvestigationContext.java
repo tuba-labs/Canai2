@@ -138,6 +138,8 @@ public final class InvestigationContext {
           Start answer with 'Estimated tickets: N' on its own line, using a positive integer.
           Give the total needed even if over the limit. Describe groups, their order, direct
           prerequisites, acceptance criteria and unresolved decisions. Do not draft tickets yet.
+          Call propose_backlog_plan once. Permit only creation of the needed types.
+          Leave edit permissions empty. Summarize without repeating the review details.
           In assignments list only proposals requiring existing prerequisites. Give each
           absolute one-based number, exact title and dependsOnTicketIds. Use [] for no
           assignments. Include necessary generated prerequisites in the ordering and count.

@@ -130,33 +130,45 @@ final class InvestigationMessages {
     Optional<CategoryChange> change = Optional.empty();
     Optional<KnowledgeRequest> request = Optional.empty();
     Optional<PromptReply.Interview> assessment = Optional.empty();
+    Optional<BacklogPlan> plan = Optional.empty();
     List<PromptReply.Proposal> drafts = List.of();
     List<PromptReply.CreationPlan.Assignment> assignments = List.of();
     if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT
         && message.kind() != Kind.REJECT) {
-      final String raw = files.text(files.attempt(message, current).resolve("response.txt"));
+      final Path path = files.attempt(message, current);
+      final String raw = files.text(path.resolve("response.txt"));
+      final InvestigationSuggestions suggestions = new InvestigationSuggestions(files);
+      plan = suggestions.plan(path, message, current.id());
+      if (plan.isPresent()) {
+        assignments = plan.get().assignments();
+        message = message.toBuilder().order(Optional.of(plan.get().order())).build();
+      }
       if (message.interview().isPresent()) {
         final PromptReply.Interview reply = JSON.readValue(raw, PromptReply.Interview.class);
         answer = reply.markdown();
         assessment = Optional.of(reply);
-      } else if (message.automatic()) {
-        final PromptReply.CreationPlan plan = JSON.readValue(raw, PromptReply.CreationPlan.class);
-        answer = plan.answer();
-        assignments = plan.assignments();
-      } else if (message.kind().answer()) {
-        final PromptReply.Answer reply = JSON.readValue(raw, PromptReply.Answer.class);
-        answer = reply.answer();
-        if (message.kind() == Kind.CHAT && reply.categoryChange() != null
-            && !files.occupied(files.attempt(message, current).resolve("category.yml"))) {
-          change = Optional.of(reply.categoryChange());
-        }
-        if (message.kind() == Kind.CHAT && reply.saveRequest() != null
-            && !files.occupied(files.attempt(message, current).resolve("knowledge.yml"))) {
-          request = Optional.of(reply.saveRequest());
-        }
+      } else if (message.automatic() && plan.isEmpty()) {
+        final PromptReply.CreationPlan legacy = JSON.readValue(raw, PromptReply.CreationPlan.class);
+        answer = legacy.answer();
+        assignments = legacy.assignments();
       } else {
-        final List<PromptReply.Proposal> proposals =
-            JSON.readValue(raw, PromptReply.Proposals.class).tickets();
+        final boolean legacyDrafts = !message.kind().answer() && !message.automatic()
+            && !files.directory(path.resolve("drafts"));
+        if (!legacyDrafts) {
+          final PromptReply.Answer reply = JSON.readValue(raw, PromptReply.Answer.class);
+          answer = reply.answer();
+          if (message.kind() == Kind.CHAT && !files.occupied(path.resolve("category.yml"))) {
+            change = Optional.ofNullable(reply.categoryChange());
+          }
+          if (message.kind() == Kind.CHAT && !files.occupied(path.resolve("knowledge.yml"))) {
+            final Path file = path.resolve("suggestion.yml");
+            request = files.regular(file) ? Optional.of(files.read(file, KnowledgeRequest.class))
+                : Optional.ofNullable(reply.saveRequest());
+          }
+        }
+        final List<PromptReply.Proposal> proposals = legacyDrafts
+            ? JSON.readValue(raw, PromptReply.Proposals.class).tickets()
+            : suggestions.drafts(path, current.id());
         drafts = message.order().map(order -> proposals.stream().map(order::apply).toList())
             .orElse(proposals);
       }
@@ -167,6 +179,6 @@ final class InvestigationMessages {
         message.automatic() ? List.of() : attempts.pending(message).stream()
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
-        assessment, request, live.list(message, history), change, assignments);
+        assessment, request, live.list(message, history), plan, change, assignments);
   }
 }

@@ -45,7 +45,7 @@ class PromptUpgradeTest {
     final PromptType type = PromptType.INVESTIGATION_TO_TICKETS;
     when(catalog.types()).thenReturn(List.of(type));
     when(catalog.definition(type)).thenReturn(
-        new PromptDefinition(type, ReplyKind.INVESTIGATION_TO_TICKETS));
+        new PromptDefinition(type, ReplyKind.INVESTIGATION));
     release(type, "List tasks.");
     final PromptTemplates board = new PromptTemplates(catalog, root, root.resolve("board/prompts"),
         Origin.BOARD, app::get);

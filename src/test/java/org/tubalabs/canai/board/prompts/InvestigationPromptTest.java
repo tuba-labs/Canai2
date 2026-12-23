@@ -45,7 +45,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
     assertThat(List.of(first, resumed)).allSatisfy(text -> assertThat(text)
         .contains("Product knowledge (PRODUCT)", "Lessons (LESSON) are advisory",
             "Default to no Lesson", "Keep useful explanations in answer",
-            "Omit saveRequest when neither kind qualifies", "The user decides."));
+            "Skip stage_knowledge when neither kind qualifies", "The user decides."));
   }
 
   @Test
@@ -53,7 +53,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
     final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
         List.of(), "We removed a redundant Title field. What does that imply for other fields?");
     for (final boolean resume : List.of(false, true)) {
-      final RenderedPrompt prompt = prompts.discussion(input, false, resume, false,
+      final RenderedPrompt prompt = prompts.discussion(input, true, resume, false,
           Optional.empty());
       assertThat(prompt.text()).contains("Removing a redundant Title field alone cannot justify "
           + "a rule for all persisted fields.", input.message());
@@ -70,12 +70,15 @@ class InvestigationPromptTest extends BoardPromptFixture {
     settings = settings.toBuilder().knowledgeDisabled(disabled).build();
     final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
         List.of(), "Question");
-    final String request = contracts.discussionPreview().examples().getLast();
+    final String request = """
+        {"answer":"Review","saveRequest":{"kind":"PRODUCT","category":"Board",
+        "summary":"Review changes","content":"Review all changes before applying them."}}
+        """;
     for (final boolean resume : List.of(false, true)) {
-      final RenderedPrompt prompt = prompts.discussion(input, privateChat, resume, false,
+      final RenderedPrompt prompt = prompts.discussion(input, !privateChat, resume, false,
           Optional.empty());
-      assertThat(prompt.text()).doesNotContain("saveRequest", "Product knowledge (PRODUCT)",
-          "Default to no Lesson");
+      assertThat(prompt.text()).doesNotContain("saveRequest", "stage_knowledge",
+          "Product knowledge (PRODUCT)", "Default to no Lesson");
       assertThatThrownBy(() -> prompt.validateReply(request))
           .isInstanceOf(InvalidPromptReplyException.class);
     }

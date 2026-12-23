@@ -112,18 +112,33 @@ public final class ResourceLeaseManager {
   }
 
   public synchronized Map<UUID, Integer> positions(String board) {
+    return positions(board, true);
+  }
+
+  public synchronized Map<UUID, Integer> observePositions(String board) {
+    return positions(board, false);
+  }
+
+  private Map<UUID, Integer> positions(String board, boolean schedule) {
     if (service.isPresent()) {
       try {
-        return AgentJson.decode(service.get().resources("positions", board), Positions.class)
+        final String operation = schedule ? "positions" : "observePositions";
+        return AgentJson.decode(service.get().resources(operation, board), Positions.class)
             .values();
       } catch (final RuntimeException unavailable) {
         return Map.of();
       }
     }
-    drain();
+    if (schedule) {
+      drain();
+    }
+    final Instant now = clock.instant();
     final Map<UUID, Integer> positions = new HashMap<>();
     int position = 0;
     for (final Run run : queue.keySet()) {
+      if (!now.isBefore(run.deadline)) {
+        continue;
+      }
       position++;
       if (run.board.equals(board)) {
         positions.put(run.exchange, position);
