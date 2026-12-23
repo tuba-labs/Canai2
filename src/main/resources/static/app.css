@@ -1744,6 +1744,42 @@ details.dependency-review { margin-block: .6rem; }
 .metrics-controls { color: var(--muted); font-size: .9rem; }
 .metrics-controls label, .metrics-controls label > select { width: auto; }
 .metrics-controls label > select { min-width: 8rem; }
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  row-gap: .25rem;
+  max-height: 5rem;
+  overflow: auto;
+}
+.segments label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.7rem;
+  min-height: 2.35rem;
+  padding-inline: .65rem;
+  border: 1px solid var(--control-line);
+  background: var(--surface);
+  font-weight: 600;
+  color: var(--green);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  position: relative;
+}
+.segments label + label { margin-left: -1px; }
+.segments label:hover { background: var(--selected); }
+.segments label:has(:checked) {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--surface);
+  z-index: 1;
+}
+.segments input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.segments label:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+@media (forced-colors: active) {
+  .segments label:has(:checked) { border: 2px solid Highlight; }
+}
 #metrics-warning { margin-bottom: .6rem; }
 .metrics-scope { font-size: .94rem; }
 .metrics-summary {
@@ -2008,6 +2044,7 @@ details.dependency-review { margin-block: .6rem; }
 .knowledge-review { overflow-wrap: anywhere; }
 .knowledge-review-actions { flex-wrap: wrap; gap: .45rem; }
 .fact-rewrite[hidden] { display: none; }
+[data-rewrite-fact]:disabled { opacity: .6; cursor: default; background: var(--surface); }
 .fact-rewrite [data-fact-text] { white-space: pre-wrap; }
 .knowledge-library > *, .knowledge-page form { min-width: 0; overflow-wrap: anywhere; }
 .knowledge-page h2 { margin-bottom: .5rem; }
@@ -2809,6 +2846,11 @@ details.dependency-review { margin-block: .6rem; }
 .work-table tbody tr + tr { border-top: 1px solid var(--divider); }
 .work-table tfoot { font-weight: 700; border-top: 1px solid var(--line); }
 .ticket-timing .settings-label { padding-block: 0; }
+#ticket-statistics .metrics-controls { justify-content: flex-start; }
+#statistics-title { margin: 0 auto 0 0; }
+#stat-copy-status { text-align: right; }
+#stat-copy-status:empty { margin: 0; }
+#stat-report { width: 100%; white-space: pre; }
 .stat-summary {
   display: flex;
   flex-wrap: wrap;
