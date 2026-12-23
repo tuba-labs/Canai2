@@ -1,0 +1,10 @@
+ticketId: "CA-261223-LYFZSW"
+id: "8a5ba616-65de-47b4-97e0-7a28a613b750"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "cc2b00db-d896-4a00-a864-55144ddb495d"
+interval:
+  startMs: 866969
+  endMs: 904123
+  activity: "OTHER"
+  source: "REPORTED"

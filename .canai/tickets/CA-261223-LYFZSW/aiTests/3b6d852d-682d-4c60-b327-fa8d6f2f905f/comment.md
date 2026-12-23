@@ -1,0 +1,2 @@
+Checked draft control bounds at 11 widths from 320 to 1200 px and interview wrapping down to 240 px. Used Chrome Tab and Enter keys, the file chooser and a synthetic clipboard file paste.
+Observed: Model, Effort and Add context stayed usable. Controls wrapped without clipping, Tab followed the visible order and the hint hid at 480 px and below. Both selected and pasted files appeared in the sent message. Shift+Enter inserted a newline and Enter sent chat or advanced the interview.

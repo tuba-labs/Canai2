@@ -1,0 +1,15 @@
+ticketId: "CA-261223-LYFZSW"
+id: "cc2b00db-d896-4a00-a864-55144ddb495d"
+successfullyCalled: true
+timestamp: "2026-12-23T18:57:43.8728437Z"
+tokenUse:
+  inputTokens: 6736712
+  cachedInputTokens: 6625141
+  outputTokens: 17231
+sessionId: "01a2a436-6d45-7322-ba54-cace9fca2bbd"
+timing:
+  elapsedMs: 904123
+  testMs: 493666
+  commandMs: 113103
+  modelMs: 250771
+  resourceWaitMs: 0
