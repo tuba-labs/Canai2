@@ -1,0 +1,2 @@
+Checked the Running response and expanded the report and first attempt in Chrome.
+Observed: The report showed items 1 to 50 of 30,000. Delta showed one failed attempt, which expanded to show Missing label.

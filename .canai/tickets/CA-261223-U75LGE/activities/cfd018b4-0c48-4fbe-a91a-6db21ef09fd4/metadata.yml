@@ -1,0 +1,10 @@
+ticketId: "CA-261223-U75LGE"
+id: "cfd018b4-0c48-4fbe-a91a-6db21ef09fd4"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "4e109e20-5633-47d6-aeb3-3dccd72ca8e5"
+interval:
+  startMs: 239763
+  endMs: 249758
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

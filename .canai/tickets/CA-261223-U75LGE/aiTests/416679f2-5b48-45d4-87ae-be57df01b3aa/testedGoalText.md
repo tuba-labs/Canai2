@@ -1,0 +1,1 @@
+A write-protected Sequential ticket offers no editable subtask field.

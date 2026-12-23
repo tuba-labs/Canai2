@@ -1,0 +1,2 @@
+Reran TicketRegistrationControllerTest#sequentialRegistrationAndRecovery on the combined revision with a detail GET immediately after registration.
+Observed: The newly registered Sequential ticket returned HTTP 200 in To do before the transition to Running.
