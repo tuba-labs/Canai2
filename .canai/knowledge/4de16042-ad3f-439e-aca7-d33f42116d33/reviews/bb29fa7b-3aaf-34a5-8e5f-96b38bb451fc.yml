@@ -1,0 +1,17 @@
+id: "bb29fa7b-3aaf-34a5-8e5f-96b38bb451fc"
+sequence: 93
+ticket: "CA-261223-8442R8"
+proposal: !<create>
+  filename: "72c6568d-4976-3b8f-9918-f6b579b93a83.md"
+  categories:
+  - "workflow"
+  content: "Investigation Send is an exception to modal submission progress. Use the\
+    \ existing conversation progress bar and disable Send while the message is being\
+    \ submitted."
+origin:
+  ticketId: "CA-261223-8442R8"
+  exchange: "4de16042-ad3f-439e-aca7-d33f42116d33"
+  source: "3f774338b0220ed3dbb37de8d6a49c8afb782b73"
+summary: "Use inline progress for ordinary investigation messages."
+entryId: "867b0e51-c75e-3761-bbbe-815b71731036"
+lesson: false
