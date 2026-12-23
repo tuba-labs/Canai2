@@ -1,0 +1,9 @@
+ticketId: "CA-261223-62R73E"
+id: "c2508f5a-ecc9-3935-b0c0-eec84c968a1b"
+source: "c28c6d52408520af98266222c6868116a6ff5656"
+inputs:
+  sourceBranch: "canai/CA-261223-62R73E"
+  source: "c28c6d52408520af98266222c6868116a6ff5656"
+  targetBranch: "test"
+  target: "41eb0c0d7465f17912581f0d717a30635d8c57a2"
+publicationIteration: 1
