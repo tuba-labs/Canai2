@@ -96,13 +96,13 @@ public final class PromptContracts {
   }
 
   public ResponseContract categoryDiscussion(boolean knowledge) {
-    final ObjectNode schema = schemas.get(ReplyKind.INVESTIGATION).json().deepCopy();
+    final ObjectNode schema = schemas.get(ReplyKind.INVESTIGATION_CHAT).json().deepCopy();
     final ObjectNode change = categoryChange.json().deepCopy();
     if (!knowledge) {
       change.withObject("/properties/action").putArray("enum").add("EDIT");
     }
     schema.withObject("/properties").set("categoryChange", change);
-    return new ResponseContract(ReplyKind.INVESTIGATION, "category-discussion-v1", schema);
+    return new ResponseContract(ReplyKind.INVESTIGATION_CHAT, "category-discussion-v2", schema);
   }
 
   public ResponseContract discovery() {

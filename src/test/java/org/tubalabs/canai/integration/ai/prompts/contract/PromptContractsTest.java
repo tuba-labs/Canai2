@@ -107,6 +107,22 @@ class PromptContractsTest {
   }
 
   @Test
+  void acceptsInlineFilesOnlyInChatAndRejectsAmbiguousOrUnsafeNames() {
+    final ResponseContract chat = contract(ReplyKind.INVESTIGATION_CHAT);
+    final String answer = """
+        {"answer":"Attached","files":[{"name":"notes.txt","text":"hi"},
+        {"name":"image.bin","base64":"AP8="}]}
+        """;
+    chat.validate(answer);
+    contracts.categoryDiscussion(false).validate(answer);
+    rejects(contract(ReplyKind.INVESTIGATION), answer);
+    rejects(chat, answer.replace("notes.txt", "../notes.txt"),
+        answer.replace("notes.txt", "NUL.txt"), answer.replace("notes.txt", "IMAGE.bin"),
+        answer.replace("\"text\"", "\"path\""),
+        answer.replace("\"text\"", "\"base64\":\"AA==\",\"text\""));
+  }
+
+  @Test
   void isolatesCategoryRecommendationsAndRejectsConflictingActions() {
     final ResponseContract discussion = contracts.categoryDiscussion(true);
     final String delete = """

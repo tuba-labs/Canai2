@@ -48,7 +48,7 @@ class PromptDefinitions {
 
   @Bean
   PromptDefinition investigationPrompt() {
-    return new PromptDefinition(PromptType.INVESTIGATION, ReplyKind.INVESTIGATION);
+    return new PromptDefinition(PromptType.INVESTIGATION, ReplyKind.INVESTIGATION_CHAT);
   }
 
   @Bean

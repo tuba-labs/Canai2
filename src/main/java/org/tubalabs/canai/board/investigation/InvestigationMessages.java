@@ -128,6 +128,7 @@ final class InvestigationMessages {
     final List<ExchangeDbo> history = exchanges.history(message);
     final ExchangeDbo current = history.getLast();
     String answer = "";
+    List<InvestigationFileDbo> answerFiles = List.of();
     Optional<CategoryChange> change = Optional.empty();
     Optional<KnowledgeRequest> request = Optional.empty();
     Optional<PromptReply.Interview> assessment = Optional.empty();
@@ -158,6 +159,9 @@ final class InvestigationMessages {
         if (!legacyDrafts) {
           final PromptReply.Answer reply = JSON.readValue(raw, PromptReply.Answer.class);
           answer = reply.answer();
+          if (!reply.files().isEmpty()) {
+            answerFiles = attachments.answer(message, current, reply.files());
+          }
           if (message.kind() == Kind.CHAT && !files.occupied(path.resolve("category.yml"))) {
             change = Optional.ofNullable(reply.categoryChange());
           }
@@ -180,6 +184,6 @@ final class InvestigationMessages {
         message.automatic() ? List.of() : attempts.pending(message).stream()
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
-        assessment, request, live.list(message, history), plan, change, assignments);
+        assessment, request, live.list(message, history), plan, change, assignments, answerFiles);
   }
 }

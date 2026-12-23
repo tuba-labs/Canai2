@@ -374,16 +374,16 @@ function message(author, html, raw, metrics = "") {
   return item;
 }
 
-function appendFiles(user, attachments) {
+function appendFiles(message, attachments, label = "") {
   for (const file of attachments) {
-    const link = element("a", file.name, "file-link");
+    const link = element("a", label + file.name, "file-link");
     link.href = base + "/files/" + file.id;
-    user.append(link);
+    message.append(link);
     if (["image/jpeg", "image/png", "image/gif"].includes(file.mediaType)) {
       const image = new Image();
       image.alt = file.name;
       image.src = link.href + "?inline=true";
-      user.append(image);
+      message.append(image);
     }
   }
 }
@@ -525,7 +525,8 @@ function show(next) {
   history.replaceChildren();
   if (!latest) history.append(element("p", "Ask how the code works, trace a problem or plan a change.", "chat-info"));
   const files = chat.history.flatMap(turn => [
-    ...turn.attachments, ...(turn.live ?? []).flatMap(entry => entry.attachments)
+    ...turn.attachments, ...(turn.live ?? []).flatMap(entry => entry.attachments),
+    ...(turn.answerFiles ?? [])
   ]);
   for (const turn of chat.history) {
     const action = turn === indicator ? compact : null;
@@ -549,6 +550,7 @@ function show(next) {
     if (turn.answer) {
       const author = turn.kind === "PLAN" ? "Read-only plan" : "Assistant";
       const answer = message(author, turn.html, turn.answer, metrics);
+      appendFiles(answer, turn.answerFiles ?? [], "Download ");
       if (turn.interview) answer.classList.add("interview-answer");
       if (chat.yolo || turn.kind === "CHAT") answer.dataset.answer = turn.id;
       if (!chat.yolo) {

@@ -187,7 +187,13 @@ public final class BoardPromptService implements PromptGeneratorService {
       {"reply":"Yes, that setting applies here. I will check the default next."}
       Use one plain line of up to 1000 characters. For unrelated questions briefly suggest a
       separate investigation without researching them. Continue working without waiting.
-      Incorporate relevant updates into one consolidated final answer under the original schema.
+      Incorporate relevant updates into one consolidated final answer under the current schema.
+      Chat replies now allow optional files after answer. When asked for a download, return
+      complete contents in files, e.g. [{"name":"results.csv","text":"count\\n3\\n"}].
+      Use text for UTF-8 or base64 for binary. Use up to 10 unique portable filenames
+      (120 characters each, no paths) and at most 1048576 characters of content per file.
+      Canai adds download links below the answer. Never write files, invent links or include
+      credentials or private data in downloads.
       """;
 
   RenderedPrompt discussion(PromptInput.Investigation input, boolean tools,
@@ -196,7 +202,7 @@ public final class BoardPromptService implements PromptGeneratorService {
     final boolean disabled = settings.get().knowledgeDisabled();
     final ResponseContract contract = category.isPresent()
         ? contracts.categoryDiscussion(!disabled)
-        : contracts.forRequest(ReplyKind.INVESTIGATION, List.of(), List.of());
+        : contracts.forRequest(ReplyKind.INVESTIGATION_CHAT, List.of(), List.of());
     final String review = category.isEmpty() ? "" : new CategoryContext(category.get(),
         CategoryDiscussion.read(tickets.get(), memories.get(), !disabled)).guidance();
     final String instruction = LIVE + (!tools ? "" : TOOLS)
@@ -269,7 +275,8 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
     final boolean proposals = type == PromptType.INVESTIGATION_TO_TICKETS;
-    if (kind == ReplyKind.INVESTIGATION || kind == ReplyKind.INVESTIGATION_INTERVIEW || proposals) {
+    if (kind == ReplyKind.INVESTIGATION_CHAT || kind == ReplyKind.INVESTIGATION_INTERVIEW
+        || proposals) {
       if (!(input instanceof PromptInput.Investigation conversation)) {
         throw new IllegalArgumentException("Expected investigation input.");
       }

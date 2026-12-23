@@ -46,6 +46,7 @@ import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.GitInvestigation;
 
 @Component
@@ -183,10 +184,13 @@ public class InvestigationRunner {
               choice, rendered.type().name(), chat.categories()));
     }
     store.exchanges().record(turn, result);
-    rendered.validateReply(result.response());
+    final PromptReply reply = rendered.validateReply(result.response());
     final UUID id = result.threadId().orElseThrow(() -> new AgentException("Missing session."));
     if (thread.isPresent() && thread.get().id().equals(id) == fork) {
       throw new AgentException("Unexpected session returned by the investigation engine.");
+    }
+    if (reply instanceof PromptReply.Answer answer && !answer.files().isEmpty()) {
+      store.answerFiles(latest, answer.files());
     }
     return id;
   }

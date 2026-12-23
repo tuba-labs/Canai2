@@ -3,11 +3,10 @@ package org.tubalabs.canai.app.investigation;
 /** Preview the ordinary answer while it streams. */
 final class AnswerPreview {
   private enum State {
-    OBJECT, KEY, KEY_TEXT, COLON, VALUE, TEXT, END, EXTRA, DONE, INVALID
+    OBJECT, KEY, KEY_TEXT, COLON, VALUE, TEXT, END, EXTRA, TAIL, DONE, INVALID
   }
 
-  private static final String CATEGORY = "\"categoryChange\"";
-  private int keyIndex;
+  private final StringBuilder extraKey = new StringBuilder();
   private State state = State.OBJECT;
   private final StringBuilder text = new StringBuilder();
   private boolean escaped;
@@ -21,21 +20,25 @@ final class AnswerPreview {
 
   private int length() {
     return switch (state) {
-      case TEXT, END, EXTRA, DONE -> text.length();
+      case TEXT, END, EXTRA, TAIL, DONE -> text.length();
       default -> 0;
     };
   }
 
   boolean append(String delta) {
     final int before = length();
-    for (int i = 0; i < delta.length() && state != State.INVALID; i++) {
+    for (int i = 0; i < delta.length() && state != State.INVALID && state != State.TAIL; i++) {
       final char ch = delta.charAt(i);
       if (state == State.EXTRA) {
-        if (keyIndex == CATEGORY.length()) {
+        if (extraKey.isEmpty() && Character.isWhitespace(ch)) {
+          continue;
+        }
+        final String key = extraKey.append(ch).toString();
+        if (key.equals("\"categoryChange\"") || key.equals("\"files\"")) {
+          state = State.TAIL;
           break;
         }
-        if ((keyIndex > 0 || !Character.isWhitespace(ch))
-            && ch != CATEGORY.charAt(keyIndex++)) {
+        if (!"\"categoryChange\"".startsWith(key) && !"\"files\"".startsWith(key)) {
           state = State.INVALID;
         }
       } else if (state == State.KEY_TEXT || state == State.TEXT) {
