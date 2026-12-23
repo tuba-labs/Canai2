@@ -16,7 +16,7 @@
                   selected=${manual ? 'MERGE' : (edit != null ? edit.mode().name() : 'REPLACE')},
                   body=${manual ? edit.body() : (saved == null or selected == 'REPLACE' ? proposal.content() : review.appendedBody())},
                   summary=${review.resultSummary().orElse('')}">
-  <h2 th:text="${saved != null ? saved.title() : suggestion.summary().orElse(proposal.filename())}"></h2>
+  <h2 th:text="${saved != null ? saved.memorySummary() : suggestion.displaySummary()}"></h2>
   <p class="settings-note" th:if="${suggestion.lesson()}">Lesson · Saved as engineering advice on approval.</p>
   <p class="settings-note" th:if="${returnTicket == null and suggestion.ticket().isPresent()}">
     From ticket
@@ -112,7 +112,7 @@
 <section class="settings-group" th:fragment="history(item)"
          th:with="proposal=${item.proposal()}, decision=${item.decision().orElseThrow()},
                   publication=${item.publication().orElse(null)}, ticket=${item.ticket().orElse(null)}">
-  <h2 th:text="${publication != null ? publication.result().title() : item.summary().orElse(proposal.filename())}"></h2>
+  <h2 th:text="${publication != null ? publication.result().memorySummary() : item.displaySummary()}"></h2>
   <p class="settings-note">
     <span th:if="${item.lesson()}">Lesson · </span>
     <strong th:text="${decision.outcome().name() == 'ACCEPTED' ? 'Accepted' : 'Rejected'}"></strong>

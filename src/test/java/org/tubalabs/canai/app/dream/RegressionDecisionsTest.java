@@ -315,7 +315,8 @@ class RegressionDecisionsTest {
     final MemoryDbo updated = products.find(product.entryId()).orElseThrow();
     assertThat(updated.memoryId()).isEqualTo(product.memoryId());
     assertThat(updated.memory()).isEqualTo(concurrentEdit ? REQUIREMENT : replacement);
-    assertThat(updated.title()).isEqualTo(concurrentEdit ? "New name" : product.title());
+    assertThat(updated.memorySummary())
+        .isEqualTo(concurrentEdit ? "New name" : "Refresh resets priority");
     assertThat(saved().result()).contains(concurrentEdit ? Result.CONFLICT : Result.SAVED);
     assertThat(page()).contains(EVIDENCE, REQUIREMENT,
         concurrentEdit ? "Knowledge unchanged" : "Knowledge updated.");

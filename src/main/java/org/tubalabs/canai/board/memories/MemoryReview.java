@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.memories;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> saved,
@@ -52,12 +53,9 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
     }
     final List<String> categories = categories(edit.applyCategories());
     final String filename = saved.map(MemoryDbo::memoryId).orElse(proposal.filename());
-    final MemoryDbo result = MemoryDbo.draft(filename, categories, body);
-    return result.toBuilder().memorySummary(resultSummary().orElse(result.memorySummary()))
-        .entryId(saved.map(MemoryDbo::entryId).orElse(suggestion.entryId()))
-        .title(saved.map(MemoryDbo::title).orElseGet(() ->
-            suggestion.summary().map(MemoryFile::summary).filter(title -> !title.isBlank())
-                .orElse(filename))).build();
+    final UUID id = saved.map(MemoryDbo::entryId).orElse(suggestion.entryId());
+    return MemoryDbo.draft(filename, categories, resultSummary().orElse(""), body)
+        .toBuilder().entryId(id).build();
   }
 
   public Optional<String> resultSummary() {
