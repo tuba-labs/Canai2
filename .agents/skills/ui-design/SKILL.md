@@ -8,6 +8,43 @@ interaction patterns, shared template fragments and the theme variables in
 `src/main/resources/static/app.css`. Make the current state and next action
 easy to find.
 
+Match the closest view's typography, spacing, control sizes and visual density.
+Add shadows, colors, borders or decorative containers only when they clarify
+something, such as which fields belong together or which item is selected.
+
+## Actions
+
+Emphasize the primary action with `.primary-action`. Use
+`.secondary-action` for alternatives such as **Cancel**. Reuse both styles
+from `app.css`. Group related actions in the same order as in comparable views.
+Use specific verbs like **Save changes**. Set destructive actions apart with
+spacing and an explicit label like **Delete template**.
+
+## Dialogs
+
+Use `aria-labelledby` to make the visible title the dialog's accessible
+name. Focus the first field for input or the heading when users need to read
+instructions first. Let Escape dismiss the dialog when safe. On close, return
+focus to the opener or a logical next control if the opener is gone.
+
+For destructive confirmations, name the affected item, explain what will
+happen and focus the safe choice first, usually **Cancel**.
+
+## Forms and validation
+
+Check both browser and server validation. After either fails, keep entered
+values, open any sections containing invalid fields and focus the first
+invalid field. Show how to fix each error beside its field and link the
+message to the field with `aria-describedby`.
+
+## Responsive layouts
+
+When space gets tight, wrap labels and action groups before they clip. Stack
+columns when controls become hard to use. Keep important actions reachable
+without sideways scrolling. For wide tables and code blocks, put
+`overflow-x: auto` on a width-constrained wrapper so only that content
+scrolls horizontally.
+
 ## Choice controls
 
 - For independent flags or multiple selections, keep checkboxes.
