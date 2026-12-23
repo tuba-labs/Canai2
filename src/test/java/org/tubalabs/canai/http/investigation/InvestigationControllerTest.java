@@ -815,7 +815,9 @@ class InvestigationControllerTest {
     assertThat(start.categories()).containsExactly("UI", "Writing");
     catalog.createProduct("More", List.of("Other"), "Another unrelated fact.");
     assertThat(question(mvc, "Continue", "Writing", "UI"))
-        .doesNotContain("Check spacing.", "Allow space.", "Read it aloud.", "unrelated");
+        .doesNotContain("Check spacing.", "Allow space.", "Read it aloud.",
+            "Another unrelated fact.", "Unrelated fact.", "Unrelated instructions.",
+            "Unrelated tip", "Something else.");
     final String revision = catalog.current().revision();
     final String old = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
     catalog.saveCategoryInstructions("UI", "Check alignment.", old);
