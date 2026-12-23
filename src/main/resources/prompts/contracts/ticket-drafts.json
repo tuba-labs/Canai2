@@ -199,6 +199,11 @@
           "implementationEngine": {
             "$ref": "#/$defs/engine"
           },
+          "templateValues": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Values by placeholder name for this ticket. Use empty strings for unknowns."
+          },
           "proposedTestableGoals": {
             "type": "array",
             "items": {

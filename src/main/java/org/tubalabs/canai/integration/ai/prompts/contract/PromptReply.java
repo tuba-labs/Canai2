@@ -176,15 +176,17 @@ public sealed interface PromptReply {
   record Proposal(String title, String text, PromptEngineChoice designEngine,
                   PromptEngineChoice implementationEngine, List<String> categories,
                   List<String> proposedTestableGoals, List<UUID> attachmentIds,
-                  List<Integer> dependsOn, TicketWork work, List<TicketId> dependsOnTicketIds) {
+                  List<Integer> dependsOn, TicketWork work, List<TicketId> dependsOnTicketIds,
+                  Map<String, String> templateValues) {
     public Proposal(String title, String text, PromptEngineChoice designEngine,
         PromptEngineChoice implementationEngine, List<String> categories,
         List<String> proposedTestableGoals, List<UUID> attachmentIds, List<Integer> dependsOn) {
       this(title, text, designEngine, implementationEngine, categories, proposedTestableGoals,
-          attachmentIds, dependsOn, TicketWork.IMPLEMENTATION, List.of());
+          attachmentIds, dependsOn, TicketWork.IMPLEMENTATION, List.of(), Map.of());
     }
 
     public Proposal {
+      templateValues = templateValues == null ? Map.of() : Map.copyOf(templateValues);
       work = work == null ? TicketWork.IMPLEMENTATION : work;
       TicketFields.title(title);
       categories = categoryNames(categories);

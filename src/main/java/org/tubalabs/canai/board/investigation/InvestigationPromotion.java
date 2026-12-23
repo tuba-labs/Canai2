@@ -173,8 +173,16 @@ public final class InvestigationPromotion {
                           @JsonDeserialize(contentUsing = ProposalNumber.class)
                           List<Integer> dependsOn, boolean ready, boolean skipDesign,
                           boolean aiTests, TicketWork work,
-                          @JsonProperty(required = true) List<TicketId> dependsOnTicketIds)
+                          @JsonProperty(required = true) List<TicketId> dependsOnTicketIds,
+                          Map<String, String> templateValues)
       implements Review {
+    public Selection(int number, String title, String text, List<String> goals,
+        List<String> categories, Set<UUID> attachmentIds, List<Integer> dependsOn, boolean ready,
+        boolean skipDesign, boolean aiTests, TicketWork work, List<TicketId> dependsOnTicketIds) {
+      this(number, title, text, goals, categories, attachmentIds, dependsOn, ready, skipDesign,
+          aiTests, work, dependsOnTicketIds, Map.of());
+    }
+
     public Selection(int number, String title, String text, List<String> goals,
         List<String> categories, Set<UUID> attachmentIds, List<Integer> dependsOn, boolean ready,
         boolean skipDesign, boolean aiTests) {
@@ -183,6 +191,7 @@ public final class InvestigationPromotion {
     }
 
     public Selection {
+      templateValues = templateValues == null ? Map.of() : Map.copyOf(templateValues);
       goals = List.copyOf(goals);
       categories = List.copyOf(categories);
       attachmentIds = Set.copyOf(attachmentIds);

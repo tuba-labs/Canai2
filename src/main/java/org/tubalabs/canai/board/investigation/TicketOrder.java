@@ -33,14 +33,17 @@ public record TicketOrder(boolean automatic, int maximum, boolean ready, boolean
   }
 
   public Proposal apply(Proposal draft) {
-    final DraftRequirements requirements = new DraftRequirements(template);
+    final DraftRequirements requirements = new DraftRequirements(template, draft.templateValues());
     final TicketWork work = requirements.work(draft.work());
     final EngineChoice planner = work.type() == TicketType.MICRO_IMPLEMENTATION
         ? implementation : design;
-    return new Proposal(draft.title(), requirements.text(draft.title(), draft.text()),
-        PromptEngineChoice.from(planner), PromptEngineChoice.from(implementation),
-        requirements.categories(draft.categories()), requirements.goals(draft.proposedTestableGoals()),
-        draft.attachmentIds(), draft.dependsOn(), work, draft.dependsOnTicketIds());
+    final String title = requirements.title(draft.title());
+    return draft.toBuilder().title(title).text(requirements.text(title, draft.text()))
+        .designEngine(PromptEngineChoice.from(planner))
+        .implementationEngine(PromptEngineChoice.from(implementation))
+        .categories(requirements.categories(draft.categories()))
+        .proposedTestableGoals(requirements.goals(draft.proposedTestableGoals()))
+        .work(work).build();
   }
 
   BoardSettingsDbo apply(BoardSettingsDbo defaults) {

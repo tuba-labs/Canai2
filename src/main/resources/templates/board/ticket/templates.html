@@ -36,6 +36,9 @@
       </div>
       <section class="settings-group">
         <h2>Ticket details</h2>
+        <p class="settings-note">Use <code>${url}</code> or another named placeholder in the title,
+          description and testable goals. Create Ticket asks once per name.
+          Investigations fill values for each ticket.</p>
         <div class="settings-row">
           <label class="settings-label">
             <input type="checkbox" name="included" value="ticketType" th:checked="${included.contains('ticketType')}">

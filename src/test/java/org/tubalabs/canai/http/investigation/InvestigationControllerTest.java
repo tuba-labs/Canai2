@@ -3895,6 +3895,56 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void fillsTemplatePerViewWithoutAPlaceholderInterview(@Autowired MockMvc mvc,
+      @Autowired TicketTemplates templates) throws Exception {
+    final TicketTemplateDbo fields = TicketTemplateDbo.builder().id(UUID.randomUUID())
+        .revision(UUID.randomUUID()).name("Views").title("Export at ${url}")
+        .description("In view at ${url} [${detail}]").goals(1).build();
+    templates.save(board, new TicketTemplate(fields, List.of("Reload ${url}"), List.of()),
+        Optional.empty());
+    question(mvc, "Export CSV from /settings and /reports");
+    mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", room.read().revision()).param("interview", "BREAKDOWN")
+        .param("template", fields.id().toString()).param("designEngine.harness", "fixture")
+        .param("implementationEngine.harness", "fixture"))
+        .andExpect(status().isAccepted());
+    final Pending interview = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(interview.request().prompt()).contains("Never ask the user for placeholder values");
+    interview.complete("""
+        {"answer":"Clear","questions":[]}
+        """, thread);
+    final Pending draft = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(draft.request().prompt()).contains("Export at ${url}", "In view at ${url}",
+        "Reload ${url}", "from each ticket's context", "templateValues", "empty string");
+    templates.delete(board, fields.id(), fields.revision());
+    submitDrafts(draft, exportProposals(UUID.randomUUID())
+        .replaceFirst("\"attachmentIds\":\\[[^]]+]", "\"attachmentIds\":[]")
+        .replace("\"Export CSV\"", """
+            "Export at ${url}","templateValues":{"url":"/settings","detail":""}
+            """)
+        .replace("\"Add export action\"", """
+            "Export at /reports","templateValues":{"url":"/reports","detail":"CSV"}
+            """));
+    final Conversation chat = finished();
+    final Conversation.Turn turn = chat.latest().orElseThrow();
+    assertThat(turn.proposal(1).title()).isEqualTo("Export at /settings");
+    assertThat(turn.proposal(1).text()).containsOnlyOnce("In view at /settings []");
+    assertThat(turn.proposal(2).text()).containsOnlyOnce("In view at /reports [CSV]");
+    assertThat(turn.proposal(1).proposedTestableGoals()).containsOnlyOnce("Reload /settings");
+    assertThat(turn.proposal(2).proposedTestableGoals()).containsOnlyOnce("Reload /reports");
+    assertThat(turn.proposals().toString()).doesNotContain("${url}", "${detail}");
+    for (int number = 1; number <= 2; number++) {
+      final String url = number == 1 ? "/settings" : "/reports";
+      final String editor = body(mvc.perform(get("/r/" + board.id() + "/tickets/new")
+          .param("investigation", chat.header().id().toString())
+          .param("turn", turn.message().id().toString()).param("proposal", "" + number)
+          .param("revision", chat.revision())).andExpect(status().isOk()).andReturn());
+      assertThat(editor).contains("Export at " + url, "In view at " + url, "Reload " + url)
+          .doesNotContain("${url}", "Fill ticket template");
+    }
+  }
+
+  @Test
   void templateInterviewPreservesExpertiseAndTypedPrerequisites(@Autowired MockMvc mvc,
       @Autowired TicketTemplates templates, @Autowired BoardMemoryManager memories,
       @Autowired BoardTicketManager boards, @Autowired BoardSettingsManager settings)

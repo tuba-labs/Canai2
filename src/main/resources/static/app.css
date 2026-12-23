@@ -2719,6 +2719,8 @@ details.dependency-review { margin-block: .6rem; }
   max-inline-size: 1200px;
 }
 .release-candidate { max-inline-size: 44rem; }
+.template-input { max-inline-size: 44rem; margin-inline: auto; overflow-wrap: anywhere; }
+.template-input .settings-note { margin-bottom: .7rem; }
 .release-source { margin-block: .37rem 0; overflow-wrap: anywhere; }
 
 .ticket-fields .settings-row { padding-block: .4rem; }

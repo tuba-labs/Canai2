@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.investigation;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
@@ -23,9 +24,18 @@ public record CreationBatch(List<Draft> tickets, String remaining, boolean compl
 
   public record Draft(int number, String title, String text, List<String> goals,
                       List<String> categories, List<UUID> attachmentIds, List<Integer> dependsOn,
-                      TicketWork work, List<TicketId> dependsOnTicketIds) {
+                      TicketWork work, List<TicketId> dependsOnTicketIds,
+                      Map<String, String> templateValues) {
     public Draft {
+      templateValues = Map.copyOf(templateValues);
       dependsOnTicketIds = List.copyOf(dependsOnTicketIds);
+    }
+
+    public Draft(int number, String title, String text, List<String> goals, List<String> categories,
+        List<UUID> attachmentIds, List<Integer> dependsOn, TicketWork work,
+        List<TicketId> dependsOnTicketIds) {
+      this(number, title, text, goals, categories, attachmentIds, dependsOn, work,
+          dependsOnTicketIds, Map.of());
     }
 
     public Draft(int number, String title, String text, List<String> goals, List<String> categories,
@@ -34,7 +44,8 @@ public record CreationBatch(List<Draft> tickets, String remaining, boolean compl
     }
 
     Selection selection(TicketOrder order, int expected) {
-      final DraftRequirements requirements = new DraftRequirements(order.template());
+      final DraftRequirements requirements = new DraftRequirements(order.template(),
+          templateValues);
       final List<String> merged = requirements.goals(goals);
       if (number != expected || merged.isEmpty()
           || new HashSet<>(dependsOn).size() != dependsOn.size()
@@ -43,10 +54,12 @@ public record CreationBatch(List<Draft> tickets, String remaining, boolean compl
             + " with goals and distinct earlier prerequisite numbers.");
       }
       final TicketWork resolved = requirements.work(work == null ? TicketWork.IMPLEMENTATION : work);
-      return new Selection(number, title, requirements.text(title, text), merged,
+      final String heading = requirements.title(title);
+      return new Selection(number, heading, requirements.text(heading, text), merged,
           requirements.categories(categories), Set.copyOf(attachmentIds), dependsOn,
           order.ready() && resolved.type() != TicketType.YOLO, order.skipDesign(), order.aiTests(),
-          work == null && order.template() == null ? null : resolved, dependsOnTicketIds);
+          work == null && order.template() == null ? null : resolved, dependsOnTicketIds,
+          templateValues);
     }
   }
 }

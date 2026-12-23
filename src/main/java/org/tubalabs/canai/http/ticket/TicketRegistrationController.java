@@ -4,7 +4,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.security.Principal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
@@ -52,6 +54,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryDraft;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
+import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.FormToken;
@@ -137,9 +140,22 @@ class TicketRegistrationController {
     if (recovery == null && template.isPresent()) {
       try {
         final TicketTemplate saved = templates.available(board, template.get());
-        return page.render(board, session, TemplateFields.apply(saved, choices), choices,
-            HttpStatus.OK).addObject("goalRows", saved.goals().stream()
-                .map(text -> new TicketGoalEdit(Optional.empty(), text)).toList());
+        final TemplateText patterns = TemplateText.from(saved);
+        final List<String> names = patterns.names();
+        final TemplateText text;
+        if (model.getAttribute("templateInput") instanceof TemplateInput input
+            && input.revision().equals(saved.fields().revision())) {
+          text = patterns.fill(input.values());
+        } else if (!names.isEmpty()) {
+          return new ModelAndView("board/ticket/template-input").addObject("board", board)
+              .addObject("template", saved.fields()).addObject("names", names)
+              .addObject("ticketToken", FormToken.forSession(session));
+        } else {
+          text = patterns;
+        }
+        return page.render(board, session, TemplateFields.apply(saved, text, choices), choices,
+            HttpStatus.OK).addObject("goalRows", text.goals().stream()
+                .map(goal -> new TicketGoalEdit(Optional.empty(), goal)).toList());
       } catch (final IllegalArgumentException invalid) {
         return new ModelAndView("redirect:/r/{id}/ticket-templates?template=" + template.get()
             + "&unavailable=true");
@@ -154,6 +170,24 @@ class TicketRegistrationController {
         choices, HttpStatus.OK).addObject("recoveryDraft", draft)
         .addObject("goalRows", draft.goals().stream()
             .map(text -> new TicketGoalEdit(Optional.empty(), text)).toList());
+  }
+
+  private record TemplateInput(UUID revision, Map<String, String> values) {
+  }
+
+  @PostMapping("/new/template")
+  String fill(@RequestParam UUID template, @RequestParam UUID revision,
+      @RequestParam String ticketToken, @RequestParam Map<String, String> fields,
+      HttpSession session, RedirectAttributes redirect) {
+    FormToken.require(session, ticketToken, "Reopen the template.");
+    final Map<String, String> values = new HashMap<>();
+    fields.forEach((name, value) -> {
+      if (name.startsWith("value.")) {
+        values.put(name.substring("value.".length()), value);
+      }
+    });
+    redirect.addFlashAttribute("templateInput", new TemplateInput(revision, values));
+    return "redirect:/r/{id}/tickets/new?template=" + template + "&draft=" + UUID.randomUUID();
   }
 
   private RecoveryDraft recoveryDraft(BoardBaseDbo board, String reference) throws IOException {

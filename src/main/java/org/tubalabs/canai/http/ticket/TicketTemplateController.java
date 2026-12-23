@@ -24,6 +24,7 @@ import org.tubalabs.canai.app.board.data.TicketTemplates;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.FormToken;
@@ -63,7 +64,9 @@ class TicketTemplateController {
     } catch (final IllegalArgumentException missing) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, missing.getMessage(), missing);
     }
-    return editor(board, session, choices, TemplateFields.apply(saved, choices),
+    final TicketRegistrationForm form = TemplateFields.apply(saved, TemplateText.from(saved),
+        choices);
+    return editor(board, session, choices, form,
         saved.fields().name(), saved.fields().id(), saved.fields().revision(),
         TemplateFields.from(saved.fields()).included(), saved.goals());
   }
