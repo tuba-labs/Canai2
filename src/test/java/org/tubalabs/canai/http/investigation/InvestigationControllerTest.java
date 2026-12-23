@@ -104,6 +104,7 @@ import org.tubalabs.canai.board.investigation.PromotionPlan;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
@@ -856,11 +857,57 @@ class InvestigationControllerTest {
     assertThat(room.read().turns()).startsWith(start.turns().getFirst());
   }
 
-  private Conversation saveRequest(MockMvc mvc, String kind) throws Exception {
+  @Test
+  void keepsRoutineChecksInTheAnswerAndOffersANewTestPitfallForReview(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories) throws Exception {
+    final Pending first = discussion(mvc, "How does dependsOn work and what should I check?");
+    assertThat(first.request().prompt()).contains("dependsOn", "Keep useful explanations in answer",
+        "Omit saveRequest for API details plus routine checks");
+    first.complete("""
+        {"answer":"Draft dependsOn lists earlier one-based proposal numbers. Single-ticket mode \
+        requires []. The full editor accepts existing ticket IDs through separate registration. \
+        Check the proposal, editor links and persisted dependencies."}
+        """, thread);
+    final Conversation.Turn explanation = finished().latest().orElseThrow();
+    assertThat(explanation.answer()).contains("earlier one-based proposal numbers",
+        "Single-ticket mode requires []", "existing ticket IDs", "persisted dependencies");
+    assertThat(explanation.saveRequest()).isEmpty();
+
+    memories.forBoard(board).createCategory("ExcludedCategory93");
+    final Pending next = discussion(mvc, "Why did a category exclusion test fail after adding "
+        + "'Otherwise, continue.' and pass after changing only the fixture name?");
+    assertThat(next.request().thread()).contains(new HarnessThread(thread, false));
+    assertThat(next.request().prompt()).contains("falsely matched a substring",
+        "fixture values demonstrably prevent the failure", "new to the catalog",
+        "Otherwise, continue.", "Other").doesNotContain("ExcludedCategory93");
+    assertThat(memories.lessonsForBoard(board).display()).isEmpty();
+    next.complete("""
+        {"answer":"The substring check matched ordinary instructions.","saveRequest":{
+        "kind":"LESSON","category":"Tests","summary":"Use distinctive exclusion fixtures",
+        "content":"Other matched Otherwise despite the category being absent. Switching the \
+        excluded fixture to ExcludedCategory93 kept the same instructions and passed."}}
+        """, thread);
+    final Conversation chat = finished();
+    assertThat(chat.latest().orElseThrow().saveRequest()).hasValueSatisfying(request -> {
+      assertThat(request.kind()).isEqualTo(KnowledgeRequest.Kind.LESSON);
+      assertThat(request.content()).contains("Other matched Otherwise", "ExcludedCategory93");
+    });
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.history[0].saveRequest").doesNotExist())
+        .andExpect(jsonPath("$.history[1].saveRequest.kind").value("LESSON"));
+    assertThat(memories.lessonsForBoard(board).display()).isEmpty();
+    assertThat(memories.forBoard(board).getMemories()).isEmpty();
+  }
+
+  private Pending discussion(MockMvc mvc, String question) throws Exception {
     mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
-        .param("revision", room.read().revision()).param("text", "How should we test refresh?"))
+        .param("revision", room.read().revision()).param("text", question))
         .andExpect(status().isAccepted());
-    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    return pending.poll(5, TimeUnit.SECONDS);
+  }
+
+  private Conversation saveRequest(MockMvc mvc, String kind) throws Exception {
+    final Pending run = discussion(mvc, "How should we test refresh?");
     assertThat(run.request().prompt()).contains("saveRequest");
     run.complete("""
         {"answer":"Change the filter while a refresh is in progress. Then let the older request \
