@@ -75,7 +75,12 @@
       </div>
     </section>
     <section class="settings-pane" id="appearance" data-settings-panel="appearance" aria-label="Appearance">
+      <p class="board-form-error" role="alert"
+         th:if="${settingsError != null and (editedTab == null or editedTab == 'appearance')}"
+         th:text="${settingsError}"></p>
       <form class="settings-editor" method="post" enctype="multipart/form-data"
+            th:unless="${settingsReadFailed}"
+            th:object="${__${editedTab != null and editedTab != 'appearance' ? 'savedForm' : 'settingsForm'}__}"
             th:action="@{/r/{id}/settings/appearance(id=${board.id})}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <p class="board-form-error" role="alert" th:if="${appearanceError}" th:text="${appearanceError}"></p>
@@ -114,6 +119,28 @@
               </p>
             </div>
           </div>
+        </section>
+        <section class="settings-group" aria-labelledby="layout-title">
+          <h2 id="layout-title">Board layout</h2>
+          <div class="settings-row" th:with="invalid=${#fields.hasErrors('runningPlacement')}">
+            <label class="settings-label" for="runningPlacement">Running placement</label>
+            <div class="settings-control">
+              <select th:field="*{runningPlacement}" required
+                      th:attr="aria-invalid=${invalid ? 'true' : null},
+                               aria-describedby=${invalid ? 'running-error' : 'running-help'}">
+                <option value="SWIMLANE">Swimlane</option>
+                <option value="FIRST_COLUMN">Firstcolumn</option>
+                <option value="BEFORE_NEEDS_INPUT">Before Needs input</option>
+                <option value="LAST_COLUMN">Lastcolumn</option>
+              </select>
+              <p class="settings-note field-error" id="running-error" th:if="${invalid}">
+                Choose a Running placement from the list.
+              </p>
+              <p data-search-description class="settings-note" id="running-help">
+                Choose where everyone on this board sees running tickets.
+              </p>
+            </div>
+          </div>
           <div class="settings-row">
             <label class="settings-label" for="autoHideNeedsInput">Auto-hide Needs input</label>
             <div class="settings-control">
@@ -126,13 +153,25 @@
               </p>
             </div>
           </div>
+          <div class="settings-row">
+            <label class="settings-label" for="showWhip">Show whip</label>
+            <div class="settings-control">
+              <div class="settings-toggle">
+                <input type="checkbox" id="showWhip" th:field="*{showWhip}" aria-describedby="whip-help">
+              </div>
+              <p data-search-description class="settings-note" id="whip-help">
+                Show a whip beside Running. New runs include a playful reaction with each progress update.
+              </p>
+              <p class="settings-note field-error" th:if="${#fields.hasErrors('showWhip')}">
+                Choose whether to show the whip.
+              </p>
+            </div>
+          </div>
         </section>
         <div class="settings-actions">
           <button class="primary-action" type="submit">Save appearance</button>
         </div>
       </form>
-      <div th:replace="~{fragments/board-settings :: editor(
-          @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true, 'appearance')}"></div>
     </section>
     <section class="settings-pane" id="jobs" data-settings-panel="jobs" aria-label="Jobs">
       <div class="settings-group">
