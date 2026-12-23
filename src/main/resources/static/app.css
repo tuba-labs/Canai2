@@ -2039,6 +2039,26 @@ details.dependency-review { margin-block: .6rem; }
   border: 0;
   padding: 0;
 }
+.entry-filter { grid-template-columns: auto minmax(0, 1fr); }
+.entry-filter .settings-control, .entry-categories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem 1rem;
+  width: 100%;
+}
+.entry-filter .settings-control input { flex: 0 1 24rem; min-width: 0; }
+.entry-filter .settings-note { margin: 0; }
+.entry-filter #entry-category-label { align-self: start; }
+.entry-categories label {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding-block: .37rem;
+  cursor: pointer;
+}
+.entry-categories input { flex: none; margin: 0; accent-color: var(--green); }
+.entry-categories label:has(:checked) { color: var(--green); }
 @media (max-width: 54rem) {
   .knowledge-filter { grid-template-columns: auto minmax(0, 1fr); }
   .knowledge-filter .settings-control { width: 100%; }
