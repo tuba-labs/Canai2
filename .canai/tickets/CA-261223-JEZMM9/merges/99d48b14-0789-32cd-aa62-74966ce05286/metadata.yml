@@ -1,0 +1,9 @@
+ticketId: "CA-261223-JEZMM9"
+id: "99d48b14-0789-32cd-aa62-74966ce05286"
+source: "02e27bee9500ad6da4e5b865c1cc1f4eda074577"
+inputs:
+  sourceBranch: "canai/CA-261223-JEZMM9"
+  source: "02e27bee9500ad6da4e5b865c1cc1f4eda074577"
+  targetBranch: "test"
+  target: "4ba3bb1989a9812e014c134d61db8928bd32a891"
+publicationIteration: 1
