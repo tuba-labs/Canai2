@@ -179,6 +179,12 @@ public final class InvestigationStore {
     invalidate(chat.header().id());
   }
 
+  public void undoRejection(Conversation chat, UUID turn, int number) throws IOException {
+    attempts.requireIdle(chat);
+    rejections.undo(chat.suggestions(turn), number);
+    invalidate(chat.header().id());
+  }
+
   private InvestigationDbo header(UUID id) throws IOException {
     final Path file = files.home(id).resolve("investigation.yml");
     if (!files.regular(file)) {

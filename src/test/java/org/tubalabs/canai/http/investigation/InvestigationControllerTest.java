@@ -2169,6 +2169,16 @@ class InvestigationControllerTest {
     assertThat(manager.list(board).getFirst().pendingSuggestions()).isZero();
     mvc.perform(local("reject-suggestion", room.read().revision()).param("turn", id.toString())
         .param("number", "2")).andExpect(status().isConflict());
+    mvc.perform(local("undo-rejection", current.revision()).param("turn", id.toString())
+        .param("number", "1")).andExpect(status().isConflict());
+    mvc.perform(local("undo-rejection", room.read().revision()).param("turn", id.toString())
+        .param("number", "1")).andExpect(status().isNoContent());
+    mvc.perform(get(path + "/snapshot")).andExpect(jsonPath("$.history[0].rejected").isEmpty());
+    assertThat(manager.list(board).getFirst().pendingSuggestions()).isOne();
+    final Selection restored = PromotionPlan.suggested(turn, 1, false, false, true, List.of());
+    room.promote(room.read().revision(), id, List.of(restored), "Reviewer");
+    assertThat(tickets.forBoard(board).tickets().listActive()).hasSize(2);
+    assertThat(manager.list(board).getFirst().pendingSuggestions()).isZero();
   }
 
   @Test

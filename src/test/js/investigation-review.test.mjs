@@ -98,6 +98,42 @@ test("reject waits for confirmation and the saved review before excluding a prer
     [[2, []], [3, []], [4, [2, 3]]]);
 });
 
+test("undo waits for confirmation and restores reviewed choices in proposal order", async () => {
+  const { form, rows, request, update, save } = preview();
+  const base = form.find("footer")[0];
+  base.querySelector("[name=ready]").checked = true;
+  rows[2][1].checked = false;
+  update([], "rejected", [1, 3]);
+  const undo = form.find("button").find(item => item.textContent === "Undo rejection");
+  await undo.onclick();
+  assert.equal(request().action, "undo-rejection");
+  assert.equal(request().data.number, 1);
+  assert.equal(form.inert, true);
+  assert.equal(form.find("footer").length, 2);
+  update([], "restored", [3]);
+  assert.equal(form.inert, false);
+  assert.equal(form.find("footer")[0], base);
+  const left = new URL(form.find("footer")[1].querySelector("[data-review]").href);
+  assert.equal(left.searchParams.get("revision"), "restored");
+  assert.deepEqual(left.searchParams.getAll("prerequisites"), ["1"]);
+  assert.deepEqual((await save()).map(row => [row.number, row.dependsOn, row.ready]),
+    [[1, [], true], [2, [1], false], [4, [2], false]]);
+  update([{ number: 1, ticketId: "CA-261218-7E4A8B" }], "registered", [3]);
+  update([{ number: 1, ticketId: "CA-261218-7E4A8B" }], "all restored", []);
+  assert.deepEqual((await save()).map(row => [row.number, row.dependsOn]),
+    [[2, [1]], [3, []], [4, [2, 3]]]);
+});
+
+test("a failed undo keeps the rejection available for retry", async () => {
+  const { form, update } = preview([], false);
+  update([], "rejected", [1, 2, 3, 4]);
+  const undo = form.find("button").find(item => item.textContent === "Undo rejection");
+  await undo.onclick();
+  assert.equal(form.inert, false);
+  assert.ok(form.find("button").includes(undo));
+  assert.equal(form.find("footer").length, 0);
+});
+
 test("Create all includes unchecked suggestions with reviewed options and skips receipts", async () => {
   const { form, rows, submit, update, result } = preview();
   const createAll = form.find("button").find(button => button.textContent === "Create all");
