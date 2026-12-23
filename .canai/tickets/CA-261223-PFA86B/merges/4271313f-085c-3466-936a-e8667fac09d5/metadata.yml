@@ -1,0 +1,14 @@
+ticketId: "CA-261223-PFA86B"
+id: "4271313f-085c-3466-936a-e8667fac09d5"
+source: "709214cd8e37d72dac22e40766ba3f78de05d503"
+inputs:
+  sourceBranch: "canai/CA-261223-PFA86B"
+  source: "709214cd8e37d72dac22e40766ba3f78de05d503"
+  targetBranch: "test"
+  target: "71ab70a81de2aa8a1536dec037ff3d39b657c7c9"
+verified: "257c8e1444df8d1bda7e712ff783d7ca7be59068"
+reportExchange: "851afdd9-c5dd-485e-bd3c-2ee3df21df26"
+implementation:
+  exchange: "851afdd9-c5dd-485e-bd3c-2ee3df21df26"
+  source: "709214cd8e37d72dac22e40766ba3f78de05d503"
+publicationIteration: 1
