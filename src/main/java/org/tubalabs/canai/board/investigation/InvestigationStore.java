@@ -28,6 +28,7 @@ import org.tubalabs.canai.board.memories.InvestigationKnowledge;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.board.ticket.input.InterviewResults;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
@@ -61,6 +62,18 @@ public final class InvestigationStore {
     categories = new InvestigationCategories(files);
     messages = new InvestigationMessages(files, attachments, live,
         categories, exchanges, receipts, attempts);
+  }
+
+  public synchronized InterviewResults interviewResults() throws IOException {
+    InterviewResults results = InterviewResults.EMPTY;
+    for (final Card card : list()) {
+      for (final TurnDbo turn : messages.list(card.item().id())) {
+        if (turn.interview().filter(InterviewStep.REPLY::equals).isPresent()) {
+          results = results.plus(turn.results().orElse(InterviewResults.EMPTY));
+        }
+      }
+    }
+    return results;
   }
 
   public List<Preparation> preparations() throws IOException {

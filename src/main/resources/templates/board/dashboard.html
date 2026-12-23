@@ -10,6 +10,7 @@
     <h1>Dashboard</h1>
     <div class="board-actions">
       <span id="snapshot"></span>
+      <a th:href="@{/r/{id}/interviews(id=${board.id})}">Interview agreement</a>
       <button type="button" class="secondary-action" id="export" disabled
               title="Download filtered totals, breakdowns, hourly tokens and rankings">Export CSV</button>
       <button type="button" class="primary-action" id="refresh">Refresh</button>

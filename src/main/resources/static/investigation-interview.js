@@ -25,7 +25,8 @@ export function interviewComposer(composer, updateActions, post) {
     composer.querySelector(".markdown-workspace").hidden = Boolean(next);
     if (interview?.round !== next?.round || steps.length !== (next?.questionsHtml.length ?? 0)) {
       steps = (next?.questionsHtml ?? []).map((html, i) => ({
-        html, text: "", comment: "", skip: false,
+        html, comment: "", skip: false,
+        text: next.fields?.[i]?.type === "TEXT" ? next.fields[i].recommendation ?? "" : "",
         field: next.fields?.[i] ?? { type: "TEXT", options: [] }
       }));
       index = 0;
@@ -63,6 +64,9 @@ export function interviewComposer(composer, updateActions, post) {
     const question = byId("interview-question");
     question.innerHTML = step.html;
     question.scrollTop = 0;
+    const recommendation = byId("interview-recommendation");
+    recommendation.hidden = !step.field.recommendation;
+    recommendation.querySelector("span").textContent = step.field.recommendation ?? "";
     if (step !== current) {
       current = step;
       insertionField = source;
@@ -130,6 +134,7 @@ export function interviewComposer(composer, updateActions, post) {
     for (const step of steps) {
       form.append("answer", step.skip ? "No answer" : step.text);
       form.append("comment", step.comment);
+      form.append("skipped", step.skip);
     }
     return true;
   }

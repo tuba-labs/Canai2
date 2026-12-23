@@ -6,6 +6,7 @@ import java.util.UUID;
 import lombok.Builder;
 import lombok.NonNull;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.ticket.input.InterviewResults;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
 /** One user operation. Retries belong to this same turn. */
@@ -13,10 +14,11 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 public record TurnDbo(@NonNull UUID investigationId, @NonNull UUID id, int sequence,
                       @NonNull Kind kind, @NonNull Instant created,
                       Optional<EngineChoice> initialEngine, Optional<InterviewStep> interview,
-                      Optional<TicketOrder> order) {
+                      Optional<TicketOrder> order, Optional<InterviewResults> results) {
   public TurnDbo(UUID investigationId, UUID id, int sequence, Kind kind, Instant created,
       Optional<EngineChoice> initialEngine, Optional<InterviewStep> interview) {
-    this(investigationId, id, sequence, kind, created, initialEngine, interview, Optional.empty());
+    this(investigationId, id, sequence, kind, created, initialEngine, interview, Optional.empty(),
+        Optional.empty());
   }
 
   public TurnDbo(UUID investigationId, UUID id, int sequence, Kind kind, Instant created,
@@ -25,6 +27,7 @@ public record TurnDbo(@NonNull UUID investigationId, @NonNull UUID id, int seque
   }
 
   public TurnDbo {
+    results = results == null ? Optional.empty() : results;
     order = order == null ? Optional.empty() : order;
     interview = interview == null ? Optional.empty() : interview;
   }

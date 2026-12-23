@@ -23,6 +23,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
+import org.tubalabs.canai.board.ticket.input.InterviewResults;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
 
@@ -53,6 +54,10 @@ public class InvestigationManager {
 
   public InvestigationDbo create(BoardBaseDbo board, String title) throws IOException {
     return stores(board).ordinary().create(title);
+  }
+
+  public InterviewResults interviewResults(BoardBaseDbo board) throws IOException {
+    return stores(board).ordinary().interviewResults();
   }
 
   public List<Preparation> preparations(BoardBaseDbo board) throws IOException {

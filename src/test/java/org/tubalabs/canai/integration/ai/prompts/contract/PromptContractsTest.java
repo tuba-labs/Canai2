@@ -247,6 +247,33 @@ class PromptContractsTest {
   }
 
   @Test
+  void sharesRecommendationsAndRestoresThePriorGoalContract() throws IOException {
+    final ResponseContract current = contracts.forGoals(ReplyKind.IMPLEMENTATION, Map.of());
+    final String items = """
+        [{"question":"Format?","type":"CHOICE","options":["CSV","PDF"],"recommendation":"PDF"}]
+        """;
+    final String reply = """
+        {"outcome":"needs_input","questions":%s,"progress":""}
+        """.formatted(items);
+    final PromptReply.Questions questions = (PromptReply.Questions) current.validate(reply);
+    assertThat(questions.questions().getFirst().recommendation()).isEqualTo("PDF");
+    final PromptReply.Interview assessment = (PromptReply.Interview)
+        contract(ReplyKind.INVESTIGATION_INTERVIEW)
+            .validate("{\"answer\":\"Checking\",\"questions\":" + items + "}");
+    assertThat(assessment.questions()).isEqualTo(questions.questions());
+    rejects(current, reply.replace(":\"PDF\"", ":\"Other\""));
+    final ReplySchema old = ReplySchema.read("questions-v1")
+        .withQuestionItems(ReplySchema.read("question-v2"));
+    final ResponseContract before = GoalContract.build(ReplyKind.IMPLEMENTATION,
+        ReplySchema.read("implementation-v10").withWorkflowOutcomes(old,
+            ReplySchema.read("failure-v1")).withUsage().json(), Map.of());
+    final String prompt = "## Final reply (" + before.version() + ")\n" + before.schema();
+    final ResponseContract restored = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
+    assertThat(restored.schema()).isEqualTo(before.schema());
+    rejects(restored, reply);
+  }
+
+  @Test
   void typedQuestionsWorkInBothContractsAndKeepSavedGoalSchemasDistinct() throws IOException {
     final ResponseContract current = contracts.forGoals(ReplyKind.IMPLEMENTATION, Map.of());
     final String typed = """

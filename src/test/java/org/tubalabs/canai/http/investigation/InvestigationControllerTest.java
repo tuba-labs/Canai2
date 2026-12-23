@@ -114,6 +114,10 @@ import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
+import org.tubalabs.canai.board.ticket.input.InterviewResults;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
@@ -2068,6 +2072,70 @@ class InvestigationControllerTest {
          "proposedTestableGoals":["Hidden columns are absent from CSV."]}]}
         """, UUID.randomUUID());
     assertThat(finished().turns().getLast().proposals()).hasSize(1);
+  }
+
+  @Test
+  void countsSubmittedRoundsAcrossRetryReopenAndTicketResume(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService bases, @Autowired BoardTicketManager tickets) throws Exception {
+    final String home = "/r/" + board.id() + "/";
+    final String report = home + "interviews";
+    final String empty = body(mvc.perform(get(report)).andExpect(status().isOk()).andReturn());
+    assertThat(empty).contains("No comparable decisions yet.").doesNotContain("0%");
+    question(mvc, "Add export");
+    interview(mvc, "SINGLE", "Export rows").complete("""
+        {"answer":"Choose export settings.","questions":[
+         {"question":"Format?","type":"CHOICE","options":["CSV","JSON"],"recommendation":"CSV"},
+         {"question":"Filename?","type":"TEXT","recommendation":"report.csv"},
+         {"question":"Include headers?","type":"BOOLEAN","recommendation":"Yes"},
+         "I recommend a summary. Include one?"]}
+        """, thread);
+    finished();
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.interview.fields[0].recommendation").value("CSV"))
+        .andExpect(jsonPath("$.interview.fields[1].recommendation").value("report.csv"));
+    final Pending reply = interview(mvc, "REPLY", "CSV", "report.csv", "No answer", "Yes");
+    final InvestigationStore reopened =
+        new InvestigationStore(bases.sourceCheckoutDirectory(board));
+    final InterviewResults expected = new InterviewResults(2, 0, 1, 0);
+    assertThat(reopened.interviewResults()).isEqualTo(expected);
+    reply.completion().completeExceptionally(new IOException("Disconnected"));
+    room.retry(finished().revision());
+    pending.poll(5, TimeUnit.SECONDS).complete("""
+        {"answer":"Export confirmed.","questions":["Who receives it?"]}
+        """, thread);
+    final Conversation followUp = finished();
+    room.change(followUp.revision(), "Export", true);
+    assertThat(reopened.interviewResults()).isEqualTo(expected);
+    room.change(room.read().revision(), "Export", false);
+    assertThat(reopened.interviewResults()).isEqualTo(expected);
+
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final EngineChoice engine = new EngineChoice("fixture", null, null);
+    final TicketDbo created = store.tickets().createTicket(new TicketDraft("Export", "",
+        TicketPriority.MEDIUM, true, engine, engine));
+    final TicketDbo running = store.tickets().saveTicket(created.toBuilder()
+        .status(TicketStatus.RUNNING).build());
+    final TicketId id = running.id();
+    final TicketInputDbo round = store.input().requestQuestions(id, running.version(), List.of(
+        new InputQuestion("Include a header row?", InputQuestion.Type.BOOLEAN, List.of(), "Yes"),
+        new InputQuestion("What should the report be called?", InputQuestion.Type.TEXT,
+            List.of("Report"), "Monthly export")), Optional.empty(), Optional.empty(),
+        Optional.empty());
+    final String ticket = body(mvc.perform(get(home + "tickets/" + id).session(session))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(ticket).containsSubsequence("AI recommendation", "Yes", "Save answer",
+        "AI recommendation", "Monthly export", "Monthly export</textarea>");
+    final List<TicketInputQuestionDbo> items = store.inputQuestions().list(id, round.id());
+    assertThat(items).allMatch(item -> item.answer().isEmpty());
+    final TicketInputDbo saved = store.input().answer(id, round.ticketVersion(), round.id(),
+        Map.of(items.getFirst().id(), "No", items.getLast().id(), "Monthly export"));
+    assertThat(body(mvc.perform(get(report)).andReturn())).contains("2 (100%)")
+        .doesNotContain("75%");
+    store.input().resume(id, saved.ticketVersion(), round.id());
+    final String page = body(mvc.perform(get(report)).andExpect(status().isOk()).andReturn());
+    assertThat(page).containsSubsequence("Entire board", ">4<", "3 (75%)", "1 (25%)", ">1<",
+        "Investigations", "2 (100%)", "Needs input", "1 (50%)", "1 (50%)")
+        .doesNotContain("report.csv", "Monthly export", "Tester");
   }
 
   @Test

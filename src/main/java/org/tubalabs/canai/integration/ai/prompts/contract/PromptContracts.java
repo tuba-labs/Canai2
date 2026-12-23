@@ -16,6 +16,7 @@ public final class PromptContracts {
   private final Map<ReplyKind, ReplySchema> schemas = new EnumMap<>(ReplyKind.class);
   private final Map<ReplyKind, ResponseContract> fixed = new EnumMap<>(ReplyKind.class);
 
+  private final Map<ReplyKind, ReplySchema> beforeRecommendations = new EnumMap<>(ReplyKind.class);
   private final Map<ReplyKind, ReplySchema> textOnly = new EnumMap<>(ReplyKind.class);
   private final List<ResponseContract> previousImplementations;
   private final Map<ReplyKind, ResponseContract> beforeUsage = new EnumMap<>(ReplyKind.class);
@@ -38,8 +39,9 @@ public final class PromptContracts {
         investigation.json());
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
-    final ReplySchema items = ReplySchema.read("question-v2");
-    final ReplySchema typed = questions.withQuestionItems(items);
+    final ReplySchema typed = questions.withQuestionItems(ReplySchema.read("question-v2"));
+    final ReplySchema items = ReplySchema.read("question-v3");
+    final ReplySchema recommended = questions.withQuestionItems(items);
     dreamingV1 = new ResponseContract(ReplyKind.DREAMING, "dreaming-v1",
         ReplySchema.read("dreaming-v1").json());
     implementationV10 = ReplySchema.read("implementation-v10").withWorkflowOutcomes(typed, failure);
@@ -75,12 +77,16 @@ public final class PromptContracts {
       final ReplySchema schema = switch (kind) {
         case CANCEL -> bundled.withWorkflowOutcomes(failure);
         case INVESTIGATION_INTERVIEW -> bundled.withQuestionItems(items);
-        default -> bundled.withWorkflowOutcomes(typed, failure);
+        default -> bundled.withWorkflowOutcomes(recommended, failure);
       };
       final boolean usage = kind == ReplyKind.DESIGN || kind == ReplyKind.IMPLEMENTATION
           || kind == ReplyKind.MICRO_IMPLEMENTATION;
       if (usage) {
-        beforeUsage.put(kind, contract(kind, schema.json()));
+        beforeUsage.put(kind, contract(kind, bundled.withWorkflowOutcomes(typed, failure).json()));
+      }
+      if (textOnly.containsKey(kind)) {
+        final ReplySchema previous = bundled.withWorkflowOutcomes(typed, failure);
+        beforeRecommendations.put(kind, usage ? previous.withUsage() : previous);
       }
       schemas.put(kind, usage ? schema.withUsage() : schema);
       if (kind != ReplyKind.REWRITE && kind != ReplyKind.CATEGORY
@@ -176,6 +182,10 @@ public final class PromptContracts {
     if (beforeUsage.containsKey(kind) && matches(prompt, beforeUsage.get(kind))) {
       return beforeUsage.get(kind);
     }
+    final ReplySchema typed = beforeRecommendations.get(kind);
+    if (typed != null && matches(prompt, version(kind), typed.json().toString())) {
+      return contract(kind, typed.json());
+    }
     final ReplySchema previousSchema = textOnly.get(kind);
     if (previousSchema != null && matches(prompt, version(kind), previousSchema.json().toString())) {
       return contract(kind, previousSchema.json());
@@ -200,6 +210,10 @@ public final class PromptContracts {
         if (matches(prompt, historical)) {
           return historical;
         }
+      }
+      final ResponseContract prior = GoalContract.build(kind, typed.json().deepCopy(), goals);
+      if (matches(prompt, prior)) {
+        return prior;
       }
       final ResponseContract previous = GoalContract.build(kind,
           previousSchema.json().deepCopy(), goals);

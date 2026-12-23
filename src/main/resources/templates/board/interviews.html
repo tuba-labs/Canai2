@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Interview agreement')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page agreement-page">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1>Interview agreement</h1>
+  <p>How often final answers match AI recommendations across active and archived work.</p>
+  <p th:if="${empty}"><strong>No comparable decisions yet.</strong></p>
+  <div class="stat-scroll">
+    <table class="work-table" aria-label="Agreement with AI recommendations">
+      <thead><tr>
+        <th scope="col">Source</th><th scope="col">Comparable</th><th scope="col">Agreement</th>
+        <th scope="col">Disagreement</th><th scope="col">Skipped</th><th scope="col">Other</th>
+      </tr></thead>
+      <tbody>
+      <tr th:each="row : ${rows}" th:with="counts=${row.results}">
+        <th scope="row" th:text="${row.label}"></th>
+        <td th:text="${counts.comparable()}"></td>
+        <td th:text="${row.rate(counts.agreed)}"></td>
+        <td th:text="${row.rate(counts.disagreed)}"></td>
+        <td th:text="${counts.skipped}"></td>
+        <td th:text="${counts.alternatives}"></td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+  <section class="settings-group">
+    <h2>How decisions count</h2>
+    <p>Investigations count when you send answers. Needs input counts the last saved answer when work resumes.</p>
+    <p>Percentages use only answers with an explicit recommendation. For free text, any edit to a
+      nonblank default counts as disagreement. Suggestions alone do not count.</p>
+    <p>Skips and alternatives entered through Other are separate. Agreement alone cannot tell you
+      how carefully someone reviewed a question.</p>
+  </section>
+</main>
+</body>
+</html>

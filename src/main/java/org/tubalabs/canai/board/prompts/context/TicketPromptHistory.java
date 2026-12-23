@@ -54,6 +54,7 @@ final class TicketPromptHistory {
         final ObjectNode row = questions.addObject().put("question", question.question())
             .put("type", question.type().name())
             .put("answer", question.answer().orElse(null));
+        question.recommendation().ifPresent(value -> row.put("recommendation", value));
         question.comment().ifPresent(comment -> row.put("comment", comment));
         question.optionText().ifPresent(options -> options.lines().forEach(
             row.withArray("options")::add));

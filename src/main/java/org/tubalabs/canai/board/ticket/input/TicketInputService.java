@@ -68,7 +68,12 @@ public interface TicketInputService {
   TicketInputDbo saveAnswer(TicketId ticket, long version, UUID round, Answer answer);
 
   record Answer(UUID questionId, String text, String comment, String userId,
-                List<TicketAttachmentUpload> uploads) {
+                List<TicketAttachmentUpload> uploads, boolean skipped) {
+    public Answer(UUID questionId, String text, String comment, String userId,
+        List<TicketAttachmentUpload> uploads) {
+      this(questionId, text, comment, userId, uploads, InputQuestion.SKIPPED.equals(text));
+    }
+
     public Answer(UUID questionId, String text, String userId,
         List<TicketAttachmentUpload> uploads) {
       this(questionId, text, "", userId, uploads);

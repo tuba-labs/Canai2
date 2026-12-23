@@ -22,7 +22,6 @@ import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.DreamSnapshot;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
-import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
@@ -162,11 +161,11 @@ public final class InvestigationRoom {
   }
 
   public synchronized void answer(String revision, List<String> answers, List<String> comments,
-      List<TicketAttachmentUpload> uploads, Optional<List<String>> categories) throws IOException {
+      List<String> skipped, List<TicketAttachmentUpload> uploads, Optional<List<String>> categories)
+      throws IOException {
     final RequirementsInterview interview = check(revision).interview()
         .orElseThrow(() -> new InvestigationConflict("This interview has ended."));
-    send(revision, new InvestigationMessage(Kind.CHAT, interview.reply(answers, comments), uploads,
-        Optional.empty(), categories, Optional.of(InterviewStep.REPLY)));
+    send(revision, interview.reply(answers, comments, skipped, uploads, categories));
   }
 
   public synchronized void endInterview(String revision) throws IOException {

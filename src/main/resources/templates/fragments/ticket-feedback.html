@@ -149,6 +149,11 @@
   </div>
 </section>
 
+<div th:fragment="recommendation(question)" th:if="${question.recommendation.isPresent()}"
+     class="interview-recommendation">
+  <strong>AI recommendation</strong> <span th:text="${question.recommendation.get()}"></span>
+</div>
+
 <section th:fragment="interview(round)" id="ticket-input" aria-labelledby="ticket-input-title"
          class="settings-shell settings-pane ticket-feedback-section ticket-attention-panel"
          th:with="ready=${round.header.readyToResume()}, remaining=${round.unansweredCount()}"
@@ -171,6 +176,7 @@
            th:id="|question-${question.id}|">
     <div th:id="|question-text-${question.id}|">
       <div th:replace="~{fragments/markdown :: viewer(${question.question})}"></div>
+      <div th:replace="~{fragments/ticket-feedback :: recommendation(${question})}"></div>
     </div>
     <details th:replace="~{fragments/ticket-feedback :: advice(${round.header.id}, ${question.id})}"></details>
     <form method="post" data-attachment-form="answer" enctype="multipart/form-data"
@@ -186,10 +192,10 @@
 [[${question.comment.orElse('')}]]</textarea>
       </details>
       <div class="ticket-feedback-form-field"
-           th:with="skipped=${question.type.name() != 'TEXT' && question.answer.orElse('') == 'Use your best judgement.'},
+           th:with="skipped=${question.skipped},
                     other=${question.definition().otherAnswer().orElse(null)}">
         <label th:for="|answer-${question.id}|">Answer</label>
-        <span class="settings-note" th:if="${skipped}">Skipped</span>
+        <span class="settings-note" th:if="${skipped}">Skipped. [[${question.answer.orElse('')}]]</span>
         <noscript th:switch="${question.type.name()}">
           <span th:case="'BOOLEAN'">Enter Yes or No.</span>
           <span th:case="'INTEGER'">Enter a whole number.</span>
@@ -202,7 +208,7 @@
         <textarea name="answer" th:id="|answer-${question.id}|"
                   th:attr="aria-describedby=|question-text-${question.id}|,data-answer-type=${question.type},data-other=${other}"
                   rows="3" required>
-[[${skipped ? '' : question.answer.orElse('')}]]</textarea>
+[[${skipped ? '' : question.answer.orElse(question.type.name() == 'TEXT' ? question.recommendation.orElse('') : '')}]]</textarea>
       </div>
       <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.answerFiles(question.id)})}"></ul>
       <div class="ticket-feedback-actions">
@@ -411,6 +417,7 @@
       <h3 th:text="|Round ${round.header.sequence}|"></h3>
       <article class="ticket-feedback-item" th:each="question : ${round.questions}">
         <div th:replace="~{fragments/markdown :: viewer(${question.question})}"></div>
+        <div th:replace="~{fragments/ticket-feedback :: recommendation(${question})}"></div>
         <th:block th:if="${question.answer.isPresent()}">
           <p class="settings-note">Saved answer</p>
           <div th:replace="~{fragments/markdown :: viewer(${question.answer.orElse('')})}"></div>

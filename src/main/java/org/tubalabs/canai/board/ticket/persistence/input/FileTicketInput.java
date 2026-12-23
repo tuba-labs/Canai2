@@ -15,6 +15,7 @@ import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
+import org.tubalabs.canai.board.ticket.input.InterviewResults;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
@@ -119,7 +120,7 @@ public final class FileTicketInput implements TicketInputService {
       final TicketInputDbo round = new TicketInputDbo(ticket, id, sequence, version,
           metadata.ticketSubState(), definitions.size(), State.AWAITING_ANSWERS,
           Optional.of(board.now()), Optional.empty(), originatingExchange, source, target,
-          maintenanceScope, review);
+          maintenanceScope, review, Optional.empty());
       if (originatingExchange.isPresent() && origins.interview(round).isEmpty()) {
         throw conflict();
       }
@@ -128,7 +129,8 @@ public final class FileTicketInput implements TicketInputService {
         final InputQuestion item = definitions.get(index);
         items.add(new TicketInputQuestionDbo(ticket, round.id(), UUID.randomUUID(), index + 1,
             item.question(), item.type(), Optional.of(String.join("\n", item.options()))
-                .filter(value -> !value.isEmpty()), Optional.empty(), Optional.empty()));
+                .filter(value -> !value.isEmpty()), Optional.ofNullable(item.recommendation()),
+            false, Optional.empty(), Optional.empty()));
       }
       final TicketInputDbo saved = writes.create(path, round, items);
       board.workflowChanged(new TicketWorkflowChange.Interview(ticket, saved.id()));
@@ -152,7 +154,8 @@ public final class FileTicketInput implements TicketInputService {
         if (answer == null) {
           throw new IllegalArgumentException("Missing answer for question " + question.id());
         }
-        return question.toBuilder().answer(Optional.of(answer)).build();
+        return question.toBuilder().answer(Optional.of(answer))
+            .skipped(InputQuestion.SKIPPED.equals(answer)).build();
       }, write -> {});
     });
   }
@@ -175,7 +178,7 @@ public final class FileTicketInput implements TicketInputService {
           .filter(item -> item.id().equals(answer.questionId())).findFirst()
           .orElseThrow(FileTicketInput::conflict);
       final TicketInputQuestionDbo updated = question.toBuilder()
-          .answer(Optional.of(answer.text()))
+          .answer(Optional.of(answer.text())).skipped(answer.skipped())
           .comment(Optional.of(answer.comment()).filter(value -> !value.isBlank())).build();
       final boolean complete = items.stream().allMatch(
           item -> item.id().equals(question.id()) || item.answer().isPresent());
@@ -193,9 +196,16 @@ public final class FileTicketInput implements TicketInputService {
   public TicketInputDbo resume(TicketId ticket, long version, UUID round) {
     return board.at(ticket, path -> {
       final Stored current = requireCurrent(path, version, round, State.ANSWERED);
+      final List<TicketInputQuestionDbo> items = questions.list(path, current);
+      InterviewResults results = InterviewResults.EMPTY;
+      for (final TicketInputQuestionDbo item : items) {
+        results = results.recordAnswer(item.definition(), item.answer().orElseThrow(),
+            item.skipped());
+      }
       final TicketInputDbo resumed = current.round().toBuilder().state(State.RESUMED)
+          .results(Optional.of(results))
           .resumedAt(Optional.of(board.now())).build();
-      return writes.update(path, current, resumed, questions.list(path, current),
+      return writes.update(path, current, resumed, items,
           UnaryOperator.identity(), write -> {});
     });
   }
