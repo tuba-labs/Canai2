@@ -18,6 +18,21 @@ async function rejection(response) {
   return "Canai rejected the request (HTTP " + response.status + "). Check your entries.";
 }
 
+function submissionMessage(action, body) {
+  if (action.startsWith("creation/")) {
+    return { APPROVE: "Starting ticket creation…", RESUME: "Resuming ticket creation…",
+      PAUSE: "Requesting a pause…", STOP: "Requesting a stop…" }[body.get("command")];
+  }
+  if (action === "messages" && body.has("interview")) return "Submitting ticket request…";
+  return {
+    promote: "Registering tickets…", messages: "Sending message…", steer: "Sending message…",
+    draft: "Requesting drafts…", retry: "Requesting retry…", stop: "Stopping investigation…",
+    compact: "Requesting compaction…", review: "Submitting review…",
+    category: "Saving category decision…", knowledge: "Saving knowledge decision…",
+    trash: "Deleting investigation…", update: "Updating investigation…"
+  }[action];
+}
+
 export function investigationPost(page, revision, error, reconcile) {
   const temporary = new Map();
   window.addEventListener("canai-status", () => {
@@ -45,7 +60,9 @@ export function investigationPost(page, revision, error, reconcile) {
     const start = Date.now();
     let response;
     try {
-      response = await mutate(location.pathname + "/" + action, { method: "POST", body, headers }, ai);
+      response = await mutate(location.pathname + "/" + action, {
+        method: "POST", body, headers, progress: submissionMessage(action, body)
+      }, ai);
     } catch (failure) {
       if (failure instanceof MutationBlocked) {
         console.warn("Investigation session check", failure.reason, failure.status ?? "");

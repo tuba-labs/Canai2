@@ -32,7 +32,9 @@ async function review(event) {
   form.inert = true;
   button.textContent = "Reviewing…";
   try {
-    const response = await mutate(form.action, { method: "POST", body });
+    const response = await mutate(form.action, {
+      method: "POST", body, progress: "Reviewing skill…", trigger: button
+    });
     if (!response.ok) {
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
       error.textContent = page.querySelector(".board-form-error")?.textContent
