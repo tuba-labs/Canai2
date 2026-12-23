@@ -1,0 +1,10 @@
+ticketId: "CA-261223-YRJKRR"
+id: "dae1448d-6143-470f-9144-b87edc6357a9"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a0addbcc-c35c-4aac-b368-980b97fe97d3"
+interval:
+  startMs: 5345
+  endMs: 38555
+  activity: "RESEARCHING"
+  source: "REPORTED"

@@ -1,0 +1,20 @@
+ticketId: "CA-261223-YRJKRR"
+id: "a0addbcc-c35c-4aac-b368-980b97fe97d3"
+successfullyCalled: true
+timestamp: "2026-12-23T01:16:22.9201236Z"
+tokenUse:
+  inputTokens: 1139499
+  cachedInputTokens: 1098533
+  outputTokens: 5448
+sessionId: "01a2a075-2fb0-7143-9619-b07964d40024"
+timing:
+  elapsedMs: 219016
+  testMs: 496
+  commandMs: 10624
+  modelMs: 173894
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.98506120"
