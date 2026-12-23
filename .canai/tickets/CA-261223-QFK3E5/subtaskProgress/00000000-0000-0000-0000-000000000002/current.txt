@@ -1,0 +1,1 @@
+Align shared action styles, settings rows and responsive spacing

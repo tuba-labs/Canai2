@@ -1,0 +1,1 @@
+Centred pages retain full-width navigation and Back to board before the heading. No color shows a blank swatch and value while checked and restores the selected colour when unchecked.
