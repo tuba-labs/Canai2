@@ -5,30 +5,25 @@ import java.util.Objects;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryDbo;
-import org.tubalabs.canai.tools.MetadataText;
 
-record KnowledgeForm(String title, String summary, String categories, String body) {
+record KnowledgeForm(String summary, String categories, String body) {
   KnowledgeForm {
-    title = Objects.requireNonNullElse(title, "");
     summary = Objects.requireNonNullElse(summary, "");
     categories = Objects.requireNonNullElse(categories, "");
     body = Objects.requireNonNullElse(body, "");
   }
 
   KnowledgeForm(MemoryDbo entry) {
-    this(entry.title(), entry.memorySummary(), MemoryCategoryName.assigned(entry.category())
+    this(entry.memorySummary(), MemoryCategoryName.assigned(entry.category())
         .orElse(""), entry.memory());
   }
 
   KnowledgeForm(LessonDbo lesson) {
-    this("", lesson.summary(), MemoryCategoryName.assigned(lesson.categories()).orElse(""),
+    this(lesson.summary(), MemoryCategoryName.assigned(lesson.categories()).orElse(""),
         lesson.content());
   }
 
   List<String> validate(boolean product, List<String> catalog) {
-    if (product && (title.isBlank() || !MetadataText.singleLine(title))) {
-      throw new Invalid("title", "Enter a single-line title.");
-    }
     if (summary.isBlank() && !product) {
       throw new Invalid("summary", "Enter a lesson summary.");
     }

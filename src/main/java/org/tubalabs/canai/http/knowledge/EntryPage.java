@@ -44,13 +44,13 @@ class EntryPage {
       final KnowledgeFilter resolved = filter.resolve(catalog.aliases(), categories);
       final Set<MemoryDbo> all = catalog.getMemories();
       final List<MemoryDbo> entries = all.stream().filter(resolved::matches)
-          .sorted(Comparator.comparing(MemoryDbo::title, String.CASE_INSENSITIVE_ORDER)
+          .sorted(Comparator.comparing(MemoryDbo::memorySummary, String.CASE_INSENSITIVE_ORDER)
               .thenComparing(MemoryDbo::entryId)).toList();
       resolved.showOn(view);
       view.addObject("entries", entries).addObject("catalog", categories)
           .addObject("empty", all.isEmpty());
       if (creating) {
-        return view.addObject("draft", new KnowledgeForm("", "", "", ""));
+        return view.addObject("draft", new KnowledgeForm("", "", ""));
       }
       final Optional<MemoryDbo> selected = entries.stream()
           .filter(item -> entry.isEmpty() || item.entryId().toString().equals(entry)).findFirst();

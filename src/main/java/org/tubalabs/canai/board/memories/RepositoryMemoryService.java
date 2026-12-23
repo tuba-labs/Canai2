@@ -184,7 +184,7 @@ final class RepositoryMemoryService implements MemoryService {
     final String filename = cache.find(file).map(MemoryDbo::memoryId).orElse(input.memoryId());
     final MemoryDbo prepared = aliases().product(MemoryFile.prepare(input, filename));
     final MemoryDbo memory = cache.find(file).map(existing -> prepared.toBuilder()
-        .entryId(existing.entryId()).title(existing.title()).build()).orElse(prepared);
+        .entryId(existing.entryId()).build()).orElse(prepared);
     try {
       requireWritable();
       final MemoryCache updated = cache.with(file, Optional.of(memory));
