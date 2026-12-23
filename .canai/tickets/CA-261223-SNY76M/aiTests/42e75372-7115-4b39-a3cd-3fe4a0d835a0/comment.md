@@ -1,0 +1,2 @@
+Ran the Micro workflow with a screenshot, reopened storage and checked a refreshed Micro ticket in MockMvc and Chrome.
+Observed: The saved PNG survived reopening. Agent reports showed the screenshot with the Micro summary and written verification.

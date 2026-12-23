@@ -1,0 +1,1 @@
+A Micro implementation that supplies a verification screenshot shows it in Agent reports after the ticket is reopened for viewing.

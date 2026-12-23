@@ -1,0 +1,8 @@
+ticketId: "CA-261223-SNY76M"
+id: "4e0426f4-3887-4931-875b-9f4212418ddf"
+goalId: "f4f1ec3c-0256-4b74-a461-a181e9a105c1"
+implementation:
+  exchange: "fff30534-4733-43cd-8e64-df3ae237b5d6"
+  source: "c213a5b4a0604d6a5857d1e3df139dd9aa9c3a10"
+created: "2026-12-23T17:17:33.7620946Z"
+verdict: "PASSED"

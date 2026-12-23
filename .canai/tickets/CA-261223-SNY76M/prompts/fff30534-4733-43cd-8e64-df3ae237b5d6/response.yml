@@ -1,0 +1,20 @@
+ticketId: "CA-261223-SNY76M"
+id: "fff30534-4733-43cd-8e64-df3ae237b5d6"
+successfullyCalled: true
+timestamp: "2026-12-23T17:44:48.5914671Z"
+tokenUse:
+  inputTokens: 15169690
+  cachedInputTokens: 15011127
+  outputTokens: 26711
+sessionId: "01a2a3e8-85f2-7402-8861-972f771e5115"
+timing:
+  elapsedMs: 1634339
+  testMs: 592802
+  commandMs: 88095
+  modelMs: 648328
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "8.34139480"

@@ -1,0 +1,10 @@
+ticketId: "CA-261223-SNY76M"
+id: "e3711357-1f23-42e1-9e5f-d1708cb97881"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "fff30534-4733-43cd-8e64-df3ae237b5d6"
+interval:
+  startMs: 6914
+  endMs: 172023
+  activity: "RESEARCHING"
+  source: "REPORTED"

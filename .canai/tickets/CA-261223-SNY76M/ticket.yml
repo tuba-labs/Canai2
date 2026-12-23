@@ -1,10 +1,9 @@
 id: "CA-261223-SNY76M"
-version: 3
+version: 5
 title: "Show verification screenshots in standard and Micro implementation reports\
   \ on tickets"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -19,6 +18,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T17:17:17.6687875Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,2 @@
+Ran microScreenshotsStayOnTheTicketWithPublishingEnabled and the blog delivery suite.
+Observed: The Micro PNG was readable from ticket storage, the public report exchange remained empty and blog capture returned false.
