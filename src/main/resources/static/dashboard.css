@@ -80,6 +80,31 @@
 .dashboard #dreaming #dream-cost { color: var(--ink); font-weight: 600; }
 .dashboard #dreaming .scroll { margin-top: .5rem; max-height: 15rem; }
 .dashboard #dreaming p { margin: 0; }
+.dashboard #recommendations .board-heading span,
+.dashboard #recommendations thead { color: var(--muted); }
+.dashboard #recommendations h2 { margin: 0; }
+.dashboard #recommendations table { max-width: 72rem; }
+.dashboard #recommendations tbody th { position: static; font-weight: 400; }
+.dashboard #recommendations tbody tr:first-child > * { font-weight: 650; background: var(--lane); }
+.dashboard #recommendations td span { color: var(--green); }
+.dashboard #recommendations p { margin: 0 0 .5rem; }
+@media (max-width: 48rem) {
+  .dashboard #recommendations thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .dashboard #recommendations tr { display: grid; }
+  .dashboard #recommendations td {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: .35rem;
+    border: none;
+  }
+  .dashboard #recommendations td::before {
+    content: attr(data-label);
+    margin-right: auto;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .dashboard #recommendations tbody th { font-weight: 650; }
+}
 .dashboard #resources {
   --peak-ink: color-mix(in srgb, var(--green) 50%, var(--paper));
   color: var(--muted);
