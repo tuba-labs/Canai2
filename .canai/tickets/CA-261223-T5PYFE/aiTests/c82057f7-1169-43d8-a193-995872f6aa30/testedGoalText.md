@@ -1,0 +1,1 @@
+Exceeding a configured byte limit stops the export before a partial download becomes available.

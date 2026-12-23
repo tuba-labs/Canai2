@@ -1,0 +1,10 @@
+ticketId: "CA-261223-T5PYFE"
+id: "2e469a51-dd93-42cd-bca5-3b1357ded34b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "64563020-6052-4172-a033-c15c48e8064b"
+interval:
+  startMs: 786597
+  endMs: 979814
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

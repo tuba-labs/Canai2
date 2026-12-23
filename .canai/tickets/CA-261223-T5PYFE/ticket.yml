@@ -1,9 +1,8 @@
 id: "CA-261223-T5PYFE"
-version: 3
+version: 5
 title: "Let the harness generate and transfer attachments outside the model response"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -12,6 +11,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T18:54:38.894118Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

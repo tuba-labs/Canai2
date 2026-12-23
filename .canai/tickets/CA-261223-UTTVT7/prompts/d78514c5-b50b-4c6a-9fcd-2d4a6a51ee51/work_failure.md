@@ -1,0 +1,3 @@
+Verification passed, but refresh_testing returned NO_CHANGES. The prerequisite already completed the rename. Publication requires a new commit, and the ticket explicitly prohibits unnecessary edits.
+
+Verified prerequisite merge d5d551210868d87160d8069883394ab947d83cbf. The catalog resolves ui-design correctly, with unchanged description and instructions. SkillCatalogTest passed all 20 tests with zero failures, errors or skips, including the in-place rename check. The initial Maven wrapper attempt failed before testing and succeeded on retry with normal cache access. Git confirmed a clean checkout. No files were edited. Both goals are satisfied. No testing publication was possible.

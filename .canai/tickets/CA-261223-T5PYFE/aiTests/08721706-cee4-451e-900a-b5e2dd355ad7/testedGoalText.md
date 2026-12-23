@@ -1,0 +1,1 @@
+A deterministic binary export larger than the current inline limit transfers byte-for-byte using only a compact generation request and file metadata.

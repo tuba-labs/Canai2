@@ -1,13 +1,14 @@
 id: "CA-261223-4YJQZG"
-version: 2
+version: 3
 title: "Use file references for generated downloads across Canai"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
   harness: "codex"
-ready: true
+ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T18:54:39.0749881Z"

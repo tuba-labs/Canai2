@@ -1,0 +1,2 @@
+Used managed MCP with a fixture harness, reopened the investigation and compared the HTTP download byte for byte. Repeated in isolated Chrome with a 2 MiB sequence.
+Observed: A compact SEQUENCE request returned only fileId, name and size. The saved reply was under 160 characters. All 1,100,001 integration bytes and 2,097,152 browser bytes matched the repeating 0–255 pattern.

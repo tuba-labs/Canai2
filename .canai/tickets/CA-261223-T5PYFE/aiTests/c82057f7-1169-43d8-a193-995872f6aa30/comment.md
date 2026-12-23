@@ -1,0 +1,2 @@
+Exceeded a 1,100,001-byte file limit and a combined answer budget by one byte. Also exercised UTF-8 growth, ten-file and shared storage limits.
+Observed: Oversized generation returned no ID, partial buffers were released and the mixed answer exposed no download. An ordinary answer still completed after rejection.

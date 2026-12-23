@@ -1,0 +1,2 @@
+Exercised read-only harness access, traversal, absolute names, a host path, an inline payload and a same-name hard link to an unrelated fixture.
+Observed: The tool rejected unsafe requests. The discussion export contained visible redacted messages, excluded the unrelated bytes and left both the source sentinel and linked file unchanged.
