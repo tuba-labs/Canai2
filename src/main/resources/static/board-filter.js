@@ -11,7 +11,7 @@ function searchData(card) {
   return { id, fields, dependencies: dependencies ? dependencies.split(" ") : [] };
 }
 
-function search(pattern, cards, signal) {
+export function searchCards(pattern, cards, signal) {
   return new Promise(resolve => {
     const worker = new Worker(new URL("./board-filter-worker.js", import.meta.url));
     const timer = setTimeout(() => finish({
@@ -25,7 +25,7 @@ function search(pattern, cards, signal) {
     signal.addEventListener("abort", () => finish(null), { once: true });
     worker.onmessage = event => finish(event.data);
     worker.onerror = () => finish({ error: "Search unavailable." });
-    worker.postMessage({ pattern, cards: cards.map(searchData) });
+    worker.postMessage({ pattern, cards });
   });
 }
 
@@ -76,7 +76,7 @@ export function setupTicketFilter(board, restoreSelection) {
     let result = {};
     if (input.value) {
       pending = new AbortController();
-      result = await search(input.value, cards, pending.signal)
+      result = await searchCards(input.value, cards.map(searchData), pending.signal)
         .catch(() => ({ error: "Search unavailable." }));
       if (!result || !current()) return false;
     }

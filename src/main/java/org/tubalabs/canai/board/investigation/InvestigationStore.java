@@ -38,6 +38,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.AnswerFile;
 /** Board listing reads message headers only. The application serializes writes per conversation. */
 public final class InvestigationStore {
   private final Map<UUID, Card> summaries = new HashMap<>();
+  private final Map<UUID, List<String>> discussion = new HashMap<>();
   private Instant loaded = Instant.MIN;
   private final InvestigationFiles files;
   private final boolean local;
@@ -184,6 +185,23 @@ public final class InvestigationStore {
 
   synchronized void invalidate(UUID id) {
     summaries.remove(id);
+    discussion.remove(id);
+  }
+
+  public List<String> searchableMessages(Card card) throws IOException {
+    final UUID id = card.item().id();
+    synchronized (this) {
+      if (card == summaries.get(id) && discussion.containsKey(id)) {
+        return discussion.get(id);
+      }
+    }
+    final List<String> messages = DiscussionText.messages(read(id));
+    synchronized (this) {
+      if (card == summaries.get(id)) {
+        discussion.put(id, messages);
+      }
+    }
+    return messages;
   }
 
   public List<Card> list() throws IOException {
@@ -193,6 +211,7 @@ public final class InvestigationStore {
   public synchronized List<Card> list(int lifetimeSeconds, Instant now) throws IOException {
     if (!now.isBefore(loaded.plusSeconds(lifetimeSeconds))) {
       summaries.clear();
+      discussion.clear();
       loaded = now;
     }
     final List<Card> cards = new ArrayList<>();
@@ -284,6 +303,10 @@ public final class InvestigationStore {
     return files.regular(files.home(id).resolve("investigation.yml"));
   }
 
+  public String title(UUID id) throws IOException {
+    return header(id).title();
+  }
+
   public Conversation read(UUID id) throws IOException {
     return messages.read(header(id));
   }
@@ -331,6 +354,10 @@ public final class InvestigationStore {
   }
 
   private void validate(Conversation chat, InvestigationMessage message) {
+    if (message.context().isPresent() && (local || !chat.turns().isEmpty()
+        || message.kind() != Kind.CHAT || message.interview().isPresent())) {
+      throw new InvestigationConflict("Add context only to a new read-only investigation.");
+    }
     final Kind kind = message.kind();
     final String text = message.text();
     final List<TicketAttachmentUpload> uploads = message.uploads();
@@ -395,6 +422,19 @@ public final class InvestigationStore {
     return turn.message();
   }
 
+  public String firstContext(UUID id) throws IOException {
+    final Path context = files.home(id).resolve("context.md");
+    return local || !files.regular(context) ? "" : files.text(context);
+  }
+
+  public List<String> contextCategories(TurnDbo turn) throws IOException {
+    return categories.list(files.turn(turn).resolve("context"), turn.id());
+  }
+
+  public Set<UUID> referencedInvestigations(UUID id) throws IOException {
+    return local ? Set.of() : new InvestigationReferences(files).targets(id);
+  }
+
   public String sourceContext(InvestigationDbo item) throws IOException {
     if (item.sourceDream().isPresent()) {
       return files.text(files.home(item.id()).resolve("dream.md"));
@@ -435,7 +475,7 @@ public final class InvestigationStore {
   public synchronized void delete(UUID id) throws IOException {
     attempts.requireIdle(read(id));
     files.discard(files.home(id));
-    summaries.remove(id);
+    invalidate(id);
   }
 
   public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers,

@@ -102,6 +102,8 @@
       </div>
     </section>
     <div id="files"></div>
+    <ul th:if="${canAddContext}" id="context-labels" class="ticket-category-list"
+        aria-label="First message context" aria-live="polite" hidden></ul>
     <th:block th:replace="~{fragments/markdown :: workspace('chat-message', '', ~{::#chat-message})}">
       <textarea class="markdown-source" id="chat-message" name="text" aria-label="Message"
                 maxlength="100000" rows="3"
@@ -123,6 +125,8 @@
     <div class="chat-actions">
       <input type="file" multiple hidden id="picker">
       <button id="attach" type="button" class="secondary-action">Attach files</button>
+      <button th:if="${canAddContext}" id="add-context" type="button" class="secondary-action"
+              title="Type /addContext" aria-haspopup="dialog">Add context</button>
       <span class="chat-info">Paste images or files · Markdown · Shift+Enter for a new line</span>
       <button type="button" id="stop" class="secondary-action" hidden>Stop</button>
       <fieldset id="investigation-engine" th:if="${engine != null}">
@@ -160,6 +164,68 @@
       <button id="send" class="primary-action">Send</button>
     </div>
   </form>
+  <dialog th:if="${canAddContext}" id="context-picker" aria-labelledby="context-title">
+    <form method="dialog">
+      <h2 id="context-title">Add context</h2>
+      <p class="chat-info">Selected items go with your first message. The AI can read selected
+        investigations on demand. Expertise stays separate.</p>
+      <div class="context-search">
+        <input type="search" name="query" aria-label="Search context" autofocus
+               placeholder="Search titles, descriptions, instructions and messages">
+        <label><input type="checkbox" name="regex"> Regex</label>
+      </div>
+      <div class="context-filters">
+        <label>Source<select name="source">
+          <option value="">All sources</option>
+          <option value="ticket">Tickets</option>
+          <option value="product">Product knowledge</option>
+          <option value="lesson">Lessons</option>
+          <option value="category">Categories</option>
+          <option value="investigation">Investigations</option>
+        </select></label>
+        <label>Field<select name="field">
+          <option value="">All text</option>
+          <option value="title">Title or summary</option>
+          <option value="id">Ticket ID</option>
+          <option value="description">Ticket description</option>
+          <option value="body">Knowledge or Lesson text</option>
+          <option value="instructions">Category instructions</option>
+          <option value="messages">Investigation messages</option>
+        </select></label>
+      </div>
+      <details>
+        <summary>Category, status and dates</summary>
+        <div class="context-filters">
+          <label>Category<select name="category"><option value="">Any category</option></select></label>
+          <label>Status<select name="status">
+            <option value="">Any status</option>
+            <option value="TODO">To do</option>
+            <option value="RUNNING">Running</option>
+            <option value="TEST">Test</option>
+            <option value="DONE">Done</option>
+          </select></label>
+          <label>Created from<input type="date" name="from"></label>
+          <label>Through<input type="date" name="through"></label>
+          <label>Archive<select name="archive">
+            <option value="">All</option>
+            <option value="false">Active</option>
+            <option value="true">Archived</option>
+          </select></label>
+          <span class="chat-info">Dates include both days in UTC.</span>
+        </div>
+      </details>
+      <div class="context-summary">
+        <span role="status" class="chat-info"></span>
+        <button type="reset" class="chat-text-button">Clear filters</button>
+      </div>
+      <div id="context-results" role="group" aria-label="Matching items"></div>
+      <div class="chat-actions">
+        <span id="context-count" aria-live="polite"></span>
+        <button type="button" class="secondary-action" id="context-cancel">Cancel</button>
+        <button class="primary-action">Done</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="ticket-options" th:unless="${chat.yolo}">
     <form method="dialog" th:object="${ticketOrder}">
       <template th:replace="~{fragments/engine-choice :: models}"></template>

@@ -57,6 +57,10 @@ public class InvestigationManager {
     return stores(board).ordinary().create(title);
   }
 
+  public InvestigationStore ordinary(BoardBaseDbo board) throws IOException {
+    return stores(board).ordinary();
+  }
+
   public List<Preparation> preparations(BoardBaseDbo board) throws IOException {
     return stores(board).ordinary().preparations();
   }

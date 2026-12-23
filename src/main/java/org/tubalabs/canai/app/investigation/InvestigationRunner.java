@@ -3,8 +3,10 @@ package org.tubalabs.canai.app.investigation;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -116,6 +118,7 @@ public class InvestigationRunner {
     }
     final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
     final boolean interview = turn.interview().isPresent();
+    final Set<UUID> references = store.referencedInvestigations(chat.header().id());
     final Optional<ExchangeDbo> previous = chat.lastAnswer();
     final Optional<HarnessThread> thread = previous.flatMap(ExchangeDbo::thread)
         .map(id -> new HarnessThread(id, fork));
@@ -154,10 +157,14 @@ public class InvestigationRunner {
           previous.flatMap(ExchangeDbo::commit), store.references(chat, fork || interview),
           guidance + InvestigationContext.message(chat), yolo);
       final InvestigationPrompt prompt = InvestigationPrompt.render(prompts.forBoard(board),
-          input, chat, !store.local() && harness.supportsBoardMcp());
-      rendered = thread.isPresent() ? prompt.rendered()
+          input, chat, !store.local() && harness.supportsBoardMcp(),
+          turn.sequence() == 1 ? store.contextCategories(turn) : List.of());
+      final RenderedPrompt linked = thread.isPresent() ? prompt.rendered()
           : prompt.withSource(chat.header().sourceDream().isPresent()
               ? "Dreaming finding" : "ticket", store.sourceContext(chat.header()));
+      rendered = turn.sequence() == 1
+          ? new InvestigationPrompt(linked, prompt.guidance()).withSelection(
+              store.firstContext(chat.header().id()), !references.isEmpty()) : linked;
       store.exchanges().prepare(turn, branch, commit, choice, rendered.text(), prompt.guidance());
     }
     updates.progress().accept(new HarnessProgress(OptionalInt.empty(),
@@ -174,7 +181,7 @@ public class InvestigationRunner {
       result = runs.awaitConversation(harness, run, updates.discard(), started);
     } else if (!interview && harness.supportsBoardMcp()) {
       try (final ProposalSession session = new ProposalSession(board, chat, tickets, settings,
-          memories, choice)) {
+          memories, choice, store, references)) {
         result = runs.propose(board, harness, request, updates.discard(), started,
             rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
                 choice, rendered.type().name(), chat.categories()), session);
