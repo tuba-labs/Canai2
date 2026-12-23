@@ -37,6 +37,7 @@ public final class InvestigationStore {
   private final boolean local;
   private final InvestigationAttachments attachments;
   private final InvestigationMessages messages;
+  private final InvestigationLive live;
   private final InvestigationExchanges exchanges;
   final PromotionReceipts receipts;
   final PromotionAttempts attempts;
@@ -52,8 +53,9 @@ public final class InvestigationStore {
     exchanges = new InvestigationExchanges(files);
     receipts = new PromotionReceipts(files);
     attempts = new PromotionAttempts(files);
-    messages = new InvestigationMessages(files, attachments, new InvestigationCategories(files),
-        exchanges, receipts, attempts);
+    live = new InvestigationLive(files, attachments);
+    messages = new InvestigationMessages(files, attachments, live,
+        new InvestigationCategories(files), exchanges, receipts, attempts);
   }
 
   public List<Preparation> preparations() throws IOException {
@@ -86,6 +88,21 @@ public final class InvestigationStore {
     final Path workspace = files.home(id).resolve("workspace");
     files.createDirectories(workspace);
     return workspace;
+  }
+
+  public InvestigationLive live() {
+    return live;
+  }
+
+  public String stageInput(Conversation chat, UUID id, InvestigationMessage message)
+      throws IOException {
+    final Turn current = chat.latest().orElseThrow();
+    if (current.attempt().status() != Status.RUNNING || current.message().kind() != Kind.CHAT
+        || current.message().interview().isPresent() || message.kind() != Kind.CHAT) {
+      throw new InvestigationConflict("Live input requires a running discussion.");
+    }
+    validate(chat, message);
+    return live.stage(chat, id, message);
   }
 
   public InvestigationExchanges exchanges() {
@@ -325,8 +342,12 @@ public final class InvestigationStore {
 
   public List<File> references(Conversation chat, boolean all) throws IOException {
     final List<File> result = new ArrayList<>();
-    for (final InvestigationFileDbo file : all ? chat.files().toList()
-        : chat.turns().getLast().attachments()) {
+    final Turn current = chat.turns().getLast();
+    final Set<UUID> mentioned = TicketAttachmentReferences.in(current.text());
+    for (final InvestigationFileDbo file : chat.files().toList()) {
+      if (!all && !current.attachments().contains(file) && !mentioned.contains(file.id())) {
+        continue;
+      }
       result.add(attachments.reference(chat.header().id(), file));
     }
     return result;

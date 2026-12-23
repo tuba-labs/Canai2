@@ -76,12 +76,29 @@ function running() {
   return chat?.history?.at(-1)?.status === "RUNNING";
 }
 
+function liveChat() {
+  const turn = chat?.history?.at(-1);
+  return running() && turn.kind === "CHAT" && !turn.interview && !chat.interview
+    && !chat.yolo && !chat.archived;
+}
+
+// A draft can outlive its intended attempt when another window stops or retries it.
+let draftRevision;
+function trackDraft() {
+  if (!text.value.trim() && !pending.size) draftRevision = undefined;
+  else draftRevision ??= chat?.revision;
+}
+text.addEventListener("input", trackDraft);
+
 function updateActions() {
   const busy = running();
-  const locked = posting || refreshing || !warning.hidden;
+  const locked = posting || refreshing || !warning.hidden || sending
+    || Boolean(events && chat.revision === "new");
   const resuming = latestReview?.pending;
-  byId("send").hidden = busy;
-  byId("send").disabled = locked || busy;
+  byId("send").hidden = busy && !liveChat();
+  byId("send").disabled = locked || byId("send").hidden;
+  if (liveChat()) text.placeholder = "Add context or ask about the work in progress\u2026";
+  expertise.inert = sending || liveChat();
   const suggest = byId("suggest");
   if (suggest) suggest.disabled = locked || !chat.canSuggest || busy || resuming
     || chat.archived || Boolean(chat.interview);
@@ -89,7 +106,7 @@ function updateActions() {
   if (plan) plan.inert = locked || busy;
   interview?.controls(locked || busy || resuming || chat.archived);
   byId("stop").hidden = !busy;
-  byId("stop").disabled = locked;
+  byId("stop").disabled = posting || refreshing;
   const controls = "#chat-menu button, #compact-context, [data-retry-message]";
   for (const control of page.querySelectorAll(controls)) {
     control.disabled = locked || busy || resuming;
@@ -101,6 +118,7 @@ function updateActions() {
   if (!warning.hidden) warning.querySelector("button").disabled = refreshing;
   if (rejected) {
     const state = refreshing ? "Refreshing the conversation…"
+      : rejected.live ? rejected.reason
       : busy ? "A request is already running. Review the conversation before trying again."
       : rejected.revision === chat.revision ? rejected.reason
       : "Conversation refreshed. Review the latest messages before trying again.";
@@ -111,8 +129,9 @@ function updateActions() {
 function reconcile(action, conflict) {
   refreshing = true;
   recoveryStarted = Date.now();
+  const message = action === "messages" || action === "steer";
   if (!conflict) {
-    const outcome = action === "messages" ? "Message delivery unconfirmed." : "Change unconfirmed.";
+    const outcome = message ? "Message delivery unconfirmed." : "Change unconfirmed.";
     warning.replaceChildren(outcome + " Check the latest conversation before retrying. ",
       button("I’ve checked", () => {
         warning.hidden = true;
@@ -120,8 +139,8 @@ function reconcile(action, conflict) {
       }));
     warning.hidden = false;
   } else {
-    const outcome = action === "messages" ? "Message rejected." : "Request rejected.";
-    rejected = { ...conflict, outcome };
+    const outcome = message ? "Message rejected." : "Request rejected.";
+    rejected = { ...conflict, outcome, live: action === "steer" };
   }
   updateActions();
   if (events) events.refresh();
@@ -129,25 +148,30 @@ function reconcile(action, conflict) {
 }
 
 async function post(action, data, report) {
-  if (posting || refreshing || !warning.hidden || !chat
-      || (running() && action !== "stop" && action !== "knowledge")) {
+  if (posting || refreshing || (!warning.hidden && action !== "stop") || !chat
+      || (running() && !["stop", "steer", "knowledge"].includes(action))) {
     return false;
   }
   const before = chat.revision;
-  posting = true;
+  const live = action === "steer";
+  if (!live) posting = true;
   rejected = null;
   error();
   updateActions();
   try {
     const accepted = await submit(action, data, report);
     // Until a receipt or a new turn arrives, the displayed actions are still the old ones.
-    if (accepted && events && before === chat.revision && action !== "trash") {
+    if (accepted && live) {
+      if (!chat.history.at(-1)?.live?.some(item => item.id === data.get("submission"))) {
+        events.afterWrite();
+      }
+    } else if (accepted && events && before === chat.revision && action !== "trash") {
       refreshing = true;
       events.afterWrite();
     }
     return accepted;
   } finally {
-    posting = false;
+    if (!live) posting = false;
     updateActions();
   }
 }
@@ -171,9 +195,11 @@ function pick(files) {
         text.dispatchEvent(new Event("input", { bubbles: true }));
       }
       row.remove();
+      trackDraft();
     }));
     row.firstChild.title = "Insert file reference";
     pending.set(id, { file, row });
+    trackDraft();
     byId("files").append(row);
   }
 }
@@ -201,10 +227,19 @@ composer.onsubmit = async event => {
   event.preventDefault();
   if (sending || byId("send").disabled || byId("send").hidden
       || (!chat.interview && !text.value.trim() && !pending.size)) return;
+  const live = liveChat();
+  if (draftRevision && draftRevision !== chat.revision && (!chat.interview || pending.size)) {
+    const target = chat.interview ? "the current interview"
+      : live ? "the current running attempt" : "a new turn";
+    if (!confirm("The conversation changed. Send this draft to " + target + "?")) return;
+    draftRevision = chat.revision;
+  }
   const form = new FormData(composer);
+  if (live) form.set("submission", attachmentId());
   const replying = Boolean(chat.interview);
   if (replying && !interview.submit(form)) return;
-  if (!form.has("categories")) form.set("categories", "");
+  if (live) form.delete("categories");
+  else if (!form.has("categories")) form.set("categories", "");
   mode.submit(form);
   const submitted = new Map(pending);
   for (const [id, { file }] of submitted) {
@@ -217,7 +252,7 @@ composer.onsubmit = async event => {
   byId("files").inert = true;
   const engine = byId("investigation-engine");
   if (engine) engine.disabled = true;
-  if (await post("messages", form)) {
+  if (await post(live ? "steer" : "messages", form)) {
     if (!events) {
       window.history.replaceState(null, "", base);
       byId("send").disabled = true;
@@ -239,9 +274,10 @@ composer.onsubmit = async event => {
     engine.disabled = false;
   }
   text.readOnly = false;
-  expertise.inert = false;
   byId("files").inert = false;
   sending = false;
+  trackDraft();
+  updateActions();
   if (!chat.interview) text.focus();
 };
 async function compact() {
@@ -327,6 +363,55 @@ function message(author, html, raw, metrics = "") {
   return item;
 }
 
+function appendFiles(user, attachments) {
+  for (const file of attachments) {
+    const link = element("a", file.name, "file-link");
+    link.href = base + "/files/" + file.id;
+    user.append(link);
+    if (["image/jpeg", "image/png", "image/gif"].includes(file.mediaType)) {
+      const image = new Image();
+      image.alt = file.name;
+      image.src = link.href + "?inline=true";
+      user.append(image);
+    }
+  }
+}
+
+function showLive(turn, expanded) {
+  let log;
+  let attempt;
+  for (const entry of turn.live ?? []) {
+    if (attempt !== entry.attempt) {
+      attempt = entry.attempt;
+      log = null;
+      if (turn.attempts?.length > 1) {
+        const label = attempt === turn.exchange ? "Latest attempt" : "Earlier attempt";
+        history.append(element("small", label, "chat-info"));
+      }
+    }
+    if (entry.kind === "PROGRESS") {
+      if (!log) {
+        log = element("details", "", "chat-progress-log");
+        log.dataset.first = entry.id;
+        log.open = expanded.has(entry.id);
+        log.append(element("summary", "Progress"), element("ol"));
+        history.append(log);
+      }
+      const list = log.lastChild;
+      const percent = Number.isInteger(entry.percent) ? " \u00b7 ~" + entry.percent + "%" : "";
+      list.append(element("li", entry.text + percent));
+      log.firstChild.textContent = "Progress (" + list.childElementCount + ")";
+    } else {
+      log = null;
+      if (entry.kind === "USER") {
+        appendFiles(message("You", entry.html, entry.text, "Sent during work"), entry.attachments);
+      } else if (entry.kind === "REPLY") {
+        message("Assistant", entry.html, entry.text, "Interim reply");
+      }
+    }
+  }
+}
+
 function preparation(parent, turn) {
   for (const attempt of turn.attempts ?? []) {
     const timing = attempt.preparation;
@@ -387,7 +472,9 @@ function show(next) {
   const lastMessage = next.history.findLast(turn => turn.kind !== "COMPACT");
   const sameReview = latestReview && latestReview.id === lastMessage?.id
     && !latestReview.pending && !lastMessage.pending.length && !next.archived;
-  if (chat && chat.canCompact === next.canCompact && (chat.revision === next.revision ||
+  const sameHistory = chat?.history?.at(-1)?.live?.at(-1)?.id
+    === next.history.at(-1)?.live?.at(-1)?.id;
+  if (chat && sameHistory && chat.canCompact === next.canCompact && (chat.revision === next.revision ||
       (sameReview && chat.revision.split("/review/")[0] === next.revision.split("/review/")[0]))) {
     if (latestReview) {
       latestReview.update(lastMessage.promotions, next.revision);
@@ -421,9 +508,13 @@ function show(next) {
   latestReview = null;
   creationUpdates.abort();
   creationUpdates = new AbortController();
+  const expanded = new Set(Array.from(history.querySelectorAll(".chat-progress-log[open]"),
+    item => item.dataset.first));
   history.replaceChildren();
   if (!latest) history.append(element("p", "Ask how the code works, trace a problem or plan a change.", "chat-info"));
-  const files = chat.history.flatMap(turn => turn.attachments);
+  const files = chat.history.flatMap(turn => [
+    ...turn.attachments, ...(turn.live ?? []).flatMap(entry => entry.attachments)
+  ]);
   for (const turn of chat.history) {
     const action = turn === indicator ? compact : null;
     if (turn.kind === "COMPACT") {
@@ -441,17 +532,8 @@ function show(next) {
       PLAN: "Read-only planning", EXECUTE: "YOLO execution", REJECT: "Plan review" };
     const user = message("You", turn.inputHtml, turn.input, turn.interview
       ? "Ticket requirements" : labels[turn.kind]);
-    for (const file of turn.attachments) {
-      const link = element("a", file.name, "file-link");
-      link.href = base + "/files/" + file.id;
-      user.append(link);
-      if (["image/jpeg", "image/png", "image/gif"].includes(file.mediaType)) {
-        const image = new Image();
-        image.alt = file.name;
-        image.src = link.href + "?inline=true";
-        user.append(image);
-      }
-    }
+    appendFiles(user, turn.attachments);
+    showLive(turn, expanded);
     if (turn.answer) {
       const author = turn.kind === "PLAN" ? "Read-only plan" : "Assistant";
       const answer = message(author, turn.html, turn.answer, metrics);

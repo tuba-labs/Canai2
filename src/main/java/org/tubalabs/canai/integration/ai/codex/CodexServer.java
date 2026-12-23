@@ -28,6 +28,7 @@ final class CodexServer {
   private String turn;
   private volatile boolean cancelled;
   private boolean submitted;
+  private CodexSteering steering;
 
   CodexServer(Process process, ObjectMapper json, HarnessRequest request, CodexTurnUsage usage) {
     this.json = json;
@@ -66,7 +67,18 @@ final class CodexServer {
     if (id == null || id.isBlank()) {
       throw new AgentException("Missing Codex turn identity.");
     }
-    started(id);
+    try (final CodexSteering input = new CodexSteering(rpc, thread, id)) {
+      synchronized (this) {
+        steering = input;
+        started(id);
+      }
+      request.responseText().orElseThrow().steering(input);
+      return listen(log, id, input);
+    }
+  }
+
+  private Optional<HarnessResult> listen(BufferedWriter log, String id, CodexSteering input)
+      throws IOException {
     final CodexServerTurn current = new CodexServerTurn(thread, id, request, rpc.reader(), usage);
     while (true) {
       final JsonNode event = rpc.next();
@@ -75,6 +87,7 @@ final class CodexServer {
         log.write(json.writeValueAsString(Map.of("turnId", id, "status", status)) + "\n");
         return Optional.of(current.finish(status));
       }
+      input.accept(event);
       current.accept(event);
     }
   }
@@ -183,6 +196,9 @@ final class CodexServer {
   }
 
   private void interruptTurn() {
+    if (steering != null) {
+      steering.close();
+    }
     Thread.startVirtualThread(() -> {
       try {
         rpc.write(Map.of("id", 4, "method", "turn/interrupt",

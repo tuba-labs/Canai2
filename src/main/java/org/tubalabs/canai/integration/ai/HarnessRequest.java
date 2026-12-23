@@ -130,5 +130,11 @@ public record HarnessRequest(
   @FunctionalInterface
   public interface ResponseText {
     void append(String messageId, String delta);
+
+    default void steering(HarnessSteering steering) {
+    }
+
+    default void reply(String text) {
+    }
   }
 }

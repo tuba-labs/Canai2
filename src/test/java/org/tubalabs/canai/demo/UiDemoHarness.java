@@ -19,6 +19,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
@@ -163,6 +164,12 @@ final class UiDemoHarness implements Harness {
 
   private static HarnessRun chat(HarnessRequest request, HarnessRequest.ResponseText listener) {
     request.progress().accept(new HarnessProgress(OptionalInt.empty(), "Checking the board"));
+    listener.steering((input, receipt) -> {
+      receipt.accept(Delivery.ACCEPTED);
+      listener.reply("I will check how that affects the saved filter.");
+      request.progress().accept(new HarnessProgress(OptionalInt.of(60),
+          "Checking what happens when a saved category is removed"));
+    });
     final List<String> parts = List.of(
         "{\"answer\":\"**Board filters**",
         " can remember the last selection.\\n\\n",
