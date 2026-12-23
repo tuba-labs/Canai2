@@ -27,13 +27,8 @@ public final class PromptContracts {
   private final ResponseContract mergeV1;
   private final ResponseContract microV1;
   private final ResponseContract discovery;
-  private final ReplySchema investigation;
-  private final ResponseContract discussion;
 
   public PromptContracts() throws IOException {
-    investigation = ReplySchema.read("investigation-v2");
-    discussion = new ResponseContract(ReplyKind.INVESTIGATION, "investigation-v2",
-        investigation.json());
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
     final ReplySchema items = ReplySchema.read("question-v2");
@@ -82,7 +77,7 @@ public final class PromptContracts {
       }
       schemas.put(kind, usage ? schema.withUsage() : schema);
       if (kind != ReplyKind.REWRITE && kind != ReplyKind.CATEGORY
-          && kind != ReplyKind.CLASSIFICATION && kind != ReplyKind.INVESTIGATION_TO_TICKETS) {
+          && kind != ReplyKind.CLASSIFICATION) {
         fixed.put(kind, contract(kind, schemas.get(kind).json()));
       }
     }
@@ -90,15 +85,6 @@ public final class PromptContracts {
 
   public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
     return GoalContract.build(kind, schemas.get(kind).json().deepCopy(), goals);
-  }
-
-  public ResponseContract discussion(boolean allowRequests) {
-    return allowRequests ? discussion : fixed.get(ReplyKind.INVESTIGATION);
-  }
-
-  public Preview discussionPreview() {
-    return new Preview(discussion.version(), investigation.json().toPrettyString(),
-        investigation.examples());
   }
 
   public ResponseContract discovery() {
@@ -122,15 +108,11 @@ public final class PromptContracts {
       return fixed.get(kind);
     }
     final ObjectNode schema = schemas.get(kind).json().deepCopy();
-    if (kind == ReplyKind.REWRITE || kind == ReplyKind.INVESTIGATION_TO_TICKETS) {
+    if (kind == ReplyKind.REWRITE) {
       if (engines.isEmpty()) {
         throw new IllegalArgumentException("Ticket rewrite requires an available engine choice.");
       }
       schema.withObject("/$defs/engine").set("enum", ResponseContract.JSON.valueToTree(engines));
-      if (kind == ReplyKind.INVESTIGATION_TO_TICKETS && !yolo) {
-        schema.withObject("/properties/tickets/items/properties/work/properties/type")
-            .putArray("enum").add("IMPLEMENTATION").add("MICRO_IMPLEMENTATION").add("MAINTENANCE");
-      }
     } else if (kind == ReplyKind.CLASSIFICATION) {
       final ObjectNode choices = schema.withObject("/properties/categories");
       if (categories.isEmpty()) {
@@ -242,7 +224,7 @@ public final class PromptContracts {
 
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
-      case REWRITE, MERGE, MICRO_IMPLEMENTATION, INVESTIGATION_TO_TICKETS -> "-v2";
+      case REWRITE, MERGE, MICRO_IMPLEMENTATION -> "-v2";
       case DREAMING -> "-v3";
       case IMPLEMENTATION -> "-v10";
       default -> "-v1";

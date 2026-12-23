@@ -66,18 +66,85 @@ export function setupOrder(dialog) {
   update();
 }
 
+function ticketLink(board, id, title = "") {
+  const link = element("a", title ? id + " · " + title : id);
+  link.href = "/r/" + encodeURIComponent(board) + "/tickets/" + encodeURIComponent(id);
+  return link;
+}
+
+const readable = value => value[0] + value.slice(1).toLowerCase().replaceAll("_", " ");
+
+function planDetails(board, { scope, candidates }) {
+  const fields = element("dl", "", "plan-fields");
+  function row(name, value) {
+    if (!value) return;
+    const field = element("dd");
+    field.append(value);
+    fields.append(element("dt", name), field);
+  }
+  row("Objective", scope.objective);
+  row("Create", scope.create.map(readable).join(", "));
+  row("Set priority", scope.priorities.map(readable).join(", "));
+  row("Add or remove categories", scope.categories.join(", "));
+  row("Add or remove prerequisites", scope.dependencies.join(", "));
+  if (candidates.length) {
+    const details = element("details");
+    const list = element("ul");
+    for (const item of candidates) {
+      const li = element("li");
+      li.append(ticketLink(board, item.id, item.title), " · " + readable(item.priority));
+      list.append(li);
+    }
+    details.append(element("summary", candidates.length + (scope.targets.length
+      ? " selected To do tickets" : " eligible To do tickets at review")), list);
+    row("Choose from", details);
+  }
+  row("Limit", "Up to " + scope.maximum + " tickets across all calls, including prerequisites. "
+    + "Each attempted edit counts once.");
+  row("Consequences", scope.consequences);
+  return fields;
+}
+
+function operationHistory(board, history) {
+  const list = element("ul", "", "plan-results");
+  for (const entry of history.decisions) {
+    list.append(element("li", readable(entry.action) + " · " + entry.user
+      + (entry.feedback ? " · " + entry.feedback : "")));
+  }
+  for (const { change, outcome, detail } of history.edits) {
+    const row = element("li");
+    const edits = [change.priority && readable(change.priority),
+      ...change.addCategories.map(name => "+ " + name),
+      ...change.removeCategories.map(name => "− " + name),
+      ...change.addDependencies.map(id => "+ " + id),
+      ...change.removeDependencies.map(id => "− " + id)];
+    row.append(ticketLink(board, change.ticket), " · " + readable(outcome) + " · "
+      + edits.filter(Boolean).join(", ") + (outcome === "COMPLETED" ? "" : " · " + detail));
+    list.append(row);
+  }
+  for (const receipt of history.created) {
+    const row = element("li");
+    row.append(ticketLink(board, receipt.ticketId), " · Registered");
+    list.append(row);
+  }
+  return list;
+}
+
+const feedbackDrafts = new Map();
 const labels = {
-  PLAN: "Review plan", RUNNING: "Creating tickets", PAUSED: "Paused",
+  PLAN: "Review plan", RUNNING: "Executing plan", PAUSED: "Paused",
+  REJECTED: "Rejected", CHANGES_REQUESTED: "Changes requested",
   STOPPED: "Stopped", COMPLETE: "Complete", LIMIT: "Maximum reached"
 };
 
 export function creationProgress(panel, page, turn, archived, submit, signal) {
   const path = "creation/" + turn.id;
   const order = turn.order;
-  const title = element("strong", "Checking ticket creation…");
+  const plan = turn.backlogPlan;
+  const title = element("strong", "Checking plan…");
   title.setAttribute("role", "status");
   const bar = element("progress");
-  bar.setAttribute("aria-label", "Tickets registered");
+  bar.setAttribute("aria-label", "Operations against approved limit");
   const settings = [
     "Maximum " + order.maximum, order.ready ? "Mark ready" : "Leave unready",
     order.skipDesign ? "Skip design" : "Design stage", order.aiTests ? "AI tests" : "No AI tests"
@@ -96,24 +163,45 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
   view.href = "/r/" + page.dataset.board + "/?creation=" + turn.id;
   const error = element("div", "", "board-form-error");
   error.setAttribute("role", "alert");
-  panel.append(title, detail, bar, remaining, problem, controls, error);
+  const results = element("details");
+  const feedback = element("textarea");
+  feedback.placeholder = "What should change in the plan?";
+  feedback.setAttribute("aria-label", "Requested changes");
+  feedback.maxLength = 4000;
+  feedback.rows = 2;
+  feedback.hidden = true;
+  feedback.value = feedbackDrafts.get(turn.id) || "";
+  feedback.oninput = () => feedbackDrafts.set(turn.id, feedback.value);
+  panel.append(title);
+  if (plan) panel.append(planDetails(page.dataset.board, plan));
+  if (!plan || plan.scope.create.length) panel.append(detail);
+  panel.append(bar, remaining, problem, results, feedback, controls, error);
   let timer;
   let sequence = 0;
   let version;
+  let historyKey;
   let sending = false;
 
   function action(name, command, primary = false) {
     const control = button(name, async () => {
       if (sending) return;
+      if (command === "REQUEST_CHANGES" && (feedback.hidden || !feedback.value.trim())) {
+        feedback.hidden = false;
+        control.textContent = "Send changes";
+        feedback.focus();
+        return;
+      }
       sequence++;
       clearTimeout(timer);
       sending = controls.inert = true;
       try {
-        const accepted = await submit(path, { command, version }, text => error.textContent = text);
+        const data = { command, version };
+        if (command === "REQUEST_CHANGES") data.feedback = feedback.value.trim();
+        const accepted = await submit(path, data, text => error.textContent = text);
         if (accepted) {
+          feedbackDrafts.delete(turn.id);
           version = null;
-          title.textContent = command === "PAUSE" || command === "STOP"
-            ? "Finishing the current batch…" : "Starting ticket creation…";
+          title.textContent = "Refreshing plan…";
         }
       } finally {
         sending = controls.inert = false;
@@ -125,26 +213,47 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
   }
 
   function render(state) {
-    if (version === state.revision) return;
+    const { decisions, edits, created } = state.history;
+    const changed = version !== state.revision;
     version = state.revision;
-    const total = state.estimate ? " of about " + state.estimate : "";
-    title.textContent = labels[state.status] + " · " + state.registered + total + " registered";
+    const count = status => edits.filter(edit => edit.outcome === status).length;
+    const done = count("COMPLETED") + state.registered;
+    const total = state.registered + edits.length;
+    const summary = done + " completed · " + count("SKIPPED") + " skipped · " + count("FAILED") + " failed";
+    title.textContent = labels[state.status] + (state.status === "PLAN"
+      ? state.estimate ? " · About " + state.estimate + " tickets" : "" : " · " + summary);
     bar.hidden = state.status !== "RUNNING" && state.status !== "PAUSED";
-    if (state.estimate) {
-      bar.max = Math.max(state.registered, state.estimate);
-      bar.value = state.registered;
+    bar.max = order.maximum;
+    bar.value = total;
+    results.hidden = !decisions.length && !edits.length && !created.length;
+    const log = element("summary", "Decisions and results" + (total ? " · " + total + " of " + order.maximum : ""));
+    const nextHistory = JSON.stringify(state.history);
+    if (historyKey !== nextHistory) {
+      historyKey = nextHistory;
+      results.replaceChildren(log, operationHistory(page.dataset.board, state.history));
     }
+    if (plan && state.status === "PLAN" && state.revision !== plan.revision) {
+      controls.replaceChildren();
+      title.textContent = "Plan changed. Reload to review it before approval.";
+      return;
+    }
+    if (!changed) return;
+    feedback.hidden = state.status !== "PLAN" || !feedback.value;
     remaining.textContent = state.remaining ? "Remaining work · " + state.remaining : "";
     remaining.hidden = !state.remaining;
     problem.textContent = state.error;
     problem.hidden = !state.error;
     controls.replaceChildren();
     if (!archived) {
-      if (state.status === "PLAN") action("Approve plan and create", "APPROVE", true);
+      if (state.status === "PLAN") {
+        action("Approve", "APPROVE", true);
+        action("Reject", "REJECT");
+        action(feedback.hidden ? "Request changes" : "Send changes", "REQUEST_CHANGES");
+      }
       if (state.status === "RUNNING") action("Pause", "PAUSE");
       if (state.status === "PAUSED") action("Resume", "RESUME", true);
-      if (["PLAN", "RUNNING", "PAUSED"].includes(state.status)) action("Stop", "STOP");
     }
+    if (["RUNNING", "PAUSED"].includes(state.status)) action("Stop", "STOP");
     if (state.registered) controls.append(view);
   }
 
@@ -162,13 +271,13 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
       if (signal.aborted || current !== sequence) return;
       controls.inert = false;
       render(state);
-      if (["COMPLETE", "STOPPED", "LIMIT"].includes(state.status)) return;
+      if (["COMPLETE", "STOPPED", "LIMIT", "REJECTED", "CHANGES_REQUESTED"].includes(state.status)) return;
       if (state.status === "RUNNING") delay = 1500;
     } catch {
       if (signal.aborted || current !== sequence) return;
       controls.inert = true;
       version = null;
-      title.textContent = "Could not refresh ticket creation. Retrying…";
+      title.textContent = "Could not refresh plan. Retrying…";
     }
     timer = setTimeout(refresh, delay);
   }

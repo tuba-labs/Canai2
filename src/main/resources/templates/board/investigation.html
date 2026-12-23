@@ -22,7 +22,7 @@
            th:text="|Dreaming · ${sourceDream.summary}|"></a>
         <span th:if="${draft}" id="dream-hint"> &middot; Evidence included on first send</span>
       </div>
-      <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only <span id="revision"></span></div>
+      <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only repository <span id="revision"></span></div>
       <div id="yolo-warning" th:hidden="${!chat.yolo}" role="status">
         <strong>YOLO · Unrestricted server access</strong>
         <p>Anyone with board access can authorize commands without a sandbox or routine permission prompts.

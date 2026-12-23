@@ -57,6 +57,7 @@ import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.investigation.KnowledgeDecisionDbo;
+import org.tubalabs.canai.board.investigation.TicketCreation;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge.Target;
@@ -356,22 +357,25 @@ class InvestigationController {
   @ResponseBody
   CreationProgress creation(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @PathVariable UUID turn) throws IOException {
-    final CreationStateDbo state = access.room(board, key).progress(turn);
+    final InvestigationRoom room = access.room(board, key);
+    final CreationStateDbo state = room.progress(turn);
     return new CreationProgress(state.revision(), state.status(), state.registered(),
-        state.estimate(), state.remaining(), state.error());
+        state.estimate(), state.remaining(), state.error(), room.history(turn));
   }
 
   record CreationProgress(UUID revision, CreationStateDbo.Status status, int registered,
-                          int estimate, String remaining, String error) {
+                          int estimate, String remaining, String error,
+                          TicketCreation.History history) {
   }
 
   @PostMapping("/{key}/creation/{turn}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void control(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @PathVariable UUID turn, @RequestParam UUID version,
-      @RequestParam InvestigationRoom.Command command, Principal principal) throws IOException {
+      @RequestParam InvestigationRoom.Command command,
+      @RequestParam(defaultValue = "") String feedback, Principal principal) throws IOException {
     access.room(board, key).control(turn, version, command,
-        principal == null ? "System" : principal.getName());
+        principal == null ? "System" : principal.getName(), feedback);
   }
 
   @GetMapping("/{key}/knowledge/{exchange}")

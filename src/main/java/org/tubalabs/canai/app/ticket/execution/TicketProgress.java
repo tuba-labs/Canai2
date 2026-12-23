@@ -77,7 +77,14 @@ public final class TicketProgress {
   }
 
   public Map<String, Estimate> forBoard(String board) {
-    final Map<UUID, Integer> positions = leases.positions(board);
+    return estimates(board, leases.positions(board));
+  }
+
+  public Map<String, Estimate> observe(String board) {
+    return estimates(board, leases.observePositions(board));
+  }
+
+  private Map<String, Estimate> estimates(String board, Map<UUID, Integer> positions) {
     final Map<String, Estimate> estimates = new HashMap<>();
     active.forEach((key, attempt) -> {
       if (key.boardId().equals(board) && attempt.type().reportsProgress()) {

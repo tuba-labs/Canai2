@@ -1,0 +1,93 @@
+package org.tubalabs.canai.board.investigation;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.investigation.Conversation.Turn;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
+
+/** Attempts publish their staged suggestions only when the exchange completes. */
+@RequiredArgsConstructor
+final class InvestigationSuggestions {
+  private final InvestigationFiles files;
+
+  void save(Turn turn, Optional<Proposals> drafts, Optional<KnowledgeRequest> knowledge,
+      Optional<BacklogPlan> plan) throws IOException {
+    final UUID exchange = turn.attempt().id();
+    final Path path = files.attempt(turn.message(), turn.attempt());
+    if (drafts.isPresent()) {
+      int number = 0;
+      for (final Proposal draft : drafts.get().tickets()) {
+        files.save(path.resolve("drafts").resolve(++number + ".yml"),
+            new DraftDbo(exchange, number, draft));
+      }
+    }
+    if (knowledge.isPresent()) {
+      files.save(path.resolve("suggestion.yml"), knowledge.get());
+    }
+    if (plan.isPresent()) {
+      final BacklogPlan value = plan.get();
+      for (final PlanTargetDbo target : value.candidates()) {
+        files.save(path.resolve("targets").resolve(target.id() + ".yml"), target);
+      }
+      files.save(path.resolve("plan.yml"), new PlanDbo(exchange, value.board(), value.scope(),
+          value.order(), value.revision()));
+    }
+  }
+
+  List<Proposal> drafts(Path path, UUID exchange) throws IOException {
+    final List<Proposal> result = new ArrayList<>();
+    final Path directory = path.resolve("drafts");
+    final int count = records(directory).size();
+    for (int i = 1; i <= count; i++) {
+      final DraftDbo item = files.read(directory.resolve(i + ".yml"), DraftDbo.class);
+      if (item.number() != i || !exchange.equals(item.exchange())) {
+        throw new IOException("Invalid draft identity.");
+      }
+      result.add(item.draft());
+    }
+    return List.copyOf(result);
+  }
+
+  private List<Path> records(Path directory) throws IOException {
+    return files.entries(directory).stream()
+        .filter(path -> !path.getFileName().toString().startsWith(".")).toList();
+  }
+
+  Optional<BacklogPlan> plan(Path path, TurnDbo message, UUID exchange) throws IOException {
+    final Path header = path.resolve("plan.yml");
+    if (!files.regular(header)) {
+      return Optional.empty();
+    }
+    final PlanDbo saved = files.read(header, PlanDbo.class);
+    final List<PlanTargetDbo> targets = new ArrayList<>();
+    for (final Path file : records(path.resolve("targets"))) {
+      final PlanTargetDbo item = files.read(file, PlanTargetDbo.class);
+      if (!file.getFileName().toString().equals(item.id() + ".yml")) {
+        throw new IOException("Invalid plan target.");
+      }
+      targets.add(item);
+    }
+    final BacklogPlan result = new BacklogPlan(exchange, message.investigationId(), message.id(),
+        saved.board(), saved.scope(),
+        message.kind() == TurnDbo.Kind.CHAT ? saved.order() : message.order().orElseThrow(),
+        targets);
+    if (!exchange.equals(saved.exchange()) || !result.revision().equals(saved.revision())) {
+      throw new IOException("The saved plan changed.");
+    }
+    return Optional.of(result);
+  }
+
+  private record PlanDbo(UUID exchange, String board, PlanScope scope, TicketOrder order,
+                         UUID revision) {
+  }
+
+  private record DraftDbo(UUID exchange, int number, Proposal draft) {
+  }
+}

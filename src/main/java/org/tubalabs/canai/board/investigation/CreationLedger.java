@@ -13,7 +13,11 @@ import org.tubalabs.canai.board.investigation.CreationBatch.Draft;
 import org.tubalabs.canai.board.investigation.CreationStateDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionAttempt.Item;
+import org.tubalabs.canai.board.ticket.BacklogChange;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.TicketWork;
+import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
 /** One writer per order. A saved review always takes precedence over another generation. */
@@ -43,24 +47,46 @@ public final class CreationLedger {
     final List<Entry> page = new ArrayList<>();
     for (int n = first; n <= receipts.size() && page.size() < CreationBatch.SIZE; n++) {
       final TicketId id = receipts.get(n).ticketId();
-      page.add(new Entry(n, id, tickets.metadata(id).title(), tickets.dependencies().list(id)));
+      final String title = tickets.metadata(id).type() == TicketType.YOLO
+          ? "Private ticket" : EvidenceText.safe(tickets.metadata(id).title());
+      page.add(new Entry(n, id, title, tickets.dependencies().list(id).stream()
+          .filter(link -> tickets.metadata(link).type() != TicketType.YOLO).toList()));
     }
     return page;
   }
 
-  public void stage(CreationStateDbo state, CreationBatch batch) throws IOException {
+  public Optional<BacklogPlan> plan() {
+    return creation.plan();
+  }
+
+  public List<PlanOperationDbo> edits() throws IOException {
+    return creation.operations.history();
+  }
+
+  public synchronized PlanOperationDbo edit(CreationStateDbo state, BacklogChange change)
+      throws IOException {
+    if (state.status() != Status.RUNNING || !state.equals(creation.read())
+        || staged != null || pending().isPresent() || state.registered() != receipts.size()) {
+      throw new InvestigationConflict("Review the current plan before editing.");
+    }
+    return creation.operations.apply(tickets, state, change);
+  }
+
+  public synchronized void stage(CreationStateDbo state, CreationBatch batch) throws IOException {
     if (state.status() != Status.RUNNING || !state.equals(creation.read()) || staged != null
         || receipts.size() != state.registered() || pending().isPresent()) {
       throw new InvestigationConflict("Check the current order before submitting another batch.");
     }
-    if (batch.tickets().size() > creation.maximum() - state.registered()) {
+    final int remaining = creation.maximum() - state.registered() - creation.operations.settled().size();
+    if (batch.tickets().size() > remaining) {
       throw new IllegalArgumentException("Maximum tickets exceeded. Submit at most "
-          + (creation.maximum() - state.registered()) + " more tickets including prerequisites.");
+          + remaining + " more tickets including prerequisites.");
     }
     final List<Item> items = new ArrayList<>();
     final Set<TicketId> required = new HashSet<>();
     for (final Draft draft : batch.tickets()) {
       final Selection edit = draft.selection(creation.order, receipts.size() + items.size() + 1);
+      requireType(edit);
       edit.validate(creation.context, List.of());
       for (final int number : edit.dependsOn()) {
         if (number <= receipts.size()) {
@@ -80,11 +106,19 @@ public final class CreationLedger {
     staged = attempt;
   }
 
+  private void requireType(Selection edit) {
+    final TicketWork work = Optional.ofNullable(edit.work()).orElse(TicketWork.IMPLEMENTATION);
+    if (plan().filter(value -> !value.scope().create().contains(work.type())).isPresent()) {
+      throw new InvestigationConflict("Ticket type outside the approved plan.");
+    }
+  }
+
   private Optional<PromotionAttempt> pending() throws IOException {
     return creation.store.attempts.pending(creation.turn.message());
   }
 
   public boolean recover(CreationStateDbo state) throws IOException {
+    creation.operations.reconcile(tickets);
     final Optional<PromotionAttempt> saved = pending();
     if (saved.isEmpty()
         || saved.get().items().getLast().selection().number() <= state.registered()) {
@@ -102,7 +136,13 @@ public final class CreationLedger {
 
   public void publish(CreationStateDbo state) throws IOException {
     if (staged == null) {
-      throw new InvestigationConflict("No batch received. Check the engine and resume.");
+      if (plan().filter(value -> value.scope().edits()).isPresent() && !edits().isEmpty()
+          && state.equals(creation.read()) && pending().isEmpty()) {
+        creation.operations.reconcile(tickets);
+        creation.save(state.toBuilder().status(Status.COMPLETE).build());
+        return;
+      }
+      throw new InvestigationConflict("No operations received. Check the engine and resume.");
     }
     publish(state, staged, false);
     staged = null;
@@ -113,8 +153,9 @@ public final class CreationLedger {
     final Coverage coverage = creation.files.read(creation.directory().resolve("coverage.yml"),
         Coverage.class);
     final int count = Math.addExact(state.registered(), attempt.items().size());
+    final int total = Math.addExact(count, edits().size());
     if (state.status() != Status.RUNNING || !state.equals(creation.read())
-        || !coverage.batch().equals(attempt.id()) || count > creation.maximum()
+        || !coverage.batch().equals(attempt.id()) || total > creation.maximum()
         || attempt.items().size() > CreationBatch.SIZE) {
       throw new InvestigationConflict("Check the interrupted registration against its plan.");
     }
@@ -132,7 +173,7 @@ public final class CreationLedger {
           creation.turn, attempt, receipts, state.user());
     }
     final Status next = coverage.complete() ? Status.COMPLETE
-        : count == creation.maximum() ? Status.LIMIT : Status.RUNNING;
+        : total == creation.maximum() ? Status.LIMIT : Status.RUNNING;
     final String error = next == Status.LIMIT
         ? "Maximum reached. Start a new order for the remaining work." : "";
     creation.save(state.toBuilder().registered(count).remaining(coverage.remaining())
@@ -149,6 +190,7 @@ public final class CreationLedger {
       if (item.editor().isPresent() || !draft.selection(creation.order, expected++).equals(edit)) {
         throw new InvestigationConflict("Review changed registration options before resuming.");
       }
+      requireType(edit);
       edit.validate(creation.context, List.of());
     }
   }

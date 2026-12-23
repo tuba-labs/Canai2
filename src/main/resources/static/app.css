@@ -866,6 +866,26 @@ textarea#interview-answer, .interview-comment textarea {
   border-block: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
+.plan-fields {
+  display: grid;
+  grid-template-columns: minmax(8rem, 22%) minmax(0, 1fr);
+  gap: .4rem 1rem;
+  margin: .25rem 0;
+}
+.plan-fields dt { color: var(--muted); }
+.plan-fields dd { margin: 0; white-space: pre-wrap; }
+.plan-fields ul, .plan-results {
+  max-height: 13rem;
+  overflow: auto;
+  margin: .35rem 0;
+  padding-inline-start: 1.25rem;
+}
+.creation-progress summary { cursor: pointer; }
+.creation-progress textarea { width: 100%; resize: vertical; }
+@media (max-width: 540px) {
+  .plan-fields { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+  .plan-fields dd { margin-bottom: .4rem; }
+}
 .creation-progress .board-form-error:empty { display: none; }
 .creation-progress progress { width: 100%; accent-color: var(--green); }
 .creation-progress .chat-actions a { margin-inline-start: auto; }

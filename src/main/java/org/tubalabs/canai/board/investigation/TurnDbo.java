@@ -30,7 +30,8 @@ public record TurnDbo(@NonNull UUID investigationId, @NonNull UUID id, int seque
   }
 
   public boolean automatic() {
-    return (kind == Kind.SINGLE || kind == Kind.BREAKDOWN)
+    return (kind == Kind.SINGLE || kind == Kind.BREAKDOWN
+        || kind == Kind.CHAT && interview.isEmpty())
         && order.filter(TicketOrder::automatic).isPresent();
   }
 

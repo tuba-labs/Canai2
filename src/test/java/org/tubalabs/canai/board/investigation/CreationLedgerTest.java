@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,7 +14,9 @@ import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.investigation.CreationBatch.Draft;
 import org.tubalabs.canai.board.investigation.CreationStateDbo.Status;
+import org.tubalabs.canai.board.investigation.PlanOperationDbo.Outcome;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.BacklogChange;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -61,6 +64,59 @@ class CreationLedgerTest extends TicketRepositoryFixture {
 
   private static CreationBatch batch(Draft... drafts) {
     return new CreationBatch(List.of(drafts), "More trees", false);
+  }
+
+  @Test
+  void reconcilesLostEditAcknowledgementAndCountsItAgainstNextBatch() throws IOException {
+    final TicketId ticket = create().id();
+    final InvestigationStore chats = new InvestigationStore(checkout);
+    final UUID id = chats.create("Priorities").id();
+    final TurnDbo message = chats.begin(chats.read(id), Kind.CHAT, "Unblock work", List.of(),
+        Optional.empty());
+    final Conversation current = chats.read(id);
+    final Conversation.Turn latest = current.latest().orElseThrow();
+    final PlanScope scope = new PlanScope("Unblock work", "Postpone independent work", 2,
+        List.of(TicketType.IMPLEMENTATION), List.of(ticket), List.of(TicketPriority.LOW),
+        List.of(), List.of());
+    final BacklogPlan plan = BacklogPlan.prepare("board", current, scope, store.display(),
+        DEFAULTS, ENGINE, List.of(), false);
+    chats.exchanges().suggestions(latest, Optional.empty(), Optional.empty(), Optional.of(plan));
+    final InvestigationFiles files = new InvestigationFiles(checkout);
+    files.writeText(files.attempt(message, latest.attempt()).resolve("response.txt"),
+        "{\"answer\":\"Review the plan.\"}");
+    chats.exchanges().finish(message, ExchangeDbo.Status.COMPLETED, Optional.empty(),
+        Optional.empty());
+    final TicketCreation creation = chats.creation(chats.read(id), message.id());
+    final CreationLedger ledger = creation.ledger(store);
+    final BacklogChange change = new BacklogChange(ticket, "LOW", List.of(), List.of(),
+        List.of(), List.of());
+    assertThatThrownBy(() -> ledger.edit(creation.read(), change))
+        .isInstanceOf(InvestigationConflict.class);
+    final CreationStateDbo state = creation.save(creation.read().toBuilder().status(Status.RUNNING)
+        .user("Reviewer").build());
+    final PlanOperationDbo result = ledger.edit(state, change);
+    assertThat(result.outcome()).isEqualTo(Outcome.COMPLETED);
+    final Path metadata = creation.directory().resolve("operations").resolve(result.id().toString())
+        .resolve("metadata.yml");
+    files.save(metadata, result.toBuilder().outcome(Outcome.PENDING).build());
+    open();
+    final InvestigationStore restored = new InvestigationStore(checkout);
+    final TicketCreation resumed = restored.creation(restored.read(id), message.id());
+    final CreationLedger recovered = resumed.ledger(store);
+    assertThat(recovered.recover(state)).isFalse();
+    assertThat(recovered.edit(state, change).id()).isEqualTo(result.id());
+    assertThat(recovered.edits()).singleElement().satisfies(edit ->
+        assertThat(edit.outcome()).isEqualTo(Outcome.COMPLETED));
+    assertThat(store.metadata(ticket).version()).isEqualTo(2);
+    assertThatThrownBy(() -> recovered.stage(state, batch(draft(1), draft(2, 1))))
+        .hasMessageContaining("Maximum");
+    assertThatThrownBy(() -> recovered.stage(state, batch(typed(1,
+        new TicketWork(TicketType.YOLO, "", ""))))).hasMessageContaining("outside");
+    recovered.stage(state, batch(draft(1)));
+    recovered.publish(state);
+    assertThat(resumed.read().status()).isEqualTo(Status.LIMIT);
+    assertThat(store.tickets().listActive()).hasSize(2);
+    assertThat(store.metadata(recovered.page(1).getFirst().id()).ready()).isFalse();
   }
 
   @Test

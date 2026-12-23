@@ -2,7 +2,11 @@ package org.tubalabs.canai.board.investigation;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -14,6 +18,7 @@ public final class TicketCreation {
   final Turn turn;
   final TicketOrder order;
   final Conversation context;
+  final PlanOperations operations = new PlanOperations(this);
 
   TicketCreation(InvestigationStore store, InvestigationFiles files, Conversation chat, UUID id) {
     this.store = store;
@@ -30,6 +35,10 @@ public final class TicketCreation {
     return context;
   }
 
+  public Optional<BacklogPlan> plan() {
+    return turn.backlogPlan();
+  }
+
   public int maximum() {
     return turn.message().kind() == TurnDbo.Kind.SINGLE ? 1 : order.maximum();
   }
@@ -39,15 +48,45 @@ public final class TicketCreation {
   }
 
   public CreationStateDbo read() throws IOException {
+    if (plan().isPresent() && !plan().equals(new InvestigationSuggestions(files).plan(
+        files.attempt(turn.message(), turn.attempt()), turn.message(), turn.attempt().id()))) {
+      throw new IOException("The approved plan changed.");
+    }
     final Path file = directory().resolve("creation.yml");
     if (!files.regular(file)) {
       return CreationStateDbo.plan(turn);
     }
     final CreationStateDbo saved = files.read(file, CreationStateDbo.class);
-    if (!saved.attempt().equals(turn.attempt().id())) {
+    if (!saved.attempt().equals(turn.attempt().id())
+        || saved.planRevision() != null && !saved.planRevision().equals(
+            plan().map(BacklogPlan::revision).orElse(turn.attempt().id()))
+        || plan().isPresent() && saved.planRevision() == null) {
       throw new IOException("Mismatched creation plan.");
     }
     return saved;
+  }
+
+  public void decide(CreationStateDbo state, String command, String user, String feedback)
+      throws IOException {
+    final PlanDecisionDbo decision = new PlanDecisionDbo(state.attempt(), state.revision(),
+        UUID.randomUUID(), Instant.now(), command, user, feedback);
+    files.save(directory().resolve("decisions").resolve(decision.id().toString())
+        .resolve("metadata.yml"), decision);
+  }
+
+  public record History(List<PlanDecisionDbo> decisions, List<PlanOperationDbo> edits,
+                        List<PromotionDbo> created) {
+  }
+
+  public History history() throws IOException {
+    final List<PlanDecisionDbo> decisions = new ArrayList<>();
+    for (final Path dir : files.children(directory().resolve("decisions"))) {
+      decisions.add(files.read(dir.resolve("metadata.yml"), PlanDecisionDbo.class));
+    }
+    decisions.sort(Comparator.comparing(PlanDecisionDbo::at));
+    return new History(List.copyOf(decisions), operations.history(), receipts().stream()
+        .filter(PromotionDbo::published).sorted(Comparator.comparingInt(PromotionDbo::number))
+        .toList());
   }
 
   public CreationStateDbo save(CreationStateDbo state) throws IOException {

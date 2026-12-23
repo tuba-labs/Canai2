@@ -8,15 +8,20 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
 import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
-import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
+import org.tubalabs.canai.app.agent.AgentJson;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.CreationSession;
 import org.tubalabs.canai.board.investigation.CreationBatch;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.investigation.PlanOperationDbo;
+import org.tubalabs.canai.board.ticket.BacklogChange;
+import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 
 @Component
 final class CreationTools implements BoardToolSet {
@@ -43,8 +48,19 @@ final class CreationTools implements BoardToolSet {
         "attachmentIds", Map.of("type", "array", "items", text, "uniqueItems", true),
         "dependsOn", Map.of("type", "array", "items", number, "uniqueItems", true)));
     return List.of(tool(board, "inspect_creation", true,
-        "Read coverage and up to 25 registered tickets starting at first (one-based).",
+        "Read remaining limit and up to 25 entries per list (registered, eligible, edits) "
+            + "starting at first (one-based).",
         schema(Map.of("first", number))),
+        tool(board, "edit_backlog_ticket", false,
+            "Apply one combined edit per eligible ticket. Use empty priority or [] to preserve "
+                + "fields. Each attempted ticket consumes one slot. Identical retries return "
+                + "the recorded result. Only approved values and links are allowed.",
+            schema(Map.of("ticket", text,
+                "priority", ProposalTools.choices("", "LOW", "MEDIUM", "HIGH", "EMERGENCY"),
+                "addCategories", ProposalTools.array(text),
+                "removeCategories", ProposalTools.array(text),
+                "addDependencies", ProposalTools.array(text),
+                "removeDependencies", ProposalTools.array(text)))),
         tool(board, "submit_ticket_batch", false,
             "Stage the next 1–25 tickets. Use distinct earlier absolute numbers in dependsOn. "
                 + "Summarize remaining work. Set complete only after covering the entire order.",
@@ -62,24 +78,35 @@ final class CreationTools implements BoardToolSet {
   private static BoardTool tool(BoardBaseDbo board, String name, boolean read, String help,
       Map<String, Object> schema) {
     final Tool tool = Tool.builder(name, schema).description(help)
-        .annotations(ToolAnnotations.builder().readOnlyHint(read).destructiveHint(false)
+        .annotations(ToolAnnotations.builder().readOnlyHint(read)
+            .destructiveHint(name.equals("edit_backlog_ticket"))
             .openWorldHint(false).build()).build();
     return new BoardTool(tool, BoardTool.Access.CREATION, (context, request) ->
-        call(board, context, read, request.arguments()));
+        call(board, context, name, request.arguments()));
+  }
+
+  static Optional<CreationSession> session(McpTransportContext context, String name) {
+    return BoardMcpController.scope(context)
+        .filter(scope -> scope.origin() == Origin.MANAGED && scope.expires().isAfter(Instant.now()))
+        .flatMap(scope -> scope.creation().filter(owner -> owner.permits(scope.board(), name)));
   }
 
   private static CallToolResult call(BoardBaseDbo board, McpTransportContext context,
-      boolean read, Map<String, Object> args) {
-    final Optional<CreationSession> session = BoardMcpController.scope(context)
-        .filter(scope -> scope.board().equals(board)).flatMap(Scope::creation)
-        .filter(owner -> owner.available(board));
+      String name, Map<String, Object> args) {
+    final Optional<CreationSession> session = session(context, name)
+        .filter(owner -> owner.permits(board, name));
     if (session.isEmpty()) {
       return error("NOT_AUTHORIZED");
     }
     try {
-      if (read) {
+      if (name.equals("edit_backlog_ticket")) {
+        final BacklogChange change = JSON.convertValue(args, BacklogChange.class);
+        final PlanOperationDbo result = session.get().edit(board, change);
+        return CallToolResult.builder().addTextContent(AgentJson.encode(result)).build();
+      }
+      if (name.equals("inspect_creation")) {
         final int first = JSON.convertValue(args.get("first"), Integer.class);
-        final String page = JSON.writeValueAsString(session.get().inspect(board, first));
+        final String page = AgentJson.encode(session.get().inspect(board, first));
         return CallToolResult.builder().addTextContent(page).build();
       }
       session.get().submit(board, JSON.convertValue(args, CreationBatch.class));
@@ -88,7 +115,7 @@ final class CreationTools implements BoardToolSet {
       return error(e.getMessage());
     } catch (final IllegalArgumentException | NullPointerException e) {
       return error("Check batch size, next number, fields, attachments and earlier dependencies.");
-    } catch (final IOException e) {
+    } catch (final IOException | TicketStorageException e) {
       return error("Storage unavailable. Check coverage before retrying.");
     }
   }

@@ -3,7 +3,6 @@ package org.tubalabs.canai.app.investigation;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -12,7 +11,10 @@ import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
@@ -23,14 +25,12 @@ import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
-import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TicketCreation;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.prompts.InvestigationPrompt;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
-import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -46,7 +46,6 @@ import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
-import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.GitInvestigation;
 
 @Component
@@ -60,6 +59,8 @@ public class InvestigationRunner {
   private final HarnessRegistry harnesses;
   private final InvestigationLogs logs;
   private final HarnessRunManager runs;
+  private final BoardTicketManager tickets;
+  private final BoardMemoryManager memories;
 
   record Updates(Consumer<HarnessProgress> progress, HarnessRequest.ResponseText responseText,
                  Runnable discard, PreparationTimer timer) {
@@ -118,8 +119,8 @@ public class InvestigationRunner {
     final EngineChoice choice = engine(board, chat, previous);
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
-    if (turn.automatic() && !harness.supportsBoardMcp()) {
-      throw new AgentException("Automatic ticket creation requires an MCP investigation engine.");
+    if (fork && !harness.supportsBoardMcp()) {
+      throw new AgentException("Ticket drafts require an MCP investigation engine.");
     }
     final Path checkout = boards.sourceCheckoutDirectory(board);
     final Path directory = logs.directory(board, turn.investigationId())
@@ -168,28 +169,21 @@ public class InvestigationRunner {
     if (store.local()) {
       final HarnessRun run = runs.privateInvestigation(board, request, () -> harness.start(request));
       result = runs.awaitConversation(harness, run, updates.discard(), started);
+    } else if (!interview && harness.supportsBoardMcp()) {
+      try (final ProposalSession session = new ProposalSession(board, chat, tickets, settings,
+          memories, choice)) {
+        result = runs.propose(board, harness, request, updates.discard(), started,
+            rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
+                choice, rendered.type().name(), chat.categories()), session);
+        session.save(store.exchanges());
+      }
     } else {
       result = runs.converse(board, harness, request, updates.discard(), started,
           rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
               choice, rendered.type().name(), chat.categories()));
     }
     store.exchanges().record(turn, result);
-    final PromptReply reply = rendered.validateReply(result.response());
-    if (reply instanceof PromptReply.Proposals proposals) {
-      for (final PromptReply.Proposal proposal : proposals.tickets()) {
-        final PromptReply.Proposal resolved = turn.order().map(order -> order.apply(proposal))
-            .orElse(proposal);
-        if (resolved.work().type() == TicketType.YOLO
-            && (!yolo || !"codex".equals(resolved.implementationEngine().harness()))) {
-          throw new IllegalArgumentException("YOLO requires board enablement and Codex.");
-        }
-      }
-      final List<UUID> files = chat.files().map(InvestigationFileDbo::id).toList();
-      if (turn.kind() == Kind.SINGLE && proposals.tickets().size() != 1
-          || proposals.tickets().stream().anyMatch(item -> !files.containsAll(item.attachmentIds()))) {
-        throw new IllegalArgumentException("Invalid ticket breakdown or attachment.");
-      }
-    }
+    rendered.validateReply(result.response());
     final UUID id = result.threadId().orElseThrow(() -> new AgentException("Missing session."));
     if (thread.isPresent() && thread.get().id().equals(id) == fork) {
       throw new AgentException("Unexpected session returned by the investigation engine.");
@@ -208,7 +202,8 @@ public class InvestigationRunner {
         plan.commit().orElseThrow(), Optional.empty(), store.references(context, true),
         InvestigationContext.ticketInstructions(context, settings.yolo(board).enabled())
             + InvestigationContext.transcript(context));
-    final String prompt = prompts.forBoard(board).creationBatch(input, state, creation.maximum());
+    final String prompt = prompts.forBoard(board).creationBatch(input, state, creation.maximum(),
+        creation.plan().map(planScope -> AgentJson.encode(planScope.scope())));
     final UUID batch = UUID.randomUUID();
     final Path directory = logs.directory(board, context.header().id()).resolve(batch.toString());
     final HarnessRequest request = new HarnessRequest(choice, prompt,
@@ -221,8 +216,8 @@ public class InvestigationRunner {
     final EngineChoice choice = engine(board, chat, chat.lastAnswer());
     if (harnesses.find(choice.harness()).filter(Harness::enabled)
         .filter(Harness::supportsBoardMcp).isEmpty()) {
-      throw new IllegalArgumentException("Automatic registration needs an investigation engine "
-          + "with board MCP access. Turn off automatic registration to review suggestions.");
+      throw new IllegalArgumentException("Drafting needs an investigation engine "
+          + "with board MCP access.");
     }
   }
 

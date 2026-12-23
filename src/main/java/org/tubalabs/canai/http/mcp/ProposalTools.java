@@ -1,0 +1,113 @@
+package org.tubalabs.canai.http.mcp;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import io.modelcontextprotocol.common.McpTransportContext;
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import io.modelcontextprotocol.spec.McpSchema.Tool;
+import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
+import java.io.IOException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.investigation.ProposalSession;
+import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.investigation.PlanScope;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.prompts.RewriteEngines;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.prompts.contract.TicketDraftSchema;
+
+@Component
+@RequiredArgsConstructor
+final class ProposalTools implements BoardToolSet {
+  private static final JsonMapper JSON = new JsonMapper();
+  private final HarnessRegistry engines;
+
+  @Override
+  public List<BoardTool> tools(BoardBaseDbo board) {
+    final Map<String, Object> text = Map.of("type", "string", "pattern", "\\S", "maxLength", 4000);
+    final Map<String, Object> links = array(Map.of("type", "string",
+        "pattern", "^CA-[0-9]{6}-[A-HJ-NP-Z2-9]{6}$"));
+    final Map<String, Object> drafts = JSON.convertValue(TicketDraftSchema.input(
+        RewriteEngines.choices(engines, List.of())), new TypeReference<>() {});
+    return List.of(tool(board, ProposalSession.Tool.STAGE_TICKET_DRAFTS, drafts,
+        "Stage one editable draft or breakdown for explicit review. No registration. "
+            + "Use distinct earlier one-based dependsOn numbers and relevant attachments."),
+        tool(board, ProposalSession.Tool.STAGE_KNOWLEDGE, required(Map.of(
+            "kind", choices("PRODUCT", "LESSON"), "category", text, "summary", text,
+            "content", Map.of("type", "string", "pattern", "\\S"))),
+            "Stage one durable rule or lesson for human review. Never saves or approves it."),
+        tool(board, ProposalSession.Tool.PROPOSE_BACKLOG_PLAN, required(Map.of(
+            "objective", text, "consequences", text,
+            "maximum", Map.of("type", "integer", "minimum", 1),
+            "create", array(choices("IMPLEMENTATION", "MICRO_IMPLEMENTATION", "MAINTENANCE",
+                "YOLO")), "targets", links, "dependencies", links, "categories", array(text),
+            "priorities", array(choices("LOW", "MEDIUM", "HIGH", "EMERGENCY")))),
+            "Propose one plan for human approval. Each nonempty list permits creation of those "
+                + "types, setting those priorities, or adding/removing those existing categories "
+                + "or prerequisite IDs. Empty targets selects all eligible To do tickets now. "
+                + "Maximum counts edits and created tickets including prerequisites. "
+                + "Chat can create only implementation and micro tickets. An automatic order "
+                + "can only create, using the requested maximum. Use [] for unused lists."));
+  }
+
+  static Map<String, Object> required(Map<String, Object> fields) {
+    return Map.of("type", "object", "properties", fields, "additionalProperties", false,
+        "required", List.copyOf(fields.keySet()));
+  }
+
+  static Map<String, Object> array(Map<String, Object> items) {
+    return Map.of("type", "array", "items", items, "uniqueItems", true);
+  }
+
+  static Map<String, Object> choices(String... values) {
+    return Map.of("type", "string", "enum", List.of(values));
+  }
+
+  static Optional<ProposalSession> session(McpTransportContext context, String name) {
+    final ProposalSession.Tool tool = ProposalSession.Tool.valueOf(name.toUpperCase(Locale.ROOT));
+    return BoardMcpController.scope(context)
+        .filter(scope -> scope.origin() == Origin.MANAGED && scope.expires().isAfter(Instant.now()))
+        .flatMap(scope -> scope.proposals().filter(owner -> owner.permits(scope.board(), tool)));
+  }
+
+  private static BoardTool tool(BoardBaseDbo board, ProposalSession.Tool type,
+      Map<String, Object> schema, String help) {
+    final String name = type.name().toLowerCase(Locale.ROOT);
+    final Tool tool = Tool.builder(name, schema).description(help)
+        .annotations(ToolAnnotations.builder().readOnlyHint(true).destructiveHint(false)
+            .openWorldHint(false).build()).build();
+    return new BoardTool(tool, BoardTool.Access.PROPOSAL, (context, request) -> {
+      final Optional<ProposalSession> session = session(context, name)
+          .filter(owner -> owner.permits(board, type));
+      if (session.isEmpty()) {
+        return error("NOT_AUTHORIZED");
+      }
+      final ProposalSession owner = session.get();
+      final Map<String, Object> args = request.arguments();
+      try {
+        switch (type) {
+          case STAGE_TICKET_DRAFTS -> owner.stage(board, TicketDraftSchema.parse(args));
+          case STAGE_KNOWLEDGE -> owner.stage(board, JSON.convertValue(args, KnowledgeRequest.class));
+          case PROPOSE_BACKLOG_PLAN -> owner.stage(board, JSON.convertValue(args, PlanScope.class));
+        }
+        return CallToolResult.builder().addTextContent("Staged for review with this answer.").build();
+      } catch (final InvestigationConflict conflict) {
+        return error(conflict.getMessage());
+      } catch (final IOException | RuntimeException invalid) {
+        return error("Check eligible tickets, allowed values, attachments and dependencies.");
+      }
+    });
+  }
+
+  private static CallToolResult error(String message) {
+    return CallToolResult.builder().isError(true).addTextContent(message).build();
+  }
+}

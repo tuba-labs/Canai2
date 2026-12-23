@@ -10,8 +10,11 @@ import org.tubalabs.canai.board.investigation.CreationBatch;
 import org.tubalabs.canai.board.investigation.CreationLedger;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.investigation.PlanOperationDbo;
+import org.tubalabs.canai.board.investigation.PlanTargetDbo;
+import org.tubalabs.canai.board.ticket.BacklogChange;
 
-/** A single invocation can submit only its next batch. No caller-supplied target identifiers. */
+/** One execution attempt can edit reviewed targets and submit at most one batch. */
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class CreationSession implements AutoCloseable {
   private final BoardBaseDbo board;
@@ -23,17 +26,45 @@ public final class CreationSession implements AutoCloseable {
   private boolean submitted;
 
   public synchronized boolean available(BoardBaseDbo target) {
-    return board.equals(target) && !closed && active.getAsBoolean();
+    return board.equals(target) && !closed && active.getAsBoolean()
+        && ledger.plan().map(plan -> plan.board().equals(target.id())
+            && plan.exchange().equals(state.attempt())).orElse(true);
+  }
+
+  public synchronized boolean permits(BoardBaseDbo target, String tool) {
+    if (!available(target)) {
+      return false;
+    }
+    return switch (tool) {
+      case "inspect_creation" -> true;
+      case "submit_ticket_batch" -> ledger.plan().map(plan -> !plan.scope().create().isEmpty())
+          .orElse(true);
+      case "edit_backlog_ticket" -> ledger.plan().map(plan -> plan.scope().edits()).orElse(false);
+      default -> false;
+    };
+  }
+
+  public synchronized PlanOperationDbo edit(BoardBaseDbo target, BacklogChange change)
+      throws IOException {
+    if (submitted || !permits(target, "edit_backlog_ticket")) {
+      throw new InvestigationConflict("No active authorization for backlog edits.");
+    }
+    return ledger.edit(state, change);
   }
 
   public record Coverage(int registered, int maximum, String remaining, boolean submitted,
-                         List<CreationLedger.Entry> tickets) {
+                         List<CreationLedger.Entry> tickets, List<PlanTargetDbo> eligible,
+                         List<PlanOperationDbo> edits, int remainingLimit) {
   }
 
-  public synchronized Coverage inspect(BoardBaseDbo target, int first) {
+  public synchronized Coverage inspect(BoardBaseDbo target, int first) throws IOException {
     check(target);
+    final List<PlanOperationDbo> edits = ledger.edits();
     return new Coverage(state.registered(), maximum, state.remaining(), submitted,
-        ledger.page(first));
+        ledger.page(first), ledger.plan().stream().flatMap(plan -> plan.candidates().stream())
+            .skip(first - 1L).limit(CreationBatch.SIZE).toList(),
+        edits.stream().skip(first - 1L).limit(CreationBatch.SIZE).toList(),
+        maximum - state.registered() - edits.size());
   }
 
   public synchronized void submit(BoardBaseDbo target, CreationBatch batch) throws IOException {

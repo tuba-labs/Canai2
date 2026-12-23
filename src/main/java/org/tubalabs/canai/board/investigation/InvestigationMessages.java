@@ -128,24 +128,36 @@ final class InvestigationMessages {
     String answer = "";
     Optional<KnowledgeRequest> request = Optional.empty();
     Optional<PromptReply.Interview> assessment = Optional.empty();
+    Optional<BacklogPlan> plan = Optional.empty();
     List<PromptReply.Proposal> drafts = List.of();
     if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT
         && message.kind() != Kind.REJECT) {
-      final String raw = files.text(files.attempt(message, current).resolve("response.txt"));
+      final Path path = files.attempt(message, current);
+      final String raw = files.text(path.resolve("response.txt"));
+      final InvestigationSuggestions suggestions = new InvestigationSuggestions(files);
+      plan = suggestions.plan(path, message, current.id());
+      if (plan.isPresent()) {
+        message = message.toBuilder().order(Optional.of(plan.get().order())).build();
+      }
       if (message.interview().isPresent()) {
         final PromptReply.Interview reply = JSON.readValue(raw, PromptReply.Interview.class);
         answer = reply.markdown();
         assessment = Optional.of(reply);
-      } else if (message.kind().answer() || message.automatic()) {
-        final PromptReply.Answer reply = JSON.readValue(raw, PromptReply.Answer.class);
-        answer = reply.answer();
-        if (message.kind() == Kind.CHAT && reply.saveRequest() != null
-            && !files.occupied(files.attempt(message, current).resolve("knowledge.yml"))) {
-          request = Optional.of(reply.saveRequest());
-        }
       } else {
-        final List<PromptReply.Proposal> proposals =
-            JSON.readValue(raw, PromptReply.Proposals.class).tickets();
+        final boolean legacyDrafts = !message.kind().answer() && !message.automatic()
+            && !files.directory(path.resolve("drafts"));
+        if (!legacyDrafts) {
+          final PromptReply.Answer reply = JSON.readValue(raw, PromptReply.Answer.class);
+          answer = reply.answer();
+          if (message.kind() == Kind.CHAT && !files.occupied(path.resolve("knowledge.yml"))) {
+            final Path file = path.resolve("suggestion.yml");
+            request = files.regular(file) ? Optional.of(files.read(file, KnowledgeRequest.class))
+                : Optional.ofNullable(reply.saveRequest());
+          }
+        }
+        final List<PromptReply.Proposal> proposals = legacyDrafts
+            ? JSON.readValue(raw, PromptReply.Proposals.class).tickets()
+            : suggestions.drafts(path, current.id());
         drafts = message.order().map(order -> proposals.stream().map(order::apply).toList())
             .orElse(proposals);
       }
@@ -156,6 +168,6 @@ final class InvestigationMessages {
         message.automatic() ? List.of() : attempts.pending(message).stream()
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
-        assessment, request, live.list(message, history));
+        assessment, request, live.list(message, history), plan);
   }
 }

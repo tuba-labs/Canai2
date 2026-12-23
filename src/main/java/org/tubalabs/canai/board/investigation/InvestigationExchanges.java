@@ -12,9 +12,11 @@ import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 
 @RequiredArgsConstructor
 public final class InvestigationExchanges {
@@ -79,6 +81,15 @@ public final class InvestigationExchanges {
     files.writeText(files.attempt(turn, current).resolve("prompt.md"), prompt);
     save(turn, current.toBuilder().branch(branch).commit(commit)
         .engine(Optional.of(engine)).guidance(guidance).build());
+  }
+
+  public void suggestions(Conversation.Turn turn, Optional<Proposals> drafts,
+      Optional<KnowledgeRequest> knowledge, Optional<BacklogPlan> plan) throws IOException {
+    final ExchangeDbo current = latest(turn.message());
+    if (!current.id().equals(turn.attempt().id()) || current.status() != Status.RUNNING) {
+      throw new InvestigationConflict("This message already ended.");
+    }
+    new InvestigationSuggestions(files).save(turn, drafts, knowledge, plan);
   }
 
   public void record(TurnDbo turn, HarnessResult result) throws IOException {
