@@ -1637,6 +1637,9 @@ details.dependency-review { margin-block: .6rem; }
   padding-block: clamp(1rem, 2vw, 1.65rem);
 }
 
+/* Keep the tab row the same width when only some sections need a scrollbar. */
+:root:has(.board-settings-nav) { scrollbar-gutter: stable; }
+
 .board-settings-page {
   max-inline-size: 1200px;
   margin-inline: auto;
@@ -2385,7 +2388,7 @@ details.dependency-review { margin-block: .6rem; }
 }
 .prompt-settings summary { cursor: pointer; padding-block: .37rem; }
 .prompt-settings .settings-editor + .settings-group { border-top: 1px solid var(--line); }
-.permissions-page { max-inline-size: 1040px; margin-inline: auto; }
+.permissions-page:not(.board-settings-page) { max-inline-size: 1040px; margin-inline: auto; }
 #save-yolo:disabled { opacity: .6; cursor: default; background: var(--green); }
 .permission-preview > div, .permission-row dd { padding-block: .37rem; margin: 0; }
 .permission-preview :is(span, a) + a, .permission-links a { margin-inline-start: .75rem; }
