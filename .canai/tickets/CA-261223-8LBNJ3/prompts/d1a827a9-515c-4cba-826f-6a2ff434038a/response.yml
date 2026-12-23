@@ -1,0 +1,18 @@
+ticketId: "CA-261223-8LBNJ3"
+id: "d1a827a9-515c-4cba-826f-6a2ff434038a"
+successfullyCalled: true
+timestamp: "2026-12-23T17:35:20.8198266Z"
+tokenUse:
+  inputTokens: 4494
+  cachedInputTokens: 3072
+  outputTokens: 8
+timing:
+  elapsedMs: 3022
+  testMs: 0
+  commandMs: 0
+  modelMs: 886
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00017692"

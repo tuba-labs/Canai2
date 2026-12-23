@@ -1,0 +1,10 @@
+ticketId: "CA-261223-62R73E"
+id: "e5d33015-0077-4232-a723-04bb730cb1e1"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "b4b2ac55-62ef-414f-9351-518818064752"
+interval:
+  startMs: 354999
+  endMs: 464879
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

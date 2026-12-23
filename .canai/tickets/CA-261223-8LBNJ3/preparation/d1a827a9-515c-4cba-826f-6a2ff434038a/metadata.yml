@@ -1,0 +1,13 @@
+ticketId: "CA-261223-8LBNJ3"
+id: "d1a827a9-515c-4cba-826f-6a2ff434038a"
+timing:
+  started: "2026-12-23T17:35:09.562992600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 10088
+    FIRST_INVOCATION: 8153
+    PROMPT: 108
+    INVOCATION: 8153
+    LAUNCH: 22
+    STARTUP: 1935

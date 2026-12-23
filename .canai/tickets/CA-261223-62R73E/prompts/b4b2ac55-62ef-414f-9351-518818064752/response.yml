@@ -1,0 +1,20 @@
+ticketId: "CA-261223-62R73E"
+id: "b4b2ac55-62ef-414f-9351-518818064752"
+successfullyCalled: true
+timestamp: "2026-12-23T17:38:18.9981442Z"
+tokenUse:
+  inputTokens: 7237414
+  cachedInputTokens: 7108868
+  outputTokens: 17306
+sessionId: "01a2a3ec-36e7-7000-98b2-3a67147129af"
+timing:
+  elapsedMs: 1002802
+  testMs: 381828
+  commandMs: 52812
+  modelMs: 467861
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "4.56415520"

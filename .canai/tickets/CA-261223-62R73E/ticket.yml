@@ -1,9 +1,8 @@
 id: "CA-261223-62R73E"
-version: 4
+version: 6
 title: "in cache add a button next to each cache to \"empty now\""
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-23T17:20:29.5108929Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "MICRO_IMPLEMENTATION"
