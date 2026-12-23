@@ -1,0 +1,16 @@
+ticketId: "CA-261223-Z3KHCZ"
+id: "b58ad070-e6fd-4fc6-be2f-0e64477b6e5f"
+timing:
+  started: "2026-12-23T13:46:19.159317600Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    PROMPT: 442
+    INVOCATION: 29611
+    WORKSPACE: 6508
+    SCHEDULING: 0
+    CHECKOUT: 397
+    CLASSIFICATION: 19479
+    FETCH: 1988
+    LAUNCH: 20
+    FIRST_INVOCATION: 9250
