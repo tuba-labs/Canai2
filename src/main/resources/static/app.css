@@ -750,6 +750,7 @@ h1 {
 .chat-progress-log[open] .chat-progress-latest { display: none; }
 .chat-progress-log ol { padding-inline-start: 1.6rem; margin-block: .5rem 0; line-height: 1.5; }
 .chat-progress-log li + li { margin-block-start: .35rem; }
+#history .chat-plain { white-space: break-spaces; }
 #history .chat-content > * + * { margin-block-start: .65rem; }
 .context-usage {
   display: flex;
