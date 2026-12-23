@@ -1,0 +1,1 @@
+A generated file downloads with identical bytes after reopening or archiving its chat.

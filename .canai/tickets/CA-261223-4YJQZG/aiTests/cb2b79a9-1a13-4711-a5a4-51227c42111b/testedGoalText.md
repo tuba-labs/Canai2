@@ -1,0 +1,1 @@
+Existing text and Base64 downloads remain available after upgrading.

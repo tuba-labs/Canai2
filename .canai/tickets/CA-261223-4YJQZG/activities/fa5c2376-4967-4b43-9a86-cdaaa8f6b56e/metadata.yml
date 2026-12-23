@@ -1,0 +1,10 @@
+ticketId: "CA-261223-4YJQZG"
+id: "fa5c2376-4967-4b43-9a86-cdaaa8f6b56e"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "db2e00f5-2e45-43bb-a92e-f377d8a2f8b0"
+interval:
+  startMs: 842401
+  endMs: 842439
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

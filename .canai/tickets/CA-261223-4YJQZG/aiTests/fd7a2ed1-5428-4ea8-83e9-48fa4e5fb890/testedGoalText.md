@@ -1,0 +1,1 @@
+Private downloads stay out of board history and public reports.

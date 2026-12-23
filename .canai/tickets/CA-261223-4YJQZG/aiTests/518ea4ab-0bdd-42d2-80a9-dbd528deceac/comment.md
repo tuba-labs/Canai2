@@ -1,0 +1,2 @@
+Ran PromptContractsTest and InvestigationControllerTest for regular, resumed, category and private replies, unsupported engines and invalid selections.
+Observed: A 1,100,001-byte export produced a reply under 160 characters with only name and fileId for the file. Mixed inline data was rejected without publishing files. Unsupported engines received an explanation instruction and no files field.

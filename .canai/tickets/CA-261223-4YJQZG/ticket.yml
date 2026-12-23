@@ -1,5 +1,5 @@
 id: "CA-261223-4YJQZG"
-version: 3
+version: 4
 title: "Use file references for generated downloads across Canai"
 priority: "MEDIUM"
 status: "RUNNING"

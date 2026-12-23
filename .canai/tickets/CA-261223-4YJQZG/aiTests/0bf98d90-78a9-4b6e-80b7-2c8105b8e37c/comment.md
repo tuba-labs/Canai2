@@ -1,0 +1,2 @@
+Ran follow-up, promotion and deletion scenarios in InvestigationControllerTest and oversized selection rollback in InvestigationPromotionTest.
+Observed: The follow-up used the saved ID. The ticket description and goal used a new ID, and its four bytes survived chat deletion. A file one byte over 50 MiB blocked the batch and remained in chat.

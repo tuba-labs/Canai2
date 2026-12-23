@@ -1,0 +1,10 @@
+ticketId: "CA-261223-4YJQZG"
+id: "cb9d45ff-52c8-4870-b6b5-c474471efee5"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "db2e00f5-2e45-43bb-a92e-f377d8a2f8b0"
+interval:
+  startMs: 0
+  endMs: 7705
+  activity: "OTHER"
+  source: "UNREPORTED"

@@ -1,0 +1,2 @@
+Ran TicketPromptContextTest, FileAttachmentsTest and the ticket registration and live chat controller scenarios.
+Observed: Ticket, comment, interview answer and test response files retained their owners. The rendered prompt listed each path once and linked feedback by ID with no payload text. Oversized feedback rolled back atomically.

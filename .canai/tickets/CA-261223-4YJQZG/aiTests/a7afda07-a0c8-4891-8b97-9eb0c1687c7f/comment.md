@@ -1,0 +1,2 @@
+Reopened the investigation store and compared HTTP downloads before and after archiving in InvestigationControllerTest.
+Observed: The binary sequence and UTF-8 transcript matched the expected bytes. Links remained usable, reply order was preserved and the unselected file was absent.
