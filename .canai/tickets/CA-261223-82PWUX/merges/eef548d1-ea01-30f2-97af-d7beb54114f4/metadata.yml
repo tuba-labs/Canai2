@@ -1,10 +1,9 @@
 ticketId: "CA-261223-82PWUX"
 id: "eef548d1-ea01-30f2-97af-d7beb54114f4"
-source: "02db47b3fe9d24349cb859daaee3cba61705ee82"
+source: "b3d06968e2bc3b4877e2c1b81ebaaa784de5a0d1"
 inputs:
   sourceBranch: "canai/CA-261223-82PWUX"
-  source: "02db47b3fe9d24349cb859daaee3cba61705ee82"
+  source: "b3d06968e2bc3b4877e2c1b81ebaaa784de5a0d1"
   targetBranch: "test"
-  target: "c2ec54acee2a321f0bed5d3c65d52a001d6da167"
-verified: "8a302b4c915d45086f94877b433b132190341e21"
+  target: "2eec2a89d3ab4fcf5c8f0e8e4affce4ccf3d67bc"
 publicationIteration: 1
