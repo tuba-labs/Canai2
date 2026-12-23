@@ -2843,6 +2843,11 @@ details.dependency-review { margin-block: .6rem; }
 .ticket-branch-name code { color: var(--muted); }
 .ticket-branch-name > input { min-width: 0; flex: 1; font-family: monospace; }
 .ticket-editor-id { align-items: center; margin-bottom: .6rem; }
+.ticket-work-status {
+  flex-basis: 100%;
+  color: var(--green);
+  font-size: 1rem;
+}
 .ticket-investigation { margin-inline-start: auto; }
 .ticket-tabs { margin-block-end: .75rem; }
 .ticket-tabs a { text-decoration: none; }

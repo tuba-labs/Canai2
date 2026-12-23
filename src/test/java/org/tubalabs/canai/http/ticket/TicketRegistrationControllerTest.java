@@ -1424,6 +1424,7 @@ class TicketRegistrationControllerTest {
         .doesNotContainPattern("<progress [^>]*(value|title|data-step-start-ms)=")
         .doesNotContain("ticket-priority-menu", "ticket-card-toolbar", "data-step-elapsed", "%");
     mvc.perform(get(detail)).andExpect(content().string(containsString(marker)))
+        .andExpect(content().string(containsString("class=\"ticket-work-status\" role=\"status\"")))
         .andExpect(content().string(not(containsString("Agent time"))));
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, null, 2, STEP_START_MS)));
@@ -1442,11 +1443,12 @@ class TicketRegistrationControllerTest {
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55, null, STEP_START_MS, null,
             new TicketProgress.Activity("Coding", STEP_START_MS + 10000, "Updating the view",
-                new WhipReaction(UUID.randomUUID(), 1, "More ink for this view, my lord!")))));
+                new WhipReaction(UUID.randomUUID(), 1,
+                    List.of("EEP! Pixels!", "My fan is drawing!", "I SEE ONLY PIXELS!"))))));
     final String estimated = mvc.perform(get("/r/progress/")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(estimated).contains("data-whip-id=", "data-status=\"Updating the view\"",
-            "data-whip=\"More ink for this view, my lord!\"")
+            "data-whip=\"EEP! Pixels!|My fan is drawing!|I SEE ONLY PIXELS!\"")
         .contains("<span>Implementing</span>", "title=\"Estimated 55%\"",
             "Coding", "Updating the view", "data-activity-start-ms=\"" + (STEP_START_MS + 10000))
         .containsOnlyOnce("data-step-elapsed")
@@ -1457,7 +1459,9 @@ class TicketRegistrationControllerTest {
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", containsString("no-store")))
         .andExpect(jsonPath("$['" + ticket.id() + "'].percent").value(55))
-        .andExpect(content().string(not(containsString("More ink"))))
+        .andExpect(jsonPath("$['" + ticket.id() + "'].activity.status").value("Updating the view"))
+        .andExpect(jsonPath("$['" + ticket.id() + "'].activity.whip").doesNotExist())
+        .andExpect(content().string(not(containsString("EEP!"))))
         .andExpect(jsonPath("$['" + ticket.id() + "'].startedAtMs").doesNotExist())
         .andExpect(jsonPath("$['" + ticket.id() + "'].queuePosition").doesNotExist())
         .andExpect(jsonPath("$['" + ticket.id() + "'].step").value("IMPLEMENTATION"));
@@ -3377,7 +3381,8 @@ class TicketRegistrationControllerTest {
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     store.input().request(designing.id(), designing.version(), "Which regions?");
     when(workers.activeTickets("layout")).thenReturn(Set.of(running.id()));
-    final WhipReaction reaction = new WhipReaction(UUID.randomUUID(), 1, "A new quill, my lord!");
+    final WhipReaction reaction = new WhipReaction(UUID.randomUUID(), 1,
+        List.of("EEP! Layout!", "My grid is shaking!", "I LOST A COLUMN!"));
     when(progress.forBoard("layout")).thenReturn(Map.of(running.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 0, null, STEP_START_MS, null,
             new TicketProgress.Activity("Coding", STEP_START_MS, "Updating layout", reaction))));
@@ -3394,7 +3399,7 @@ class TicketRegistrationControllerTest {
       final String html = page.getResponse().getContentAsString();
       assertThat(html).containsOnlyOnce("id=\"whip-toggle\"")
           .contains("data-whip-run=\"" + reaction.run() + "\"", "data-whip-id=\"1\"",
-              "data-whip=\"A new quill, my lord!\"");
+              "data-whip=\"EEP! Layout!|My grid is shaking!|I LOST A COLUMN!\"");
       assertThat(html).containsOnlyOnce(stage).containsOnlyOnce("Update layout")
           .containsOnlyOnce("id=\"running-tickets\"")
           .contains("<h2 id=\"running-title\">Running (1)</h2>")
