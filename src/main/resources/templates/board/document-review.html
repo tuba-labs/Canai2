@@ -12,7 +12,7 @@
       <code th:text="${source.revision}"></code>
       <p>Approval saves the reviewed Knowledge first. If publication fails, saved entries remain.</p>
       <div th:each="item : ${plan.approved}" th:with="before=${plan.review.inputs.entries[item.key]}">
-        <h3 th:text="|${before == null ? 'Create' : (before.equals(item.value) ? 'Reuse' : 'Update')} · ${item.value.title}|"></h3>
+        <h3 th:text="|${before == null ? 'Create' : (before.equals(item.value) ? 'Reuse' : 'Update')} · ${item.value.memorySummary}|"></h3>
         <p th:text="|${item.value.category} · ${item.key}|"></p>
         <pre th:if="${before != null and !before.equals(item.value)}" th:text="${before.memory}"></pre>
         <pre th:text="${item.value.memory}"></pre>

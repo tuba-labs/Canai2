@@ -50,7 +50,7 @@ final class RegressionUpdate {
         Source: %s
         Evidence: %s
 
-        Reviewed entry %s (title and category, summary, content)
+        Reviewed entry %s (summary and category, content)
         %s""".formatted(run.testing(), finding.summary(), finding.reason(), finding.citation(),
         finding.evidence(), decision.entry(), decision.previous());
     return request(board, run, evidence, false);

@@ -35,7 +35,7 @@
               <pre th:text="${part.excerpt}"></pre>
               <p th:text="${part.reason}"></p>
               <div th:if="${!part.entry.empty}" th:with="entry=${part.existing(compatibility.inputs.entries)}">
-                <strong th:text="|Approved Knowledge · ${entry.title}|"></strong>
+                <strong th:text="|Approved Knowledge · ${entry.memorySummary}|"></strong>
                 <blockquote th:text="${entry.memory}"></blockquote>
               </div>
             </div>

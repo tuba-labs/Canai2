@@ -1,12 +1,14 @@
 package org.tubalabs.canai.board.memories;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.UUID;
 import org.tubalabs.canai.tools.PortableFilename;
 
-/** Keep identity, display name and legacy key with the entry through a storage rename. */
-record ProductHeader(UUID id, String key, String title, String summary) {
+/** Keep identity, summary and legacy key with the entry through a storage rename. */
+@JsonIgnoreProperties("title")
+record ProductHeader(UUID id, String key, String summary) {
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final String PREFIX = "canai-product-v1\t";
 
@@ -16,7 +18,7 @@ record ProductHeader(UUID id, String key, String title, String summary) {
 
   static String write(MemoryDbo entry) throws IOException {
     final ProductHeader header = new ProductHeader(entry.entryId(), entry.memoryId(),
-        entry.title(), entry.memorySummary());
+        entry.memorySummary());
     return PREFIX + JSON.writeValueAsString(header) + "\n" + MemoryFile.write(entry);
   }
 
@@ -31,7 +33,8 @@ record ProductHeader(UUID id, String key, String title, String summary) {
       throw new IOException("Invalid product identity.");
     }
     final MemoryDbo entry = MemoryFile.read(header.key, text.substring(end + 1));
-    return entry.toBuilder().entryId(header.id).title(header.title)
-        .memorySummary(header.summary == null ? entry.memorySummary() : header.summary).build();
+    return entry.toBuilder().entryId(header.id)
+        .memorySummary(header.summary == null || header.summary.isBlank()
+            ? entry.memorySummary() : header.summary).build();
   }
 }

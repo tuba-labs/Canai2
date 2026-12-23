@@ -48,7 +48,9 @@ public record CategoryContext(CategoryDraft draft, CategoryDiscussion current) {
   }
 
   private static String summary(CategoryEvidence.Entry item) {
-    final String text = item.id() + " " + item.title() + " " + EvidenceText.safe(item.content());
+    final String content = item.summary().equals(item.content())
+        ? "" : " " + EvidenceText.safe(item.content());
+    final String text = item.id() + " " + item.summary() + content;
     return text.substring(0, Math.min(text.length(), 1200));
   }
 }

@@ -47,10 +47,8 @@ public final class CategoryInventory {
       return;
     }
     for (final MemoryDbo item : catalog.getMemories()) {
-      final String content = discussion && item.memorySummary().equals(item.memory())
-          ? item.memory() : item.memorySummary() + "\n" + item.memory();
-      final Entry entry = new Entry(item.entryId().toString(), item.title(), content,
-          item.revision());
+      final Entry entry = new Entry(item.entryId().toString(), item.memorySummary(),
+          item.memory(), item.revision());
       add(products, item.category(), entry);
     }
     for (final LessonDbo item : advice) {
@@ -82,13 +80,17 @@ public final class CategoryInventory {
     final List<String> retired = aliases.targets().entrySet().stream()
         .filter(entry -> entry.getValue().equals(item.category()) && !entry.getKey().equals(key))
         .map(Map.Entry::getKey).sorted().toList();
-    return new CategoryEvidence(item.category(), item.markdown(), retired, sorted(products, key),
-        sorted(lessons, key), List.copyOf(usage.getOrDefault(key, List.of())));
+    final List<Entry> entries = sorted(products, key,
+        Comparator.comparing(Entry::summary, String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(Entry::id));
+    return new CategoryEvidence(item.category(), item.markdown(), retired, entries,
+        sorted(lessons, key, Comparator.comparing(Entry::id)),
+        List.copyOf(usage.getOrDefault(key, List.of())));
   }
 
-  private static List<Entry> sorted(Map<String, List<Entry>> items, String key) {
-    return items.getOrDefault(key, List.of()).stream().sorted(Comparator.comparing(Entry::id))
-        .toList();
+  private static List<Entry> sorted(Map<String, List<Entry>> items, String key,
+      Comparator<Entry> order) {
+    return items.getOrDefault(key, List.of()).stream().sorted(order).toList();
   }
 
   private static void add(Map<String, List<Entry>> items, List<String> categories, Entry entry) {

@@ -53,12 +53,12 @@
      th:text="${'Aliases · ' + #strings.listJoin(side.aliases(), ', ')}"></p>
   <details th:attr="open=${!side.products().isEmpty() and side.products().size() <= 3 ? 'open' : null}">
     <summary th:text="${'Product knowledge (' + side.products().size() + ')'}"></summary>
-    <a th:each="entry : ${side.products()}" th:text="${entry.title()}"
+    <a th:each="entry : ${side.products()}" th:text="${entry.summary()}"
        th:href="@{/r/{id}/knowledge(id=${board.id},entry=${entry.id()})}"></a>
   </details>
   <details th:attr="open=${!side.lessons().isEmpty() and side.lessons().size() <= 3 ? 'open' : null}">
     <summary th:text="${'Lessons (' + side.lessons().size() + ')'}"></summary>
-    <a th:each="entry : ${side.lessons()}" th:text="${entry.title()}"
+    <a th:each="entry : ${side.lessons()}" th:text="${entry.summary()}"
        th:href="@{/r/{id}/knowledge/lessons(id=${board.id},lesson=${entry.id()})}"></a>
   </details>
   <details th:attr="open=${!side.tickets().isEmpty() and side.tickets().size() <= 3 ? 'open' : null}">

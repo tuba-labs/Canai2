@@ -66,6 +66,7 @@ public class ReviewedPublication {
       for (final MemoryDbo entry : plan.approved().values()) {
         final MemoryDbo current = saved.get(entry.entryId());
         if (current == null || !entry.memory().equals(current.memory())
+            || !entry.memorySummary().equals(current.memorySummary())
             || !entry.category().equals(current.category())) {
           throw new IllegalStateException("Cannot confirm replacement Knowledge.");
         }
