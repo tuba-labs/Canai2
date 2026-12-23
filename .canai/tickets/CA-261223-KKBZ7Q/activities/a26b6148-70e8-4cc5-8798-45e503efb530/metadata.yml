@@ -1,0 +1,10 @@
+ticketId: "CA-261223-KKBZ7Q"
+id: "a26b6148-70e8-4cc5-8798-45e503efb530"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "c19be57b-e1ee-4c2d-9c53-deb22a97ac34"
+interval:
+  startMs: 4117240
+  endMs: 4176871
+  activity: "OTHER"
+  source: "REPORTED"

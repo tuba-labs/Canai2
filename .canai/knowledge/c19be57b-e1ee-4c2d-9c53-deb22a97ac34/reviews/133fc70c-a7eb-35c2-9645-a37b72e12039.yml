@@ -1,0 +1,25 @@
+id: "133fc70c-a7eb-35c2-9645-a37b72e12039"
+sequence: 92
+ticket: "CA-261223-KKBZ7Q"
+proposal: !<update>
+  filename: "fbdf5f63-2f42-3b3f-98c9-7c86ec4f2e72.md"
+  addCategories: []
+  removeCategories: []
+  content: "Equivalent category names can fragment the context available to agents.\
+    \ Discovery, Dreaming and investigations may suggest consolidation, but every\
+    \ merge requires human approval, including when other automated changes are allowed.\
+    \ Let reviewers choose the survivor and resolve conflicting instructions on proposals.\
+    \ Move Product knowledge, Lessons and active and archived ticket links directly\
+    \ to the survivor, deduplicating links and preserving the agreed settings. Permanently\
+    \ delete the retired category and its aliases. Keep running tickets working and\
+    \ historical exchanges and saved knowledge revisions unchanged. Suppress rejected\
+    \ pairs in either direction until their relevant knowledge, instructions, aliases\
+    \ or ticket usage changes."
+origin:
+  ticketId: "CA-261223-KKBZ7Q"
+  exchange: "c19be57b-e1ee-4c2d-9c53-deb22a97ac34"
+  source: "3f716cc6fcf4a6a366c3a1cb75378850c6b9ae99"
+summary: "Keep category consolidation under explicit human review and permanently\
+  \ delete retired categories."
+entryId: "3e160ec3-b08f-321d-bed2-a8c36aa456f7"
+lesson: false

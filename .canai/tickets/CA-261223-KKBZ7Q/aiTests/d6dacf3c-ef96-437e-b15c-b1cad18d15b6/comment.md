@@ -1,0 +1,2 @@
+CategoryConsolidationTest inspected persisted links and searched active and archived tickets after reopening.
+Observed: The active ticket kept its original prompts and workflow links exactly once. The archived ticket moved to prompts. Both were searchable with no unresolved links.

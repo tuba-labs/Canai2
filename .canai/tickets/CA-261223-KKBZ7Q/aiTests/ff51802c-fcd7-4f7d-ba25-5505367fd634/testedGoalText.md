@@ -1,0 +1,1 @@
+Approving a merge from `prompt` into `prompts` transfers every Product knowledge entry and Lesson to `prompts`, preserving identities, content and provenance.

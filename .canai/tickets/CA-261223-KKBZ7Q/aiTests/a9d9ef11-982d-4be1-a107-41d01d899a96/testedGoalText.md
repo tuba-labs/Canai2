@@ -1,0 +1,1 @@
+After the board is reopened, the retired category is absent from the catalog, category selectors and saved alias records. The old name no longer resolves to the survivor.

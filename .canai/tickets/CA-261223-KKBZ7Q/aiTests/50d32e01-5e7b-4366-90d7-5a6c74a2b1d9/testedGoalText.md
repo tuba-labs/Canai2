@@ -1,0 +1,1 @@
+Both discovery-based and investigation-based merge approvals permanently delete the retired category and accurately explain the outcome to the reviewer.

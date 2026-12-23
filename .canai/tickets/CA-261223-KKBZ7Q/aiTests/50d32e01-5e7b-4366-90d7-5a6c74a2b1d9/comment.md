@@ -1,0 +1,2 @@
+Exercised discovery and investigation approvals through MVC controller tests and checked review and success text in Chrome with rendered fixtures.
+Observed: Both approvals removed the retired category. The review and confirmation messages explained permanent deletion and identified the survivor.

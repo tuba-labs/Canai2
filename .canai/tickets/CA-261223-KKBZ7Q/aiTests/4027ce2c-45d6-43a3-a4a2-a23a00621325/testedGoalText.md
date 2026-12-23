@@ -1,0 +1,1 @@
+Rejected, stale or unsuccessful merge attempts leave existing category assignments intact. Interrupted merges recover without losing entries or producing duplicate associations.
