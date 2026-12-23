@@ -3,11 +3,14 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperation;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperations;
@@ -28,10 +31,16 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Maintenanc
 
 /** A synchronized board can carry evidence, never a live authorization. */
 @Service
-@RequiredArgsConstructor
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public class MaintenanceApproval {
   private final BoardPromptManager prompts;
   private final MaintenanceOperations operations;
+  private final Clock clock;
+
+  @Autowired
+  public MaintenanceApproval(BoardPromptManager prompts, MaintenanceOperations operations) {
+    this(prompts, operations, Clock.systemUTC());
+  }
 
   public enum Decision {
     APPROVE, REQUEST_CHANGES, REJECT
@@ -77,7 +86,7 @@ public class MaintenanceApproval {
       if (approve) {
         new MaintenancePermits(store).save(source, new Permit(saved, plan,
             question.toBuilder().answer(Optional.of(answer)).build(), operation,
-            Instant.now().plusSeconds(3600)));
+            clock.instant().plusSeconds(3600)));
       }
       return saved;
     });
@@ -145,12 +154,53 @@ public class MaintenanceApproval {
         .consume(source, ticket).filter(permit -> valid(store, permit)));
   }
 
+  Permit pendingInstallation(TicketGitRepoStorage store, TicketDbo current, Path source,
+      MaintenanceEventDbo decision) {
+    // Starting or retrying read-only confirmation changes readiness and the core version.
+    // Reconstruct only those two fields. All other approved fields remain bound to the receipt.
+    final TicketDbo queued = current.toBuilder().version(decision.version()).ready(true).build();
+    final Permit permit = new MaintenancePermits(store).pending(source, queued);
+    requireUnexpired(permit, current);
+    if (current.version() < decision.version() || !matchesDecision(store, permit)) {
+      throw new ApprovalUnavailable("Reviewed plan or approval evidence changed.");
+    }
+    final MaintenanceOperation inspected;
+    try {
+      inspected = operations.plan(source, current);
+    } catch (final IOException | IllegalArgumentException unavailable) {
+      throw new ApprovalUnavailable("Installation target or permissions unavailable.", unavailable);
+    }
+    if (inspected.scope() != permit.operation().scope()) {
+      throw new ApprovalUnavailable("Installation scope or required privileges changed.");
+    }
+    if (!inspected.target().equals(permit.operation().target())) {
+      throw new ApprovalUnavailable("Installation destination changed.");
+    }
+    if (!inspected.equals(permit.operation())) {
+      throw new ApprovalUnavailable("Release package or archive cache location changed.");
+    }
+    requireUnexpired(permit, current);
+    return permit;
+  }
+
+  private void requireUnexpired(Permit permit, TicketDbo current) {
+    if (!clock.instant().isBefore(permit.expires())) {
+      throw new ApprovalUnavailable("Approval expired at " + permit.expires()
+          + (current.version() == permit.queued().version() ? " while queued for a worker."
+              : " during read-only confirmation or recovery."));
+    }
+  }
+
   boolean valid(TicketGitRepoStorage store, Permit permit) {
+    return clock.instant().isBefore(permit.expires()) && matchesDecision(store, permit);
+  }
+
+  private boolean matchesDecision(TicketGitRepoStorage store, Permit permit) {
     final TicketInputQuestionDbo question = permit.question();
     final List<MaintenanceEventDbo> decisions = store.maintenanceEvents()
         .requireAll(question.ticketId()).stream()
         .filter(event -> event.version() >= permit.queued().version()).toList();
-    return Instant.now().isBefore(permit.expires()) && decisions.size() == 1
+    return decisions.size() == 1
         && decisions.getFirst().version() == permit.queued().version()
         && decisions.getFirst().phase() == Phase.APPROVED
         && decisions.getFirst().planId().equals(permit.plan())

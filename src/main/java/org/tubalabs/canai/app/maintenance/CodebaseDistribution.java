@@ -63,9 +63,13 @@ class CodebaseDistribution {
   }
 
   static String description() {
-    return "Install Codebase Memory " + CodebaseExecutable.VERSION + " for the current user."
+    return "Install Codebase Memory " + CodebaseExecutable.VERSION
+        + " with bundled CBM Lens. No separate packages or dependencies to install."
         + "\nSource " + BASE + asset() + "\nSHA-256 " + sha256()
-        + "\nVerify archive, installed bytes and executable version. PATH and agents unchanged.";
+        + "\nReuse the verified archive or download it over HTTPS and cache it locally."
+        + "\nCreate directories as needed. Stage and run the executable with --version"
+        + " in the target directory, then install it and compare the installed bytes."
+        + "\nPATH, agent configuration and automatic indexing stay unchanged.";
   }
 
   private byte[] download() throws IOException {

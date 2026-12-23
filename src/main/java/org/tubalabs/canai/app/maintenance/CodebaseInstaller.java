@@ -21,8 +21,7 @@ class CodebaseInstaller {
   MaintenanceOperation plan(boolean rework) throws IOException {
     final Path target = executable.destination();
     MaintenanceTarget.requireLocal(target.getParent().getParent());
-    final boolean exists = Files.exists(target.getParent(), LinkOption.NOFOLLOW_LINKS);
-    if (exists) {
+    if (Files.exists(target.getParent(), LinkOption.NOFOLLOW_LINKS)) {
       MaintenanceTarget.requireLocal(target.getParent());
     }
     if (!Files.notExists(target, LinkOption.NOFOLLOW_LINKS)) {
@@ -32,7 +31,27 @@ class CodebaseInstaller {
       return new MaintenanceOperation(Scope.READ_ONLY, target,
           MaintenanceTarget.fingerprint(target));
     }
-    return new MaintenanceOperation(Scope.CODEBASE_MEMORY, target, CodebaseDistribution.sha256());
+    final Path cache = distribution.archive().file();
+    MaintenanceTarget.requireLocal(cache.getParent().getParent());
+    if (Files.exists(cache.getParent(), LinkOption.NOFOLLOW_LINKS)) {
+      MaintenanceTarget.requireLocal(cache.getParent());
+    }
+    if (!Files.notExists(cache, LinkOption.NOFOLLOW_LINKS)) {
+      MaintenanceTarget.requireLocal(cache);
+      if (!Files.isRegularFile(cache, LinkOption.NOFOLLOW_LINKS)) {
+        throw new IOException("Expected a regular release archive.");
+      }
+    }
+    requireWritable(target.getParent());
+    requireWritable(cache.getParent());
+    // The cache filename includes the pinned archive digest.
+    return new MaintenanceOperation(Scope.CODEBASE_MEMORY, target, cache.toString());
+  }
+
+  private static void requireWritable(Path directory) throws IOException {
+    if (!Files.isWritable(Files.exists(directory) ? directory : directory.getParent())) {
+      throw new IOException("Current user needs write access to the cache and install location.");
+    }
   }
 
   String install(Path target) throws IOException {
