@@ -1,0 +1,16 @@
+ticketId: "CA-261223-CRZN9W"
+id: "1792ae59-cf2e-4f41-8605-dfde6089f2c1"
+timing:
+  started: "2026-12-23T00:05:13.243882400Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CLASSIFICATION: 3100
+    FIRST_INVOCATION: 7023
+    SCHEDULING: 0
+    CHECKOUT: 802
+    INVOCATION: 11087
+    FETCH: 1782
+    WORKSPACE: 4716
+    PROMPT: 221
+    LAUNCH: 14
