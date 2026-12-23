@@ -16,6 +16,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
@@ -37,6 +38,7 @@ public final class InvestigationStore {
   private final boolean local;
   private final InvestigationAttachments attachments;
   private final InvestigationMessages messages;
+  private final InvestigationCategories categories;
   private final InvestigationLive live;
   private final InvestigationExchanges exchanges;
   final PromotionReceipts receipts;
@@ -54,8 +56,9 @@ public final class InvestigationStore {
     receipts = new PromotionReceipts(files);
     attempts = new PromotionAttempts(files);
     live = new InvestigationLive(files, attachments);
+    categories = new InvestigationCategories(files);
     messages = new InvestigationMessages(files, attachments, live,
-        new InvestigationCategories(files), exchanges, receipts, attempts);
+        categories, exchanges, receipts, attempts);
   }
 
   public List<Preparation> preparations() throws IOException {
@@ -178,7 +181,26 @@ public final class InvestigationStore {
         .thenComparing(card -> card.item().id())).toList();
   }
 
+  public InvestigationHistory history(UUID id, String revision) throws IOException {
+    final List<InvestigationHistory.Turn> turns = new ArrayList<>();
+    final Card card = summarize(header(id), (turn, history) ->
+        turns.add(new InvestigationHistory.Turn(turn, history)), false);
+    if (card.item().archived() || !card.revision().equals(revision)) {
+      throw new InvestigationConflict("Select the current investigation on the board.");
+    }
+    final Optional<TurnDbo> latest = turns.reversed().stream()
+        .map(InvestigationHistory.Turn::message).filter(turn -> turn.kind() == Kind.CHAT)
+        .findFirst();
+    return new InvestigationHistory(card.item(),
+        latest.isPresent() ? categories.list(latest.get()) : List.of(), List.copyOf(turns));
+  }
+
   private Card summarize(InvestigationDbo item) throws IOException {
+    return summarize(item, (turn, history) -> {}, true);
+  }
+
+  private Card summarize(InvestigationDbo item, BiConsumer<TurnDbo, List<ExchangeDbo>> collect,
+      boolean cache) throws IOException {
     final List<TurnDbo> turns = messages.list(item.id());
     final Map<UUID, List<ExchangeDbo>> interviews = new HashMap<>();
     final List<UUID> answers = new ArrayList<>();
@@ -188,6 +210,7 @@ public final class InvestigationStore {
     Optional<TurnDbo> review = Optional.empty();
     for (final TurnDbo turn : turns) {
       final List<ExchangeDbo> history = exchanges.history(turn);
+      collect.accept(turn, history);
       if (turn.interview().isPresent()) {
         interviews.put(turn.id(), history);
       }
@@ -222,7 +245,7 @@ public final class InvestigationStore {
         : Optional.of(InterviewUsage.from(rounds.stream()
             .flatMap(turn -> interviews.get(turn.id()).stream())));
     final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision, usage);
-    if (latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
+    if (cache && latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
     return card;

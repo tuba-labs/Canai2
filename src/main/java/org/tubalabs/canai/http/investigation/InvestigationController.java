@@ -6,6 +6,9 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.security.Principal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -35,6 +38,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.data.TicketTemplates;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -43,6 +47,7 @@ import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Decision;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.settings.YoloSettingsDbo;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -66,6 +71,8 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.http.BoardBatchResponse;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.investigation.InvestigationBatch.Action;
+import org.tubalabs.canai.http.statistics.ReportItem;
+import org.tubalabs.canai.http.statistics.SelectionReport;
 import org.tubalabs.canai.http.ticket.TicketRegistrationChildren;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -86,6 +93,7 @@ class InvestigationController {
   private final HarnessRegistry harnesses;
   private final BoardMemoryManager memories;
   private final TicketTemplates templates;
+  private final ModelPricingService pricing;
 
   @ModelAttribute("board")
   BoardBaseDbo board(@PathVariable String id, HttpServletRequest request) throws IOException {
@@ -114,6 +122,47 @@ class InvestigationController {
         .addObject("archive", investigations.list(board).stream()
             .filter(entry -> entry.item().archived())
             .toList());
+  }
+
+  @PostMapping("/statistics")
+  ModelAndView statistics(@ModelAttribute("board") BoardBaseDbo board,
+      @RequestParam(defaultValue = "") List<String> selected,
+      @RequestParam(defaultValue = "false") boolean download, HttpSession session,
+      HttpServletResponse response, RedirectAttributes redirect) {
+    final List<InvestigationSelection> checks = InvestigationSelection.parse(selected);
+    final ModelAndView back = new ModelAndView("redirect:/r/{id}/");
+    if (checks.isEmpty()) {
+      return back;
+    }
+    final InvestigationStatistics statistics =
+        new InvestigationStatistics(new TicketCostEstimator(pricing));
+    final List<ReportItem> items = new ArrayList<>();
+    try {
+      for (final InvestigationSelection check : checks) {
+        items.add(statistics.item(access.room(board, check.id()).history(check.revision())));
+      }
+    } catch (final InvestigationConflict | NoSuchElementException e) {
+      redirect.addFlashAttribute("ticketActionError",
+          "The investigation selection changed. Select investigations again to view statistics.");
+      return back;
+    } catch (final IOException e) {
+      log.warn("Could not read investigation statistics for board {}", board.id(), e);
+      redirect.addFlashAttribute("ticketActionError",
+          "Could not read statistics for all selected investigations. Check the application log.");
+      return back;
+    }
+    final ModelAndView view = new ModelAndView(download ? "board/statistics-report"
+        : "board/statistics").addObject("investigation", true)
+        .addObject("report", SelectionReport.from(items, OffsetDateTime.now(ZoneOffset.UTC)));
+    if (download) {
+      response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+          "attachment; filename=\"investigation-statistics.html\"");
+    } else {
+      view.addObject("ticketToken", FormToken.forSession(session));
+      view.addObject("checks", checks.stream()
+          .map(check -> check.id() + ":" + check.revision()).toList());
+    }
+    return view;
   }
 
   @PostMapping("/archive")
