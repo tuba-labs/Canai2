@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Automatically clean up ticket workspaces after successful handoff to Test</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T16:17:28.890431900Z">23 Dec 2026 · 16:17 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Automatically clean up ticket workspaces after successful handoff to Test</h1>
+    <div class="meta">
+      <span>CA-261223-VPRWMG</span>
+      <a href="CA-261223-VPRWMG-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Canai now automatically frees disk space after a ticket reaches Test. Clean implementation and merge workspaces, temporary testing mirrors and disposable build output are reclaimed without waiting for Done.</p>
+      <p>Existing workspaces for tested and archived tickets are checked automatically. Canai keeps workspaces containing unsaved changes or uncertain recovery information and retries temporary cleanup failures.</p>
+      <p>Request fixes and revert changes as usual. Canai retains the Git history, tested revisions, reports, screenshots and logs needed for follow-up work.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T16:17:26.003709700Z">23 Dec 2026 · 16:17 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A ticket successfully handed off to Test automatically loses its eligible implementation workspace, completed merge checkouts and associated temporary testing mirrors without waiting for Done.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Cleanup works for both integrated implementation publication and separate merge workflows, including their disposable build output.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The workspace remains available throughout publication, worker execution and the manual testing hook. A failed or unconfirmed publication does not trigger cleanup.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing eligible workspaces for tickets in Test and archived tickets with confirmed Test handoffs are automatically reclaimed without requiring another ticket transition.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Workspaces with unpublished changes, unresolved merges, missing recovery references, active workers or pending recovery operations remain intact.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Requesting a fix after cleanup recreates the checkout from the saved ticket branch and original base and allows another implementation and testing iteration.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Reverting a tested ticket and completing a release continue to work after workspace cleanup using the retained Git history and tested revision records.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ticket history, Git references, reports, screenshots, execution logs, hook logs and unrelated directories remain intact after cleanup, including when unexpected filesystem links are present.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Repeated cleanup is safe. A temporary deletion failure or interruption leaves the ticket state unchanged and permits a later cleanup attempt to complete.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
