@@ -1,0 +1,10 @@
+ticketId: "CA-261223-62R73E"
+id: "6c4fd206-bdf0-40fb-a589-6eec660c5aa6"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "6c0666e6-787b-4c34-92b4-c2ee8c1cf64a"
+interval:
+  startMs: 0
+  endMs: 7268
+  activity: "OTHER"
+  source: "UNREPORTED"

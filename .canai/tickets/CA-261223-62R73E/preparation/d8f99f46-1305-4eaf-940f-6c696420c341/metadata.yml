@@ -1,0 +1,13 @@
+ticketId: "CA-261223-62R73E"
+id: "d8f99f46-1305-4eaf-940f-6c696420c341"
+timing:
+  started: "2026-12-23T17:21:28.751913500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    MODEL_REQUEST: 4756
+    FIRST_INVOCATION: 2923
+    PROMPT: 186
+    INVOCATION: 2923
+    LAUNCH: 25
+    STARTUP: 1833

@@ -1,0 +1,1 @@
+{"entry":"1820136e-2492-3fe1-bd5c-75801a774d4e","summary":"Keep investigation Problems available through background refreshes.","content":"Refresh Problems per board without requiring lookups or alert subscriptions. Investigations use the latest completed results and distinguish unavailable checks from a clean board.","recorded":"2026-12-23T17:21:36.296764300Z"}
