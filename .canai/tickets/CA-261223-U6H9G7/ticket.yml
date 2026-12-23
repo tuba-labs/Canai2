@@ -1,9 +1,8 @@
 id: "CA-261223-U6H9G7"
-version: 4
+version: 5
 title: "Remove unnecessary text from AI-written tickets"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T13:20:33.5574936Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
