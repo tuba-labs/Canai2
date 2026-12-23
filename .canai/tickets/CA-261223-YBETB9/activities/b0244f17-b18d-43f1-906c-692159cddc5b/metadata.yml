@@ -1,0 +1,10 @@
+ticketId: "CA-261223-YBETB9"
+id: "b0244f17-b18d-43f1-906c-692159cddc5b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "642a9347-40f5-4b75-8212-8cbe3d8d9e87"
+interval:
+  startMs: 956533
+  endMs: 974658
+  activity: "WRITING_DOCUMENTATION"
+  source: "REPORTED"

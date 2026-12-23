@@ -1,0 +1,17 @@
+id: "36208e27-f8e6-3d7d-9f5f-d6f431a2ef90"
+sequence: 99
+ticket: "CA-261223-YBETB9"
+proposal: !<create>
+  filename: "cf1f2a25-0660-34d0-8c0c-35fd2f20ee79.md"
+  categories:
+  - "workflow"
+  content: "Investigation chat displays original user messages as plain text because\
+    \ Markdown can discard whitespace. Keep Markdown preview explicit and assistant\
+    \ replies formatted."
+origin:
+  ticketId: "CA-261223-YBETB9"
+  exchange: "642a9347-40f5-4b75-8212-8cbe3d8d9e87"
+  source: "2ca4c2756f371a85c9a7ee303f14736da8c67757"
+summary: "Preserve original user text in investigation chat by default."
+entryId: "61f965ce-4123-3356-ac65-16d907805ca1"
+lesson: false

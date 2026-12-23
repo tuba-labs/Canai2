@@ -1,0 +1,2 @@
+Captured Copy calls in plain text and preview. Compared the displayed text with saved message files, the conversation snapshot, the saved prompt and inputs received by the demo AI harness.
+Observed: Ordinary and live text retained the original characters and line breaks. Copy passed the saved text unchanged, including in preview. The default display added no markup.

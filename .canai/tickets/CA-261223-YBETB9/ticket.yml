@@ -1,9 +1,8 @@
 id: "CA-261223-YBETB9"
-version: 3
+version: 5
 title: "Preserve line breaks and spacing in your investigation chat messages"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -12,6 +11,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T18:21:03.5901797Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

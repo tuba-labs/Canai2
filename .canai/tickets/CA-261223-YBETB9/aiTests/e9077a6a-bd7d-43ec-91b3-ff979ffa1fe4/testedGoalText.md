@@ -1,0 +1,1 @@
+Sending the four-line example shows the introductory line and each literal hyphenated option on its own line under You, immediately and after reopening the conversation.
