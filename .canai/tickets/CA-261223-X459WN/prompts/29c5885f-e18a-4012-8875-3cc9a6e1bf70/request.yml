@@ -1,0 +1,9 @@
+ticketId: "CA-261223-X459WN"
+id: "29c5885f-e18a-4012-8875-3cc9a6e1bf70"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T13:35:08.9580552Z"

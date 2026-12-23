@@ -1,0 +1,23 @@
+id: "CA-261223-X459WN"
+version: 3
+title: "Configure the investigation interview engine in app and board settings"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T13:34:46.0866053Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

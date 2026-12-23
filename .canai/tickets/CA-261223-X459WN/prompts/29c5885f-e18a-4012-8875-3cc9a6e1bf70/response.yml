@@ -1,0 +1,18 @@
+ticketId: "CA-261223-X459WN"
+id: "29c5885f-e18a-4012-8875-3cc9a6e1bf70"
+successfullyCalled: true
+timestamp: "2026-12-23T13:35:12.4847948Z"
+tokenUse:
+  inputTokens: 4858
+  cachedInputTokens: 0
+  outputTokens: 15
+timing:
+  elapsedMs: 3117
+  testMs: 0
+  commandMs: 0
+  modelMs: 833
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00049330"

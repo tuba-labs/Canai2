@@ -1,0 +1,16 @@
+ticketId: "CA-261223-X459WN"
+id: "f27a7eaf-0b4f-4e37-ac59-0874a6de3231"
+timing:
+  started: "2026-12-23T13:34:58.607769600Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 19
+    PROMPT: 831
+    SCHEDULING: 0
+    CHECKOUT: 556
+    INVOCATION: 15945
+    WORKSPACE: 7049
+    FIRST_INVOCATION: 10543
+    CLASSIFICATION: 4150
+    FETCH: 1947

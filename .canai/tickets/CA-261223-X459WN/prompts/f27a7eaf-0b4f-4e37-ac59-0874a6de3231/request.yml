@@ -1,0 +1,10 @@
+ticketId: "CA-261223-X459WN"
+id: "f27a7eaf-0b4f-4e37-ac59-0874a6de3231"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T13:35:13.90136Z"
+contextRevision: "76c64233b608b8cad68928d6721d0db6ebfabfe7"

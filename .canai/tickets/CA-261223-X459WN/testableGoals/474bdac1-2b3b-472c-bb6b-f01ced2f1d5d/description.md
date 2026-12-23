@@ -1,0 +1,1 @@
+Ticket drafting uses the original investigation engine after the interview.
