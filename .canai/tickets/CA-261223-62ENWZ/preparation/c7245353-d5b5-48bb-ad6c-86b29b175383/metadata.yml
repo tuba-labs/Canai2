@@ -1,0 +1,13 @@
+ticketId: "CA-261223-62ENWZ"
+id: "c7245353-d5b5-48bb-ad6c-86b29b175383"
+timing:
+  started: "2026-12-23T14:04:29.062206500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 29
+    PROMPT: 166
+    INVOCATION: 26545
+    STARTUP: 1963
+    FIRST_INVOCATION: 26545
+    MODEL_REQUEST: 28508

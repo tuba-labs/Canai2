@@ -1,0 +1,9 @@
+ticketId: "CA-261223-JJZ7LA"
+id: "aa0af8e7-0075-3fab-a6cd-871f5125d8c0"
+source: "ecb803a79ebfe985825e7b270a643affc8db7c5c"
+inputs:
+  sourceBranch: "canai/CA-261223-JJZ7LA"
+  source: "ecb803a79ebfe985825e7b270a643affc8db7c5c"
+  targetBranch: "test"
+  target: "f67596936c294ea4aa5c14b12cb157c6f2305ae5"
+publicationIteration: 1
