@@ -1,0 +1,1 @@
+Submitting a name that matches an existing category after normalization opens that category once, preserving its saved color and instructions.

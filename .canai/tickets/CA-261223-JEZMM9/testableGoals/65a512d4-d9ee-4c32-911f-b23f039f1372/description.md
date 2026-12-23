@@ -1,0 +1,1 @@
+Creating a valid category selects it in the existing editor. It remains listed after reload and is available when registering a ticket, even with no knowledge entries.

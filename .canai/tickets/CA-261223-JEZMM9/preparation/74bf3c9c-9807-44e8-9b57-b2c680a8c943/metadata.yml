@@ -1,0 +1,13 @@
+ticketId: "CA-261223-JEZMM9"
+id: "74bf3c9c-9807-44e8-9b57-b2c680a8c943"
+timing:
+  started: "2026-12-23T19:50:28.179767600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 2026
+    PROMPT: 198
+    LAUNCH: 188
+    MODEL_REQUEST: 11436
+    FIRST_INVOCATION: 9410
+    INVOCATION: 9410
