@@ -1052,7 +1052,9 @@ class InvestigationControllerTest {
   @Test
   void refreshesSelectedGuidanceAndResetsItOnTheSameThread(@Autowired MockMvc mvc,
       @Autowired BoardMemoryManager memories, @Autowired BoardBaseService boards,
-      @Autowired BoardPromptManager prompts) throws Exception {
+      @Autowired BoardPromptManager prompts, @Autowired BoardTicketManager tickets)
+      throws Exception {
+    tickets.forBoard(board);
     final MemoryService catalog = memories.forBoard(board);
     final LessonService lessons = memories.lessonsForBoard(board);
     final MemoryDbo product = catalog.createProduct("Spacing", List.of("UI"), "Allow space.");
@@ -1104,6 +1106,14 @@ class InvestigationControllerTest {
         boards.sourceCheckoutDirectory(board));
     assertThat(reopened.read(id).categories()).containsExactly("UI");
     assertThat(question(mvc, "After compact")).contains("Check alignment.", "Use gutters.");
+    catalog.renameCategory(catalog.aliases().primary("UI").orElseThrow(), "UI", "Interface");
+    catalog.createCategory("UI");
+    assertThat(room.read().categories()).containsExactly("Interface");
+    assertThat(question(mvc, "After rename")).contains("Interface", "Check alignment.");
+    catalog.mergeCategory("Interface",
+        catalog.categoryInstructions(List.of("Interface")).getFirst().revision(), "", "Writing");
+    assertThat(room.read().categories()).containsExactly("Writing");
+    assertThat(question(mvc, "After merge")).contains("Use plain language.", "Use gutters.");
     assertThat(question(mvc, "Clear", "")).contains("Discard all earlier category guidance")
         .doesNotContain("Check alignment.", "Use gutters.", "allCategories");
     assertThat(question(mvc, "General")).doesNotContain("guidance", "expertise", "UI", "Writing");
@@ -1496,11 +1506,13 @@ class InvestigationControllerTest {
     final String draft = body(mvc.perform(post(path + "?draft=true").session(session)
         .param("ticketToken", token).param("category", "Layout").param("color", "#137abc")
         .param("instructions", "Check spacing.")).andExpect(status().isOk()).andReturn());
-    assertThat(draft).contains("source-category", "Check spacing.")
+    assertThat(draft).contains("source-category", "Check spacing.",
+        catalog.aliases().reference("Layout"))
         .doesNotContain("id=\"yolo-mode");
     assertThat(manager.exists(board, key)).isFalse();
     assertThat(pending).isEmpty();
     mvc.perform(local("messages", "new").param("sourceCategory", "Layout")
+        .param("sourceCategoryId", catalog.aliases().reference("Layout"))
         .param("categoryColor", "#137abc").param("categoryInstructions", "Check spacing.")
         .param("categories", "Accessibility").param("text", "Are these categories related?"))
         .andExpect(status().isAccepted());

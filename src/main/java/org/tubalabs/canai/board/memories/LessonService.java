@@ -106,10 +106,15 @@ public final class LessonService {
 
   private void save(LessonDbo entry, boolean deleted) throws IOException {
     catalog.requireWritable();
+    final CategoryAliases index = deleted ? catalog.aliases()
+        : catalog.allocate(entry.categories());
+    final LessonDbo stored = deleted ? entry
+        : entry.toBuilder().categories(index.references(entry.categories())).build();
     final MemoryCache current = catalog.cache();
     final LessonCache lessons = current.lessons();
-    edits.save(entry, lessons.base(entry.entryId()), deleted);
-    catalog.publish(current.toBuilder().lessons(lessons.edited(entry, deleted)).build());
+    edits.save(stored, lessons.base(entry.entryId()), deleted);
+    catalog.publish(current.toBuilder().aliases(index).lessons(lessons.edited(entry, deleted))
+        .build());
     invalidateOthers(catalog, root);
   }
 
@@ -122,7 +127,7 @@ public final class LessonService {
   }
 
   private List<String> names(List<String> categories) {
-    return categories.stream().map(MemoryCategoryName::normalize)
-        .map(catalog.aliases()::canonical).toList();
+    final List<String> names = categories.stream().map(MemoryCategoryName::normalize).toList();
+    return List.of(catalog.aliases().canonical(MemoryCategoryName.single(names)));
   }
 }

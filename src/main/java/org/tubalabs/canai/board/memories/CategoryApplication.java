@@ -7,6 +7,7 @@ import org.tubalabs.canai.board.categories.CategoryChange;
 import org.tubalabs.canai.board.categories.CategoryChange.Action;
 import org.tubalabs.canai.board.categories.CategoryInventory;
 import org.tubalabs.canai.board.categories.CategoryReview;
+import org.tubalabs.canai.board.investigation.CategoryDraft;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.CategoryUsage;
 
@@ -21,6 +22,27 @@ public final class CategoryApplication {
     this.tickets = tickets;
     this.catalog = RepositoryMemoryService.forCheckout(source, tickets.checkout());
     this.knowledge = knowledge;
+  }
+
+  public CategoryPreview preview(CategoryDraft draft, CategoryChange change) throws IOException {
+    return preview(editable(draft), change);
+  }
+
+  private String editable(CategoryDraft draft) {
+    final CategoryAliases index = catalog.aliases();
+    final String reference = draft.reference(index);
+    final String name = index.canonical(reference);
+    if (!reference.equals(index.reference(name)) || !catalog.listCategories().contains(name)) {
+      throw new MemoryReviewConflict("This category was removed. Open a new investigation.");
+    }
+    return name;
+  }
+
+  public void apply(CategoryDraft draft, CategoryChange change, CategoryDecisionDbo choice)
+      throws IOException {
+    synchronized (catalog) {
+      apply(editable(draft), change, choice);
+    }
   }
 
   public CategoryPreview preview(String name, CategoryChange change) throws IOException {

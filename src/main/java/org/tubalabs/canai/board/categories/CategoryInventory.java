@@ -3,8 +3,11 @@ package org.tubalabs.canai.board.categories;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.categories.CategoryEvidence.Entry;
 import org.tubalabs.canai.board.categories.CategoryEvidence.Usage;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
@@ -26,6 +29,7 @@ public final class CategoryInventory {
   private final Map<String, List<Entry>> lessons = new HashMap<>();
   private final Map<String, List<Usage>> usage = new HashMap<>();
 
+  private final Map<String, CardTint> colors;
   private final boolean discussion;
   private final CategoryAliases aliases;
   private final List<CategoryInstructionsDbo> categories;
@@ -43,6 +47,7 @@ public final class CategoryInventory {
       boolean discussion) {
     this.discussion = discussion;
     aliases = catalog.aliases();
+    colors = catalog.categoryColors();
     categories = catalog.categoryInstructions(catalog.listCategories());
     if (!knowledge) {
       return;
@@ -78,10 +83,13 @@ public final class CategoryInventory {
     final boolean redact = discussion && ticket.type() == TicketType.YOLO;
     final String id = redact ? "" : ticket.id().value();
     final String title = ticket.type() == TicketType.YOLO ? "Private ticket" : ticket.title();
+    final Set<String> seen = new HashSet<>();
     for (final TicketMemoryCategoryDbo link : links) {
       final String key = MemoryCategoryName.key(aliases.canonical(link.categoryId()));
-      usage.computeIfAbsent(key, ignored -> new ArrayList<>()).add(
-          new Usage(id, title, link.id() + "/" + link.timestamp()));
+      if (seen.add(key)) {
+        usage.computeIfAbsent(key, ignored -> new ArrayList<>()).add(
+            new Usage(id, title, link.id() + "/" + link.timestamp()));
+      }
     }
   }
 
@@ -97,7 +105,9 @@ public final class CategoryInventory {
     final List<Entry> entries = sorted(products, key,
         Comparator.comparing(Entry::summary, String.CASE_INSENSITIVE_ORDER)
             .thenComparing(Entry::id));
-    return new CategoryEvidence(item.category(), item.markdown(), retired, entries,
+    final String color = colors.containsKey(key) ? colors.get(key).rgb() : "";
+    return new CategoryEvidence(item.category(), item.markdown(), retired,
+        aliases.reference(item.category()), color, entries,
         sorted(lessons, key, Comparator.comparing(Entry::id)),
         List.copyOf(usage.getOrDefault(key, List.of())));
   }

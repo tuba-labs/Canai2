@@ -53,16 +53,27 @@ record CategoryMergeFiles(RepositoryFiles files, Path directory, CategoryInstruc
     files.writeText(journal(), JSON.writeValueAsString(approval));
   }
 
-  void updateSurvivor(CategoryMergeDbo plan) throws IOException {
+  void updateSurvivor(CategoryMergeDbo plan, String reference) throws IOException {
     if (plan.edit() != null) {
-      texts.edits().apply(plan.edit());
+      final CategoryEditDbo edit = plan.edit();
+      texts.edits().apply(new CategoryEditDbo(
+          new CategoryInstructionsDbo(reference, edit.before().markdown()), edit.markdown(),
+          edit.previousColor(), edit.color()));
     } else if (!plan.resolved().equals(plan.survivor().markdown())) {
-      texts.save(new CategoryInstructionsDbo(plan.survivor().category(), plan.resolved()));
+      texts.save(new CategoryInstructionsDbo(reference, plan.resolved()));
     }
   }
 
   void complete() throws IOException {
     Files.delete(journal());
+  }
+
+  void bind(String key, String id) throws IOException {
+    final Path path = path(key);
+    final CategoryAliasDbo alias = JSON.readValue(files.text(path), CategoryAliasDbo.class);
+    if (!alias.survivor().equals(id)) {
+      files.writeText(path, JSON.writeValueAsString(new CategoryAliasDbo(alias.retired(), id)));
+    }
   }
 
   void clear(String key) throws IOException {

@@ -350,7 +350,8 @@ class TicketRegistrationControllerTest {
   @Test
   void categoryTemplateAppliesOnlyOnceAndCanBeRenamedAndDeleted(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets,
-      @Autowired BoardSettingsManager settings) throws Exception {
+      @Autowired BoardMemoryManager knowledge, @Autowired BoardSettingsManager settings)
+      throws Exception {
     registerBoard("presets", "Presets", true);
     final BoardBaseDbo board = boards.find("presets").orElseThrow();
     final String home = "/r/presets/";
@@ -389,6 +390,22 @@ class TicketRegistrationControllerTest {
     assertThat(form.ready()).isEqualTo("true");
     assertThat(form.aiTests()).isEqualTo("true");
     assertThat(form.skipDesign()).isEqualTo("true");
+    tickets.forBoard(board);
+    final MemoryService categories = knowledge.forBoard(board);
+    final UUID primary = categories.aliases().primary("Build").orElseThrow();
+    categories.renameCategory(primary, "Build", "Builds");
+    categories.createCategory("Build");
+    categories.createCategory("Packaging");
+    for (final String expected : List.of("Builds", "Packaging")) {
+      if (expected.equals("Packaging")) {
+        categories.mergeCategory("Builds", "", "", "Packaging");
+      }
+      final MvcResult applied = mvc.perform(get(home + "tickets/new").param("template", id))
+          .andExpect(status().isOk()).andReturn();
+      final TicketRegistrationForm current =
+          (TicketRegistrationForm) applied.getModelAndView().getModel().get("form");
+      assertThat(current.categoryIds()).containsExactly(expected);
+    }
     final String revision = saved.getModelAndView().getModel().get("revision").toString();
     mvc.perform(withToken(post(catalog), saved).param("template", id).param("revision", revision)
         .param("templateName", "Testing").param("included", "aiTests", "goals")

@@ -28,7 +28,7 @@ final class LessonCache {
   }
 
   LessonCache resolve(CategoryAliases aliases) {
-    if (aliases.targets().isEmpty()) {
+    if (aliases.equals(CategoryAliases.NONE)) {
       return this;
     }
     final Map<UUID, LessonDbo> entries = new LinkedHashMap<>();

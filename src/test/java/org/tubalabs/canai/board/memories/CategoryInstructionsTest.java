@@ -65,7 +65,8 @@ class CategoryInstructionsTest {
         .extracting(CategoryInstructionsDbo::markdown).containsOnly("");
     final String body = "\n  **Check**  \n\n    ${ticket.title} ✓\n\n";
     catalog.saveCategoryInstructions("UI", body, "");
-    assertThat(Files.readString(legacy)).isEqualTo(names);
+    assertThat(Files.readString(legacy)).contains(catalog.aliases().reference("UI"),
+        catalog.aliases().reference("Testing")).doesNotContain("UI", "Testing");
     catalog.createCategory("Storage");
     final MemoryService reopened = MemoryService.products(board);
     final CategoryInstructionsDbo saved = new CategoryInstructionsDbo("UI", body);

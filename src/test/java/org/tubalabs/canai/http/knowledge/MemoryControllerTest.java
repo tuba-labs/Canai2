@@ -250,6 +250,7 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("Test literal placeholders")))
         .andExpect(content().string(containsString("Template variables")))
         .andExpect(content().string(containsString("Preview a template")))
+        .andExpect(content().string(containsString("Existing UUID references stay in place")))
         .andExpect(content().string(containsString("permanently deleted")))
         .andExpect(content().string(containsString("Final instructions")));
     doReturn(answer("{\"proposals\":[]}")).when(harness).start(any());
@@ -738,26 +739,36 @@ class MemoryControllerTest {
     catalog.createCategory("Design");
     final String html = mvc.perform(get(editor).param("category", "UI")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(html).contains(merge, "Merge and delete", "Choose a category",
+    assertThat(html).contains(merge, "Merge and delete", "Choose a category", "Existing UUID references",
         "<option value=\"Design\"").doesNotContain("<option value=\"UI\"");
     mvc.perform(post(merge).session(session).param("token", "wrong").param("category", "UI")
+        .param("categoryId", catalog.aliases().reference("UI"))
+        .param("destinationId", catalog.aliases().reference("Design"))
         .param("revision", "").param("expectedColor", "").param("destination", "Design"))
         .andExpect(status().isForbidden());
     mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("categoryId", catalog.aliases().reference("UI"))
+        .param("destinationId", catalog.aliases().reference("UI"))
         .param("revision", "").param("expectedColor", "").param("destination", "UI"))
         .andExpect(status().isBadRequest());
     mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("categoryId", catalog.aliases().reference("UI"))
+        .param("destinationId", catalog.aliases().reference("Design"))
         .param("revision", "").param("expectedColor", "").param("destination", "Unknown"))
         .andExpect(status().isConflict());
     settings.knowledgeEnabled(board, false);
     assertThat(mvc.perform(get(editor)).andReturn().getResponse().getContentAsString())
         .doesNotContain(merge);
     mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("categoryId", catalog.aliases().reference("UI"))
+        .param("destinationId", catalog.aliases().reference("Design"))
         .param("revision", "").param("expectedColor", "").param("destination", "Design"))
         .andExpect(status().isConflict());
     assertThat(catalog.listCategories()).containsExactly("Design", "UI");
     settings.knowledgeEnabled(board, true);
     mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("categoryId", catalog.aliases().reference("UI"))
+        .param("destinationId", catalog.aliases().reference("Design"))
         .param("revision", "").param("expectedColor", "").param("destination", "Design"))
         .andExpect(redirectedUrl(editor + "?category=Design"));
     assertThat(catalog.listCategories()).containsExactly("Design");
@@ -880,6 +891,38 @@ class MemoryControllerTest {
   }
 
   @Test
+  void renamesOnlyTheReviewedIdentityWhileKnowledgeIsEnabled(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = register(boards, "rename");
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createCategory("ui");
+    final String id = catalog.aliases().reference("ui");
+    final String path = "/r/rename/knowledge/categories";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(html).contains("rename-category", "Rename category", id)
+        .doesNotContain("merge-category");
+    mvc.perform(post(path + "/rename").session(session).param("token", token)
+        .param("categoryId", id).param("category", "ui").param("name", "UI"))
+        .andExpect(status().isOk()).andExpect(content().string("UI"));
+    mvc.perform(post(path + "/rename").session(session).param("token", token)
+        .param("categoryId", id).param("category", "ui").param("name", "Stale"))
+        .andExpect(status().isConflict());
+    settings.knowledgeEnabled(board, false);
+    assertThat(mvc.perform(get(path)).andReturn().getResponse().getContentAsString())
+        .doesNotContain("rename-category");
+    mvc.perform(post(path + "/rename").session(session).param("token", token)
+        .param("categoryId", id).param("category", "UI").param("name", "Blocked"))
+        .andExpect(status().isConflict());
+    catalog.refresh();
+    assertThat(catalog.listCategories()).containsExactly("UI");
+    assertThat(catalog.aliases().reference("UI")).isEqualTo(id);
+  }
+
+  @Test
   void editsAndClearsOptionalCategoryInstructions(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {
@@ -889,6 +932,7 @@ class MemoryControllerTest {
     mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("No categories yet")));
     catalog.createCategory("UI");
+    final String categoryId = catalog.aliases().reference("UI");
     knowledge.lessonsForBoard(board).create("Advice", "Body", List.of("Accessibility"),
         Optional.empty());
     catalog.createProduct("Policy", List.of("Design"), "Rule");
@@ -900,7 +944,8 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("No category takes priority")));
     final MockHttpSession session = new MockHttpSession();
     final String token = FormToken.forSession(session);
-    mvc.perform(post(path).session(session).param("token", token)
+    mvc.perform(post(path).session(session).param("categoryId", categoryId)
+        .param("token", token)
         .param("category", "UI").param("expectedColor", "").param("color", "#123abc")
         .param("revision", "").param("instructions", "Test menus."))
         .andExpect(redirectedUrl(path + "?category=UI"));
@@ -910,31 +955,37 @@ class MemoryControllerTest {
         "Test menus.", "No color", "Write with AI").containsOnlyOnce(">Save</button>")
         .doesNotContain("Save instructions", "Save color", "Clear field", "Ask AI");
     final String saved = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
-    mvc.perform(post(path).session(session).param("token", token)
+    mvc.perform(post(path).session(session).param("categoryId", categoryId)
+        .param("token", token)
         .param("category", "UI").param("expectedColor", "").param("color", "#abcdef")
         .param("revision", saved).param("instructions", "My draft"))
         .andExpect(status().isConflict())
         .andExpect(content().string(containsString("My draft")))
         .andExpect(content().string(containsString("<p>#123abc</p>")))
         .andExpect(content().string(containsString("#abcdef")));
-    mvc.perform(post(path).session(session).param("token", token)
+    mvc.perform(post(path).session(session).param("categoryId", categoryId)
+        .param("token", token)
         .param("category", "UI").param("expectedColor", "#123abc").param("noColor", "true")
         .param("revision", saved).param("instructions", ""))
         .andExpect(redirectedUrl(path + "?category=UI"));
     assertThat(catalog.categoryColors()).isEmpty();
-    mvc.perform(post(path).session(session).param("token", "wrong").param("category", "UI")
+    mvc.perform(post(path).session(session).param("categoryId", categoryId)
+        .param("token", "wrong").param("category", "UI")
         .param("instructions", "Draft").param("revision", "")).andExpect(status().isForbidden());
-    mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
+    mvc.perform(post(path).session(session).param("categoryId", categoryId)
+        .param("token", token).param("category", "UI")
         .param("instructions", "A\r\n</textarea>\r\n${ticket.title}").param("revision", ""))
         .andExpect(redirectedUrl(path + "?category=UI"));
     mvc.perform(get(path).param("category", "UI")).andExpect(status().isOk())
         .andExpect(content().string(containsString("A\n&lt;/textarea&gt;\n${ticket.title}")));
-    mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
+    mvc.perform(post(path).session(session).param("categoryId", categoryId)
+        .param("token", token).param("category", "UI")
         .param("instructions", "Unsaved edit").param("revision", ""))
         .andExpect(status().isConflict())
         .andExpect(content().string(containsString("Unsaved edit")));
     final String revision = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
-    mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
+    mvc.perform(post(path).session(session).param("categoryId", categoryId)
+        .param("token", token).param("category", "UI")
         .param("instructions", "").param("revision", revision))
         .andExpect(redirectedUrl(path + "?category=UI"));
     assertThat(catalog.categoryInstructions(List.of("UI")).getFirst().markdown()).isEmpty();

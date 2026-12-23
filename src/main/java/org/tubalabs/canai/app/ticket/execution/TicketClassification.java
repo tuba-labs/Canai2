@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
@@ -39,10 +40,15 @@ class TicketClassification {
     try {
       final MemoryService catalog;
       final RenderedPrompt prompt;
+      final CategoryAliases identities;
       final Optional<TicketPromptRequestDbo> request;
       try (final Span ignored = execution.timer().measure(Phase.PROMPT)) {
         catalog = memories.forBoard(execution.board());
-        final List<String> names = catalog.listCategories();
+        final List<String> names;
+        synchronized (catalog) {
+          names = catalog.listCategories();
+          identities = catalog.aliases();
+        }
         if (names.isEmpty()) {
           return;
         }
@@ -64,7 +70,8 @@ class TicketClassification {
           synchronized (catalog) {
             final List<String> current = catalog.listCategories();
             execution.store().recordClassification(ticket.version(), response,
-                selected.stream().filter(current::contains).toList());
+                catalog.aliases().selection(identities.references(selected)).stream()
+                    .filter(current::contains).toList());
           }
           return null;
         });

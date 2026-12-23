@@ -37,7 +37,10 @@ final class InvestigationMessages {
     for (final TurnDbo turn : list(item.id())) {
       turns.add(read(turn));
     }
-    return new Conversation(item, List.copyOf(turns));
+    final Optional<Turn> latest = turns.reversed().stream()
+        .filter(turn -> turn.message().kind() == Kind.CHAT).findFirst();
+    return new Conversation(item, List.copyOf(turns), latest.isEmpty() ? List.of()
+        : categories.selection(latest.orElseThrow().message()));
   }
 
   List<TurnDbo> list(UUID id) throws IOException {

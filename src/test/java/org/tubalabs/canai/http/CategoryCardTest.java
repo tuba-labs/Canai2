@@ -6,6 +6,8 @@ import static org.mockito.Mockito.mock;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.CardColor;
@@ -52,9 +54,20 @@ class CategoryCardTest extends TicketRepositoryFixture {
     final CategoryReview item = queue.scan().propose("prompts", "prompt", "Same scope");
     queue.suggest(List.of(item));
     queue.approve(item.proposal().id(), "prompts", "");
-    assertThat(store.activeRevisions()).isNotEqualTo(pinned.activeRevisions());
+    assertThat(store.activeRevisions()).isEqualTo(pinned.activeRevisions());
+    assertThat(store.categories().aliases()).isNotEqualTo(pinned.categories().aliases());
     assertThat(cards.active(store).getFirst().categories())
         .extracting(TicketMemoryCategoryDbo::categoryId).containsExactly("prompts");
     assertThat(cards.active(pinned).getFirst().categories()).hasSize(2);
+    catalog.saveCategoryColor("prompts", Optional.of(CardColor.BLUE),
+        Optional.empty());
+    final UUID primary = catalog.aliases().primary("prompts").orElseThrow();
+    for (final String name : List.of("Guidance", "GUIDANCE")) {
+      catalog.renameCategory(primary, catalog.aliases().canonical(primary.toString()), name);
+      final BoardCard current = cards.active(store).getFirst();
+      assertThat(current.categories()).extracting(TicketMemoryCategoryDbo::categoryId)
+          .containsExactly(name);
+      assertThat(current.color(catalog.categoryColors())).contains(CardColor.BLUE);
+    }
   }
 }

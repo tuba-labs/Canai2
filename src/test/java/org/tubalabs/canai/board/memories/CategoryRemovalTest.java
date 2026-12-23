@@ -105,7 +105,7 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
         .contains("Published");
     reopen();
     assertThat(catalog.listCategories()).containsExactly("Published");
-    assertThat(catalog.aliases()).isEqualTo(CategoryAliases.NONE);
+    assertThat(catalog.aliases().targets()).isEmpty();
     assertThat(catalog.categoryColors()).hasSize(1).containsEntry("PUBLISHED", CardColor.GREEN);
     assertThat(catalog.categoryInstructions(List.of("Drafts", "Published")))
         .extracting(CategoryInstructionsDbo::markdown).containsExactly("", "Keep");
@@ -226,7 +226,7 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
         .hasMessageContaining("Conflicting edits");
     assertThat(files.journal()).exists();
     final MemoryFiles products = MemoryFiles.products(checkout);
-    assertThat(products.load().values())
+    assertThat(products.load().values()).map(catalog.aliases()::product)
         .containsExactly(product.toBuilder().memorySummary("Revised").build());
   }
 
@@ -248,7 +248,7 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
     final MemoryDbo added = catalog.createProduct("Unreviewed", List.of("New"), "Changed");
     assertThatThrownBy(this::reopen).isInstanceOf(IOException.class)
         .hasMessageContaining("Conflicting edits");
-    assertThat(MemoryFiles.products(checkout).load().values())
+    assertThat(MemoryFiles.products(checkout).load().values()).map(catalog.aliases()::product)
         .containsExactlyInAnyOrder(added, product.toBuilder().category(List.of("New")).build());
   }
 }

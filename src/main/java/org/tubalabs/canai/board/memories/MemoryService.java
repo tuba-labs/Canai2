@@ -105,6 +105,8 @@ public interface MemoryService {
   /** Board card defaults indexed by normalized category key. */
   Map<String, CardTint> categoryColors();
 
+  String renameCategory(UUID id, String expected, String name) throws IOException;
+
   void saveCategory(String category, String revision, String expectedColor, String markdown,
       String color) throws IOException;
 
