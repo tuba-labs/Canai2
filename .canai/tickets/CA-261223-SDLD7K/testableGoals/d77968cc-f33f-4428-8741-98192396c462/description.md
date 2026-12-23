@@ -1,0 +1,1 @@
+Submit a stale merge. Verify that category identities, settings, associations and existing rejection records remain unchanged.

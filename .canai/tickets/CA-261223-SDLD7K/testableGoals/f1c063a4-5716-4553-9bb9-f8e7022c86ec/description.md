@@ -1,0 +1,1 @@
+Verify that migration, renaming and merging leave historical exchanges, earlier prompts, snapshots, saved knowledge revisions and past investigation turns unchanged, including the category names shown at the time.

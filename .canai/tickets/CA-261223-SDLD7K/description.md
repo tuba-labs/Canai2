@@ -1,0 +1,17 @@
+Give each board category one permanent primary UUID and an editable, unique display name. Store the UUID with the category in board data, following the Product knowledge identity pattern. Ticket link IDs currently depend on category names. Neither they nor investigation selection IDs identify the category itself.
+
+Migrate categories, legacy name aliases and name-based references once using existing normalization and alias rules. Include explicitly created categories and those inferred from knowledge entries or instructions. Reference categories by UUID from color and instruction settings, Product knowledge, Lessons, active and archived tickets, saved ticket templates and reusable selections, including investigation selections. Reuse assigned IDs on retry or restart and keep missing targets visible in Problems.
+
+In Knowledge → Categories, add Rename beside the selected category's name, even when it is the only category. Follow the Create dialog pattern with the current name prefilled and Rename and Cancel actions. Apply existing category name rules and allow capitalization-only changes. Reject invalid names, conflicts and stale submissions with a recoverable error. If the name belongs to another category or one of its aliases, retain the user's input and explain the conflict.
+
+After migration, a rename changes only the stored name, regardless of how many references the category has. It creates no AKA ID. Keep the category selected, refresh displayed names and protect unsaved color and instruction edits. Leave consolidation to the separate Merge and delete action, which keeps the destination's settings.
+
+Require human approval for manual, discovery and investigation merges. Preserve existing conflict resolution and recovery safeguards and honor the agreed survivor settings. Explain in merge confirmations that existing UUID references can stay in place and will resolve to the survivor. Rejected and stale merges leave category identities, settings and associations unchanged. Preserve rejection records and continue recording rejections to suppress repeat proposals.
+
+When merging A into B, keep B's primary ID and existing AKA IDs. Record A's primary ID and all its inherited AKA IDs as direct alternate IDs of B. Retire A, its settings and its name aliases. Never forward a stale edit or deletion of A to the survivor.
+
+Resolve primary and AKA IDs through a single board lookup without alias chains. Each primary or AKA ID must belong to exactly one live category. Deduplicate associations by primary ID, use it for new associations and clear all equivalent links when removing an association. Deleting the survivor removes its AKA mappings. Show unresolved ticket links in Problems.
+
+Use current category names for display, search and new prompts. A new category using a former name after a rename or merge gets a fresh UUID and inherits no links or settings. Keep running work and replies to earlier prompts associated by category ID. Leave historical exchanges, prompts, snapshots, saved knowledge revisions and past investigation turns unchanged.
+
+Respect read-only Knowledge settings. Use existing board locking and recovery patterns to prevent partial changes or lost edits.
