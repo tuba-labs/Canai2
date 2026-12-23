@@ -27,8 +27,10 @@ public final class PromptContracts {
   private final ResponseContract mergeV1;
   private final ResponseContract microV1;
   private final ResponseContract discovery;
+  private final ReplySchema categoryChange;
 
   public PromptContracts() throws IOException {
+    categoryChange = ReplySchema.read("category-change-v1");
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
     final ReplySchema items = ReplySchema.read("question-v2");
@@ -85,6 +87,16 @@ public final class PromptContracts {
 
   public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
     return GoalContract.build(kind, schemas.get(kind).json().deepCopy(), goals);
+  }
+
+  public ResponseContract categoryDiscussion(boolean knowledge) {
+    final ObjectNode schema = schemas.get(ReplyKind.INVESTIGATION).json().deepCopy();
+    final ObjectNode change = categoryChange.json().deepCopy();
+    if (!knowledge) {
+      change.withObject("/properties/action").putArray("enum").add("EDIT");
+    }
+    schema.withObject("/properties").set("categoryChange", change);
+    return new ResponseContract(ReplyKind.INVESTIGATION, "category-discussion-v1", schema);
   }
 
   public ResponseContract discovery() {

@@ -25,15 +25,32 @@ public final class CategoryInventory {
   private final Map<String, List<Entry>> lessons = new HashMap<>();
   private final Map<String, List<Usage>> usage = new HashMap<>();
 
+  private final boolean discussion;
   private final CategoryAliases aliases;
   private final List<CategoryInstructionsDbo> categories;
 
   public CategoryInventory(MemoryService catalog, List<LessonDbo> advice) {
+    this(catalog, advice, true, false);
+  }
+
+  public static CategoryInventory discussion(MemoryService catalog, List<LessonDbo> advice,
+      boolean knowledge) {
+    return new CategoryInventory(catalog, advice, knowledge, true);
+  }
+
+  private CategoryInventory(MemoryService catalog, List<LessonDbo> advice, boolean knowledge,
+      boolean discussion) {
+    this.discussion = discussion;
     aliases = catalog.aliases();
     categories = catalog.categoryInstructions(catalog.listCategories());
+    if (!knowledge) {
+      return;
+    }
     for (final MemoryDbo item : catalog.getMemories()) {
-      final Entry entry = new Entry(item.entryId().toString(), item.title(),
-          item.memorySummary() + "\n" + item.memory(), item.revision());
+      final String content = discussion && item.memorySummary().equals(item.memory())
+          ? item.memory() : item.memorySummary() + "\n" + item.memory();
+      final Entry entry = new Entry(item.entryId().toString(), item.title(), content,
+          item.revision());
       add(products, item.category(), entry);
     }
     for (final LessonDbo item : advice) {
@@ -47,11 +64,12 @@ public final class CategoryInventory {
     for (final TicketId id : store.history().allIds()) {
       store.readSnapshot(id, () -> {
         final TicketMetadata ticket = store.metadata(id);
+        final boolean redact = discussion && ticket.type() == TicketType.YOLO;
         final String title = ticket.type() == TicketType.YOLO ? "Private ticket" : ticket.title();
         for (final TicketMemoryCategoryDbo link : store.categoryLinks(id)) {
           final String key = MemoryCategoryName.key(aliases.canonical(link.categoryId()));
           usage.computeIfAbsent(key, ignored -> new ArrayList<>()).add(
-              new Usage(id.value(), title, link.id() + "/" + link.timestamp()));
+              new Usage(redact ? "" : id.value(), title, link.id() + "/" + link.timestamp()));
         }
         return null;
       });

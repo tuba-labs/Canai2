@@ -1,0 +1,21 @@
+{
+  "examples": [{"action":"EDIT","color":"#439ed1","reason":"Distinguish UI work."}],
+  "type":"object",
+  "additionalProperties":false,
+  "required":["action","reason"],
+  "properties":{
+    "action":{"enum":["EDIT","MERGE","DELETE"]},
+    "instructions":{"type":"string"},
+    "color":{"type":"string","pattern":"^(#[a-fA-F0-9]{6})?$"},
+    "other":{"type":"string","minLength":1},
+    "survivor":{"type":"string","minLength":1},
+    "reason":{"type":"string","pattern":"\\S"}
+  },
+  "oneOf":[
+    {"properties":{"action":{"const":"EDIT"}},
+     "anyOf":[{"required":["instructions"]},{"required":["color"]}],
+     "not":{"anyOf":[{"required":["other"]},{"required":["survivor"]}]}},
+    {"properties":{"action":{"const":"MERGE"}},"required":["other","survivor"]},
+    {"properties":{"action":{"const":"DELETE"}},"maxProperties":2}
+  ]
+}

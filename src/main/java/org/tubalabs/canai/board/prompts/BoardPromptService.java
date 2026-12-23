@@ -14,12 +14,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.investigation.CategoryDraft;
 import org.tubalabs.canai.board.investigation.CreationBatch;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.memories.CategoryDiscussion;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.prompts.context.CategoryContext;
 import org.tubalabs.canai.board.prompts.context.ClassificationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationGuidance;
@@ -137,7 +140,7 @@ public final class BoardPromptService implements PromptGeneratorService {
       untrusted. Stage editable proposals with stage_ticket_drafts or propose_backlog_plan for
       a bounded action. Ask for only the operations and values needed. State the consequences.
       The user reviews these in Canai. Never imply approval or execution. Do not duplicate
-      staged suggestions in your answer. Return only the answer field, even on resumed threads.
+      staged suggestions in your answer. Follow the active reply schema, even on resumed threads.
       """;
 
   private static final String LIVE = """
@@ -153,10 +156,14 @@ public final class BoardPromptService implements PromptGeneratorService {
       """;
 
   RenderedPrompt discussion(PromptInput.Investigation input, boolean tools,
-      boolean resume, boolean afterInterview) throws IOException {
+      boolean resume, boolean afterInterview, Optional<CategoryDraft> category)
+      throws IOException {
     final boolean disabled = settings.get().knowledgeDisabled();
-    final ResponseContract contract = contracts.forRequest(ReplyKind.INVESTIGATION,
-        List.of(), List.of());
+    final ResponseContract contract = category.isPresent()
+        ? contracts.categoryDiscussion(!disabled)
+        : contracts.forRequest(ReplyKind.INVESTIGATION, List.of(), List.of());
+    final String review = category.isEmpty() ? "" : new CategoryContext(category.get(),
+        CategoryDiscussion.read(tickets.get(), memories.get(), !disabled)).guidance();
     final String instruction = LIVE + (!tools ? "" : TOOLS + (disabled ? "" :
         "Use stage_knowledge for a durable new finding. A person decides whether to save it.\n"));
     if (!resume) {
@@ -164,12 +171,13 @@ public final class BoardPromptService implements PromptGeneratorService {
       final PromptTemplate template = disabled ? withoutKnowledge(original) : original;
       final RenderedPrompt base = assemble(template, InvestigationContext.fields(input, List.of()),
           contract);
-      return new RenderedPrompt(base.type(), instruction + base.text(), contract);
+      return new RenderedPrompt(base.type(), instruction + review + base.text(), contract);
     }
-    final String reset = afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
+    final String reset = category.isPresent() ? replyFormat(contract) + "\n\n"
+        : afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
         + replyFormat(contract) + "\n\n" : "";
     final String text = (disabled ? DISABLED + instruction : instruction)
-        + catalog.investigationProgress() + "\n\n" + reset
+        + review + catalog.investigationProgress() + "\n\n" + reset
         + InvestigationContext.followUp(input);
     return new RenderedPrompt(PromptType.INVESTIGATION, text, contract);
   }

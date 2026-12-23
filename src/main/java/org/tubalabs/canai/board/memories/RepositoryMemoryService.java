@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
-import org.tubalabs.canai.board.CardColor;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
 
@@ -291,20 +291,41 @@ final class RepositoryMemoryService implements MemoryService {
   }
 
   @Override
-  public Map<String, CardColor> categoryColors() {
+  public Map<String, CardTint> categoryColors() {
     return cache.colors();
   }
 
   @Override
-  public synchronized void saveCategoryColor(String category, Optional<CardColor> color,
-      Optional<CardColor> expected) throws IOException {
+  public synchronized void saveCategory(String category, String revision, String expectedColor,
+      String markdown, String color) throws IOException {
+    requireWritable();
+    refresh();
+    final String key = MemoryCategoryName.key(category);
+    final CategoryInstructionsDbo current = cache.instructions().getOrDefault(key,
+        new CategoryInstructionsDbo(category, ""));
+    final String rgb = Optional.ofNullable(cache.colors().get(key)).map(CardTint::rgb).orElse("");
+    if (!listCategories().contains(category) || !revision.equals(current.revision())
+        || !expectedColor.equals(rgb)) {
+      throw new MemoryReviewConflict(
+          "Category changed. Compare your draft with the saved values before trying again.");
+    }
+    final CategoryEditDbo edit = new CategoryEditDbo(current, markdown, rgb,
+        CardTint.fromRgb(color).map(CardTint::rgb).orElse(""));
+    invalidate();
+    instructionFiles.edits().prepare(edit);
+    refresh();
+  }
+
+  @Override
+  public synchronized void saveCategoryColor(String category, Optional<CardTint> color,
+      Optional<CardTint> expected) throws IOException {
     requireWritable();
     final String key = MemoryCategoryName.key(category);
     if (!listCategories().contains(category)
         || !expected.equals(Optional.ofNullable(cache.colors().get(key)))) {
       throw new MemoryReviewConflict("Category or color changed. Reload before saving.");
     }
-    final Map<String, CardColor> colors = new HashMap<>(cache.colors());
+    final Map<String, CardTint> colors = new HashMap<>(cache.colors());
     if (color.isPresent()) {
       files.colors().save(new CategoryColorDbo(category, color.get()));
       colors.put(key, color.get());

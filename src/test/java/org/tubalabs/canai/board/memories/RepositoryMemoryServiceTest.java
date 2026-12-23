@@ -16,6 +16,23 @@ class RepositoryMemoryServiceTest {
   Path checkout;
 
   @Test
+  void previewsOnlyCurrentEntryDraftsWithoutSavingThem() throws IOException {
+    final MemoryService service = MemoryService.products(checkout);
+    final MemoryDbo entry = service.createProduct("Filters", List.of("Board"), "Saved text");
+    assertThat(service.preview(entry.entryId(), entry.revision(), "My\r\ndraft").memory())
+        .isEqualTo("My\ndraft");
+    assertThat(service.find(entry.entryId())).contains(entry);
+    assertThatThrownBy(() -> service.preview(entry.entryId(), entry.revision(), "  "))
+        .isInstanceOf(IllegalArgumentException.class);
+    service.rename(entry.entryId(), "Updated");
+    assertThatThrownBy(() -> service.preview(entry.entryId(), entry.revision(), "Draft"))
+        .isInstanceOf(MemoryReviewConflict.class);
+    service.deleteMemory(service.find(entry.entryId()).orElseThrow());
+    assertThatThrownBy(() -> service.preview(entry.entryId(), entry.revision(), "Draft"))
+        .isInstanceOf(MemoryReviewConflict.class);
+  }
+
+  @Test
   void keepsLegacyHeadersEditableButMatchesOnlySingleAssignments() throws IOException {
     final Path directory = Files.createDirectories(checkout.resolve(".canai/memories"));
     final String detail = "First line\r\n" + "a".repeat(189);

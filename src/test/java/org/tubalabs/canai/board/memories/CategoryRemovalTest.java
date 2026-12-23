@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.CardColor;
+import org.tubalabs.canai.board.categories.CategoryChange;
 import org.tubalabs.canai.board.categories.CategoryReview;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
@@ -42,6 +43,41 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
     final TicketId unrelated = create().id();
     return store.readSnapshot(unrelated, () -> assertTimeoutPreemptively(Duration.ofSeconds(5),
         () -> removal.remove(name, revision, destination)));
+  }
+
+  @Test
+  void investigationDeletionChecksLinksAndRequiresAnExplicitChoice() throws IOException {
+    final TicketId id = create().id();
+    final MemoryDbo product = catalog.createProduct("Policy", List.of("UI"), "Use contrast.");
+    catalog.createCategory("Layout");
+    catalog.saveCategory("Layout", "", "", "Keep spacing.", "#21acbf");
+    final CategoryApplication application = new CategoryApplication(store, catalog, true);
+    final CategoryChange delete = new CategoryChange(CategoryChange.Action.DELETE,
+        null, null, null, null, "Obsolete");
+    final CategoryPreview before = application.preview("UI", delete);
+    assertThatThrownBy(() -> new CategoryApplication(store, catalog, false).preview("UI", delete))
+        .isInstanceOf(IllegalArgumentException.class);
+    store.categories().add(id, "UI", "Editor");
+    final UUID exchange = UUID.randomUUID();
+    assertThatThrownBy(() -> application.apply("UI", delete, new CategoryDecisionDbo(exchange,
+        before.expected(), "", "", "", true))).isInstanceOf(MemoryReviewConflict.class);
+    final CategoryPreview current = application.preview("UI", delete);
+    assertThat(current.selected().tickets()).hasSize(1);
+    assertThat(current.selected().products()).hasSize(1);
+    assertThatThrownBy(() -> application.apply("UI", delete, new CategoryDecisionDbo(exchange,
+        current.expected(), "", "", "", false))).isInstanceOf(IllegalArgumentException.class);
+    application.apply("UI", delete, new CategoryDecisionDbo(exchange,
+        current.expected(), "", "", "Layout", false));
+    catalog.refresh();
+    assertThat(store.categoryLinks(id)).hasSize(1);
+    assertThat(catalog.find(product.entryId()).orElseThrow().category()).containsExactly("Layout");
+    assertThat(removal.review("Layout").instructions()).isEqualTo("Keep spacing.");
+    assertThat(removal.review("Layout").color().rgb()).isEqualTo("#21acbf");
+    final CategoryPreview last = application.preview("Layout", delete);
+    application.apply("Layout", delete, new CategoryDecisionDbo(UUID.randomUUID(),
+        last.expected(), "", "", "", true));
+    reopen();
+    assertThat(catalog.find(product.entryId())).isEmpty();
   }
 
   @Test

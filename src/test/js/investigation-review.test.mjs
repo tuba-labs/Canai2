@@ -41,7 +41,7 @@ function card() {
   const item = new Element("li");
   const footer = new Element("footer");
   item.fields = { "h3 button": new Element("button"), ".ticket-category-labels": new Element("ul"),
-    footer, dialog: new Element("dialog") };
+    ".proposal-summary": new Element("div"), footer, dialog: new Element("dialog") };
   footer.fields = { "[name=ready]": new Element("input"), "[name=skipDesign]": new Element("input"),
     "[name=aiTests]": new Element("input"),
     "[data-review]": new Element("a"), "[data-register]": new Element("button"),

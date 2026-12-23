@@ -3,9 +3,11 @@ package org.tubalabs.canai.app.investigation;
 /** Preview the ordinary answer while it streams. */
 final class AnswerPreview {
   private enum State {
-    OBJECT, KEY, KEY_TEXT, COLON, VALUE, TEXT, END, DONE, INVALID
+    OBJECT, KEY, KEY_TEXT, COLON, VALUE, TEXT, END, EXTRA, DONE, INVALID
   }
 
+  private static final String CATEGORY = "\"categoryChange\"";
+  private int keyIndex;
   private State state = State.OBJECT;
   private final StringBuilder text = new StringBuilder();
   private boolean escaped;
@@ -19,7 +21,7 @@ final class AnswerPreview {
 
   private int length() {
     return switch (state) {
-      case TEXT, END, DONE -> text.length();
+      case TEXT, END, EXTRA, DONE -> text.length();
       default -> 0;
     };
   }
@@ -28,7 +30,15 @@ final class AnswerPreview {
     final int before = length();
     for (int i = 0; i < delta.length() && state != State.INVALID; i++) {
       final char ch = delta.charAt(i);
-      if (state == State.KEY_TEXT || state == State.TEXT) {
+      if (state == State.EXTRA) {
+        if (keyIndex == CATEGORY.length()) {
+          break;
+        }
+        if ((keyIndex > 0 || !Character.isWhitespace(ch))
+            && ch != CATEGORY.charAt(keyIndex++)) {
+          state = State.INVALID;
+        }
+      } else if (state == State.KEY_TEXT || state == State.TEXT) {
         string(ch);
       } else if (" \t\r\n".indexOf(ch) < 0) {
         state = switch (state) {
@@ -36,7 +46,7 @@ final class AnswerPreview {
           case KEY -> ch == '"' ? State.KEY_TEXT : State.INVALID;
           case COLON -> ch == ':' ? State.VALUE : State.INVALID;
           case VALUE -> ch == '"' ? State.TEXT : State.INVALID;
-          case END -> ch == '}' ? State.DONE : State.INVALID;
+          case END -> ch == '}' ? State.DONE : ch == ',' ? State.EXTRA : State.INVALID;
           default -> State.INVALID;
         };
       }

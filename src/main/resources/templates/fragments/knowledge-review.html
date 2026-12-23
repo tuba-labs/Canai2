@@ -86,19 +86,8 @@
       </div>
       <th:block th:unless="${suggestion.lesson()}">
         <div th:replace="~{fragments/knowledge :: text('Result', ${body}, ${summary}, ${'-' + suggestion.id()}, ${manual and body.isBlank()})}"></div>
+        <div th:replace="~{fragments/knowledge :: rewrite(@{/r/{id}/knowledge/proposals/{proposal}/rewrite(id=${board.id},proposal=${suggestion.id()})}, 'Use in result')}"></div>
       </th:block>
-      <div class="settings-row fact-rewrite" th:unless="${suggestion.lesson()}" hidden
-           th:data-rewrite-url="@{/r/{id}/knowledge/proposals/{proposal}/rewrite(id=${board.id},proposal=${suggestion.id()})}">
-        <span class="settings-label">AI suggestion</span>
-        <div>
-          <button type="button" class="secondary-action" data-rewrite-fact>Rewrite to fact</button>
-          <span role="status" class="settings-note" data-fact-status></span>
-          <div class="knowledge-prompt-preview" data-fact-suggestion hidden>
-            <p data-fact-text></p>
-            <button type="button" class="secondary-action" data-use-fact>Use in result</button>
-          </div>
-        </div>
-      </div>
     </th:block>
     <p class="knowledge-warning" th:if="${publication != null}">
       The decision was recorded. Finish saving the reviewed result.

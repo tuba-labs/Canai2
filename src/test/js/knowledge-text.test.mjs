@@ -55,6 +55,7 @@ test("a suggested fact stays separate until applied to the editable merge result
   const { editor, mode, button, field } = review(async () => Response.json({fact: "📝abc"}), "APPEND");
   assert.ok(editor.readOnly);
   assert.ok(field("[data-knowledge-fact]").hidden);
+  assert.equal(button.disabled, false);
   await button.click();
   assert.equal(editor.value, "First\n\nSecond");
   assert.equal(field("[data-fact-text]").textContent, "📝abc");
@@ -65,10 +66,12 @@ test("a suggested fact stays separate until applied to the editable merge result
   assert.equal(editor.value, "📝abc");
   assert.equal(field("[data-knowledge-count]").textContent, "4 characters");
   assert.equal(field("[data-knowledge-fact]").hidden, false);
+  assert.ok(button.disabled);
   assert.ok(field("[data-knowledge-reference]").hidden);
   editor.value += "!";
   editor.dispatchEvent(new Event("input"));
   assert.equal(field("[data-knowledge-reference]").hidden, false);
+  assert.equal(button.disabled, false);
   assert.equal(field("[data-knowledge-summary]").textContent, "📝abc!");
 });
 

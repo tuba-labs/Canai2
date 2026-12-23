@@ -70,7 +70,8 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
       return service.render(PromptType.INVESTIGATION_INTERVIEW, input);
     }
     if (!resume) {
-      return service.discussion(input, tools && !chat.header().privateChat(), false, false);
+      return service.discussion(input, tools && !chat.header().privateChat(), false, false,
+          chat.header().sourceCategory());
     }
     // A proposal fork doesn't reset the interview contract on the original thread.
     final boolean afterInterview = chat.turns().reversed().stream().skip(1)
@@ -79,7 +80,7 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
             || turn.attempt().status() != Status.COMPLETED)
         .anyMatch(turn -> turn.message().interview().isPresent());
     return service.discussion(input, tools && !chat.header().privateChat(), true,
-        afterInterview);
+        afterInterview, chat.header().sourceCategory());
   }
 
   // Proposal forks leave the original thread untouched. Compaction or uncertain delivery

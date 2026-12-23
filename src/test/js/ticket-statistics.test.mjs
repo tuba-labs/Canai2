@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 function row(key, depth, ...classes) {
-  const item = {dataset: {key, depth, views: "all implementation without"}, nextElementSibling: {}};
+  const item = {dataset: {key, depth, views: "all implementation without running running-implementation"},
+    nextElementSibling: {}};
   item.buttons = classes.map(className => ({
     className,
     classList: {contains: name => name === className},
@@ -21,12 +22,15 @@ function snapshot() {
   const coding = row("", 2);
   const manual = row("", 1);
   manual.dataset.views = "all";
+  const waiting = row("", 0);
+  waiting.dataset.views = "all without";
+  const running = {checked: false};
   const filter = {value: "all"};
   return {
-    iteration, run, coding, manual, filter,
+    iteration, run, coding, manual, waiting, filter, running,
     dataset: {live: "true"},
-    querySelectorAll: selector => selector === "[data-views]" ? [iteration, run, coding, manual] : [],
-    querySelector: selector => selector === "#stat-filter" ? filter : {},
+    querySelectorAll: selector => selector === "[data-views]" ? [waiting, iteration, run, coding, manual] : [],
+    querySelector: selector => ({"#stat-filter": filter, "#stat-running": running})[selector] ?? {},
     closest: () => null,
     contains: () => false,
     addEventListener(name, listener) { this[name] = listener; },
@@ -54,17 +58,28 @@ test("refresh preserves both expansion choices and nested execution details", as
   old.click({target: old.run.buttons[0]});
   old.click({target: old.run.buttons[1]});
   assert.equal(old.manual.hidden, false);
+  assert.equal(old.waiting.hidden, false);
+  old.running.checked = true;
+  old.change();
+  assert.equal(old.waiting.hidden, true);
+  assert.equal(old.manual.hidden, true);
+  assert.equal(old.coding.hidden, false);
   old.filter.value = "implementation";
   old.change();
   assert.equal(old.manual.hidden, true);
   await refresh();
   assert.equal(old.replaced, next);
   assert.equal(next.filter.value, "implementation");
+  assert.equal(next.running.checked, true);
   assert.equal(next.manual.hidden, true);
   assert.equal(next.coding.hidden, false);
   assert.equal(next.run.nextElementSibling.hidden, false);
   next.filter.value = "all";
   next.change();
+  assert.equal(next.manual.hidden, true);
+  next.running.checked = false;
+  next.change();
+  assert.equal(next.waiting.hidden, false);
   assert.equal(next.manual.hidden, false);
   next.click({target: next.iteration.buttons[0]});
   assert.equal(next.coding.hidden, true);

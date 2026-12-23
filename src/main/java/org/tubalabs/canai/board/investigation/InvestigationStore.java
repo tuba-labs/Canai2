@@ -16,11 +16,14 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.memories.CategoryApplication;
+import org.tubalabs.canai.board.memories.CategoryDecisionDbo;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
@@ -37,6 +40,7 @@ public final class InvestigationStore {
   private final boolean local;
   private final InvestigationAttachments attachments;
   private final InvestigationMessages messages;
+  private final InvestigationCategories categories;
   private final InvestigationLive live;
   private final InvestigationExchanges exchanges;
   final PromotionReceipts receipts;
@@ -54,8 +58,9 @@ public final class InvestigationStore {
     receipts = new PromotionReceipts(files);
     attempts = new PromotionAttempts(files);
     live = new InvestigationLive(files, attachments);
+    categories = new InvestigationCategories(files);
     messages = new InvestigationMessages(files, attachments, live,
-        new InvestigationCategories(files), exchanges, receipts, attempts);
+        categories, exchanges, receipts, attempts);
   }
 
   public List<Preparation> preparations() throws IOException {
@@ -118,6 +123,14 @@ public final class InvestigationStore {
     return item;
   }
 
+  public void apply(Conversation chat, CategoryDecisionDbo choice, CategoryApplication catalog)
+      throws IOException {
+    final Turn turn = chat.categoryRequest(choice.exchange());
+    catalog.apply(chat.header().sourceCategory().orElseThrow().name(),
+        turn.categoryChange().orElseThrow(), choice);
+    files.save(files.attempt(turn.message(), turn.attempt()).resolve("category.yml"), choice);
+  }
+
   public void decide(Conversation chat, KnowledgeDecisionDbo decision,
       InvestigationKnowledge catalog) throws IOException {
     final Turn turn = chat.request(decision.exchange());
@@ -178,7 +191,26 @@ public final class InvestigationStore {
         .thenComparing(card -> card.item().id())).toList();
   }
 
+  public InvestigationHistory history(UUID id, String revision) throws IOException {
+    final List<InvestigationHistory.Turn> turns = new ArrayList<>();
+    final Card card = summarize(header(id), (turn, history) ->
+        turns.add(new InvestigationHistory.Turn(turn, history)), false);
+    if (card.item().archived() || !card.revision().equals(revision)) {
+      throw new InvestigationConflict("Select the current investigation on the board.");
+    }
+    final Optional<TurnDbo> latest = turns.reversed().stream()
+        .map(InvestigationHistory.Turn::message).filter(turn -> turn.kind() == Kind.CHAT)
+        .findFirst();
+    return new InvestigationHistory(card.item(),
+        latest.isPresent() ? categories.list(latest.get()) : List.of(), List.copyOf(turns));
+  }
+
   private Card summarize(InvestigationDbo item) throws IOException {
+    return summarize(item, (turn, history) -> {}, true);
+  }
+
+  private Card summarize(InvestigationDbo item, BiConsumer<TurnDbo, List<ExchangeDbo>> collect,
+      boolean cache) throws IOException {
     final List<TurnDbo> turns = messages.list(item.id());
     final Map<UUID, List<ExchangeDbo>> interviews = new HashMap<>();
     final List<UUID> answers = new ArrayList<>();
@@ -188,6 +220,7 @@ public final class InvestigationStore {
     Optional<TurnDbo> review = Optional.empty();
     for (final TurnDbo turn : turns) {
       final List<ExchangeDbo> history = exchanges.history(turn);
+      collect.accept(turn, history);
       if (turn.interview().isPresent()) {
         interviews.put(turn.id(), history);
       }
@@ -223,7 +256,7 @@ public final class InvestigationStore {
         : Optional.of(InterviewUsage.from(rounds.stream()
             .flatMap(turn -> interviews.get(turn.id()).stream())));
     final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision, usage);
-    if (latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
+    if (cache && latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
     return card;
@@ -266,6 +299,9 @@ public final class InvestigationStore {
         || item.privateTicket() != message.ticket().filter(InvestigationTicket::privateTicket)
             .isPresent()) {
       throw new InvestigationConflict("Check the investigation ticket reference.");
+    }
+    if (!item.sourceCategory().equals(message.sourceCategory())) {
+      throw new InvestigationConflict("Check the investigation category reference.");
     }
     if (!item.sourceDream().equals(message.dream().map(DreamSnapshot::label))) {
       throw new InvestigationConflict("Check the investigation dream reference.");

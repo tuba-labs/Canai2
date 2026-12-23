@@ -115,7 +115,7 @@ class InstructionControllerTest {
     final LessonDbo other = lessons.create("Hidden advice", "Test clicks", List.of("UI"),
         Optional.empty());
     mvc.perform(get("/r/team/knowledge/categories").param("category", "UI"))
-        .andExpect(status().isOk()).andExpect(content().string(containsString("Ask AI")));
+        .andExpect(status().isOk()).andExpect(content().string(containsString("Write with AI")));
     mvc.perform(get(URL + "/lessons")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Keyboard")))
         .andExpect(content().string(not(containsString("Test focus"))));
