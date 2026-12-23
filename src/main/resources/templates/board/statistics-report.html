@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="|${board.name} · Manual test statistics|"></title>
+  <title th:text="|${board.name} · Ready for RC statistics|"></title>
   <style>
     :root {
       color-scheme: light dark;
@@ -69,13 +69,13 @@
     <time th:datetime="${report.asOf}"
           th:text="${#temporals.format(report.asOf, 'd MMM yyyy · HH:mm:ss z', 'UTC')}"></time>
   </p>
-  <h1>Manual test statistics</h1>
+  <h1>Ready for RC statistics</h1>
   <p class="period" th:with="start=${report.period.firstCreated},
                              end=${report.period.lastManualTest.orElse(null)}">
     From <time th:datetime="${start}" th:text="${#temporals.format(start, 'd MMM yyyy')}"></time>
     <span th:if="${end != null}">to
       <time th:datetime="${end}" th:text="${#temporals.format(end, 'd MMM yyyy')}"></time>
-    </span> UTC · First ticket creation to latest handoff for manual testing
+    </span> UTC · First ticket creation to latest handoff to Ready for RC
     <span th:if="${end == null}">(end date unavailable)</span>
   </p>
   <th:block th:replace="~{board/statistics :: overview}"></th:block>
@@ -93,7 +93,7 @@
   <section class="usage">
     <h2>Usage by ticket</h2>
     <p>Expand a ticket for token costs, then a run for timing. Elapsed time starts at creation.
-      Active time includes queues and excludes pauses, human input and manual testing.</p>
+      Active time includes queues and excludes pauses, human input and time in Ready for RC.</p>
     <details th:each="ticket : ${report.tickets}" th:with="metrics=${ticket.totals}">
       <summary th:id="${ticket.id.value}">
         <span th:text="${ticket.title}"></span> <code th:text="${ticket.id.value}"></code>

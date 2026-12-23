@@ -72,7 +72,7 @@ final class DiscordMessage {
       case WITHDRAWAL -> "Withdrawal";
       case HOOK_FAILURE -> "Action required";
       case NEEDS_INPUT -> "Needs human input";
-      case MANUAL_TEST -> "Ready for manual testing";
+      case MANUAL_TEST -> "Ready for RC";
       case EXECUTION_FAILURE -> "Execution failure";
       case TICKET_CLOSED -> "Ticket closed";
       case INVESTIGATION_ANSWER -> "Investigation answer available";

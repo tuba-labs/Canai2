@@ -12,6 +12,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -21,6 +23,7 @@ import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
@@ -30,6 +33,7 @@ import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo.Phase;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.git.MergeRefs;
+import org.tubalabs.canai.tools.IdGenerator;
 
 class TicketRecoveriesTest extends TicketRepositoryFixture {
   private static final TicketDraft FIX = new TicketDraft("Restore service", "Review",
@@ -81,13 +85,19 @@ class TicketRecoveriesTest extends TicketRepositoryFixture {
         .isEqualTo(request.attempt());
   }
 
-  @Test
-  void testedImplementationNeedsPassingGoalsAndCurrentEnvironmentConfirmation() {
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void testedImplementationNeedsPassingGoalsAndCurrentEnvironmentConfirmation(boolean aiOnly)
+      throws IOException {
+    store = new TicketGitRepoStorage(checkout, new IdGenerator(), CLOCK,
+        () -> DEFAULTS.toBuilder().aiOnlyTesting(aiOnly).build());
     final RecoveryRequest request = failure();
     final RecoveryDraft draft = RecoveryDraft.open(store, request);
     assertThat(draft.type()).isEqualTo(TicketType.IMPLEMENTATION);
     assertThat(draft.description()).doesNotContain("secret", "ADMINISTRATOR");
-    final TicketDbo recovery = register(request, FIX);
+    final TicketDbo recovery = register(request, FIX.toBuilder().aiTests(aiOnly).build());
+    assertThat(recovery.aiTests()).isEqualTo(aiOnly);
+    assertThat(store.testing().aiOnly(recovery.metadata())).isFalse();
     final TicketId id = recovery.id();
     final MergeRefs refs = new MergeRefs("ticket", "a".repeat(40), "test", "b".repeat(40),
         Optional.empty());

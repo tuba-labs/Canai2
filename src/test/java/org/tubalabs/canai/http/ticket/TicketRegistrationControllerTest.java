@@ -728,7 +728,7 @@ class TicketRegistrationControllerTest {
             "data-stage=\"NEEDS_INPUT\"",
             "data-stage=\"MANUAL_TEST\"", "Release Candidate", "data-select-all",
             "<details id=\"manual-test-menu\" class=\"selection-menu\"",
-            "aria-label=\"Actions for selected Manual test tickets\"",
+            "aria-label=\"Actions for selected Ready for RC tickets\"",
             "<form id=\"approve-tests\" class=\"ticket-options\"", "0 selected",
             "disabled>Approve</button>", "</form>", "</details>")
         .doesNotContain(">Approve all</button>")
@@ -1322,7 +1322,7 @@ class TicketRegistrationControllerTest {
     assertThat(after).contains("data-active=\"725000\"");
     assertThat(after).contains("2345 ms", "Git fetch", "0 ms", "Unavailable");
     assertThat(after).containsSubsequence("All", "Only running", "Full statistics",
-        "Implementation only", "Without manual testing", "Copy report",
+        "Implementation only", "Without Ready for RC", "Copy report",
         "data-views=\"all implementation without running running-implementation\"", "Coding",
         "Filtered total", "8m 20s", "55k", "550k", "8,000", "$0.98",
         "Filtered total", "12m 5s", "80k", "800k", "12k", "$1.44",
@@ -1332,7 +1332,8 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("2345")));
     final String html = mvc.perform(get("/r/activities/tickets/" + id)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(html).containsSubsequence("Ticket statistics", "Ready to first Manual test 12m 5s",
+    assertThat(html).containsSubsequence("Ticket statistics",
+        "Time from Ready to Ready for RC 12m 5s",
         "Activity", "Time", "Share", "Input", "Cached", "Output", "Cost",
         "Waiting in To do", "Design", "Researching", "2m 10s", "Worker queue", "5s",
         "Implementation", "8m 20s", "Coding", "5m 40s", "Resource wait", "10s",
@@ -1948,7 +1949,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("AI tests failed")));
     mvc.perform(get(detail + "/advice/" + revision.exchange())).andExpect(status().isOk());
     assertThat(html).containsSubsequence("AI tests failed", "Reset the cache", "Ask AI",
-        "Revise and resend", "Merge for manual testing", "Cancel ticket");
+        "Revise and resend", "Merge despite failures", "Cancel ticket");
     assertThat(html).contains("AI test history").doesNotContain("name=\"result\"");
     mvc.perform(edit(post(detail + "/ai-tests/merge"), page, paused.version())
             .param("exchange", revision.exchange().toString()).param("source", revision.source())
@@ -2059,7 +2060,7 @@ class TicketRegistrationControllerTest {
             "attachment; filename=\"manual-test-statistics.html\""))
         .andExpect(content().contentTypeCompatibleWith("text/html"))
         .andReturn().getResponse().getContentAsString();
-    assertThat(report).containsSubsequence("Workshop", "Generated", "Manual test statistics",
+    assertThat(report).containsSubsequence("Workshop", "Generated", "Ready for RC statistics",
         "From", "datetime=\"2026-12-17\"", "to", "datetime=\"2026-12-19\"", "UTC",
         "Selected tickets", ">4<", "$10.02",
         "10,016,000", "10m 0s", "Most expensive", "href=\"#" + fourth + "\"", "Cheapest",
@@ -2138,6 +2139,73 @@ class TicketRegistrationControllerTest {
     store.tickets().saveTicket(missing.toBuilder().status(TicketStatus.RUNNING).build());
     mvc.perform(withToken(post(action), page).param("selected", missing.id() + ":1"))
         .andExpect(redirectedUrl(path));
+  }
+
+  @Test
+  void aiOnlyTestingRechecksStaleIndividualAndBulkSubmissions(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("mixed", "Mixed", true);
+    registerBoard("separate", "Separate", true);
+    final BoardBaseDbo board = boards.find("mixed").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketDbo manual = manualTicket(store, "Manual");
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDraft draft = new TicketDraft("AI", "", TicketPriority.MEDIUM, false, engine,
+        engine).toBuilder().aiTests(true).build();
+    final TicketId ai = store.tickets().createTicket(draft).id();
+    final TicketId empty = store.tickets().createTicket(draft).id();
+    final UUID goal = store.goals().add(ai, 0, "Tester", "Filter orders").id();
+    final UUID other = store.goals().add(ai, 1, "Tester", "Clear filter").id();
+    for (final TicketId id : List.of(ai, empty)) {
+      store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
+          .status(TicketStatus.TEST).build());
+    }
+    final TicketTestableGoalTestDbo saved = store.testResponses().record(ai, goal, 1,
+        "Tester", TestResult.FAILED, "Original comment");
+    final String root = "/r/mixed/";
+    final String detail = root + "tickets/" + ai;
+    final MvcResult page = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
+    final MvcResult before = mvc.perform(get(root)).andExpect(status().isOk()).andReturn();
+    final BoardSettingsDbo original = settings.boardOverrides(board);
+    assertThat(original.aiOnlyTesting()).isFalse();
+    settings.saveBoardSettings(board, original.toBuilder().aiOnlyTesting(true).build());
+    assertThat(settings.loadTicketDefaults(boards.find("separate").orElseThrow()).aiOnlyTesting())
+        .isFalse();
+    assertThat(store.ticketDefaults().aiTestsByDefault()).isEqualTo(original.aiTestsByDefault());
+    assertThat(store.metadata(manual.id()).aiTests()).isFalse();
+    assertThat(store.metadata(ai).aiTests()).isTrue();
+    final String html = mvc.perform(get(root)).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Ready for RC", "data-ai-only=\"true\"", "Statistics")
+        .containsOnlyOnce("Human [");
+    assertThat(mvc.perform(get(detail)).andReturn().getResponse().getContentAsString())
+        .contains("Filter orders", "AI-only testing", "/comments")
+        .doesNotContain("/verdict", "test-comment-", "data-attachment-form=\"test result\"");
+    for (final UUID key : List.of(goal, other)) {
+      mvc.perform(withToken(post(detail + "/goals/" + key + "/verdict"), page)
+          .param("result", "PASSED").param("responseVersion", "1"))
+          .andExpect(redirectedUrl(detail));
+    }
+    final String blank = root + "tickets/" + empty;
+    mvc.perform(get(blank)).andExpect(content().string(not(containsString("/goals/first"))));
+    mvc.perform(withToken(post(blank + "/goals/first"), page).param("responseVersion", "1")
+        .param("goal", "Stale goal")).andExpect(redirectedUrl(blank));
+    assertThat(store.goals().list(empty, false)).isEmpty();
+    final String selected = ai + ":1:"
+        + ManualTestResults.read(store, store.metadata(ai)).revision();
+    final String allowed = manual.id() + ":1:"
+        + ManualTestResults.read(store, manual.metadata()).revision();
+    mvc.perform(withToken(post(root + "tickets/approve-all"), before)
+        .param("approveAllGoals", "true").param("selected", selected, allowed)
+        .accept("application/x-ndjson")).andExpect(status().isOk())
+        .andExpect(content().string(containsString(ai + " changed and was skipped.")));
+    assertThat(ManualTestResults.read(store, manual.metadata()).passed()).isEqualTo(2);
+    assertThat(store.testResponses().forIteration(ai, List.of(goal, other), 1))
+        .containsExactly(saved);
+    settings.saveBoardSettings(board, original);
+    mvc.perform(get(detail)).andExpect(content().string(containsString("Original comment")))
+        .andExpect(content().string(containsString("/verdict")));
+    mvc.perform(get(blank)).andExpect(content().string(containsString("/goals/first")));
   }
 
   @Test
@@ -2652,14 +2720,14 @@ class TicketRegistrationControllerTest {
     final String path = root + "tickets/release-candidate";
     final MvcResult page = mvc.perform(get(path + "/new")).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString())
-        .contains("Manual test warnings", "Manual testing is incomplete", ticket.title())
+        .contains("Ready for RC warnings", "Manual testing is incomplete", ticket.title())
         .doesNotContain("Resolve these tickets", "Ready for history")
         .doesNotContainPattern("<button[^>]*disabled[^>]*>Start release");
     final MvcResult saved = mvc.perform(releaseSubmit(page, path).param("commitId", head)
         .param("targetBranch", "main").param("tagName", "v1.2"))
         .andExpect(redirectedUrl(root)).andReturn();
     final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
-    mvc.perform(get(root)).andExpect(content().string(containsString("Manual test warnings")));
+    mvc.perform(get(root)).andExpect(content().string(containsString("Ready for RC warnings")));
     mvc.perform(get(path + "/review").param("candidate", "")).andExpect(status().isOk())
         .andExpect(content().string(containsString("data-blocked=\"false\"")))
         .andExpect(content().string(containsString("Manual testing is incomplete")));

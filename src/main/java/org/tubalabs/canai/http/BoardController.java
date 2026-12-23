@@ -144,7 +144,8 @@ class BoardController {
       final TicketGitRepoStorage repository = tickets.display(board);
       model.addAttribute("ticketDataStale", repository.displayStale());
       showTickets(board, repository, model, creation,
-          hooks.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch)));
+          hooks.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch)),
+          preferences.map(BoardSettingsDbo::aiOnlyTesting).orElse(false));
       model.addAttribute("ticketActions", actions);
       model.addAttribute("ticketToken", FormToken.forSession(session));
       model.addAttribute("priorities", TicketPriority.values());
@@ -156,7 +157,7 @@ class BoardController {
   }
 
   private void showTickets(BoardBaseDbo board, TicketGitRepoStorage repository, Model model,
-      Optional<UUID> creation, ManualTestHookCoverage.Display covered) {
+      Optional<UUID> creation, ManualTestHookCoverage.Display covered, boolean aiOnlyTesting) {
     model.addAttribute("deployed", covered.deployed());
     final String id = board.id();
     final List<BoardCard> cards = cache.active(repository).stream()
@@ -244,7 +245,7 @@ class BoardController {
     model.addAttribute("runningTickets", running);
     model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
         waiting, titles, promoting, hookSucceeded, included, memories.categoryColors(board),
-        retries));
+        retries, aiOnlyTesting));
     model.addAttribute("ticketsByStatus", lanes);
   }
 

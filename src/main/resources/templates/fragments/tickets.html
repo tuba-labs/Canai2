@@ -74,7 +74,7 @@
     </div>
   </div>
   <div class="lane-toolbar" th:if="${stage == 'MANUAL_TEST'}" role="group"
-       aria-label="Manual test actions">
+       aria-label="Ready for RC actions">
     <a class="lane-icon" th:if="${activeRelease == null}"
        aria-label="Release Candidate" title="Release Candidate"
        th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
@@ -86,12 +86,12 @@
     <div class="lane-selection">
       <button th:replace="~{fragments/tickets :: selectAll}"></button>
       <details id="manual-test-menu" class="selection-menu" hidden>
-        <summary th:replace="~{fragments/tickets :: selectionMenu('Manual test tickets')}"></summary>
+        <summary th:replace="~{fragments/tickets :: selectionMenu('Ready for RC tickets')}"></summary>
         <form id="approve-tests" class="ticket-options" method="post"
               th:action="@{/r/{id}/tickets/approve-all(id=${board.id})}">
           <input type="hidden" name="ticketToken" th:value="${ticketToken}">
           <p aria-live="polite">0 selected</p>
-          <button type="submit" title="Review and approve goals on checked tickets" disabled>Approve</button>
+          <button type="submit" data-approve title="Review and approve goals on checked tickets that allow human testing" disabled>Approve</button>
           <button type="submit" value="statistics" disabled
                   th:formaction="@{/r/{id}/tickets/statistics(id=${board.id})}"
                   title="View token usage, time and estimated cost for checked tickets">Statistics</button>
@@ -147,6 +147,7 @@
   <li class="ticket-card" th:unless="${reuse}"
       th:with="type=${ticket.type.name()}, attention=${ticketAttention.get(ticket.id)},
                manual=${stage == 'MANUAL_TEST'},
+               aiOnly=${boardRows.tickets.get(ticket.id).aiOnly},
                frozen=${manual && boardRows.tickets.get(ticket.id).inCandidate},
                card=${manual ? manualTests.get(ticket.id) : null},
                summary=${boardRows.tickets.get(ticket.id).card},
@@ -285,7 +286,9 @@
       <div class="manual-selection" th:if="${manual}">
         <span th:if="${card != null && ticket.type.standardImplementation()}"
               title="AI goals passed" th:text="${ticket.aiTests ? 'AI ' + card.aiPassed + '/' + card.goals.total : 'AI off'}"></span>
-        <span th:if="${card != null}" role="img" title="Passed goals"
+        <span th:if="${card != null && card.unable}" class="ai-verdict"
+              data-verdict="UNABLE_TO_TEST" title="AI could not verify one or more goals">Unable to test</span>
+        <span th:if="${card != null && !aiOnly}" role="img" title="Passed goals"
               th:attr="aria-label=|${card.goals.passed} of ${card.goals.total} goals passed|"
               th:text="|Human [${card.goals.passed}/${card.goals.total}]|"></span>
         <span th:unless="${card != null}" title="Goal results unavailable">—</span>
@@ -293,10 +296,11 @@
                th:value="|${ticket.id.value}:${ticket.responseVersion}|"
                th:disabled="${card == null || frozen}"
                th:attr="aria-label=|Select ticket ${ticket.id.value}|,
-                        data-revision=${card?.goals?.revision},
+                        data-ai-only=${aiOnly ? 'true' : null},
+                        data-revision=${aiOnly ? null : card?.goals?.revision},
                         data-ai-failed=${card?.aiFailed}, data-unverified=${card?.unverified},
-                        data-unapproved=${card?.goals?.unapproved()},
-                        data-replacements=${card?.goals?.replacements}">
+                        data-unapproved=${aiOnly ? null : card?.goals?.unapproved()},
+                        data-replacements=${aiOnly ? null : card?.goals?.replacements}">
       </div>
       <input th:unless="${manual}" type="checkbox" autocomplete="off" hidden
              form="todo-actions" name="selected" th:value="|${ticket.id.value}:${ticket.version}|"
@@ -429,7 +433,7 @@
     <ul th:replace="~{fragments/tickets :: issues(${releaseReview.blockers})}"></ul>
   </div>
   <div class="release-readiness" role="status" th:unless="${#lists.isEmpty(releaseReview.warnings)}">
-    <strong>Manual test warnings</strong>
+    <strong>Ready for RC warnings</strong>
     <p>Review the results below. These warnings do not block release.</p>
     <ul th:replace="~{fragments/tickets :: issues(${releaseReview.warnings})}"></ul>
   </div>

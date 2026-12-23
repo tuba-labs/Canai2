@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head('Manual test statistics')}"></head>
+<head th:replace="~{layout :: head('Ready for RC statistics')}"></head>
 <body>
 <header th:replace="~{layout :: nav('statistics')}"></header>
 <main class="settings-page test-statistics" th:with="total=${report.total}, offline=false">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <div class="board-heading">
-    <h1>Manual test statistics</h1>
+    <h1>Ready for RC statistics</h1>
     <form method="post" data-download th:action="@{/r/{id}/tickets/statistics(id=${board.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="selected" th:each="check : ${checks}"
@@ -56,7 +56,7 @@
   <section class="settings-group">
     <h2 id="by-ticket">Usage by ticket</h2>
     <p class="settings-note">Select a ticket to see its activity. Elapsed time runs from creation to this report.
-      Active time includes queues and excludes pauses, human input and manual testing.</p>
+      Active time includes queues and excludes pauses, human input and time in Ready for RC.</p>
     <div class="stat-scroll">
       <table class="work-table statistics" aria-labelledby="by-ticket">
         <thead>

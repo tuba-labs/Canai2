@@ -251,7 +251,7 @@
       <section th:replace="~{fragments/tickets :: lane(
           'NEEDS_INPUT', 'Needs input', ${ticketsByStatus['NEEDS_INPUT']})}"></section>
       <section th:replace="~{fragments/tickets :: lane(
-          'MANUAL_TEST', 'Manual test', ${ticketsByStatus['TEST']})}"></section>
+          'MANUAL_TEST', 'Ready for RC', ${ticketsByStatus['TEST']})}"></section>
       <th:block th:if="${placement == 'LAST_COLUMN'}">
         <section th:replace="~{fragments/tickets :: running(${running})}"></section>
       </th:block>

@@ -18,7 +18,7 @@
       <select id="stat-filter" aria-controls="stat-table">
         <option value="all">Full statistics</option>
         <option value="implementation">Implementation only</option>
-        <option value="without">Without manual testing</option>
+        <option value="without">Without Ready for RC</option>
       </select>
     </label>
     <button type="button" class="secondary-action" id="stat-copy"
@@ -30,7 +30,7 @@
     <div th:title="${statistics.hint}">
       <dt>Elapsed</dt><dd data-elapsed-time th:text="${total.duration()}"></dd>
     </div>
-    <div title="Includes Ready, queues and resource waits. Stops for human input, pauses and manual testing.">
+    <div title="Includes Ready, queues and resource waits. Stops for human input, pauses and time in Ready for RC.">
       <dt>Active</dt><dd th:data-active="${statistics.active}" th:data-ticking="${statistics.ticking}"
                         th:text="${statistics.activeTime()}"></dd>
     </div>

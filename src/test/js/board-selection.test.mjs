@@ -44,14 +44,14 @@ test("each selection replaces the previous count and clearing restores the total
 });
 
 test("restored selections retain the refreshed filter counts", () => {
-  const { board, boxes } = column("Manual test (3)", 3);
+  const { board, boxes } = column("Ready for RC (3)", 3);
   const restore = setupTicketSelection(board);
   restore(board);
   boxes[0].checked = true;
   board.change({ target: boxes[0] });
-  const next = column("Manual test (2 of 4)", 2);
+  const next = column("Ready for RC (2 of 4)", 2);
   restore(next.board);
-  assert.equal(next.heading.textContent, "Manual test (1/2 of 4)");
+  assert.equal(next.heading.textContent, "Ready for RC (1/2 of 4)");
 });
 
 test("trash warns about selected interviews even beyond the five-title preview", t => {

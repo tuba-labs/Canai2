@@ -159,7 +159,7 @@ class UiDemoApplicationTest {
     final List<TicketMetadata> active = store.tickets().listActive();
     final String path = "/r/ui-demo/tickets/";
     final TicketMetadata sample = active.stream()
-        .filter(item -> item.title().equals("Manual test · Awaiting results")).findFirst()
+        .filter(item -> item.title().equals("Ready for RC · Awaiting results")).findFirst()
         .orElseThrow();
     mvc.perform(get(path + sample.id())).andExpect(status().isOk())
         .andExpect(content().string(containsString("Product knowledge reviewed 2/4")))

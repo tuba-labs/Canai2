@@ -23,7 +23,7 @@
                  aria-describedby="testing-branch-help" autocapitalize="none" spellcheck="false">
           <p data-search-description class="settings-note" id="testing-branch-help">
             New tickets start here. Implementation workers integrate and publish verified changes
-            to this branch for manual testing.
+            to this branch before moving tickets to Ready for RC.
             <a th:href="@{/r/{id}/settings/hooks#deploymentMode(id=${board.id})}">Schedule test deployments</a>
           </p>
         </div>
@@ -141,10 +141,29 @@
                    aria-describedby="ai-tests-help">
           </div>
           <p data-search-description class="settings-note" id="ai-tests-help">
-            Verify each goal during implementation on new tickets. Human acceptance is still required.
+            Preselect AI tests to verify each goal during implementation on new tickets.
           </p>
           <p class="settings-note field-error" th:if="${#fields.hasErrors('aiTestsByDefault')}">
             Choose whether to verify goals with AI for new tickets.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section class="settings-group" aria-labelledby="testing-title" th:if="${part == 'general'}">
+      <h2 id="testing-title">Ticket testing</h2>
+      <div class="settings-row">
+        <label class="settings-label" for="aiOnlyTesting">AI-only testing</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="aiOnlyTesting" th:field="*{aiOnlyTesting}"
+                   aria-describedby="ai-only-help">
+          </div>
+          <p data-search-description class="settings-note" id="ai-only-help">
+            Make results read-only in Ready for RC for tickets with AI tests enabled.
+            Recovery tickets still require human tests. Release candidate testing stays unchanged.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('aiOnlyTesting')}">
+            Choose whether to use AI-only testing.
           </p>
         </div>
       </div>
@@ -261,7 +280,7 @@
       <div th:replace="~{fragments/engine-choice :: engine(
           'Implementation', 'Implementation harness', 'implementationEngine',
           ${defaults?.implementationEngine}, ${boardOverrides}, 'app',
-          'Implements the ticket, resolves conflicts and publishes to testing before Manual test.')}">
+          'Implements the ticket, resolves conflicts and publishes to testing before Ready for RC.')}">
       </div>
       <div th:replace="~{fragments/engine-choice :: engine(
           'Investigation', 'Investigation harness', 'investigationEngine',

@@ -9,6 +9,8 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo.Verdict;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestReadiness;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
@@ -35,11 +37,12 @@ public record ReleaseReview(TicketGitRepoStorage store) {
   public Result pending() {
     final List<Issue> blockers = new ArrayList<>();
     final List<Issue> warnings = new ArrayList<>();
+    final boolean aiOnly = store.testing().enabled();
     for (final TicketMetadata ticket : store.tickets().listActive()) {
       if (ticket.type().implementation() && ticket.health().filter(state -> state.noChanges())
           .isEmpty() && ticket.responseVersion() > 0) {
         try {
-          inspect(ticket.id(), Optional.empty(), blockers, warnings);
+          inspect(ticket.id(), Optional.empty(), blockers, warnings, aiOnly);
         } catch (final NoSuchElementException e) {
           // The ticket was deleted after it was listed.
         }
@@ -65,18 +68,29 @@ public record ReleaseReview(TicketGitRepoStorage store) {
   private Result captured(List<ReleaseMemberDbo> members) {
     final List<Issue> blockers = new ArrayList<>();
     final List<Issue> warnings = new ArrayList<>();
+    final boolean aiOnly = store.testing().enabled();
     for (final ReleaseMemberDbo member : members) {
-      inspect(member.included(), Optional.of(member), blockers, warnings);
+      inspect(member.included(), Optional.of(member), blockers, warnings, aiOnly);
     }
     return new Result(blockers, warnings);
   }
 
   private void inspect(TicketId id, Optional<ReleaseMemberDbo> member, List<Issue> blockers,
-      List<Issue> warnings) {
+      List<Issue> warnings, boolean aiOnly) {
     store.readSnapshot(id, () -> {
       final TicketMetadata ticket = store.metadata(id);
       blocker(ticket, member).ifPresent(blockers::add);
       if (ticket.status() == TicketStatus.TEST) {
+        if (aiOnly && store.testing().eligible(ticket)) {
+          final List<AiTestDbo> tests = store.aiTests().current(ticket);
+          if (tests.stream().anyMatch(test -> test.verdict() == Verdict.FAILED)) {
+            warnings.add(new Issue(ticket, "AI testing failed."));
+          }
+          if (tests.stream().anyMatch(test -> test.verdict() == Verdict.UNABLE_TO_TEST)) {
+            warnings.add(new Issue(ticket, "AI · Unable to test one or more goals."));
+          }
+          return null;
+        }
         switch (ManualTestReadiness.check(store, ticket)) {
           case FAILED -> warnings.add(new Issue(ticket, "Manual testing failed."));
           case INCOMPLETE -> warnings.add(new Issue(ticket, "Manual testing is incomplete."));

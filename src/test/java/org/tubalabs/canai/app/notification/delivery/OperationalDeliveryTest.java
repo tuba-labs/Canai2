@@ -254,8 +254,8 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
         .ticketSubState(Optional.empty()).build());
     restart();
     assertThat(sent()).extracting(Notification::status).containsExactlyInAnyOrder(
-        "Ready for manual testing · iteration 1", "Ready for manual testing · iteration 2",
-        "Ready for manual testing · iteration 1", "Ticket completed",
+        "Ready for RC · iteration 1", "Ready for RC · iteration 2",
+        "Ready for RC · iteration 1", "Ticket completed",
         "Change withdrawn from testing");
   }
 

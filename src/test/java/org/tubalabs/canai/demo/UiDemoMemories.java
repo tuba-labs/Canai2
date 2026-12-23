@@ -22,7 +22,13 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 final class UiDemoMemories {
   static final String IMPLEMENTATION = """
       {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
-       "outcome":"implemented","summary":"Saved filter preferences. All six tests passed.",
+       "outcome":"implemented","summary":"Saved filter preferences. One goal needs a larger board.",
+       "goalResults":[
+         {"goalId":"%%s","verdict":"PASSED","comment":"Reloaded the board.",
+          "observed":"The priority filter stayed selected."},
+         {"goalId":"%%s","verdict":"UNABLE_TO_TEST","comment":"The board had no hidden tickets.",
+          "manualCheck":"Clear a filter that hides at least one ticket."}
+       ],
        "report":{"excitement":"AVERAGE",
          "paragraphs":["Board filters are saved.","Return to view them."],"images":[]},
        "lessons":[],"proposedProductKnowledge":[
@@ -74,10 +80,10 @@ final class UiDemoMemories {
         List.of("Accessibility"), Optional.empty());
   }
 
-  static void review(MemorySuggestionService suggestions, BoardPromptService prompts, TicketId id)
-      throws IOException {
+  static void review(MemorySuggestionService suggestions, BoardPromptService prompts, TicketId id,
+      String implementation) throws IOException {
     final PromptReply.Implementation reply = (PromptReply.Implementation) prompts
-        .render(PromptType.IMPLEMENTATION, new PromptInput.Saved(id)).validateReply(IMPLEMENTATION);
+        .render(PromptType.IMPLEMENTATION, new PromptInput.Saved(id)).validateReply(implementation);
     final Optional<TicketId> ticket = Optional.of(id);
     final KnowledgeSnapshot snapshot = suggestions.snapshot();
     final KnowledgeBatch batch = new KnowledgeBatch(id, UUID.randomUUID(), snapshot.revisions(),

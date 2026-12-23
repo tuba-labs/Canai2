@@ -66,6 +66,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
@@ -1170,9 +1171,10 @@ class BoardTicketEngineTest {
   }
 
   @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void healthScheduleContinuesOnceAndNoFixesGoToManualTest(boolean withFindings)
+  @CsvSource({"true,false", "false,false", "true,true", "false,true"})
+  void healthScheduleContinuesOnceAndNoFixesGoToManualTest(boolean withFindings, boolean aiOnly)
       throws IOException {
+    aiOnlyTesting(aiOnly);
     final HealthReviews health = healthReviews(2, true);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final Clock first = Clock.fixed(Instant.parse("2099-01-01T03:00:00Z"), ZoneOffset.UTC);
@@ -1209,7 +1211,15 @@ class BoardTicketEngineTest {
     assertThat(new ReleaseReview(store).pending().blockers()).isEmpty();
     verifyNoInteractions(git);
     final UUID goal = store.goals().list(id, false).getFirst().id();
-    store.testResponses().record(id, goal, 1, "Tester", TestResult.PASSED, "Reviewed");
+    if (aiOnly) {
+      assertThat(store.testing().aiOnly(store.metadata(id))).isTrue();
+      assertThat(store.testResponses().find(id, goal, 1)).isEmpty();
+    } else {
+      final long version = store.metadata(id).version();
+      assertThatThrownBy(() -> TestResolution.ACCEPT.queue(store, id, version, 1))
+          .isInstanceOf(TicketOptimisticLockingException.class);
+      store.testResponses().record(id, goal, 1, "Tester", TestResult.PASSED, "Reviewed");
+    }
     TestResolution.ACCEPT.queue(store, id, store.metadata(id).version(), 1);
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
   }
@@ -2550,8 +2560,15 @@ class BoardTicketEngineTest {
     assertThat(eligible()).isEmpty();
   }
 
-  @Test
-  void reviseReassessesEveryGoalAndKeepsPriorEvidence() throws IOException {
+  private void aiOnlyTesting(boolean enabled) throws IOException {
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .aiOnlyTesting(enabled).build());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void reviseReassessesEveryGoalAndKeepsPriorEvidence(boolean aiOnly) throws IOException {
+    aiOnlyTesting(aiOnly);
     currentContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = aiTicket(store);
@@ -2579,6 +2596,10 @@ class BoardTicketEngineTest {
         .contains("Reset cache", "Use the local device", "Settings on device");
     assertThat(store.metadata(id).status()).isSameAs(TicketStatus.TEST);
     assertThat(store.aiTests().history(id)).hasSize(2);
+    final ReleaseReview.Result review = new ReleaseReview(store).pending();
+    assertThat(review.blocked()).isFalse();
+    assertThat(review.warnings()).singleElement().satisfies(issue ->
+        assertThat(issue.reason()).contains(aiOnly ? "Unable to test" : "Manual testing"));
     final TicketGitRepoStorage saved = reopened();
     final TicketMergeDbo tested = saved.tested(id, 1).orElseThrow();
     assertThat(tested.verified()).contains(HEAD);
@@ -5062,8 +5083,10 @@ class BoardTicketEngineTest {
     assertThat(ManualTestReadiness.check(store, store.metadata(id))).isEqualTo(state);
   }
 
-  @Test
-  void candidateRegressionTestsCombinedSourceAndFreezesRejectedEvidence() throws IOException {
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void candidateRegressionTestsCombinedSourceAndFreezesRejectedEvidence(boolean aiOnly)
+      throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId first = store.tickets().createTicket(new TicketDraft("Search", "",
         TicketPriority.HIGH, true, ENGINE, ENGINE).toBuilder().aiTests(true).build()).id();
@@ -5080,6 +5103,7 @@ class BoardTicketEngineTest {
     store.attachments().add(first, "Tester", "search.txt", "text/plain",
         new ByteArrayInputStream(new byte[]{42}));
     store.testResponses().record(first, original, 1, "Tester", TestResult.PASSED, "Before");
+    aiOnlyTesting(aiOnly);
     final TicketDbo release = release(store);
     final TicketId id = release.id();
     start(store, release);
@@ -5156,6 +5180,7 @@ class BoardTicketEngineTest {
     final String frozen = new CandidateReport(tests.view(id)).markdown();
     assertThat(frozen).contains("Missing rows", "Smoke tested", "UNABLE_TO_TEST", "ACCEPT_AI",
         "Later change hides search", "Test failed", "Credentials unavailable", BASE);
+    aiOnlyTesting(false);
     store.testResponses().record(first, original, 1, "Tester", TestResult.FAILED, "After");
     final TicketDbo next = release(store);
     start(store, next);
@@ -5165,8 +5190,11 @@ class BoardTicketEngineTest {
         CandidateEventDbo.Kind.PASS, "Late")).isInstanceOf(TicketOptimisticLockingException.class);
   }
 
-  @Test
-  void changedLegacyReadinessAfterAcceptanceDoesNotPreventTagging() throws IOException {
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void changedLegacyReadinessAfterAcceptanceDoesNotPreventTagging(boolean aiOnly)
+      throws IOException {
+    aiOnlyTesting(aiOnly);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = create(store, TicketPriority.HIGH).id();
     final TicketDbo testing = verified(store, id, HEAD);

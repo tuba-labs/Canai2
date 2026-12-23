@@ -464,8 +464,17 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(page, path).param("section", "DEFAULTS").param("markReadyByDefault", "true"))
         .andExpect(redirectedUrl(path + "#board-defaults"));
     assertThat(settings.boardOverrides(board).testingBranch()).contains("new");
-    mvc.perform(submit(page, path).param("section", "GENERAL").param("testingBranch", "next"))
+    assertThat(settings.boardOverrides(board).aiOnlyTesting()).isFalse();
+    mvc.perform(submit(page, path).param("section", "GENERAL").param("testingBranch", "next")
+            .param("aiOnlyTesting", "true"))
         .andExpect(redirectedUrl(path));
+    mvc.perform(submit(page, path).param("section", "DEFAULTS").param("markReadyByDefault", "true")
+            .param("_aiTestsByDefault", "on"))
+        .andExpect(redirectedUrl(path + "#board-defaults"));
+    assertThat(settings.loadTicketDefaults(board).aiOnlyTesting()).isTrue();
+    assertThat(settings.loadTicketDefaults(board).aiTestsByDefault()).isFalse();
+    mvc.perform(get(path)).andExpect(content().string(
+        containsString("name=\"aiOnlyTesting\" value=\"true\" checked")));
     assertThat(settings.boardOverrides(board).markReadyByDefault()).isTrue();
     mvc.perform(submit(page, path).param("section", "DEFAULTS").param("runningPlacement", "invalid"))
         .andExpect(status().isBadRequest())

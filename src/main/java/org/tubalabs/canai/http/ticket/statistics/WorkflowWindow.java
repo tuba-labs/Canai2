@@ -14,7 +14,7 @@ import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
 
 record WorkflowWindow(long start, int iteration, String label, boolean active, String status,
                       boolean inRunningColumn) {
-  static final String MANUAL_TESTING = "Manual testing";
+  static final String MANUAL_TESTING = "Ready for RC";
 
   static List<WorkflowWindow> from(TicketMetadata ticket, List<TicketTimeDbo> events,
       List<TicketTransitionDbo> changes, WorkflowHistory workflow) {
@@ -68,7 +68,7 @@ record WorkflowWindow(long start, int iteration, String label, boolean active, S
           running);
       case PAUSED -> new WorkflowWindow(start, iteration, "Paused", false, "Paused", running);
       case MANUAL_TEST -> new WorkflowWindow(start, iteration, MANUAL_TESTING, false,
-          "Manual test", false);
+          "Ready for RC", false);
       case DONE -> new WorkflowWindow(start, 0, "Paused", false, "Done", false);
     };
   }
