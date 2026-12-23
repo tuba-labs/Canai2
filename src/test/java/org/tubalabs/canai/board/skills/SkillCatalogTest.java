@@ -25,13 +25,13 @@ class SkillCatalogTest {
     final String text = Files.readString(Path.of(".agents/skills/ui-design/SKILL.md"));
     final SkillCatalog catalog = catalog(text);
     final SkillDbo original = catalog.find("ui-design").skill();
-    assertThat(original.name()).isEqualTo("settings-ui");
+    assertThat(original.name()).isEqualTo("ui-design");
     assertThat(original.instructions()).contains("JetBrains");
-    final Change change = catalog.review(Optional.of("ui-design"),
-        original.toBuilder().name("settings-review").build());
+    final SkillDbo renamed = original.toBuilder().name("ui-review").build();
+    final Change change = catalog.review(Optional.of("ui-design"), renamed);
     assertThat(change.path()).isEqualTo(".agents/skills/ui-design/SKILL.md");
-    assertThat(change.after()).isEqualTo(text.replace("name: settings-ui",
-        "name: \"settings-review\""));
+    assertThat(change.after()).isEqualTo(text.replace("name: ui-design", "name: \"ui-review\""));
+    assertThat(catalog(change.after()).find("ui-design").skill()).isEqualTo(renamed);
   }
 
   @Test
