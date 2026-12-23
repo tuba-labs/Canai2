@@ -2208,7 +2208,7 @@ details.dependency-review { margin-block: .6rem; }
   gap: .6rem;
 }
 .category-color label { gap: .3rem; }
-.category-color output { font-family: monospace; }
+.category-color output { font-family: monospace; min-width: 7ch; }
 .category-color input[type=color] {
   width: 4rem;
   height: 2rem;
@@ -2217,6 +2217,12 @@ details.dependency-review { margin-block: .6rem; }
   border: 1px solid var(--control-line);
   border-radius: .3rem;
   cursor: pointer;
+}
+.category-color:has([name=noColor]:checked) input::-webkit-color-swatch {
+  opacity: 0;
+}
+.category-color:has([name=noColor]:checked) input::-moz-color-swatch {
+  opacity: 0;
 }
 .category-current { display: none; }
 [data-submit-error] ~ .category-current { display: inline-block; }
