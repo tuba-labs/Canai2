@@ -1,10 +1,9 @@
 ticketId: "CA-261223-9G4NYV"
 id: "9c3e264f-5327-3754-bde2-01def8363e57"
-source: "6caedc6d707abb8f24adbef1d4f9dae35845c96b"
+source: "da3540e7c1e9c5ef45f2e1e2ae4856ff58409b97"
 inputs:
   sourceBranch: "canai/CA-261223-9G4NYV"
-  source: "6caedc6d707abb8f24adbef1d4f9dae35845c96b"
+  source: "da3540e7c1e9c5ef45f2e1e2ae4856ff58409b97"
   targetBranch: "test"
-  target: "bb3ea0d2f346b9740b5e9be7da93f149723b6a62"
-verified: "e9ef5afde4531fe21fbf4f73b887c34777e5d81b"
+  target: "1fc5366d314af69774fa3ffaf2b3497cb42da6d7"
 publicationIteration: 1
