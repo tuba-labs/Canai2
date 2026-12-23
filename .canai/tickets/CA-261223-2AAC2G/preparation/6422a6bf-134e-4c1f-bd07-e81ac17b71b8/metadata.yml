@@ -1,0 +1,13 @@
+ticketId: "CA-261223-2AAC2G"
+id: "6422a6bf-134e-4c1f-bd07-e81ac17b71b8"
+timing:
+  started: "2026-12-23T02:24:13.745548600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 21382
+    FIRST_INVOCATION: 19915
+    LAUNCH: 26
+    STARTUP: 1467
+    PROMPT: 213
+    INVOCATION: 19915
