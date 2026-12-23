@@ -15,7 +15,7 @@
     <div class="knowledge-sources category-impact" th:unless="${contents.empty()}">
       <details th:open="${contents.products().size() <= 3}">
         <summary th:text="|Product knowledge (${contents.products().size()})|"></summary>
-        <a th:each="entry : ${contents.products()}" th:text="${entry.title()}"
+        <a th:each="entry : ${contents.products()}" th:text="${entry.memorySummary()}"
            th:href="@{/r/{id}/knowledge(id=${board.id},entry=${entry.entryId()})}"></a>
       </details>
       <details th:open="${contents.lessons().size() <= 3}">

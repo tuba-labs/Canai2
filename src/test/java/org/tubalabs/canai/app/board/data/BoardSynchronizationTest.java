@@ -30,6 +30,9 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.board.categories.CategoryReview;
+import org.tubalabs.canai.board.memories.CategoryConsolidation;
+import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.CategoryRemoval;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
@@ -48,6 +51,48 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.IdGenerator;
 
 class BoardSynchronizationTest {
+  @Test
+  void waitingCheckpointSeesOnlyTheCompletedCategoryMerge(@TempDir Path home) throws Exception {
+    final BoardBaseService boards = registrations(new CanaiRuntimeDirectory(home.toString(), ""));
+    final BoardBaseDbo board = register(boards, "merge", "source");
+    final BoardMemoryManager knowledge = new BoardMemoryManager(boards);
+    final BoardTicketManager tickets = new BoardTicketManager(boards, knowledge, new IdGenerator(),
+        mock(BoardSettingsManager.class), new TicketDocuments(), mock(ModelPricingService.class),
+        mock(OperationalAlerts.class), ignored -> {});
+    final BoardHistory history = mock(BoardHistory.class);
+    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
+        new RestartAdmission());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final Path data = store.checkout();
+    Files.writeString(data.resolveSibling("share-board-history.txt"), board.gitPath());
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createCategory("prompt");
+    catalog.createCategory("prompts");
+    catalog.saveCategoryInstructions("prompt", "One", "");
+    catalog.saveCategoryInstructions("prompts", "Two", "");
+    final CategoryConsolidation queue = new CategoryConsolidation(store, catalog);
+    final CategoryReview proposal = queue.scan().propose("prompt", "prompts", "Same usage");
+    queue.suggest(List.of(proposal));
+    when(history.checkpoint(data, board.gitPath())).thenAnswer(call -> {
+      assertThat(data.resolve(CanaiDirectory.NAME).resolve("memories/.categories/merge.json"))
+          .doesNotExist();
+      final MemoryService saved = MemoryService.products(data);
+      assertThat(saved.listCategories()).containsExactly("prompt");
+      assertThat(saved.aliases().canonical("prompts")).isEqualTo("prompt");
+      assertThat(saved.categoryInstructions(List.of("prompt")))
+          .containsExactly(new CategoryInstructionsDbo("prompt", "Resolved"));
+      return "complete";
+    });
+    final FutureTask<Void> checkpoint;
+    synchronized (catalog) {
+      checkpoint = waitingSync(sync, board);
+      queue.approve(proposal.proposal().id(), "prompt", "Resolved");
+    }
+    checkpoint.get(5, TimeUnit.SECONDS);
+    verify(history).synchronize(eq(data), any(), eq("complete"));
+    assertThat(sync.problem(board)).isEmpty();
+  }
+
   @Test
   void waitingCheckpointSkipsFailedRemovalAndSeesTheCompleteRetry(@TempDir Path home)
       throws Exception {

@@ -6,13 +6,13 @@ import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 /** One side of a review. The model sees a bounded sample, approval checks all records. */
 public record CategoryEvidence(String name, String instructions, List<String> aliases,
                                List<Entry> products, List<Entry> lessons, List<Usage> tickets) {
-  public record Entry(String id, String title, String content, String revision) {
+  public record Entry(String id, String summary, String content, String revision) {
     String excerpt() {
-      return shorten(title + " — " + content, 240);
+      return shorten(summary + " — " + content, 240);
     }
 
     List<String> material() {
-      return List.of(id, title, content);
+      return List.of(id, summary, content);
     }
   }
 

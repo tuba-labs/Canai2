@@ -25,7 +25,8 @@ button.addEventListener("click", async () => {
   button.disabled = true;
   progress.textContent = "Submitting upgrade request…";
   try {
-    const response = await mutate(url, { method: "POST",
+    const response = await mutate(url, {
+      method: "POST", progress: "Submitting upgrade request…", trigger: button,
       body: new URLSearchParams({ settingsToken: "", owner }) });
     if (!response.ok) throw new Error();
     const status = await response.json();

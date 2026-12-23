@@ -1,10 +1,17 @@
 import { bindKnowledgeText } from "./knowledge-text.js";
+import { bindEntryFilter } from "./entry-filter.js";
 import { attachmentId } from "./ticket-attachments.js";
 import { mutate } from "./restart.js";
 
-for (const editor of document.querySelectorAll("[data-knowledge-body]")) {
-  bindKnowledgeText(editor, mutate);
+function bindEditors() {
+  for (const editor of document.querySelectorAll("[data-knowledge-body]")) {
+    bindKnowledgeText(editor, mutate);
+  }
 }
+
+bindEditors();
+const filter = document.querySelector(".entry-filter");
+if (filter) bindEntryFilter(filter, bindEditors);
 
 const editor = document.getElementById("category-editor");
 if (editor) {

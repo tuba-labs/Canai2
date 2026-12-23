@@ -39,7 +39,7 @@ class UsageController {
         boards.boardCheckoutDirectory(board));
     return new ModelAndView("board/knowledge-usage").addObject("board", board)
         .addObject("product", product).addObject("entry", entry)
-        .addObject("title", product ? snapshot.products().get(entry).title() : current.summary())
+        .addObject("summary", current.summary())
         .addObject("versions", statistics.compare(current));
   }
 }

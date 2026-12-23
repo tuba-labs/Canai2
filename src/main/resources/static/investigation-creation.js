@@ -1,6 +1,6 @@
 import { element, button } from "./investigation-review.js";
 
-export function setupOrder(dialog) {
+export function setupOrder(dialog, suggest) {
   const { automatic, maximum, ready, interview } = dialog.querySelector("form").elements;
   const engines = dialog.querySelector("details");
   if (engines.querySelector("select:invalid")) engines.open = true;
@@ -18,9 +18,22 @@ export function setupOrder(dialog) {
   }
   const form = dialog.querySelector("form");
   const selector = form.elements.template;
+  const selectedTemplate = () => selector?.selectedOptions[0]?.dataset || {};
+  const warning = dialog.querySelector("#order-yolo-warning");
+  function updateWarning() {
+    if (!warning || !selector) return;
+    warning.hidden = selectedTemplate().type !== "YOLO";
+    if (warning.hidden) selector.removeAttribute("aria-describedby");
+    else selector.setAttribute("aria-describedby", warning.id);
+  }
+  suggest.onclick = () => {
+    updateWarning();
+    dialog.showModal();
+  };
   const previous = new Map();
   function applyTemplate() {
-    const preset = selector?.selectedOptions[0]?.dataset || {};
+    updateWarning();
+    const preset = selectedTemplate();
     const note = document.getElementById("order-template-note");
     note.hidden = !selector?.value;
     note.textContent = (preset.type?.replaceAll("_", " ") || "Type suggested per ticket")
@@ -78,6 +91,7 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
   title.setAttribute("role", "status");
   const bar = element("progress");
   bar.setAttribute("aria-label", "Tickets registered");
+  bar.hidden = true;
   const settings = [
     "Maximum " + order.maximum, order.ready ? "Mark ready" : "Leave unready",
     order.skipDesign ? "Skip design" : "Design stage", order.aiTests ? "AI tests" : "No AI tests"
@@ -112,11 +126,13 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
         const accepted = await submit(path, { command, version }, text => error.textContent = text);
         if (accepted) {
           version = null;
+          bar.hidden = command === "STOP" || command === "PAUSE";
           title.textContent = command === "PAUSE" || command === "STOP"
             ? "Finishing the current batch…" : "Starting ticket creation…";
         }
       } finally {
-        sending = controls.inert = false;
+        sending = false;
+        controls.inert = !version;
         refresh();
       }
     });
@@ -133,6 +149,8 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
     if (state.estimate) {
       bar.max = Math.max(state.registered, state.estimate);
       bar.value = state.registered;
+    } else {
+      bar.removeAttribute("value");
     }
     remaining.textContent = state.remaining ? "Remaining work · " + state.remaining : "";
     remaining.hidden = !state.remaining;

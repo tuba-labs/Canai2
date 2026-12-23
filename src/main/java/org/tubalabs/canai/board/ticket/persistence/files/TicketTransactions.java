@@ -6,10 +6,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import org.tubalabs.canai.board.ticket.TicketId;
 
 /**
@@ -21,6 +23,7 @@ public final class TicketTransactions {
   private final Clock clock;
   private final Path work;
   private final BiConsumer<TicketId, Optional<Path>> published;
+  private final TicketPublications publications = new TicketPublications();
 
   public TicketTransactions(TicketFiles files) {
     this(files, Clock.systemUTC());
@@ -70,7 +73,39 @@ public final class TicketTransactions {
     final Path staging = entity.startsWith(files.privateTickets()) ? privateWork() : work;
     files.prepareIgnoredDirectory(staging);
     final Path pending = Files.createDirectory(staging.resolve(id.value()));
-    return new TicketWrite(files, id, pending, entity, clock, published);
+    return new TicketWrite(files, id, pending, entity, clock, published, publications);
+  }
+
+  /**
+   * Called under the catalog monitor. Allow commits between reads, then revisit changed paths
+   * and decide under one stable publication. Neither callback may acquire a ticket lock.
+   */
+  public <T> void reviewCategories(IoSupplier<List<Path>> directories, Function<Path, T> read,
+      CategoryDecision<T> decision) throws IOException {
+    publications.review(() -> {
+      checkPlans();
+      return directories.get();
+    }, read, decision);
+  }
+
+  @FunctionalInterface
+  public interface CategoryDecision<T> {
+    void apply(List<T> usage) throws IOException;
+  }
+
+  private void checkPlans() throws IOException {
+    checkPlans(work);
+    checkPlans(privateWork());
+  }
+
+  private void checkPlans(Path root) throws IOException {
+    for (final Path journal : files.entries(root)) {
+      if (!journal.getFileName().toString().equals(".gitignore")
+          && files.occupied(journal.resolve("plan.yml"))
+          && !files.regular(journal.resolve("committed"))) {
+        throw new IOException("Recover the interrupted ticket write before reviewing categories.");
+      }
+    }
   }
 
   /**

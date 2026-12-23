@@ -18,6 +18,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.CategoryUsage;
 
 /** Read the archive too. Private ticket titles never leave the local board. */
 public final class CategoryInventory {
@@ -47,10 +48,8 @@ public final class CategoryInventory {
       return;
     }
     for (final MemoryDbo item : catalog.getMemories()) {
-      final String content = discussion && item.memorySummary().equals(item.memory())
-          ? item.memory() : item.memorySummary() + "\n" + item.memory();
-      final Entry entry = new Entry(item.entryId().toString(), item.title(), content,
-          item.revision());
+      final Entry entry = new Entry(item.entryId().toString(), item.memorySummary(),
+          item.memory(), item.revision());
       add(products, item.category(), entry);
     }
     for (final LessonDbo item : advice) {
@@ -63,17 +62,30 @@ public final class CategoryInventory {
   public CategoryScan scan(TicketGitRepoStorage store) {
     for (final TicketId id : store.history().allIds()) {
       store.readSnapshot(id, () -> {
-        final TicketMetadata ticket = store.metadata(id);
-        final boolean redact = discussion && ticket.type() == TicketType.YOLO;
-        final String title = ticket.type() == TicketType.YOLO ? "Private ticket" : ticket.title();
-        for (final TicketMemoryCategoryDbo link : store.categoryLinks(id)) {
-          final String key = MemoryCategoryName.key(aliases.canonical(link.categoryId()));
-          usage.computeIfAbsent(key, ignored -> new ArrayList<>()).add(
-              new Usage(redact ? "" : id.value(), title, link.id() + "/" + link.timestamp()));
-        }
+        include(store.metadata(id), store.categoryLinks(id));
         return null;
       });
     }
+    return result();
+  }
+
+  public CategoryScan scan(List<CategoryUsage> records) {
+    records.forEach(record -> include(record.ticket(), record.links()));
+    return result();
+  }
+
+  private void include(TicketMetadata ticket, List<TicketMemoryCategoryDbo> links) {
+    final boolean redact = discussion && ticket.type() == TicketType.YOLO;
+    final String id = redact ? "" : ticket.id().value();
+    final String title = ticket.type() == TicketType.YOLO ? "Private ticket" : ticket.title();
+    for (final TicketMemoryCategoryDbo link : links) {
+      final String key = MemoryCategoryName.key(aliases.canonical(link.categoryId()));
+      usage.computeIfAbsent(key, ignored -> new ArrayList<>()).add(
+          new Usage(id, title, link.id() + "/" + link.timestamp()));
+    }
+  }
+
+  private CategoryScan result() {
     return new CategoryScan(categories.stream().map(this::evidence).toList());
   }
 
@@ -82,13 +94,17 @@ public final class CategoryInventory {
     final List<String> retired = aliases.targets().entrySet().stream()
         .filter(entry -> entry.getValue().equals(item.category()) && !entry.getKey().equals(key))
         .map(Map.Entry::getKey).sorted().toList();
-    return new CategoryEvidence(item.category(), item.markdown(), retired, sorted(products, key),
-        sorted(lessons, key), List.copyOf(usage.getOrDefault(key, List.of())));
+    final List<Entry> entries = sorted(products, key,
+        Comparator.comparing(Entry::summary, String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(Entry::id));
+    return new CategoryEvidence(item.category(), item.markdown(), retired, entries,
+        sorted(lessons, key, Comparator.comparing(Entry::id)),
+        List.copyOf(usage.getOrDefault(key, List.of())));
   }
 
-  private static List<Entry> sorted(Map<String, List<Entry>> items, String key) {
-    return items.getOrDefault(key, List.of()).stream().sorted(Comparator.comparing(Entry::id))
-        .toList();
+  private static List<Entry> sorted(Map<String, List<Entry>> items, String key,
+      Comparator<Entry> order) {
+    return items.getOrDefault(key, List.of()).stream().sorted(order).toList();
   }
 
   private static void add(Map<String, List<Entry>> items, List<String> categories, Entry entry) {

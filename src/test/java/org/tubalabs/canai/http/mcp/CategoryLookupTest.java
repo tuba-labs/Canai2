@@ -28,8 +28,8 @@ class CategoryLookupTest extends TicketRepositoryFixture {
     final CategoryReview pair = queue.scan().propose("prompts", "prompt", "Same use");
     queue.suggest(List.of(pair));
     queue.approve(pair.proposal().id(), "prompts", "");
-    assertThat(search(before, "prompt")).contains("Rule").doesNotContain("Lesson");
-    assertThat(search(catalog.current().revision(), "PROMPT")).contains("Rule", "Lesson")
+    assertThat(search(before, "prompt")).contains("Product").doesNotContain("Rule", "Lesson");
+    assertThat(search(catalog.current().revision(), "PROMPT")).contains("Product", "Lesson")
         .isEqualTo(search(catalog.current().revision(), "prompts"));
   }
 

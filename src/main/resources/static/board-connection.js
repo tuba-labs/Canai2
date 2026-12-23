@@ -1,3 +1,4 @@
+import { beginModal } from "./modal-progress.js";
 import { mutate, MutationBlocked } from "./restart.js";
 import { OperationFailure, readOperation } from "./operation-stream.js";
 
@@ -40,6 +41,7 @@ async function connect(event) {
   const body = new URLSearchParams(new FormData(form));
   body.set("progress", "true");
   lock(true);
+  bar.hidden = false;
   error.hidden = true;
   feedback.hidden = false;
   hint.hidden = false;
@@ -59,13 +61,11 @@ async function connect(event) {
   function show(value, message) {
     updated = performance.now();
     percent = value;
-    if (value === null) bar.removeAttribute("value");
-    else bar.value = value;
-    if (stage.textContent !== message) stage.textContent = message;
+    update(value, message);
     clock();
   }
+  const { finish, update } = beginModal("Connecting board", button, feedback);
   show(null, "Checking your Canai session");
-  feedback.scrollIntoView({ block: "nearest" });
   const timer = setInterval(clock, 1000);
   try {
     const response = await mutate(form.action, {
@@ -86,8 +86,11 @@ async function connect(event) {
     open.href = url.href;
     open.textContent = setup ? "Open setup" : "Open board";
     open.hidden = false;
+    bar.hidden = true;
+    finish();
     location.assign(url);
   } catch (failure) {
+    finish();
     const last = stage.textContent;
     feedback.hidden = true;
     lock(false);
