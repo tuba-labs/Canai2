@@ -1,0 +1,24 @@
+id: "CA-261223-SNY76M"
+version: 3
+title: "Show verification screenshots in standard and Micro implementation reports\
+  \ on tickets"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T17:17:17.6687875Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

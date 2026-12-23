@@ -1,0 +1,10 @@
+ticketId: "CA-261223-SNY76M"
+id: "fff30534-4733-43cd-8e64-df3ae237b5d6"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T17:17:33.7620946Z"
+contextRevision: "5c4788b71fd1e9fe0c36979cbc95729a640daf7d"

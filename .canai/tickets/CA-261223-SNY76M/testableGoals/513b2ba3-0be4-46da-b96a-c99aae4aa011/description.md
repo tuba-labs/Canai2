@@ -1,0 +1,1 @@
+Each displayed screenshot has the descriptive alt text supplied by the agent.

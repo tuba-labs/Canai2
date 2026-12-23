@@ -1,0 +1,1 @@
+A Micro implementation without screenshots still shows its written browser verification.

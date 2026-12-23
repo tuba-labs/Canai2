@@ -1,0 +1,13 @@
+ticketId: "CA-261223-SNY76M"
+id: "f765e15e-528a-4ec1-98d3-a9fbbd8be72c"
+timing:
+  started: "2026-12-23T17:17:21.821764Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 9431
+    FIRST_INVOCATION: 7489
+    PROMPT: 222
+    INVOCATION: 7489
+    LAUNCH: 28
+    STARTUP: 1942

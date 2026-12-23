@@ -1,0 +1,1 @@
+After a retest with no screenshots, the earlier iteration’s images are absent from the current report.
