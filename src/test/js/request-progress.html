@@ -38,6 +38,7 @@
   const suggestionBody = Promise.withResolvers();
   const registration = Promise.withResolvers();
   const approval = Promise.withResolvers();
+  const network = window.fetch.bind(window);
   let order = { revision: "one", status: "PLAN", registered: 0, estimate: 5,
     history: { decisions: [], edits: [], created: [] } };
   let session;
@@ -57,7 +58,10 @@
     }
     if (url.endsWith("/creation/order") && !options.method) return Response.json(order);
     calls.push(options.method + " " + url);
-    if (url.endsWith("/creation/order")) return approval.promise;
+    if (url.endsWith("/creation/order")) {
+      await approval.promise;
+      return network(url, options);
+    }
     if (url === "/tickets") return registration.promise;
     if (url === "/save") return save.promise;
     if (url === "/discover") return discovery.promise;
@@ -205,12 +209,19 @@
   const { investigationPost } = await import("/investigation-post.js");
   const { creationProgress } = await import("/investigation-creation.js");
   const page = { dataset: { board: "fixture", token: "token" } };
-  const post = investigationPost(page, () => "revision", () => {}, () => {});
+  let unconfirmed = false;
+  const accepted = Promise.withResolvers();
+  const post = investigationPost(page, () => "revision", () => {}, () => { unconfirmed = true; });
+  async function submit(...args) {
+    const result = await post(...args);
+    accepted.resolve(result);
+    return result;
+  }
   const panel = document.getElementById("creation");
   function reopen() {
     panel.replaceChildren();
     const controller = new AbortController();
-    creationProgress(panel, page, { id: "order", order: { maximum: 5 } }, false, post, controller.signal);
+    creationProgress(panel, page, { id: "order", order: { maximum: 5 } }, false, submit, controller.signal);
     return controller;
   }
   const firstVisit = reopen();
@@ -222,7 +233,8 @@
   check(modal()?.ariaLabel === "Starting ticket creation…" && !bar()
     && !panel.querySelector("progress").checkVisibility(), "Approval is still pending");
   order = { ...order, revision: "two", status: "RUNNING", registered: 1 };
-  approval.resolve(new Response(null, {status: 204}));
+  approval.resolve();
+  check(await accepted.promise && !unconfirmed, "The server confirmed approval with HTTP 204");
   await wait(100);
   check(!modal() && panel.querySelector("progress").checkVisibility()
     && panel.querySelector("progress").position === 0.2, "Accepted job should run inline");
