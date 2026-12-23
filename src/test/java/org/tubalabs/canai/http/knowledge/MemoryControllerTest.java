@@ -841,6 +841,27 @@ class MemoryControllerTest {
   }
 
   @Test
+  void showsAllAndTheCurrentCategoryAsRadioChoices(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "choices");
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createProduct("Dialogs", List.of("UI"), "Restore focus.");
+    catalog.createCategory("Testing");
+    final String path = "/r/choices/knowledge/entries";
+    final String radio = "type=\"radio\" name=\"category\" value=\"";
+    final String all = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(all).contains("role=\"radiogroup\"", radio + "\" checked=\"checked\"> All",
+        radio + "Testing\"", radio + "UI\"").doesNotContain("knowledge-filter-category",
+        ">Filter</button>");
+    final String missing = mvc.perform(get(path).param("category", "Former"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(missing).contains(radio + "Former\" checked", "No entries match")
+        .doesNotContain(radio + "\" checked");
+  }
+
+  @Test
   void combinesTextAndCategoryAndKeepsOnlyMatchingFiltersAfterEdits(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {
@@ -855,7 +876,8 @@ class MemoryControllerTest {
         .andExpect(status().isOk()).andExpect(model().attribute("selected", entry))
         .andReturn().getResponse().getContentAsString();
     assertThat(html).contains(selected + "&amp;category=UI&amp;text=FOCUS", "Clear filters",
-        "name=\"text\" value=\"FOCUS\"").doesNotContain(">Menus<", ">Tests<");
+        "name=\"text\" value=\"FOCUS\"", "type=\"radio\" name=\"category\" value=\"UI\" checked")
+        .doesNotContain(">Menus<", ">Tests<");
     mvc.perform(get(path).param("text", "unknown")).andExpect(status().isOk())
         .andExpect(model().attributeDoesNotExist("selected"))
         .andExpect(content().string(containsString("No entries match")));

@@ -14,6 +14,9 @@ Follow JetBrains-style settings design.
 - Keep descriptions directly below their associated setting.
 - Reorganize existing settings when adding new ones if necessary.
 - Keep the interface compact, predictable and visually consistent.
+- When a color picker has a **No color** checkbox, leave the swatch and color
+  value blank while checked, including on initial load. Keep the picker usable.
+  Choosing a color clears the checkbox. Unchecking it restores the current color.
 
 Center width-constrained pages horizontally as one column, including headings,
 notices, validation errors, forms, feedback and actions. Keep global navigation

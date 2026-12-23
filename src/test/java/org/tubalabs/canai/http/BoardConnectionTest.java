@@ -105,7 +105,8 @@ class BoardConnectionTest {
         .andExpect(content().string(not(containsString("board-poll.js"))))
         .andExpect(content().string(not(containsString("class=\"board-tabs\""))))
         .andReturn().getResponse().getContentAsString();
-    assertThat(home).containsSubsequence("src=\"/theme.js\"", "href=\"/app.css\"",
+    assertThat(home).containsSubsequence("href=\"/canai-mark.svg\"", "src=\"/theme.js\"",
+        "href=\"/app.css\"", "<a class=\"brand\" href=\"/\">Canai</a>",
         "href=\"/metrics\"", "aria-label=\"Metrics\"", "<svg", "</a>",
         "id=\"theme-toggle\"", "aria-label=\"Dark theme\"", "<svg", "</button>",
         "aria-label=\"Usage\"", "<svg", "</button>",
