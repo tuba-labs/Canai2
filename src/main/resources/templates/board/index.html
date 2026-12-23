@@ -237,8 +237,11 @@
               <b hidden th:attr="data-chat=${entry.item.id},
                                  data-suggestions=${entry.pendingSuggestions},
                                  data-answers=${#strings.listJoin(entry.answers, ',')}"></b>
-              <span th:with="unit=${entry.turns == 1 ? 'turn' : 'turns'}"
-                    th:text="|${entry.turns} ${unit} · ${entry.when()}|"></span>
+              <span th:with="cost=${investigationCosts.get(entry.item.id)}">
+                [[${entry.turns}]] [[${entry.turns == 1 ? 'turn' : 'turns'}]] ·
+                <span th:title="${cost.tooltip}" th:text="${cost.amount}"></span> ·
+                [[${entry.when()}]]
+              </span>
               <div class="ticket-card-progress" th:if="${working}"
                    th:with="percent=${activity.percent.isPresent() ? activity.percent.getAsInt() : null}">
                 <b th:text="${percent == null ? 'Working…' : 'Working… · ~' + percent + '%'}"></b>

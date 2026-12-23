@@ -39,9 +39,7 @@ final class InvestigationStatistics {
     if (attempt.status() == ExchangeDbo.Status.RUNNING || attempt.completed().isEmpty()) {
       throw new InvestigationConflict("Wait for the investigation to finish.");
     }
-    final Optional<TokenCharges> cost = attempt.usage().flatMap(tokens ->
-        attempt.engine().flatMap(engine -> estimator.estimate(engine, Optional.empty(), tokens))
-            .map(price -> price.rates().breakdown(tokens)));
+    final Optional<TokenCharges> cost = estimator.charges(attempt.engine(), attempt.usage());
     final String status = switch (attempt.status()) {
       case FAILED -> " · Failed";
       case STOPPED -> " · Stopped";

@@ -107,6 +107,7 @@ class InvestigationStoreTest {
     assertThat(cards).extracting(Card::item).containsExactly(renamed, second);
     assertThat(cards.getFirst().activity()).isEqualTo(Instant.ofEpochSecond(9));
     assertThat(cards.getFirst().answers()).containsExactly(answer.id());
+    assertThat(cards.getFirst().usage().attempts()).hasSize(4);
 
     store.save(second.toBuilder().modified(Instant.ofEpochSecond(10)).build());
     assertThat(store.list().getFirst().item().id()).isEqualTo(second.id());
@@ -123,9 +124,18 @@ class InvestigationStoreTest {
     turn(item, 3, Kind.COMPACT, Status.COMPLETED, 4);
     assertThat(store.list().getFirst().ongoingInterview()).isTrue();
     assertThat(store.list().getFirst().interviewUsage().orElseThrow().attempts()).hasSize(1);
+    assertThat(store.list().getFirst().usage().attempts()).hasSize(3);
 
     store.save(item.toBuilder().endedInterview(Optional.of(request.id())).build());
     assertThat(store.list().getFirst().ongoingInterview()).isFalse();
+  }
+
+  @Test
+  void excludesLocalPlanRejectionFromUsage() throws IOException {
+    final InvestigationDbo item = investigation("Plan", 1);
+    turn(item, 1, Kind.PLAN, Status.COMPLETED, 2);
+    turn(item, 2, Kind.REJECT, Status.COMPLETED, 3);
+    assertThat(store.list().getFirst().usage().attempts()).hasSize(1);
   }
 
   @Test

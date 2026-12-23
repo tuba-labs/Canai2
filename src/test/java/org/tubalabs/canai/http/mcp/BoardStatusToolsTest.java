@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.notification.problems.BoardProblemSource;
+import org.tubalabs.canai.app.notification.problems.BoardProblemCache;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate.Decision;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
@@ -42,7 +42,7 @@ class BoardStatusToolsTest extends TicketRepositoryFixture {
     when(progress.observe(board.id())).thenReturn(Map.of(busy.value(),
         new TicketProgress.Estimate(null, 45, 3, 0)));
     final BoardStatusTools tools = new BoardStatusTools(tickets, gate,
-        Optional.of(id -> Set.of(busy)), progress, mock(BoardProblemSource.class));
+        Optional.of(id -> Set.of(busy)), progress, mock(BoardProblemCache.class));
     final String first = page(tools, board, 0);
     final String second = page(tools, board, 1);
     assertThat(first).contains("\"nextOffset\":1");

@@ -65,7 +65,8 @@ class BoardProblemAlertsTest {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
     final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
     settings = NotificationFixture.settings(runtime, yaml, provider);
-    alerts = new BoardProblemAlerts(settings, new BoardProblemSource(tickets, branches, mcp),
+    final BoardProblemSource source = new BoardProblemSource(tickets, branches, mcp);
+    alerts = new BoardProblemAlerts(settings, new BoardProblemCache(source),
         new ProblemWatchRepository(runtime, yaml), queue);
     when(mcp.cached(BOARD)).thenReturn(new Status("test",
         new Result("private", State.CURRENT, "")));

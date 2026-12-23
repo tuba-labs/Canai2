@@ -27,7 +27,7 @@ import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
-import org.tubalabs.canai.http.InterviewMetrics;
+import org.tubalabs.canai.http.InvestigationMetrics;
 import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.http.preparation.PreparationView;
@@ -104,7 +104,7 @@ class InvestigationView {
                   .map(q -> markdown.render(links.labelFiles(q.question()), links::resolve))
                   .toList(), item.questions().stream()
                       .map(AnswerField::new).toList(),
-              new InterviewMetrics(pricing).format(item.usage()));
+              new InvestigationMetrics(pricing).interview(item.usage()));
         }).orElse(null));
   }
 
