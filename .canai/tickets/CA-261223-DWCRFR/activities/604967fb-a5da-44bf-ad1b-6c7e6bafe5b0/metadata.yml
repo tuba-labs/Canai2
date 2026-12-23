@@ -1,0 +1,10 @@
+ticketId: "CA-261223-DWCRFR"
+id: "604967fb-a5da-44bf-ad1b-6c7e6bafe5b0"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "63fbc268-b904-4c32-b9bf-2b9248ffe783"
+interval:
+  startMs: 356738
+  endMs: 359999
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

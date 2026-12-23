@@ -1,11 +1,10 @@
 id: "CA-261223-DWCRFR"
-version: 2
+version: 4
 title: "When there is a waiting tiket suggestion in an interview mark that the same\
   \ way as an unread response and also have a button on the ticket to reject it so\
   \ this marking disappears."
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -20,6 +19,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T13:52:20.9803989Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
