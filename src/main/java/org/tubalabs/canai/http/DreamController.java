@@ -2,10 +2,13 @@ package org.tubalabs.canai.http;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -15,11 +18,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.dream.DreamEdit;
 import org.tubalabs.canai.app.dream.DreamMaintenance;
 import org.tubalabs.canai.app.dream.DreamReports;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.Dismissal;
@@ -29,8 +35,11 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.CategoryRequiredException;
+import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.DreamUpdate;
 
 @Controller
 @RequestMapping("/r/{id}/dreams")
@@ -39,6 +48,7 @@ class DreamController {
   private final BoardBaseService boards;
   private final BoardSettingsManager settings;
   private final DreamReports dreams;
+  private final BoardMemoryManager memories;
   private final DreamMaintenance maintenance;
   private final RegressionDecisions regressions;
   private final RestartAdmission admission;
@@ -46,7 +56,12 @@ class DreamController {
   @GetMapping
   ModelAndView history(@PathVariable String id, HttpSession session) throws IOException {
     final BoardBaseDbo board = board(id);
+    final MemoryService catalog = memories.forBoard(board);
+    final List<String> categories = catalog.listCategories();
     return new ModelAndView("board/dreams")
+        .addObject("categories", categories)
+        .addObject("instructions", catalog.categoryInstructions(categories).stream()
+            .collect(Collectors.toMap(CategoryInstructionsDbo::category, Function.identity())))
         .addObject("knowledgeDisabled", settings.knowledgeDisabled(board)).addObject("board", board)
         .addObject("reports", dreams.history(board))
         .addObject("reasons", Dismissal.values())
@@ -57,11 +72,12 @@ class DreamController {
 
   @PostMapping("/run")
   String run(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam(defaultValue = "false") boolean all,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Dreaming.");
     final BoardBaseDbo board = board(id);
     try {
-      final TicketId ticket = maintenance.runNow(board);
+      final TicketId ticket = all ? maintenance.reviewAll(board) : maintenance.runNow(board);
       return "redirect:/r/{id}/tickets/" + ticket.value();
     } catch (final IllegalArgumentException e) {
       redirect.addFlashAttribute("runError", e.getMessage());
@@ -70,6 +86,18 @@ class DreamController {
           + "Check the board and testing branch before trying again.");
     }
     return "redirect:/r/{id}/dreams";
+  }
+
+  @PostMapping("/{run}/{review}/rewrite")
+  @ResponseBody
+  DreamUpdate rewrite(@PathVariable String id, @PathVariable UUID run, @PathVariable UUID review,
+      @RequestParam String settingsToken, @RequestParam String summary,
+      @RequestParam String content, @RequestParam(defaultValue = "") String guidance,
+      HttpSession session) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Dreaming.");
+    try (final Permit permit = admission.interactive(Operation.DREAM_UPDATE)) {
+      return regressions.preview(board(id), run, review, summary, content, guidance);
+    }
   }
 
   @PostMapping("/{run}/{review}")
@@ -96,8 +124,13 @@ class DreamController {
             regressions.resolve(board, run, review, State.FIX_REGRESSION, Optional.empty());
         case DISMISS -> regressions.resolve(board, run, review, State.DISMISSED,
             Optional.of(dismissal(fields)));
-        case ACCEPT, PUBLISH, REJECT -> dreams.decide(board, run, review, choice != Choice.REJECT,
-            choice == Choice.PUBLISH ? Optional.of(publicSummary) : Optional.empty());
+        default -> dreams.edit(board, run, review, new DreamEdit(
+            choice == Choice.PUBLISH ? DreamEdit.Action.ACCEPT : DreamEdit.Action.valueOf(
+                choice.name()), value(fields, "revision"),
+            value(fields, choice == Choice.RENAME ? "newName" : "destination"),
+            value(fields, "summary"), fields.getFirst("content"),
+            choice == Choice.PUBLISH ? Optional.of(publicSummary) : Optional.empty(),
+            value(fields, "instructions")));
       }
     } catch (final NoSuchElementException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown finding.", e);
@@ -107,7 +140,14 @@ class DreamController {
     } catch (final IllegalStateException e) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Refresh Dreaming history.", e);
     }
+    if (fields.containsKey("advance")) {
+      return "redirect:/r/{id}/dreams#run-" + run;
+    }
     return "redirect:/r/{id}/dreams#review-" + review;
+  }
+
+  private static String value(MultiValueMap<String, String> fields, String key) {
+    return Optional.ofNullable(fields.getFirst(key)).orElse("");
   }
 
   private static Dismissal dismissal(MultiValueMap<String, String> fields) {
@@ -127,6 +167,7 @@ class DreamController {
   }
 
   enum Choice {
-    ACCEPT, PUBLISH, REJECT, INVESTIGATE, UPDATE_KNOWLEDGE, FIX_REGRESSION, DISMISS
+    ACCEPT, PUBLISH, REJECT, MOVE, RENAME, MERGE, REJECT_ALL, INVESTIGATE,
+    UPDATE_KNOWLEDGE, FIX_REGRESSION, DISMISS
   }
 }

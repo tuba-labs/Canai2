@@ -3,7 +3,9 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -70,13 +72,21 @@ class TicketStepAttempts {
 
   Optional<Result> obtain(TicketExecution execution, TicketDbo ticket, Invocation invocation,
       IoSupplier<RenderedPrompt> renderer) throws IOException {
-    final Optional<Result> recovered = execution.recovered().filter(result ->
+    return obtain(execution, ticket, invocation, renderer, ignored -> false);
+  }
+
+  Optional<Result> obtain(TicketExecution execution, TicketDbo ticket, Invocation invocation,
+      IoSupplier<RenderedPrompt> renderer, Predicate<UUID> consumed)
+      throws IOException {
+    final Optional<Result> recovered = execution.recovered()
+        .filter(result -> !consumed.test(result.request().id())).filter(result ->
         ticket.ticketSubState().filter(result.diagnostics().stage()::equals).isPresent());
     if (recovered.isPresent()) {
       return recovered;
     }
     final Optional<SavedReply> previous = invocation.type().maintenance() || invocation.type().yolo()
-        ? Optional.empty() : TicketStepHistory.reusableReply(execution, ticket);
+        ? Optional.empty() : TicketStepHistory.reusableReply(execution, ticket)
+            .filter(saved -> !consumed.test(saved.request().id()));
     final TicketSubState stage = ticket.ticketSubState().orElseThrow();
     if (previous.isPresent()) {
       execution.preparation().reusedReply();

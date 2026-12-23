@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.memories.DreamCatalog;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
 import org.tubalabs.canai.integration.git.DreamEvidence;
+import org.tubalabs.canai.integration.git.DreamFile;
 
 @Component
 @RequiredArgsConstructor
@@ -27,7 +28,9 @@ final class DreamProposals {
 
   List<DreamReviewDbo> validate(DreamScope scope, Dream response, DreamJournal journal)
       throws IOException {
-    if (!Set.copyOf(response.checked()).equals(Set.copyOf(scope.checks().stream()
+    final Set<String> paths = Set.copyOf(scope.files().stream().map(DreamFile::path).toList());
+    if (!paths.equals(Set.copyOf(response.files()))
+        || !Set.copyOf(response.checked()).equals(Set.copyOf(scope.checks().stream()
         .map(DreamCheckDbo::entry).toList()))
         || !Set.copyOf(response.tickets()).equals(Set.copyOf(scope.tickets()))) {
       throw new IllegalArgumentException("Incomplete dream coverage.");
@@ -44,7 +47,9 @@ final class DreamProposals {
     final KnowledgeSnapshot catalog = scope.catalog().snapshot();
     for (final DreamFinding item : response.findings()) {
       if (!scope.tickets().contains(item.citation())
-          && !git.file(scope.source(), scope.testing(), item.citation())) {
+          && (!DreamFile.eligible(item.citation()) || !paths.contains(item.citation())
+              && (scope.checks().isEmpty() && scope.tickets().isEmpty() && !paths.isEmpty()
+                  || !git.file(scope.source(), scope.testing(), item.citation())))) {
         throw new IllegalArgumentException("Unknown dream citation.");
       }
       final DreamReviewDbo review = review(scope.id(), catalog, item);
@@ -63,6 +68,16 @@ final class DreamProposals {
     }
     if (kept.stream().anyMatch(targets::contains)) {
       throw new IllegalArgumentException("A consolidation must retain an unchanged entry.");
+    }
+    // A new dependent can arrive after an earlier batch proposed the same category.
+    // Keep a local decision for it without repeating empty category proposals.
+    for (final DreamFinding item : response.findings()) {
+      final String name = item.category();
+      if (item.kind() == Kind.CATEGORY && !scope.catalog().categories().contains(name)
+          && reviews.stream().anyMatch(row -> row.editable() && row.category().equals(name))
+          && reviews.stream().noneMatch(row -> row.proposal() && row.category().equals(name))) {
+        reviews.add(review(scope.id(), catalog, item));
+      }
     }
     return reviews;
   }
@@ -85,27 +100,42 @@ final class DreamProposals {
 
   private static boolean repeats(DreamReviewDbo next, DreamReviewDbo saved) {
     final DreamFinding a = next.finding();
-    final DreamFinding b = saved.finding();
+    return repeats(next, saved, a, saved.finding()) || saved.original()
+        .filter(original -> repeats(next, saved, a, original)).isPresent();
+  }
+
+  private static boolean repeats(DreamReviewDbo next, DreamReviewDbo saved, DreamFinding a,
+      DreamFinding b) {
     if (a.kind() != b.kind() || a.action() != b.action()
         || !a.target().equals(b.target()) || !a.keep().equals(b.keep())
         || !next.expected().equals(saved.expected())) {
       return false;
     }
-    if (a.kind() == Kind.CATEGORY || a.kind() == Kind.INSTRUCTIONS) {
-      return a.category().equals(b.category()) && (saved.state() == State.PENDING
-          || a.content().strip().equals(b.content().strip()));
+    if (a.kind() == Kind.CATEGORY) {
+      return a.category().equals(b.category()) && (next.run().equals(saved.run())
+          || a.content().equals(b.content()));
     }
-    return a.content().strip().equals(b.content().strip()) && a.category().equals(b.category())
-        || saved.state() == State.PENDING && a.summary().equalsIgnoreCase(b.summary());
+    if (a.content().isEmpty()) {
+      return a.summary().equals(b.summary()) && a.evidence().equals(b.evidence());
+    }
+    return a.content().strip().equals(b.content().strip()) && a.category().equals(b.category());
   }
 
   private static DreamReviewDbo review(UUID run, KnowledgeSnapshot snapshot, DreamFinding item) {
     final State state = item.action() == Action.REGRESSION ? State.REGRESSION : State.PENDING;
-    return new DreamReviewDbo(run, UUID.randomUUID(), item, state, Optional.empty(),
+    final DreamReviewDbo result = new DreamReviewDbo(run, UUID.randomUUID(), item, state,
+        Optional.empty(),
         item.target().map(id -> describe(snapshot, item.kind(), id)).orElse(""),
         item.target().map(snapshot.revisions()::get).orElse(""),
         item.keep().map(id -> describe(snapshot, item.kind(), id)).orElse(""),
         item.keep().map(snapshot.revisions()::get).orElse(""));
+    if (!item.category().isEmpty()) {
+      return result;
+    }
+    final List<String> names = item.kind() == Kind.PRODUCT
+        ? snapshot.products().get(result.entry()).category()
+        : snapshot.lessons().get(result.entry()).categories();
+    return result.toBuilder().group(names.stream().findFirst()).build();
   }
 
   private static String describe(KnowledgeSnapshot snapshot, Kind kind, UUID id) {

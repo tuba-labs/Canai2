@@ -80,6 +80,7 @@ public enum PromptType {
     return switch (this) {
       case IMPLEMENTATION, IMPLEMENTATION_RESUME -> Operation.IMPLEMENTATION;
       case TICKET_CLASSIFICATION, CATEGORY_DISCOVERY, INSTRUCTION_DRAFT -> Operation.TEXT_ONLY;
+      case DREAMING, DREAM_UPDATE -> Operation.DREAM;
       case YOLO_PLAN -> Operation.YOLO_PLAN;
       default -> Operation.PROMPT;
     };

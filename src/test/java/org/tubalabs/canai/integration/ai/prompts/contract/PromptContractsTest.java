@@ -69,6 +69,18 @@ class PromptContractsTest {
   }
 
   @Test
+  void restoresBothEarlierDreamingSchemas() throws IOException {
+    for (final String version : List.of("deep-dream-v1", "dreaming-v2")) {
+      final ReplySchema schema = ReplySchema.read(version);
+      final String prompt = "## Final reply (" + version + ")\n" + schema.json();
+      final ResponseContract restored = contracts.forSavedWorkflow(ReplyKind.DREAMING, prompt);
+      assertThat(restored.version()).isEqualTo(version);
+      assertThat(restored.validate(schema.examples().getFirst()))
+          .isInstanceOf(PromptReply.Dream.class);
+    }
+  }
+
+  @Test
   void restoresTheTypedGoalContractFromBeforeUsageReports() throws IOException {
     final ReplySchema questions = ReplySchema.read("questions-v1")
         .withQuestionItems(ReplySchema.read("question-v2"));

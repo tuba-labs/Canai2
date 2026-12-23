@@ -2092,6 +2092,20 @@ details.dependency-review { margin-block: .6rem; }
 .instruction-options input { flex: none; margin: 0; accent-color: var(--green); }
 .instruction-options small { display: block; color: var(--muted); }
 .dream-history { overflow-wrap: anywhere; }
+.dream-history [hidden] { display: none !important; }
+.dream-run { scroll-margin: 5rem; }
+.dream-run .settings-control { width: 100%; min-width: 0; }
+.dream-run .settings-control > select { max-width: 100%; }
+.dream-run .settings-control > :is(input, select) + button { margin-block: .4rem; }
+.dream-run [data-rewrite] { margin-block: .6rem; }
+.dream-run [data-rewrite] input { width: 100%; margin-block: .4rem; }
+.dream-run [data-rewrite] button { margin-top: .4rem; }
+.dream-run pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dream-reject, .dream-decisions { border-top: 1px solid var(--line); padding-block: .8rem; }
+.dream-reject button { margin-right: .6rem; color: var(--error); }
+.dream-preview, .dream-decisions details { margin-block: .6rem; }
+.dream-preview ul { max-height: 10rem; overflow: auto; margin-block: .4rem; }
+.dream-run [data-group] > article { padding-block: .5rem; margin-bottom: 1rem; }
 .dream-history article { padding-inline-start: 1rem; border-inline-start: 2px solid var(--line); }
 .dream-history article:target { border-inline-start-color: var(--green); scroll-margin: 5rem; }
 .dream-history article h3 { margin-block: .4rem; font-size: 1rem; }

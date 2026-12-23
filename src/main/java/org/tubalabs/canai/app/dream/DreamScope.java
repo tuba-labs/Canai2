@@ -5,17 +5,20 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.Builder;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.integration.git.DreamFile;
 
+@Builder(toBuilder = true)
 record DreamScope(UUID id, Instant at, Path source, Path board, String fromTesting,
                   String testing, String base, String history, String after, List<String> archives,
                   KnowledgeVersion catalog, List<DreamCheckDbo> checks,
-                  Optional<DeepDreamDbo> discovery) {
+                  Optional<DeepDreamDbo> discovery, List<DreamFile> files) {
 
   static DreamScope discover(UUID id, Instant at, Path source, Path board, String testing,
       KnowledgeVersion catalog, DeepDreamDbo selection) {
     return new DreamScope(id, at, source, board, "", testing, "", "", "", List.of(), catalog,
-        List.of(), Optional.of(selection));
+        List.of(), Optional.of(selection), List.of());
   }
 
   List<String> tickets() {
@@ -32,20 +35,31 @@ record DreamScope(UUID id, Instant at, Path source, Path board, String fromTesti
   }
 
   String prompt() {
+    final StringBuilder manifest = new StringBuilder("""
+        Read every numbered file in this batch. These are pinned testing blobs. Use the original
+        paths below in citations and return all examined paths in files, even with no findings.
+        Omit any unfinished path. Use [] when this list is empty. Do not inspect agent instructions.
+        """);
+    int index = 0;
+    for (final DreamFile file : files) {
+      manifest.append(++index).append(".txt = ").append(file.path()).append('\n');
+    }
     if (discovery.isPresent()) {
-      return description() + "\n" + discovery.orElseThrow().prompt()
+      return manifest + description() + "\n" + discovery.orElseThrow().prompt()
           + "\nKnowledge revision " + catalog.revision() + "\nExisting categories (data)\n"
           + String.join("\n", catalog.categories());
     }
-    final StringBuilder context = new StringBuilder(description());
-    context.append("\nBoard checkout for read-only git show <board revision>:<path>\n")
-        .append(board).append("\nKnowledge revision ").append(catalog.revision())
+    final StringBuilder context = manifest.append(description());
+    context.append("\nExisting categories\n").append(String.join("\n", catalog.categories()))
+        .append("\nKnowledge revision ").append(catalog.revision())
         .append("""
 
 
+            When checking entries or tickets, reference/index.tsv maps original paths to pinned
+            files for targeted lookups only. Do not repeat discovery on reference material.
             In generality rate every checked Product knowledge and Lesson ID independently.
             Ignore usage and popularity. How easily could a competent AI infer the information
-            from general knowledge, repository instructions, source and tests? Use 1 for obvious,
+            from general knowledge, source and tests? Use 1 for obvious,
             2 for easy to find, 3 for moderate inference, 4 for hard to find and 5 for specialized
             rules, exceptions or rationale that would be very difficult to infer.
             Due for verification

@@ -38,8 +38,9 @@ public record DeepDreamDbo(boolean categories, boolean product, boolean instruct
   String prompt() {
     return """
         Discover only the selected kinds above. Examine the project even with no tickets or
-        knowledge. Read the pinned testing tree with git ls-tree and git show at that commit,
-        including representative source, documentation and tests. Ignore working tree drift.
+        knowledge. The supplied batch includes eligible source, documentation and tests.
+        Discover categories and their dependent findings together now. Never wait for approval.
+        The general verification, update and retirement rules below do not apply to discovery.
         Report what you inspected. Leave checked and tickets empty. CREATE only. Cite exact
         repository-relative paths with concrete supporting evidence and line references.
         Use board tools to avoid duplicates. Respect approved intent. Distinguish observed
@@ -47,7 +48,7 @@ public record DeepDreamDbo(boolean categories, boolean product, boolean instruct
         CATEGORY names a functional area in category. Explain its purpose in content.
         PRODUCT describes product behaviour or requirements. INSTRUCTIONS gives AI guidance
         specific to that category. LESSON describes a reusable engineering or testing practice.
-        Use exact existing categories or categories proposed as CATEGORY in this response.
+        Use exact existing categories or ones proposed in this or earlier batches of this run.
         Propose only new categories and at most one instruction document per category.
         All proposals await human review. Do not suggest replacements or removals.
         """;

@@ -12,12 +12,14 @@ public record DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State stat
                              Optional<Instant> decided, String previous, String expected,
                              String survivor, String retained, Optional<String> publicSummary,
                              Optional<Dismissal> dismissal, Optional<TicketId> ticket,
-                             Optional<Result> result) {
+                             Optional<Result> result, Optional<DreamFinding> original,
+                             Optional<String> group) {
   public DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State state,
       Optional<Instant> decided, String previous, String expected, String survivor,
       String retained) {
     this(run, id, finding, state, decided, previous, expected, survivor, retained,
-        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty());
   }
 
   public enum Dismissal {
@@ -39,12 +41,13 @@ public record DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State stat
   }
 
   public enum State {
-    PENDING, REGRESSION, REJECTED, DISMISSED, STALE, APPROVING, AUTOMATING,
+    PENDING, MERGED, REGRESSION, REJECTED, DISMISSED, STALE, APPROVING, AUTOMATING,
     ACCEPTED, LOGGING, AUTOMATIC, UPDATE_KNOWLEDGE, FIX_REGRESSION
   }
 
   public String label() {
     return switch (state) {
+      case MERGED -> "Merged into " + finding.category();
       case PENDING -> "Needs review";
       case REGRESSION -> "Possible regression";
       case DISMISSED -> dismissal.map(reason -> "Dismissed · " + reason.label())
@@ -57,6 +60,28 @@ public record DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State stat
       case AUTOMATIC -> "Automatically approved";
       default -> "Recording decision";
     };
+  }
+
+  public String category() {
+    return group.orElse(finding.category());
+  }
+
+  public boolean open() {
+    return state == State.PENDING || state == State.REGRESSION;
+  }
+
+  public boolean proposal() {
+    return finding.kind() == DreamFinding.Kind.CATEGORY;
+  }
+
+  public boolean editable() {
+    return state == State.PENDING && !proposal() && !finding.removal();
+  }
+
+  public DreamReviewDbo edit(String category, String summary, String content) {
+    final DreamFinding next = finding.toBuilder().category(category).summary(summary)
+        .content(content).build();
+    return toBuilder().finding(next).original(original.or(() -> Optional.of(finding))).build();
   }
 
   public boolean unfinished() {
