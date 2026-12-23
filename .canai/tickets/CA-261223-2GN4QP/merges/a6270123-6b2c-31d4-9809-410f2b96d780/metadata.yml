@@ -1,0 +1,9 @@
+ticketId: "CA-261223-2GN4QP"
+id: "a6270123-6b2c-31d4-9809-410f2b96d780"
+source: "1435de5e59781cc83ae7c03e95f7207d40826041"
+inputs:
+  sourceBranch: "canai/CA-261223-2GN4QP"
+  source: "1435de5e59781cc83ae7c03e95f7207d40826041"
+  targetBranch: "test"
+  target: "4ba3bb1989a9812e014c134d61db8928bd32a891"
+publicationIteration: 1
