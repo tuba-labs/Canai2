@@ -128,12 +128,7 @@
       </div>
     </div>
     <div class="chat-actions">
-      <input type="file" multiple hidden id="picker">
-      <button id="attach" type="button" class="secondary-action">Attach files</button>
-      <button th:if="${canAddContext}" id="add-context" type="button" class="secondary-action"
-              title="Type /addContext" aria-haspopup="dialog">Add context</button>
       <span class="chat-info">Paste images or files · Markdown · Shift+Enter for a new line</span>
-      <button type="button" id="stop" class="secondary-action" hidden>Stop</button>
       <fieldset id="investigation-engine" th:if="${engine != null}">
         <label class="settings-row">
           <span class="settings-label">Model</span>
@@ -165,8 +160,15 @@
           YOLO<span th:if="${engine.suggested.harness != 'codex'}"> requires Codex</span>
         </label>
       </fieldset>
-      <button type="button" class="secondary-action" id="previous-question" hidden>Back</button>
-      <button id="send" class="primary-action">Send</button>
+      <button th:if="${canAddContext}" id="add-context" type="button" class="secondary-action"
+              title="Type /addContext" aria-haspopup="dialog">Add context</button>
+      <div class="composer-actions">
+        <input type="file" multiple hidden id="picker">
+        <button type="button" id="stop" class="secondary-action" hidden>Stop</button>
+        <button id="attach" type="button" class="secondary-action">Attach files</button>
+        <button type="button" class="secondary-action" id="previous-question" hidden>Back</button>
+        <button id="send" class="primary-action">Send</button>
+      </div>
     </div>
   </form>
   <dialog th:if="${canAddContext}" id="context-picker" aria-labelledby="context-title">

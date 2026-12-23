@@ -372,19 +372,52 @@ function copy(label, source) {
   return control;
 }
 
-function message(author, html, raw, metrics = "") {
+function message(author, raw, metrics = "") {
   const item = element("article", "", author === "You" ? "chat-user" : "chat-answer");
   const header = element("header", "", "message-heading");
   header.append(element("strong", author), element("span", metrics));
   if (raw) header.append(copy("Copy", raw));
   const content = element("div", "", "chat-content");
+  item.append(header, content);
+  history.append(item);
+  return { item, header, content };
+}
+
+function markdown(content, html) {
   // Only the server's escaped, URL-filtered CommonMark output is inserted as HTML.
   content.innerHTML = html;
   for (const code of content.querySelectorAll("pre > code")) {
     code.parentNode.after(copy("Copy code", code.textContent));
   }
-  item.append(header, content);
-  history.append(item);
+}
+
+function reply(author, raw, html, metrics) {
+  const { item, content } = message(author, raw, metrics);
+  markdown(content, html);
+  return item;
+}
+
+// Keep the selected view through live history refreshes, only for this page.
+const markdownPreviews = new Set();
+
+function userMessage({ id, attachments }, raw, html, metrics) {
+  const { item, header, content } = message("You", raw, metrics);
+  const toggle = button("", () => {
+    const formatted = !markdownPreviews.has(id);
+    if (formatted) markdownPreviews.add(id);
+    else markdownPreviews.delete(id);
+    render(formatted);
+    if (formatted) diagrams(content);
+  });
+  function render(formatted) {
+    toggle.textContent = formatted ? "Show plain text" : "Markdown preview";
+    content.classList.toggle("chat-plain", !formatted);
+    if (formatted) markdown(content, html);
+    else content.textContent = raw;
+  }
+  if (html) header.append(toggle);
+  render(markdownPreviews.has(id));
+  appendFiles(item, attachments);
   return item;
 }
 
@@ -430,9 +463,9 @@ function showLive(turn, expanded) {
     } else {
       log = null;
       if (entry.kind === "USER") {
-        appendFiles(message("You", entry.html, entry.text, "Sent during work"), entry.attachments);
+        userMessage(entry, entry.text, entry.html, "Sent during work");
       } else if (entry.kind === "REPLY") {
-        message("Assistant", entry.html, entry.text, "Interim reply");
+        reply("Assistant", entry.text, entry.html, "Interim reply");
       }
     }
   }
@@ -467,7 +500,7 @@ function showPreview(update) {
     preview = null;
   } else {
     if (!preview) {
-      preview = message("Assistant", "", "");
+      preview = message("Assistant", "").item;
       preview.classList.add("chat-preview");
     }
     preview.querySelector(".chat-content").innerHTML = update.html;
@@ -565,13 +598,12 @@ function show(next) {
     const metrics = [turn.commit.slice(0, 8), turn.metrics].filter(Boolean).join(" · ");
     const labels = { SINGLE: "Suggest one ticket", BREAKDOWN: "Suggest a breakdown",
       PLAN: "Read-only planning", EXECUTE: "YOLO execution", REJECT: "Plan review" };
-    const user = message("You", turn.inputHtml, turn.input, turn.interview
+    const user = userMessage(turn, turn.input, turn.inputHtml, turn.interview
       ? "Ticket requirements" : labels[turn.kind]);
-    appendFiles(user, turn.attachments);
     showLive(turn, expanded);
     if (turn.answer) {
       const author = turn.kind === "PLAN" ? "Read-only plan" : "Assistant";
-      const answer = message(author, turn.html, turn.answer, metrics);
+      const answer = reply(author, turn.answer, turn.html, metrics);
       appendFiles(answer, turn.answerFiles ?? [], "Download ");
       if (turn.interview) answer.classList.add("interview-answer");
       if (chat.yolo || turn.kind === "CHAT") answer.dataset.answer = turn.id;
