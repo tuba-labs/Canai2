@@ -106,6 +106,25 @@ class PromptContractsTest {
   }
 
   @Test
+  void isolatesCategoryRecommendationsAndRejectsConflictingActions() {
+    final ResponseContract discussion = contracts.categoryDiscussion(true);
+    final String delete = """
+        {"answer":"Retire this.","categoryChange":{"action":"DELETE","reason":"Obsolete"}}
+        """;
+    final String edit = """
+        {"answer":"Check focus.","categoryChange":{"action":"EDIT","color":"#00A2ef",
+        "reason":"Distinct from navigation."}}
+        """;
+    discussion.validate(delete);
+    discussion.validate(edit);
+    contracts.categoryDiscussion(false).validate(edit);
+    rejects(contracts.categoryDiscussion(false), delete);
+    rejects(contracts.discussion(true), delete, edit);
+    rejects(discussion, edit.replace("EDIT", "DELETE"), edit.replace("EDIT", "MERGE"),
+        edit.replace("#00A2ef", "red"), delete.replace("DELETE", "EDIT"));
+  }
+
+  @Test
   void instructionRepliesContainOnlyANonemptyMarkdownBody() {
     final ResponseContract draft = contract(ReplyKind.INSTRUCTION_DRAFT);
     assertThat(draft.validate("{\"markdown\":\"# Review\\n\\n- Verify focus.\"}"))

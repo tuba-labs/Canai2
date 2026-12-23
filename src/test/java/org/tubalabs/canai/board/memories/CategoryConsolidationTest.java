@@ -17,6 +17,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.categories.CategoryChange;
 import org.tubalabs.canai.board.categories.CategoryReview;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
@@ -48,6 +49,32 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     store.resolveCategoriesWith(catalog);
     queue = new CategoryConsolidation(store, catalog);
     lessons = new LessonService(checkout, catalog);
+  }
+
+  @Test
+  void investigationMergeUsesReviewedLinksDuringAnOpenRead() throws IOException {
+    final TicketId unrelated = create().id();
+    final CategoryApplication application = new CategoryApplication(store, catalog, true);
+    final CategoryChange merge = new CategoryChange(CategoryChange.Action.MERGE,
+        "Use examples.", "#21acbf", "prompts", "prompt", "Same usage");
+    final String before = application.preview("prompt", merge).expected();
+    store.categories().add(create().id(), "prompts", "Editor");
+    final UUID exchange = UUID.randomUUID();
+    assertThatThrownBy(() -> application.apply("prompt", merge,
+        new CategoryDecisionDbo(exchange, before, "prompt", "", "", false)))
+        .isInstanceOf(MemoryReviewConflict.class);
+    final String current = application.preview("prompt", merge).expected();
+    store.readSnapshot(unrelated, () -> {
+      assertTimeoutPreemptively(Duration.ofSeconds(5), () -> application.apply("prompt", merge,
+          new CategoryDecisionDbo(exchange, current, "prompt", "", "", false)));
+      return null;
+    });
+    reopen();
+    assertThat(catalog.aliases().canonical("prompts")).isEqualTo("prompt");
+    assertThat(catalog.categoryInstructions(List.of("prompt")))
+        .containsExactly(new CategoryInstructionsDbo("prompt", "Use examples."));
+    assertThat(new CategoryRemoval(store, catalog).review("prompt").color().rgb())
+        .isEqualTo("#21acbf");
   }
 
   @Test
