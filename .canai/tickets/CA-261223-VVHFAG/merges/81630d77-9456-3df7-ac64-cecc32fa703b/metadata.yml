@@ -1,10 +1,9 @@
 ticketId: "CA-261223-VVHFAG"
 id: "81630d77-9456-3df7-ac64-cecc32fa703b"
-source: "0a4f9183a35381a9da5d5aeb4274911aa805d278"
+source: "ebf9073678196c85c23a0cb20706e44b0bd32ad8"
 inputs:
   sourceBranch: "canai/CA-261223-VVHFAG"
-  source: "0a4f9183a35381a9da5d5aeb4274911aa805d278"
+  source: "ebf9073678196c85c23a0cb20706e44b0bd32ad8"
   targetBranch: "test"
-  target: "6964a4c425b5d1c634a66805787fcb2d592a80fa"
-verified: "593d56b2dfbf07ed321e61d4270634b170eca928"
+  target: "06ed2d9ede5bbc3affae070896ae61e398f4d5bc"
 publicationIteration: 1
