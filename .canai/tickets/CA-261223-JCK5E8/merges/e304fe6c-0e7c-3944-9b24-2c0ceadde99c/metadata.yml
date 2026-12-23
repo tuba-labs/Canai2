@@ -1,0 +1,9 @@
+ticketId: "CA-261223-JCK5E8"
+id: "e304fe6c-0e7c-3944-9b24-2c0ceadde99c"
+source: "50f1ab4c41bce9b4d3dd79e0d4a075b064b56741"
+inputs:
+  sourceBranch: "canai/CA-261223-JCK5E8"
+  source: "50f1ab4c41bce9b4d3dd79e0d4a075b064b56741"
+  targetBranch: "test"
+  target: "b4d760462a49c54a0ca039b3d723fb2553fbacf8"
+publicationIteration: 1
