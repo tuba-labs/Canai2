@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Add a searchable context picker to investigation chat</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T14:40:12.985662700Z">23 Dec 2026 · 14:40 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Add a searchable context picker to investigation chat</h1>
+    <div class="meta">
+      <span>CA-261223-S2T8G3</span>
+      <a href="CA-261223-S2T8G3-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Type /addContext before sending your first investigation message to search tickets, Product knowledge, Lessons, categories and previous investigations. Combine filters, select multiple results and remove unwanted labels above the composer without losing your draft.</p>
+      <p>The first message captures your selected context separately from the conversation. Retries reuse that snapshot, and follow-up messages keep the conversation concise. Adding categories leaves your Expertise selection unchanged.</p>
+      <p>With a compatible AI engine, previous investigations can be referenced without copying their conversations. The AI can retrieve relevant passages from the investigations you selected.</p>
+      
+      <figure>
+        <a href="CA-261223-S2T8G3-1-0.png">
+          <img src="CA-261223-S2T8G3-1-0.png" alt="Dark-theme investigation context picker showing search results, source and field filters, and five selected items.">
+        </a>
+        <figcaption>Dark-theme investigation context picker showing search results, source and field filters, and five selected items.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-S2T8G3-1-1.png">
+          <img src="CA-261223-S2T8G3-1-1.png" alt="Five removable context labels above an investigation draft with a separate Release Expertise selection.">
+        </a>
+        <figcaption>Five removable context labels above an investigation draft with a separate Release Expertise selection.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T14:40:10.225865900Z">23 Dec 2026 · 14:40 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Typing /addContext in a new investigation opens the picker without sending the draft.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Selecting items from all five source types shows removable labels above the composer.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Removing a label excludes that selection from the first prompt.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Filtering with a cold or incomplete cache triggers no reads of source records from disk.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A phrase found only in a cached investigation message matches its investigation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ticket ID searches reproduce the board filter’s matching and dependent tickets.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Product knowledge and Lesson searches match the existing text and category filters.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A field-specific search can match a category by its instructions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A regular expression matches a pattern only when regex mode is enabled.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Combining status, date range and archive filters returns only tickets meeting all selected criteria.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The first prompt includes the existing full ticket context for each selected ticket.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Selected Product knowledge and Lessons appear in full without requiring an MCP lookup.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A selected category contributes its instructions and associated knowledge to the first prompt.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Adding a category through /addContext leaves the Expertise selection unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The saved user message contains only the user’s draft text.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Retrying the first message after a source edit uses the original captured context.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An ordinary follow-up omits the one-time context block.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Every selected investigation is represented by a reference without a selection-count cap.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The new investigation starts a fresh AI thread without copying prior transcripts into the prompt.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The AI can retrieve a requested passage from a referenced investigation on demand.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The reference reader denies access to investigations outside the permitted selection.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
