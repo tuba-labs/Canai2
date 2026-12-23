@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Investigation interviews use the board override, then the app default,\
     \ then the chat engine. Individual investigations cannot override it. Chat and\
     \ drafting keep their original engine."
+publication:
+  revision: ""
+  result:
+    memoryId: "79ca817c-5f8e-35b3-8641-0838b723cf07.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Keep investigation interview engine selection independent of individual\
+      \ chats."
+    memory: "Investigation interviews use the board override, then the app default,\
+      \ then the chat engine. Individual investigations cannot override it. Chat and\
+      \ drafting keep their original engine."
+    entryId: "fdfd5e8a-28e5-35f7-9099-c9797de04531"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-23T16:17:49.559435300Z"
 origin:
   ticketId: "CA-261223-X459WN"
   exchange: "f27a7eaf-0b4f-4e37-ac59-0874a6de3231"
