@@ -121,7 +121,7 @@ public class HarnessRunManager {
     return awaitConversation(harness, run, discard, started);
   }
 
-  public void createTickets(BoardBaseDbo board, Harness harness, HarnessRequest request,
+  public HarnessResult createTickets(BoardBaseDbo board, Harness harness, HarnessRequest request,
       CreationSession session, Attempt attempt) {
     if (request.access() != Access.READ_ONLY || !harness.supportsBoardMcp()
         || Thread.currentThread().isInterrupted()) {
@@ -130,7 +130,7 @@ public class HarnessRunManager {
     final HarnessRun run = tracked(board, attempt, request.counters(),
         () -> admitted(request, () -> launch(harness, request,
             access -> access.connectCreation(board, session))));
-    awaitConversation(harness, run, session::close, ignored -> {});
+    return awaitConversation(harness, run, session::close, ignored -> {});
   }
 
   public HarnessResult awaitConversation(Harness harness, HarnessRun run, Runnable discard,

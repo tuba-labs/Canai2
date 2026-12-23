@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import lombok.Builder;
 import org.tubalabs.canai.board.categories.CategoryChange;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
@@ -53,6 +54,7 @@ public sealed interface PromptReply {
     }
   }
 
+  @Builder(toBuilder = true)
   record Rewrite(String title, String text, PromptEngineChoice designEngine,
                  PromptEngineChoice implementationEngine, List<String> categories,
                  List<String> proposedTestableGoals)
@@ -170,6 +172,7 @@ public sealed interface PromptReply {
     }
   }
 
+  @Builder(toBuilder = true)
   record Proposal(String title, String text, PromptEngineChoice designEngine,
                   PromptEngineChoice implementationEngine, List<String> categories,
                   List<String> proposedTestableGoals, List<UUID> attachmentIds,

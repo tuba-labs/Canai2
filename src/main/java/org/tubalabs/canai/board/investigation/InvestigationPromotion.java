@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
@@ -164,6 +165,7 @@ public final class InvestigationPromotion {
     }
   }
 
+  @Builder(toBuilder = true)
   public record Selection(@JsonDeserialize(using = ProposalNumber.class) int number,
                           String title, String text, List<String> goals,
                           List<String> categories, Set<UUID> attachmentIds,

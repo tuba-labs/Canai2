@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.investigation;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -10,6 +11,8 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.ticket.edit.DraftEditing;
+import org.tubalabs.canai.app.ticket.edit.DraftText;
 import org.tubalabs.canai.board.investigation.BacklogPlan;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
@@ -17,12 +20,14 @@ import org.tubalabs.canai.board.investigation.CreationAssignments;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationExchanges;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
+import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.PlanScope;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
@@ -119,7 +124,8 @@ public final class ProposalSession implements AutoCloseable {
     }
   }
 
-  synchronized void save(InvestigationExchanges exchanges) throws IOException {
+  void save(InvestigationStore store, DraftEditing editing, HarnessResult result)
+      throws IOException {
     close();
     final Turn turn = chat.latest().orElseThrow();
     if (turn.message().kind() != Kind.CHAT && plan.isEmpty() && drafts.isEmpty()) {
@@ -127,6 +133,26 @@ public final class ProposalSession implements AutoCloseable {
     }
     if (knowledge.isPresent()) {
       memories.requireEnabled(board);
+    }
+    final InvestigationExchanges exchanges = store.exchanges();
+    if (drafts.isPresent()) {
+      final List<Proposal> originals = drafts.get().tickets().stream()
+          .map(input -> turn.message().order().map(order -> order.apply(input)).orElse(input))
+          .toList();
+      final List<DraftText> text = new ArrayList<>();
+      for (final Proposal draft : originals) {
+        text.add(new DraftText(text.size() + 1, draft.title(), draft.text(),
+            draft.proposedTestableGoals()));
+      }
+      final DraftEditing.Result edit = editing.investigation(board, store, chat, engine, result,
+          text, originals);
+      if (edit.failed()) {
+        exchanges.warn(turn, DraftEditing.WARNING);
+      } else if (!edit.drafts().equals(text)) {
+        drafts = Optional.of(new Proposals(edit.drafts().stream().map(copy ->
+            originals.get(copy.number() - 1).toBuilder().title(copy.title()).text(copy.text())
+                .proposedTestableGoals(copy.goals()).build()).toList()));
+      }
     }
     exchanges.suggestions(turn, drafts, knowledge, plan);
   }
