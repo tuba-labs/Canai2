@@ -1,0 +1,10 @@
+ticketId: "CA-261223-PFA86B"
+id: "7d6e531e-1084-420c-a75b-27ba092310b6"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "851afdd9-c5dd-485e-bd3c-2ee3df21df26"
+interval:
+  startMs: 465579
+  endMs: 633878
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

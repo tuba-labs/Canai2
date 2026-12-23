@@ -1,0 +1,10 @@
+ticketId: "CA-261223-PFA86B"
+id: "7be8a6d7-1103-4a45-83af-2cb460ccecd6"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "851afdd9-c5dd-485e-bd3c-2ee3df21df26"
+interval:
+  startMs: 416513
+  endMs: 441152
+  activity: "CODING"
+  source: "REPORTED"
