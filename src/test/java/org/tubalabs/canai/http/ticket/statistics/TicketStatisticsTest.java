@@ -148,7 +148,7 @@ class TicketStatisticsTest {
   }
 
   @Test
-  void filtersByColumnEvenWhenWorkerAdmissionAndPausesShareTheSamePhaseAcrossColumns() {
+  void timeFiltersIncludeWorkAcrossBoardColumns() {
     final List<TicketTransitionDbo> changes = List.of(
         new TicketTransitionDbo(ID, UUID.randomUUID(), 1, START, TicketStatus.TODO,
             Optional.empty(), Optional.empty()),
@@ -164,15 +164,16 @@ class TicketStatisticsTest {
         new WorkflowHistory(1, changes), List.of(), Optional.empty(), START.plusSeconds(100))
         .summarize(List.of(new TicketRunEstimate(completed(5, usage), Optional.empty()),
             new TicketRunEstimate(completed(20, usage), Optional.empty()))).table();
+    assertThat(table.totals()).extracting(StatisticsTable.Entry::views)
+        .containsExactly("all", "implementation", "without");
     assertThat(table.totals()).extracting(entry -> entry.row().share())
-        .containsExactly("100%", "20%", "60%", "40%", "10%");
-    assertThat(table.totals()).filteredOn(entry -> entry.views().startsWith("running"))
-        .extracting(entry -> entry.row().usage().cells().getFirst().text())
-        .containsExactly("20", "20");
-    assertThat(table.rows()).filteredOn(entry -> entry.views().contains("running"))
+        .containsExactly("100%", "20%", "60%");
+    assertThat(table.totals()).extracting(entry -> entry.row().usage().cells().getFirst().text())
+        .containsExactly("40", "40", "40");
+    assertThat(table.rows()).filteredOn(entry -> entry.views().contains("without"))
         .extracting(entry -> entry.row().item().label())
-        .contains("Human input", "Paused", "Worker queue", "Running tests")
-        .doesNotContain("Waiting in To do", "Manual testing", "Run 1");
+        .contains("Waiting in To do", "Human input", "Paused", "Worker queue", "Running tests")
+        .doesNotContain("Manual testing");
   }
 
   @Test
@@ -192,16 +193,14 @@ class TicketStatisticsTest {
         .summarize(history.stream().map(run -> new TicketRunEstimate(run, Optional.empty()))
             .toList()).table();
     assertThat(table.totals()).extracting(entry -> entry.row().share())
-        .containsExactly("100%", "30%", "45%", "45%", "30%");
+        .containsExactly("100%", "30%", "45%");
     assertThat(table.totals()).extracting(entry -> entry.row().item().live())
-        .containsExactly(true, false, false, false, false);
+        .containsExactly(true, false, false);
     assertThat(table.totals()).extracting(entry -> entry.row().usage().cells().getFirst().text())
-        .containsExactly("80", "60", "80", "80", "60");
+        .containsExactly("80", "60", "80");
     assertThat(table.rows()).filteredOn(entry -> entry.views().equals("implementation"))
         .extracting(entry -> entry.row().duration()).containsExactly("20s", "20s", "10s");
     assertThat(table.rows()).filteredOn(entry -> entry.views().equals("without"))
-        .extracting(entry -> entry.row().duration()).containsExactly("35s", "25s", "10s");
-    assertThat(table.rows()).filteredOn(entry -> entry.views().equals("running"))
         .extracting(entry -> entry.row().duration()).containsExactly("35s", "25s", "10s");
     assertThat(table.rows()).filteredOn(entry -> entry.views().startsWith("all implementation"))
         .extracting(entry -> entry.row().item().label())
