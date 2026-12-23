@@ -1,9 +1,9 @@
 ticketId: "CA-261223-U75LGE"
 id: "3177ed5f-b714-34b7-a5d8-5d2c206a61bc"
-source: "90000d0648dd1beb4b4d78bb4408e4277ae20f53"
+source: "239043391fb7b58fb3adcaa16bf68feec6b485af"
 inputs:
   sourceBranch: "canai/CA-261223-U75LGE"
-  source: "90000d0648dd1beb4b4d78bb4408e4277ae20f53"
+  source: "239043391fb7b58fb3adcaa16bf68feec6b485af"
   targetBranch: "test"
-  target: "8fd5ce341c1e9da0974bf149738732bfdf019e7d"
+  target: "010c7afe3d65926e72ea092aaea07ee5c0e0b3ad"
 publicationIteration: 1

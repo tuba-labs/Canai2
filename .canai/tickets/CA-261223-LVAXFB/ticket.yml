@@ -1,9 +1,8 @@
 id: "CA-261223-LVAXFB"
-version: 4
+version: 5
 title: "Let Investigation chats propose native Sequential subtasks tickets"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -12,6 +11,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T22:54:05.5086115Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
