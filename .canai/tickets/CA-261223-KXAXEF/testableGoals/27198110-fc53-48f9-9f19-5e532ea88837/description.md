@@ -1,0 +1,1 @@
+Related tickets, incidental ticket references and MCP search results produce no existing-ticket dependency unless the user explicitly requests one.

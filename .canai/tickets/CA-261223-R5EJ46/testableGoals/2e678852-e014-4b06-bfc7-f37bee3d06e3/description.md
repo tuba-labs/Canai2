@@ -1,0 +1,1 @@
+All five workflows contain consistent guidance requiring non-obvious, evidence-backed engineering discoveries with practical reusable value. Initial and resumed investigations apply the same criteria.

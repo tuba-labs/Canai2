@@ -1,0 +1,1 @@
+Existing app and board prompt overrides remain unchanged and take precedence.

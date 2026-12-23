@@ -1,0 +1,9 @@
+ticketId: "CA-261223-R5EJ46"
+id: "2fc8d27f-9b43-4188-95c1-bff5020a43d1"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T02:53:26.1285207Z"

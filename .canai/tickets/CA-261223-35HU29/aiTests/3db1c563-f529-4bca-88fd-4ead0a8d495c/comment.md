@@ -1,0 +1,2 @@
+TicketDraftPromptTest rendered both workflows with app and board overrides in temporary storage and reread their contents. PromptUpgradeTest also passed.
+Observed: The app override replaced the bundled guidance. The board override then took precedence over both. Each stored override matched its original text.

@@ -1,0 +1,20 @@
+ticketId: "CA-261223-35HU29"
+id: "521ff4fd-9cd8-425c-97e3-01a4b29dc23e"
+successfullyCalled: true
+timestamp: "2026-12-23T02:52:46.1362562Z"
+tokenUse:
+  inputTokens: 3952411
+  cachedInputTokens: 3873453
+  outputTokens: 10379
+sessionId: "01a2a0ae-3909-7a03-8ae4-0c71845b617a"
+timing:
+  elapsedMs: 2264427
+  testMs: 392311
+  commandMs: 15708
+  modelMs: 401093
+  resourceWaitMs: 891533
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "2.59620520"

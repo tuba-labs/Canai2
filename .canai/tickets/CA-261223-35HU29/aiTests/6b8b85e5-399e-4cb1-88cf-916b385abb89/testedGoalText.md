@@ -1,0 +1,1 @@
+Both bundled prompts explicitly request concise, outcome-first descriptions.

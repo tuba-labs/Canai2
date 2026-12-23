@@ -1,0 +1,13 @@
+ticketId: "CA-261223-R5EJ46"
+id: "2fc8d27f-9b43-4188-95c1-bff5020a43d1"
+timing:
+  started: "2026-12-23T02:53:07.241729400Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 19077
+    INVOCATION: 19077
+    LAUNCH: 28
+    PROMPT: 383
+    STARTUP: 1570
+    MODEL_REQUEST: 20647

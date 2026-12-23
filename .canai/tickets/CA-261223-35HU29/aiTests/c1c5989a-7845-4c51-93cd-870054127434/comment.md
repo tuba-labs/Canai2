@@ -1,0 +1,2 @@
+Both rendered prompts retained the visible-row constraint, header question and exact attachment token. Offline controller tests covered corrections, attachments and draft review with scripted replies. Live model preservation remains unverified.
+Manual check: With bundled defaults, create a ticket from a discussion and rewrite a draft using the same CSV sample attachment. Require visible rows only and leave header inclusion undecided. Check both descriptions for the export requirement, constraint, unanswered question and exact attachment reference.

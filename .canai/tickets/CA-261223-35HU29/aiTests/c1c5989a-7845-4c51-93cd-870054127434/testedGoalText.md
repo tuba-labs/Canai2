@@ -1,0 +1,1 @@
+Generated and rewritten tickets retain essential requirements, constraints, open questions and attachment references.

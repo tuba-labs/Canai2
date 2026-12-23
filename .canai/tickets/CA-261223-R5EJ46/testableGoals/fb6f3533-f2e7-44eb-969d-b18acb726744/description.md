@@ -1,0 +1,1 @@
+An investigation using the supplied `dependsOn` example returns a helpful explanation without requesting that a Lesson or Product knowledge entry be saved.

@@ -1,0 +1,24 @@
+id: "CA-261223-KXAXEF"
+version: 3
+title: "Support explicitly requested dependencies on existing tickets when creating\
+  \ tickets from investigations"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T02:53:14.4775845Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

@@ -1,0 +1,10 @@
+ticketId: "CA-261223-35HU29"
+id: "28e05795-e444-4e9e-80ad-d24fbd8f7d28"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "521ff4fd-9cd8-425c-97e3-01a4b29dc23e"
+interval:
+  startMs: 288722
+  endMs: 289560
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

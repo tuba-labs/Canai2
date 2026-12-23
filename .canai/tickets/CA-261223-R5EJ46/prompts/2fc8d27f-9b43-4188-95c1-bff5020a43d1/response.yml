@@ -1,0 +1,18 @@
+ticketId: "CA-261223-R5EJ46"
+id: "2fc8d27f-9b43-4188-95c1-bff5020a43d1"
+successfullyCalled: true
+timestamp: "2026-12-23T02:53:29.5418286Z"
+tokenUse:
+  inputTokens: 5060
+  cachedInputTokens: 3072
+  outputTokens: 15
+timing:
+  elapsedMs: 3008
+  testMs: 0
+  commandMs: 0
+  modelMs: 1244
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00023702"

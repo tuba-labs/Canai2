@@ -1,0 +1,10 @@
+ticketId: "CA-261223-35HU29"
+id: "1196517c-09dd-415c-96fd-b170612e673b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "521ff4fd-9cd8-425c-97e3-01a4b29dc23e"
+interval:
+  startMs: 339004
+  endMs: 343207
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"
