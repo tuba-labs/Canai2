@@ -724,6 +724,7 @@ h1 {
 :is(#history, .advice-history) .message-heading strong { color: var(--green); }
 .chat-progress-log { font-size: .88rem; color: var(--muted); overflow-wrap: anywhere; }
 .chat-progress-log summary { cursor: pointer; width: fit-content; }
+.chat-progress-log[open] .chat-progress-latest { display: none; }
 .chat-progress-log ol { padding-inline-start: 1.6rem; margin-block: .5rem 0; line-height: 1.5; }
 .chat-progress-log li + li { margin-block-start: .35rem; }
 #history .chat-content > * + * { margin-block-start: .65rem; }
