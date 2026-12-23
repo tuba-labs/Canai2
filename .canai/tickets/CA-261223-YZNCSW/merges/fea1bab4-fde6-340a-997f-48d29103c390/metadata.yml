@@ -1,0 +1,9 @@
+ticketId: "CA-261223-YZNCSW"
+id: "fea1bab4-fde6-340a-997f-48d29103c390"
+source: "02a601b3c3ed35fafbe03aff0f2d73bc7fa731f3"
+inputs:
+  sourceBranch: "canai/CA-261223-YZNCSW"
+  source: "02a601b3c3ed35fafbe03aff0f2d73bc7fa731f3"
+  targetBranch: "test"
+  target: "bb3ea0d2f346b9740b5e9be7da93f149723b6a62"
+publicationIteration: 1
