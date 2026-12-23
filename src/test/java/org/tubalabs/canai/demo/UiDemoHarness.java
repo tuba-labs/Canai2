@@ -200,7 +200,7 @@ final class UiDemoHarness implements Harness {
 
   private static HarnessResult suggestion() {
     final String message = "{\"tickets\":[" + REWRITE.strip().replaceFirst("}$",
-        ", \"attachmentIds\":[], \"dependsOn\":[]}") + "]}";
+        ", \"attachmentIds\":[], \"dependsOn\":[], \"dependsOnTicketIds\":[]}") + "]}";
     return new HarnessResult(message, Optional.of(ENGINE), Optional.empty(),
         Optional.of(UUID.randomUUID()));
   }

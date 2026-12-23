@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.TicketWork;
 
@@ -22,10 +23,14 @@ public record CreationBatch(List<Draft> tickets, String remaining, boolean compl
 
   public record Draft(int number, String title, String text, List<String> goals,
                       List<String> categories, List<UUID> attachmentIds, List<Integer> dependsOn,
-                      TicketWork work) {
+                      TicketWork work, List<TicketId> dependsOnTicketIds) {
+    public Draft {
+      dependsOnTicketIds = List.copyOf(dependsOnTicketIds);
+    }
+
     public Draft(int number, String title, String text, List<String> goals, List<String> categories,
         List<UUID> attachmentIds, List<Integer> dependsOn) {
-      this(number, title, text, goals, categories, attachmentIds, dependsOn, null);
+      this(number, title, text, goals, categories, attachmentIds, dependsOn, null, List.of());
     }
 
     Selection selection(TicketOrder order, int expected) {
@@ -41,7 +46,7 @@ public record CreationBatch(List<Draft> tickets, String remaining, boolean compl
       return new Selection(number, title, requirements.text(title, text), merged,
           requirements.categories(categories), Set.copyOf(attachmentIds), dependsOn,
           order.ready() && resolved.type() != TicketType.YOLO, order.skipDesign(), order.aiTests(),
-          work == null && order.template() == null ? null : resolved);
+          work == null && order.template() == null ? null : resolved, dependsOnTicketIds);
     }
   }
 }

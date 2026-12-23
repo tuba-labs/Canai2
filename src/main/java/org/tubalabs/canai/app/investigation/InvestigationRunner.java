@@ -13,12 +13,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.usage.Attempt;
 import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.CreationAssignments;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
@@ -54,6 +56,7 @@ import org.tubalabs.canai.integration.git.GitInvestigation;
 @RequiredArgsConstructor
 public class InvestigationRunner {
   private final BoardBaseService boards;
+  private final BoardTicketManager tickets;
   private final BoardSettingsManager settings;
   private final BoardPromptManager prompts;
   private final GitInvestigation git;
@@ -175,8 +178,17 @@ public class InvestigationRunner {
     }
     store.exchanges().record(turn, result);
     final PromptReply reply = rendered.validateReply(result.response());
+    if (reply instanceof PromptReply.CreationPlan plan) {
+      final int maximum = turn.kind() == Kind.SINGLE ? 1 : turn.order().orElseThrow().maximum();
+      new CreationAssignments(plan.assignments(), maximum)
+          .validate(tickets.forBoard(board).dependencies());
+    }
     if (reply instanceof PromptReply.Proposals proposals) {
       for (final PromptReply.Proposal proposal : proposals.tickets()) {
+        if (!proposal.dependsOnTicketIds().isEmpty()) {
+          CreationAssignments.validate(tickets.forBoard(board).dependencies(),
+              proposal.dependsOnTicketIds());
+        }
         final PromptReply.Proposal resolved = turn.order().map(order -> order.apply(proposal))
             .orElse(proposal);
         if (resolved.work().type() == TicketType.YOLO

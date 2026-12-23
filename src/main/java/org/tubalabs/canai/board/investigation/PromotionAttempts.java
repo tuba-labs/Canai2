@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.investigation;
 
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -64,8 +65,13 @@ final class PromotionAttempts {
       final List<Item> items = new ArrayList<>();
       for (final Path child : files.children(dir)) {
         final PromotionDbo receipt = files.read(child.resolve("metadata.yml"), PromotionDbo.class);
-        final Selection edit = JSON.readValue(files.text(child.resolve("selection.json")),
-            Selection.class);
+        final ObjectNode saved = JSON.readValue(files.text(child.resolve("selection.json")),
+            ObjectNode.class);
+        // Only stored reviews predate the required field on new promotion requests.
+        if (!saved.has("dependsOnTicketIds")) {
+          saved.putArray("dependsOnTicketIds");
+        }
+        final Selection edit = JSON.treeToValue(saved, Selection.class);
         if (!receipt.turnId().equals(turn.id()) || receipt.number() != edit.number()
             || !receipt.id().toString().equals(child.getFileName().toString())) {
           throw new IOException("Invalid reviewed ticket identity.");

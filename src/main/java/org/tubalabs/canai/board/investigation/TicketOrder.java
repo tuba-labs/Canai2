@@ -40,7 +40,7 @@ public record TicketOrder(boolean automatic, int maximum, boolean ready, boolean
     return new Proposal(draft.title(), requirements.text(draft.title(), draft.text()),
         PromptEngineChoice.from(planner), PromptEngineChoice.from(implementation),
         requirements.categories(draft.categories()), requirements.goals(draft.proposedTestableGoals()),
-        draft.attachmentIds(), draft.dependsOn(), work);
+        draft.attachmentIds(), draft.dependsOn(), work, draft.dependsOnTicketIds());
   }
 
   BoardSettingsDbo apply(BoardSettingsDbo defaults) {
