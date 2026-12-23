@@ -1,0 +1,1 @@
+Meaningful progress updates appear during work and can be expanded or collapsed in chronological order. The history remains available after completion, page reload and reopening the investigation.

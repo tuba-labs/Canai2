@@ -1,0 +1,1 @@
+Every generated draft preserves all template requirements and testable goals, permits additional goals and merges template and AI-selected categories without duplicates.

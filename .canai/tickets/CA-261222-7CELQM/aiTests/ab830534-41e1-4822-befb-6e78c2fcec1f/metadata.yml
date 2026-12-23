@@ -1,0 +1,8 @@
+ticketId: "CA-261222-7CELQM"
+id: "ab830534-41e1-4822-befb-6e78c2fcec1f"
+goalId: "84a6fe1c-dbdf-4a23-9135-3db00b02b14b"
+implementation:
+  exchange: "8e6e6661-0882-40dc-af86-ea05e76ab7a2"
+  source: "9ccc945cccfabcb55361bb4f9a26d875337a7a05"
+created: "2026-12-22T23:26:25.4758286Z"
+verdict: "UNABLE_TO_TEST"

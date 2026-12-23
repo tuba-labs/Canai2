@@ -1,0 +1,16 @@
+ticketId: "CA-261223-YRJKRR"
+id: "a0addbcc-c35c-4aac-b368-980b97fe97d3"
+timing:
+  started: "2026-12-23T01:12:36.984732600Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    FETCH: 2205
+    FIRST_INVOCATION: 3625
+    INVOCATION: 6912
+    CHECKOUT: 427
+    PROMPT: 162
+    WORKSPACE: 799
+    CLASSIFICATION: 2776
+    LAUNCH: 16
+    SCHEDULING: 0

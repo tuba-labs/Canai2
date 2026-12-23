@@ -1,0 +1,10 @@
+ticketId: "CA-261223-G737QH"
+id: "cc290b0b-fe7e-4cc1-95b8-c36c68613290"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "f7a5ae99-137b-4d48-a6aa-d7b76a68c52e"
+interval:
+  startMs: 450972
+  endMs: 509649
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

@@ -1,0 +1,1 @@
+Users can stop execution and inspect completed, skipped and failed operations. Recovery from interrupted execution does not duplicate previously applied changes.

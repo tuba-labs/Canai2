@@ -1,0 +1,2 @@
+The protocol fixture confirmed steering did not launch another turn. The model's decision to defer unrelated research requires a live conversation.
+Manual check: Ask an unrelated question while work is active. Confirm a brief suggestion to start a separate investigation, no unrelated research or extra turn, and completion of the original task.

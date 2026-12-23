@@ -1,0 +1,10 @@
+ticketId: "CA-261223-RNJG7R"
+id: "6bd9051b-eaec-4014-a78f-064f0208a458"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T01:12:29.9657518Z"
+contextRevision: "2062afa608f68278188d239d5bbfa7603f19ccc3"

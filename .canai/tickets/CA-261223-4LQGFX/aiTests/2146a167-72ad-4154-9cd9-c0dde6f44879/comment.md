@@ -1,0 +1,2 @@
+Used Create tickets in a saved demo investigation and ran single, breakdown and automatic controller scenarios.
+Observed: Selecting and clearing a template updated the draft options. All three modes accepted templates. Discussion expertise remained separate from Storage and UI ticket categories.

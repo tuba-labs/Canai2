@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Cache Skills per board and testing branch. Refresh and saves update the\
     \ library immediately. Review changes against the current branch revision even\
     \ when the displayed library is cached."
+publication:
+  revision: ""
+  result:
+    memoryId: "1d4a999b-2737-33ae-a81a-07fe8b0609d6.md"
+    isFact: true
+    category:
+    - "caching"
+    memorySummary: "Keep Skills browsing fast while checking current repository changes."
+    memory: "Cache Skills per board and testing branch. Refresh and saves update the\
+      \ library immediately. Review changes against the current branch revision even\
+      \ when the displayed library is cached."
+    entryId: "4f81dca6-b716-3a61-9c71-8814d4f6c5e4"
+    title: "Keep Skills browsing fast while checking current repository changes."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-23T01:04:54.662253700Z"
 origin:
   ticketId: "CA-261223-CRZN9W"
   exchange: "1792ae59-cf2e-4f41-8605-dfde6089f2c1"

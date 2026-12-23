@@ -1,9 +1,14 @@
 ticketId: "CA-261223-G737QH"
 id: "16c6454e-90bc-343d-9bd8-0f2e7b89f2b0"
-source: "7e95a07cdef4d0214ab16349a17dd209faba6313"
+source: "6b8d3550089c61c32ec7543d37a604d8f66cf178"
 inputs:
   sourceBranch: "canai/CA-261223-G737QH"
-  source: "7e95a07cdef4d0214ab16349a17dd209faba6313"
+  source: "6b8d3550089c61c32ec7543d37a604d8f66cf178"
   targetBranch: "test"
-  target: "f76bb90f545ac1fde4b0360e2da5578ca9a5331d"
+  target: "ba9d948339c91455fe63dd0ab2ddab141d981744"
+verified: "907c41d9d02fbe52580d36fdaa7bc7448171a7f3"
+reportExchange: "f7a5ae99-137b-4d48-a6aa-d7b76a68c52e"
+implementation:
+  exchange: "f7a5ae99-137b-4d48-a6aa-d7b76a68c52e"
+  source: "6b8d3550089c61c32ec7543d37a604d8f66cf178"
 publicationIteration: 1

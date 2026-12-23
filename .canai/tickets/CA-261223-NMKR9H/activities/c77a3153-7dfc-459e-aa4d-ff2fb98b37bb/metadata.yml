@@ -1,0 +1,10 @@
+ticketId: "CA-261223-NMKR9H"
+id: "c77a3153-7dfc-459e-aa4d-ff2fb98b37bb"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "e33caabb-16ab-4b0b-b3b6-a6f9d7be6540"
+interval:
+  startMs: 1055774
+  endMs: 1069891
+  activity: "CODING"
+  source: "REPORTED"

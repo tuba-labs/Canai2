@@ -1,0 +1,14 @@
+ticketId: "CA-261223-4LQGFX"
+id: "dfd19eb7-c835-3125-9306-56c55c1e997e"
+source: "07b2abce43986bc141db62f9508c6e13832ab60e"
+inputs:
+  sourceBranch: "canai/CA-261223-4LQGFX"
+  source: "07b2abce43986bc141db62f9508c6e13832ab60e"
+  targetBranch: "test"
+  target: "db7c2a7b59a909164eccf020f41f364f24359186"
+verified: "549b7d78224eaf300d1cc132389a39b085dc5473"
+reportExchange: "eb844d10-6556-4175-8f42-31967f6f6529"
+implementation:
+  exchange: "eb844d10-6556-4175-8f42-31967f6f6529"
+  source: "07b2abce43986bc141db62f9508c6e13832ab60e"
+publicationIteration: 1

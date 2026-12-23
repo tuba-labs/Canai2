@@ -11,6 +11,26 @@ proposal: !<update>
     \ the interview early or pressing Stop restores chat without drafting. Preserve\
     \ stopped interviews as history without Retry, automatic resume, ongoing indicators\
     \ or extra deletion warnings. Genuine failures remain retryable."
+publication:
+  revision: "08f32239d693d6ece95c6d04d395c2cd6aeb9e83e2ed9005b87aa74ae31f8227"
+  result:
+    memoryId: "23ea5a42-6d1d-3ec1-ab24-fe6f3530d8d1.md"
+    isFact: false
+    category:
+    - "Board layout"
+    memorySummary: "Keep investigation interviews optional and make Stop final."
+    memory: "Draft automatically when requirements are clear. Ask only about material\
+      \ unresolved decisions. During an investigation interview, require an answer\
+      \ or explicit skip for each question and disable chat and Create tickets. Ending\
+      \ the interview early or pressing Stop restores chat without drafting. Preserve\
+      \ stopped interviews as history without Retry, automatic resume, ongoing indicators\
+      \ or extra deletion warnings. Genuine failures remain retryable."
+    entryId: "ea4fa2ab-d7d7-34d0-ae77-a781e496d513"
+    title: "Guide investigation interviews through explicit answers or skips before\
+      \ drafting."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-23T01:03:51.573593100Z"
 origin:
   ticketId: "CA-261222-4CJJ9F"
   exchange: "a0af3e00-f92c-4b52-81cd-0585a9b13bd8"

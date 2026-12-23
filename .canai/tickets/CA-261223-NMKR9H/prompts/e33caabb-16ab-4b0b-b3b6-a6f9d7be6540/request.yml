@@ -1,0 +1,10 @@
+ticketId: "CA-261223-NMKR9H"
+id: "e33caabb-16ab-4b0b-b3b6-a6f9d7be6540"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T00:20:03.3235727Z"
+contextRevision: "ce4e689670e2777e47b27966ef9ff2c972de354e"

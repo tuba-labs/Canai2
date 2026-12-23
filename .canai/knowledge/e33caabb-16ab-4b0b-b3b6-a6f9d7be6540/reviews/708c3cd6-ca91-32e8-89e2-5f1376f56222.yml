@@ -1,0 +1,33 @@
+id: "708c3cd6-ca91-32e8-89e2-5f1376f56222"
+sequence: 89
+ticket: "CA-261223-NMKR9H"
+proposal: !<create>
+  filename: "04d15176-6b49-3fd2-9c79-d5a0f8ce3849.md"
+  categories:
+  - "Board layout"
+  content: "Interview totals include finished attempts and retries from the current\
+    \ interview. Exclude ordinary chat, compaction and earlier interviews. Mark incomplete\
+    \ usage and unavailable estimates."
+publication:
+  revision: ""
+  result:
+    memoryId: "04d15176-6b49-3fd2-9c79-d5a0f8ce3849.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Keep interview usage scoped to the active requirements interview."
+    memory: "Interview totals include finished attempts and retries from the current\
+      \ interview. Exclude ordinary chat, compaction and earlier interviews. Mark\
+      \ incomplete usage and unavailable estimates."
+    entryId: "0b2ceae7-8a21-3de8-be72-5fdec1bf2f98"
+    title: "Keep interview usage scoped to the active requirements interview."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-23T01:05:18.234574100Z"
+origin:
+  ticketId: "CA-261223-NMKR9H"
+  exchange: "e33caabb-16ab-4b0b-b3b6-a6f9d7be6540"
+  source: "31ecd56d382a2da0d85d10ce6ad1475ff73fce28"
+summary: "Keep interview usage scoped to the active requirements interview."
+entryId: "0b2ceae7-8a21-3de8-be72-5fdec1bf2f98"
+lesson: false

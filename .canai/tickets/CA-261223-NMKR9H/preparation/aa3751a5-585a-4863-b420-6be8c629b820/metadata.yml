@@ -1,0 +1,13 @@
+ticketId: "CA-261223-NMKR9H"
+id: "aa3751a5-585a-4863-b420-6be8c629b820"
+timing:
+  started: "2026-12-23T00:19:53.666268600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 6589
+    LAUNCH: 14
+    MODEL_REQUEST: 7998
+    INVOCATION: 6589
+    STARTUP: 1409
+    PROMPT: 74

@@ -1,0 +1,2 @@
+Ran concurrent-room, overlapping submission, late receipt, completed attempt, retry and two-window checks.
+Observed: Cross-room and stale revisions were rejected. A late acknowledgement could not enter the replacement attempt. Both windows showed the same contributions.

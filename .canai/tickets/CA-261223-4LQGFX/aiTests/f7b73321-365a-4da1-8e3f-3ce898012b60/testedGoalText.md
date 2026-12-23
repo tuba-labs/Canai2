@@ -1,0 +1,1 @@
+Reviewed and automatically generated tickets retain their template-derived values, ticket types and prerequisites through interruption and resume. Existing saved investigations and proposals remain usable.

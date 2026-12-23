@@ -1,0 +1,2 @@
+Tested two reviewed proposals and a recovered four-ticket batch with omitted requirements, additional goals and overlapping categories.
+Observed: Each draft kept the template requirements and goals alongside the new work. Trees and trees produced one category, and Fields was added.

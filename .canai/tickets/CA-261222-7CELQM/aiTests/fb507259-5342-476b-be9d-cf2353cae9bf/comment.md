@@ -1,0 +1,2 @@
+Checked two browser windows, reloaded the transcript, reopened the store and exercised follow-up and drafting prompts in controller tests.
+Observed: User input, attached files, interim replies and the validated answer appeared in order. Follow-up and ticket prompts retained the correction and file references.

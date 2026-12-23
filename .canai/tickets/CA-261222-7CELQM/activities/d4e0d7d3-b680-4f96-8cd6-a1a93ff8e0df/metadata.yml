@@ -1,0 +1,10 @@
+ticketId: "CA-261222-7CELQM"
+id: "d4e0d7d3-b680-4f96-8cd6-a1a93ff8e0df"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "8e6e6661-0882-40dc-af86-ea05e76ab7a2"
+interval:
+  startMs: 2589719
+  endMs: 2592037
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

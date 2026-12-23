@@ -1,0 +1,13 @@
+ticketId: "CA-261223-VVHFAG"
+id: "1e9814df-5668-4fe8-8b58-0fe52a7c2648"
+timing:
+  started: "2026-12-23T01:12:26.562271100Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    PROMPT: 238
+    LAUNCH: 31
+    STARTUP: 1498
+    INVOCATION: 7621
+    FIRST_INVOCATION: 7621
+    MODEL_REQUEST: 9119

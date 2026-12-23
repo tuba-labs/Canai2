@@ -1,9 +1,8 @@
 id: "CA-261223-4LQGFX"
-version: 3
+version: 5
 title: "Add reusable ticket templates to ticket creation and investigation drafting"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T00:18:56.3478414Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

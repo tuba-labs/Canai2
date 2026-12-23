@@ -1,0 +1,1 @@
+A category-only template can be saved without a title or description for the resulting ticket. Applying it fills the selected categories and retains current board defaults for all omitted fields.

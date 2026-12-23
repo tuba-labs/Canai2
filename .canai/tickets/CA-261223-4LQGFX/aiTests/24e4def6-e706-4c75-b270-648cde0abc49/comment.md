@@ -1,0 +1,2 @@
+Opened an empty board in Chrome and rendered the storage-error fallback with MockMvc.
+Observed: The original To do icon opened regular creation. The fallback retained its Create Ticket link. Neither showed a template menu or needed a setting.

@@ -1,0 +1,8 @@
+ticketId: "CA-261223-4LQGFX"
+id: "4578bcf2-72ca-46a5-81b8-eed0e1429d79"
+goalId: "571c7a11-a5fa-4dc5-8261-2cbbbdbea587"
+implementation:
+  exchange: "eb844d10-6556-4175-8f42-31967f6f6529"
+  source: "07b2abce43986bc141db62f9508c6e13832ab60e"
+created: "2026-12-23T00:19:24.0302954Z"
+verdict: "PASSED"

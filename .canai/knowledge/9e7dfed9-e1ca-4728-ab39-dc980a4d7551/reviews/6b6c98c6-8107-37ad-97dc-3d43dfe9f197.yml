@@ -8,6 +8,24 @@ proposal: !<create>
   content: "Code health pauses while Knowledge is disabled. Only human selections\
     \ authorize fixes. Empty reviews and declined fixes go directly to Full regression\
     \ test without changing source."
+publication:
+  revision: ""
+  result:
+    memoryId: "8c3cf312-a59e-36d0-90c3-18f51a618d77.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Keep Code health fixes under human control and preserve no-change\
+      \ reviews for testing."
+    memory: "Code health pauses while Knowledge is disabled. Only human selections\
+      \ authorize fixes. Empty reviews and declined fixes go directly to Full regression\
+      \ test without changing source."
+    entryId: "2bd3c55b-4a2a-38e8-95b5-1b70d281b84f"
+    title: "Keep Code health fixes under human control and preserve no-change reviews\
+      \ for testing."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-23T01:03:19.509398800Z"
 origin:
   ticketId: "CA-261222-W36ZAU"
   exchange: "9e7dfed9-e1ca-4728-ab39-dc980a4d7551"

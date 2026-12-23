@@ -1,0 +1,1 @@
+The Categories editor displays a native HTML RGB color picker, a No color option, an instructions editor, one Save button and a Write with AI action. The separate save buttons, Clear field and inline category Ask AI controls are absent.

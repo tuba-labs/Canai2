@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Dreaming examines each eligible file version once automatically, independently\
     \ of ticket activity. Review all files deliberately repeats discovery, including\
     \ unchanged files."
+publication:
+  revision: ""
+  result:
+    memoryId: "7851bdd6-02ad-3e1c-83f7-f028610ea6bb.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Keep automatic Dreaming coverage incremental."
+    memory: "Dreaming examines each eligible file version once automatically, independently\
+      \ of ticket activity. Review all files deliberately repeats discovery, including\
+      \ unchanged files."
+    entryId: "a28e7af0-d2ff-39b0-90ae-1a356ac87dea"
+    title: "Keep automatic Dreaming coverage incremental."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-23T01:04:22.546706500Z"
 origin:
   ticketId: "CA-261222-RRLPAY"
   exchange: "bcdb15c4-104d-4e11-b4ae-96c585b5d8b1"

@@ -1,0 +1,2 @@
+Used both actions in Chrome, checked light and dark menus and rendered the fallback before and after saving a template.
+Observed: Both entry points offered regular creation and template links. The primary action opened a blank draft. Deleting the last template removed the menu.

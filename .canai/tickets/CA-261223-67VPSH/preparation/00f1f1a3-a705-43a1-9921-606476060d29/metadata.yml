@@ -1,0 +1,15 @@
+ticketId: "CA-261223-67VPSH"
+id: "00f1f1a3-a705-43a1-9921-606476060d29"
+timing:
+  started: "2026-12-23T01:11:57.815955100Z"
+  operation: "DESIGN"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 20071
+    PROMPT: 281
+    FETCH: 2365
+    CLASSIFICATION: 2464
+    FIRST_INVOCATION: 17351
+    LAUNCH: 14
+    WORKSPACE: 3810
+    SCHEDULING: 0

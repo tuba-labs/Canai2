@@ -1,0 +1,9 @@
+ticketId: "CA-261223-NMKR9H"
+id: "aa3751a5-585a-4863-b420-6be8c629b820"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T00:20:00.2098528Z"

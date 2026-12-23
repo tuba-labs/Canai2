@@ -1,0 +1,18 @@
+ticketId: "CA-261223-NMKR9H"
+id: "e33caabb-16ab-4b0b-b3b6-a6f9d7be6540"
+timing:
+  started: "2026-12-23T00:19:53.666268600Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CHECKOUT: 223
+    MODEL_REQUEST: 11892
+    INVOCATION: 9844
+    LAUNCH: 13
+    STARTUP: 2048
+    FETCH: 2148
+    PROMPT: 175
+    SCHEDULING: 0
+    CLASSIFICATION: 2852
+    WORKSPACE: 4059
+    FIRST_INVOCATION: 6589

@@ -1,0 +1,1 @@
+A template can override an engine choice and explicitly turn off a boolean option that is enabled by board defaults, while excluded options continue to inherit current defaults.

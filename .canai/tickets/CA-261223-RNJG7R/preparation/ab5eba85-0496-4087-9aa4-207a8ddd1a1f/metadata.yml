@@ -1,0 +1,13 @@
+ticketId: "CA-261223-RNJG7R"
+id: "ab5eba85-0496-4087-9aa4-207a8ddd1a1f"
+timing:
+  started: "2026-12-23T01:11:57.747892300Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    PROMPT: 190
+    LAUNCH: 14
+    STARTUP: 1322
+    INVOCATION: 29124
+    FIRST_INVOCATION: 29124
+    MODEL_REQUEST: 30446

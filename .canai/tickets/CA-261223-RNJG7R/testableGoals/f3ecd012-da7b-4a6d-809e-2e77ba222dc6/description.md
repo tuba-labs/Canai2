@@ -1,0 +1,1 @@
+Recommendations support instruction changes, arbitrary RGB colors, merges, deletion and compatible combinations, including a merge with revised instructions and color for the surviving category.

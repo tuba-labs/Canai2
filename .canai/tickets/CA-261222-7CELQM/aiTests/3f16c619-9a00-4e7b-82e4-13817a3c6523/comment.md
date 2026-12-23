@@ -1,0 +1,2 @@
+Simulated unsupported and unconfirmed responses in Chrome. Tested rejected, mismatched and missing RPC receipts and repeated submission IDs.
+Observed: The composer retained text and files, displayed the outcome and required review after uncertainty. Retry did not send the draft again.

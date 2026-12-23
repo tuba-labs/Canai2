@@ -1,0 +1,1 @@
+An investigation can answer questions about current priorities, readiness, dependencies, blockers, queues, worker activity and Problems using board MCP tools without changing board data.

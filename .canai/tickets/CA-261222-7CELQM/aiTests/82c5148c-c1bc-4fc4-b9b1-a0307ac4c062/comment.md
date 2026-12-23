@@ -1,0 +1,2 @@
+Sent three live messages from Chrome and checked the Codex app-server fixture request log.
+Observed: One initial send and three live sends were accepted. Stop stayed available. The protocol fixture used one turn/start and repeated turn/steer with the same thread and turn.

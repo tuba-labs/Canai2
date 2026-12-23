@@ -1,0 +1,22 @@
+id: "CA-261223-NMKR9H"
+version: 4
+title: "Show cost and token use on interview in board and in the interview window"
+priority: "MEDIUM"
+status: "TEST"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T00:19:45.7081808Z"
+responseVersion: 1
+branchName: ""
+type: "IMPLEMENTATION"

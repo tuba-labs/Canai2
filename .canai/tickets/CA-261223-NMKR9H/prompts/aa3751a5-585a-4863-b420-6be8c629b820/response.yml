@@ -1,0 +1,18 @@
+ticketId: "CA-261223-NMKR9H"
+id: "aa3751a5-585a-4863-b420-6be8c629b820"
+successfullyCalled: true
+timestamp: "2026-12-23T00:20:02.9164314Z"
+tokenUse:
+  inputTokens: 4499
+  cachedInputTokens: 0
+  outputTokens: 11
+timing:
+  elapsedMs: 2593
+  testMs: 0
+  commandMs: 0
+  modelMs: 1004
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00045540"

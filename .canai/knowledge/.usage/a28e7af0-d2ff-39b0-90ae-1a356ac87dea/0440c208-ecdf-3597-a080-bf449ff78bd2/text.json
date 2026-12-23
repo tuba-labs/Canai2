@@ -1,0 +1,1 @@
+{"entry":"a28e7af0-d2ff-39b0-90ae-1a356ac87dea","summary":"Keep automatic Dreaming coverage incremental.","content":"Dreaming examines each eligible file version once automatically, independently of ticket activity. Review all files deliberately repeats discovery, including unchanged files.","recorded":"2026-12-23T01:12:18.926555400Z"}

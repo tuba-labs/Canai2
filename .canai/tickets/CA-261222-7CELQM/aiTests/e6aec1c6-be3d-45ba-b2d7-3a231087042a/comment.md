@@ -1,0 +1,2 @@
+Chrome and the protocol fixture showed an interim reply followed by progress and a distinct final answer. No live model was invoked to assess relevance.
+Manual check: Ask a related question during a long investigation. Check for a short useful reply before work resumes and a consolidated answer at completion.

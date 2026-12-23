@@ -1,0 +1,10 @@
+ticketId: "CA-261223-4LQGFX"
+id: "126bd41b-3e9b-4760-94cf-d9e2b2d5ec3d"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "eb844d10-6556-4175-8f42-31967f6f6529"
+interval:
+  startMs: 1023238
+  endMs: 1059126
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

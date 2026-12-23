@@ -1,0 +1,24 @@
+id: "CA-261223-67VPSH"
+version: 3
+title: "Enable MCP-driven investigations with approved plans for board information,\
+  \ suggestions and backlog management"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "DESIGNING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+ready: false
+skipDesign: false
+aiTests: true
+created: "2026-12-23T00:51:42.610674Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

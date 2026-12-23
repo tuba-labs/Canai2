@@ -1,0 +1,18 @@
+ticketId: "CA-261223-RNJG7R"
+id: "ab5eba85-0496-4087-9aa4-207a8ddd1a1f"
+successfullyCalled: true
+timestamp: "2026-12-23T01:12:29.2425745Z"
+tokenUse:
+  inputTokens: 5696
+  cachedInputTokens: 0
+  outputTokens: 10
+timing:
+  elapsedMs: 2252
+  testMs: 0
+  commandMs: 0
+  modelMs: 775
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00057460"

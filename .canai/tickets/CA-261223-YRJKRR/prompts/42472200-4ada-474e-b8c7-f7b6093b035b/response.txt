@@ -1,0 +1,1 @@
+{"outcome":"escalate","reason":"Disabling Rewrite to fact changes interaction behavior. Standard implementation should update enableFactRewrite in knowledge-text.js to disable the button when the result is within the existing fact limit, preserving busy and blank checks. No edits made. Checkout is clean.","usedKnowledge":[]}

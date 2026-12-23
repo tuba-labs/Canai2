@@ -1,0 +1,1 @@
+During a running investigation, the user can send multiple messages from the existing composer while Stop remains available. The original investigation continues without cancellation, restart or a second independent AI turn.
