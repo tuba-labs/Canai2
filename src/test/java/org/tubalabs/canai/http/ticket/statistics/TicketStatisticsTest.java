@@ -22,6 +22,8 @@ import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Request;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Response;
+import org.tubalabs.canai.http.statistics.ReportItem;
+import org.tubalabs.canai.http.statistics.SelectionReport;
 import org.tubalabs.canai.http.ticket.statistics.StatisticsHierarchy.Row;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.RunTiming;
@@ -76,14 +78,14 @@ class TicketStatisticsTest {
   @Test
   void reportDatesUseUtcAndRequireAllHandoffsForAnEndDate() {
     final OffsetDateTime created = OffsetDateTime.parse("2026-12-20T01:00+02:00");
-    final SelectedTest.Snapshot known = new SelectedTest.Snapshot(ID, "Test", List.of(),
+    final ReportItem known = new ReportItem(ID.value(), "Test", List.of(),
         List.of(), 0, 0, created, Optional.of(created.plusHours(2)));
-    final SelectedTest.Snapshot missing = new SelectedTest.Snapshot(ID, "Legacy", List.of(),
+    final ReportItem missing = new ReportItem(ID.value(), "Legacy", List.of(),
         List.of(), 0, 0, START, Optional.empty());
     final LocalDate date = LocalDate.of(2026, 12, 19);
-    assertThat(ManualTestStatistics.Period.from(List.of(known)))
-        .isEqualTo(new ManualTestStatistics.Period(date, Optional.of(date.plusDays(1))));
-    assertThat(ManualTestStatistics.Period.from(List.of(known, missing)).lastManualTest())
+    assertThat(SelectionReport.Period.from(List.of(known)))
+        .isEqualTo(new SelectionReport.Period(date, Optional.of(date.plusDays(1))));
+    assertThat(SelectionReport.Period.from(List.of(known, missing)).lastActivity())
         .isEmpty();
   }
 

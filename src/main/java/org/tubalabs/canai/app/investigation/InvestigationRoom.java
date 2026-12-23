@@ -26,6 +26,7 @@ import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
+import org.tubalabs.canai.board.investigation.InvestigationHistory;
 import org.tubalabs.canai.board.investigation.InvestigationMessage;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Review;
@@ -80,6 +81,13 @@ public final class InvestigationRoom {
 
   synchronized Optional<HarnessProgress> activeProgress() {
     return running() ? Optional.of(progress) : Optional.empty();
+  }
+
+  public synchronized InvestigationHistory history(String revision) throws IOException {
+    if (running()) {
+      throw new InvestigationConflict("Wait for the investigation to finish.");
+    }
+    return store.history(id, revision);
   }
 
   public synchronized Conversation read() throws IOException {

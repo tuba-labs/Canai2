@@ -3,7 +3,6 @@ package org.tubalabs.canai.app.board.data;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
-import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Response;
 import org.tubalabs.canai.integration.ai.TokenCharges;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
@@ -11,7 +10,15 @@ import org.tubalabs.canai.integration.ai.TokenUsage;
 public record TicketUsage(int attempts, int reported, int priced, Optional<TokenUsage> tokens,
                           boolean assumedUncached, boolean invalidCache,
                           boolean retrospective, Optional<TokenCharges> usd) {
-  public static TicketUsage summarize(List<TicketRunEstimate> runs) {
+  public interface Run {
+    Optional<TokenUsage> tokens();
+
+    Optional<TokenCharges> usd();
+
+    boolean retrospective();
+  }
+
+  public static TicketUsage summarize(List<? extends Run> runs) {
     long input = 0;
     long output = 0;
     OptionalLong cached = OptionalLong.empty();
@@ -21,8 +28,8 @@ public record TicketUsage(int attempts, int reported, int priced, Optional<Token
     int reported = 0;
     int priced = 0;
     Optional<TokenCharges> charges = Optional.empty();
-    for (final TicketRunEstimate run : runs) {
-      final Optional<TokenUsage> usage = run.exchange().response().flatMap(Response::tokenUse);
+    for (final Run run : runs) {
+      final Optional<TokenUsage> usage = run.tokens();
       if (usage.isEmpty()) {
         continue;
       }
