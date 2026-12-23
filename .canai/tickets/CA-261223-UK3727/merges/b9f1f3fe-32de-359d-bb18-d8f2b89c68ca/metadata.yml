@@ -1,0 +1,9 @@
+ticketId: "CA-261223-UK3727"
+id: "b9f1f3fe-32de-359d-bb18-d8f2b89c68ca"
+source: "cddfa53ec9b5dca1db7133b61dd85e95bb71f848"
+inputs:
+  sourceBranch: "canai/CA-261223-UK3727"
+  source: "cddfa53ec9b5dca1db7133b61dd85e95bb71f848"
+  targetBranch: "test"
+  target: "22e5bb6ba729a88b05e49f9c3c990a47ab1a7285"
+publicationIteration: 1
