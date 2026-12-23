@@ -1,18 +1,26 @@
 package org.tubalabs.canai.app.investigation;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.ticket.edit.DraftEditing;
+import org.tubalabs.canai.app.ticket.edit.DraftText;
+import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.CreationBatch;
 import org.tubalabs.canai.board.investigation.CreationLedger;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
+import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.PlanOperationDbo;
 import org.tubalabs.canai.board.investigation.PlanTargetDbo;
 import org.tubalabs.canai.board.ticket.BacklogChange;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessResult;
 
 /** One execution attempt can edit reviewed targets and submit at most one batch. */
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
@@ -24,6 +32,33 @@ public final class CreationSession implements AutoCloseable {
   private final BooleanSupplier active;
   private boolean closed;
   private boolean submitted;
+  private boolean edit;
+
+  void prepareEditing(boolean enabled) {
+    edit = enabled;
+  }
+
+  // Release the generating harness and close its MCP session before admitting another reader.
+  void editDrafts(DraftEditing editing, InvestigationStore store, Conversation chat,
+      EngineChoice engine, HarnessResult result) throws IOException {
+    close();
+    if (!edit || !submitted || !active.getAsBoolean()) {
+      return;
+    }
+    final List<Selection> originals = ledger.stagedSelections();
+    final List<DraftText> text = originals.stream().map(item -> new DraftText(item.number(),
+        item.title(), item.text(), item.goals())).toList();
+    final DraftEditing.Result reviewed = editing.investigation(board, store, chat, engine,
+        result, text, originals);
+    if (!reviewed.failed()) {
+      final List<Selection> revised = new ArrayList<>();
+      for (final DraftText copy : reviewed.drafts()) {
+        revised.add(originals.get(revised.size()).toBuilder().title(copy.title())
+            .text(copy.text()).goals(copy.goals()).build());
+      }
+      ledger.revise(state, revised);
+    }
+  }
 
   public synchronized boolean available(BoardBaseDbo target) {
     return board.equals(target) && !closed && active.getAsBoolean()
@@ -72,7 +107,7 @@ public final class CreationSession implements AutoCloseable {
     if (submitted) {
       throw new InvestigationConflict("Batch already accepted. End this turn.");
     }
-    ledger.stage(state, batch);
+    ledger.stage(state, batch, edit);
     submitted = true;
   }
 

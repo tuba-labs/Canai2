@@ -25,6 +25,7 @@ record BoardSettingsForm(
     Boolean skipDesignByDefault,
     Boolean aiTestsByDefault,
     Boolean aiOnlyTesting,
+    Boolean editTicketDrafts,
     String testingBranch,
     RunningPlacement runningPlacement,
     Boolean showWhip) {
@@ -62,6 +63,7 @@ record BoardSettingsForm(
         values.skipDesignByDefault(),
         values.aiTestsByDefault(),
         values.aiOnlyTesting(),
+        values.editTicketDrafts(),
         values.testingBranch().orElse(""),
         values.runningPlacement().orElse(RunningPlacement.SWIMLANE),
         values.showWhip());
@@ -97,6 +99,7 @@ record BoardSettingsForm(
         .skipDesignByDefault(boardOverrides && Boolean.TRUE.equals(skipDesignByDefault))
         .aiTestsByDefault(!boardOverrides || !Boolean.FALSE.equals(aiTestsByDefault))
         .aiOnlyTesting(boardOverrides && Boolean.TRUE.equals(aiOnlyTesting))
+        .editTicketDrafts(boardOverrides && Boolean.TRUE.equals(editTicketDrafts))
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
         .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())
         .showWhip(!boardOverrides || !Boolean.FALSE.equals(showWhip))

@@ -123,6 +123,7 @@ class BoardSettingsResolver {
         .skipDesignByDefault(overrides.skipDesignByDefault())
         .aiTestsByDefault(overrides.aiTestsByDefault())
         .aiOnlyTesting(overrides.aiOnlyTesting())
+        .editTicketDrafts(overrides.editTicketDrafts())
         .publishBlog(overrides.publishBlog())
         .includeBlogDetails(overrides.includeBlogDetails())
         .build();

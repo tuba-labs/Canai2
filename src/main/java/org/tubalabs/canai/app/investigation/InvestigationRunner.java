@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.ticket.edit.DraftEditing;
 import org.tubalabs.canai.app.usage.Attempt;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
@@ -62,6 +63,7 @@ public class InvestigationRunner {
   private final HarnessRunManager runs;
   private final BoardTicketManager tickets;
   private final BoardMemoryManager memories;
+  private final DraftEditing editing;
 
   record Updates(Consumer<HarnessProgress> progress, HarnessRequest.ResponseText responseText,
                  Runnable discard, PreparationTimer timer) {
@@ -179,7 +181,7 @@ public class InvestigationRunner {
         result = runs.propose(board, harness, request, updates.discard(), started,
             rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
                 choice, rendered.type().name(), chat.categories()), session);
-        session.save(store.exchanges());
+        session.save(store, editing, result);
       }
     } else {
       result = runs.converse(board, harness, request, updates.discard(), started,
@@ -215,8 +217,11 @@ public class InvestigationRunner {
     final Path directory = logs.directory(board, context.header().id()).resolve(batch.toString());
     final HarnessRequest request = new HarnessRequest(choice, prompt,
         boards.sourceCheckoutDirectory(board), directory, HarnessRequest.Access.READ_ONLY);
-    runs.createTickets(board, harness, request, session, Attempt.interactive(board.id(), batch,
-        choice, "INVESTIGATION_TO_TICKETS", context.categories()));
+    session.prepareEditing(settings.boardOverrides(board).editTicketDrafts());
+    final HarnessResult result = runs.createTickets(board, harness, request, session,
+        Attempt.interactive(board.id(), batch, choice, "INVESTIGATION_TO_TICKETS",
+            context.categories()));
+    session.editDrafts(editing, store, context, choice, result);
   }
 
   void requireCreationEngine(BoardBaseDbo board, Conversation chat) throws IOException {

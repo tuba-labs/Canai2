@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
+import org.tubalabs.canai.board.investigation.LiveEntryDbo;
 import org.tubalabs.canai.board.investigation.RequirementsInterview;
 import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
@@ -119,8 +120,13 @@ public final class InvestigationContext {
   }
 
   private static void addDiscussion(Turn turn, ArrayNode history) {
+    addDiscussion(turn, history, false);
+  }
+
+  private static void addDiscussion(Turn turn, ArrayNode history, boolean includeEarlierInput) {
     for (final LiveEntry entry : turn.live()) {
-      if (!entry.item().attemptId().equals(turn.attempt().id())) {
+      if (!entry.item().attemptId().equals(turn.attempt().id())
+          && !(includeEarlierInput && entry.item().kind() == LiveEntryDbo.Kind.USER)) {
         continue;
       }
       switch (entry.item().kind()) {
@@ -169,6 +175,25 @@ public final class InvestigationContext {
           + "- Use [] for independent work. Never encode links in prose.\n"
           + EXISTING + draft(chat);
     };
+  }
+
+  public static String editTranscript(Conversation chat) {
+    final ArrayNode history = PromptYaml.NODES.arrayNode();
+    for (final Turn turn : chat.turns()) {
+      final Kind kind = turn.message().kind();
+      // Conversion repeats the original instructions after the interview, not a new correction.
+      final String role = kind == Kind.SINGLE || kind == Kind.BREAKDOWN
+          ? "originalDraftInstructions" : "user";
+      final ObjectNode entry = history.addObject().put("kind", kind.name()).put(role, turn.text());
+      turn.message().interview().ifPresent(step -> entry.put("interview", step.name()));
+      addDiscussion(turn, entry.putArray("discussion"), true);
+      entry.put("answer", turn.answer());
+      turn.assessment().ifPresent(value -> entry.putPOJO("questions", value.questions()));
+      if (!turn.proposals().isEmpty()) {
+        entry.putPOJO("drafts", turn.proposals());
+      }
+    }
+    return PromptYaml.render("conversation", history);
   }
 
   public static String transcript(Conversation chat) {

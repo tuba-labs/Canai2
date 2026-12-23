@@ -92,6 +92,14 @@ public final class InvestigationExchanges {
     new InvestigationSuggestions(files).save(turn, drafts, knowledge, plan);
   }
 
+  public void warn(Conversation.Turn turn, String message) throws IOException {
+    final ExchangeDbo current = latest(turn.message());
+    if (!current.id().equals(turn.attempt().id()) || current.status() != Status.RUNNING) {
+      throw new InvestigationConflict("This message already ended.");
+    }
+    save(turn.message(), current.toBuilder().error(Optional.of(message)).build());
+  }
+
   public void record(TurnDbo turn, HarnessResult result) throws IOException {
     final ExchangeDbo current = latest(turn);
     files.writeText(files.attempt(turn, current).resolve("response.txt"), result.response());
@@ -106,7 +114,7 @@ public final class InvestigationExchanges {
       throw new IllegalStateException("The exchange already finished.");
     }
     save(turn, current.toBuilder().status(status).completed(Optional.of(Instant.now()))
-        .thread(thread).error(error).build());
+        .thread(thread).error(error.or(current::error)).build());
     if (status == Status.COMPLETED && turn.kind() == Kind.CHAT) {
       answerListener.accept(turn);
     }

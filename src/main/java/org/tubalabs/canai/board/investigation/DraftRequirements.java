@@ -13,7 +13,7 @@ import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 
 /** Enforce the saved minimum even when a model omits it or a batch is replayed. */
-record DraftRequirements(TicketTemplate template) {
+public record DraftRequirements(TicketTemplate template) {
   TicketWork work(TicketWork proposed) {
     if (template == null) {
       return proposed;
@@ -30,7 +30,7 @@ record DraftRequirements(TicketTemplate template) {
     return new TicketWork(type, scope, resource);
   }
 
-  String text(String title, String text) {
+  public String text(String title, String text) {
     if (template == null) {
       return text;
     }
@@ -48,7 +48,7 @@ record DraftRequirements(TicketTemplate template) {
         : text + "\n\n## Template requirements\n\n" + String.join("\n\n", missing);
   }
 
-  List<String> goals(List<String> suggested) {
+  public List<String> goals(List<String> suggested) {
     return template == null ? suggested
         : Stream.concat(template.goals().stream(), suggested.stream()).distinct().toList();
   }
