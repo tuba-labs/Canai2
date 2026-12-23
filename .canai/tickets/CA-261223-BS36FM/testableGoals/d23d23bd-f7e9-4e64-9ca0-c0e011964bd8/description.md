@@ -1,0 +1,1 @@
+A new AI progress report replaces the previous response array and restarts the sequence, even when the progress percentage is unchanged.

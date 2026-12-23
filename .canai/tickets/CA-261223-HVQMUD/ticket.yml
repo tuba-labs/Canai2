@@ -1,0 +1,23 @@
+id: "CA-261223-HVQMUD"
+version: 3
+title: "Show app uptime on the Metrics page"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T15:39:04.797152Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

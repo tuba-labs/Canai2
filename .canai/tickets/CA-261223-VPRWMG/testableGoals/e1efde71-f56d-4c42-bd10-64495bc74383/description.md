@@ -1,0 +1,1 @@
+Repeated cleanup is safe. A temporary deletion failure or interruption leaves the ticket state unchanged and permits a later cleanup attempt to complete.

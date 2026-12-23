@@ -1,0 +1,9 @@
+ticketId: "CA-261223-VPRWMG"
+id: "c2ebf468-6813-475c-856c-5a2f1f701261"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T15:39:37.9454593Z"

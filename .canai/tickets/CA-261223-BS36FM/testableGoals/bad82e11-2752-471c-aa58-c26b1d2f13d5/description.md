@@ -1,0 +1,1 @@
+Percentage-only reports and reports containing missing, malformed or unsafe reaction data continue to process valid progress information without failing the ticket execution or exposing unsafe text.

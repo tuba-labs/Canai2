@@ -1,0 +1,9 @@
+ticketId: "CA-261223-HVQMUD"
+id: "20a5213a-2be1-4186-8777-1e9cffa0b34a"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T15:39:17.5773909Z"

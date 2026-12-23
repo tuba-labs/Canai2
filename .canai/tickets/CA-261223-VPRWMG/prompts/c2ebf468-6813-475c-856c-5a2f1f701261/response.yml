@@ -1,0 +1,18 @@
+ticketId: "CA-261223-VPRWMG"
+id: "c2ebf468-6813-475c-856c-5a2f1f701261"
+successfullyCalled: true
+timestamp: "2026-12-23T15:39:41.4038425Z"
+tokenUse:
+  inputTokens: 5169
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 3197
+  testMs: 0
+  commandMs: 0
+  modelMs: 1077
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00052090"
