@@ -59,12 +59,12 @@
               <span class="settings-note">Preview instructions only. Keep all existing documents.</span>
             </form>
             <form method="post" th:if="${migration == null}"
+                  data-submit-progress="Analyzing documents and approved Knowledge…"
                   th:action="@{/r/{id}/settings/jobs/migration(id=${board.id})}">
               <input type="hidden" name="settingsToken" th:value="${settingsToken}">
               <input type="hidden" name="assessmentId" th:value="${compatibility.id}">
               <p class="settings-note">Section analysis uses additional AI allowance. Nothing changes until you approve the preview.</p>
               <button class="secondary-action">Migrate to CanAI Knowledge</button>
-              <span class="migration-progress" role="status">Analyzing documents and approved Knowledge…</span>
             </form>
             <form method="post" th:if="${migration != null}"
                   th:action="@{/r/{id}/settings/jobs/preview(id=${board.id})}">

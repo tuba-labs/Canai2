@@ -136,6 +136,32 @@ code { font-family: "IBM Plex Mono", Consolas, monospace; }
   border-bottom: 1px solid var(--line);
 }
 
+.modal-progress {
+  width: min(26rem, calc(100% - 2rem));
+  padding: 1.25rem 1.4rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  box-shadow: 0 1rem 3rem var(--shadow);
+  overflow-wrap: anywhere;
+}
+.modal-progress::backdrop { background: var(--backdrop); }
+.modal-progress progress { margin-top: .75rem; }
+body:has(.modal-progress[open]) :is(.request-progress, #chat-progress, .creation-progress progress) {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  progress:indeterminate {
+    appearance: none;
+    border: none;
+    border-radius: .4rem;
+    background: repeating-linear-gradient(120deg, var(--green) 0 .45rem, var(--lane) .45rem .8rem);
+  }
+  progress:indeterminate::-webkit-progress-bar { background: transparent; }
+  progress:indeterminate::-moz-progress-bar { background: transparent; }
+}
+
 .request-progress {
   position: fixed;
   inset: 0 0 auto;
@@ -519,7 +545,7 @@ h1 {
 }
 .connection-line { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; }
 .connection-numbers { margin-inline-start: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
-.connection-feedback progress { display: block; width: 100%; height: .6rem; margin-block: .5rem; accent-color: var(--green); }
+.connection-feedback progress { margin-block: .5rem; }
 .board-form .settings-actions[inert] .secondary-action { opacity: .55; }
 .board-form .settings-actions[inert] { cursor: progress; }
 
@@ -969,7 +995,7 @@ textarea#interview-answer, .interview-comment textarea {
 :is(#test-approval, #delete-ticket)[open] { display: grid; gap: .85rem; }
 #test-approval [hidden] { display: none; }
 :is(#test-approval, #delete-ticket) h2 { font-size: 1.2rem; }
-#test-approval progress { width: 100%; accent-color: var(--green); }
+#test-approval progress { width: 100%; height: .8rem; accent-color: var(--green); }
 #test-approval ul {
   margin: 0;
   padding-left: 1.7rem;
@@ -1495,7 +1521,7 @@ details.dependency-review { margin-block: .6rem; }
   font-variant-numeric: tabular-nums;
 }
 .active-release progress, .ticket-card-progress progress, #chat-progress:not([hidden]),
-#category-discovery-progress progress {
+.modal-progress progress {
   display: block;
   width: 100%;
   height: .8rem;
@@ -1982,7 +2008,6 @@ details.dependency-review { margin-block: .6rem; }
 }
 #model-pricing { border-top: 1px solid var(--line); }
 .pricing-preview { grid-column: -2 / -1; }
-.pricing-preview progress { width: 100%; accent-color: var(--green); }
 
 .knowledge-page {
   --settings-label-width: clamp(7rem, 13vw, 11rem);
@@ -2081,8 +2106,6 @@ details.dependency-review { margin-block: .6rem; }
 #compatibility { overflow-wrap: anywhere; }
 #compatibility .settings-row + .settings-row { border-top: 1px solid var(--line); }
 #compatibility pre { margin-top: 0; }
-#compatibility form:not([inert]) .migration-progress { display: none; }
-#compatibility .migration-progress { margin-inline-start: .5rem; }
 @media (max-width: 42rem) {
   #compatibility .settings-row { grid-template-columns: minmax(0, 1fr); }
 }
@@ -2266,16 +2289,8 @@ details.dependency-review { margin-block: .6rem; }
 .category-impact summary:only-child { color: var(--muted); list-style: none; }
 #category-discovery { display: flex; }
 #category-discovery [data-submit-error] { flex-basis: 100%; }
-#category-discovery[inert] { margin-bottom: 0; border: 0; }
 #category-discovery[inert] [data-submit-error] { display: none; }
 #category-discovery[inert] button { opacity: .65; }
-#category-discovery-progress {
-  padding-bottom: .65rem;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 1rem;
-  font-size: .93rem;
-  color: var(--muted);
-}
 .knowledge-prompt-preview { margin-top: .55rem; white-space: normal; }
 .knowledge-prompt-preview p:last-child { white-space: pre-wrap; }
 .knowledge-page .settings-actions { gap: .45rem; flex-wrap: wrap; }

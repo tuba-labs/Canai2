@@ -82,7 +82,7 @@ export function bindAdvice(panel, mutate) {
       const signal = AbortSignal.timeout(15000);
       const response = button
         ? await mutate(url, {
-            method: "POST", signal,
+            method: "POST", signal, progress: "Sending advice request…", trigger: button,
             body: new URLSearchParams({ ticketToken: "", message: text, revision })
           }, true)
         : await fetch(url, { cache: "no-store", redirect: "error", signal });

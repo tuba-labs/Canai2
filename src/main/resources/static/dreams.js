@@ -112,7 +112,9 @@ function rewrite(panel) {
       for (const name of ["settingsToken", "summary", "content", "guidance"]) {
         body.set(name, fields[name].value);
       }
-      const response = await mutate(form.action + "/rewrite", { method: "POST", body }, true);
+      const response = await mutate(form.action + "/rewrite", {
+        method: "POST", body, progress: "Rewriting finding…", trigger: request
+      }, true);
       if (!response.ok) throw new Error();
       const draft = await response.json();
       if (!unchanged()) return;

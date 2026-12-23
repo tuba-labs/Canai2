@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -212,9 +213,8 @@ class MemoryControllerTest {
     final String html = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(model().attribute("canDiscover", true))
         .andReturn().getResponse().getContentAsString();
-    assertThat(html).containsSubsequence("data-submit-progress=\"category-discovery-progress\"",
-        "</form>", "role=\"status\"", "id=\"category-discovery-progress\" hidden",
-        "aria-label=\"Category comparison\"", "Comparing categories…");
+    assertThat(html).contains("data-submit-progress=\"Comparing categories…\"")
+        .doesNotContain("category-discovery-progress");
     knowledge.lessonsForBoard(board).create("Test literal placeholders", "Try nested variables.",
         List.of("prompt"), Optional.empty());
     catalog.saveCategoryInstructions("prompts", "Keep template examples current.", "");
@@ -237,7 +237,8 @@ class MemoryControllerTest {
     mvc.perform(post(path + "/discover").session(session).param("token", "wrong"))
         .andExpect(status().isForbidden());
     mvc.perform(post(path + "/discover").session(session).param("token", token))
-        .andExpect(redirectedUrl(path));
+        .andExpect(redirectedUrl(path))
+        .andExpect(flash().attribute("knowledgeNotice", "One new proposal."));
     final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
     verify(harness).start(request.capture());
     assertThat(request.getValue().operation()).isEqualTo(HarnessRequest.Operation.TEXT_ONLY);
@@ -250,6 +251,10 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("Template variables")))
         .andExpect(content().string(containsString("Preview a template")))
         .andExpect(content().string(containsString("Final instructions")));
+    doReturn(answer("{\"proposals\":[]}")).when(harness).start(any());
+    mvc.perform(post(path + "/discover").session(session).param("token", token))
+        .andExpect(redirectedUrl(path))
+        .andExpect(flash().attribute("knowledgeNotice", "No new equivalent categories found."));
     final CategoryReview review = new CategoryConsolidation(store, catalog).pending().getFirst();
     final String approval = path + "/" + review.proposal().id() + "/approve";
     mvc.perform(post(approval).session(session).param("token", token).param("survivor", "prompt"))

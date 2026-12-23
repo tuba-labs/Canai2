@@ -18,6 +18,7 @@ function approval(checks, mutate, id = "approve-tests") {
   const dialog = {
     ownerDocument: { defaultView: new EventTarget(), createElement: tag => tag === "progress" ? progress : {} },
     addEventListener(type, handler) { this[type + "Handler"] = handler; },
+    removeEventListener() {},
     querySelector: name => nodes[name],
     querySelectorAll: () => buttons,
     showModal() { this.open = true; },
@@ -75,7 +76,8 @@ test("statistics shows indeterminate progress and submits to its own action", ()
   assert.ok(view.dialog.open);
   assert.equal(view.status.bar, view.progress);
   assert.equal(view.progress.value, undefined);
-  assert.deepEqual(view.visible(), ["done"]);
+  assert.equal(view.dialog.closedBy, "none");
+  assert.deepEqual(view.visible(), ["cancel"]);
 });
 
 test("investigation statistics navigates without archiving the selection", () => {
