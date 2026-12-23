@@ -1,7 +1,5 @@
 package org.tubalabs.canai.board.ticket.persistence;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -15,8 +13,6 @@ import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
-import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
-import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.attachments.FileAttachments;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
@@ -62,16 +58,7 @@ public final class CandidateTests {
       goals.stage(write, new CandidateGoalDbo(release, UUID.randomUUID(), id, goal.id(),
           goal.text()), Optional.empty());
     }
-    final List<TicketAttachmentUpload> uploads = new ArrayList<>();
-    for (final TicketAttachmentDbo file : files.list(id)) {
-      uploads.add(new TicketAttachmentUpload(id + "-" + file.originalFilename(), file.mimeType(),
-          () -> {
-            final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            files.copyContent(id, file.id(), bytes);
-            return new ByteArrayInputStream(bytes.toByteArray());
-          }));
-    }
-    files.stageInitial(write, release, uploads, "Canai", board.now());
+    files.stageSnapshot(write, id, release, "Canai", board.now());
   }
 
   // Pre-upgrade active candidates have membership but no independent test records.
