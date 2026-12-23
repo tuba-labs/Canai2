@@ -1,0 +1,2 @@
+BoardPromptServiceTest rendered both implementation prompts, both Dreaming modes and initial and resumed ordinary and category investigations. InvestigationPromptTest also resumed a saved conversation.
+Observed: All eight renderings distinguished durable product behaviour, requirements and rationale from advisory engineering discoveries, techniques and pitfalls. The criteria remained on follow-up when category instructions were reused.

@@ -1,0 +1,10 @@
+ticketId: "CA-261223-FRD9DB"
+id: "20861bea-b129-4886-8af5-95fbd7f3bc28"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "fefeff2f-78a3-471b-b11d-c97d39d31615"
+interval:
+  startMs: 1474513
+  endMs: 1541905
+  activity: "RESOLVING_CONFLICTS"
+  source: "REPORTED"

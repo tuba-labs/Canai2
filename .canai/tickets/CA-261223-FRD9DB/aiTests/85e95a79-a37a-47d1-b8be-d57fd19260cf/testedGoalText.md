@@ -1,0 +1,1 @@
+The guidance prevents deriving a universal persistence rule solely from the decision to remove a redundant Title field.

@@ -1,0 +1,10 @@
+ticketId: "CA-261223-FRD9DB"
+id: "b1ff5e5e-5763-4c70-927e-bb09fb813f22"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "fefeff2f-78a3-471b-b11d-c97d39d31615"
+interval:
+  startMs: 1647531
+  endMs: 1781115
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

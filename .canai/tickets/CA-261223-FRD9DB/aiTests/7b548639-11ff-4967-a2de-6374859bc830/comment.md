@@ -1,0 +1,2 @@
+Checked rendered exclusions and exercised answer-only replies, empty implementation arrays and empty Dreaming findings in the prompt, contract and workflow tests.
+Observed: The prompts excluded generic advice, incidental choices, ticket summaries and unsupported broader requirements. Empty suggestions were accepted without creating reviews or Lessons.

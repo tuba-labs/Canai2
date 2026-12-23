@@ -1,0 +1,2 @@
+KnowledgeToolsTest listed tools through the in-memory MCP client and checked all three descriptions.
+Observed: The product lookup described approved behaviour, requirements and rationale. The Lesson lookup explained reusable engineering advice and its limits. Search named both kinds and their authority.

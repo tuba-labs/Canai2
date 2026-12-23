@@ -1,0 +1,15 @@
+ticketId: "CA-261223-FRD9DB"
+id: "d49961c0-7904-3d1e-a1df-90bd547b5c47"
+source: "d9993946df0c6c13e720a35977e9d627b4d04fa4"
+inputs:
+  sourceBranch: "canai/CA-261223-FRD9DB"
+  source: "d9993946df0c6c13e720a35977e9d627b4d04fa4"
+  targetBranch: "test"
+  target: "c2ec54acee2a321f0bed5d3c65d52a001d6da167"
+verified: "82d48b484b0238f897a73b345ab254ed8a327685"
+knowledgeExchange: "fefeff2f-78a3-471b-b11d-c97d39d31615"
+reportExchange: "fefeff2f-78a3-471b-b11d-c97d39d31615"
+implementation:
+  exchange: "fefeff2f-78a3-471b-b11d-c97d39d31615"
+  source: "d9993946df0c6c13e720a35977e9d627b4d04fa4"
+publicationIteration: 1

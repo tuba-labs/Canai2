@@ -1,0 +1,8 @@
+ticketId: "CA-261223-FRD9DB"
+id: "554abfc7-9626-4116-b3aa-69d3ce2848d0"
+goalId: "86c6f7df-adc1-42a9-8df9-afa249787e60"
+implementation:
+  exchange: "fefeff2f-78a3-471b-b11d-c97d39d31615"
+  source: "d9993946df0c6c13e720a35977e9d627b4d04fa4"
+created: "2026-12-23T01:43:49.6259269Z"
+verdict: "PASSED"

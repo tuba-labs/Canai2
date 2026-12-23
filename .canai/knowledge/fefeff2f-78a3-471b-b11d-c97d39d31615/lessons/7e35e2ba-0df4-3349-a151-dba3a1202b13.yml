@@ -1,0 +1,14 @@
+entryId: "7e35e2ba-0df4-3349-a151-dba3a1202b13"
+summary: "Use distinctive fixture values when testing excluded prompt context."
+content: "A whole-prompt exclusion for the category name Other also matched Otherwise\
+  \ in ordinary instructions. Give excluded categories, facts and Lessons distinctive\
+  \ fixture strings, and verify selected content alongside exclusions on initial and\
+  \ resumed turns. This distinguishes unintended context disclosure from changes to\
+  \ shared wording."
+categories:
+- "prompts"
+origin:
+  ticketId: "CA-261223-FRD9DB"
+  exchange: "fefeff2f-78a3-471b-b11d-c97d39d31615"
+  source: "d9993946df0c6c13e720a35977e9d627b4d04fa4"
+revision: "fefeff2f-78a3-471b-b11d-c97d39d31615"
