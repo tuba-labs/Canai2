@@ -1,0 +1,9 @@
+ticketId: "CA-261223-LVAXFB"
+id: "7358b6a1-e81d-34bf-92e1-a52b516ce0ce"
+source: "727e667b9cac5051737a6cae1f90edc30ccbdcf7"
+inputs:
+  sourceBranch: "canai/CA-261223-LVAXFB"
+  source: "727e667b9cac5051737a6cae1f90edc30ccbdcf7"
+  targetBranch: "test"
+  target: "8fd5ce341c1e9da0974bf149738732bfdf019e7d"
+publicationIteration: 1
