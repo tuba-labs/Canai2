@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Add a ticket type for sequential subtasks with individual commits and one testing merge</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-23T19:18:45.236525300Z">23 Dec 2026 · 19:18 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Add a ticket type for sequential subtasks with individual commits and one testing merge</h1>
+    <div class="meta">
+      <span>CA-261223-GS4YTA</span>
+      <a href="CA-261223-GS4YTA-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Choose Sequential subtasks when creating a ticket to run an ordered list under shared instructions. Paste one name per line, or choose Create with AI to discover the items and review one editable draft.</p>
+      <p>One board card tracks progress. Each successful item gets its own commit, and the ticket keeps its attempt history so work can resume from the first unfinished item.</p>
+      <p>If an item fails, review the evidence and ask AI for advice. Retry, skip, set a retry limit, cancel everything or stop and verify completed work. Successful changes reach testing together after verification.</p>
+      
+      <figure>
+        <a href="CA-261223-GS4YTA-1-0.png">
+          <img src="CA-261223-GS4YTA-1-0.png" alt="Sequential ticket registration with shared instructions, three ordered names and Create with AI.">
+        </a>
+        <figcaption>Sequential ticket registration with shared instructions, three ordered names and Create with AI.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-GS4YTA-1-1.png">
+          <img src="CA-261223-GS4YTA-1-1.png" alt="Subtask failure showing progress through 30,000 items, attempt evidence, five recovery actions and Ask AI.">
+        </a>
+        <figcaption>Subtask failure showing progress through 30,000 items, attempt evidence, five recovery actions and Ask AI.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-23T19:18:41.203696400Z">23 Dec 2026 · 19:18 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Manual registration preserves the order of a pasted list of short names under shared instructions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Create with AI opens an investigation without registering a ticket.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The first AI call contains both the predefined task and discovery question and the user&#39;s reply.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>AI discovery produces a single editable parent draft containing the ordered subtasks.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A 30,000-item fixture displays one board card with the current item and progress.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The running parent occupies at most one worker slot.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Each subtask starts in the same checkout on the branch containing the previous successful commit.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The AI can choose a batch of more than 100 items without a fixed item limit.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Each successful item in a multi-item invocation has a distinct commit following its focused checks.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Restarting mid-batch resumes at the first unfinished item without duplicating completed commits.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An earlier mistake triggers automatic correction and rechecking of affected work without replaying unrelated items.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An unresolved item failure frees the worker slot while the parent waits for input.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Needs input shows the failed attempt, Ask AI and exactly the five recovery choices.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A failed one-time Retry presents the same five choices again.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Skip subtask leaves the next failure subject to the same five choices.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>With N set to 2, each persistently failing item gets two retries before automatic skipping, including after a restart.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>No incomplete edits from a skipped item appear in later commits.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Cancel all ends the parent without publishing any of its work to testing.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Stop here and merge sends only completed changes to final verification.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Failed combined verification prevents publication to testing.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A verified run with skipped items automatically creates one testing merge preserving the individual commits.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The final report distinguishes completed, skipped and unattempted items.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
