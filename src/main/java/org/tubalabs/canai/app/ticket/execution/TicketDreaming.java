@@ -26,26 +26,49 @@ class TicketDreaming {
     final Optional<Review> pending = dreams.open(execution.board(), ticket.id());
     if (pending.isPresent()) {
       final Review review = pending.orElseThrow();
-      final Invocation invocation = new Invocation(PromptType.DREAMING, PromptWork.empty(),
-          ticket.suggestedImplementationEngine(), review.source());
-      final Optional<Result> result = attempts.obtain(execution, ticket, invocation, review::render);
-      if (result.isEmpty()) {
-        return;
-      }
-      final Result attempt = result.orElseThrow();
-      TicketExecution.checkInterrupted();
-      try {
-        review.record((Dream) attempt.reply());
-      } catch (final IllegalArgumentException invalid) {
-        final TicketDiagnosticDbo diagnostic = attempt.diagnostics()
-            .failure(Origin.VALIDATION, "DREAM_INVALID", "Validate Dreaming findings")
-            .expected("Complete coverage and valid citations against the pinned evidence.")
-            .observed(invalid.getMessage()).build();
-        TicketStepAttempts.invalid(execution, diagnostic, diagnostic.observed());
-        return;
+      while (true) {
+        TicketExecution.checkInterrupted();
+        final Outcome result = process(execution.preparation().next(execution), review);
+        if (result == Outcome.STOP) {
+          return;
+        }
+        if (result == Outcome.COMPLETE) {
+          break;
+        }
       }
     }
     execution.owned(() -> execution.store().tickets().saveTicket(execution.ticket().toBuilder()
         .status(TicketStatus.DONE).ticketSubState(Optional.empty()).ready(false).build()));
+  }
+
+  private Outcome process(TicketExecution execution, Review review) throws IOException {
+    final Invocation invocation = new Invocation(PromptType.DREAMING, PromptWork.empty(),
+        execution.ticket().suggestedImplementationEngine(), review.source());
+    final Optional<Result> result = attempts.obtain(execution, execution.ticket(),
+        invocation, review::render, review::recorded);
+    if (result.isEmpty()) {
+      return Outcome.STOP;
+    }
+    final Result attempt = result.orElseThrow();
+    TicketExecution.checkInterrupted();
+    try {
+      final Dream reply = (Dream) attempt.reply();
+      if (review.stage(attempt.request().id(), reply)) {
+        return Outcome.CONTINUE;
+      }
+      review.record(reply);
+      return Outcome.COMPLETE;
+    } catch (final IllegalArgumentException invalid) {
+      final TicketDiagnosticDbo diagnostic = attempt.diagnostics()
+          .failure(Origin.VALIDATION, "DREAM_INVALID", "Validate Dreaming findings")
+          .expected("Complete coverage and valid citations against the pinned evidence.")
+          .observed(invalid.getMessage()).build();
+      TicketStepAttempts.invalid(execution, diagnostic, diagnostic.observed());
+      return Outcome.STOP;
+    }
+  }
+
+  private enum Outcome {
+    CONTINUE, STOP, COMPLETE
   }
 }

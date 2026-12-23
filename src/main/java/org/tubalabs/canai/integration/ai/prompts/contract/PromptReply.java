@@ -28,13 +28,20 @@ public sealed interface PromptReply {
   }
 
   record Dream(String examined, List<UUID> checked, List<String> tickets,
-               List<DreamFinding> findings, Map<UUID, Integer> generality) implements PromptReply {
+               List<DreamFinding> findings, Map<UUID, Integer> generality,
+               List<String> files) implements PromptReply {
+    public Dream(String examined, List<UUID> checked, List<String> tickets,
+        List<DreamFinding> findings, Map<UUID, Integer> generality) {
+      this(examined, checked, tickets, findings, generality, List.of());
+    }
+
     public Dream(String examined, List<UUID> checked, List<String> tickets,
         List<DreamFinding> findings) {
       this(examined, checked, tickets, findings, null);
     }
 
     public Dream {
+      files = files == null ? List.of() : List.copyOf(files);
       if (generality != null && !generality.keySet().equals(Set.copyOf(checked))) {
         throw new IllegalArgumentException("Rate each checked entry once.");
       }

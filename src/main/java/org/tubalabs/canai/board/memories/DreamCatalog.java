@@ -43,7 +43,7 @@ public final class DreamCatalog {
           throw new CategoryRequiredException();
         }
         if (change.kind() == Kind.INSTRUCTIONS) {
-          return instructions(change, recovering, approval);
+          return instructions(change, expected, recovering, approval);
         }
       } else if (change.kind() == Kind.CATEGORY || change.kind() == Kind.INSTRUCTIONS) {
         throw new IllegalStateException("Only discovery may propose category changes.");
@@ -83,15 +83,15 @@ public final class DreamCatalog {
     return true;
   }
 
-  private boolean instructions(DreamFinding change, boolean recovering, Approval approval)
-      throws IOException {
+  private boolean instructions(DreamFinding change, String expected, boolean recovering,
+      Approval approval) throws IOException {
     final String name = change.category();
     final CategoryInstructionsDbo current = products.categoryInstructions(List.of(name)).getFirst();
-    if (!current.markdown().isEmpty()) {
+    if (!current.revision().equals(expected)) {
       return recovering && current.markdown().equals(change.content());
     }
     approval.record();
-    products.saveCategoryInstructions(name, change.content(), "");
+    products.saveCategoryInstructions(name, change.content(), expected);
     return true;
   }
 

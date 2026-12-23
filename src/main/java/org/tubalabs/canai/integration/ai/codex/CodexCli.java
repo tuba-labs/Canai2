@@ -49,6 +49,13 @@ class CodexCli {
       arguments.add("--approve-for-me");
       request.reportDirectory().ifPresent(path ->
           arguments.addAll(List.of("--add-dir", path.toAbsolutePath().toString())));
+    } else if (request.operation() == HarnessRequest.Operation.DREAM) {
+      arguments.addAll(List.of("--ephemeral", "--ignore-user-config", "--ignore-rules",
+          "-c", "project_doc_max_bytes=0", "-c", "skills.include_instructions=false",
+          "-c", "permissions.dream.filesystem={':minimal'='read',':workspace_roots'='read'}",
+          "-c", "default_permissions='dream'", "-c", "approval_policy='never'",
+          "-c", "web_search='disabled'", "-c", "agents.max_threads=1",
+          "--disable", "memories", "--disable", "hooks", "--disable", "plugins"));
     } else if (request.operation() == HarnessRequest.Operation.TEXT_ONLY) {
       arguments.addAll(CodexTextOnly.options(request.runDirectory()));
     } else {

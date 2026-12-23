@@ -1247,6 +1247,40 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void continuesDiscoveryWithinOneTicketWithoutReplayingCompletedPages() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = store.registerDream(new TicketDraft("Deep Dream", "", TicketPriority.LOW,
+        true, ENGINE, ENGINE).toBuilder().type(TicketType.DREAMING).build(), key -> {}).id();
+    final DreamAgent.Review review = mock(DreamAgent.Review.class);
+    when(dreams.open(board, id)).thenReturn(Optional.of(review));
+    when(review.source()).thenReturn(boards.sourceCheckoutDirectory(board));
+    final List<UUID> done = new ArrayList<>();
+    when(review.recorded(any())).thenAnswer(call -> done.contains(call.getArgument(0)));
+    when(review.stage(any(), any())).thenAnswer(call -> {
+      assertThat(done).doesNotContain((UUID) call.getArgument(0));
+      done.add(call.getArgument(0));
+      return done.size() < 2;
+    });
+    when(review.render()).thenAnswer(call -> prompts.forBoard(board).render(PromptType.DREAMING,
+        new PromptInput.Dream("Batch " + done.size(), true)));
+    when(harness.supportsBoardMcp()).thenReturn(true);
+    when(access.connect(eq(board), any())).thenReturn(Optional.of(mock(McpConnection.class)));
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.operation()).isEqualTo(HarnessRequest.Operation.DREAM);
+      assertThat(request.prompt()).contains("Batch " + done.size());
+      return completed("""
+          {"examined":"Testing","checked":[],"tickets":[],"files":[],"findings":[]}
+          """);
+    });
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(store.prompts().history(id)).hasSize(2);
+    verify(review).record(any());
+    verify(harness, times(2)).start(any());
+  }
+
+  @Test
   void yoloPlansExecutesAndArchivesOnLocalAcceptance(@TempDir Path local) throws IOException {
     assertThat(settings.yolo(board).enabled()).isFalse();
     assertThat(settings.yolo(board).planningRequired()).isTrue();

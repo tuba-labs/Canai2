@@ -31,7 +31,6 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
-import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
 import org.tubalabs.canai.integration.git.GitInvestigation;
 
 @Component
@@ -66,6 +65,12 @@ public final class DreamMaintenance {
     final DreamScope scope = DreamScope.discover(UUID.randomUUID(), Instant.now(), source,
         boards.boardCheckoutDirectory(board), commit, catalog, selection);
     return queue(board, journal, scope, settings.dreaming(board), true);
+  }
+
+  public TicketId reviewAll(BoardBaseDbo board) throws IOException {
+    return discover(board, settings.loadBranches(board).testingBranch()
+        .orElseThrow(() -> new IllegalArgumentException("Choose a testing branch.")),
+        Set.of(Kind.values()));
   }
 
   public synchronized TicketId runNow(BoardBaseDbo board) throws IOException {
@@ -113,12 +118,7 @@ public final class DreamMaintenance {
       return;
     }
     final DreamScope scope = planned.orElseThrow();
-    if (scope.fromTesting().isEmpty() && scope.archives().isEmpty() && scope.checks().isEmpty()) {
-      reports.record(board, journal, scope, new Dream("Initial baseline. No completed tickets "
-          + "or entries.", List.of(), List.of(), List.of()), false);
-    } else {
-      queue(board, journal, scope, policy, false);
-    }
+    queue(board, journal, scope, policy, false);
     reports.succeeded(board);
   }
 
