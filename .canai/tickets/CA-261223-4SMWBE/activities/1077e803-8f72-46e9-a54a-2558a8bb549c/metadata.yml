@@ -1,0 +1,10 @@
+ticketId: "CA-261223-4SMWBE"
+id: "1077e803-8f72-46e9-a54a-2558a8bb549c"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "be647ca6-5e28-431a-89ba-b5beb665ec7e"
+interval:
+  startMs: 0
+  endMs: 6768
+  activity: "OTHER"
+  source: "UNREPORTED"
