@@ -1,0 +1,16 @@
+ticketId: "CA-261223-FRD9DB"
+id: "fefeff2f-78a3-471b-b11d-c97d39d31615"
+timing:
+  started: "2026-12-23T01:43:42.922559200Z"
+  operation: "IMPLEMENTATION"
+  mode: "RESUMED"
+  milliseconds:
+    CHECKOUT: 482
+    INVOCATION: 7181
+    FIRST_INVOCATION: 3169
+    WORKSPACE: 335
+    LAUNCH: 15
+    SCHEDULING: 0
+    CLASSIFICATION: 3057
+    PROMPT: 612
+    FETCH: 1834

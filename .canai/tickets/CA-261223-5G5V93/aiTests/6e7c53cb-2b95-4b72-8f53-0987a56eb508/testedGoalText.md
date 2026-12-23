@@ -1,0 +1,1 @@
+When another progress update arrives, the count and displayed message update automatically without a page refresh.

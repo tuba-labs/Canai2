@@ -1,0 +1,10 @@
+ticketId: "CA-261223-FRD9DB"
+id: "cf22f6f7-00ff-4059-a3df-3866934a572c"
+iteration: 1
+stage: "DESIGN"
+exchange: "05f23050-34f2-404a-b85d-6d11dac0941f"
+interval:
+  startMs: 149675
+  endMs: 172719
+  activity: "PLANNING"
+  source: "REPORTED"

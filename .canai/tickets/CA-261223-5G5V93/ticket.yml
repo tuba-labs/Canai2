@@ -1,9 +1,8 @@
 id: "CA-261223-5G5V93"
-version: 3
+version: 5
 title: "Show the latest investigation update beside the progress count"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T01:31:06.9763254Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

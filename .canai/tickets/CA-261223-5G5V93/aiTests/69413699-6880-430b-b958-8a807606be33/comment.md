@@ -1,0 +1,2 @@
+Streamed a user message, an interim reply and an attempt change between progress entries.
+Observed: Four distinct headings retained the latest category, search, combined filter and retry messages. The chat messages and both attempt labels remained visible.

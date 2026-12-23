@@ -1,0 +1,13 @@
+entryId: "804a96f1-7d04-3384-90e0-f11ceb16b3fd"
+summary: "Check native disclosure visibility independently of child geometry."
+content: "Chrome can report a nonzero bounding rectangle for a list inside closed\
+  \ details. Verify the open state, the rendered height of the disclosure against\
+  \ its summary and checkVisibility() on a list item. Click the native marker and\
+  \ verify the visible entries after expansion."
+categories:
+- "Board layout"
+origin:
+  ticketId: "CA-261223-5G5V93"
+  exchange: "092df995-f03f-4e4b-83e9-d617eaae6712"
+  source: "4addcaa44c14442856898d2aade99e87d2e9695b"
+revision: "092df995-f03f-4e4b-83e9-d617eaae6712"

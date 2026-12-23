@@ -1,0 +1,2 @@
+Completed the conversation fixture, reloaded Chrome and navigated away and back to the same completed snapshot.
+Observed: Each time all four collapsed groups showed their own latest messages and counts of 4, 2, 1 and 2.

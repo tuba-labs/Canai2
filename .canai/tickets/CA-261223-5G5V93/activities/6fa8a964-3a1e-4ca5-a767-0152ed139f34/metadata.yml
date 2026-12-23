@@ -1,0 +1,10 @@
+ticketId: "CA-261223-5G5V93"
+id: "6fa8a964-3a1e-4ca5-a767-0152ed139f34"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "092df995-f03f-4e4b-83e9-d617eaae6712"
+interval:
+  startMs: 569686
+  endMs: 623884
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

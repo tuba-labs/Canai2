@@ -1,0 +1,10 @@
+ticketId: "CA-261223-5G5V93"
+id: "9da34f6e-5c79-4441-a1ae-28735c758305"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "092df995-f03f-4e4b-83e9-d617eaae6712"
+interval:
+  startMs: 370053
+  endMs: 378257
+  activity: "CODING"
+  source: "REPORTED"

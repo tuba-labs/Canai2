@@ -1,0 +1,2 @@
+Measured long text with an unbroken token at 1280 and 320 CSS pixels in dark and light Chrome sessions and clicked the disclosure marker.
+Observed: Text wrapped within the heading with zero horizontal overflow through the page. Literal markup stayed plain text. The marker opened and closed the history at both widths.

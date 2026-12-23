@@ -1,9 +1,9 @@
 id: "CA-261223-FRD9DB"
-version: 3
+version: 5
 title: "Clarify Product knowledge and Lessons in AI prompts and MCP descriptions"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "DESIGNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
