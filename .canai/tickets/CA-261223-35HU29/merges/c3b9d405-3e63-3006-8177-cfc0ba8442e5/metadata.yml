@@ -1,0 +1,9 @@
+ticketId: "CA-261223-35HU29"
+id: "c3b9d405-3e63-3006-8177-cfc0ba8442e5"
+source: "4c6902e1469ad0e3f1d5cf206738e51886db4539"
+inputs:
+  sourceBranch: "canai/CA-261223-35HU29"
+  source: "4c6902e1469ad0e3f1d5cf206738e51886db4539"
+  targetBranch: "test"
+  target: "c2ec54acee2a321f0bed5d3c65d52a001d6da167"
+publicationIteration: 1
