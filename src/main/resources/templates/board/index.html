@@ -203,6 +203,9 @@
                 <input type="hidden" name="ticketToken" th:value="${ticketToken}">
                 <p aria-live="polite">0 selected</p>
                 <button type="submit" disabled>Archive</button>
+                <button type="submit" value="statistics" disabled
+                        th:formaction="@{/r/{id}/investigations/statistics(id=${board.id})}"
+                        title="View token usage, time and estimated cost for checked investigations">Statistics</button>
                 <button type="submit" value="TRASH" disabled
                         th:formaction="@{/r/{id}/investigations/trash(id=${board.id})}">Trash…</button>
               </form>

@@ -62,9 +62,9 @@ export function setupBoardActions(board, mutate) {
     return progress;
   }
 
-  function showStatistics(count) {
+  function showStatistics(count, noun) {
     title.textContent = "Loading statistics";
-    status.textContent = count === 1 ? "1 selected ticket" : count + " selected tickets";
+    status.textContent = `${count} selected ${noun}${count === 1 ? "" : "s"}`;
     actions("done");
     const loading = bar("Loading statistics");
     dialog.showModal();
@@ -90,7 +90,7 @@ export function setupBoardActions(board, mutate) {
     if (button?.value === "statistics") {
       // Keep native navigation for the HTML report, bypassing the redirect-only save handler.
       event.stopPropagation();
-      showStatistics(checked.length);
+      showStatistics(checked.length, form.id === "investigation-actions" ? "investigation" : "ticket");
       return;
     }
     event.preventDefault();
