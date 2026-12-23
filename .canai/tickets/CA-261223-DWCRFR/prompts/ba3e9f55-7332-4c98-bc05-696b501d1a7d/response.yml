@@ -1,0 +1,18 @@
+ticketId: "CA-261223-DWCRFR"
+id: "ba3e9f55-7332-4c98-bc05-696b501d1a7d"
+successfullyCalled: true
+timestamp: "2026-12-23T13:53:28.6013626Z"
+tokenUse:
+  inputTokens: 4517
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 3289
+  testMs: 0
+  commandMs: 0
+  modelMs: 988
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00045570"

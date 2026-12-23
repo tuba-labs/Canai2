@@ -1,0 +1,25 @@
+id: "CA-261223-DWCRFR"
+version: 2
+title: "When there is a waiting tiket suggestion in an interview mark that the same\
+  \ way as an unread response and also have a button on the ticket to reject it so\
+  \ this marking disappears."
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T13:52:20.9803989Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

@@ -1,0 +1,16 @@
+ticketId: "CA-261223-DWCRFR"
+id: "63fbc268-b904-4c32-b9bf-2b9248ffe783"
+timing:
+  started: "2026-12-23T13:53:13.406135500Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 17
+    INVOCATION: 16530
+    SCHEDULING: 0
+    CHECKOUT: 419
+    PROMPT: 463
+    WORKSPACE: 8000
+    CLASSIFICATION: 3935
+    FIRST_INVOCATION: 11710
+    FETCH: 2382

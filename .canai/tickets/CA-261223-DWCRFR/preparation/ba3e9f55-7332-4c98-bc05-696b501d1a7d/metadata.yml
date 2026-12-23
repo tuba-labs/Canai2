@@ -1,0 +1,13 @@
+ticketId: "CA-261223-DWCRFR"
+id: "ba3e9f55-7332-4c98-bc05-696b501d1a7d"
+timing:
+  started: "2026-12-23T13:53:13.406135500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 30
+    PROMPT: 199
+    INVOCATION: 11710
+    STARTUP: 2102
+    FIRST_INVOCATION: 11710
+    MODEL_REQUEST: 13812

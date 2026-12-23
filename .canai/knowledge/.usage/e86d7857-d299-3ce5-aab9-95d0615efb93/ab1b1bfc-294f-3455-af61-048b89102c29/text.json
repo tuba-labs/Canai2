@@ -1,0 +1,1 @@
+{"entry":"e86d7857-d299-3ce5-aab9-95d0615efb93","summary":"Include activity timestamps in cached board rows when activity determines ordering.","content":"Map equality ignores row order. Put the sort key in the cached card from the same snapshot. A comment-only update must reorder cards even when the ticket version stays fixed.","recorded":"2026-12-23T13:52:07.007579400Z"}

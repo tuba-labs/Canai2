@@ -1,0 +1,13 @@
+ticketId: "CA-261223-KRMZ2Q"
+id: "7bbb3fea-fd89-4de3-971c-d78f649c8090"
+timing:
+  started: "2026-12-23T13:51:37.873635700Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 21965
+    FIRST_INVOCATION: 21965
+    LAUNCH: 27
+    STARTUP: 1994
+    PROMPT: 273
+    MODEL_REQUEST: 23959

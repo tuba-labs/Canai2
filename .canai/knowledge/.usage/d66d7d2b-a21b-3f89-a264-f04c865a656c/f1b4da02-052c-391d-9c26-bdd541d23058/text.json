@@ -1,0 +1,1 @@
+{"entry":"d66d7d2b-a21b-3f89-a264-f04c865a656c","summary":"Keep passive status intervals independent of operator actions and workflow decisions.","content":"Background status checks govern passive MCP and test coverage checks. Explicit MCP checks bypass the cache. Hook success or a testing branch change schedules fresh coverage.","recorded":"2026-12-23T13:52:06.435553700Z"}
