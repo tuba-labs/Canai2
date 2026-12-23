@@ -121,6 +121,7 @@
   --focus-ring: var(--green);
   --settings-tabs-background: var(--lane);
   --primary-hover: color-mix(in srgb, var(--green) 70%, var(--ink));
+  scrollbar-color: color-mix(in srgb, var(--ink) 65%, var(--paper)) transparent;
 }
 
 * { box-sizing: border-box; }
