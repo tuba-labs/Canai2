@@ -1,0 +1,8 @@
+ticketId: "CA-261223-LXLYNM"
+id: "04374cb6-18f1-407f-a162-f79ce4bc758a"
+goalId: "5fdaaebe-831e-4366-98d0-4748ea0b90dd"
+implementation:
+  exchange: "045f0407-715e-487b-b02e-26cf2b8639ef"
+  source: "a4f94078c47013f4fb85016e74ede7dde9913060"
+created: "2026-12-23T12:58:18.3812992Z"
+verdict: "PASSED"

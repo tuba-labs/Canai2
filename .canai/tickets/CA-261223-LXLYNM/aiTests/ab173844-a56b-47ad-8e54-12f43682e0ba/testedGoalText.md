@@ -1,0 +1,1 @@
+An implementation reply containing a justified Product update and an unsupported suggestion sends only the update to review.

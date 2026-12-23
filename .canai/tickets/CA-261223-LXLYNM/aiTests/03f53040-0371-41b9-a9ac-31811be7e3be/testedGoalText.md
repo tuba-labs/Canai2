@@ -1,0 +1,1 @@
+A Lesson with a repository-specific explanation but no supporting evidence is discarded.

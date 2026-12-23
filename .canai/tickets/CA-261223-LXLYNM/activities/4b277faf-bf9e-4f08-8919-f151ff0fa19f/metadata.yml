@@ -1,0 +1,10 @@
+ticketId: "CA-261223-LXLYNM"
+id: "4b277faf-bf9e-4f08-8919-f151ff0fa19f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "045f0407-715e-487b-b02e-26cf2b8639ef"
+interval:
+  startMs: 557945
+  endMs: 896067
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

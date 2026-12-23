@@ -1,0 +1,20 @@
+ticketId: "CA-261223-LXLYNM"
+id: "045f0407-715e-487b-b02e-26cf2b8639ef"
+successfullyCalled: true
+timestamp: "2026-12-23T13:22:44.7695538Z"
+tokenUse:
+  inputTokens: 16915597
+  cachedInputTokens: 16738235
+  outputTokens: 28734
+sessionId: "01a2a2fb-2a7b-7f33-a6e4-fe1dc027e218"
+timing:
+  elapsedMs: 1465880
+  testMs: 702498
+  commandMs: 52068
+  modelMs: 623217
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "9.26355000"

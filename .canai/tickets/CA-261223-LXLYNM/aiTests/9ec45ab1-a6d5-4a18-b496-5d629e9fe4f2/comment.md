@@ -1,0 +1,2 @@
+InvestigationControllerTest tried each missing and blank Product evidence field through stage_knowledge on initial and follow-up turns.
+Observed: All 12 incomplete calls left the conversation without a staged request.

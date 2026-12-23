@@ -1,0 +1,1 @@
+A Lesson with evidence but no explanation of its relevance to this repository is discarded.

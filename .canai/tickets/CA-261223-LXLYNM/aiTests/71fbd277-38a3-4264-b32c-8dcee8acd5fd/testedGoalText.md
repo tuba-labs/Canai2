@@ -1,0 +1,1 @@
+A complete investigation proposal reaches human review without an automatic quotation check.
