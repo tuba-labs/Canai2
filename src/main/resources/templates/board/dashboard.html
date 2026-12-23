@@ -31,7 +31,10 @@
         <label><input type="radio" name="range" value="custom">Custom</label>
       </div>
     </div>
-    <label class="field">Harness<select name="Harness"></select></label>
+    <div class="field">
+      <span id="harness-label">Harness</span>
+      <div class="segments" id="harness" role="radiogroup" aria-labelledby="harness-label"></div>
+    </div>
     <div id="custom" hidden>
       <label class="field">From (UTC)<input type="datetime-local" name="from" required disabled></label>
       <label class="field">Until (UTC)<input type="datetime-local" name="to" required disabled></label>
@@ -40,7 +43,10 @@
       <span id="category-label">Category</span>
       <div class="segments" id="category" role="radiogroup" aria-labelledby="category-label"></div>
     </div>
-    <label class="field">Model<select name="Model"></select></label>
+    <div class="field">
+      <span id="model-label">Model</span>
+      <div class="segments" id="model" role="radiogroup" aria-labelledby="model-label"></div>
+    </div>
     <div class="field">
       <span id="work-label">Work type</span>
       <div class="segments" id="work" role="radiogroup" aria-labelledby="work-label"></div>
