@@ -1,0 +1,2 @@
+Ran approvesWhileUnrelatedTicketUpdateOwnsItsWriteLock and TicketPublicationsTest.
+Observed: Approval finished during the exclusive ticket operation. The updated title and alias survived reload. A commit between evidence reads was included in the final decision.

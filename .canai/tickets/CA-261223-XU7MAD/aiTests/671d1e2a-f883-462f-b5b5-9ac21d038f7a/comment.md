@@ -1,0 +1,2 @@
+Ran replaysInterruptedApprovalAfterSurvivorWasWritten with a prepared merge journal and two reopens.
+Observed: Recovery completed the merge and retained one resolved instruction document across both reopens.

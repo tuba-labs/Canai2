@@ -1,0 +1,1 @@
+Changes to reviewed category instructions, knowledge entries or ticket associations invalidate the stale proposal before any merge is applied.

@@ -1,0 +1,2 @@
+Ran suppressesBothDirectionsUntilRelevantEvidenceChanges under an open ticket read.
+Observed: Rejection succeeded, blocked later approval and suppressed the reversed pair across reload and unrelated changes. Changed lesson content allowed a new proposal.

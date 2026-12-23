@@ -1,0 +1,2 @@
+Ran reload checks for a nonrecommended survivor with conflicting instructions and original active and archived links, plus chained merges.
+Observed: The selected name and resolved text persisted, the retired name resolved to the survivor and both original link records were unchanged.

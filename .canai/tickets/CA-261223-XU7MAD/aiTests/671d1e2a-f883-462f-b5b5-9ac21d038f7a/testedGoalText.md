@@ -1,0 +1,1 @@
+Interrupted category merges remain recoverable using the existing recovery mechanism.
