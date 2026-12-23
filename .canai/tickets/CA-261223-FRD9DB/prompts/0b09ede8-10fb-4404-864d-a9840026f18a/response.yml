@@ -1,0 +1,18 @@
+ticketId: "CA-261223-FRD9DB"
+id: "0b09ede8-10fb-4404-864d-a9840026f18a"
+successfullyCalled: true
+timestamp: "2026-12-23T01:40:31.5363473Z"
+tokenUse:
+  inputTokens: 4784
+  cachedInputTokens: 0
+  outputTokens: 13
+timing:
+  elapsedMs: 2690
+  testMs: 0
+  commandMs: 0
+  modelMs: 805
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00048490"
