@@ -20,8 +20,10 @@ public record TicketCancellationDbo(
     @NonNull Optional<TicketSubState> stoppedStep,
     @NonNull State state,
     @NonNull Optional<UUID> exchange,
-    @NonNull String explanation) implements TicketChild {
+    @NonNull String explanation,
+    Optional<TicketId> withdrawal) implements TicketChild {
   public TicketCancellationDbo {
+    withdrawal = withdrawal == null ? Optional.empty() : withdrawal;
     TicketFields.user(requestedBy);
     if (ticketVersion < 1
         || state != State.CANCELED && (state == State.QUEUED) == exchange.isPresent()

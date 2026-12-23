@@ -40,7 +40,8 @@ public record ReleaseReview(TicketGitRepoStorage store) {
     final boolean aiOnly = store.testing().enabled();
     for (final TicketMetadata ticket : store.tickets().listActive()) {
       if (ticket.type().implementation() && ticket.health().filter(state -> state.noChanges())
-          .isEmpty() && ticket.responseVersion() > 0) {
+          .isEmpty() && (ticket.responseVersion() > 0 || ticket.ticketSubState()
+              .filter(TicketStatus.RUNNING.substate().REVERTING::equals).isPresent())) {
         try {
           inspect(ticket.id(), Optional.empty(), blockers, warnings, aiOnly);
         } catch (final NoSuchElementException e) {

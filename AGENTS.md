@@ -69,9 +69,10 @@ For all UI changes, use the ui-design skill.
   A measured `timing.resourceWaitMs` in a prompt response is part of that run's elapsed time.
   When archiving an invalid reply, keep the failed step and exchange in the transition.
   Queue retries against the failed exchange.
-  Cancellation replaces the parked step with a versioned cleanup request. Claim it with its
-  prompt exchange before invoking a cleanup-capable harness. Archive only after the validated
-  result confirms cleanup, and save the explanation in the archive transaction.
+  Cancellation checks the ticket's testing publications under its worker lease. For published
+  changes, queue one linked withdrawal ticket in REVERTING for the revert agent. Archive the
+  original with its cancellation explanation. Discard its isolated workspace on a best-effort
+  basis. A failed publication check requires a retry before archiving.
   The optional current design is stored in `design.md` and moves with the ticket.
   Registration saves both engine choices and publishes initial category links, goals
   and attachments with the ticket. Read missing legacy engine choices from current

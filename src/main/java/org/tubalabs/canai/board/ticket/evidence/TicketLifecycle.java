@@ -73,6 +73,11 @@ public record TicketLifecycle(TicketMetadata ticket, List<TicketTransitionDbo> t
         && job.ticketVersion() == closing.ticketVersion())) {
       return Closure.CANCELED;
     }
+    if (previous.step().filter(STEPS.REVERTING::equals).isPresent()
+        && merge.filter(item -> item.withdrawalOf().isPresent() && item.verified().isPresent())
+            .isPresent()) {
+      return Closure.REVERTED;
+    }
     if (tested.isEmpty() || transitions.stream().filter(t -> t.status() == TicketStatus.TEST)
         .count() != ticket.responseVersion()) {
       return Closure.UNKNOWN;

@@ -4,11 +4,13 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
@@ -95,11 +97,17 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
   }
 
   List<String> reverts(TicketDbo ticket) {
-    return IntStream.rangeClosed(1, ticket.responseVersion())
-        .mapToObj(iteration -> execution.store().tested(ticket.id(), iteration)
+    final TicketMergeDbo merge = checkpoint();
+    final TicketId owner = merge.withdrawalOf().orElse(ticket.id());
+    final int iterations = execution.store().metadata(owner).responseVersion();
+    final List<String> tested = IntStream.rangeClosed(1, iterations)
+        .mapToObj(iteration -> execution.store().tested(owner, iteration)
             .flatMap(TicketMergeDbo::verified).orElseThrow(() ->
                 GitFailure.TESTED_MERGE_MISSING.failure()))
         .toList().reversed();
+    // A confirmed push may have been interrupted before its test iteration was recorded.
+    return merge.withdrawalOf().isPresent() && !tested.contains(merge.source())
+        ? Stream.concat(Stream.of(merge.source()), tested.stream()).toList() : tested;
   }
 
   String verify(Path workspace, MergeRefs refs, List<String> evidence, List<String> reverts) {

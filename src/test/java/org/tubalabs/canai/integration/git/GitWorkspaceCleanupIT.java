@@ -88,6 +88,20 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
   }
 
   @Test
+  void cancellationDiscardsOnlyTheOwnedWorkspace() throws IOException {
+    removal.discard(root.resolve("absent/workspace"), refs.sourceBranch());
+    final Path log = Files.writeString(root.resolve("run.log"), "preserve history");
+    Files.writeString(workspace.resolve("unpublished.txt"), "discard");
+    removal.discard(source, refs.sourceBranch());
+    assertThat(source.resolve(".git")).isDirectory();
+    removal.discard(workspace, refs.sourceBranch());
+    removal.discard(workspace, refs.sourceBranch());
+    assertThat(workspace).doesNotExist();
+    assertThat(log).hasContent("preserve history");
+    assertThat(merges.fetch(source, remote, "test")).isEqualTo(refs.target());
+  }
+
+  @Test
   void integratedPublicationSurvivesCleanupFixAndRevert() throws IOException {
     final String first = merges.integrated(source, refs);
     final TicketDbo running = checkpoint(refs, first);

@@ -47,6 +47,7 @@ final class FileTicketCancellations implements TicketCancellationService {
   private final Function<TicketId, Optional<TicketBlocker>> blockers;
   private final TicketRecoveries recoveries;
   private final AiTests aiTests;
+  private final TicketWithdrawals withdrawals;
 
   @Override
   public List<TicketCancellationDbo> history(TicketId id) {
@@ -73,7 +74,9 @@ final class FileTicketCancellations implements TicketCancellationService {
   public void request(TicketId id, long version, UUID blocker, String user, String comment) {
     board.at(id, dir -> {
       final TicketDbo ticket = tickets.find(id).orElseThrow();
-      if (ticket.version() != version || ticket.responseVersion() > 0
+      if (ticket.version() != version
+          || ticket.ticketSubState().filter(TicketStatus.RUNNING.substate().REVERTING::equals)
+              .isPresent()
           || ticket.releaseCandidate().isPresent() || ticket.maintenance().isPresent()
           || ticket.type() == TicketType.YOLO || ticket.type() == TicketType.DREAMING
           || ticket.health().filter(state -> state.investigating()).isPresent()
@@ -89,7 +92,8 @@ final class FileTicketCancellations implements TicketCancellationService {
         tickets.saveWithChildren(archive, (saved, write) -> records.stage(write,
             new TicketCancellationDbo(id, UUID.randomUUID(), saved.version(), user, board.now(),
                 ticket.ticketSubState(), State.CANCELED, Optional.empty(),
-                "Read-only check canceled. No repository cleanup required."), Optional.empty()));
+                "Read-only check canceled. No repository cleanup required.", Optional.empty()),
+            Optional.empty()));
         return null;
       }
       final TicketDbo canceling = ticket.toBuilder()
@@ -97,7 +101,7 @@ final class FileTicketCancellations implements TicketCancellationService {
           .ready(true).build();
       final TicketCancellationDbo queued = new TicketCancellationDbo(id, UUID.randomUUID(),
           Math.incrementExact(version), user, board.now(), ticket.ticketSubState(), State.QUEUED,
-          Optional.empty(), "");
+          Optional.empty(), "", Optional.empty());
       final Optional<AiReviewDbo> decision = aiTests.blocker(ticket.metadata()).map(item ->
           new AiReviewDbo(id, blocker, aiTests.revision(id).orElseThrow().source(),
               AiReviewDbo.Decision.CANCEL, user, board.now(), comment.strip()));
@@ -107,6 +111,30 @@ final class FileTicketCancellations implements TicketCancellationService {
           aiTests.stage(write, decision.orElseThrow());
         }
       });
+      return null;
+    });
+  }
+
+  @Override
+  public void archive(TicketCancellationDbo job, Optional<String> published) {
+    final TicketId id = job.ticketId();
+    board.at(id, directory -> {
+      if (current(id).filter(job::equals).isEmpty()
+          || job.state() != State.QUEUED && job.state() != State.RUNNING) {
+        throw changed();
+      }
+      final TicketDbo ticket = tickets.find(id).orElseThrow();
+      final Optional<TicketId> withdrawal = published.map(commit ->
+          withdrawals.queue(ticket, job, commit, key -> records.edit(id, job.id(), previous ->
+              previous.toBuilder().withdrawal(Optional.of(key)).build())));
+      final String explanation = withdrawal.map(key -> "Withdrawal queued in " + key.value() + ".")
+          .orElse("Canceled. No ticket changes were published to testing.");
+      final TicketCancellationDbo pending = current(id).orElseThrow();
+      final TicketDbo archive = ticket.toBuilder().status(TicketStatus.DONE)
+          .ticketSubState(Optional.empty()).ready(false).build();
+      tickets.saveWithChildren(archive, (saved, write) -> records.stage(write,
+          pending.toBuilder().ticketVersion(saved.version()).state(State.CANCELED)
+              .explanation(explanation).build(), Optional.of(pending)));
       return null;
     });
   }

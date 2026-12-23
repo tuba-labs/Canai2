@@ -10,6 +10,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
@@ -66,6 +67,11 @@ final class FileTickets implements TicketService, TicketHistoryService {
   }
 
   TicketDbo createTicket(TicketDraft draft, InitialChildren children) {
+    return createTicket(draft, UnaryOperator.identity(), children);
+  }
+
+  TicketDbo createTicket(TicketDraft draft, UnaryOperator<TicketDbo> initialize,
+                         InitialChildren children) {
     final Optional<SubtaskList> list = subtaskList(draft);
     final OffsetDateTime now = board.now();
     TicketId candidate = draft.candidateId().orElseGet(() -> ids.generateTicketId(now.toInstant()));
@@ -78,8 +84,8 @@ final class FileTickets implements TicketService, TicketHistoryService {
         if (draft.type() == TicketType.YOLO && !board.yoloEnabled.get()) {
           throw new IllegalArgumentException("YOLO tickets are disabled for this board.");
         }
-        final TicketDbo ticket = list.map(value -> draft.toBuilder().text(value.instructions())
-            .build()).orElse(draft).allocate(id, now);
+        final TicketDbo ticket = initialize.apply(list.map(value ->
+            draft.toBuilder().text(value.instructions()).build()).orElse(draft).allocate(id, now));
         final Path directory = board.headers.location(ticket.metadata());
         try (final TicketWrite write = board.writes().begin(id, directory)) {
           write.yaml("ticket.yml", ticket.metadata());

@@ -304,11 +304,11 @@
           : (feedback.attention == null ? 'Canceling' : feedback.attention.heading())}"></h2>
     <a href="#ticket-editor">Ticket details</a>
   </div>
-  <p th:if="${job.state.name() == 'QUEUED'}">Waiting for a harness that can perform repository cleanup.</p>
-  <p th:if="${job.state.name() == 'RUNNING'}">Cleaning up the ticket’s changes and branch.</p>
-  <p th:if="${cancellation.canceled() && job.exchange.isPresent()}" class="settings-note">Moved to history after cleanup.</p>
+  <p th:if="${job.state.name() == 'QUEUED' or job.state.name() == 'RUNNING'}">Checking for changes published to testing before archiving.</p>
   <th:block th:if="${cancellation.canceled()}">
     <div th:replace="~{fragments/markdown :: viewer(${job.explanation})}"></div>
+    <a th:if="${job.withdrawal.present}"
+       th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${job.withdrawal.get().value})}">View withdrawal ticket</a>
   </th:block>
   <th:block th:if="${job.failed()}">
     <dl th:replace="~{fragments/ticket-feedback :: diagnostic}"></dl>
@@ -333,14 +333,14 @@
 </section>
 
 <details th:fragment="cancelTicket" id="cancel-ticket" class="ticket-cancel"
-         th:if="${(editorTicket.responseVersion == 0 || editorTicket.maintenance.isPresent()) && editorTicket.type.name() != 'YOLO' && editorTicket.type.name() != 'DREAMING' && (editorTicket.health.isEmpty() || !editorTicket.health.get().investigating()) && editorTicket.releaseCandidate.isEmpty() && feedback.attention != null && feedback.attention.cancelReference.isPresent()}">
+         th:if="${editorTicket.ticketSubState.orElse(null)?.name() != 'REVERTING' && editorTicket.type.name() != 'YOLO' && editorTicket.type.name() != 'DREAMING' && (editorTicket.health.isEmpty() || !editorTicket.health.get().investigating()) && editorTicket.releaseCandidate.isEmpty() && feedback.attention != null && feedback.attention.cancelReference.isPresent()}">
   <summary>Cancel ticket</summary>
   <form method="post" th:action="@{/r/{id}/tickets/{key}/cancel(id=${board.id},key=${editorTicket.id.value})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="version" th:value="${editorVersion}">
     <input type="hidden" name="blocker" th:value="${feedback.attention.cancelReference.orElseThrow()}">
     <p th:if="${editorTicket.type.name() == 'TEST_FEATURE'}">Archive this read-only check.</p>
-    <p th:if="${editorTicket.maintenance.isEmpty() && editorTicket.type.name() != 'TEST_FEATURE'}">Cleanup removes unpublished ticket work and leaves the testing and candidate branches intact.</p>
+    <p th:if="${editorTicket.maintenance.isEmpty() && editorTicket.type.name() != 'TEST_FEATURE'}">Archive this ticket and discard its workspace. If changes reached testing, Canai will create a separate ticket to revert them.</p>
     <p th:if="${editorTicket.maintenance.isPresent()}">Archive the maintenance ticket. Any effects of prior attempts will remain.</p>
     <label th:if="${feedback.aiFailure()}" class="ticket-feedback-form-field">Decision comment (optional)
       <textarea rows="2" name="comment"></textarea>

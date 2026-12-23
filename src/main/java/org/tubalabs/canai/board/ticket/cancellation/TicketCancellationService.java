@@ -27,6 +27,9 @@ public interface TicketCancellationService {
 
   void retry(TicketId ticket, long version, UUID exchange, String confirmation);
 
+  /** Archive after checking testing. Queue a separate revert for the last published merge. */
+  void archive(TicketCancellationDbo job, Optional<String> published);
+
   Optional<TicketPromptRequestDbo> claim(TicketCancellationDbo queued, EngineChoice engine,
       RenderedPrompt prompt);
 
