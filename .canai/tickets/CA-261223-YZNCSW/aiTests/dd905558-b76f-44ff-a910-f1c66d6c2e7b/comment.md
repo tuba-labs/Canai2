@@ -1,0 +1,2 @@
+Switched the setting off in Chrome and restored the original settings in the stale submission test.
+Observed: Human counters, verdict controls and first-goal entry returned. Goals, AI evidence and the original human comment remained intact.

@@ -1,0 +1,1 @@
+Individual and bulk requests cannot create or replace human test responses for AI-only tickets, including submissions from stale pages. Existing human test history remains intact.

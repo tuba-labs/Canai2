@@ -1,0 +1,23 @@
+id: "24293640-cd77-343f-801f-a746aeef628e"
+sequence: 91
+ticket: "CA-261223-YZNCSW"
+proposal: !<update>
+  filename: "ba651705-61dd-436e-95fd-0c42b85f0517.md"
+  addCategories: []
+  removeCategories: []
+  content: "AI-only testing defaults off per board and applies only to tickets with\
+    \ AI tests enabled. Preserve registration goals, ticket selections, AI evidence\
+    \ and human test history. In Ready for RC, show eligible tickets’ results read-only\
+    \ and exclude them from human approval. Unable to test warns without blocking\
+    \ progression. Recovery tickets still require passing human tests. Code health\
+    \ reviews without source changes permit explicit human acceptance without a recorded\
+    \ verdict in AI-only mode. Release candidate testing and human release approval\
+    \ remain unchanged."
+origin:
+  ticketId: "CA-261223-YZNCSW"
+  exchange: "bfcbfa2c-9ba3-4a50-af18-f45cbbab4dae"
+  source: "bf3c67cc92faec60853765baf0cc8e2aff642d86"
+summary: "Keep AI-only ticket testing optional and preserve human recovery and release\
+  \ decisions."
+entryId: "ba651705-61dd-436e-95fd-0c42b85f0517"
+lesson: false

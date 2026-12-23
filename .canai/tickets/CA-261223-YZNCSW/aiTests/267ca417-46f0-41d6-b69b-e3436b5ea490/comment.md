@@ -1,0 +1,2 @@
+Checked mixed selections and statistics in Chrome and submitted a mixed approval in the controller test.
+Observed: Only the manual ticket was eligible and received approvals. Statistics included both tickets.

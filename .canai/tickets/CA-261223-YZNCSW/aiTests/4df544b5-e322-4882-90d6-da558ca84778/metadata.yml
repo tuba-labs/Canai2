@@ -1,0 +1,8 @@
+ticketId: "CA-261223-YZNCSW"
+id: "4df544b5-e322-4882-90d6-da558ca84778"
+goalId: "3e9ecbbf-950d-4be7-85f6-35652a93927f"
+implementation:
+  exchange: "bfcbfa2c-9ba3-4a50-af18-f45cbbab4dae"
+  source: "bf3c67cc92faec60853765baf0cc8e2aff642d86"
+created: "2026-12-23T03:37:50.6367909Z"
+verdict: "PASSED"

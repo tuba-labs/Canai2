@@ -1,0 +1,1 @@
+The AI-only testing setting is disabled by default, persists independently for each board and leaves existing ticket AI test selections and registration defaults unchanged.

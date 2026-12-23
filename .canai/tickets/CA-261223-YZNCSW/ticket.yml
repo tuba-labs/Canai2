@@ -1,9 +1,8 @@
 id: "CA-261223-YZNCSW"
-version: 7
+version: 9
 title: "Rename Manual test to Ready for RC and add optional AI-only ticket testing"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T01:23:03.8578304Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

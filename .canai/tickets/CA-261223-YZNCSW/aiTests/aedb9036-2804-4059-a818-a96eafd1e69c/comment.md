@@ -1,0 +1,2 @@
+Saved and reopened settings in Chrome. Controller tests checked a second board, investigation registration and independent defaults.
+Observed: AI-only testing started off, persisted per board and preserved ticket flags and the AI tests default.
