@@ -1,0 +1,9 @@
+ticketId: "CA-261223-GS4YTA"
+id: "0d9ea6f5-4ca6-3f01-872d-60594987e086"
+source: "0e022801e64eba39241e1c0e6f08bf92fcb1802f"
+inputs:
+  sourceBranch: "canai/CA-261223-GS4YTA"
+  source: "0e022801e64eba39241e1c0e6f08bf92fcb1802f"
+  targetBranch: "test"
+  target: "8f1baf881dbf3938ae9e2469e7420c1b9bd0f89d"
+publicationIteration: 1

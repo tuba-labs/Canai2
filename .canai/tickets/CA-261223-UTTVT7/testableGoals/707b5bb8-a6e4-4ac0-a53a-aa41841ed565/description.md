@@ -1,0 +1,1 @@
+SkillCatalogTest passes and still verifies that renaming a skill leaves its directory unchanged.
