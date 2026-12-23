@@ -1,0 +1,1 @@
+Investigator agreement ends review immediately with the accepted draft.

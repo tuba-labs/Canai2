@@ -1,0 +1,10 @@
+ticketId: "CA-261223-U6H9G7"
+id: "4240383f-345f-48dd-a950-3fdfa4887fca"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "2e317d30-6688-4bcf-94c4-079ed3ea2129"
+interval:
+  startMs: 280491
+  endMs: 635075
+  activity: "CODING"
+  source: "REPORTED"

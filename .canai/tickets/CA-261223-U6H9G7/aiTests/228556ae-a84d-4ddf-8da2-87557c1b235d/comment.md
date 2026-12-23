@@ -1,0 +1,2 @@
+Read the evaluation files from the isolated runtime after the three-rejection scenario.
+Observed: The local runs directory outside both checkouts contained the original, three numbered edits, three verdicts with distinct reasons and the investigator's final text.

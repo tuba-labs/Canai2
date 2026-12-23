@@ -1,0 +1,1 @@
+After three rejections, a seventh call returns the investigator’s final draft with agreed edits preserved.

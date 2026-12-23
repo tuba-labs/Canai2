@@ -1,0 +1,2 @@
+Captured editor requests after interview compaction, a failed reply and retry, and live chat steering.
+Observed: Fresh editor requests included the initial request, questions, filtered-row correction, confirmation, attachment name and draft. The live chat request included the latest instruction to include headers.
