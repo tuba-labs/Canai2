@@ -1,0 +1,1 @@
+Saving an arbitrary RGB value and edited instructions together persists both after reload. Saving empty instructions removes them, and selecting No color removes the category color.

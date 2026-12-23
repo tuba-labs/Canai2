@@ -1,0 +1,1 @@
+Repository skill Ask AI, ordinary investigations, existing knowledge suggestions and the individual ticket color picker retain their existing behavior. Category editing remains available when Knowledge is disabled, with restricted knowledge operations unavailable.

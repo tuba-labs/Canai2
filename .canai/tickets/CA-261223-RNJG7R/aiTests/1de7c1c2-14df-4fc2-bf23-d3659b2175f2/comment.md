@@ -1,0 +1,2 @@
+Ran reply contract, category removal and investigation controller tests.
+Observed: Edits, deletion and compatible combinations worked. A merge saved revised instructions and #318fbe on Interface. Invalid combinations were rejected.

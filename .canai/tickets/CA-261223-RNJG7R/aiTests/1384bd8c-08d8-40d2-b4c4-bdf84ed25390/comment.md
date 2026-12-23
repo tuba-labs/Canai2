@@ -1,0 +1,2 @@
+Ran CategoryRemovalTest and merge controller tests and exercised both review dialogs in Chrome.
+Observed: Reviews exposed affected records. Merge required conflict resolution and kept an alias. Deletion required a move or explicit consent, preserved ticket links and kept moved entry IDs and destination settings.

@@ -1,0 +1,2 @@
+Ran skill, ordinary investigation, knowledge review, ticket color and disabled Knowledge scenarios.
+Observed: Existing workflows passed. With Knowledge off, category edits applied while restricted evidence and deletion controls were absent and restricted deletion was rejected.

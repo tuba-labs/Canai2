@@ -1,0 +1,2 @@
+Opened and abandoned a keyboard-launched draft in Chrome and checked investigation storage and harness calls in MockMvc.
+Observed: The new window showed purpose guidance and editable introductory text. Opening it created no card or AI request. First send submitted the category context.

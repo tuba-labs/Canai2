@@ -1,0 +1,19 @@
+id: "37b5a19c-890a-3ef5-89ff-173276ea6f9c"
+sequence: 90
+ticket: "CA-261223-RNJG7R"
+proposal: !<update>
+  filename: "0e772080-4cce-33ab-8354-8de883c16f16.md"
+  addCategories: []
+  removeCategories: []
+  content: "Repository skill Ask AI uses only the editor draft, request and selected\
+    \ Lessons. Acceptance edits the draft and a person saves it. Category Write with\
+    \ AI opens a read-only investigation with the editor snapshot and permitted board\
+    \ evidence. The subject stays separate from Expertise. Recommendations remain\
+    \ accessible on their original replies until explicitly applied after review."
+origin:
+  ticketId: "CA-261223-RNJG7R"
+  exchange: "6bd9051b-eaec-4014-a78f-064f0208a458"
+  source: "408c231192609fe2f2339354e2b04f745df66762"
+summary: "Separate repository skill drafting from category investigations."
+entryId: "22ec2745-648a-3ea4-b037-cbf5b607f68d"
+lesson: false

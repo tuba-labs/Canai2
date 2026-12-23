@@ -1,0 +1,2 @@
+Counted browser application requests and checked catalog state before and after controller confirmation.
+Observed: Generating, previewing and dismissing left both categories intact. Explicit confirmation sent one application and saved the reviewed result.

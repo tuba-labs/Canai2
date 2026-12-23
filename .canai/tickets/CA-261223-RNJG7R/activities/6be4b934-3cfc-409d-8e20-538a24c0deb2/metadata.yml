@@ -1,0 +1,10 @@
+ticketId: "CA-261223-RNJG7R"
+id: "6be4b934-3cfc-409d-8e20-538a24c0deb2"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "6bd9051b-eaec-4014-a78f-064f0208a458"
+interval:
+  startMs: 2332331
+  endMs: 2361827
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

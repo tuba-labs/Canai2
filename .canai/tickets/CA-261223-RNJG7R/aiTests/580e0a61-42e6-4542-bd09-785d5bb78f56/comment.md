@@ -1,0 +1,2 @@
+Tested two catalog instances, controller conflict rendering and a simulated 409 in Chrome.
+Observed: A stale instruction revision or color blocked both writes. The saved values survived reopening and the editor retained the draft for comparison.

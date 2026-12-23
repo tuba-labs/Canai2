@@ -1,0 +1,8 @@
+ticketId: "CA-261223-RNJG7R"
+id: "7617e2e8-9bd1-44ae-8715-28535199b916"
+goalId: "f59367b9-2cac-42dc-85cd-c6e8eff2fbdb"
+implementation:
+  exchange: "6bd9051b-eaec-4014-a78f-064f0208a458"
+  source: "408c231192609fe2f2339354e2b04f745df66762"
+created: "2026-12-23T01:12:29.9657518Z"
+verdict: "PASSED"

@@ -1,0 +1,2 @@
+Checked desktop and 360–375 px layouts in isolated Chrome, both themes, keyboard interaction and rendered card contrast.
+Observed: Editor and dialogs fit without horizontal overflow. Enter and Escape worked, RGB values had text labels and minimum sampled card contrast was 6.32 to 1.
