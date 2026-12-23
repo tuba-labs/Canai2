@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
@@ -12,6 +13,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketProblems;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.notification.problems.BoardIssue.Area;
 import org.tubalabs.canai.app.settings.BoardMcpStatus;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
 import org.tubalabs.canai.problems.Problem;
@@ -19,10 +21,27 @@ import org.tubalabs.canai.problems.Problem;
 /** Only live board checks. Hook history has its own event and delivery faults stay local. */
 @Component
 @RequiredArgsConstructor
-final class BoardProblemSource {
+public final class BoardProblemSource {
   private final BoardTicketProblems tickets;
   private final BoardReadiness branches;
   private final BoardMcpStatus mcp;
+
+  public record Summary(String area, String subject, String description) {
+  }
+
+  /** Exclude raw diagnostics, paths and references to inaccessible tickets. */
+  public List<Summary> visible(BoardBaseDbo board, Predicate<TicketId> visible) {
+    final Snapshot snapshot = read(board);
+    final List<Summary> result = new ArrayList<>();
+    for (final BoardIssue issue : snapshot.issues()) {
+      if (!issue.subject().startsWith("CA-") || visible.test(new TicketId(issue.subject()))) {
+        result.add(new Summary(issue.area().name(), issue.subject(), issue.description()));
+      }
+    }
+    snapshot.unknown().forEach(area -> result.add(
+        new Summary(area.name(), "Board checks", "Current status unavailable")));
+    return List.copyOf(result);
+  }
 
   Snapshot read(BoardBaseDbo board) {
     final List<BoardIssue> issues = new ArrayList<>();

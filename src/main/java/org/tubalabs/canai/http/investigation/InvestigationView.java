@@ -15,6 +15,7 @@ import org.tubalabs.canai.app.investigation.InvestigationRunner;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.board.categories.CategoryChange;
+import org.tubalabs.canai.board.investigation.BacklogPlan;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
@@ -82,6 +83,7 @@ class InvestigationView {
           turn.message().order().orElse(null), turn.message().order().map(TicketOrder::template)
               .map(TicketTemplate::fields).orElse(null), exchange.id(),
           chat.header().privateChat() ? null : turn.saveRequest().orElse(null),
+          chat.header().privateChat() ? null : turn.backlogPlan().orElse(null),
           chat.header().sourceCategory().isPresent() ? turn.categoryChange().orElse(null) : null);
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
@@ -170,6 +172,7 @@ class InvestigationView {
                  List<PromotionDbo> promotions, List<Selection> pending, String metrics,
                  List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext,
                  boolean interview, TicketOrder order, TicketTemplateDbo preset, UUID exchange,
-                 KnowledgeRequest saveRequest, CategoryChange categoryChange) {
+                 KnowledgeRequest saveRequest, BacklogPlan backlogPlan,
+                 CategoryChange categoryChange) {
   }
 }

@@ -195,6 +195,8 @@ class ResourceLeaseManagerTest {
       queued("c", third, 2);
       when(clock.instant()).thenReturn(NOW.plusSeconds(18));
       assertThat(leases.occupancy().waiting()).isOne();
+      assertThat(leases.observePositions("c")).isEmpty();
+      assertThat(leases.observePositions("b")).containsEntry(second, 1);
       assertThat(last.isDone()).isFalse();
       assertThat(leases.positions("c")).isEmpty();
       assertThat(last.get(2, TimeUnit.SECONDS)).isEmpty();

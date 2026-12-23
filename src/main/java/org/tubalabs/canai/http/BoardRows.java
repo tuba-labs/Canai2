@@ -19,7 +19,7 @@ record BoardRows(Map<TicketId, Row> tickets) {
       Map<String, Estimate> estimates, Map<TicketId, Counts> reviews,
       Map<TicketId, Decision> waiting, Map<TicketId, String> titles, List<TicketId> promoting,
       Set<TicketId> hookSucceeded, Set<TicketId> included, Map<String, CardTint> colors,
-      Map<TicketId, String> retries) {
+      Map<TicketId, String> retries, boolean aiOnlyTesting) {
     final Map<TicketId, Row> rows = new HashMap<>();
     for (final BoardCard card : cards) {
       final TicketId id = card.ticket().id();
@@ -28,7 +28,8 @@ record BoardRows(Map<TicketId, Row> tickets) {
           .map(blocker -> titles.get(blocker.id())).toList();
       rows.put(id, new Row(card, running.queued().get(id), estimates.get(id.value()),
           reviews.get(id), decision, prerequisites, promoting.contains(id),
-          hookSucceeded.contains(id), included.contains(id), card.color(colors), retries.get(id)));
+          hookSucceeded.contains(id), included.contains(id), card.color(colors), retries.get(id),
+          aiOnlyTesting && card.manual().filter(ManualTestCard::eligible).isPresent()));
     }
     return new BoardRows(Map.copyOf(rows));
   }
@@ -47,7 +48,7 @@ record BoardRows(Map<TicketId, Row> tickets) {
 
   record Row(BoardCard card, String queue, Estimate progress, Counts reviews, Decision waiting,
              List<String> prerequisiteTitles, boolean promoting, boolean hookSucceeded,
-             boolean inCandidate, Optional<CardTint> color, String retry) {
+             boolean inCandidate, Optional<CardTint> color, String retry, boolean aiOnly) {
     public String tintStyle() {
       return color.map(value -> "--card-color: " + value.rgb()).orElse(null);
     }

@@ -250,6 +250,7 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("Test literal placeholders")))
         .andExpect(content().string(containsString("Template variables")))
         .andExpect(content().string(containsString("Preview a template")))
+        .andExpect(content().string(containsString("permanently deleted")))
         .andExpect(content().string(containsString("Final instructions")));
     doReturn(answer("{\"proposals\":[]}")).when(harness).start(any());
     mvc.perform(post(path + "/discover").session(session).param("token", token))
@@ -260,16 +261,19 @@ class MemoryControllerTest {
     mvc.perform(post(approval).session(session).param("token", token).param("survivor", "prompt"))
         .andExpect(status().isBadRequest());
     mvc.perform(post(approval).session(session).param("token", token).param("survivor", "prompt")
-        .param("resolution", "Check examples and rendered text.")).andExpect(redirectedUrl(path));
+        .param("resolution", "Check examples and rendered text.")).andExpect(redirectedUrl(path))
+        .andExpect(flash().attribute("knowledgeNotice", containsString("Permanently deleted")));
     assertThat(catalog.listCategories()).containsExactly("prompt", "workflow");
     assertThat(prompts.forBoard(board).render(PromptType.DESIGN, input).text())
         .containsOnlyOnce("Check examples and rendered text.")
         .containsOnlyOnce("Expand variables once.").containsOnlyOnce("Test literal placeholders")
         .doesNotContain("Keep template examples current.");
     assertThat(store.prompts().find(id, saved.id())).contains(saved);
-    mvc.perform(get("/r/templates/knowledge/lessons").param("category", "prompts"))
+    mvc.perform(get("/r/templates/knowledge/lessons").param("category", "prompt"))
         .andExpect(content().string(containsString("Test literal placeholders")));
     mvc.perform(get("/r/templates/knowledge/categories").param("category", "prompts"))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/r/templates/knowledge/categories").param("category", "prompt"))
         .andExpect(content().string(containsString("Check examples and rendered text.")));
   }
 
@@ -716,6 +720,50 @@ class MemoryControllerTest {
     Files.writeString(checkout.getParent().resolve("settings.yml"),
         "id: " + id + "\nname: Board " + id + "\ngitPath: fixture\n");
     return boards.find(id).orElseThrow();
+  }
+
+  @Test
+  void manuallyMergesIntoAnExistingCategoryWithoutDiscovery(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = register(boards, "manual");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final String editor = "/r/manual/knowledge/categories";
+    final String merge = "/r/manual/knowledge/merges/manual";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    catalog.createCategory("UI");
+    assertThat(mvc.perform(get(editor)).andReturn().getResponse().getContentAsString())
+        .doesNotContain(merge);
+    catalog.createCategory("Design");
+    final String html = mvc.perform(get(editor).param("category", "UI")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains(merge, "Merge and delete", "Choose a category",
+        "<option value=\"Design\"").doesNotContain("<option value=\"UI\"");
+    mvc.perform(post(merge).session(session).param("token", "wrong").param("category", "UI")
+        .param("revision", "").param("expectedColor", "").param("destination", "Design"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("revision", "").param("expectedColor", "").param("destination", "UI"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("revision", "").param("expectedColor", "").param("destination", "Unknown"))
+        .andExpect(status().isConflict());
+    settings.knowledgeEnabled(board, false);
+    assertThat(mvc.perform(get(editor)).andReturn().getResponse().getContentAsString())
+        .doesNotContain(merge);
+    mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("revision", "").param("expectedColor", "").param("destination", "Design"))
+        .andExpect(status().isConflict());
+    assertThat(catalog.listCategories()).containsExactly("Design", "UI");
+    settings.knowledgeEnabled(board, true);
+    mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
+        .param("revision", "").param("expectedColor", "").param("destination", "Design"))
+        .andExpect(redirectedUrl(editor + "?category=Design"));
+    assertThat(catalog.listCategories()).containsExactly("Design");
+    mvc.perform(get(editor).param("category", "UI")).andExpect(status().isNotFound());
+    mvc.perform(get(editor).param("category", "Design")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("<h2>Design</h2>")));
   }
 
   @Test

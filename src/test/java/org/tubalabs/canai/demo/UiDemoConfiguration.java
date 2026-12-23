@@ -99,7 +99,7 @@ class UiDemoConfiguration {
       final UiDemoTickets fixtures = new UiDemoTickets(tickets.forBoard(board));
       final UiDemoTickets.Seeded seeded = fixtures.seed(prompts.forBoard(board));
       UiDemoMemories.review(memories.suggestionsForBoard(board), prompts.forBoard(board),
-          seeded.manual());
+          seeded.manual(), seeded.implementation());
       UiDemoMemories.lessons(memories.lessonsForBoard(board), seeded.archived());
       final String boardUrl = "http://127.0.0.1:" + web.getWebServer().getPort()
           + "/r/" + board.id() + "/";

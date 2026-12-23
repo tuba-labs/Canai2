@@ -37,6 +37,7 @@ public final class FileTestResponses implements TicketTestResponseService {
   private final TicketDocument<TicketTestableGoalTestDbo> document;
   private final FileAttachments attachments;
   private final TicketDependencies dependencies;
+  private final TicketTesting testing;
 
   @Override
   public TicketTestableGoalTestDbo record(TicketId ticket, UUID goal, int version,
@@ -143,6 +144,7 @@ public final class FileTestResponses implements TicketTestResponseService {
     if (state.status() != TicketStatus.TEST || state.responseVersion() != version) {
       throw new TicketOptimisticLockingException("Testing iteration " + version + " is not open.");
     }
+    testing.requireHumanTesting(state);
   }
 
   @Override

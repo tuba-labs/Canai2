@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.prompts.BoardPromptService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -22,8 +23,11 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -74,9 +78,9 @@ final class UiDemoTickets {
         """);
     executionError(steps.IMPLEMENTING);
 
-    final TicketDbo awaiting = manualTest("Manual test · Awaiting results",
-        UiDemoMemories.IMPLEMENTATION);
-    final TicketDbo tested = manualTest("Manual test · Result recorded");
+    final TicketDbo awaiting = manualTest("Ready for RC · Awaiting results",
+        UiDemoMemories.IMPLEMENTATION, true);
+    final TicketDbo tested = manualTest("Ready for RC · Result recorded");
     final List<TicketTestableGoalDbo> testedGoals = store.goals().list(tested.id(), false);
     final TicketTestableGoalDbo failedGoal = testedGoals.getFirst();
     recordGoal(tested, failedGoal, TestResult.FAILED, "The saved filter was reset.");
@@ -87,7 +91,9 @@ final class UiDemoTickets {
       recordGoal(passed, goal, TestResult.PASSED, "Verified in manual testing.");
     }
     store.tickets().saveTicket(passed.toBuilder().status(TicketStatus.DONE).build());
-    return new Seeded(passed.id(), invalid, invalidMerge, awaiting.id());
+    final UUID exchange = store.prompts().history(awaiting.id()).getLast().request().id();
+    return new Seeded(passed.id(), invalid, invalidMerge, awaiting.id(),
+        store.promptResponses().find(awaiting.id(), exchange).orElseThrow().message());
   }
 
   private void typedQuestions(TicketSubState step) {
@@ -172,20 +178,42 @@ final class UiDemoTickets {
          "report":{"excitement":"AVERAGE",
            "paragraphs":["Board filters are saved.","Return to view them."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[]}
-        """);
+        """, false);
   }
 
-  private TicketDbo manualTest(String title, String implementation) {
-    final TicketDbo draft = store.register(draft(title, DESCRIPTION, TicketPriority.MEDIUM, false),
-        List.of(CATEGORY), GOALS, List.of(), AUTHOR);
+  private TicketDbo manualTest(String title, String implementation, boolean aiTests) {
+    final TicketDraft sample = draft(title, DESCRIPTION, TicketPriority.MEDIUM, false)
+        .toBuilder().aiTests(aiTests).build();
+    final TicketDbo draft = store.register(sample, List.of(CATEGORY), GOALS, List.of(), AUTHOR);
     final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
     final TicketDbo designing = startStep(draft, steps.DESIGNING);
     store.design().saveDesign(draft.id(), "Save the selected filter in board preferences.");
     final TicketDbo implementing = startStep(designing, steps.IMPLEMENTING);
-    report(implementing.id(), PromptType.IMPLEMENTATION, implementation,
+    final List<TicketTestableGoalDbo> goals = store.goals().list(draft.id(), false);
+    final String reply = aiTests
+        ? implementation.formatted(goals.getFirst().id(), goals.getLast().id()) : implementation;
+    report(implementing.id(), PromptType.IMPLEMENTATION, reply,
         new RunTiming(180000, 54000, 18000, OptionalLong.of(103000), OptionalLong.of(81000)));
-    return store.tickets().saveTicket(implementing.toBuilder().status(TicketStatus.TEST)
-        .ticketSubState(Optional.empty()).build());
+    final TicketDbo next = implementing.toBuilder().status(TicketStatus.TEST)
+        .ticketSubState(Optional.empty()).build();
+    return aiTests ? withEvidence(next, goals) : store.tickets().saveTicket(next);
+  }
+
+  private TicketDbo withEvidence(TicketDbo ticket, List<TicketTestableGoalDbo> goals) {
+    final TicketId id = ticket.id();
+    final ImplementationRevision revision = new ImplementationRevision(
+        store.prompts().history(id).getLast().request().id(), "c".repeat(40));
+    final TicketMergeDbo merge = new TicketMergeDbo(id, TicketMergeDbo.key(id), revision.source(),
+        Optional.empty(), Optional.empty()).toBuilder()
+        .implementation(Optional.of(revision)).build();
+    final AiTestDbo passed = new AiTestDbo(id, UUID.randomUUID(), goals.getFirst().id(),
+        goals.getFirst().text(), revision, ticket.created(), AiTestDbo.Verdict.PASSED,
+        "Reloaded the board and confirmed the priority filter stayed selected.", Optional.empty());
+    final AiTestDbo unable = new AiTestDbo(id, UUID.randomUUID(), goals.getLast().id(),
+        goals.getLast().text(), revision, ticket.created(), AiTestDbo.Verdict.UNABLE_TO_TEST,
+        "The sample board had no hidden tickets. Clear a filter that hides at least one ticket.",
+        Optional.empty());
+    return store.beginIntegration(ticket, merge, List.of(), List.of(passed, unable));
   }
 
   private void report(TicketId id, PromptType type, String reply, RunTiming timing) {
@@ -217,6 +245,7 @@ final class UiDemoTickets {
         () -> new ByteArrayInputStream((text + "\n").getBytes(UTF_8)));
   }
 
-  record Seeded(TicketId archived, TicketId invalidReply, TicketId invalidMerge, TicketId manual) {
+  record Seeded(TicketId archived, TicketId invalidReply, TicketId invalidMerge, TicketId manual,
+                String implementation) {
   }
 }

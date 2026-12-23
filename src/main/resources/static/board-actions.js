@@ -86,7 +86,8 @@ export function setupBoardActions(board, mutate) {
     const form = event.target;
     if (event.defaultPrevented ||
         !["approve-tests", "todo-actions", "investigation-actions"].includes(form.id)) return;
-    const checked = checkedSelection(form);
+    const checked = checkedSelection(form).filter(box =>
+      event.submitter?.value === "statistics" || !box.dataset.aiOnly);
     if (dialog.open || !checked.length) {
       event.preventDefault();
       return;

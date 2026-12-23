@@ -1,12 +1,14 @@
 package org.tubalabs.canai.board.memories;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
 import org.tubalabs.canai.board.categories.CategoryChange;
 import org.tubalabs.canai.board.categories.CategoryChange.Action;
 import org.tubalabs.canai.board.categories.CategoryInventory;
 import org.tubalabs.canai.board.categories.CategoryReview;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.CategoryUsage;
 
 /** Recheck the reviewed catalog and ticket links under the same locks as consolidation. */
 public final class CategoryApplication {
@@ -37,18 +39,20 @@ public final class CategoryApplication {
     synchronized (catalog) {
       catalog.requireWritable();
       if (change.action() == Action.MERGE) {
+        catalog.attachTickets(tickets);
         catalog.refresh();
         final CategoryInventory inventory = CategoryDiscussion.inventory(catalog, knowledge);
         tickets.reviewCategories(usage -> {
           final CategoryDiscussion context = new CategoryDiscussion(inventory.scan(usage),
               catalog.categoryColors(), catalog.aliases(), knowledge);
-          applyReviewed(context, name, change, choice);
+          applyReviewed(context, name, change, choice, usage);
         });
         return;
       }
       if (!tickets.checkpoint(() -> {
         catalog.refresh();
-        applyReviewed(CategoryDiscussion.read(tickets, catalog, knowledge), name, change, choice);
+        applyReviewed(CategoryDiscussion.read(tickets, catalog, knowledge), name, change, choice,
+            List.of());
         return true;
       })) {
         throw new MemoryReviewConflict("The board is busy. Try again.");
@@ -57,7 +61,7 @@ public final class CategoryApplication {
   }
 
   private void applyReviewed(CategoryDiscussion context, String name, CategoryChange change,
-      CategoryDecisionDbo choice) throws IOException {
+      CategoryDecisionDbo choice, List<CategoryUsage> usage) throws IOException {
     final CategoryPreview current = preview(context, name, change);
     if (!current.expected().equals(choice.expected())) {
       throw new MemoryReviewConflict("Category data changed. Close and review again.");
@@ -67,13 +71,13 @@ public final class CategoryApplication {
           current.color(), Optional.ofNullable(change.instructions())
               .orElse(current.selected().instructions()),
           Optional.ofNullable(change.color()).orElse(current.color()));
-      case MERGE -> merge(context, name, change, choice);
+      case MERGE -> merge(context, name, change, choice, usage);
       case DELETE -> remove(name, choice);
     }
   }
 
   private void merge(CategoryDiscussion context, String name, CategoryChange change,
-      CategoryDecisionDbo choice) throws IOException {
+      CategoryDecisionDbo choice, List<CategoryUsage> usage) throws IOException {
     final CategoryReview review = context.scan().propose(name, change.other(), change.reason());
     final CategoryInstructionsDbo keep = review.survivor(choice.survivor());
     final CategoryInstructionsDbo retire = keep.equals(review.recommended().document())
@@ -84,7 +88,7 @@ public final class CategoryApplication {
     final String color = context.color(keep.category());
     final CategoryEditDbo edit = new CategoryEditDbo(keep, text, color,
         Optional.ofNullable(change.color()).orElse(color));
-    catalog.consolidate(new CategoryMergeDbo(retire, keep, text, edit));
+    catalog.consolidate(new CategoryMergeDbo(retire, keep, text, edit), usage);
   }
 
   private void remove(String name, CategoryDecisionDbo choice) throws IOException {

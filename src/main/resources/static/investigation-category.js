@@ -31,7 +31,15 @@ export function categoryRequest(turn, post) {
       dialog.closedBy = "none";
       try {
         if (await post("category", fields, message => error.textContent = message)) {
-          dialog.close();
+          if (change.action === "MERGE") {
+            const retired = fields.survivor === data.selected.name ? data.other.name : data.selected.name;
+            const message = element("p", "Moved entries and ticket links to " + fields.survivor +
+              ". Permanently deleted " + retired + " and its aliases.", "chat-info");
+            message.setAttribute("role", "status");
+            dialog.replaceChildren(message, button("Close", () => dialog.close()));
+          } else {
+            dialog.close();
+          }
         } else if (!error.textContent) {
           error.textContent = "Check the conversation and reopen this review before trying again.";
         }
@@ -133,7 +141,8 @@ function compare(dialog, data, change, apply, fields) {
   }
   columns.append(values("Saved · " + other.name, other.instructions, otherColor));
   dialog.append(contents(selected), contents(other),
-    element("p", "All entries and ticket links resolve to the survivor. The retired name remains an alias."));
+    element("p", "All entries and ticket links move to the surviving category. " +
+      "The other category and its aliases are permanently deleted."));
   const label = element("label", "Surviving name");
   const survivor = element("select");
   for (const item of [selected, other]) survivor.add(new Option(item.name, item.name));

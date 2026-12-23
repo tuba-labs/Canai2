@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:with="heading=${investigation ? 'Investigation statistics' : 'Manual test statistics'},
+      th:with="heading=${investigation ? 'Investigation statistics' : 'Ready for RC statistics'},
                noun=${investigation ? 'investigation' : 'ticket'}">
 <head th:replace="~{layout :: head(${heading})}"></head>
 <body>
@@ -65,7 +65,7 @@
       <span th:fragment="investigationTime">Elapsed time runs from creation to the last run.
         Active time adds up all attempts, including retries, and excludes gaps between them.</span></p>
     <p class="settings-note" th:unless="${investigation}">Select a ticket to see its activity. Elapsed time runs from creation to this report.
-      Active time includes queues and excludes pauses, human input and manual testing.</p>
+      Active time includes queues and excludes pauses, human input and time in Ready for RC.</p>
     <div class="stat-scroll">
       <table class="work-table statistics" aria-labelledby="by-item">
         <thead>

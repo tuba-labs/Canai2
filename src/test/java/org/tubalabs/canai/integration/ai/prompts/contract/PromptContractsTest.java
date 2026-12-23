@@ -3,7 +3,11 @@ package org.tubalabs.canai.integration.ai.prompts.contract;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +40,7 @@ class PromptContractsTest {
         List.of(new PromptEngineChoice("codex", null, null)), List.of("Interface"), true);
     final PromptContracts.Preview preview = contracts.preview(kind);
     final ObjectNode schema = ResponseContract.JSON.readValue(contract.schema(), ObjectNode.class);
-    if (kind == ReplyKind.REWRITE || kind == ReplyKind.INVESTIGATION_TO_TICKETS) {
+    if (kind == ReplyKind.REWRITE) {
       assertThat(schema.withObject("/$defs/engine").remove("enum")).isNotNull();
     } else if (kind == ReplyKind.CLASSIFICATION) {
       assertThat(schema.withObject("/properties/categories/items").remove("enum")).isNotNull();
@@ -94,15 +98,12 @@ class PromptContractsTest {
   }
 
   @Test
-  void onlyDiscussionCanAskForPermissionAndCannotAuthorizeWrites() {
-    final ResponseContract discussion = contracts.discussion(true);
-    final List<String> examples = contracts.discussionPreview().examples();
-    examples.forEach(discussion::validate);
-    final String request = examples.getLast();
-    rejects(contracts.discussion(false), request);
-    rejects(discussion, request.replace("PRODUCT", "OTHER"),
-        request.replace("Board", "Board, Other"),
-        request.replace("\"kind\"", "\"approve\":true,\"kind\""));
+  void ordinaryRepliesCannotCarrySuggestionsOrApprovals() throws IOException {
+    final ResponseContract discussion = contract(ReplyKind.INVESTIGATION);
+    discussion.validate("{\"answer\":\"Review the proposed change.\"}");
+    rejects(discussion, "{\"answer\":\"OK\",\"saveRequest\":{\"kind\":\"PRODUCT\"}}",
+        "{\"answer\":\"OK\",\"approve\":true}",
+        ReplySchema.read("ticket-drafts").examples().getFirst());
   }
 
   @Test
@@ -119,7 +120,7 @@ class PromptContractsTest {
     discussion.validate(edit);
     contracts.categoryDiscussion(false).validate(edit);
     rejects(contracts.categoryDiscussion(false), delete);
-    rejects(contracts.discussion(true), delete, edit);
+    rejects(contract(ReplyKind.INVESTIGATION), delete, edit);
     rejects(discussion, edit.replace("EDIT", "DELETE"), edit.replace("EDIT", "MERGE"),
         edit.replace("#00A2ef", "red"), delete.replace("DELETE", "EDIT"));
   }
@@ -166,45 +167,52 @@ class PromptContractsTest {
   }
 
   @Test
-  void limitsProposedWorkToBoardEnabledTypesAndValidMaintenanceAccess() {
-    final ReplyKind kind = ReplyKind.INVESTIGATION_TO_TICKETS;
-    final List<PromptEngineChoice> engines = List.of(new PromptEngineChoice("codex", null, null));
-    final ResponseContract ordinary = contracts.forRequest(kind, engines, List.of());
-    final ResponseContract enabled = contracts.forRequest(kind, engines, List.of(), true);
-    final String single = contracts.preview(kind).examples().getFirst();
-    final String yolo = single.replace("IMPLEMENTATION", "YOLO");
-    rejects(ordinary, yolo);
-    enabled.validate(yolo);
-    ordinary.validate(single.replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION"));
-    rejects(enabled, single.replace("IMPLEMENTATION", "DREAMING"),
-        single.replace("IMPLEMENTATION", "MAINTENANCE"));
+  void limitsProposedWorkToDraftableTypesAndValidMaintenanceAccess() throws IOException {
+    final String single = ReplySchema.read("ticket-drafts").examples().getFirst();
+    draft(single.replace("IMPLEMENTATION", "YOLO"));
+    draft(single.replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION"));
+    assertThatThrownBy(() -> draft(single.replace("IMPLEMENTATION", "DREAMING")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> draft(single.replace("IMPLEMENTATION", "MAINTENANCE")))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  private PromptReply.Proposals draft(String json) throws IOException {
+    final ObjectNode input = TicketDraftSchema.input(
+        List.of(new PromptEngineChoice("codex", null, null)));
+    final Schema schema = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
+        .getSchema(input);
+    if (!schema.validate(ResponseContract.JSON.readTree(json)).isEmpty()) {
+      throw new IllegalArgumentException("Invalid draft input");
+    }
+    return TicketDraftSchema.parse(ResponseContract.JSON.readValue(json, new TypeReference<>() {}));
   }
 
   @Test
-  void newPlansRequireExplicitAssignmentsButOldOrdersRemainReadable() throws IOException {
+  void onlyHistoricalRepliesContainAssignments() throws IOException {
     final String legacy = """
         {"answer":"Estimated tickets: 2"}
         """;
     assertThat(ResponseContract.JSON.readValue(legacy, PromptReply.CreationPlan.class)
         .assignments()).isEmpty();
-    final ResponseContract contract = contracts.creationPlan();
-    final String example = ReplySchema.read(contract.version()).examples().getFirst();
-    contract.validate(example);
-    rejects(contract, legacy, example.replace("CA-260101-ABC234", "ABC234"),
-        example.replace("CA-260101-ABC234", "CA-260101-ABC234\",\"CA-260101-ABC234"));
+    final String previous = """
+        {"answer":"Estimated tickets: 1","assignments":[{"number":1,"title":"Storage",
+        "dependsOnTicketIds":["CA-260101-ABC234"]}]}
+        """;
+    assertThat(ResponseContract.JSON.readValue(previous, PromptReply.CreationPlan.class)
+        .assignments()).singleElement().satisfies(item -> assertThat(item.title())
+            .isEqualTo("Storage"));
+    rejects(contract(ReplyKind.INVESTIGATION), previous);
   }
 
   @Test
   void requiresExplicitDistinctEarlierNumbersForEveryProposal() throws IOException {
-    final ReplyKind kind = ReplyKind.INVESTIGATION_TO_TICKETS;
-    final ResponseContract contract = contracts.forRequest(kind,
-        List.of(new PromptEngineChoice("codex", null, null)), List.of());
-    final List<String> examples = contracts.preview(kind).examples();
+    final List<String> examples = ReplySchema.read("ticket-drafts").examples();
     assertThat(examples).hasSize(2);
-    final PromptReply.Proposals single = (PromptReply.Proposals) contract.validate(examples.get(0));
+    final PromptReply.Proposals single = draft(examples.get(0));
     assertThat(single.tickets()).singleElement()
         .satisfies(proposal -> assertThat(proposal.dependsOn()).isEmpty());
-    final PromptReply.Proposals graph = (PromptReply.Proposals) contract.validate(examples.get(1));
+    final PromptReply.Proposals graph = draft(examples.get(1));
     assertThat(graph.tickets()).extracting(PromptReply.Proposal::dependsOn)
         .containsExactly(List.of(), List.of(1), List.of(1), List.of(2, 3));
     final ObjectNode json = (ObjectNode) ResponseContract.JSON.readTree(examples.get(1));
@@ -213,21 +221,21 @@ class PromptContractsTest {
         .containsExactly("CA-260101-ABC234");
     final String field = "dependsOnTicketIds";
     second.remove(field);
-    rejects(contract, json.toString());
+    assertThatThrownBy(() -> draft(json.toString())).isInstanceOf(IllegalArgumentException.class);
     final PromptReply.Proposals legacy = ResponseContract.JSON.treeToValue(json,
         PromptReply.Proposals.class);
     assertThat(legacy.tickets().get(1).dependsOnTicketIds()).isEmpty();
     second.putArray(field).add("ABC234");
-    rejects(contract, json.toString());
+    assertThatThrownBy(() -> draft(json.toString())).isInstanceOf(IllegalArgumentException.class);
     second.putArray(field).add("CA-260101-ABC234").add("CA-260101-ABC234");
-    rejects(contract, json.toString());
+    assertThatThrownBy(() -> draft(json.toString())).isInstanceOf(IllegalArgumentException.class);
     second.putArray(field);
     second.remove("dependsOn");
-    rejects(contract, json.toString());
+    assertThatThrownBy(() -> draft(json.toString())).isInstanceOf(IllegalArgumentException.class);
     for (final String invalid : List.of("[0]", "[2]", "[3]", "[1,1]", "null", "[1.5]",
         "[\"1\"]", "1")) {
       second.set("dependsOn", ResponseContract.JSON.readTree(invalid));
-      rejects(contract, json.toString());
+      assertThatThrownBy(() -> draft(json.toString())).isInstanceOf(IllegalArgumentException.class);
     }
   }
 

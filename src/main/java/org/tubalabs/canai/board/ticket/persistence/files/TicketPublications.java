@@ -29,7 +29,7 @@ final class TicketPublications {
     }
   }
 
-  /** Never take ticket locks here. A ticket owner may be waiting for the catalog. */
+  /** Never wait for ticket locks here. A ticket owner may be waiting for the catalog. */
   synchronized <T> void review(IoSupplier<List<Path>> directories, Function<Path, T> read,
       CategoryDecision<T> decision) throws IOException {
     final Map<Path, T> scanned = new HashMap<>();

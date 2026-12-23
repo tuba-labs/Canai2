@@ -22,6 +22,8 @@ import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.BacklogChange;
+import org.tubalabs.canai.board.ticket.PlanReceiptDbo;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -35,6 +37,7 @@ import org.tubalabs.canai.board.ticket.TicketOriginDbo;
 import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
+import org.tubalabs.canai.board.ticket.actions.todo.SetPriorityAction;
 import org.tubalabs.canai.board.ticket.advice.BlockerMessages;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentService;
@@ -78,6 +81,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.board.ticket.persistence.testablegoal.FileGoals;
 import org.tubalabs.canai.board.ticket.persistence.testablegoal.FileTestResponses;
+import org.tubalabs.canai.board.ticket.persistence.testablegoal.TicketTesting;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketKnowledgeContextDbo;
@@ -134,6 +138,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final ChildRecords<HealthBatchDbo> healthBatches;
   private final ChildRecords<ManualHookDbo> manualHooks;
   private final ChildRecords<TicketOriginDbo> origins;
+  private final ChildRecords<PlanReceiptDbo> planReceipts;
   @Getter(AccessLevel.NONE)
   private final FileAttachments attachments;
   private final TicketCommentService comments;
@@ -152,6 +157,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final FileGoals goals;
   private final TicketTestResponseService testResponses;
   private final AiTests aiTests;
+  private final TicketTesting testing;
   private final TicketInputService input;
   private final TicketInputQuestionService inputQuestions;
   private final BlockerMessages blockerMessages;
@@ -201,6 +207,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     stale = live != null && live.displayStale();
     leases = live == null ? new FileTicketLeases(board) : new FileTicketLeases(board, live.leases);
     origins = new ChildRecords<>(board, documents.origins());
+    planReceipts = new ChildRecords<>(board, documents.planReceipts());
     recoveries = new TicketRecoveries(this, new ChildRecords<>(board, documents.recoveries()));
     blockerMessages = new BlockerMessages(new ChildRecords<>(board, documents.blockerMessages()));
     batches = new PromotionBatches(board, origins);
@@ -244,11 +251,12 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     }
     memories = new FileConnectedMemories(board, documents.ticketMemories());
     final ChildRecords<AiTestDbo> results = new ChildRecords<>(board, documents.aiTests());
+    testing = new TicketTesting(defaults, recoveries);
     goals = new FileGoals(board, documents.ticketGoals(), documents.testResponses().folder(),
-        results);
+        results, testing);
     aiTests = new AiTests(results, new ChildRecords<>(board, documents.aiReviews()), merges, goals);
     testResponses = new FileTestResponses(board, goals, documents.testResponses(), attachments,
-        dependencies);
+        dependencies, testing);
     final FileTicketInput interviews = new FileTicketInput(board, documents.interviewRounds(),
         new ChildRecords<>(board, documents.interviewQuestions()), attachments, prompts);
     input = interviews;
@@ -391,7 +399,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         .orElseGet(() -> board.metadata(directory).created()));
   }
 
-  public void resolveCategoriesWith(MemoryService catalog) {
+  public void resolveCategoriesWith(MemoryService catalog) throws IOException {
+    catalog.attachTickets(this);
     categories.resolveWith(catalog);
   }
 
@@ -409,6 +418,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.ticketCategories());
     board.writes().reviewCategories(board.locations::categoryReviewPaths,
         path -> new CategoryUsage(board.metadata(path), links.requireAll(path)), decision);
+  }
+
+  /** Called only within the stable review callback. */
+  public boolean mergeCategories(List<CategoryUsage> usage, Set<String> sources,
+      String destination, IoSupplier<Boolean> prepare) throws IOException {
+    return new TicketCategoryMerge(board, documents.ticketCategories(), sources, destination)
+        .apply(usage, prepare);
   }
 
   public record CategoryUsage(TicketMetadata ticket, List<TicketMemoryCategoryDbo> links) {
@@ -973,6 +989,49 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         goals.list(id, false),
         attachments.list(id).stream().filter(file -> file.target().isEmpty())
             .sorted(Comparator.comparing(TicketAttachmentDbo::id)).toList(), dependencies.list(id)));
+  }
+
+  /** Use the editor's locks, revisions and journal without touching goals or attachments. */
+  public boolean editBacklog(BacklogChange change, PlanReceiptDbo receipt, String childrenRevision,
+      String user) {
+    synchronized (dependencies) {
+      final TicketId id = change.ticket();
+      return readConsistently(id, () -> {
+        final TicketDbo ticket = core.find(id).orElseThrow();
+        final Children before = children(id);
+        final SetPriorityAction priority = new SetPriorityAction();
+        if (!receipt.ticketId().equals(id) || !priority.isAvailable(ticket.metadata())
+            || ticket.version() != receipt.version() || !before.revision().equals(childrenRevision)
+            || ticket.type() != TicketType.IMPLEMENTATION
+            && ticket.type() != TicketType.MICRO_IMPLEMENTATION
+            && ticket.type() != TicketType.MAINTENANCE) {
+          throw new TicketOptimisticLockingException("The ticket changed after review.");
+        }
+        final TicketDbo updated = change.priority().isEmpty() ? ticket
+            : priority.apply(ticket, change.priority());
+        final List<String> names = before.categories().stream()
+            .map(TicketMemoryCategoryDbo::categoryId).toList();
+        final List<String> selected = change.categories(names);
+        final List<TicketId> required = change.dependencies(before.dependsOn());
+        if (updated.equals(ticket) && names.equals(selected) && required.equals(before.dependsOn())) {
+          return false;
+        }
+        if (change.addDependencies().stream().anyMatch(link -> metadata(link).type() == TicketType.YOLO)
+            || !categories.aliases().selection(selected).equals(selected)) {
+          throw new IllegalArgumentException("Review changed categories or prerequisites.");
+        }
+        dependencies.validate(id, required);
+        final List<TicketMemoryCategoryDbo> links = categories.originals(id);
+        core.saveWithChildren(updated, (saved, write) -> {
+          dependencies.stage(write, id, before.dependsOn(), required);
+          if (!names.equals(selected)) {
+            categories.stageEdits(write, id, selected, links, user, board.now());
+          }
+          planReceipts.stage(write, receipt, Optional.empty());
+        });
+        return true;
+      });
+    }
   }
 
   public TicketDbo edit(TicketId id, Edit edit) {

@@ -41,10 +41,10 @@ class AnswerPreviewTest {
   }
 
   @Test
-  void preservesOnlyTheAnswerWhileARequestStreams() {
+  void preservesOnlyTheAnswerWhileACategoryChangeStreams() {
     final AnswerPreview preview = new AnswerPreview();
-    preview.append("{\"answer\":\"Done\", \"save");
-    preview.append("Request\":{\"summary\":\"Advice\"}}");
+    preview.append("{\"answer\":\"Done\", \"category");
+    preview.append("Change\":{\"action\":\"DELETE\",\"reason\":\"Unused\"}}");
     assertThat(preview.answer()).isEqualTo("Done");
   }
 
@@ -52,6 +52,7 @@ class AnswerPreviewTest {
   void suppressesOtherShapesMalformedStringsAndAmbiguousReplies() {
     for (final String json : List.of("{\"progress\":null,\"message\":\"test\"}",
         "{\"wrapper\":{\"answer\":\"wrong\"}}", "{\"answer\":\"a\",\"answer\":\"b\"}",
+        "{\"answer\":\"Done\",\"saveRequest\":{}}",
         "{\"answer\":42}", "{\"answer\":\"x\\u0X", "{\"answer\":\"x\\z",
         "{\"answer\":\"x\\ud800!\"", "{\"answer\":\"x\\udfff", "{\"answer\":\"a\nb\"}")) {
       final AnswerPreview preview = new AnswerPreview();

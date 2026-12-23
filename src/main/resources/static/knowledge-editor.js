@@ -13,6 +13,18 @@ bindEditors();
 const filter = document.querySelector(".entry-filter");
 if (filter) bindEntryFilter(filter, bindEditors);
 
+const merge = document.getElementById("category-merge");
+if (merge) {
+  const open = document.getElementById("merge-category");
+  open.hidden = false;
+  open.onclick = () => {
+    merge.querySelector("[data-submit-error]")?.remove();
+    merge.querySelector("form").reset();
+    merge.showModal();
+  };
+  merge.querySelector("button[type=button]").onclick = () => merge.close();
+}
+
 const editor = document.getElementById("category-editor");
 if (editor) {
   const { color, noColor } = editor.elements;

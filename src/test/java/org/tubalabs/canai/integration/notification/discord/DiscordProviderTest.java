@@ -70,7 +70,7 @@ class DiscordProviderTest {
 
   @ParameterizedTest
   @CsvSource({"NEEDS_INPUT,Needs human input,Needs human input",
-      "MANUAL_TEST,Ready for manual testing,Ready for manual testing · iteration 2",
+      "MANUAL_TEST,Ready for RC,Ready for RC · iteration 2",
       "EXECUTION_FAILURE,Execution failure,Invalid AI reply",
       "TICKET_CLOSED,Ticket closed,Ticket cancelled",
       "INVESTIGATION_ANSWER,Investigation answer available,Answer available · turn 3",

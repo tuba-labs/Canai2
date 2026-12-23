@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.tubalabs.canai.board.ticket.PlanReceiptDbo;
 import org.tubalabs.canai.board.ticket.TicketDependencyDbo;
 import org.tubalabs.canai.board.ticket.TicketOriginDbo;
 import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
@@ -49,7 +50,8 @@ import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 @Configuration
 public class TicketDocuments {
   public List<TicketDocument<?>> children() {
-    return List.of(healthBatches(), dependencies(), origins(), recoveries(), maintenanceEvents(),
+    return List.of(healthBatches(), dependencies(), origins(), planReceipts(), recoveries(),
+        maintenanceEvents(),
         releaseMembers(), candidateTickets(), candidateGoals(), candidateEvents(),
         merges(), checkoutRefreshes(), dependencyReviews(),
         repairs(), reportImages(), ticketComments(), ticketAttachments(), ticketCategories(),
@@ -80,6 +82,11 @@ public class TicketDocuments {
   @Bean
   public TicketDocument<TicketRecoveryDbo> recoveries() {
     return new TicketDocument<>(TicketRecoveryDbo.class, "recoveries");
+  }
+
+  @Bean
+  public TicketDocument<PlanReceiptDbo> planReceipts() {
+    return new TicketDocument<>(PlanReceiptDbo.class, "planReceipts");
   }
 
   @Bean

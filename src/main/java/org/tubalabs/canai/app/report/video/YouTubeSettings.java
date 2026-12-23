@@ -35,7 +35,7 @@ public class YouTubeSettings {
       try {
         store.job(exchange).ifPresent(job -> pending.add(job.ticket() + " · " + job.iteration()
             + " · " + job.problem().orElse(job.upload().isEmpty()
-                ? "Waiting for manual testing" : "Queued")));
+                ? "Waiting for Ready for RC" : "Queued")));
       } catch (final IOException | RuntimeException e) {
         pending.add("Unreadable local delivery " + exchange);
       }

@@ -41,7 +41,7 @@ record SelectedTest(TicketId id, int iteration) {
     return store.readSnapshot(id, () -> {
       final TicketMetadata ticket = store.metadata(id);
       if (ticket.status() != TicketStatus.TEST || ticket.responseVersion() != iteration) {
-        throw new TicketOptimisticLockingException("Stale Manual test iteration for " + id);
+        throw new TicketOptimisticLockingException("Stale Ready for RC iteration for " + id);
       }
       final List<String> categories = store.categories().list(id).stream()
           .map(TicketMemoryCategoryDbo::categoryId).toList();

@@ -14,6 +14,8 @@ import java.util.stream.Stream;
 import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.CategoryUsage;
 
 /** Serializes catalog writes. Review writers take the review monitor before this monitor. */
 final class RepositoryMemoryService implements MemoryService {
@@ -23,6 +25,7 @@ final class RepositoryMemoryService implements MemoryService {
   private RepositoryMemorySuggestionService reviews;
   private volatile MemoryCache cache;
   private KnowledgeVersion version;
+  private TicketGitRepoStorage tickets;
   private volatile boolean refreshRequired;
 
   RepositoryMemoryService(MemoryFiles files) throws IOException {
@@ -161,7 +164,21 @@ final class RepositoryMemoryService implements MemoryService {
     final MemoryCache loaded = new CatalogLoader(staged, suggestions).load(recovered);
     files = staged;
     publish(loaded);
-    refreshRequired = false;
+    final Optional<CategoryMergeDbo> pending = instructionFiles.merges().pending();
+    if (pending.isEmpty()) {
+      refreshRequired = false;
+    } else if (tickets != null) {
+      tickets.reviewCategories(usage -> finishMerge(pending.orElseThrow(), usage, true));
+    }
+  }
+
+  @Override
+  public synchronized void attachTickets(TicketGitRepoStorage store) throws IOException {
+    forCheckout(this, store.checkout());
+    tickets = store;
+    if (refreshRequired && instructionFiles.merges().pending().isPresent()) {
+      refresh();
+    }
   }
 
   @Override
@@ -254,11 +271,28 @@ final class RepositoryMemoryService implements MemoryService {
     return cache.aliases();
   }
 
-  synchronized void consolidate(CategoryMergeDbo approval) throws IOException {
+  synchronized void consolidate(CategoryMergeDbo approval, List<CategoryUsage> usage)
+      throws IOException {
     requireWritable();
-    invalidate();
-    instructionFiles.merges().prepare(approval);
+    final String key = MemoryCategoryName.key(approval.retired().category());
+    final CardTint color = cache.colors().get(key);
+    final CategoryMergeDbo plan = approval.toBuilder().version(current().revision())
+        .retiredColor(color == null ? "" : color.rgb()).build();
+    finishMerge(plan, usage, false);
+  }
+
+  private void finishMerge(CategoryMergeDbo plan, List<CategoryUsage> usage, boolean recovery)
+      throws IOException {
+    final CategoryTransfer transfer = new CategoryTransfer(files, cache, plan);
+    transfer.apply(tickets, usage, () -> {
+      if (!recovery) {
+        instructionFiles.merges().prepare(plan);
+      }
+      invalidate();
+      return true;
+    });
     refresh();
+    LessonService.invalidateOthers(this, files.root());
   }
 
   synchronized void removeCategory(CategoryContents reviewed, Optional<String> destination)
@@ -298,6 +332,31 @@ final class RepositoryMemoryService implements MemoryService {
   @Override
   public synchronized void saveCategory(String category, String revision, String expectedColor,
       String markdown, String color) throws IOException {
+    final CategoryInstructionsDbo current = reviewedCategory(category, revision, expectedColor);
+    final CategoryEditDbo edit = new CategoryEditDbo(current, markdown, expectedColor,
+        CardTint.fromRgb(color).map(CardTint::rgb).orElse(""));
+    invalidate();
+    instructionFiles.edits().prepare(edit);
+    refresh();
+  }
+
+  @Override
+  public synchronized void mergeCategory(String category, String revision, String expectedColor,
+      String destination) throws IOException {
+    final CategoryInstructionsDbo retired = reviewedCategory(category, revision, expectedColor);
+    if (!listCategories().contains(destination)) {
+      throw new MemoryReviewConflict("Choose an existing category. Reload the category list.");
+    }
+    final CategoryInstructionsDbo survivor = categoryInstructions(List.of(destination)).getFirst();
+    if (tickets == null) {
+      throw new IOException("Open the board ticket store before merging categories.");
+    }
+    final CategoryMergeDbo plan = new CategoryMergeDbo(retired, survivor, survivor.markdown());
+    tickets.reviewCategories(usage -> consolidate(plan, usage));
+  }
+
+  private CategoryInstructionsDbo reviewedCategory(String category, String revision,
+      String expectedColor) throws IOException {
     requireWritable();
     refresh();
     final String key = MemoryCategoryName.key(category);
@@ -309,11 +368,7 @@ final class RepositoryMemoryService implements MemoryService {
       throw new MemoryReviewConflict(
           "Category changed. Compare your draft with the saved values before trying again.");
     }
-    final CategoryEditDbo edit = new CategoryEditDbo(current, markdown, rgb,
-        CardTint.fromRgb(color).map(CardTint::rgb).orElse(""));
-    invalidate();
-    instructionFiles.edits().prepare(edit);
-    refresh();
+    return current;
   }
 
   @Override

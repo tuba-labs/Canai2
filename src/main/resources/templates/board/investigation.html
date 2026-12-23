@@ -26,7 +26,7 @@
               aria-haspopup="dialog" th:if="${sourceCategory != null}"
               th:attr="data-name=${sourceCategory.name},data-color=${sourceCategory.color},data-instructions=${sourceCategory.instructions}"
               th:text="|Category · ${sourceCategory.name}|"></button>
-      <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only <span id="revision"></span></div>
+      <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only repository <span id="revision"></span></div>
       <div id="yolo-warning" th:hidden="${!chat.yolo}" role="status">
         <strong>YOLO · Unrestricted server access</strong>
         <p>Anyone with board access can authorize commands without a sandbox or routine permission prompts.
@@ -184,7 +184,13 @@
         YOLO tickets stay unready, even with Mark ready.
         Unrestricted Codex execution can permanently delete server data or restart the server.
         Each attempt requires separate human authorization.</p>
-      <p>The AI will use this conversation and ask only if a decision affects what to build.</p>
+      <label class="settings-row">
+        <span class="settings-label">Requirements</span>
+        <span class="settings-control">
+          <span><input type="checkbox" id="skip-interview"> Skip interview</span>
+          <span class="settings-note">Leave unresolved decisions as open questions.</span>
+        </span>
+      </label>
       <div class="settings-row" role="group" aria-labelledby="ticket-mode">
         <span id="ticket-mode" class="settings-label">Output</span>
         <div class="settings-control">

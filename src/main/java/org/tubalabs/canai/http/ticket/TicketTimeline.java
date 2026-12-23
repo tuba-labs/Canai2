@@ -66,7 +66,7 @@ final class TicketTimeline {
     return switch (status.name()) {
       case "TODO" -> "To do";
       case "RUNNING" -> "Running" + step.map(value -> " · " + step(value)).orElse("");
-      case "TEST" -> "Manual test";
+      case "TEST" -> "Ready for RC";
       case "DONE" -> "Done";
       default -> throw new IllegalArgumentException("Unknown ticket stage.");
     };

@@ -8,11 +8,11 @@ import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptEngineChoice;
 
-final class RewriteEngines {
+public final class RewriteEngines {
   private RewriteEngines() {
   }
 
-  static List<PromptEngineChoice> choices(HarnessRegistry registry, List<EngineChoice> current) {
+  public static List<PromptEngineChoice> choices(HarnessRegistry registry, List<EngineChoice> current) {
     final Set<EngineChoice> choices = new LinkedHashSet<>();
     for (final Harness harness : registry.all()) {
       choices.add(new EngineChoice(harness.id(), null, null));

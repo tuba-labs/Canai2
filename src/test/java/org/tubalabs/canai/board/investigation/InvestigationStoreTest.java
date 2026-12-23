@@ -30,6 +30,36 @@ class InvestigationStoreTest {
   }
 
   @Test
+  void keepsHistoricalAnswersDecisionsAndBreakdownsReadable() throws IOException {
+    final UUID id = store.create("Saved investigation").id();
+    final TurnDbo answer = store.begin(store.read(id), Kind.CHAT, "Priority", List.of(),
+        Optional.empty());
+    final Path path = files.attempt(answer, store.exchanges().latest(answer));
+    files.writeText(path.resolve("response.txt"), """
+        {"answer":"Start here.","saveRequest":{"kind":"PRODUCT","category":"Board",
+        "summary":"Priorities","content":"Check blocked tickets first."}}
+        """);
+    store.exchanges().finish(answer, Status.COMPLETED, Optional.of(UUID.randomUUID()),
+        Optional.empty());
+    assertThat(store.read(id).latest().orElseThrow().saveRequest().orElseThrow().summary())
+        .isEqualTo("Priorities");
+    files.writeText(path.resolve("knowledge.yml"), "decision: REJECT\n");
+    final TurnDbo breakdown = turn(store.read(id).header(), 2, Kind.BREAKDOWN, Status.COMPLETED, 3);
+    files.writeText(files.turn(breakdown).resolve("message.md"), "Tickets");
+    files.writeText(files.attempt(breakdown, store.exchanges().latest(breakdown))
+        .resolve("response.txt"), """
+        {"tickets":[{"title":"Search","text":"Apply","categories":[],"attachmentIds":[],
+          "designEngine":{"harness":"fixture"},"implementationEngine":{"harness":"fixture"},
+          "proposedTestableGoals":["Search by ID"],"dependsOn":[]}]}
+        """);
+    final Conversation history = store.read(id);
+    assertThat(history.turns().getFirst().saveRequest()).isEmpty();
+    assertThat(history.turns().getFirst().answer()).isEqualTo("Start here.");
+    assertThat(history.latest().orElseThrow().proposals()).singleElement().satisfies(draft ->
+        assertThat(draft.title()).isEqualTo("Search"));
+  }
+
+  @Test
   void legacyRecordsStayReadOnlyEvenWhenYoloIsAvailable() throws IOException {
     final InvestigationDbo existing = investigation("Legacy", 1);
     final Path file = files.home(existing.id()).resolve("investigation.yml");

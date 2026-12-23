@@ -10,6 +10,10 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClient;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -20,6 +24,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
+import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
@@ -126,12 +131,30 @@ final class UiDemoHarness implements Harness {
         && request.prompt().contains("This is an independent advice conversation.")) {
       return advice(request);
     }
+    if (request.prompt().contains("Decide whether this investigation needs")) {
+      final UUID thread = request.thread().map(value -> value.id()).orElseGet(UUID::randomUUID);
+      return new DemoRun(CompletableFuture.completedFuture(new HarnessResult(
+          "{\"answer\":\"The requirements are clear.\",\"questions\":[]}", Optional.of(ENGINE),
+          Optional.empty(), Optional.of(thread))));
+    }
+    if (request.prompt().startsWith("Approved scope (data)")) {
+      return new DemoRun(CompletableFuture.supplyAsync(() -> {
+        stage(request, "submit_ticket_batch", """
+            {"tickets":[{"number":1,"title":"Restore board filters","text":"Save the filter.",
+            "work":{"type":"IMPLEMENTATION","scope":"","resource":""},"categories":["Board"],
+            "attachmentIds":[],"goals":["Reload and check the filter."],"dependsOn":[],
+            "dependsOnTicketIds":[]}],
+            "complete":true,"remaining":""}
+            """);
+        return result("Submitted.");
+      }, CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS)));
+    }
     if (request.responseText().isPresent()) {
       return chat(request, request.responseText().get());
     }
     if (request.thread().isPresent()) {
       request.progress().accept(new HarnessProgress(OptionalInt.empty(), "Checking the board"));
-      return new DemoRun(CompletableFuture.supplyAsync(UiDemoHarness::suggestion,
+      return new DemoRun(CompletableFuture.supplyAsync(() -> suggestion(request),
           CompletableFuture.delayedExecutor(1200, TimeUnit.MILLISECONDS)));
     }
     if (request.access() == Access.REPOSITORY_CLEANUP) {
@@ -198,11 +221,34 @@ final class UiDemoHarness implements Harness {
     return new DemoRun(result);
   }
 
-  private static HarnessResult suggestion() {
-    final String message = "{\"tickets\":[" + REWRITE.strip().replaceFirst("}$",
-        ", \"attachmentIds\":[], \"dependsOn\":[], \"dependsOnTicketIds\":[]}") + "]}";
-    return new HarnessResult(message, Optional.of(ENGINE), Optional.empty(),
-        Optional.of(UUID.randomUUID()));
+  private static HarnessResult suggestion(HarnessRequest request) {
+    final Matcher limit = Pattern.compile("Maximum tickets: (\\d+)\\.").matcher(request.prompt());
+    if (request.prompt().contains("Call propose_backlog_plan once.") && limit.find()) {
+      stage(request, "propose_backlog_plan", """
+          {"objective":"Keep the board filter","consequences":"Register one ticket.",
+           "maximum":%s,"create":["IMPLEMENTATION"],"targets":[],"priorities":[],
+           "categories":[],"dependencies":[],"assignments":[]}
+          """.formatted(limit.group(1)));
+    } else {
+      stage(request, "stage_ticket_drafts", "{\"tickets\":[" + REWRITE.strip().replaceFirst("}$",
+          ", \"attachmentIds\":[], \"dependsOn\":[], \"dependsOnTicketIds\":[]}") + "]}");
+    }
+    return new HarnessResult("{\"answer\":\"Ready for review.\"}", Optional.of(ENGINE),
+        Optional.empty(), Optional.of(UUID.randomUUID()));
+  }
+
+  private static void stage(HarnessRequest request, String tool, String arguments) {
+    final McpConnection connection = request.mcp().orElseThrow();
+    final String response = RestClient.create().post().uri(connection.endpoint())
+        .headers(headers -> headers.setBearerAuth(connection.token()))
+        .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
+        .contentType(MediaType.APPLICATION_JSON).body("""
+            {"id":1,"jsonrpc":"2.0","method":"tools/call","params":{
+              "name":"%s","arguments":%s}}
+            """.formatted(tool, arguments)).retrieve().body(String.class);
+    if (response == null || !response.contains("Staged") && !response.contains("ACCEPTED")) {
+      throw new IllegalStateException("Demo submission rejected.");
+    }
   }
 
   private static HarnessResult result(String message) {

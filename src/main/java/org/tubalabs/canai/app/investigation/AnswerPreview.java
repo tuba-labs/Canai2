@@ -1,13 +1,12 @@
 package org.tubalabs.canai.app.investigation;
 
-/** Stream only the leading answer, leaving optional save requests for full validation. */
+/** Preview the ordinary answer while it streams. */
 final class AnswerPreview {
   private enum State {
     OBJECT, KEY, KEY_TEXT, COLON, VALUE, TEXT, END, EXTRA, DONE, INVALID
   }
 
-  private static final String REQUEST_KEY = "\"saveRequest\"";
-  private String extraKey = REQUEST_KEY;
+  private static final String CATEGORY = "\"categoryChange\"";
   private int keyIndex;
   private State state = State.OBJECT;
   private final StringBuilder text = new StringBuilder();
@@ -32,14 +31,11 @@ final class AnswerPreview {
     for (int i = 0; i < delta.length() && state != State.INVALID; i++) {
       final char ch = delta.charAt(i);
       if (state == State.EXTRA) {
-        if (keyIndex == 1 && ch == 'c') {
-          extraKey = "\"categoryChange\"";
-        }
-        if (keyIndex == extraKey.length()) {
+        if (keyIndex == CATEGORY.length()) {
           break;
         }
         if ((keyIndex > 0 || !Character.isWhitespace(ch))
-            && ch != extraKey.charAt(keyIndex++)) {
+            && ch != CATEGORY.charAt(keyIndex++)) {
           state = State.INVALID;
         }
       } else if (state == State.KEY_TEXT || state == State.TEXT) {

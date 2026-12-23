@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.restart.RestartAdmission;
@@ -33,6 +34,7 @@ import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.investigation.KnowledgeDecisionDbo;
 import org.tubalabs.canai.board.investigation.RequirementsInterview;
+import org.tubalabs.canai.board.investigation.TicketCreation;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.memories.CategoryApplication;
@@ -322,7 +324,8 @@ public final class InvestigationRoom {
     if (chat.header().archived()) {
       throw new InvestigationConflict("Reopen this investigation to continue.");
     }
-    if (message.order().filter(order -> order.automatic()).isPresent()
+    if ((message.order().isPresent() || message.kind() == Kind.SINGLE
+        || message.kind() == Kind.BREAKDOWN)
         && chat.lastAnswer().isPresent()) {
       runner.requireCreationEngine(board, chat);
     }
@@ -507,7 +510,7 @@ public final class InvestigationRoom {
   }
 
   public enum Command {
-    APPROVE, PAUSE, RESUME, STOP
+    APPROVE, REJECT, REQUEST_CHANGES, PAUSE, RESUME, STOP
   }
 
   private CreationWorker creation(UUID turn) throws IOException {
@@ -522,12 +525,33 @@ public final class InvestigationRoom {
     return creation(turn).progress();
   }
 
-  public synchronized void control(UUID turn, UUID revision, Command command, String user)
-      throws IOException {
-    if (read().header().archived()) {
+  public synchronized TicketCreation.History history(UUID turn) throws IOException {
+    return creation(turn).history();
+  }
+
+  public synchronized void control(UUID turn, UUID revision, Command command, String user,
+      String feedback) throws IOException {
+    final Conversation current = read();
+    if (current.header().archived() && command != Command.STOP && command != Command.PAUSE) {
       throw new InvestigationConflict("Reopen this investigation first.");
     }
-    creation(turn).control(revision, command, user);
+    final boolean revise = command == Command.REQUEST_CHANGES;
+    if (revise && (running() || current.interview().isPresent())) {
+      throw new InvestigationConflict("Finish the current discussion first.");
+    }
+    creation(turn).control(revision, command, user, feedback);
+    if (revise) {
+      final Conversation.Turn original = current.turns().stream()
+          .filter(item -> item.message().id().equals(turn)).findFirst().orElseThrow();
+      final String text = "Revise the proposed plan for fresh approval. Previous request:\n"
+          + original.text() + "\nPrevious plan:\n" + original.answer()
+          + original.backlogPlan().map(plan -> "\nScope:\n" + AgentJson.encode(plan.scope()))
+              .orElse("")
+          + "\nRequested changes:\n" + feedback;
+      send(current.revision(), new InvestigationMessage(original.message().kind(), text,
+          List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
+          original.message().kind() == Kind.CHAT ? Optional.empty() : original.message().order()));
+    }
   }
 
   public synchronized void trash(String revision) throws IOException {
