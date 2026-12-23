@@ -1524,7 +1524,8 @@ class InvestigationControllerTest {
         ">2<", "Search", ">2<", "Uncategorized", ">1<", "Usage by investigation",
         home + "investigations/" + first.header().id(), "1,000,000", "3,000", "1,000",
         "1,004,000", "Total", "$10.02")
-        .doesNotContain("Questions", "Private question", "Private prompt", "Private reply");
+        .doesNotContain("Questions", "Private question", "Private prompt", "Private reply",
+            "App uptime");
     final String report = body(mvc.perform(post(action).session(session).param("ticketToken", token)
             .param("selected", selected).param("download", "true"))
         .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith("text/html"))
@@ -1537,7 +1538,7 @@ class InvestigationControllerTest {
         "Uncached input", "1,000,000", "Run 1", "Chat", "Attempt 1", "Failed", "Started",
         "Finished", "Run 2", "Attempt 2", "Cached input", "3,000")
         .doesNotContain("Questions", "Private question", "Private prompt", "Private reply",
-            "Private error", token, "ticketToken", "<script", "<link", "<form", home);
+            "Private error", token, "ticketToken", "<script", "<link", "<form", home, "App uptime");
     assertThat(store.read(first.header().id())).isEqualTo(first);
   }
 

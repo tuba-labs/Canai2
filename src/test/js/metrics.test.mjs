@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { setupCharts } from "../../main/resources/static/metrics-charts.js";
 import {
-  measurement, mergeHistory, position, series, summary, timeWindow
+  formatUptime, measurement, mergeHistory, position, series, summary, timeWindow
 } from "../../main/resources/static/metrics-data.js";
 
 const now = Date.UTC(2026, 11, 19, 12);
@@ -15,6 +15,15 @@ function sample(timestamp, fields = {}) {
     tokens: { inputTokens: 1000, cachedInputTokens: 400, outputTokens: 200 }, ...fields
   };
 }
+
+test("uptime retains full days and pads units after the first", () => {
+  assert.equal(formatUptime(undefined), "—");
+  assert.equal(formatUptime(0), "0s");
+  assert.equal(formatUptime(65), "1m 05s");
+  assert.equal(formatUptime(7 * 3600), "7h 00m 00s");
+  assert.equal(formatUptime(86400), "1d 00h 00m 00s");
+  assert.equal(formatUptime(86 * 3600 + 27 * 60 + 5), "3d 14h 27m 05s");
+});
 
 test("current and peak readings use absolute capacity and avoid double counting cached input", () => {
   const range = timeWindow([measurement(sample(now))], now, 60);

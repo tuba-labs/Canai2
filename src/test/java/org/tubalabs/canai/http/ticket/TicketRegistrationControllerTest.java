@@ -2064,7 +2064,7 @@ class TicketRegistrationControllerTest {
         "Preview before printing", "Tickets by category", "Exports", ">3<", "Formatting", ">1<",
         "Uncategorized", ">1<", "Usage by ticket", path + "tickets/" + first + "#ticket-statistics",
         "1m 0s", "1,000,000", "3,000", "1,000", "1,004,000", "$1.00", "Total", "$10.02")
-        .doesNotContain("Excluded ticket", "Private prompt", ">exports<");
+        .doesNotContain("Excluded ticket", "Private prompt", ">exports<", "App uptime");
     assertThat(html.substring(html.indexOf("Most expensive"), html.indexOf("Cheapest")))
         .doesNotContain("Remember export folder");
     assertThat(html.substring(html.indexOf("Cheapest"), html.indexOf("Tickets by category")))
@@ -2085,7 +2085,7 @@ class TicketRegistrationControllerTest {
         "1,004,000", "Uncached input", "1,000,000", "<details", "Run 1", "Implementation",
         "Test commands", "15s", "id=\"" + fourth + "\"")
         .doesNotContain("Excluded ticket", "Private prompt", "Reply", "<script", "<link",
-            "<form", "ticketToken", path, (String) page.getModelAndView().getModel()
+            "<form", "App uptime", "ticketToken", path, (String) page.getModelAndView().getModel()
                 .get("ticketToken"));
     assertThat(store.metadata(first).status()).isEqualTo(TicketStatus.TEST);
   }
