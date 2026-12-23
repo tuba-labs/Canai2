@@ -1190,6 +1190,20 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void healthStartAndScheduleFindTheLiveReviewMissingFromDisplay() throws IOException {
+    tickets = spy(tickets);
+    final HealthReviews health = healthReviews(2, true);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    doReturn(store.display()).when(tickets).display(board);
+    final TicketId id = health.start(board, Optional.empty());
+    assertThat(health.displayed(board)).isEmpty();
+
+    assertThat(health.start(board, Optional.empty())).isEqualTo(id);
+    health.maintain(board, Clock.fixed(Instant.parse("2099-01-01T03:00:00Z"), ZoneOffset.UTC));
+    assertThat(store.tickets().listActive()).extracting(TicketMetadata::id).containsExactly(id);
+  }
+
+  @Test
   void healthResumesPinnedBatchesAndPublishesOnlySelectedFixes() throws IOException {
     currentContracts();
     final HealthReviews health = healthReviews(2, false);

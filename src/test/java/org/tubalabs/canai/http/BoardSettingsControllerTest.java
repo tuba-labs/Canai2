@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -37,6 +38,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -64,7 +66,9 @@ import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.deployment.AgentUpgrade;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
 import org.tubalabs.canai.app.notification.settings.BotConnections;
@@ -85,6 +89,13 @@ import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo.Mode;
 import org.tubalabs.canai.board.hooks.TicketHook;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.health.CodeHealthDbo;
+import org.tubalabs.canai.board.ticket.health.HealthCheck;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
@@ -202,6 +213,9 @@ class BoardSettingsControllerTest {
 
   @MockitoBean
   GitMcpInstallation mcp;
+
+  @MockitoSpyBean
+  BoardTicketManager tickets;
 
   @DynamicPropertySource
   static void useTemporaryRuntime(DynamicPropertyRegistry properties) {
@@ -357,6 +371,58 @@ class BoardSettingsControllerTest {
     mvc.perform(get("/r/atlas/"))
         .andExpect(content().string(containsString("data-palette=\"MYSTERIOUS\"")))
         .andExpect(content().string(not(containsString("data:image/png;base64,"))));
+  }
+
+  @Test
+  void codeHealthDisplaysCachedProgressAndChecksTheSubmittedVersionLive(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final Path root = runtime.resolve("boards/review");
+    Files.createDirectories(root.resolve("checkout"));
+    Files.createDirectories(root.resolve("board"));
+    Files.writeString(root.resolve("settings.yml"), "id: review\nname: Review\ngitPath: git\n");
+    final BoardBaseDbo board = boards.find("review").orElseThrow();
+    final String path = "/r/review/settings";
+    final String run = path + "/health/run";
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDraft draft = new TicketDraft("Task", "Details", TicketPriority.LOW, false,
+        engine, engine);
+    store.tickets().createTicket(draft);
+    final String idle = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(idle).contains("type=\"submit\">Run Code health now</button>")
+        .doesNotContain(">Open review</a>");
+
+    final CodeHealthDbo state = CodeHealthDbo.builder().testing("a".repeat(40)).knowledge("v1")
+        .checks(Set.of(HealthCheck.SQL)).allowance(2).consumed(1).total(3)
+        .phase(CodeHealthDbo.Phase.REVIEW).window(Instant.now()).build();
+    final TicketDbo review = store.tickets().createTicket(draft.toBuilder()
+        .type(TicketType.CODE_HEALTH).health(Optional.of(state)).ready(true).build());
+    final String link = "/r/review/tickets/" + review.id().value();
+    clearInvocations(tickets);
+    final String running = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    verify(tickets, never()).forBoard(any());
+    verifyNoInteractions(mcp);
+    assertThat(running).contains("href=\"" + link + "\"", state.progress())
+        .doesNotContain(run);
+
+    final CodeHealthDbo exhausted = state.toBuilder().consumed(2).completed(1).build()
+        .pause(Instant.now());
+    final TicketDbo paused = store.tickets().saveTicket(review.toBuilder().ready(false)
+        .health(Optional.of(exhausted)).build());
+    doReturn(store.display()).when(tickets).display(board);
+    final TicketDbo newer = store.tickets().saveTicket(paused.toBuilder().text("Updated").build());
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    final String version = Long.toString(paused.version());
+    final String html = page.getResponse().getContentAsString();
+    assertThat(html).contains("href=\"" + link + "\"", exhausted.progress(),
+        "action=\"" + run + "\"", "name=\"resume\" value=\"" + version + "\"",
+        ">Continue review</button>").doesNotContain(">Run Code health now</button>");
+    mvc.perform(submit(page, run).param("resume", version)).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Review changed. Reopen Code health.")));
+    assertThat(store.tickets().find(review.id())).contains(newer);
   }
 
   @Test
