@@ -1,0 +1,18 @@
+ticketId: "CA-261223-S5HDUE"
+id: "ebe21423-d858-4a3b-a159-d9e156a1e628"
+successfullyCalled: true
+timestamp: "2026-12-23T20:09:05.9782776Z"
+tokenUse:
+  inputTokens: 5001
+  cachedInputTokens: 0
+  outputTokens: 11
+timing:
+  elapsedMs: 3135
+  testMs: 0
+  commandMs: 0
+  modelMs: 1115
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00050560"

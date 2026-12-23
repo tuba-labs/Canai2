@@ -1,0 +1,13 @@
+ticketId: "CA-261223-S5HDUE"
+id: "ebe21423-d858-4a3b-a159-d9e156a1e628"
+timing:
+  started: "2026-12-23T20:08:41.541407Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 21121
+    STARTUP: 1837
+    INVOCATION: 21121
+    LAUNCH: 26
+    MODEL_REQUEST: 22958
+    PROMPT: 180

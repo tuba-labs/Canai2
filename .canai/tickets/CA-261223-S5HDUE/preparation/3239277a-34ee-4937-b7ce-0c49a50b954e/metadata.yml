@@ -1,0 +1,16 @@
+ticketId: "CA-261223-S5HDUE"
+id: "3239277a-34ee-4937-b7ce-0c49a50b954e"
+timing:
+  started: "2026-12-23T20:08:41.541407Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CHECKOUT: 461
+    PROMPT: 535
+    WORKSPACE: 6290
+    SCHEDULING: 0
+    FETCH: 2662
+    LAUNCH: 15
+    FIRST_INVOCATION: 21121
+    CLASSIFICATION: 3781
+    INVOCATION: 25891
