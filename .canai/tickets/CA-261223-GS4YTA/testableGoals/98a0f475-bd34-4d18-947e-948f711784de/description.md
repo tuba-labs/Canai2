@@ -1,0 +1,1 @@
+A verified run with skipped items automatically creates one testing merge preserving the individual commits.

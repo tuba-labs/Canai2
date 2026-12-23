@@ -1,0 +1,1 @@
+An unresolved item failure frees the worker slot while the parent waits for input.

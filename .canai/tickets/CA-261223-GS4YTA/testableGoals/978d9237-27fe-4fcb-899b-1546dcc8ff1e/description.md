@@ -1,0 +1,1 @@
+No incomplete edits from a skipped item appear in later commits.

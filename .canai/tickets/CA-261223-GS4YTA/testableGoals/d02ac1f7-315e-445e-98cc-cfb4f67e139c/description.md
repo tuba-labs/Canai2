@@ -1,0 +1,1 @@
+The final report distinguishes completed, skipped and unattempted items.

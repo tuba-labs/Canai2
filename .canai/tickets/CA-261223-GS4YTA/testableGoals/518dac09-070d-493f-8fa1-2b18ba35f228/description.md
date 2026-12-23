@@ -1,0 +1,1 @@
+The running parent occupies at most one worker slot.

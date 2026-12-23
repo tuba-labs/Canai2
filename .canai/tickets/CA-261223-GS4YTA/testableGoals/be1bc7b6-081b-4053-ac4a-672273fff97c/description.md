@@ -1,0 +1,1 @@
+An earlier mistake triggers automatic correction and rechecking of affected work without replaying unrelated items.

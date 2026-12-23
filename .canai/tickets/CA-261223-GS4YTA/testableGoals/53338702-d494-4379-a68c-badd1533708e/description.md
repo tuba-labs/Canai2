@@ -1,0 +1,1 @@
+The AI can choose a batch of more than 100 items without a fixed item limit.
