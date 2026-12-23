@@ -107,21 +107,8 @@ final class BoardUsage {
   synchronized UsageReport report(long from, long to, Map<String, String> filters)
       throws IOException {
     final UsageReport result = new UsageReport(filters);
-    result.incomplete = incomplete || Files.exists(directory.resolve("incomplete"));
     final Queues active = queues();
-    final UsageReader reader = new UsageReader(from, to, result);
-    for (final LocalDate date : sources(from, to)) {
-      final UsageLog source = day(date);
-      if (Files.exists(source.log)) {
-        try {
-          reader.read(source);
-        } catch (final IOException | RuntimeException unavailable) {
-          result.incomplete = true;
-        }
-      } else if (Files.exists(source.summary)) {
-        result.incomplete = true;
-      }
-    }
+    result.incomplete = !read(from, to, result::accept);
     for (final UsageDbo open : active.tickets().values()) {
       if (open.start() >= to) {
         continue;
@@ -132,15 +119,33 @@ final class BoardUsage {
     return result;
   }
 
-  synchronized List<UsageDbo> details(long from, long to, Map<String, String> filters)
-      throws IOException {
-    final List<UsageDbo> result = new ArrayList<>();
-    final UsageReader reader = new UsageReader(from, Math.min(hour(from) + HOUR, to),
-        new UsageReport(filters));
+  synchronized boolean read(long from, long to, UsageReader.Sink sink) throws IOException {
+    boolean complete = !incomplete && Files.notExists(directory.resolve("incomplete"));
+    final UsageReader reader = new UsageReader(from, to);
     for (final LocalDate date : sources(from, to)) {
       final UsageLog source = day(date);
       if (Files.exists(source.log)) {
-        reader.details(source, result);
+        try {
+          complete &= reader.read(source, sink);
+        } catch (final IOException | RuntimeException unavailable) {
+          complete = false;
+        }
+      } else if (!Files.notExists(source.log) || !Files.notExists(source.summary)) {
+        complete = false;
+      }
+    }
+    return complete;
+  }
+
+  synchronized List<UsageDbo> details(long from, long to, Map<String, String> filters)
+      throws IOException {
+    final List<UsageDbo> result = new ArrayList<>();
+    final UsageReader reader = new UsageReader(from, Math.min(hour(from) + HOUR, to));
+    final UsageReport report = new UsageReport(filters);
+    for (final LocalDate date : sources(from, to)) {
+      final UsageLog source = day(date);
+      if (Files.exists(source.log)) {
+        reader.details(source, report, result);
       }
     }
     return result;

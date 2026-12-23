@@ -9,6 +9,8 @@ import java.nio.file.LinkOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.BiConsumer;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.app.usage.UsageSummaryDbo.Hour;
 import org.tubalabs.canai.app.usage.UsageSummaryDbo.Position;
@@ -17,11 +19,14 @@ import org.tubalabs.canai.app.usage.UsageSummaryDbo.Position;
 final class UsageReader {
   private final long from;
   private final long to;
-  private final UsageReport report;
 
-  void read(UsageLog source) throws IOException {
+  @FunctionalInterface
+  interface Sink {
+    void accept(long hour, Dimensions dimensions, UsageTotals totals, Map<UUID, DreamUsage> dreams);
+  }
+
+  boolean read(UsageLog source, Sink report) throws IOException {
     final UsageSummaryDbo summary = source.load();
-    report.incomplete |= summary.incomplete();
     for (final Map.Entry<Long, Hour> entry : summary.hours().entrySet()) {
       final long time = entry.getKey();
       if (time >= to || time + HOUR <= from) {
@@ -31,20 +36,26 @@ final class UsageReader {
         entry.getValue().groups().forEach(row -> report.accept(time, row.dimensions(),
             row.totals(), row.dreams()));
       } else {
-        partial(source, time, entry.getValue(), null);
+        partial(source, time, entry.getValue(), (item, slice) ->
+            report.accept(time, item.dimensions(), slice, DreamUsage.slice(item, slice)));
       }
     }
+    return !summary.incomplete();
   }
 
-  void details(UsageLog source, List<UsageDbo> result) throws IOException {
+  void details(UsageLog source, UsageReport report, List<UsageDbo> result) throws IOException {
     final Hour bucket = source.load().hours().get(hour(from));
     if (bucket != null) {
-      partial(source, hour(from), bucket, result);
+      partial(source, hour(from), bucket, (item, slice) -> {
+        if (item.kind() == UsageDbo.Kind.ATTEMPT && report.matches(item.dimensions())) {
+          result.add(item);
+        }
+      });
     }
   }
 
-  private void partial(UsageLog source, long time, Hour bucket, List<UsageDbo> details)
-      throws IOException {
+  private void partial(UsageLog source, long time, Hour bucket,
+      BiConsumer<UsageDbo, UsageTotals> accept) throws IOException {
     try (final FileChannel file = FileChannel.open(source.log, StandardOpenOption.READ,
         LinkOption.NOFOLLOW_LINKS)) {
       for (final Position position : bucket.records()) {
@@ -52,11 +63,7 @@ final class UsageReader {
         final UsageTotals slice = UsageSlices.split(item, Math.max(time, from),
             Math.min(time + HOUR, to)).get(time);
         if (slice != null) {
-          if (details == null) {
-            report.accept(time, item.dimensions(), slice, DreamUsage.slice(item, slice));
-          } else if (item.kind() == UsageDbo.Kind.ATTEMPT && report.matches(item.dimensions())) {
-            details.add(item);
-          }
+          accept.accept(item, slice);
         }
       }
     }

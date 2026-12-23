@@ -1,100 +1,48 @@
-const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-const format = value => Number.isFinite(value) ? number.format(value) : "—";
-const percent = (value, capacity) => Number.isFinite(value) && capacity > 0
-  ? value * 100 / capacity : null;
+const number = n => n.toLocaleString("en-US");
+export const stamp = t => new Date(t).toISOString().replace("T", " ").slice(0, 19);
 
-export function measurement({ timestamp, machine, tokens, running, leases }) {
-  const { cores, processors, usedGb, totalGb } = machine;
-  const cached = tokens?.cachedInputTokens;
+export function readings(t) {
+  const measured = n => t.samples ? number(n) : "Unavailable";
   return {
-    timestamp, processors, totalGb, running,
-    cpu: cores, cpuPercent: percent(cores, processors),
-    memory: usedGb, memoryPercent: percent(usedGb, totalGb),
-    leases: leases.occupied, capacity: leases.capacity, waiting: leases.waiting,
-    tokens: tokens ? tokens.inputTokens + tokens.outputTokens : null,
-    uncached: cached == null ? null : tokens.inputTokens - cached,
-    cached, output: tokens?.outputTokens
+    "Total tokens": measured(t.input + t.output),
+    "Input": measured(t.input),
+    "Cached input": !t.knownCache ? "Unavailable"
+        : number(t.cached) + (t.knownCache < t.samples ? " (partial)" : ""),
+    "Output": measured(t.output)
   };
 }
 
-export function mergeHistory(history, { samples, size }) {
-  // A missing cursor (including after a restart) returns the entire retained history.
-  return size ? history.concat(samples.map(measurement)).slice(-size) : [];
-}
-
-function maximum(samples, field) {
-  return samples.reduce((best, sample) => Number.isFinite(sample[field])
-    && (!best || sample[field] > best[field]) ? sample : best, null);
-}
-
-export function timeWindow(history, now, minutes) {
-  const start = now - minutes * 60_000;
-  const samples = history.filter(s => s.timestamp > start && s.timestamp <= now);
-  const peak = {};
-  for (const key of ["cpu", "memory", "running", "leases", "waiting", "tokens"]) {
-    peak[key] = maximum(samples, key);
+export function coverage({started, incomplete, totals: t}, from) {
+  const notes = [];
+  if (!t.samples) {
+    notes.push(incomplete || t.missingTokens ? "Token measurements unavailable"
+        : "No token measurements in this period");
   }
-  return { start, now, samples, current: samples.at(-1), peak };
-}
-
-function usage(value, unit, share) {
-  return Number.isFinite(share) ? `${format(value)} ${unit} · ${format(share)}%` : "—";
-}
-
-export function readings(sample) {
-  const s = sample ?? {};
-  return {
-    processors: s.processors
-      ? `${format(s.processors)} logical ${s.processors === 1 ? "core" : "cores"}` : "",
-    totalGb: s.totalGb ? `${format(s.totalGb)} GB` : "",
-    cpu: usage(s.cpu, s.cpu === 1 ? "core" : "cores", s.cpuPercent),
-    memory: usage(s.memory, "GB", s.memoryPercent),
-    running: format(s.running),
-    leases: sample ? `${format(s.leases)} / ${format(s.capacity)}` : "—",
-    waiting: format(s.waiting),
-    tokens: format(s.tokens),
-    uncached: format(s.uncached),
-    cached: format(s.cached),
-    output: format(s.output)
-  };
-}
-
-export function summary({ current, peak }) {
-  const highest = readings(peak.tokens);
-  for (const key of ["cpu", "memory", "running", "leases", "waiting"]) {
-    highest[key] = readings(peak[key])[key];
+  if (incomplete || started == null || from < started || t.missingTokens) {
+    notes.push("Partial history");
   }
-  return { current: readings(current), peak: highest };
-}
-
-export function position({ start, now }, timestamp) {
-  return (timestamp - start) / (now - start);
-}
-
-export function series(window, key, ceiling) {
-  let trace = "";
-  let area = "";
-  let last;
-  let lastX;
-  for (const sample of window.samples) {
-    if (!Number.isFinite(sample[key])) {
-      last = null;
-      continue;
-    }
-    const x = (1000 * position(window, sample.timestamp)).toFixed(2);
-    const y = (100 - 100 * sample[key] / ceiling).toFixed(2);
-    if (!last || sample.timestamp - last.timestamp > 7500) {
-      // A round line cap also makes an isolated reading visible.
-      trace += `M${x} ${y}l0 0`;
-      if (area) area += `L${lastX} 100Z`;
-      area += `M${x} 100`;
-    } else {
-      trace += `L${x} ${y}`;
-    }
-    area += `L${x} ${y}`;
-    last = sample;
-    lastX = x;
+  if (incomplete) notes.push("Some usage history is unavailable");
+  notes.push(started == null ? "Tracking start unavailable" : "Tracking since " + stamp(started) + " UTC");
+  if (t.missingTokens) notes.push(number(t.missingTokens)
+      + (t.missingTokens === 1 ? " attempt" : " attempts") + " without token measurements");
+  if (t.completionOnly) notes.push(number(t.completionOnly) + " reported only at completion");
+  if (t.samples) {
+    notes.push("Input includes cached tokens", "Blank intervals have no measurements");
   }
-  if (area) area += `L${lastX} 100Z`;
-  return { trace, area };
+  return notes.join(" · ");
+}
+
+export function intervals({from, to, tokens: {intervalMs, trend}}) {
+  const bars = [];
+  for (let time = Math.floor(from / intervalMs) * intervalMs; time < to; time += intervalMs) {
+    const t = trend[time];
+    const range = stamp(Math.max(from, time)) + " – " + stamp(Math.min(to, time + intervalMs)) + " UTC";
+    const detail = t?.samples ? Object.entries(readings(t)).map(([k, v]) => k + " " + v).join(" · ")
+        : "No measurements";
+    bars.push({
+      total: t?.samples ? t.input + t.output : null,
+      label: range + "\n" + detail + (t?.missingTokens ? " · Missing reports" : "")
+    });
+  }
+  return bars;
 }

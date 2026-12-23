@@ -37,17 +37,16 @@ class HarnessActivityTest {
   private final Run ticket = new Run();
 
   @Test
-  void combinesConcurrentBoardsByReportTimeAndDeduplicatesEvenAfterExpiration() throws IOException {
+  void tracksConcurrentBoardsAndForwardsOnlyAdvancesToRunCounters() throws IOException {
     when(settings.loadScheduling()).thenReturn(BoardSettingsDbo.builder()
         .readOnlyParallelism(Optional.of(1)).build());
     when(harness.start(any())).thenReturn(chat, ticket);
-    runs.start(harness, request(Access.READ_ONLY), board("a"), Optional.empty());
+    final HarnessRequest firstRequest = request(Access.READ_ONLY);
+    runs.start(harness, firstRequest, board("a"), Optional.empty());
     runs.start(harness, request(Access.WORKSPACE_WRITE), board("b"), Optional.empty());
     assertThat(activity.running()).isEqualTo(2);
-    assertThat(activity.lastMinute(0)).isEmpty();
     final TokenUsage first = new TokenUsage(1000, OptionalLong.of(400), 200);
     chat.observer.accept(first);
-    assertThat(activity.lastMinute(0)).contains(first);
     when(clock.millis()).thenReturn(30_000L);
     final TokenUsage second = new TokenUsage(1200, OptionalLong.of(500), 210);
     chat.observer.accept(second);
@@ -55,28 +54,18 @@ class HarnessActivityTest {
     chat.observer.accept(second);
     ticket.finish(new TokenUsage(10, OptionalLong.of(3), 1));
     assertThat(activity.running()).isOne();
-    assertThat(activity.lastMinute(59_999))
-        .contains(new TokenUsage(1210, OptionalLong.of(503), 211));
-    assertThat(activity.lastMinute(60_000)).contains(new TokenUsage(210, OptionalLong.of(103), 11));
-    when(clock.millis()).thenReturn(90_000L);
+    assertThat(firstRequest.counters().snapshot().samples())
+        .extracting(sample -> sample.tokens())
+        .containsExactly(first, new TokenUsage(200, OptionalLong.of(100), 10));
     chat.finish(second);
-    assertThat(activity.lastMinute(90_000)).isEmpty();
     assertThat(activity.running()).isZero();
   }
 
   @Test
-  void countsOnlyTheRemainingCompletionDeltaAndPreservesUnknownCacheAndZero() {
-    activity.observe(chat);
-    chat.observer.accept(TokenUsage.ZERO);
-    assertThat(activity.lastMinute(0)).contains(TokenUsage.ZERO);
-    chat.observer.accept(new TokenUsage(100, OptionalLong.of(4), 5));
-    when(clock.millis()).thenReturn(60_000L);
-    chat.finish(new TokenUsage(150, OptionalLong.empty(), 10));
-    assertThat(activity.lastMinute(60_000)).contains(new TokenUsage(50, OptionalLong.empty(), 5));
+  void observesAlreadyFinishedRuns() {
     ticket.completion.complete(new HarnessResult("answer", Optional.empty(), Optional.empty()));
     activity.observe(ticket);
     assertThat(activity.running()).isZero();
-    assertThat(activity.lastMinute(120_000)).isEmpty();
   }
 
   @Test
@@ -89,11 +78,11 @@ class HarnessActivityTest {
     runs.cancel(runs.start(harness, request));
     assertThat(activity.running()).isOne();
     ticket.observer.accept(new TokenUsage(5, OptionalLong.empty(), 2));
+    assertThat(request.counters().snapshot().samples()).hasSize(1);
     ticket.completion.completeExceptionally(failure);
     runs.awaitCancellations();
     assertThatThrownBy(ticket.completion::join).hasCause(failure);
     assertThat(activity.running()).isZero();
-    assertThat(activity.lastMinute(0)).contains(new TokenUsage(5, OptionalLong.empty(), 2));
   }
 
   @Test
