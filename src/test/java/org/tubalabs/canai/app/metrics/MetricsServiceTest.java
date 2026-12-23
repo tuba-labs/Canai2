@@ -26,8 +26,8 @@ class MetricsServiceTest {
   private final MachineProbe machine = mock(MachineProbe.class);
   private final HarnessActivity activity = mock(HarnessActivity.class);
   private final ResourceLeaseManager leases = mock(ResourceLeaseManager.class);
-  private final MetricsService metrics = new MetricsService(machine, activity, leases, clock);
   private long now = 10_000;
+  private final MetricsService metrics = new MetricsService(machine, activity, leases, clock, now);
 
   @BeforeEach
   void setUp() {
@@ -35,6 +35,20 @@ class MetricsServiceTest {
     when(leases.occupancy()).thenReturn(new Occupancy(2, Optional.of(3), 1));
     when(machine.read()).thenReturn(new MachineUsage(Optional.of(8), Optional.of(3.2),
         Optional.of(32.0), Optional.of(16.0)));
+  }
+
+  @Test
+  void uptimeAdvancesWithoutNewSamplesAndOutlastsHistory() {
+    now += 1999;
+    assertThat(metrics.snapshot(-1).uptimeSeconds()).isEqualTo(1);
+    metrics.sample();
+    final long cursor = now;
+    now += 5000;
+    assertThat(metrics.snapshot(cursor).uptimeSeconds()).isEqualTo(6);
+    now += Duration.ofDays(3).toMillis();
+    final MetricsService.Snapshot expired = metrics.snapshot(cursor);
+    assertThat(expired.samples()).isEmpty();
+    assertThat(expired.uptimeSeconds()).isEqualTo(Duration.ofDays(3).toSeconds() + 6);
   }
 
   @Test
@@ -116,7 +130,9 @@ class MetricsServiceTest {
     now = latest + Duration.ofHours(6).toMillis();
     assertThat(metrics.snapshot(-1).samples()).isEmpty();
     metrics.sample();
-    final MetricsService restarted = new MetricsService(machine, activity, leases, clock);
-    assertThat(restarted.snapshot(-1).samples()).isEmpty();
+    final MetricsService restarted = new MetricsService(machine, activity, leases, clock, now);
+    final MetricsService.Snapshot fresh = restarted.snapshot(-1);
+    assertThat(fresh.samples()).isEmpty();
+    assertThat(fresh.uptimeSeconds()).isZero();
   }
 }
