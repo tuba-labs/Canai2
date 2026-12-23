@@ -1,0 +1,10 @@
+ticketId: "CA-261223-X459WN"
+id: "0d4f4387-938e-4331-9305-1249b2d6d3bc"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "f27a7eaf-0b4f-4e37-ac59-0874a6de3231"
+interval:
+  startMs: 0
+  endMs: 7764
+  activity: "OTHER"
+  source: "UNREPORTED"

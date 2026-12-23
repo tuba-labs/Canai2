@@ -1,0 +1,2 @@
+Checked visible help in both settings views in Chrome.
+Observed: The help describes checking requirements before drafting, spotting gaps with a stronger model and the extra time and cost of higher effort.

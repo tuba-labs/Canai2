@@ -1,0 +1,2 @@
+Returned an invalid five-question assessment and retried the failed single-ticket interview.
+Observed: The retry used the board review model at Max effort with the original instructions and interview response contract.

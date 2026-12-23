@@ -1,0 +1,2 @@
+Started two investigations with distinct chat models and requested a single ticket and a breakdown.
+Observed: Both interview requests used the board’s review model at Max effort and kept their own conversation sessions.
