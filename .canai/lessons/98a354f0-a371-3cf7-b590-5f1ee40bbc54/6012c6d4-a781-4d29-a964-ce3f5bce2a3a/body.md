@@ -1,0 +1,1 @@
+Dropping a reused Chrome connection before response headers produced two HTTP POSTs from one fetch. The revision check allowed one turn. Count fetches, requests and accepted writes separately. Interrupt a response body after headers to exercise unconfirmed delivery without that transport retry.
