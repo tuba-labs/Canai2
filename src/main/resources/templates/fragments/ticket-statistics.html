@@ -8,19 +8,14 @@
          aria-labelledby="statistics-title">
   <div class="metrics-controls">
     <h2 id="statistics-title">Ticket statistics</h2>
-    <div class="segments" role="radiogroup" aria-label="Board column">
-      <label><input type="radio" name="stat-column" value="all" id="stat-all"
-                    aria-controls="stat-table" checked>All</label>
-      <label><input type="radio" name="stat-column" value="running" id="stat-running"
-                    aria-controls="stat-table">Only running</label>
+    <div class="segments" role="radiogroup" aria-label="Time">
+      <label><input type="radio" name="stat-filter" value="all" id="stat-all"
+                    aria-controls="stat-table" checked>Full statistics</label>
+      <label><input type="radio" name="stat-filter" value="implementation" id="stat-implementation"
+                    aria-controls="stat-table">Implementation only</label>
+      <label><input type="radio" name="stat-filter" value="without" id="stat-without"
+                    aria-controls="stat-table">Without manual testing</label>
     </div>
-    <label class="settings-control">Time
-      <select id="stat-filter" aria-controls="stat-table">
-        <option value="all">Full statistics</option>
-        <option value="implementation">Implementation only</option>
-        <option value="without">Without manual testing</option>
-      </select>
-    </label>
     <button type="button" class="secondary-action" id="stat-copy"
             title="Copy the ticket summary and visible statistics rows to the clipboard">Copy report</button>
   </div>
@@ -89,7 +84,7 @@
           </td>
         </tr>
       </th:block>
-      <tr class="stat-empty" hidden><td colspan="7">No activity matches these filters.</td></tr>
+      <tr class="stat-empty" hidden><td colspan="7">No activity matches this filter.</td></tr>
       </tbody>
       <tfoot>
       <tr th:each="entry : ${table.totals}" th:with="row=${entry.row}"
