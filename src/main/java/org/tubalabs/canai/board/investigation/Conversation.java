@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.tubalabs.canai.board.categories.CategoryChange;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
@@ -35,6 +36,15 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
 
   public Optional<RequirementsInterview> interview() {
     return RequirementsInterview.active(header, turns);
+  }
+
+  public Turn categoryRequest(UUID exchange) {
+    if (header.sourceCategory().isEmpty() || header.archived()) {
+      throw new InvestigationConflict("Review changes in an open category investigation.");
+    }
+    return turns.stream().filter(turn -> turn.attempt().id().equals(exchange)
+        && turn.categoryChange().isPresent()).findFirst()
+        .orElseThrow(() -> new InvestigationConflict("This change is no longer pending."));
   }
 
   public Turn request(UUID exchange) {
@@ -130,12 +140,14 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
                      List<PromotionDbo> promotions,
                      List<InvestigationPromotion.Selection> pending, List<ExchangeDbo> attempts,
                      List<String> categories, Optional<Interview> assessment,
-                     Optional<KnowledgeRequest> saveRequest, List<LiveEntry> live) {
+                     Optional<KnowledgeRequest> saveRequest, List<LiveEntry> live,
+                     Optional<CategoryChange> categoryChange) {
     public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
         ExchangeDbo attempt, String answer, List<Proposal> proposals,
         List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
       this(message, text, attachments, attempt, answer, proposals, promotions, pending,
-          List.of(attempt), List.of(), Optional.empty(), Optional.empty(), List.of());
+          List.of(attempt), List.of(), Optional.empty(), Optional.empty(), List.of(),
+          Optional.empty());
     }
 
     public Proposal proposal(int number) {

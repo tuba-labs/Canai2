@@ -52,7 +52,8 @@ class InvestigationPromptTest extends BoardPromptFixture {
     final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
         List.of(), "We removed a redundant Title field. What does that imply for other fields?");
     for (final boolean resume : List.of(false, true)) {
-      final RenderedPrompt prompt = prompts.discussion(input, false, resume, false);
+      final RenderedPrompt prompt = prompts.discussion(input, false, resume, false,
+          Optional.empty());
       assertThat(prompt.text()).contains("Removing a redundant Title field alone cannot justify "
           + "a rule for all persisted fields.", input.message());
       assertThat(prompt.validateReply("""
@@ -70,7 +71,8 @@ class InvestigationPromptTest extends BoardPromptFixture {
         List.of(), "Question");
     final String request = contracts.discussionPreview().examples().getLast();
     for (final boolean resume : List.of(false, true)) {
-      final RenderedPrompt prompt = prompts.discussion(input, privateChat, resume, false);
+      final RenderedPrompt prompt = prompts.discussion(input, privateChat, resume, false,
+          Optional.empty());
       assertThat(prompt.text()).doesNotContain("saveRequest", "Product knowledge (PRODUCT)");
       assertThatThrownBy(() -> prompt.validateReply(request))
           .isInstanceOf(InvalidPromptReplyException.class);

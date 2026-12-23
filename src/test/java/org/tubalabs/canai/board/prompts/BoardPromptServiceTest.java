@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.investigation.CategoryDraft;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
@@ -75,9 +76,13 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final PromptInput.Saved ticket = new PromptInput.Saved(create().id());
     final PromptInput.Investigation chat = new PromptInput.Investigation("test", "a".repeat(40),
         Optional.empty(), List.of(), "Question");
+    memories.createCategory("UI");
+    final Optional<CategoryDraft> category = Optional.of(new CategoryDraft("UI", "", ""));
     final List<RenderedPrompt> promptsWithSuggestions = List.of(
-        prompts.discussion(chat, false, false, false),
-        prompts.discussion(chat, false, true, false),
+        prompts.discussion(chat, false, false, false, Optional.empty()),
+        prompts.discussion(chat, false, true, false, Optional.empty()),
+        prompts.discussion(chat, false, false, false, category),
+        prompts.discussion(chat, false, true, false, category),
         prompts.render(PromptType.IMPLEMENTATION, ticket),
         prompts.render(PromptType.IMPLEMENTATION_RESUME, ticket),
         prompts.render(PromptType.DREAMING, new PromptInput.Dream("Regular review")),

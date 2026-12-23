@@ -20,7 +20,6 @@ import org.tubalabs.canai.app.codebase.CodebaseMemory;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceDbo;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
-import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
 @Component
@@ -58,6 +57,8 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
     if (view.equals("settings") || view.equals("board/settings")) {
       promptUpdates.addTo(page);
     }
+    final BoardAppearanceDbo current = activeAppearance(page);
+    page.addObject("autoHideNeedsInput", current.autoHideNeedsInput());
     if (view.equals("board/index") && page.getModel().containsKey("board")) {
       if (request.getHeader("X-Canai-Board-Revision") == null
           && page.getModel().get("board") instanceof BoardBaseDbo board) {
@@ -75,38 +76,34 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
         log.warn("Could not load boards for navigation", e);
       }
     }
-    addAppearance(page);
+    addAppearance(page, current);
   }
 
-  private void addAppearance(ModelAndView page) {
+  private void addAppearance(ModelAndView page, BoardAppearanceDbo current) {
     final Map<String, String> icons = new HashMap<>();
     page.addObject("tabIcons", icons);
     final String active = page.getModel().get("board") instanceof BoardBaseDbo board
         ? board.id() : "";
-    BoardTheme theme = BoardTheme.HOME_BASE;
     if (page.getModel().get("boards") instanceof List<?> entries) {
       for (final Object entry : entries) {
         if (entry instanceof BoardBaseDbo board) {
-          final BoardAppearanceDbo value = loadAppearance(board);
+          final BoardAppearanceDbo value = board.id().equals(active)
+              ? current : appearance.display(board);
           if (!value.iconBase64().isEmpty()) {
             icons.put(board.id(), "data:image/png;base64," + value.iconBase64());
-          }
-          if (board.id().equals(active)) {
-            theme = value.theme();
           }
         }
       }
     }
-    page.addObject("boardTheme", theme);
+    page.addObject("boardTheme", current.theme());
     page.addObject("boardIcon", icons.get(active));
   }
 
-  private BoardAppearanceDbo loadAppearance(BoardBaseDbo board) {
-    try {
-      return appearance.load(board);
-    } catch (final IOException e) {
-      log.warn("Could not load appearance for {}", board.id(), e);
-      return BoardAppearanceDbo.DEFAULT;
+  private BoardAppearanceDbo activeAppearance(ModelAndView page) {
+    if (page.getModel().get("boardAppearance") instanceof BoardAppearanceDbo cached) {
+      return cached;
     }
+    return page.getModel().get("board") instanceof BoardBaseDbo board
+        ? appearance.display(board) : BoardAppearanceDbo.DEFAULT;
   }
 }
