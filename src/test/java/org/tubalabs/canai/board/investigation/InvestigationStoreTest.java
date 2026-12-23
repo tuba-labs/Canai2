@@ -30,6 +30,24 @@ class InvestigationStoreTest {
   }
 
   @Test
+  void recoveryDiscardsAnInterruptedAnswerCopyWithoutRemovingUploads() throws IOException {
+    final UUID id = store.create("Interrupted export").id();
+    final TicketAttachmentUpload upload = new TicketAttachmentUpload("user.txt", "text/plain",
+        InputStream::nullInputStream);
+    final TurnDbo turn = store.begin(store.read(id), Kind.CHAT, "Attach", List.of(upload),
+        Optional.empty());
+    final Path pending = files.attempt(turn, store.exchanges().latest(turn)).resolve("attachments");
+    files.writeText(pending.resolve(UUID.randomUUID().toString()).resolve("content"), "partial");
+    final InvestigationStore reopened = new InvestigationStore(files.root.getParent().getParent());
+    assertThat(reopened.read(id).files()).extracting(InvestigationFileDbo::id)
+        .containsExactly(upload.id());
+    reopened.exchanges().finish(turn, Status.FAILED, Optional.empty(), Optional.of("Interrupted"));
+    assertThat(pending).doesNotExist();
+    assertThat(reopened.read(id).files()).extracting(InvestigationFileDbo::id)
+        .containsExactly(upload.id());
+  }
+
+  @Test
   void keepsHistoricalAnswersDecisionsAndBreakdownsReadable() throws IOException {
     final UUID id = store.create("Saved investigation").id();
     final TurnDbo answer = store.begin(store.read(id), Kind.CHAT, "Priority", List.of(),

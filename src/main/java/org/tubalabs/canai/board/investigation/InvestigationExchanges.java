@@ -113,6 +113,13 @@ public final class InvestigationExchanges {
     if (current.status() != Status.RUNNING) {
       throw new IllegalStateException("The exchange already finished.");
     }
+    if (status != Status.COMPLETED) {
+      // A stop or a restart may have interrupted collection after a validated reply.
+      final Path attachments = files.attempt(turn, current).resolve("attachments");
+      if (files.directory(attachments)) {
+        files.discard(attachments);
+      }
+    }
     save(turn, current.toBuilder().status(status).completed(Optional.of(Instant.now()))
         .thread(thread).error(error.or(current::error)).build());
     if (status == Status.COMPLETED && turn.kind() == Kind.CHAT) {

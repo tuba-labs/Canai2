@@ -31,6 +31,7 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.input.InterviewResults;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.export.AttemptExports;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
 import org.tubalabs.canai.integration.ai.prompts.contract.AnswerFile;
@@ -472,12 +473,13 @@ public final class InvestigationStore {
         : files.text(files.home(item.id()).resolve("ticket.md"));
   }
 
-  public void answerFiles(Turn turn, List<AnswerFile> answer) throws IOException {
+  public void answerFiles(Turn turn, List<AnswerFile> answer, AttemptExports outputs)
+      throws IOException {
     final ExchangeDbo current = exchanges.latest(turn.message());
     if (!current.id().equals(turn.attempt().id()) || current.status() != Status.RUNNING) {
       throw new InvestigationConflict("This message already ended.");
     }
-    attachments.stageAnswer(turn, answer);
+    attachments.stageAnswer(turn, answer, outputs);
   }
 
   public List<File> references(Conversation chat, boolean all) throws IOException {

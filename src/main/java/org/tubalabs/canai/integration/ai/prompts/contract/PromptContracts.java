@@ -99,13 +99,30 @@ public final class PromptContracts {
   }
 
   public ResponseContract categoryDiscussion(boolean knowledge) {
+    return discussion(false, true, knowledge);
+  }
+
+  public ResponseContract discussion(boolean exports, boolean category, boolean knowledge) {
+    if (!exports && !category) {
+      return fixed.get(ReplyKind.INVESTIGATION_CHAT);
+    }
     final ObjectNode schema = schemas.get(ReplyKind.INVESTIGATION_CHAT).json().deepCopy();
+    if (exports) {
+      final ObjectNode item = schema.withObject("/properties/files/items");
+      item.withObject("/properties/fileId").put("type", "string").put("format", "uuid")
+          .put("pattern", "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$");
+      item.withArray("oneOf").addObject().putArray("required").add("fileId");
+    }
+    if (!category) {
+      return new ResponseContract(ReplyKind.INVESTIGATION_CHAT, "investigation-chat-v2", schema);
+    }
     final ObjectNode change = categoryChange.json().deepCopy();
     if (!knowledge) {
       change.withObject("/properties/action").putArray("enum").add("EDIT");
     }
     schema.withObject("/properties").set("categoryChange", change);
-    return new ResponseContract(ReplyKind.INVESTIGATION_CHAT, "category-discussion-v2", schema);
+    return new ResponseContract(ReplyKind.INVESTIGATION_CHAT,
+        exports ? "category-discussion-v3" : "category-discussion-v2", schema);
   }
 
   public ResponseContract discovery() {
