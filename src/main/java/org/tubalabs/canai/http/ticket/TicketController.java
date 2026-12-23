@@ -2,11 +2,15 @@ package org.tubalabs.canai.http.ticket;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,6 +47,7 @@ class TicketController {
   private final StartupChecks startup;
   private final TicketActionManager actions;
   private final TicketDetailPage page;
+  private final TicketWorkReports reports;
 
   @GetMapping
   ModelAndView view(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
@@ -64,6 +69,23 @@ class TicketController {
           + "/candidate#" + key.value());
     }
     return page.view(board, session, view, key);
+  }
+
+  @GetMapping("/report-images/{imageId}")
+  ResponseEntity<byte[]> screenshot(@PathVariable("id") String id,
+      @PathVariable("ticketId") String ticketId, @PathVariable("imageId") String imageId)
+      throws IOException {
+    if (!startup.ready()) {
+      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    final TicketGitRepoStorage store = tickets.forBoard(findBoard(id));
+    try {
+      final byte[] png = reports.image(store, parseTicketId(ticketId), TicketFields.uuid(imageId));
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+          .contentType(MediaType.IMAGE_PNG).body(png);
+    } catch (final IllegalArgumentException | NoSuchElementException | TicketStorageException e) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Screenshot unavailable", e);
+    }
   }
 
   @PostMapping("/input/{roundId}")

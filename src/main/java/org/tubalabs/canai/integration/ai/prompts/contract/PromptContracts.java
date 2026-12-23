@@ -24,7 +24,7 @@ public final class PromptContracts {
   private final List<ReplySchema> publicationSchemas;
   private final List<ResponseContract> previousDreams;
   private final ResponseContract mergeV1;
-  private final ResponseContract microV1;
+  private final List<ResponseContract> previousMicro;
   private final ResponseContract discovery;
   private final ReplySchema categoryChange;
 
@@ -56,9 +56,15 @@ public final class PromptContracts {
         previousImplementation("implementation-v3", questions, failure),
         previousImplementation("implementation-v2", questions, failure),
         previousImplementation("implementation-v1", questions, failure));
-    microV1 = new ResponseContract(ReplyKind.MICRO_IMPLEMENTATION, "micro-implementation-v1",
-        ReplySchema.read("micro-implementation-v1")
-            .withWorkflowOutcomes(questions, failure).json());
+    final ReplySchema micro = ReplySchema.read("micro-implementation-v2");
+    final ReplySchema typedMicro = micro.withWorkflowOutcomes(typed, failure);
+    previousMicro = List.of(
+        previousMicro(micro.withWorkflowOutcomes(recommended, failure).withUsage()),
+        previousMicro(typedMicro.withUsage()), previousMicro(typedMicro),
+        previousMicro(micro.withWorkflowOutcomes(questions, failure)),
+        new ResponseContract(ReplyKind.MICRO_IMPLEMENTATION, "micro-implementation-v1",
+            ReplySchema.read("micro-implementation-v1")
+                .withWorkflowOutcomes(questions, failure).json()));
     mergeV1 = new ResponseContract(ReplyKind.MERGE, "merge-v1",
         ReplySchema.read("merge-v1").withWorkflowOutcomes(questions, failure).json());
     for (final ReplyKind kind : ReplyKind.values()) {
@@ -209,13 +215,22 @@ public final class PromptContracts {
         }
       }
     }
-    if (kind == ReplyKind.MICRO_IMPLEMENTATION && matches(prompt, microV1)) {
-      return microV1;
+    if (kind == ReplyKind.MICRO_IMPLEMENTATION) {
+      for (final ResponseContract previous : previousMicro) {
+        if (matches(prompt, previous)) {
+          return previous;
+        }
+      }
     }
     if (kind == ReplyKind.MERGE && matches(prompt, mergeV1)) {
       return mergeV1;
     }
     return forRequest(kind, List.of(), List.of());
+  }
+
+  private static ResponseContract previousMicro(ReplySchema schema) {
+    return new ResponseContract(ReplyKind.MICRO_IMPLEMENTATION, "micro-implementation-v2",
+        schema.json());
   }
 
   private static ResponseContract dreamContract(String version) throws IOException {
@@ -253,7 +268,8 @@ public final class PromptContracts {
 
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
-      case REWRITE, MERGE, MICRO_IMPLEMENTATION -> "-v2";
+      case REWRITE, MERGE -> "-v2";
+      case MICRO_IMPLEMENTATION -> "-v3";
       case DREAMING -> "-v4";
       case IMPLEMENTATION -> "-v12";
       default -> "-v1";

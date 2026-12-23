@@ -14,10 +14,17 @@ public record ImplementationReport(List<String> paragraphs, List<Image> images,
     // Saved replies through implementation-v8 have no rating.
     excitement = Objects.requireNonNullElse(excitement, Excitement.AVERAGE);
     paragraphs = List.copyOf(paragraphs);
-    images = List.copyOf(images);
+    images = validatedImages(images);
     if (paragraphs.size() < 2 || paragraphs.size() > 4
-        || paragraphs.stream().anyMatch(ImplementationReport::blank) || images.size() > 4) {
-      throw new IllegalArgumentException("Expected 2 to 4 paragraphs and up to 4 images.");
+        || paragraphs.stream().anyMatch(ImplementationReport::blank)) {
+      throw new IllegalArgumentException("Expected 2 to 4 paragraphs.");
+    }
+  }
+
+  public static List<Image> validatedImages(List<Image> references) {
+    final List<Image> images = List.copyOf(references);
+    if (images.size() > 4) {
+      throw new IllegalArgumentException("Expected up to 4 images.");
     }
     final Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
     for (final Image image : images) {
@@ -25,6 +32,7 @@ public record ImplementationReport(List<String> paragraphs, List<Image> images,
         throw new IllegalArgumentException("Use a distinct filename for each screenshot.");
       }
     }
+    return images;
   }
 
   public record Image(String file, String alt) {

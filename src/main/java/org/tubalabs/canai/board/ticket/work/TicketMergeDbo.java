@@ -37,6 +37,11 @@ public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
     }
   }
 
+  /** Micro has no public report. Older standard reports can predate implementation revisions. */
+  public Optional<UUID> screenshotExchange() {
+    return reportExchange.or(() -> implementation.map(ImplementationRevision::exchange));
+  }
+
   /** Retain the failed inputs even when the active checkpoint is replaced or refreshed. */
   public static UUID automaticReworkKey(TicketId id) {
     return UUID.nameUUIDFromBytes(("automatic-rework:" + id.value())

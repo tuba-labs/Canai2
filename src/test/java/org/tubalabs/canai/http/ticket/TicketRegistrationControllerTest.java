@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -45,6 +46,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -131,6 +133,9 @@ import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.report.ImplementationReport;
+import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
+import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
@@ -161,6 +166,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
+import org.tubalabs.canai.integration.ai.prompts.contract.SavedImplementation;
 import org.tubalabs.canai.integration.git.GitBranchSync;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -625,7 +631,109 @@ class TicketRegistrationControllerTest {
             "title=\"Micro implementation\"")
         .doesNotContain(">Micro implementation</span>");
     mvc.perform(get(detail)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Chrome showed blue on focus.")));
+        .andExpect(content().string(containsString("Chrome showed blue on focus.")))
+        .andExpect(content().string(not(containsString("ticket-report-images"))));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void ticketScreenshotsFollowOnlyTheDisplayedTestIteration(boolean micro, @Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final String name = micro ? "cosmetic" : "standard";
+    registerBoard(name, "Interface", true);
+    final BoardBaseDbo board = boards.find(name).orElseThrow();
+    assertThat(settings.blog(board).publish()).isFalse();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDraft draft = new TicketDraft("Highlight selected filters", "Show filter state.",
+        TicketPriority.MEDIUM, true, engine, engine).toBuilder()
+        .type(micro ? TicketType.MICRO_IMPLEMENTATION : TicketType.IMPLEMENTATION).build();
+    final TicketDbo ticket = store.tickets().createTicket(draft);
+    final TicketId id = ticket.id();
+    final String path = "/r/" + name + "/tickets/";
+    final String detail = path + id;
+    final TicketDbo testing = withScreenshot(store, ticket, micro);
+    final UUID exchange = store.tested(id, 1).orElseThrow().screenshotExchange().orElseThrow();
+    final String image = "/report-images/" + ReportImageDbo.key(exchange, "filters.png");
+    all.refresh(board);
+    final String page = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(page).contains("Agent reports", "Highlighted selected filters.",
+        "alt=\"Board with the &quot;Interface&quot; filter selected\"",
+        "src=\"" + detail + image + "\"", "href=\"" + detail + image + "\"");
+    if (micro) {
+      assertThat(page).contains("Browser verification", "Checked focus and selection in Chrome.");
+    }
+    final byte[] png = mvc.perform(get(detail + image)).andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", containsString("no-store")))
+        .andExpect(content().contentType("image/png")).andReturn().getResponse()
+        .getContentAsByteArray();
+    assertThat(ImageIO.read(new ByteArrayInputStream(png)).getWidth()).isEqualTo(20);
+    final TicketGitRepoStorage reopened = all.forBoard(board);
+    final TicketId other = reopened.tickets().createTicket(draft).id();
+    mvc.perform(get(path + other + image)).andExpect(status().isNotFound());
+    if (micro) {
+      reopened.tickets().saveTicket(testing.toBuilder().status(TicketStatus.DONE).build());
+      mvc.perform(get(detail)).andExpect(content().string(containsString(detail + image)));
+      mvc.perform(get(detail + image)).andExpect(content().bytes(png));
+      return;
+    }
+    final TicketDbo running = reopened.tickets().saveTicket(testing.toBuilder()
+        .status(TicketStatus.RUNNING).ticketSubState(Optional.of(
+            TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketPromptRequestDbo resume = reopened.prompts().create(id,
+        PromptType.IMPLEMENTATION_RESUME, engine, "Fixture", Optional.empty());
+    reopened.promptResponses().record(new TicketPromptResponseDbo(id, resume.id(), true, """
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Retested without screenshots.",
+         "report":{"excitement":"AVERAGE","paragraphs":["Updated.","Try it."],"images":[]},
+         "proposedProductKnowledge":[],"lessons":[]}
+        """, resume.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    final TicketMergeDbo next = reopened.tested(id, 1).orElseThrow().toBuilder()
+        .id(TicketMergeDbo.key(id)).reportExchange(Optional.of(resume.id())).build();
+    reopened.beginManualTest(reopened.beginIntegration(running, next));
+    mvc.perform(get(detail)).andExpect(content().string(containsString("Retested without")))
+        .andExpect(content().string(not(containsString("ticket-report-images"))));
+    mvc.perform(get(detail + image)).andExpect(status().isNotFound());
+  }
+
+  private static TicketDbo withScreenshot(TicketGitRepoStorage store, TicketDbo ticket,
+      boolean micro) throws IOException {
+    final TicketId id = ticket.id();
+    final TicketPromptRequestDbo work = store.prompts().create(id,
+        micro ? PromptType.MICRO_IMPLEMENTATION : PromptType.IMPLEMENTATION_RESUME,
+        ticket.suggestedImplementationEngine(), micro ? "Fixture"
+            : SavedImplementation.prompt("implementation-v9").text(), Optional.empty());
+    final String images = """
+        "images":[{"file":"filters.png","alt":"Board with the \\"Interface\\" filter selected"}]
+        """;
+    final String reply = micro ? """
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc","outcome":"cosmetic",
+         "summary":"Highlighted selected filters.","reviewedFiles":["button.css"],
+         "browserVerification":"Checked focus and selection in Chrome.",%s}
+        """ : """
+        {"outcome":"implemented","summary":"Highlighted selected filters.",
+         "report":{"excitement":"AVERAGE","paragraphs":["Updated.","Try it."],%s},
+         "proposedProductKnowledge":[],"lessons":[]}
+        """;
+    store.promptResponses().record(new TicketPromptResponseDbo(id, work.id(), true,
+        reply.formatted(images), work.timestamp(), Optional.empty(), Optional.empty(),
+        Optional.empty()));
+    final MergeRefs refs = new MergeRefs("feature", "a".repeat(40), "test", "b".repeat(40),
+        Optional.empty());
+    final TicketMergeDbo checkpoint = new TicketMergeDbo(id, TicketMergeDbo.key(id),
+        refs.source(), Optional.of(refs), Optional.of("c".repeat(40))).toBuilder()
+        .implementation(micro ? Optional.of(new ImplementationRevision(work.id(), refs.source()))
+            : Optional.empty())
+        .reportExchange(micro ? Optional.empty() : Optional.of(work.id())).build();
+    ImageIO.write(new BufferedImage(20, 12, BufferedImage.TYPE_INT_RGB), "png",
+        runtime.resolve("filters.png").toFile());
+    final ReportScreenshot screenshot = ReportScreenshot.read(runtime,
+        new ImplementationReport.Image("filters.png", "Board filters"));
+    return store.beginManualTest(store.beginIntegration(ticket.toBuilder()
+        .status(TicketStatus.RUNNING).ticketSubState(Optional.of(TicketStatus.RUNNING.substate()
+            .MERGING)).build(), checkpoint, List.of(screenshot)));
   }
 
   @ParameterizedTest

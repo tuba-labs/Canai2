@@ -200,9 +200,9 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final PromptType micro = PromptType.MICRO_IMPLEMENTATION;
     final PromptInput.Saved input = new PromptInput.Saved(create().id());
     final String bundled = prompts.render(micro, input).text();
-    assertThat(bundled).contains("micro-implementation-v2", "reviewedFiles", "browserVerification",
-        "escalate", "needs_input", "failed").doesNotContain("Public development report",
-        "proposedProductKnowledge", "CANAI_REPORT_DIR");
+    assertThat(bundled).contains("micro-implementation-v3", "reviewedFiles", "browserVerification",
+        "escalate", "needs_input", "failed", "CANAI_REPORT_DIR", "ticket review only", "images")
+        .doesNotContain("Public development report", "proposedProductKnowledge");
     assertThat(catalog.definition(micro).filename()).isEqualTo("micro-implementation.md");
     appTemplates.save(PromptType.IMPLEMENTATION, "Regular");
     appTemplates.save(micro, "App micro");

@@ -740,7 +740,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         timeLog().stage(write, ticket.id(), ticket.version(), board.now(), Phase.NEEDS_INPUT);
       }
       for (final ReportScreenshot image : images) {
-        reportImages.stage(write, ticket.id(), merge.reportExchange().orElseThrow(), image);
+        reportImages.stage(write, ticket.id(), merge.screenshotExchange().orElseThrow(), image);
       }
       if (automaticRework.isPresent()) {
         prompts.stageWorkFailure(write, automaticRework.orElseThrow(), diagnostic);
