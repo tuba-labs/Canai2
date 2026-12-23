@@ -1,0 +1,9 @@
+ticketId: "CA-261223-4SDKLY"
+id: "f3d7a5f5-9fdc-3f45-882d-f893dff859fb"
+source: "c57ad1a32601062552bdf7aca63f1bcef6ff25bc"
+inputs:
+  sourceBranch: "canai/CA-261223-4SDKLY"
+  source: "c57ad1a32601062552bdf7aca63f1bcef6ff25bc"
+  targetBranch: "test"
+  target: "9b5c4e6c532b60fb195f972284da4836f1143af4"
+publicationIteration: 1
