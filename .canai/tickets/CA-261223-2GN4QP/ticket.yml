@@ -1,0 +1,17 @@
+id: "CA-261223-2GN4QP"
+version: 3
+title: "Complete independent AI review before ticket creation and skip existing tickets"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T19:26:49.8659165Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

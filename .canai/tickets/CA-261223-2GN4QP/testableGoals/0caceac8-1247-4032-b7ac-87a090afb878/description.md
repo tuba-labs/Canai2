@@ -1,0 +1,1 @@
+Failed or interrupted review preserves the original draft and warns that automatic review did not finish. An unreviewed automatic batch stays pending for retry through recovery. Late review results never overwrite a registered ticket.
