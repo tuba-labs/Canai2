@@ -1,0 +1,17 @@
+id: "CA-261223-LYFZSW"
+version: 3
+title: "Group Stop, Attach files and Send on the right of the investigation composer"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T18:42:18.5806223Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

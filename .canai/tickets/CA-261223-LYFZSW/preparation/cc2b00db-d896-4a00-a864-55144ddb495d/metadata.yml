@@ -1,0 +1,16 @@
+ticketId: "CA-261223-LYFZSW"
+id: "cc2b00db-d896-4a00-a864-55144ddb495d"
+timing:
+  started: "2026-12-23T18:42:26.066551200Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CLASSIFICATION: 4217
+    FETCH: 1998
+    LAUNCH: 15
+    INVOCATION: 13678
+    SCHEDULING: 0
+    CHECKOUT: 575
+    FIRST_INVOCATION: 8406
+    PROMPT: 513
+    WORKSPACE: 5464

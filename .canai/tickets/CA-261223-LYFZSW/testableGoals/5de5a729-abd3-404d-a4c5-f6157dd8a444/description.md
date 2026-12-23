@@ -1,0 +1,1 @@
+In wide live chat, the hint starts at the left edge and Stop, Attach files and Send form a right-aligned group in that order. When idle, Stop disappears and Attach files and Send remain on the right.
