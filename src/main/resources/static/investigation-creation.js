@@ -232,7 +232,7 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
         if (command === "REQUEST_CHANGES") data.feedback = feedback.value.trim();
         const starting = command === "APPROVE" || command === "RESUME";
         const progress = hasEdits && starting ? "Starting backlog plan…" : undefined;
-        const accepted = await submit(path, data, text => error.textContent = text, progress);
+        const accepted = await submit(path, data, text => error.textContent = text, { progress });
         if (accepted) {
           feedbackDrafts.delete(turn.id);
           version = null;
