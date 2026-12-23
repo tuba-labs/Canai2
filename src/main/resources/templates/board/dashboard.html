@@ -16,7 +16,7 @@
     </div>
   </div>
   <form id="selection">
-    <div class="field">
+    <div class="field" th:fragment="period">
       <span id="period-label">Period</span>
       <div class="segments" role="radiogroup" aria-labelledby="period-label">
         <label><input type="radio" name="range" value="15m">15M</label>
@@ -35,7 +35,7 @@
       <span id="harness-label">Harness</span>
       <div class="segments" id="harness" role="radiogroup" aria-labelledby="harness-label"></div>
     </div>
-    <div id="custom" hidden>
+    <div id="custom" th:fragment="custom" hidden>
       <label class="field">From (UTC)<input type="datetime-local" name="from" required disabled></label>
       <label class="field">Until (UTC)<input type="datetime-local" name="to" required disabled></label>
     </div>
@@ -104,10 +104,10 @@
       <tbody id="recommendation-rows"></tbody>
     </table>
   </section>
-  <section id="resources" aria-labelledby="resource-title" hidden>
+  <section th:fragment="resources(scope)" id="resources" aria-labelledby="resource-title" hidden>
     <div class="board-heading">
       <h2 id="resource-title">Machine resources</h2>
-      <span>All boards and other applications · Only the period applies</span>
+      <span th:text="${scope} ?: _">All boards and other applications · Only the period applies</span>
     </div>
     <div id="resource-plots"></div>
     <div id="resource-activity"></div>

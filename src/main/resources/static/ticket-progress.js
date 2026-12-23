@@ -12,6 +12,7 @@ const labels = {
 
 const tickets = Array.from(document.querySelectorAll("[data-progress-ticket]"), element => ({
   element,
+  status: element.closest(".ticket-editor-id")?.querySelector(".ticket-work-status"),
   id: element.dataset.progressTicket,
   prefix: element.closest(".ticket-editor-id") ? "Running · " : "",
   stage: element.textContent.trim()
@@ -29,6 +30,11 @@ function display(estimates) {
     const text = waiting ? ticket.stage + " · Waiting for resources · Position " + position
         : ticket.stage + (visible ? " · ~" + value + "%" : "");
     if (ticket.element.textContent !== text) ticket.element.textContent = text;
+    if (ticket.status) {
+      const work = estimate?.activity?.status || "";
+      if (ticket.status.textContent !== work) ticket.status.textContent = work;
+      ticket.status.hidden = !work;
+    }
     if (visible) ticket.element.title = "Agent estimate for this step";
     else ticket.element.removeAttribute("title");
   }
@@ -43,9 +49,9 @@ async function refresh() {
       cache: "no-store",
       signal: AbortSignal.timeout(8000)
     });
-    display(response.ok ? await response.json() : {});
+    if (response.ok) display(await response.json());
   } catch {
-    display({});
+    // Keep the last confirmed progress until the next successful poll.
   } finally {
     pending = false;
   }

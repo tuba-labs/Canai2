@@ -114,11 +114,13 @@ class CodexProgressTest {
   void eachPairedReportHasItsOwnIdentityEvenWhenTheWorkHasNotChanged() throws IOException {
     final CodexTiming timing = new CodexTiming();
     final String paired = """
-        {"progress":55,"activity":"coding","status":"Fixing the race","whip":"Shoes for the race!"}
+        {"progress":55,"activity":"coding","status":"Fixing the race",
+         "whip":["EEP! I locked it!","My threads are tangled!","I LOCKED MYSELF OUT!"]}
         """;
     report(timing, 10, paired);
     final WhipReaction first = timing.current().orElseThrow().whip().orElseThrow();
-    assertThat(first.text()).isEqualTo("Shoes for the race!");
+    assertThat(first.lines()).containsExactly("EEP! I locked it!", "My threads are tangled!",
+        "I LOCKED MYSELF OUT!");
     assertThat(timing.current().orElseThrow().status()).contains("Fixing the race");
     assertThat(timing.current().orElseThrow().whip()).contains(first);
     report(timing, 20, paired);
@@ -132,8 +134,8 @@ class CodexProgressTest {
         {"progress":65,"message":"Fixing the race","whip":"My shoes, sire!"}
         """);
     assertThat(timing.current().orElseThrow().status()).contains("Fixing the race");
-    assertThat(timing.current().orElseThrow().whip().orElseThrow().text())
-        .isEqualTo("My shoes, sire!");
+    assertThat(timing.current().orElseThrow().whip().orElseThrow().lines())
+        .containsExactly("My shoes, sire!");
     assertThat(updates).isEmpty();
   }
 
@@ -141,7 +143,10 @@ class CodexProgressTest {
   void ignoresMissingOrMalformedReactionsAndKeepsTheFactualReport() throws IOException {
     final CodexTiming timing = new CodexTiming();
     for (final String value : List.of("", ",\"whip\":{}", ",\"whip\":null", ",\"whip\":23",
-        ",\"whip\":\" \"", ",\"whip\":\"two\\nlines\"", ",\"whip\":\"" + "x".repeat(141) + "\"")) {
+        ",\"whip\":\" \"", ",\"whip\":\"two\\nlines\"", ",\"whip\":\"" + "x".repeat(141) + "\"",
+        ",\"whip\":[]", ",\"whip\":[\"EEP!\",23]", ",\"whip\":[\"EEP!\",null]",
+        ",\"whip\":[\"a\",\"b\",\"c\",\"d\"]", ",\"whip\":[\"ok\",\"<script>\"]",
+        ",\"whip\":[\"ok\",\"two\\nlines\"]", ",\"whip\":[\"" + "x".repeat(141) + "\"]")) {
       report(timing, 10, "{\"progress\":1,\"activity\":\"coding\",\"whip\":\"More ink!\"}");
       report(timing, 20, """
           {"progress":20,"activity":"coding","status":"Writing tests"%s}

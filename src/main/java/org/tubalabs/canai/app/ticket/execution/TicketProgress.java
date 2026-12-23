@@ -91,10 +91,15 @@ public final class TicketProgress {
         final Integer position = positions.get(attempt.exchange());
         final OptionalInt value = position == null ? attempt.run().progress() : OptionalInt.empty();
         final String retry = mergeRetries.get(key);
-        if ((position != null || value.isPresent() || retry != null) && active.get(key) == attempt) {
+        if (position != null || value.isPresent() || retry != null) {
+          final Activity activity = attempt.run().activity()
+              .map(live -> Activity.from(live, position == null)).orElse(null);
+          if (active.get(key) != attempt) {
+            return;
+          }
           estimates.put(key.ticketId().value(), new Estimate(attempt.type(),
               value.isPresent() ? value.getAsInt() : null, position, attempt.startedAtMs(), retry,
-              position == null ? attempt.run().activity().map(Activity::from).orElse(null) : null));
+              activity));
         }
       }
     });
@@ -119,10 +124,11 @@ public final class TicketProgress {
       this(label, startedAtMs, status, null);
     }
 
-    static Activity from(LiveActivity live) {
+    static Activity from(LiveActivity live, boolean eligible) {
       return new Activity(live.activity().label(), live.startedAtMs(),
           live.status().filter(Activity::safe).orElse(null),
-          live.whip().filter(reaction -> safe(reaction.text())).orElse(null));
+          live.whip().filter(reaction -> eligible && reaction.lines().stream()
+              .allMatch(Activity::safe)).orElse(null));
     }
 
     private static boolean safe(String text) {

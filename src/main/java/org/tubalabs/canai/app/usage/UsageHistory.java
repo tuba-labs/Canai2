@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.usage;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
@@ -10,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -60,6 +62,34 @@ public final class UsageHistory {
 
   public Long started() {
     return started;
+  }
+
+  /** Discover persisted boards even before their first activity after a restart. */
+  public TokenReport tokens(long from, long to) {
+    final TokenReport.Builder tokens = new TokenReport.Builder(to - from);
+    final Long tracking = started;
+    boolean incomplete = tracking == null || !missing.isEmpty();
+    try (final Stream<Path> entries = Files.list(root())) {
+      for (final Path entry : entries.toList()) {
+        if (Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) {
+          continue;
+        }
+        if (!Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) {
+          incomplete = true;
+          continue;
+        }
+        try {
+          final BoardUsage usage = board(entry.getFileName().toString());
+          incomplete |= !usage.read(from, to,
+              (hour, dimensions, part, dreams) -> tokens.add(hour, part));
+        } catch (final IOException | RuntimeException unavailable) {
+          incomplete = true;
+        }
+      }
+    } catch (final IOException | RuntimeException unavailable) {
+      incomplete = true;
+    }
+    return tokens.build(tracking, incomplete);
   }
 
   public UsageReport report(String board, long from, long to, Map<String, String> filters) {

@@ -1,3 +1,4 @@
+import { bindPeriod, selectionParams } from "./dashboard-period.js";
 import { charts, ranking } from "./dashboard-charts.js";
 import { dimensions, filters, pretty } from "./dashboard-filters.js";
 import { exportCsv } from "./dashboard-csv.js";
@@ -6,7 +7,6 @@ import { recommendations } from "./dashboard-recommendations.js";
 import { beginRequest } from "./request-progress.js";
 
 const byId = id => document.getElementById(id);
-const form = byId("selection");
 const url = document.querySelector(".dashboard").dataset.url;
 const hour = 3600000;
 const stamp = t => new Date(t).toISOString().replace("T", " ").slice(0, 19);
@@ -230,13 +230,7 @@ function display() {
 async function refresh() {
   request?.abort();
   inspection?.abort();
-  const custom = form.elements.range.value === "custom";
-  byId("custom").hidden = !custom;
-  for (const input of byId("custom").querySelectorAll("input")) input.disabled = !custom;
-  const params = new URLSearchParams(new FormData(form));
-  if (custom) {
-    for (const key of ["from", "to"]) params.set(key, form.elements[key].valueAsNumber);
-  }
+  const params = selectionParams();
   const controller = new AbortController();
   request = controller;
   byId("export").disabled = true;
@@ -267,15 +261,10 @@ async function refresh() {
   }
 }
 
-form.elements.from.value = new Date(Date.now() - 24 * hour).toISOString().slice(0, 16);
-form.elements.to.value = new Date(Date.now() + 60000).toISOString().slice(0, 16);
-form.onchange = refresh;
-form.onsubmit = event => { event.preventDefault(); refresh(); };
-byId("refresh").onclick = refresh;
 byId("export").onclick = () => exportCsv(snapshot, selection, readings);
 byId("inspect").onclick = showExecutions;
 byId("close").onclick = () => byId("executions").close();
 byId("executions").onclose = () => inspection?.abort();
 byId("group").onchange = breakdown;
 byId("hour").onchange = inspect;
-refresh();
+bindPeriod(refresh);
