@@ -267,6 +267,28 @@
           ${defaults?.investigationEngine}, ${boardOverrides}, 'app',
           'New investigations suggest this model and effort. You can change both before the first message.')}">
       </div>
+      <div class="engine-settings" role="group" aria-labelledby="investigationInterviewEngine-label">
+        <div class="settings-row">
+          <span class="settings-label" id="investigationInterviewEngine-label">Investigation interview</span>
+          <div class="settings-control">
+            <label class="settings-toggle">
+              <input type="checkbox" th:field="*{investigationInterviewEngine.configured}" value="true"
+                     aria-describedby="interview-engine-help">
+              <span th:text="${boardOverrides ? 'Override app default' : 'Use a separate engine'}"></span>
+            </label>
+            <p class="settings-note" th:if="${boardOverrides and defaults != null}"
+               th:text="|App default · ${defaults.investigationInterviewEngine.configured ?
+                   defaults.investigationInterviewEngine.summary(harnesses) : 'Investigation chat engine'}|"></p>
+            <p class="settings-note" id="interview-engine-help" data-search-description>
+              Checks requirements before drafting a ticket or breakdown. A stronger model can spot
+              gaps in complex requirements. Higher effort can take longer and cost more.
+              <span th:unless="${boardOverrides}">Leave this off to use each investigation’s chat engine.</span>
+            </p>
+          </div>
+        </div>
+        <div th:replace="~{fragments/engine-choice :: inputs(
+            'investigationInterviewEngine', 'Harness', null, true, 'app', null)}"></div>
+      </div>
       <div th:replace="~{fragments/engine-choice :: engine(
           'Revert', 'Revert harness', 'mergeEngine', ${defaults?.mergeEngine}, ${boardOverrides}, 'app',
           'Handles reverts and recovers older tickets already in the merge stage.')}">

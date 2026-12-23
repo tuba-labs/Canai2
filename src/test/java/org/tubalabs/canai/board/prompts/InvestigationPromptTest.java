@@ -129,7 +129,8 @@ class InvestigationPromptTest extends BoardPromptFixture {
     final Conversation chat = chats.read(id);
     final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
         List.of(), "Question");
-    final InvestigationPrompt prompt = InvestigationPrompt.render(prompts, input, chat, true);
+    final InvestigationPrompt prompt = InvestigationPrompt.render(prompts, input, chat,
+        chat.lastAnswer(), true);
     final String text = prompt.rendered().text();
     chats.exchanges().prepare(turn, input.branch(), input.commit(), ENGINE, text,
         prompt.guidance());

@@ -18,6 +18,7 @@ record BoardSettingsForm(
     EngineChoiceForm designEngine,
     EngineChoiceForm implementationEngine,
     EngineChoiceForm investigationEngine,
+    EngineChoiceForm investigationInterviewEngine,
     EngineChoiceForm mergeEngine,
     EngineChoiceForm withdrawTicketEngine,
     Boolean markReadyByDefault,
@@ -34,6 +35,8 @@ record BoardSettingsForm(
     implementationEngine = Objects.requireNonNullElse(
         implementationEngine, EngineChoiceForm.EMPTY);
     investigationEngine = Objects.requireNonNullElse(investigationEngine, EngineChoiceForm.EMPTY);
+    investigationInterviewEngine = Objects.requireNonNullElse(
+        investigationInterviewEngine, EngineChoiceForm.EMPTY);
     mergeEngine = Objects.requireNonNullElse(mergeEngine, EngineChoiceForm.EMPTY);
     withdrawTicketEngine = Objects.requireNonNullElse(withdrawTicketEngine, EngineChoiceForm.EMPTY);
   }
@@ -53,6 +56,7 @@ record BoardSettingsForm(
         EngineChoiceForm.from(values.suggestedDesignEngine()),
         EngineChoiceForm.from(values.suggestedImplementationEngine()),
         EngineChoiceForm.from(values.suggestedInvestigationEngine()),
+        EngineChoiceForm.from(values.suggestedInvestigationInterviewEngine()),
         EngineChoiceForm.from(values.suggestedMergeEngine()),
         EngineChoiceForm.from(values.suggestedWithdrawTicketEngine()),
         values.markReadyByDefault(),
@@ -88,6 +92,7 @@ record BoardSettingsForm(
         .suggestedDesignEngine(designEngine.toChoice(boardOverrides))
         .suggestedImplementationEngine(implementationEngine.toChoice(boardOverrides))
         .suggestedInvestigationEngine(investigationEngine.toChoice(boardOverrides))
+        .suggestedInvestigationInterviewEngine(investigationInterviewEngine.toChoice(true))
         .suggestedMergeEngine(mergeEngine.toChoice(boardOverrides))
         .suggestedWithdrawTicketEngine(withdrawTicketEngine.toChoice(boardOverrides))
         .markReadyByDefault(boardOverrides && Boolean.TRUE.equals(markReadyByDefault))

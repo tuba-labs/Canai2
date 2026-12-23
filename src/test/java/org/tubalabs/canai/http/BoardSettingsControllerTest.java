@@ -657,6 +657,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Categorization harness")))
         .andExpect(content().string(containsString("Design harness")))
         .andExpect(content().string(containsString("Investigation harness")))
+        .andExpect(content().string(containsString("Investigation interview")))
+        .andExpect(content().string(containsString("Higher effort can take longer and cost more")))
         .andExpect(content().string(containsString("Withdraw ticket harness")))
         .andExpect(content().string(not(containsString("Local repository path"))))
         .andExpect(content().string(not(containsString("Testing branch"))))
@@ -695,6 +697,10 @@ class BoardSettingsControllerTest {
             .param("investigationEngine.harness", "codex")
             .param("investigationEngine.model", "app-investigation")
             .param("investigationEngine.effort", "MEDIUM")
+            .param("investigationInterviewEngine.configured", "true")
+            .param("investigationInterviewEngine.harness", "codex")
+            .param("investigationInterviewEngine.model", "app-interview")
+            .param("investigationInterviewEngine.effort", "HIGH")
             .param("mergeEngine.harness", "codex")
             .param("mergeEngine.model", "app-merge")
             .param("withdrawTicketEngine.harness", "codex")
@@ -716,6 +722,8 @@ class BoardSettingsControllerTest {
         .suggestedImplementationEngine(Optional.of(new EngineChoice("codex", null, AIEffort.HIGH)))
         .suggestedInvestigationEngine(Optional.of(
             new EngineChoice("codex", new AIModel("app-investigation"), AIEffort.MEDIUM)))
+        .suggestedInvestigationInterviewEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("app-interview"), AIEffort.HIGH)))
         .suggestedMergeEngine(Optional.of(
             new EngineChoice("codex", new AIModel("app-merge"), null)))
         .suggestedWithdrawTicketEngine(Optional.of(
@@ -724,6 +732,7 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadAppSettings()).contains(defaults);
     mvc.perform(get("/settings").flashAttrs(saved.getFlashMap()))
         .andExpect(content().string(containsString("Settings saved.")))
+        .andExpect(content().string(containsString("value=\"app-interview\"")))
         .andExpect(content().string(containsString("<output for=\"writeParallelism\">6</output>")))
         .andExpect(content().string(
             containsString("<output for=\"readOnlyParallelism\">4</output>")))
@@ -771,6 +780,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(
             containsString("App default · OpenAI Codex · app-investigation · medium")))
         .andExpect(content().string(
+            containsString("App default · OpenAI Codex · app-interview · high")))
+        .andExpect(content().string(
             containsString("App default · OpenAI Codex · gpt-6.2-astra · high")))
         .andExpect(content().string(not(containsString("value=\"app-design\""))))
         .andReturn();
@@ -803,6 +814,9 @@ class BoardSettingsControllerTest {
             .param("investigationEngine.configured", "true")
             .param("investigationEngine.model", "board-investigation")
             .param("investigationEngine.effort", "LOW")
+            .param("investigationInterviewEngine.configured", "true")
+            .param("investigationInterviewEngine.harness", "codex")
+            .param("investigationInterviewEngine.model", "board-interview")
             .param("mergeEngine.configured", "true")
             .param("mergeEngine.harness", "codex")
             .param("withdrawTicketEngine.configured", "true")
@@ -824,6 +838,8 @@ class BoardSettingsControllerTest {
             new EngineChoice(new AIModel("board-classifier"), null)))
         .suggestedDesignEngine(Optional.of(new EngineChoice(null, AIEffort.EXTRA_HIGH)))
         .suggestedInvestigationEngine(Optional.of(investigation))
+        .suggestedInvestigationInterviewEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("board-interview"), null)))
         .suggestedMergeEngine(Optional.of(new EngineChoice("codex", null, null)))
         .suggestedWithdrawTicketEngine(Optional.of(withdrawal))
         .build();
@@ -846,6 +862,7 @@ class BoardSettingsControllerTest {
             containsString("name=\"aiTestsByDefault\" value=\"true\" checked"))))
         .andExpect(content().string(containsString("value=\"integration/team\"")))
         .andExpect(content().string(containsString("value=\"board-investigation\"")))
+        .andExpect(content().string(containsString("value=\"board-interview\"")))
         .andExpect(content().string(not(containsString("value=\"release/team\""))));
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
         .automaticDeployment(defaults.automaticDeployment())
@@ -897,6 +914,8 @@ class BoardSettingsControllerTest {
             .param("aiTestsByDefault", "true")
             .param("_designEngine.configured", "on")
             .param("_investigationEngine.configured", "on")
+            .param("_investigationInterviewEngine.configured", "on")
+            .param("investigationInterviewEngine.model", "board-interview")
             .param("investigationEngine.model", "board-investigation")
             .param("designEngine.effort", "EXTRA_HIGH")
             .param("_mergeEngine.configured", "on")

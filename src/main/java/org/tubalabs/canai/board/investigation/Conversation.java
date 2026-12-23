@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.integration.ai.ContextUsage;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Interview;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
@@ -70,8 +71,25 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   }
 
   public Optional<ExchangeDbo> lastAnswer() {
+    return answers().map(Turn::attempt).findFirst();
+  }
+
+  /** Interview turns may use a different model or even a different provider session. */
+  public Optional<ExchangeDbo> lastDiscussion() {
+    return answers().filter(turn -> turn.message().interview().isEmpty())
+        .map(Turn::attempt).findFirst();
+  }
+
+  public Optional<ExchangeDbo> lastAnswerFor(EngineChoice choice) {
+    return answers().map(Turn::attempt)
+        .filter(answer -> answer.engine().map(EngineChoice::harness)
+            .filter(id -> id.equals(choice.harness())).isPresent())
+        .findFirst();
+  }
+
+  private Stream<Turn> answers() {
     return turns.reversed().stream().filter(turn -> turn.message().kind() == Kind.CHAT)
-        .map(Turn::attempt).filter(attempt -> attempt.status() == Status.COMPLETED).findFirst();
+        .filter(turn -> turn.attempt().status() == Status.COMPLETED);
   }
 
   public List<String> categories() {
@@ -81,9 +99,11 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
 
   // A completed compaction without fresh telemetry invalidates the preceding measurement.
   Optional<ContextUsage> context() {
+    final Optional<UUID> discussion = lastDiscussion().flatMap(ExchangeDbo::thread);
     return turns.reversed().stream()
         .filter(turn -> turn.message().kind() == Kind.CHAT || turn.message().kind() == Kind.COMPACT)
         .map(Turn::attempt).filter(attempt -> attempt.status() == Status.COMPLETED)
+        .filter(attempt -> attempt.thread().equals(discussion))
         .findFirst().flatMap(ExchangeDbo::context);
   }
 

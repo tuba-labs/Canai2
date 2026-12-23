@@ -1,11 +1,12 @@
-const form = document.getElementById("selection");
 const segments = {
   Category: document.getElementById("category"),
+  Harness: document.getElementById("harness"),
+  Model: document.getElementById("model"),
   Effort: document.getElementById("effort"),
   "Work type": document.getElementById("work")
 };
 
-export const dimensions = ["Category", "Harness", "Model", "Effort", "Work type"];
+export const dimensions = Object.keys(segments);
 export const pretty = value => /^[A-Z_]+$/.test(value)
     ? value.replaceAll("_", " ").toLowerCase().replace(/^./, c => c.toUpperCase()) : value;
 
@@ -23,7 +24,8 @@ function buttons(group, name, values, chosen) {
     radio.name = name;
     radio.value = value;
     radio.checked = chosen === value;
-    label.append(radio, value ? (name === "Category" ? value : pretty(value)) : "All");
+    const text = ["Effort", "Work type"].includes(name) ? pretty(value) : value;
+    label.append(radio, text || "All");
     group.append(label);
   }
   if (focused) group.querySelector(":checked").focus();
@@ -34,13 +36,6 @@ export function filters(choices, selection) {
     const chosen = selection.get(name) || "";
     const values = new Set(choices[name]);
     if (chosen) values.add(chosen);
-    if (segments[name]) {
-      buttons(segments[name], name, ["", ...values], chosen);
-    } else {
-      const select = form.elements.namedItem(name);
-      select.replaceChildren(new Option("All", ""));
-      for (const value of values) select.add(new Option(value, value));
-      select.value = chosen;
-    }
+    buttons(segments[name], name, ["", ...values], chosen);
   }
 }
