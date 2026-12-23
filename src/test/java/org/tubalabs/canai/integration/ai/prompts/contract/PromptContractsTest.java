@@ -150,6 +150,22 @@ class PromptContractsTest {
   }
 
   @Test
+  void requiresOneSourceAndLimitsGeneratedReferencesToEnabledChats() {
+    final String id = UUID.randomUUID().toString();
+    final String answer = """
+        {"answer":"Attached","files":[{"name":"sample.bin","fileId":"%s"}]}
+        """.formatted(id);
+    for (final boolean category : List.of(false, true)) {
+      final ResponseContract enabled = contracts.discussion(true, category, true);
+      enabled.validate(answer);
+      rejects(enabled, answer.replace(id, "../sample.bin"), answer.replace(id, "1-1-1-1-1"),
+          answer.replace("\"fileId\"", "\"text\":\"data\",\"fileId\""),
+          answer.replace("\"fileId\"", "\"path\""));
+      rejects(contracts.discussion(false, category, true), answer);
+    }
+  }
+
+  @Test
   void isolatesCategoryRecommendationsAndRejectsConflictingActions() {
     final ResponseContract discussion = contracts.categoryDiscussion(true);
     final String delete = """

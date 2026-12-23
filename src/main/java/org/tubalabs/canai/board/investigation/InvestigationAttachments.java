@@ -16,6 +16,8 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.attachments.AttachmentNames;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.integration.ai.export.AttemptExports;
+import org.tubalabs.canai.integration.ai.export.ExportException;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
 import org.tubalabs.canai.integration.ai.prompts.contract.AnswerFile;
 
@@ -23,18 +25,36 @@ import org.tubalabs.canai.integration.ai.prompts.contract.AnswerFile;
 final class InvestigationAttachments {
   private final InvestigationFiles files;
 
-  void stageAnswer(Conversation.Turn turn, List<AnswerFile> answer) throws IOException {
+  void stageAnswer(Conversation.Turn turn, List<AnswerFile> answer, AttemptExports outputs)
+      throws IOException {
     final List<TicketAttachmentUpload> uploads = new ArrayList<>();
-    for (final AnswerFile file : answer) {
-      final byte[] bytes;
-      try {
-        bytes = file.content();
-      } catch (final IllegalArgumentException e) {
-        throw new InvestigationConflict("Invalid binary file in the answer. Retry the message.", e);
+    final boolean generated = answer.stream().anyMatch(file -> file.fileId() != null);
+    long total = 0;
+    try {
+      for (final AnswerFile file : answer) {
+        final int size;
+        if (file.fileId() != null) {
+          size = outputs.size(file.fileId(), file.name());
+          uploads.add(new TicketAttachmentUpload(file.name(), "application/octet-stream",
+              () -> outputs.collect(file.fileId(), file.name())));
+        } else {
+          final byte[] bytes = file.content();
+          size = bytes.length;
+          final String type = URLConnection.guessContentTypeFromStream(
+              new ByteArrayInputStream(bytes));
+          uploads.add(new TicketAttachmentUpload(file.name(),
+              type == null ? "application/octet-stream" : type,
+              () -> new ByteArrayInputStream(bytes)));
+        }
+        total += size;
+        if (generated) {
+          outputs.checkSelection(answer.size(), size, total);
+        }
       }
-      final String type = URLConnection.guessContentTypeFromStream(new ByteArrayInputStream(bytes));
-      uploads.add(new TicketAttachmentUpload(file.name(),
-          type == null ? "application/octet-stream" : type, () -> new ByteArrayInputStream(bytes)));
+    } catch (final ExportException e) {
+      throw new InvestigationConflict(e.getMessage(), e);
+    } catch (final IllegalArgumentException e) {
+      throw new InvestigationConflict("Invalid binary file in the answer. Retry the message.", e);
     }
     stage(files.attempt(turn.message(), turn.attempt()), turn.message().id(), uploads);
   }

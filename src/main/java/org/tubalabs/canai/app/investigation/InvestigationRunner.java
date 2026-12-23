@@ -43,6 +43,8 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessThread;
+import org.tubalabs.canai.integration.ai.export.AttemptExports;
+import org.tubalabs.canai.integration.ai.export.ExportStorage;
 import org.tubalabs.canai.integration.ai.preparation.Preparation.Mode;
 import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
@@ -66,6 +68,7 @@ public class InvestigationRunner {
   private final BoardTicketManager tickets;
   private final BoardMemoryManager memories;
   private final DraftEditing editing;
+  private final ExportStorage exports;
 
   record Updates(Consumer<HarnessProgress> progress, HarnessRequest.ResponseText responseText,
                  Runnable discard, PreparationTimer timer) {
@@ -90,8 +93,8 @@ public class InvestigationRunner {
     timer.scheduled();
     timer.mode(turn.sequence() == 1 ? Mode.NEW_CHAT : Mode.FOLLOW_UP);
     final AtomicReference<HarnessRun> launched = new AtomicReference<>();
-    try {
-      return execute(board, store, chat, updates, launched::set);
+    try (final AttemptExports outputs = exports.open()) {
+      return execute(board, store, chat, updates, launched::set, outputs);
     } finally {
       final Optional<Instant> first = Optional.ofNullable(launched.get())
           .flatMap(HarnessRun::firstModelRequest);
@@ -110,7 +113,7 @@ public class InvestigationRunner {
   }
 
   private UUID execute(BoardBaseDbo board, InvestigationStore store, Conversation chat,
-      Updates updates, Consumer<HarnessRun> started) throws IOException {
+      Updates updates, Consumer<HarnessRun> started, AttemptExports outputs) throws IOException {
     final Conversation.Turn latest = chat.turns().getLast();
     final TurnDbo turn = latest.message();
     if (chat.header().yolo() || turn.kind().yolo()) {
@@ -184,12 +187,13 @@ public class InvestigationRunner {
       result = runs.awaitConversation(harness, run, updates.discard(), started);
     } else if (!interview && harness.supportsBoardMcp()) {
       try (final ProposalSession session = new ProposalSession(board, chat, tickets, settings,
-          memories, choice, store, references)) {
+          memories, choice, store, references, outputs)) {
         result = runs.propose(board, harness, request, updates.discard(), started,
             rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
                 choice, rendered.type().name(), chat.categories()), session);
         session.close();
-        final UUID id = record(store, latest, rendered, result, thread, fork);
+        final UUID id = record(store, latest, rendered, result, thread, fork, outputs);
+        outputs.close();
         session.save(editing, result);
         return id;
       }
@@ -198,11 +202,12 @@ public class InvestigationRunner {
           rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
               choice, rendered.type().name(), chat.categories()));
     }
-    return record(store, latest, rendered, result, thread, fork);
+    return record(store, latest, rendered, result, thread, fork, outputs);
   }
 
   private UUID record(InvestigationStore store, Conversation.Turn latest, RenderedPrompt rendered,
-      HarnessResult result, Optional<HarnessThread> thread, boolean fork) throws IOException {
+      HarnessResult result, Optional<HarnessThread> thread, boolean fork, AttemptExports outputs)
+      throws IOException {
     store.exchanges().record(latest.message(), result);
     final PromptReply reply = rendered.validateReply(result.response());
     final UUID id = result.threadId().orElseThrow(() -> new AgentException("Missing session."));
@@ -210,7 +215,7 @@ public class InvestigationRunner {
       throw new AgentException("Unexpected session returned by the investigation engine.");
     }
     if (reply instanceof PromptReply.Answer answer && !answer.files().isEmpty()) {
-      store.answerFiles(latest, answer.files());
+      store.answerFiles(latest, answer.files(), outputs);
     }
     return id;
   }

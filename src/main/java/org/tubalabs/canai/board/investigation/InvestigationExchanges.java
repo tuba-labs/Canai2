@@ -131,6 +131,13 @@ public final class InvestigationExchanges {
     }
     final ExchangeDbo finished = current.draftReview().isPresent() ? finishReview(current)
         : current.toBuilder().status(status).thread(thread).error(error.or(current::error)).build();
+    if (finished.status() != Status.COMPLETED) {
+      // A stop or a restart may have interrupted collection after a validated reply.
+      final Path attachments = files.attempt(turn, current).resolve("attachments");
+      if (files.directory(attachments)) {
+        files.discard(attachments);
+      }
+    }
     save(turn, finished.toBuilder().completed(Optional.of(Instant.now())).build());
     if (finished.status() == Status.COMPLETED && turn.kind() == Kind.CHAT) {
       answerListener.accept(turn);

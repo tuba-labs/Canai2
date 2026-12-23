@@ -18,6 +18,7 @@ import org.tubalabs.canai.board.investigation.BacklogPlan;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.CreationAssignments;
+import org.tubalabs.canai.board.investigation.DiscussionText;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationExchanges;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
@@ -31,6 +32,8 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.export.AttemptExports;
+import org.tubalabs.canai.integration.ai.export.ExportRequest;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
@@ -39,7 +42,8 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class ProposalSession implements AutoCloseable {
   public enum Tool {
-    STAGE_TICKET_DRAFTS, STAGE_KNOWLEDGE, PROPOSE_BACKLOG_PLAN, READ_INVESTIGATION
+    STAGE_TICKET_DRAFTS, STAGE_KNOWLEDGE, PROPOSE_BACKLOG_PLAN, READ_INVESTIGATION,
+    GENERATE_ATTACHMENT
   }
 
   private final BoardBaseDbo board;
@@ -50,6 +54,7 @@ public final class ProposalSession implements AutoCloseable {
   private final EngineChoice engine;
   private final InvestigationStore store;
   private final Set<UUID> references;
+  private final AttemptExports outputs;
   private Optional<Proposals> drafts = Optional.empty();
   private Optional<KnowledgeRequest> knowledge = Optional.empty();
   private Optional<BacklogPlan> plan = Optional.empty();
@@ -62,6 +67,9 @@ public final class ProposalSession implements AutoCloseable {
       return false;
     }
     if (turn.message().kind() == Kind.CHAT) {
+      if (tool == Tool.GENERATE_ATTACHMENT) {
+        return !store.local() && !turn.message().automatic();
+      }
       if (tool == Tool.READ_INVESTIGATION) {
         return !references.isEmpty();
       }
@@ -73,6 +81,14 @@ public final class ProposalSession implements AutoCloseable {
     }
     return turn.message().automatic() ? tool == Tool.PROPOSE_BACKLOG_PLAN
         : tool == Tool.STAGE_TICKET_DRAFTS;
+  }
+
+  public synchronized AttemptExports.Metadata generate(BoardBaseDbo target, ExportRequest request)
+      throws IOException {
+    if (!permits(target, Tool.GENERATE_ATTACHMENT)) {
+      throw new InvestigationConflict("Attachment generation unavailable.");
+    }
+    return outputs.generate(request, () -> DiscussionText.stream(chat));
   }
 
   public synchronized String passage(BoardBaseDbo target, UUID id, String query, int offset)
