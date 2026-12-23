@@ -1,0 +1,2 @@
+Delayed plan approval and reopened creation in Chrome. Ran automatic plan controller tests.
+Observed: Approval blocked until HTTP 204. Inline counts showed 1 of 5 and reopened at 3 of 5 without another approval.

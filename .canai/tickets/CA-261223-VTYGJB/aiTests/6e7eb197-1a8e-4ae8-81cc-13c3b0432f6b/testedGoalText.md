@@ -1,0 +1,1 @@
+The existing ui-design skill explicitly documents the navigation safety rule, mandatory modal progress, safe background progress, disposable requests and transitions between these states.

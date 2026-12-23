@@ -1,0 +1,1 @@
+Modal progress remains readable and keyboard accessible in light and dark themes and at narrow viewport widths, respecting reduced-motion preferences.

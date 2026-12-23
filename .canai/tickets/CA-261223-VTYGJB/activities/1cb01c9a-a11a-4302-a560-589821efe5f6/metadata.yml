@@ -1,0 +1,10 @@
+ticketId: "CA-261223-VTYGJB"
+id: "1cb01c9a-a11a-4302-a560-589821efe5f6"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "7989e407-b4a1-46fe-9145-d308438b1abb"
+interval:
+  startMs: 1753481
+  endMs: 2211109
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

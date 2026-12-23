@@ -1,0 +1,1 @@
+Discover equivalent categories displays one accessible modal with an indeterminate green progress bar and the fixed message “Comparing categories…”, without a simultaneous global or inline indicator.

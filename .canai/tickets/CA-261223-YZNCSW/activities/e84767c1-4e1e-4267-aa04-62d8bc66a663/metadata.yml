@@ -1,0 +1,10 @@
+ticketId: "CA-261223-YZNCSW"
+id: "e84767c1-4e1e-4267-aa04-62d8bc66a663"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "e3830d05-3312-46f4-824e-5dc18422a6f7"
+interval:
+  startMs: 2172795
+  endMs: 2179259
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

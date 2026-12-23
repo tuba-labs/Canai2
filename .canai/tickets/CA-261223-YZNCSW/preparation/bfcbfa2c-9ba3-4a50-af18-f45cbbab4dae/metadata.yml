@@ -1,0 +1,16 @@
+ticketId: "CA-261223-YZNCSW"
+id: "bfcbfa2c-9ba3-4a50-af18-f45cbbab4dae"
+timing:
+  started: "2026-12-23T03:37:39.985965300Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    INVOCATION: 12291
+    CHECKOUT: 1090
+    CLASSIFICATION: 4798
+    PROMPT: 1549
+    FIRST_INVOCATION: 4856
+    LAUNCH: 34
+    WORKSPACE: 325
+    SCHEDULING: 0
+    FETCH: 1992

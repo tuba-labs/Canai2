@@ -1,0 +1,1 @@
+Investigation ticket creation distinguishes pending submissions from confirmed background work. Users can leave after background execution is confirmed and reopen the investigation to see its progress or results.
