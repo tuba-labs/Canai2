@@ -1,0 +1,9 @@
+ticketId: "CA-261223-4MTSAX"
+id: "250fce56-e308-358f-822f-ef41f8f831a5"
+source: "198444fa5d613894c9d96ed1fe940c04522c2c89"
+inputs:
+  sourceBranch: "canai/CA-261223-4MTSAX"
+  source: "198444fa5d613894c9d96ed1fe940c04522c2c89"
+  targetBranch: "test"
+  target: "549b7d78224eaf300d1cc132389a39b085dc5473"
+publicationIteration: 1

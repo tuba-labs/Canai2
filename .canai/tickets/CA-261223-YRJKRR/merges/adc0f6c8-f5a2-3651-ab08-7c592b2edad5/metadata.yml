@@ -1,0 +1,9 @@
+ticketId: "CA-261223-YRJKRR"
+id: "adc0f6c8-f5a2-3651-ab08-7c592b2edad5"
+source: "27cabaa4aca43ffe8db9f0f284b524f3a11c7b84"
+inputs:
+  sourceBranch: "canai/CA-261223-YRJKRR"
+  source: "27cabaa4aca43ffe8db9f0f284b524f3a11c7b84"
+  targetBranch: "test"
+  target: "549b7d78224eaf300d1cc132389a39b085dc5473"
+publicationIteration: 1
