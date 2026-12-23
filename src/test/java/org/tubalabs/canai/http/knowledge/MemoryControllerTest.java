@@ -821,6 +821,65 @@ class MemoryControllerTest {
   }
 
   @Test
+  void createsCategoriesWithoutEntriesAndOpensMatchesWithoutEditingThem(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "catalog");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final String path = "/r/catalog/knowledge/categories";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    mvc.perform(get(path).session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("id=\"create-category\"")))
+        .andExpect(content().string(containsString("Choose Create")))
+        .andExpect(content().string(containsString("action=\"" + path + "/create\"")));
+    mvc.perform(post(path + "/create").session(session).param("token", token)
+        .param("name", "  Release  notes  "))
+        .andExpect(redirectedUrl(path + "?category=Release+notes"))
+        .andExpect(flash().attribute("knowledgeNotice", "Category created."));
+    catalog.refresh();
+    assertThat(catalog.getMemories()).isEmpty();
+    assertThat(catalog.listCategories()).containsExactly("Release notes");
+    mvc.perform(get("/r/catalog/tickets/new")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("<option value=\"Release notes\"")));
+
+    catalog.saveCategory("Release notes", "", "", "Check the changelog.", "#123abc");
+    catalog.createCategory("Design");
+    mvc.perform(post(path + "/create").session(session).param("token", token)
+        .param("name", "ＲELEASE  notes").param("instructions", "Overwrite")
+        .param("noColor", "true"))
+        .andExpect(redirectedUrl(path + "?category=Release+notes"))
+        .andExpect(flash().attribute("knowledgeNotice", containsString("existing category")));
+    catalog.refresh();
+    assertThat(catalog.listCategories()).containsExactly("Design", "Release notes");
+    mvc.perform(get(path).param("category", "Release notes")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("id=\"create-category\"")))
+        .andExpect(content().string(containsString("<h2>Release notes</h2>")))
+        .andExpect(content().string(containsString("Check the changelog.")))
+        .andExpect(content().string(containsString("name=\"expectedColor\" value=\"#123abc\"")));
+  }
+
+  @Test
+  void rejectsInvalidCategoryCreationWithoutChangingTheCatalog(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "names");
+    final String create = "/r/names/knowledge/categories/create";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    mvc.perform(post(create).session(session).param("token", "wrong").param("name", "Private"))
+        .andExpect(status().isForbidden());
+    for (final String name : List.of("", "   ", "UI, API", "UI\nAPI", "x".repeat(257))) {
+      mvc.perform(post(create).session(session).param("token", token).param("name", name))
+          .andExpect(status().isBadRequest())
+          .andExpect(model().attribute("categoryName", name))
+          .andExpect(content().string(containsString("without commas")));
+    }
+    assertThat(knowledge.forBoard(board).listCategories()).isEmpty();
+  }
+
+  @Test
   void editsAndClearsOptionalCategoryInstructions(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {

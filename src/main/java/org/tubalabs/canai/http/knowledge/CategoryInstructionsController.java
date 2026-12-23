@@ -20,6 +20,7 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.CardTint;
+import org.tubalabs.canai.board.memories.CategoryCreation;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
@@ -60,6 +61,29 @@ class CategoryInstructionsController {
       return view;
     } catch (final IOException | UncheckedIOException e) {
       return KnowledgePage.unavailable(view, e);
+    }
+  }
+
+  @PostMapping("/categories/create")
+  ModelAndView create(@PathVariable String id, HttpSession session, RedirectAttributes redirect,
+      @RequestParam String token, @RequestParam(defaultValue = "") String name) throws IOException {
+    FormToken.require(session, token, "Reopen the category editor.");
+    final BoardBaseDbo board = page.board(id);
+    try {
+      final CategoryCreation result = knowledge.forBoard(board).createOrFindCategory(name);
+      redirect.addAttribute("category", result.name());
+      redirect.addFlashAttribute("knowledgeNotice", result.created() ? "Category created."
+          : "This name matches an existing category. Opened it without changing its settings.");
+      return new ModelAndView("redirect:/r/{id}/knowledge/categories");
+    } catch (final IllegalArgumentException e) {
+      final ModelAndView view = editor(id, session, "");
+      view.setStatus(HttpStatus.BAD_REQUEST);
+      return view.addObject("categoryName", name).addObject("categoryNameError", e.getMessage());
+    } catch (final IOException | UncheckedIOException e) {
+      log.error("Could not create category on board {}", id, e);
+      return KnowledgePage.error(page.view(board, session, "categories"),
+          HttpStatus.INTERNAL_SERVER_ERROR, "Could not confirm creation. Check the category list "
+              + "before trying again.").addObject("unavailable", true);
     }
   }
 

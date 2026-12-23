@@ -110,8 +110,10 @@ class RepositoryMemoryServiceTest {
     Files.writeString(directory.resolve("workflow.md"), "Build\nRun the tests.");
     final MemoryService service = MemoryService.open(checkout);
 
-    assertThat(service.createCategory("build")).isEqualTo("Build");
-    assertThat(service.createCategory("  Release  notes  ")).isEqualTo("Release notes");
+    assertThat(service.createOrFindCategory("build"))
+        .isEqualTo(new CategoryCreation("Build", false));
+    assertThat(service.createOrFindCategory("  Release  notes  "))
+        .isEqualTo(new CategoryCreation("Release notes", true));
     assertThat(service.createCategory("release notes")).isEqualTo("Release notes");
     assertThatThrownBy(() -> service.createCategory("Build, Release"))
         .isInstanceOf(IllegalArgumentException.class);
