@@ -1,0 +1,9 @@
+ticketId: "CA-261223-KKBZ7Q"
+id: "31569e5c-9132-3f1d-ba00-9646491f191e"
+source: "b803805758cddf78e4e38bec6b77050f6e6945ae"
+inputs:
+  sourceBranch: "canai/CA-261223-KKBZ7Q"
+  source: "b803805758cddf78e4e38bec6b77050f6e6945ae"
+  targetBranch: "test"
+  target: "fa2e4f48a4897ba14fc6d7bdd6953c687c2df254"
+publicationIteration: 1
