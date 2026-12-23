@@ -1,0 +1,9 @@
+ticketId: "CA-261222-7CELQM"
+id: "72e7213f-c39e-3451-8871-d9b73a91808e"
+source: "22d2f6567f2d10fedeb9752ad06d9ae7c20b6c0f"
+inputs:
+  sourceBranch: "canai/CA-261222-7CELQM"
+  source: "22d2f6567f2d10fedeb9752ad06d9ae7c20b6c0f"
+  targetBranch: "test"
+  target: "cccb05e78805583320839450960efcf94fe99e7c"
+publicationIteration: 1
