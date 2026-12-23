@@ -1,0 +1,9 @@
+ticketId: "CA-261223-5VUKR3"
+id: "b318bea3-12ae-3598-8f71-995a339fe537"
+source: "1996e49959eb89ab2831e965672bcec09dbe6d30"
+inputs:
+  sourceBranch: "canai/CA-261223-5VUKR3"
+  source: "1996e49959eb89ab2831e965672bcec09dbe6d30"
+  targetBranch: "test"
+  target: "81b13f5083e5a3b386c0bdfae6c87801349cc9aa"
+publicationIteration: 1

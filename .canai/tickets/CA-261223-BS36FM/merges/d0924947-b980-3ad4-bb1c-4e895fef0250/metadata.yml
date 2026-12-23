@@ -1,0 +1,9 @@
+ticketId: "CA-261223-BS36FM"
+id: "d0924947-b980-3ad4-bb1c-4e895fef0250"
+source: "e77c740ed03283cfbbd0e4feab6896d170f26ed9"
+inputs:
+  sourceBranch: "canai/CA-261223-BS36FM"
+  source: "e77c740ed03283cfbbd0e4feab6896d170f26ed9"
+  targetBranch: "test"
+  target: "81b13f5083e5a3b386c0bdfae6c87801349cc9aa"
+publicationIteration: 1
