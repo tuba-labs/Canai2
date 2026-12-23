@@ -196,10 +196,7 @@ body:has(> .investigation) {
 
 .brand {
   order: 1;
-  display: flex;
   flex: none;
-  align-items: center;
-  gap: .5rem;
   color: var(--ink);
   font-size: 1.45rem;
   font-weight: 750;
@@ -207,7 +204,6 @@ body:has(> .investigation) {
   text-decoration: none;
 }
 
-.brand img { width: 1.87rem; height: 1.87rem; }
 .nav-icon svg { width: 1.33rem; height: 1.33rem; }
 
 nav { display: flex; gap: .3rem; }
