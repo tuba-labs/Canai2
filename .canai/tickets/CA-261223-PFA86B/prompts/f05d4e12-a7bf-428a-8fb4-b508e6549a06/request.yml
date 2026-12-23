@@ -1,0 +1,9 @@
+ticketId: "CA-261223-PFA86B"
+id: "f05d4e12-a7bf-428a-8fb4-b508e6549a06"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T09:05:34.3329448Z"

@@ -1,0 +1,16 @@
+ticketId: "CA-261223-PFA86B"
+id: "851afdd9-c5dd-485e-bd3c-2ee3df21df26"
+timing:
+  started: "2026-12-23T09:05:13.326094600Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    PROMPT: 444
+    WORKSPACE: 7479
+    SCHEDULING: 1
+    LAUNCH: 18
+    INVOCATION: 27052
+    CLASSIFICATION: 4059
+    FETCH: 2182
+    FIRST_INVOCATION: 21099
+    CHECKOUT: 1432

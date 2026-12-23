@@ -1,8 +1,9 @@
 id: "CA-261223-PFA86B"
-version: 1
+version: 2
 title: "Investigations should be able to return files part of answers "
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T09:05:09.4814934Z"
