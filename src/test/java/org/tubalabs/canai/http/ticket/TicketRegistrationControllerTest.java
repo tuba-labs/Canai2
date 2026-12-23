@@ -3143,6 +3143,42 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void downloadsArchivedCandidateAttachmentAfterSourceReplacement(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("snapshot", "Snapshot", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("snapshot").orElseThrow());
+    final String commit = "ab".repeat(20);
+    final TicketDbo member = manualTicket(store, "Export rows");
+    testedMerge(store, member, commit);
+    final byte[] bytes = {0, 13, 10, -1, 42};
+    final TicketAttachmentDbo source = store.attachments().add(member.id(), "Tester", "rows.csv",
+        "text/csv", new ByteArrayInputStream(bytes));
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketId id = store.tickets().newDraftId();
+    final TicketDbo release = store.tickets().createTicket(TicketDraft.release(
+        new ReleaseCandidate(commit, "test", "main", "v1"), id, Instant.now(), engine, engine));
+    store.releases().start(id, release.version(), new MergeRefs("test", commit, "canai-rc/" + id,
+        commit, Optional.of("v1")), commit::equals);
+    final TicketAttachmentDbo copy = store.attachments().list(id).getFirst();
+    assertThat(copy.mimeType()).isEqualTo("text/csv");
+    final TicketDbo awaiting = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
+        .toBuilder().ready(false)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE)).build());
+    store.releases().decide(id, awaiting.version(), false, commit);
+    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
+        .status(TicketStatus.DONE).ticketSubState(Optional.empty()).ready(false).build());
+    assertThat(store.releases().active()).isEmpty();
+    store.attachments().replace(member.id(), source.id(), "Tester", "rows.csv", "text/csv",
+        new ByteArrayInputStream(new byte[]{9}));
+
+    final MvcResult download = mvc.perform(get("/r/snapshot/tickets/" + id + "/attachments/"
+        + copy.id())).andExpect(status().isOk()).andExpect(header().string("Content-Disposition",
+            containsString(member.id() + "-rows.csv"))).andReturn();
+    download.getAsyncResult();
+    assertThat(download.getResponse().getContentAsByteArray()).isEqualTo(bytes);
+  }
+
+  @Test
   void refreshesCapturedMembershipWithoutEditingManualTickets(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("membership", "Delivery", true);

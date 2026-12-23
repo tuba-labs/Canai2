@@ -80,6 +80,27 @@ public final class FileAttachments implements TicketAttachmentService {
     stageUploads(write, ticket, uploads, userId, created, new HashSet<>(), Optional.empty());
   }
 
+  public void stageSnapshot(TicketWrite write, TicketId source, TicketId destination,
+      String userId, OffsetDateTime created) {
+    board.readAt(source, directory -> {
+      final Set<String> occupied = new HashSet<>();
+      final Path parent = directory.resolve(records.document().folder());
+      // Unlike a display list, a snapshot must fail if any attachment is unreadable.
+      for (final Path path : board.read(parent, () -> board.files().entries(parent))) {
+        final TicketAttachmentDbo file = board.read(path, () -> read(source, path));
+        final TicketAttachmentUpload upload = new TicketAttachmentUpload(
+            source + "-" + file.originalFilename(), file.mimeType(),
+            () -> board.files().input(path.resolve(file.storedFilename())));
+        final TicketAttachmentDbo copy = stageUpload(write, destination, upload, userId, created,
+            occupied, Optional.empty());
+        if (copy.size() != file.size()) {
+          throw new IOException("Attachment size changed during capture.");
+        }
+      }
+      return null;
+    });
+  }
+
   public void stageFeedback(TicketWrite write, Path directory, TicketId ticket,
       List<TicketAttachmentUpload> uploads, String userId, OffsetDateTime now,
       TicketAttachmentTarget target, String text) throws IOException {
@@ -128,16 +149,22 @@ public final class FileAttachments implements TicketAttachmentService {
   private void stageUploads(TicketWrite write, TicketId ticket,
       List<TicketAttachmentUpload> uploads, String userId, OffsetDateTime created,
       Set<String> occupied, Optional<TicketAttachmentTarget> target) throws IOException {
-    occupied.add(records.document().metadata());
     for (final TicketAttachmentUpload upload : uploads) {
-      final String original = AttachmentNames.original(upload.filename());
-      final String filename = AttachmentNames.available(original, occupied);
-      final UUID id = upload.id();
-      try (final InputStream input = upload.content().open()) {
-        stage(write.child(records.document().folder(), id), ticket, id, userId, original, filename,
-            upload.mimeType(), input, created, target);
-      }
-      occupied.add(filename);
+      stageUpload(write, ticket, upload, userId, created, occupied, target);
+    }
+  }
+
+  private TicketAttachmentDbo stageUpload(TicketWrite write, TicketId ticket,
+      TicketAttachmentUpload upload, String userId, OffsetDateTime created,
+      Set<String> occupied, Optional<TicketAttachmentTarget> target) throws IOException {
+    occupied.add(records.document().metadata());
+    final String original = AttachmentNames.original(upload.filename());
+    final String filename = AttachmentNames.available(original, occupied);
+    occupied.add(filename);
+    final UUID id = upload.id();
+    try (final InputStream input = upload.content().open()) {
+      return stage(write.child(records.document().folder(), id), ticket, id, userId, original,
+          filename, upload.mimeType(), input, created, target);
     }
   }
 
