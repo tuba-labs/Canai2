@@ -1,0 +1,1 @@
+Regular Dreaming discards a new Product entry even when it includes a user quotation.
