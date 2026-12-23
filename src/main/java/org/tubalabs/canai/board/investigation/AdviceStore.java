@@ -25,7 +25,7 @@ public final class AdviceStore {
     final InvestigationLive live = new InvestigationLive(files, attachments);
     messages = new InvestigationMessages(files, attachments, live,
         new InvestigationCategories(files), exchanges, new PromotionReceipts(files),
-        new PromotionAttempts(files));
+        new PromotionAttempts(files), new SuggestionRejections(files));
     key = new AdviceDbo(topic.conversation(board), board, topic, Instant.now());
     metadata = files.home(key.id()).resolve("metadata.yml");
   }
