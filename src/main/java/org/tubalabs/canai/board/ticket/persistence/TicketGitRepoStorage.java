@@ -284,6 +284,11 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return (board.view == null ? board.cache.view() : board.view).loaded();
   }
 
+  /** Partial display results may include locally archived tickets before history is complete. */
+  public List<TicketId> cachedIds() {
+    return (board.view == null ? board.cache.view() : board.view).knownIds();
+  }
+
   /** Known tickets, including a local archive during startup, are immediately readable. */
   public boolean historyLoading(TicketId id) {
     return board.view != null && !board.view.loaded() && board.view.get(id) == null;

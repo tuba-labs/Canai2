@@ -71,6 +71,7 @@ class TicketCacheTest extends TicketRepositoryFixture {
     final TicketGitRepoStorage first = store.display();
     assertThat(first.tickets().listActive()).containsExactly(active.metadata());
     assertThat(first.historyLoaded()).isFalse();
+    assertThat(first.cachedIds()).containsExactly(active.id());
     assertThatThrownBy(() -> first.history().allIds()).isInstanceOf(TicketStorageException.class);
     assertThatThrownBy(() -> first.tickets().find(done.id()))
         .isInstanceOf(TicketStorageException.class);
@@ -120,6 +121,7 @@ class TicketCacheTest extends TicketRepositoryFixture {
         assertThat(store.display().tickets().listActive()).isEmpty();
         assertThat(store.display().historyLoading(first.id())).isTrue();
         assertThat(store.display().historyLoading(active.id())).isFalse();
+        assertThat(store.display().cachedIds()).containsExactly(active.id());
         assertThat(store.display().comments().list(active.id())).hasSize(1);
       } finally {
         release.countDown();

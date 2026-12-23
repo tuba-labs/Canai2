@@ -150,7 +150,9 @@ export function contextPicker(page, text) {
 
   return {
     submit(data) {
-      if (selected.size && !data.has("yolo")) data.set("context", JSON.stringify([...selected.keys()]));
+      if (selected.size && !data.has("yolo")) {
+        data.set("context", JSON.stringify([...selected.keys()]));
+      }
     },
     busy(value) {
       open.disabled = value;

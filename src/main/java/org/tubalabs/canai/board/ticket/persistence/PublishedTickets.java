@@ -43,6 +43,10 @@ record PublishedTickets(Map<TicketId, CachedTicket> active, Map<TicketId, Cached
 
   List<TicketId> allIds() {
     requireHistory();
+    return knownIds();
+  }
+
+  List<TicketId> knownIds() {
     return Stream.of(active.keySet(), archive.keySet(), unavailable).flatMap(Set::stream)
         .sorted(ORDER).toList();
   }

@@ -17,7 +17,6 @@ import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketId;
-import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.http.knowledge.KnowledgeFilter;
@@ -40,10 +39,7 @@ public class ContextIndex {
     final List<ContextRow> rows = new ArrayList<>();
     final TicketGitRepoStorage display = tickets.display(board);
     boolean partial = !display.historyLoaded();
-    final List<TicketId> ids = partial
-        ? display.tickets().listActive().stream().map(TicketMetadata::id).toList()
-        : display.history().allIds();
-    for (final TicketId id : ids) {
+    for (final TicketId id : display.cachedIds()) {
       if (!display.isYolo(id)) {
         try {
           rows.add(ContextRow.ticket(display, id));
