@@ -1,0 +1,9 @@
+ticketId: "CA-261223-2AAC2G"
+id: "c60fc320-45df-3f4d-b18a-f6f207d39a8c"
+source: "323ff7754dc3a1ae2437aa5d82100db5dfd9d272"
+inputs:
+  sourceBranch: "canai/CA-261223-2AAC2G"
+  source: "323ff7754dc3a1ae2437aa5d82100db5dfd9d272"
+  targetBranch: "test"
+  target: "82d48b484b0238f897a73b345ab254ed8a327685"
+publicationIteration: 1
