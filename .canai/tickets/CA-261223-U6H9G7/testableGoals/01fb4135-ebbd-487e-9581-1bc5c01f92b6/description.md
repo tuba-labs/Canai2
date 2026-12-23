@@ -1,0 +1,1 @@
+A failed or invalid call leaves the original draft available with a warning.

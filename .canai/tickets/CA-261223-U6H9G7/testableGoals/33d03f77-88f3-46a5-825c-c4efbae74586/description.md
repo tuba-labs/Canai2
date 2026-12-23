@@ -1,0 +1,1 @@
+Boards without an enabled setting make no extra AI calls.

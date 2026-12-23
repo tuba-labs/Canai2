@@ -1,0 +1,1 @@
+Local files outside Git show every draft version, verdict and rejection reason through the final result.
