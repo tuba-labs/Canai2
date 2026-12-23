@@ -52,7 +52,7 @@ class TicketWorkspaceCleanupTest extends TicketRepositoryFixture {
     cleanup = new TicketWorkspaceCleanup(runtime, boards, Optional.empty(), new RestartAdmission(),
         git);
     final TicketDbo ticket = create();
-    goal = store.goals().add(ticket.id(), ticket.version(), "Tester", "Check").id();
+    goal = store.goals().add(ticket.id(), 1, "Tester", "Check").id();
     workspace = Files.createDirectories(runtime.runs().resolve(board.id())
         .resolve(ticket.id().value()).resolve("workspace"));
     final MergeRefs refs = new MergeRefs(TicketBranchName.forTicket(ticket.metadata()),
