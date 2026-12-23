@@ -31,18 +31,29 @@ left arrow and the board name and returns to that board's `/r/{id}/` page.
 
 ## Progress indicators
 
-- Use the lightweight global indicator in `request-progress.js` for ordinary
-  foreground requests.
-- For longer-running operations started by the user, show a native `<progress>`
-  bar inline near the action. Follow AI rewrite (`ticket-rewrite.js`) and
-  investigations (`investigation.js`). Reuse the full width, `0.8rem` height
-  and green `accent-color: var(--green)` from `app.css` in both themes.
-- Give the bar an accessible name with `aria-label`. Put a descriptive message
-  beside it in a `role="status"` element. Let the text wrap on narrow screens.
-- Without a meaningful estimate, omit `value` for an indeterminate bar and
-  keep the message fixed, such as “Rewriting ticket…”. Show a percentage only
-  from a reported estimate or a completed count against a known total.
-- Show one indicator per operation. For inline progress, pass `localProgress: true`
-  to `mutate` in `restart.js` to suppress the global indicator.
-- On success, failure or cancellation, clear the bar and busy message and
-  restore the applicable controls.
+Choose by navigation safety at each stage. Check what the server persists
+and what a user can recover after reopening the page.
+
+- Modal progress is mandatory whenever leaving could interrupt work, lose a
+  meaningful result or leave a submission unconfirmed. Cover session checks
+  through the final response, including reading streams and preparing downloads.
+  Use guarded forms in `restart-forms.js` or `mutate` in `restart.js`.
+- Switch from modal to inline progress only after the server confirms background
+  execution that continues independently and has a recoverable result. See
+  `investigation-post.js` and `investigation-creation.js`. A pending approval
+  needs a modal. An accepted order can show registered counts inline.
+- For disposable requests such as filtering, history and display refreshes,
+  use delayed lightweight global progress (`beginRequest` or `withProgress`
+  in `request-progress.js`). Keep fast reads and background polling quiet.
+- Show one indicator per operation. For streams, use `beginModal` or lock an
+  existing dialog as in `ticket-rewrite.js` and pass `localProgress: true`.
+  Block navigation, Escape, backdrop dismissal and duplicate submissions while
+  busy. Keep explicit cancellation available where supported.
+- Give the dialog and native green `<progress>` accessible names. Keep a
+  descriptive wrapping `role="status"` outside inert forms. Use the full width,
+  0.8rem height and theme colors in `app.css`. Respect reduced motion.
+  Omit `value` without a reliable estimate, as in “Comparing categories…”.
+  Preserve reported percentages and counts against known totals.
+- Clear busy state and restore controls and focus on success, failure, explicit
+  cancellation or confirmed handoff. Explain how to check an uncertain result.
+  Never automatically replay an interrupted write.

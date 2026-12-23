@@ -91,7 +91,7 @@ test("board reads continue offline, stop during restart and discard outdated res
   await board.poll();
   assert.match(warning.textContent, /Last successful read/);
   assert.ok(!notice.hidden && !warning.hidden);
-  await assert.rejects(mutate("/private-action", { method: "POST" }));
+  await assert.rejects(mutate("/private-action", { method: "POST", localProgress: true }));
   assert.equal(writes, 0);
   offline = false;
   await tick(delay);
@@ -108,7 +108,7 @@ test("board reads continue offline, stop during restart and discard outdated res
   assert.equal(state.phase, "RESTARTING");
   await board.poll();
   assert.equal(reads, 11);
-  await assert.rejects(mutate("/private-action", { method: "POST" }));
+  await assert.rejects(mutate("/private-action", { method: "POST", localProgress: true }));
   assert.equal(writes, 0);
   const prior = delayed;
   delayed = null;

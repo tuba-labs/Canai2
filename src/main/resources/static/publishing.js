@@ -1,3 +1,5 @@
+import { beginModal } from "./modal-progress.js";
+
 const form = document.querySelector("#publishing");
 const status = form.querySelector("#publishing-status");
 const saved = document.querySelector("#saved-announcements");
@@ -113,6 +115,7 @@ function showReview(result) {
 
 async function setup(path, progress, key) {
   if (busy) return;
+  const { finish } = beginModal(progress, path === "" ? create : review);
   busy = true;
   updateHomepage();
   notice.classList.remove("board-form-error");
@@ -121,13 +124,14 @@ async function setup(path, progress, key) {
   if (key) body.set("confirmation", key);
   try {
     const { mutate } = await import("./restart.js");
-    const response = await mutate(homepage.action + path, { method: "POST", body });
-    const result = await response.json().catch(() => ({}));
+    const response = await mutate(homepage.action + path, { method: "POST", body, localProgress: true });
+    const result = response.ok ? await response.json() : await response.json().catch(() => ({}));
     if (!response.ok) {
       notice.classList.add("board-form-error");
       notice.textContent = response.status === 403 ? "Session changed. Review setup again."
         : result.message || "Setup rejected. Refresh the page and try again.";
     } else if (path === "/review") {
+      finish();
       showReview(result);
     } else {
       notice.textContent = result.message;
@@ -142,6 +146,7 @@ async function setup(path, progress, key) {
     notice.classList.add("board-form-error");
     notice.textContent = "Could not confirm setup. Check GitHub history before retrying.";
   } finally {
+    finish();
     busy = false;
     updateHomepage();
   }

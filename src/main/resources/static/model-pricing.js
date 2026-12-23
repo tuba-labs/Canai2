@@ -1,3 +1,4 @@
+import { beginModal } from "./modal-progress.js";
 import { mutate } from "./restart.js";
 import { readOperation } from "./operation-stream.js";
 
@@ -6,7 +7,6 @@ function setupPricing(form) {
   const options = Array.from(model.options);
   const suggest = form.querySelector("button[type=button]");
   const status = form.querySelector('[role="status"]');
-  const progress = form.querySelector("progress");
   const source = form.querySelector("a");
 
   function showRates(rates) {
@@ -27,20 +27,15 @@ function setupPricing(form) {
     selectModel();
   }
 
-  function update(percent, message) {
-    if (percent === null) progress.removeAttribute("value");
-    else progress.value = percent;
-    status.textContent = message;
-  }
-
   async function request(preview) {
+    if (suggest.disabled) return;
     const body = new FormData(form);
+    const { finish, update } = beginModal(preview ? "Checking subscription and rates…" : "Saving pricing…");
     const controls = form.querySelectorAll("button, input, select");
     for (const control of controls) control.disabled = true;
     source.hidden = true;
-    progress.hidden = !preview;
     status.classList.remove("field-error");
-    update(null, preview ? "Checking subscription and rates…" : "Saving…");
+    status.textContent = "";
     try {
       if (preview) {
         for (const field of [input, cached, output]) body.delete(field.name);
@@ -53,7 +48,7 @@ function setupPricing(form) {
         source.hidden = false;
         status.textContent = "Preview only. Edit rates or save to apply them.";
       } else {
-        const response = await mutate(form.action, { method: "POST", body });
+        const response = await mutate(form.action, { method: "POST", body, localProgress: true });
         if (!response.headers.get("Content-Type")?.startsWith("text/plain")) {
           throw new Error("Could not save rates. Reopen App settings.");
         }
@@ -68,8 +63,8 @@ function setupPricing(form) {
       status.classList.add("field-error");
       status.textContent = error.message;
     } finally {
-      progress.hidden = true;
       for (const control of controls) control.disabled = false;
+      finish();
     }
   }
 
