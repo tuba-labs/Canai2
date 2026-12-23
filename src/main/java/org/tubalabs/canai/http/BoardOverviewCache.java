@@ -24,6 +24,8 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardLayoutChanged;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.settings.appearance.BoardAppearanceDbo;
+import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
 
@@ -39,6 +41,7 @@ class BoardOverviewCache {
   private final PromptUpdateNotices prompts;
   private final RestartAdmission admission;
   private final ModelPricingService pricing;
+  private final BoardAppearanceService appearance;
   private final Map<String, Overview> published = new ConcurrentHashMap<>();
   private final Set<String> running = ConcurrentHashMap.newKeySet();
 
@@ -106,7 +109,7 @@ class BoardOverviewCache {
       }
     }
     return new Overview(board, boards.list(), readiness.problems(board), preferences(board),
-        cards, Map.copyOf(usage), prompts.check(board), Instant.now());
+        cards, Map.copyOf(usage), prompts.check(board), appearance.display(board), Instant.now());
   }
 
   private Optional<List<Card>> chats(BoardBaseDbo board) {
@@ -129,6 +132,7 @@ class BoardOverviewCache {
 
   record Overview(BoardBaseDbo board, List<BoardBaseDbo> navigation, List<String> problems,
                   Optional<BoardSettingsDbo> settings, Optional<List<Card>> chats,
-                  Map<UUID, String> interviewUsage, Map<String, Boolean> notices, Instant loaded) {
+                  Map<UUID, String> interviewUsage, Map<String, Boolean> notices,
+                  BoardAppearanceDbo appearance, Instant loaded) {
   }
 }

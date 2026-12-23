@@ -30,6 +30,8 @@ import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.settings.appearance.BoardAppearanceDbo;
+import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
@@ -61,9 +63,11 @@ final class BoardPollMeasurement {
     final ManualTestHookCoverage hooks = mock(ManualTestHookCoverage.class);
     when(hooks.display(board, Optional.empty()))
         .thenReturn(new ManualTestHookCoverage.Display(false, Map.of()));
+    final BoardAppearanceService appearance = mock(BoardAppearanceService.class);
+    when(appearance.display(board)).thenReturn(BoardAppearanceDbo.DEFAULT);
     final BoardOverviewCache overviews = new BoardOverviewCache(boards, mock(BoardReadiness.class),
         mock(BoardSettingsManager.class), chats, mock(PromptUpdateNotices.class),
-        new RestartAdmission(), mock(ModelPricingService.class));
+        new RestartAdmission(), mock(ModelPricingService.class), appearance);
     controller = new BoardController(boards, manager, memories, startup,
         mock(TicketActionManager.class), overviews, mock(TicketProgress.class),
         mock(DependencyGate.class), hooks, mock(TestDeployment.class), Optional.empty(),
