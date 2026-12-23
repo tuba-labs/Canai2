@@ -166,7 +166,10 @@ if (button && dialog?.showModal) {
         else bar.value = progress;
         status.textContent = message;
       });
-      if (attempt === active && dialog.open) review(changesFor(reply));
+      if (attempt === active && dialog.open) {
+        review(changesFor(reply));
+        if (reply.warning) status.textContent = reply.warning + " " + status.textContent;
+      }
     } catch (failure) {
       if (attempt !== active || !dialog.open) return;
       status.textContent = failure instanceof TypeError

@@ -44,6 +44,21 @@ final class PromotionAttempts {
     }
   }
 
+  void revise(TurnDbo turn, PromotionAttempt attempt) throws IOException {
+    final Path directory = root(turn).resolve(attempt.id().toString());
+    for (final Item item : attempt.items()) {
+      final Path dir = directory.resolve(item.receipt().id().toString());
+      files.writeText(dir.resolve("edited.json"), JSON.writeValueAsString(item.selection()));
+    }
+    // Publish the complete revision together. Recovery ignores any partially written set.
+    files.writeText(directory.resolve(".edited"), attempt.id().toString());
+  }
+
+  boolean edited(TurnDbo turn, UUID batch) throws IOException {
+    return turn.automatic()
+        && files.regular(root(turn).resolve(batch.toString()).resolve(".edited"));
+  }
+
   boolean hasPending(TurnDbo turn) throws IOException {
     for (final Path dir : files.children(root(turn))) {
       if (!files.regular(dir.resolve(".completed"))) {
@@ -62,10 +77,12 @@ final class PromotionAttempts {
       if (pending.isPresent()) {
         throw new IOException("Multiple incomplete ticket reviews.");
       }
+      final UUID batch = UUID.fromString(dir.getFileName().toString());
+      final String selection = edited(turn, batch) ? "edited.json" : "selection.json";
       final List<Item> items = new ArrayList<>();
       for (final Path child : files.children(dir)) {
         final PromotionDbo receipt = files.read(child.resolve("metadata.yml"), PromotionDbo.class);
-        final ObjectNode saved = JSON.readValue(files.text(child.resolve("selection.json")),
+        final ObjectNode saved = JSON.readValue(files.text(child.resolve(selection)),
             ObjectNode.class);
         // Only stored reviews predate the required field on new promotion requests.
         if (!saved.has("dependsOnTicketIds")) {
@@ -82,8 +99,7 @@ final class PromotionAttempts {
         throw new IOException("Incomplete ticket review records.");
       }
       items.sort(Comparator.comparingInt(item -> item.receipt().number()));
-      pending = Optional.of(new PromotionAttempt(UUID.fromString(dir.getFileName().toString()),
-          List.copyOf(items)));
+      pending = Optional.of(new PromotionAttempt(batch, List.copyOf(items)));
     }
     return pending;
   }

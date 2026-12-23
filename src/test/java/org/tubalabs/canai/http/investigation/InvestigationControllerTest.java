@@ -2188,8 +2188,9 @@ class InvestigationControllerTest {
   }
 
   @Test
-  void draftKeepsCorrectionsAcrossCompactionAndFailedReplies(@Autowired MockMvc mvc)
-      throws Exception {
+  void draftKeepsCorrectionsAcrossCompactionAndFailedReplies(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    enableEditing(settings);
     final TicketAttachmentUpload file = new TicketAttachmentUpload("report.csv", "text/csv",
         () -> new ByteArrayInputStream(new byte[0]));
     room.send(room.read().revision(), Kind.CHAT, "Export CSV", List.of(file), Optional.empty());
@@ -2221,7 +2222,101 @@ class InvestigationControllerTest {
     assertThat(draft.request().prompt()).containsSubsequence("Use all rows", "Which columns?",
         "Actually filtered rows").doesNotContain("Ignore this preview");
     submitDrafts(draft, proposals(file.id(), true));
-    assertThat(finished().turns().getLast().proposals()).hasSize(1);
+    final Pending editor = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(editor.request().prompt()).contains("Export CSV", "Use all rows", "Which columns?",
+        "Actually filtered rows", "Filtered rows confirmed.", "report.csv", "Apply");
+    assertThat(editor.request().thread()).isEmpty();
+    editor.complete(edited("Filtered export"), UUID.randomUUID());
+    agree();
+    assertThat(finished().turns().getLast().proposal(1).title()).isEqualTo("Filtered export");
+    assertThat(pending).isEmpty();
+  }
+
+  private void enableEditing(BoardSettingsManager settings) throws IOException {
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .editTicketDrafts(true).build());
+  }
+
+  private static String edited(String title) {
+    return """
+        [{"number":1,"title":"%s","text":"Keep CSV headers.","goals":[]}]
+        """.formatted(title);
+  }
+
+  private void agree() throws Exception {
+    pending.poll(5, TimeUnit.SECONDS).complete("""
+        {"accepted":true,"objections":"","keep":"Clear title"}
+        """, UUID.randomUUID());
+  }
+
+  @Test
+  void investigatorResolvesThreeDisagreementsWithoutChangingChat(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    enableEditing(settings);
+    final Pending chat = discussion(mvc, "Export data");
+    chat.request().responseText().orElseThrow().steering((input, receipt) ->
+        receipt.accept(Delivery.ACCEPTED));
+    assertThat(room.steer(room.read().revision(), UUID.randomUUID(), "Include headers", List.of()))
+        .isEqualTo(Delivery.ACCEPTED);
+    final UUID file = UUID.randomUUID();
+    final String proposal = proposals(file, true).replace("\"" + file + "\"", "");
+    assertThat(tool(chat.request(), "stage_ticket_drafts", proposal)).contains("Staged");
+    chat.complete(ANSWER, thread);
+    Path history = null;
+    for (int round = 1; round <= 3; round++) {
+      final Pending editor = pending.poll(5, TimeUnit.SECONDS);
+      assertThat(editor.request().thread()).isEmpty();
+      assertThat(editor.request().mcp()).isEmpty();
+      assertThat(editor.request().prompt()).contains("Export data", "Include headers", "Apply");
+      if (round > 1) {
+        assertThat(editor.request().prompt()).contains("Lost filter " + (round - 1));
+      }
+      history = editor.request().runDirectory().getParent();
+      editor.complete(edited("CSV " + round), UUID.randomUUID());
+      final Pending review = pending.poll(5, TimeUnit.SECONDS);
+      assertThat(review.request().thread()).contains(new HarnessThread(thread, true));
+      assertThat(review.request().prompt()).contains("CSV " + round);
+      review.complete("""
+          {"accepted":false,"objections":"Lost filter %d","keep":"Keep CSV headers"}
+          """.formatted(round), UUID.randomUUID());
+      assertThat(Files.readString(history.resolve(round + "-edit.json"))).contains("CSV " + round);
+    }
+    final Pending finalCall = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(finalCall.request().thread()).contains(new HarnessThread(thread, true));
+    assertThat(finalCall.request().prompt()).contains("Lost filter 1", "Lost filter 2",
+        "Lost filter 3", "Keep CSV headers", "retain agreed improvements");
+    finalCall.complete(edited("Filtered CSV"), UUID.randomUUID());
+    final Conversation chatResult = finished();
+    assertThat(chatResult.lastAnswer().orElseThrow().thread()).contains(thread);
+    assertThat(chatResult.latest().orElseThrow().proposal(1).title()).isEqualTo("Filtered CSV");
+    assertThat(pending).isEmpty();
+    assertThat(history.startsWith(runtime.resolve("runs"))).isTrue();
+    assertThat(Files.readString(history.resolve("original.json"))).contains("Apply");
+    for (int round = 1; round <= 3; round++) {
+      assertThat(Files.readString(history.resolve(round + "-review.json")))
+          .contains("false", "Lost filter " + round);
+    }
+    assertThat(Files.readString(history.resolve("final.json")))
+        .contains("Filtered CSV", "Keep CSV headers");
+  }
+
+  @Test
+  void reviewFailureKeepsOriginalDraftAndWarns(@Autowired BoardSettingsManager settings,
+      @Autowired MockMvc mvc) throws Exception {
+    enableEditing(settings);
+    final Pending chat = discussion(mvc, "Make a ticket");
+    final UUID file = UUID.randomUUID();
+    final String proposal = proposals(file, true).replace("\"" + file + "\"", "");
+    assertThat(tool(chat.request(), "stage_ticket_drafts", proposal)).contains("Staged");
+    chat.complete(ANSWER, thread);
+    pending.poll(5, TimeUnit.SECONDS).complete(edited("Changed"), UUID.randomUUID());
+    pending.poll(5, TimeUnit.SECONDS).completion()
+        .completeExceptionally(new IOException("Offline"));
+    final Conversation.Turn turn = finished().latest().orElseThrow();
+    assertThat(turn.attempt().status()).isEqualTo(Status.COMPLETED);
+    assertThat(turn.attempt().error().orElseThrow()).contains("original AI draft");
+    assertThat(turn.proposal(1).title()).isEqualTo("Draft");
+    assertThat(pending).isEmpty();
   }
 
   @Test
@@ -3630,6 +3725,40 @@ class InvestigationControllerTest {
     assertThat(tool(run.request(), "propose_backlog_plan", plan)).contains("Staged");
     run.complete(ANSWER, thread);
     return finished().latest().orElseThrow().message().id();
+  }
+
+  @Test
+  void editsAutomaticBatchBeforeRegistration(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings, @Autowired BoardTicketManager tickets)
+      throws Exception {
+    enableEditing(settings);
+    final UUID turn = propose(planning(), """
+        {"objective":"Native trees","consequences":"Adds a ticket.","maximum":1,
+        "create":["IMPLEMENTATION"],"targets":[],"priorities":[],
+        "categories":[],"dependencies":[],"assignments":[]}
+        """);
+    control(mvc, turn, "APPROVE");
+    final Pending generation = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(tool(generation.request(), "submit_ticket_batch", """
+        {"tickets":[{"number":1,"title":"Trees","text":"Plant trees",
+        "work":{"type":"IMPLEMENTATION","scope":"","resource":""},
+        "goals":["Trees fit","Check fit"],"categories":[],"attachmentIds":[],
+        "dependsOn":[],"dependsOnTicketIds":[]}],"remaining":"","complete":true}
+        """)).contains("ACCEPTED");
+    generation.complete("Done", UUID.randomUUID());
+    final Pending editor = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
+    editor.complete("""
+        [{"number":1,"title":"Grow trees","text":"Plant trees","goals":["Trees fit"]}]
+        """, UUID.randomUUID());
+    agree();
+    await().until(() -> room.progress(turn).finished());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = store.tickets().listActive().getFirst().id();
+    assertThat(store.metadata(id).title()).isEqualTo("Grow trees");
+    assertThat(store.children(id).goals()).extracting(goal -> goal.text())
+        .containsExactly("Trees fit");
+    assertThat(room.progress(turn).editWarning()).isFalse();
   }
 
   @Test

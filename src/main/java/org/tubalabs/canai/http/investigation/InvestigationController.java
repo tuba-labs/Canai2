@@ -445,7 +445,10 @@ class InvestigationController {
     final InvestigationRoom room = access.room(board, key);
     final CreationStateDbo state = room.progress(turn);
     return new CreationProgress(state.revision(), state.status(), state.registered(),
-        state.estimate(), state.remaining(), state.error(), room.history(turn));
+        state.estimate(), state.remaining(), state.editWarning()
+            ? ("Independent editing was incomplete. Original drafts were used. " + state.error())
+                .strip()
+            : state.error(), room.history(turn));
   }
 
   record CreationProgress(UUID revision, CreationStateDbo.Status status, int registered,

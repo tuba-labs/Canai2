@@ -590,7 +590,8 @@ function show(next) {
     }
     if (turn.error) {
       const warning = element("div", turn.error, "board-form-error");
-      if (turn === latest && !chat.archived && !chat.yolo && (!turn.interview || chat.interview)) {
+      if (turn.status !== "COMPLETED" && turn === latest && !chat.archived && !chat.yolo
+          && (!turn.interview || chat.interview)) {
         const retry = button("Retry", () => post("retry"));
         retry.dataset.retryMessage = "";
         warning.append(retry);
