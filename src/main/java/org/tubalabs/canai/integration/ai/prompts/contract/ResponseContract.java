@@ -68,11 +68,15 @@ public final class ResponseContract {
           && requirements.at("/oneOf/0/properties").has("usedKnowledge")) {
         object.remove("usedKnowledge");
       }
+      KnowledgeSuggestions.filter(version, reply);
       final List<com.networknt.schema.Error> errors = validator.validate(reply);
       if (!errors.isEmpty()) {
         throw new InvalidPromptReplyException(version + " reply: " + errors.stream()
             .map(error -> error.getMessage()).sorted().collect(Collectors.joining(", ")),
             ReplyViolation.schema(version, requirements, reply, errors), null);
+      }
+      if (kind == ReplyKind.IMPLEMENTATION || kind == ReplyKind.DREAMING) {
+        KnowledgeSuggestions.stripEvidence(reply);
       }
       if (version.equals("implementation-v1")) {
         reply.path("proposedMemories").forEach(item -> ((ObjectNode) item).put("operation",

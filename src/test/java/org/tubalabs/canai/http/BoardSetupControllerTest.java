@@ -215,16 +215,16 @@ class BoardSetupControllerTest {
     final DreamAgent.Review review = agent.open(board, ticket.id()).orElseThrow();
     final RenderedPrompt prompt = review.render();
     assertThat(prompt.text()).contains(HEAD, "pinned testing blobs", "documentation",
-        "deep-dream-v2", "PRODUCT, LESSON, CATEGORY, INSTRUCTIONS");
+        "deep-dream-v3", "LESSON, CATEGORY, INSTRUCTIONS").doesNotContain("PRODUCT");
     assertThat(contracts.forSavedWorkflow(ReplyKind.DREAMING, prompt.text()).version())
-        .isEqualTo("deep-dream-v2");
+        .isEqualTo("deep-dream-v3");
     assertThatThrownBy(() -> review.record(reply(prompt, "missing.txt")))
         .isInstanceOf(IllegalArgumentException.class);
     review.record(reply(prompt, "src/Filters.java"));
     assertThat(agent.open(board, ticket.id())).isEmpty();
     final DreamReports.Report report = reports.history(board).getFirst();
     assertThat(report.run().autoApprove()).isFalse();
-    assertThat(report.reviews()).hasSize(4)
+    assertThat(report.reviews()).hasSize(3)
         .allMatch(row -> row.state() == DreamReviewDbo.State.PENDING);
     final MemoryService catalog = knowledge.forBoard(board);
     assertThat(catalog.listCategories()).isEmpty();
@@ -235,7 +235,7 @@ class BoardSetupControllerTest {
         .andExpect(content().string(containsString("Needs review"))).andReturn();
     assertThat(privatePage.getResponse().getContentAsString()).doesNotContain("publicSummary");
     final DreamReviewDbo dependent = report.reviews().stream()
-        .filter(row -> row.finding().kind() == Kind.PRODUCT).findFirst().orElseThrow();
+        .filter(row -> row.finding().kind() == Kind.LESSON).findFirst().orElseThrow();
     mvc.perform(post(path + "/" + dependent.run() + "/" + dependent.id()).session(session)
         .param("settingsToken", FormToken.forSession(session)).param("choice", "ACCEPT"))
         .andExpect(flash().attribute("runError", containsString("category")));
@@ -260,7 +260,7 @@ class BoardSetupControllerTest {
         .containsExactly(dependent.id());
     mvc.perform(get(path)).andExpect(content().string(containsString("Filters stay selected.")));
     assertThat(catalog.listCategories()).containsExactly("Filters");
-    assertThat(catalog.getMemories()).hasSize(1);
+    assertThat(catalog.getMemories()).isEmpty();
     assertThat(knowledge.lessonsForBoard(board).list()).hasSize(1);
     assertThat(catalog.categoryInstructions(catalog.listCategories()).getFirst().markdown())
         .contains("INSTRUCTIONS");
@@ -303,6 +303,7 @@ class BoardSetupControllerTest {
              "citation":"guide.md","evidence":"Guide line 1","reason":"Groups filter options."},
             {"action":"CREATE","kind":"PRODUCT","category":"Filters","summary":"Refresh",
              "content":"Refreshing keeps filters on desktop and clears them on mobile.",
+             "quote":"Keep filters","source":"Brief","justification":"Explicit request",
              "citation":"mobile.md","evidence":"guide.md and mobile.md, line 1",
              "reason":"The guides disagree. The intended behaviour is unclear."}]}
           """));
@@ -311,20 +312,27 @@ class BoardSetupControllerTest {
     }
     assertThat(reports.history(board)).hasSize(2);
     assertThat(reports.history(board)).flatExtracting(DreamReports.Report::reviews)
-        .hasSize(2).allMatch(DreamReviewDbo::open);
-    mvc.perform(get(path)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("How people narrow the list of tickets.")))
-        .andExpect(content().string(containsString("keeps filters on desktop and clears")))
-        .andExpect(content().string(containsString("The intended behaviour is unclear.")));
+        .singleElement().satisfies(row -> {
+          assertThat(row.open()).isTrue();
+          assertThat(row.finding().kind()).isEqualTo(Kind.CATEGORY);
+        });
+    final String page = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(page).contains("How people narrow the list of tickets.")
+        .doesNotContain("keeps filters on desktop and clears",
+            "The intended behaviour is unclear.");
     assertThat(settings.dreaming(board).enabled()).isFalse();
   }
 
   private Dream reply(RenderedPrompt prompt, String path) {
     final String findings = Arrays.stream(Kind.values()).map(kind -> """
         {"action":"CREATE","kind":"%s","summary":"Discover %s","category":"Filters",
-         "content":"%s for filters","citation":"%s","evidence":"Selection persists at line 5",
-         "reason":"Avoid losing the selection"}
-        """.formatted(kind, kind, kind, path)).collect(Collectors.joining(","));
+         "content":"%s for filters","citation":"%s",
+         "evidence":"Line 5 lets a late poll reset filters. Sequencing polls stopped the reset.",
+         %s"reason":"Avoid losing the selection"}
+        """.formatted(kind, kind, kind, path, kind == Kind.LESSON
+            ? "\"repositoryRelevance\":\"Board polling can overlap selection changes.\"," : ""))
+        .collect(Collectors.joining(","));
     return (Dream) prompt.validateReply("""
         {"examined":"Checked filter source and tests","checked":[],"tickets":[],"findings":[%s]}
         """.formatted(findings));
@@ -349,8 +357,8 @@ class BoardSetupControllerTest {
     final MvcResult page = mvc.perform(get(url).session(session)).andExpect(status().isOk())
         .andReturn();
     assertThat(page.getResponse().getContentAsString()).containsOnlyOnce("Finish wizard")
-        .contains("Categories", "Category instructions", "Product knowledge", "Lessons",
-            "agent allowance");
+        .contains("Categories", "Category instructions", "Lessons", "agent allowance")
+        .doesNotContain("Discover product knowledge", "value=\"PRODUCT\"");
     return post(url).session(session).param("settingsToken", FormToken.forSession(session))
         .param("confirmation", page.getModelAndView().getModel().get("confirmation").toString());
   }

@@ -33,13 +33,21 @@ final class UiDemoMemories {
          "paragraphs":["Board filters are saved.","Return to view them."],"images":[]},
        "lessons":[],"proposedProductKnowledge":[
          {"operation":"create","summary":"Shared screens","category":"Board",
+          "quote":"Clear my filters on sign-out.","source":"Demo brief",
+          "justification":"The sign-out request covers personal filters.",
           "content":"Clear personal filters when signing out on shared screens."},
          {"operation":"create","summary":"Global filters","category":"Board",
+          "quote":"Use filters across all boards.","source":"Demo brief",
+          "justification":"The request explicitly covers every board.",
           "content":"Apply each filter to every open board."},
          {"operation":"update","entryId":"%s","summary":"Per-tab filters",
           "category":"Testing",
+          "quote":"Let each tab show a different queue.","source":"Demo brief",
+          "justification":"Different queues require separate tab filters.",
           "content":"Keep filters independent across tabs so operators can compare queues."},
          {"operation":"create","summary":"Clear focus","category":"Accessibility",
+          "quote":"Leave focus on Clear after reset.","source":"Demo brief",
+          "justification":"The request specifies focus after resetting.",
           "content":"Keep focus on Clear after resetting filters for keyboard-only operators."}
        ]}
       """.formatted(MemoryDbo.entryId("board-filters.md"));
