@@ -3414,7 +3414,7 @@ class TicketRegistrationControllerTest {
             .param("version", Long.toString(request.ticketVersion())).param("answer", "Europe only."))
         .andExpect(redirectedUrl(ticketPath + "#ticket-input"));
     mvc.perform(get("/r/waiting/"))
-        .andExpect(content().string(matchesPattern(hidden)))
+        .andExpect(content().string(not(matchesPattern(hidden))))
         .andExpect(content().string(containsString("Design - Questions (1/1)")))
         .andExpect(content().string(not(containsString("data-blocker="))))
         .andExpect(content().string(containsString("class=\"ticket-ready-label\">Ready")))
@@ -3432,6 +3432,8 @@ class TicketRegistrationControllerTest {
         .contains("Europe only.");
     assertThat(store.input().current(running.id())).isEmpty();
     assertThat(store.metadata(running.id()).ready()).isFalse();
+    mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
+        .andExpect(content().string(matchesPattern(hidden)));
   }
 
   @Test
