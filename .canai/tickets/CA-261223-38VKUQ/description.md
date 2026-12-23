@@ -1,0 +1,8 @@
+Help board users find consistently slow tests and occasional outliers using timings reported by AI agents during normal verification.
+
+- Have managed agents report fresh, runner-measured durations for named automated test cases they actually run. Include timed failures and fast cases so averages are meaningful. Use structured batches and support this repository’s Maven Surefire reports without requiring agents to transcribe whole suites.
+- Use a stable, qualified test name across runs. Keep same-named cases in different suites distinct. Ignore stale reports, reused checks, skipped cases and cases without timings. Never estimate case durations from command or suite totals or run extra tests for statistics.
+- Save validated measurements locally per board alongside usage history. Link each measurement to its originating attempt and test run. Count each distinct rerun once and ignore duplicate deliveries. Keep private work, argument values, raw output and report contents out of these statistics.
+- Keep timing reports independent of the AI goal verification setting. Missing or invalid timings must not affect the task outcome, publication or existing runtime totals.
+- Add a compact, sortable **Slowest tests** table near the Dashboard rankings. Show test name, measured run count, average, maximum and total test time. Sort the full selection by average duration, highest first by default, and allow sorting by maximum or total.
+- Apply the existing board, period and usage filters. Load on open, selection changes and Refresh. Distinguish missing or partial timings from measured zero. Keep earlier history readable without guessing past durations.

@@ -1,0 +1,1 @@
+Changing the period or a usage filter recalculates the ranking from matching measurements on the selected board only.

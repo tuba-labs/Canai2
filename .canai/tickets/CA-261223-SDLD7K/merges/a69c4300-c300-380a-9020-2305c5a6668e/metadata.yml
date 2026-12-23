@@ -1,9 +1,9 @@
 ticketId: "CA-261223-SDLD7K"
 id: "a69c4300-c300-380a-9020-2305c5a6668e"
-source: "79731c00ca1d8c126b6e54888aaa2e40b220e2ac"
+source: "6df2c4f0a4da340905ef3384cce77cb65226a709"
 inputs:
   sourceBranch: "canai/CA-261223-SDLD7K"
-  source: "79731c00ca1d8c126b6e54888aaa2e40b220e2ac"
+  source: "6df2c4f0a4da340905ef3384cce77cb65226a709"
   targetBranch: "test"
-  target: "010c7afe3d65926e72ea092aaea07ee5c0e0b3ad"
+  target: "a874b951bc03bf4b16a5288cb6d1c77c45d60ebb"
 publicationIteration: 1

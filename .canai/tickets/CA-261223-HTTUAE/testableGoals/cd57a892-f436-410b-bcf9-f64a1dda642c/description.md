@@ -1,0 +1,1 @@
+Tests for both controllers still verify actual request handling and rendered results.

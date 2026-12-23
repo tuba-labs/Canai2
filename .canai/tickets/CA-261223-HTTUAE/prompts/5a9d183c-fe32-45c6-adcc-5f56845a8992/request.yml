@@ -1,0 +1,7 @@
+ticketId: "CA-261223-HTTUAE"
+id: "5a9d183c-fe32-45c6-adcc-5f56845a8992"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+timestamp: "2026-12-23T23:41:08.2159916Z"
+contextRevision: "5c4788b71fd1e9fe0c36979cbc95729a640daf7d"

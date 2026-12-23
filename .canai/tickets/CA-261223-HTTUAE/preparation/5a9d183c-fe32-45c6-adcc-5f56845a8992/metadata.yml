@@ -1,0 +1,16 @@
+ticketId: "CA-261223-HTTUAE"
+id: "5a9d183c-fe32-45c6-adcc-5f56845a8992"
+timing:
+  started: "2026-12-23T23:40:56.115208600Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CLASSIFICATION: 3648
+    FIRST_INVOCATION: 7787
+    SCHEDULING: 0
+    FETCH: 1940
+    WORKSPACE: 5072
+    CHECKOUT: 431
+    INVOCATION: 12709
+    LAUNCH: 19
+    PROMPT: 791

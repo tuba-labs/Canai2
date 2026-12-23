@@ -1,0 +1,17 @@
+id: "CA-261223-38VKUQ"
+version: 3
+title: "Show the slowest automated tests on the board Dashboard"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T23:35:54.1390373Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

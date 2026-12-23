@@ -1,0 +1,1 @@
+The automated suite verifies real cross-batch persistence, references between batches, recovery and retry safety using a small order that crosses the 25-item boundary.

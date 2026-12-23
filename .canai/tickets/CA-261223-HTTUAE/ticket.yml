@@ -1,0 +1,17 @@
+id: "CA-261223-HTTUAE"
+version: 3
+title: "Cut verification time by rewriting the slowest ticket and investigation tests"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-23T23:40:50.0545665Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

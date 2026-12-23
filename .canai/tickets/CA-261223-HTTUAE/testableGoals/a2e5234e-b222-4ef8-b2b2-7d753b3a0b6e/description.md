@@ -1,0 +1,1 @@
+Comparable before-and-after timings show decreases in both automated integration test time and total verification time with verification enabled. The report identifies the slowest test methods before and after the changes.
