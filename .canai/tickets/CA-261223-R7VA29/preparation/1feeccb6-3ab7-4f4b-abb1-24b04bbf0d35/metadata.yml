@@ -1,0 +1,13 @@
+ticketId: "CA-261223-R7VA29"
+id: "1feeccb6-3ab7-4f4b-abb1-24b04bbf0d35"
+timing:
+  started: "2026-12-23T01:22:25.802710400Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 5690
+    INVOCATION: 5690
+    PROMPT: 105
+    MODEL_REQUEST: 7146
+    STARTUP: 1456
+    LAUNCH: 89

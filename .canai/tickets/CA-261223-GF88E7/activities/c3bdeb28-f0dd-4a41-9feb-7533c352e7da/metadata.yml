@@ -1,0 +1,10 @@
+ticketId: "CA-261223-GF88E7"
+id: "c3bdeb28-f0dd-4a41-9feb-7533c352e7da"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "b43f97a8-58f3-46cc-8efc-faa5237bf5c3"
+interval:
+  startMs: 286183
+  endMs: 373440
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
