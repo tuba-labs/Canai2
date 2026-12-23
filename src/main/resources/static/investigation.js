@@ -33,7 +33,7 @@ const observeReplies = watchReplies(page.dataset.board, chatId, transcript);
 const notifyChanges = conversationNotifications(page.dataset.board, chatId, setupSounds(),
   Number(page.dataset.answerCount));
 const options = byId("ticket-options");
-if (options) setupOrder(options);
+if (options) setupOrder(options, byId("suggest"));
 const interview = options && interviewComposer(composer, updateActions, post);
 const jump = byId("jump-bottom");
 let chat;
@@ -294,7 +294,6 @@ async function compact() {
 }
 
 byId("stop").onclick = () => post("stop");
-if (options) byId("suggest").onclick = () => options.showModal();
 if (options) byId("draft-now").onclick = async () => {
   if ((text.value.trim() || pending.size)
       && !confirm("Draft without your unsent message and files? They will stay in the composer.")) return;
