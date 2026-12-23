@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
@@ -111,7 +112,8 @@ class TicketProgressTest {
         .maxResourceLeases(Optional.of(1)).build());
     final HarnessRun first = mock(HarnessRun.class);
     final HarnessRun second = mock(HarnessRun.class);
-    final WhipReaction reaction = new WhipReaction(UUID.randomUUID(), 1, "A quill, my lord!");
+    final WhipReaction reaction = new WhipReaction(UUID.randomUUID(), 1,
+        List.of("EEP! Tests!", "My circuits are busy!", "I AM THE TEST!"));
     when(first.progress()).thenReturn(OptionalInt.of(0));
     when(first.activity()).thenReturn(Optional.of(new LiveActivity(AgentActivity.CODING, 123,
         Optional.of("Writing tests"), Optional.of(reaction))));
@@ -125,7 +127,8 @@ class TicketProgressTest {
       holder.acquire().orElseThrow();
       pool.submit(previous::acquire);
       await().until(() -> leases.positions(BOARD).containsKey(request.id()));
-      assertThat(progress.forBoard(BOARD).get(TICKET).activity()).isNull();
+      assertThat(progress.forBoard(BOARD).get(TICKET).activity())
+          .isEqualTo(new TicketProgress.Activity("Coding", 123, "Writing tests"));
       final OffsetDateTime restart = request.timestamp().plusMinutes(5);
       progress.start(BOARD, request.toBuilder().id(UUID.randomUUID()).timestamp(restart).build(),
           second);
@@ -145,9 +148,14 @@ class TicketProgressTest {
     assertThat(progress.forBoard(BOARD).get(TICKET).activity())
         .isEqualTo(new TicketProgress.Activity("Coding", 123, "Updating the view"));
     when(run.activity()).thenReturn(Optional.of(
-        new LiveActivity(AgentActivity.CODING, 123, Optional.of("Bearer example"),
-            Optional.of(new WhipReaction(UUID.randomUUID(), 1, "Bearer example")))));
+        new LiveActivity(AgentActivity.CODING, 123, Optional.of("Updating the view"),
+            Optional.of(new WhipReaction(UUID.randomUUID(), 1,
+                List.of("EEP!", "Bearer example"))))));
     assertThat(progress.forBoard(BOARD).get(TICKET).activity().whip()).isNull();
+    assertThat(progress.forBoard(BOARD).get(TICKET).activity().status())
+        .isEqualTo("Updating the view");
+    when(run.activity()).thenReturn(Optional.of(
+        new LiveActivity(AgentActivity.CODING, 123, Optional.of("Bearer example"))));
     assertThat(progress.forBoard(BOARD).get(TICKET).activity().status()).isNull();
     progress.stop(BOARD, request, run);
     assertThat(progress.forBoard(BOARD)).isEmpty();

@@ -1,5 +1,8 @@
-- Add "whip" to the same object. Make a humorous complaint about the same work in the
-  dry style of a tired worker in C&C Generals. Short, everyday first-person lines.
-  Vary the grumble (worn-out shoes, sore back, missed lunch). Skip titles and period speech.
-  Use one public line (140 characters max), same exclusions. Keep timing and work unchanged.
-  Example "whip":"I moved the ticket again. My back hurts. Can we put wheels on it?"
+- In every progress object keep "status" factual and add "whip", a fresh ordered array
+  of three short, witty first-person reactions to successive whip strikes. Tie each to
+  the specific work in this update. Start as a startled robot, scramble to comply with
+  a ridiculous hardware trick, then reach full panic. Make each line more frantic.
+  Each is one public plain-text string (140 characters max), same exclusions as status.
+  Keep timing and work unchanged. Example for a test run only, write your own each time:
+  "whip":["EEP! I started the tests!","I turned up my fan so the tests sound faster!",
+  "MY FAN IS AIRBORNE AND I STILL HAVE TWO TESTS LEFT!"]

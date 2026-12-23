@@ -229,13 +229,14 @@
          th:with="estimate=${estimates.get(ticket.id.value)}">
       <span class="resource-wait" role="status" th:if="${estimate?.queuePosition != null}"
             th:text="|Waiting for resources · Position ${estimate.queuePosition}|"></span>
-      <div class="live-activity" th:if="${estimate != null and estimate.queuePosition == null}"
+      <div class="live-activity" th:if="${estimate != null}"
            th:with="activity=${estimate.activity}">
-        <span th:if="${activity != null}">
+        <span th:if="${activity != null and estimate.queuePosition == null}">
           <strong th:text="${activity.label}"></strong>
           <span th:attr="data-activity-start-ms=${activity.startedAtMs}"></span>
         </span>
-        <span data-step-elapsed title="Total time in this step"></span>
+        <span th:if="${estimate.queuePosition == null}" data-step-elapsed
+              title="Total time in this step"></span>
         <span class="activity-status" th:if="${activity?.status != null}"
               th:text="${activity.status}"></span>
       </div>
@@ -244,7 +245,7 @@
                 th:attr="value=${estimate?.percent},data-step-start-ms=${estimate?.startedAtMs},
                 data-status=${estimate?.activity?.status},
                 data-whip-run=${reaction?.run},data-whip-id=${reaction?.sequence},
-                data-whip=${reaction?.text},
+                data-whip=${reaction != null ? #strings.listJoin(reaction.lines, '|') : null},
                 aria-label=|${ticket.id.value} ${retry ?: (step ?: 'Running')} progress|"
                 th:title="${estimate?.percent != null ? 'Estimated ' + estimate.percent + '%' : null}"></progress>
     </div>

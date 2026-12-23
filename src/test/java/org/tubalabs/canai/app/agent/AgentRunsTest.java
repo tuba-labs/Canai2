@@ -91,11 +91,20 @@ class AgentRunsTest {
   }
 
   @Test
+  void readsSingleReactionsFromAnOlderRunningAgent() {
+    final String legacy = """
+        {"run":"%s","sequence":2,"text":"More ink!"}
+        """.formatted(id);
+    assertThat(AgentJson.decode(legacy, WhipReaction.class).lines()).containsExactly("More ink!");
+  }
+
+  @Test
   void secondHarnessSurvivesOwnerChangeAndLostAcknowledgementWithoutNativeResume()
       throws Exception {
     final RunSubmission input = request(id, Duration.ofMinutes(1));
     final LiveActivity activity = new LiveActivity(AgentActivity.CODING, 100,
-        Optional.of("Drawing maps"), Optional.of(new WhipReaction(UUID.randomUUID(), 1, "More ink!")));
+        Optional.of("Drawing maps"), Optional.of(new WhipReaction(UUID.randomUUID(), 1,
+            List.of("EEP! A map!", "My plotter is racing!", "I RAN OUT OF INK!"))));
     when(running.activity()).thenReturn(Optional.of(activity));
     final String encoded = AgentJson.encode(input);
     final RunSnapshot first = AgentJson.decode(service.submit("first", encoded), RunSnapshot.class);
@@ -159,7 +168,8 @@ class AgentRunsTest {
   @Test
   void onlyNewOwnerCanCancelAndOnlyOnce() throws Exception {
     when(running.activity()).thenReturn(Optional.of(new LiveActivity(AgentActivity.CODING, 100,
-        Optional.empty(), Optional.of(new WhipReaction(UUID.randomUUID(), 1, "More ink!")))));
+        Optional.empty(), Optional.of(new WhipReaction(UUID.randomUUID(), 1,
+            List.of("More ink!", "MY PLOTTER!"))))));
     runs.submit(request(id, Duration.ofMinutes(1)));
     service.bind("second", 2, 1);
     service.cancel("second", id.toString());
