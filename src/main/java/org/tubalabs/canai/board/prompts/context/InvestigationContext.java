@@ -123,6 +123,13 @@ public final class InvestigationContext {
     }
   }
 
+  private static final String EXISTING = """
+      Use dependsOnTicketIds only when the user explicitly requests that dependency.
+      Use distinct full IDs of existing board tickets. Never infer a link from related work,
+      mentions, examples or MCP results. Use [] otherwise. Never replace links with prose.
+      Resolve ambiguous targets with the user before registration. Never invent an ID.
+      """;
+
   private static String currentMessage(Conversation chat) {
     final Turn current = chat.turns().getLast();
     if (current.message().automatic()) {
@@ -132,20 +139,25 @@ public final class InvestigationContext {
           Give the total needed even if over the limit. Describe groups, their order, direct
           prerequisites, acceptance criteria and unresolved decisions. Do not draft tickets yet.
           Call propose_backlog_plan once. Permit only creation of the needed types.
-          Keep other lists empty. Summarize without repeating the review details.
+          Leave edit permissions empty. Summarize without repeating the review details.
+          In assignments list only proposals requiring existing prerequisites. Give each
+          absolute one-based number, exact title and dependsOnTicketIds. Use [] for no
+          assignments. Include necessary generated prerequisites in the ordering and count.
           Output: %s. Maximum tickets: %d.
           """.formatted(current.message().kind(), current.message().order().orElseThrow().maximum())
-          + draft(chat);
+          + EXISTING + draft(chat);
     }
     return switch (current.message().kind()) {
       case CHAT -> chat.interview().map(interview -> assess(interview, chat))
           .orElse(current.text());
       case COMPACT, PLAN, EXECUTE, REJECT ->
           throw new IllegalArgumentException("Expected a read-only investigation message.");
-      case SINGLE -> "Create exactly one ticket with dependsOn set to [].\n" + draft(chat);
+      case SINGLE -> "Create exactly one ticket with dependsOn set to [].\n"
+          + EXISTING + draft(chat);
       case BREAKDOWN -> "Draft tickets, prerequisites first.\n"
           + "- List direct prerequisites in dependsOn by earlier proposal number (1-based).\n"
-          + "- Use [] for independent work. Never encode links in prose.\n" + draft(chat);
+          + "- Use [] for independent work. Never encode links in prose.\n"
+          + EXISTING + draft(chat);
     };
   }
 
@@ -158,6 +170,9 @@ public final class InvestigationContext {
         final ObjectNode response = message == history.get(history.size() - 1) ? message
             : history.addObject();
         response.put("answer", turn.answer());
+        if (turn.message().automatic()) {
+          response.putPOJO("assignments", turn.assignments());
+        }
       }
     }
     return PromptYaml.render("conversation", history);

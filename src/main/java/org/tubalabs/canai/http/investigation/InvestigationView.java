@@ -35,6 +35,7 @@ import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 
 @Component
@@ -73,7 +74,7 @@ class InvestigationView {
           exchange.status().name(), exchange.branch().orElse(""), exchange.commit().orElse(""),
           exchange.error().orElse(""), markdown.render(links.labelFiles(turn.answer()),
               links::resolve),
-          turn.answer(), turn.proposals(), turn.promotions().stream()
+          turn.answer(), turn.assignments(), turn.proposals(), turn.promotions().stream()
               .filter(PromotionDbo::published).toList(), turn.pending(), metrics(exchange),
           turn.attempts().stream().map(attempt -> new Attempt(attempt.number(),
               attempt.preparation().map(PreparationView::from).orElse(null))).toList(),
@@ -164,7 +165,8 @@ class InvestigationView {
   record Message(UUID id, String kind, String inputHtml, String input,
                  List<InvestigationFileDbo> attachments, List<LiveEntry> live, String status,
                  String branch,
-                 String commit, String error, String html, String answer, List<Proposal> proposals,
+                 String commit, String error, String html, String answer,
+                 List<CreationPlan.Assignment> assignments, List<Proposal> proposals,
                  List<PromotionDbo> promotions, List<Selection> pending, String metrics,
                  List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext,
                  boolean interview, TicketOrder order, TicketTemplateDbo preset, UUID exchange,

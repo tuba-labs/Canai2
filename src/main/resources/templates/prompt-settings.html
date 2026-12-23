@@ -50,8 +50,10 @@
           <span class="settings-label">Depends on</span>
           <p data-search-description class="settings-note">Update each app or board override to list prerequisites first.
             Include direct, earlier one-based proposal numbers in dependsOn. Use [] for a single
-            ticket or independent work. Use stage_ticket_drafts for review.
-            The final reply describes the drafts without repeating them.</p>
+            ticket or independent work. Include dependsOnTicketIds even for single tickets.
+            Use full board IDs only for dependencies explicitly requested by the user, otherwise [].
+            Use stage_ticket_drafts for review. The final reply describes the drafts without
+            repeating them.</p>
         </div>
         <h2 th:if="${review.hasUpdate()}">Bundled prompt updated</h2>
         <div class="settings-row" th:if="${review.hasUpdate()}">

@@ -9,6 +9,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 
@@ -35,6 +36,11 @@ final class InvestigationSuggestions {
       final BacklogPlan value = plan.get();
       for (final PlanTargetDbo target : value.candidates()) {
         files.save(path.resolve("targets").resolve(target.id() + ".yml"), target);
+      }
+      int index = 0;
+      for (final Assignment item : value.assignments()) {
+        files.save(path.resolve("assignments").resolve(++index + ".yml"),
+            new AssignmentDbo(exchange, index, item));
       }
       files.save(path.resolve("plan.yml"), new PlanDbo(exchange, value.board(), value.scope(),
           value.order(), value.revision()));
@@ -74,10 +80,20 @@ final class InvestigationSuggestions {
       }
       targets.add(item);
     }
+    final List<Assignment> assignments = new ArrayList<>();
+    final Path directory = path.resolve("assignments");
+    final int count = records(directory).size();
+    for (int index = 1; index <= count; index++) {
+      final AssignmentDbo item = files.read(directory.resolve(index + ".yml"), AssignmentDbo.class);
+      if (item.index() != index || !exchange.equals(item.exchange())) {
+        throw new IOException("Invalid assignment identity.");
+      }
+      assignments.add(item.assignment());
+    }
     final BacklogPlan result = new BacklogPlan(exchange, message.investigationId(), message.id(),
         saved.board(), saved.scope(),
         message.kind() == TurnDbo.Kind.CHAT ? saved.order() : message.order().orElseThrow(),
-        targets);
+        targets, assignments);
     if (!exchange.equals(saved.exchange()) || !result.revision().equals(saved.revision())) {
       throw new IOException("The saved plan changed.");
     }
@@ -86,6 +102,9 @@ final class InvestigationSuggestions {
 
   private record PlanDbo(UUID exchange, String board, PlanScope scope, TicketOrder order,
                          UUID revision) {
+  }
+
+  private record AssignmentDbo(UUID exchange, int index, Assignment assignment) {
   }
 
   private record DraftDbo(UUID exchange, int number, Proposal draft) {

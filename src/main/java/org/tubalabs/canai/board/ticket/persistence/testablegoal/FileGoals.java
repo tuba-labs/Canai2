@@ -28,10 +28,12 @@ public final class FileGoals implements TicketGoalService {
   private final TicketRecordStore board;
   private final ChildRecords<TicketTestableGoalDbo> records;
   private final String responseFolder;
+  private final TicketTesting testing;
   private final ChildRecords<AiTestDbo> aiTests;
 
   public FileGoals(TicketRecordStore board, TicketDocument<TicketTestableGoalDbo> document,
-      String responseFolder, ChildRecords<AiTestDbo> aiTests) {
+      String responseFolder, ChildRecords<AiTestDbo> aiTests, TicketTesting testing) {
+    this.testing = testing;
     this.aiTests = aiTests;
     this.board = board;
     records = new ChildRecords<>(board, document);
@@ -59,6 +61,7 @@ public final class FileGoals implements TicketGoalService {
           || !list(ticket, false).isEmpty()) {
         throw new TicketOptimisticLockingException("The testing iteration or goals changed.");
       }
+      testing.requireHumanTesting(state);
       return add(ticket, 0, userId, text);
     });
   }

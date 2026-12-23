@@ -388,6 +388,11 @@ public final class InvestigationRoom {
           ? "Context compaction failed. Check the Design engine and run log."
           : e instanceof GitCheckoutException
           ? "Could not update testing. Check remote access, branch and local changes."
+          : e instanceof InvestigationConflict ? e.getMessage()
+          : e instanceof InvalidPromptReplyException && (latest.message().kind() == Kind.SINGLE
+              || latest.message().kind() == Kind.BREAKDOWN)
+          ? "Invalid ticket reply. Check distinct full prerequisite IDs and earlier proposal"
+              + " numbers, then retry or clarify the request."
           : e instanceof InvalidPromptReplyException
               ? "The investigation engine returned an invalid reply."
               : "Could not complete this message. Check investigation settings and the run log.";

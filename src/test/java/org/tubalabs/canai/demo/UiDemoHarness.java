@@ -142,7 +142,8 @@ final class UiDemoHarness implements Harness {
         stage(request, "submit_ticket_batch", """
             {"tickets":[{"number":1,"title":"Restore board filters","text":"Save the filter.",
             "work":{"type":"IMPLEMENTATION","scope":"","resource":""},"categories":["Board"],
-            "attachmentIds":[],"goals":["Reload and check the filter."],"dependsOn":[]}],
+            "attachmentIds":[],"goals":["Reload and check the filter."],"dependsOn":[],
+            "dependsOnTicketIds":[]}],
             "complete":true,"remaining":""}
             """);
         return result("Submitted.");
@@ -226,11 +227,11 @@ final class UiDemoHarness implements Harness {
       stage(request, "propose_backlog_plan", """
           {"objective":"Keep the board filter","consequences":"Register one ticket.",
            "maximum":%s,"create":["IMPLEMENTATION"],"targets":[],"priorities":[],
-           "categories":[],"dependencies":[]}
+           "categories":[],"dependencies":[],"assignments":[]}
           """.formatted(limit.group(1)));
     } else {
       stage(request, "stage_ticket_drafts", "{\"tickets\":[" + REWRITE.strip().replaceFirst("}$",
-          ", \"attachmentIds\":[], \"dependsOn\":[]}") + "]}");
+          ", \"attachmentIds\":[], \"dependsOn\":[], \"dependsOnTicketIds\":[]}") + "]}");
     }
     return new HarnessResult("{\"answer\":\"Ready for review.\"}", Optional.of(ENGINE),
         Optional.empty(), Optional.of(UUID.randomUUID()));

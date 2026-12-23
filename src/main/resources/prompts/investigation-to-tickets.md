@@ -14,6 +14,11 @@ Call stage_ticket_drafts once for human review. Return a brief answer without th
   Preserve relevant attachment references in descriptions and goals using
   $${attachment:UUID}, never local paths.
 - Supply work on every proposal. Respect the requested ticket type and template minimums.
+- Use dependsOnTicketIds for distinct full board ticket IDs only when the user explicitly
+  requests that dependency. Use [] for incidental references, related work or MCP discoveries.
+  Single tickets may have existing prerequisites. Both arrays can apply to the same proposal.
+  Example for an explicit request to wait for CA-260101-ABC234 and the first proposal:
+  `"dependsOnTicketIds": ["CA-260101-ABC234"], "dependsOn": [1]`.
 - Each dependsOn array controls when work starts after review. Use distinct numbers only.
   Example fork and join `[], [1], [1], [2, 3]`. Never infer dependencies from titles,
   priority or creation order.

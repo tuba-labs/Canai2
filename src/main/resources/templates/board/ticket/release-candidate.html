@@ -22,7 +22,7 @@
   <p class="settings-note" th:unless="${writeProtected}">
     Start release captures the latest testing commit on a permanent candidate branch.
     Choose Approve RC to tag that commit and archive its tickets with their test results.
-    Later merges stay in Manual test for the next release.
+    Later merges stay in Ready for RC for the next release.
   </p>
   <p class="ticket-notice" th:if="${editorTicket != null && !#strings.isEmpty(editorTicket.text)}"
      th:text="${editorTicket.text}"></p>

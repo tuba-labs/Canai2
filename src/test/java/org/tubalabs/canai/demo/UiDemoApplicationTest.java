@@ -81,6 +81,40 @@ class UiDemoApplicationTest {
   }
 
   @Test
+  void dashboardUsesOnlyFinalDecisionsInTheSelectedBoardAndPeriod(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets) throws Exception {
+    final BoardBaseDbo board = boards.find("ui-demo").orElseThrow();
+    final String url = "/r/ui-demo/dashboard/snapshot";
+    final Instant reply = DashboardInterviews.investigation(
+        boards.sourceCheckoutDirectory(board));
+    mvc.perform(get(url).param("range", "15m"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.recommendations.total.agreed").value(3))
+        .andExpect(jsonPath("$.recommendations.total.disagreed").value(0));
+    final Instant resumed = DashboardInterviews.needsInput(tickets.forBoard(board));
+    for (int read = 0; read < 2; read++) {
+      mvc.perform(get(url).param("Harness", "absent"))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.groups").isEmpty())
+          .andExpect(jsonPath("$.recommendations.investigation.agreed").value(3))
+          .andExpect(jsonPath("$.recommendations.needsInput.disagreed").value(1))
+          .andExpect(jsonPath("$.recommendations.total.agreed").value(3))
+          .andExpect(jsonPath("$.recommendations.total.disagreed").value(1))
+          .andExpect(jsonPath("$.recommendations.total.skipped").value(2))
+          .andExpect(jsonPath("$.recommendations.total.alternatives").value(1));
+    }
+    mvc.perform(get(url).param("range", "custom").param("from", "" + reply.toEpochMilli())
+        .param("to", "" + resumed.toEpochMilli()))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.recommendations.total.agreed").value(3))
+        .andExpect(jsonPath("$.recommendations.total.disagreed").value(0));
+    mvc.perform(get(url).param("range", "custom").param("from", "" + resumed.toEpochMilli())
+        .param("to", "" + (resumed.toEpochMilli() + 1)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.recommendations.total.agreed").value(0))
+        .andExpect(jsonPath("$.recommendations.total.disagreed").value(1));
+    mvc.perform(get("/r/ui-demo-setup/dashboard/snapshot")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.recommendations.total.agreed").value(0))
+        .andExpect(jsonPath("$.recommendations.total.disagreed").value(0));
+  }
+
+  @Test
   void dashboardIsBoardScopedAndLoadedOnDemand(@Autowired UsageHistory history,
       @Autowired MockMvc mvc) throws Exception {
     mvc.perform(get("/r/ui-demo/")).andExpect(status().isOk())
@@ -90,6 +124,7 @@ class UiDemoApplicationTest {
         .andExpect(content().string(containsString("/metrics")))
         .andExpect(content().string(not(containsString("/restart.js"))))
         .andExpect(content().string(containsString("aria-label=\"Dreaming runs\"")))
+        .andExpect(content().string(containsString("AI recommendations")))
         .andExpect(content().string(containsString("dashboard.js")));
     mvc.perform(get("/r/ui-demo/dashboard/snapshot")).andExpect(status().isOk())
         .andExpect(jsonPath("$.dreaming").isEmpty())
@@ -159,7 +194,7 @@ class UiDemoApplicationTest {
     final List<TicketMetadata> active = store.tickets().listActive();
     final String path = "/r/ui-demo/tickets/";
     final TicketMetadata sample = active.stream()
-        .filter(item -> item.title().equals("Manual test · Awaiting results")).findFirst()
+        .filter(item -> item.title().equals("Ready for RC · Awaiting results")).findFirst()
         .orElseThrow();
     mvc.perform(get(path + sample.id())).andExpect(status().isOk())
         .andExpect(content().string(containsString("Product knowledge reviewed 2/4")))

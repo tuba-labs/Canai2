@@ -46,7 +46,9 @@ final class CreationTools implements BoardToolSet {
         "text", text, "goals", Map.of("type", "array", "items", text, "minItems", 1),
         "categories", Map.of("type", "array", "items", text),
         "attachmentIds", Map.of("type", "array", "items", text, "uniqueItems", true),
-        "dependsOn", Map.of("type", "array", "items", number, "uniqueItems", true)));
+        "dependsOn", Map.of("type", "array", "items", number, "uniqueItems", true),
+        "dependsOnTicketIds", Map.of("type", "array", "uniqueItems", true,
+            "items", Map.of("type", "string", "pattern", "^CA-[0-9]{6}-[A-HJ-NP-Z2-9]{6}$"))));
     return List.of(tool(board, "inspect_creation", true,
         "Read remaining limit and up to 25 entries per list (registered, eligible, edits) "
             + "starting at first (one-based).",
@@ -63,6 +65,7 @@ final class CreationTools implements BoardToolSet {
                 "removeDependencies", ProposalTools.array(text)))),
         tool(board, "submit_ticket_batch", false,
             "Stage the next 1–25 tickets. Use distinct earlier absolute numbers in dependsOn. "
+                + "Use exactly the approved dependsOnTicketIds per number and title, else []. "
                 + "Summarize remaining work. Set complete only after covering the entire order.",
             schema(Map.of("tickets", Map.of("type", "array", "items", ticket,
                     "minItems", 1, "maxItems", CreationBatch.SIZE),
@@ -114,7 +117,8 @@ final class CreationTools implements BoardToolSet {
     } catch (final InvestigationConflict e) {
       return error(e.getMessage());
     } catch (final IllegalArgumentException | NullPointerException e) {
-      return error("Check batch size, next number, fields, attachments and earlier dependencies.");
+      return error("Check batch size, next number, fields, attachments, earlier numbers"
+          + " and full approved prerequisite IDs.");
     } catch (final IOException | TicketStorageException e) {
       return error("Storage unavailable. Check coverage before retrying.");
     }

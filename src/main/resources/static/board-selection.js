@@ -123,7 +123,8 @@ function updateSelection(lane) {
   button.title = all ? "Select none" : "Select all";
   button.setAttribute("aria-label", button.title);
 
-  const count = lane.querySelectorAll(checkbox + ":checked").length;
+  const checked = lane.querySelectorAll(checkbox + ":checked");
+  const count = checked.length;
   const heading = lane.querySelector("h2");
   // Keep the total or filtered "visible of total" supplied by the board.
   const prefix = count ? `(${count}/` : "(";
@@ -133,5 +134,8 @@ function updateSelection(lane) {
   if (!menu) return;
   menu.hidden = false;
   menu.querySelector("[aria-live]").textContent = count + " selected";
-  for (const action of menu.querySelectorAll("button")) action.disabled = !count;
+  for (const action of menu.querySelectorAll("button")) {
+    action.disabled = action.hasAttribute("data-approve")
+      ? !Array.from(checked).some(box => !box.dataset.aiOnly) : !count;
+  }
 }

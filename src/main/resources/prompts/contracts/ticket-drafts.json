@@ -27,7 +27,10 @@
             "type": "IMPLEMENTATION",
             "scope": "",
             "resource": ""
-          }
+          },
+          "dependsOnTicketIds": [
+            "CA-260101-ABC234"
+          ]
         }
       ]
     },
@@ -58,7 +61,8 @@
             "type": "IMPLEMENTATION",
             "scope": "",
             "resource": ""
-          }
+          },
+          "dependsOnTicketIds": []
         },
         {
           "title": "Restore filters",
@@ -87,7 +91,10 @@
             "type": "IMPLEMENTATION",
             "scope": "",
             "resource": ""
-          }
+          },
+          "dependsOnTicketIds": [
+            "CA-260101-ABC234"
+          ]
         },
         {
           "title": "Clear filters",
@@ -116,7 +123,8 @@
             "type": "IMPLEMENTATION",
             "scope": "",
             "resource": ""
-          }
+          },
+          "dependsOnTicketIds": []
         },
         {
           "title": "Verify filter reset",
@@ -146,7 +154,8 @@
             "type": "IMPLEMENTATION",
             "scope": "",
             "resource": ""
-          }
+          },
+          "dependsOnTicketIds": []
         }
       ]
     }
@@ -172,7 +181,8 @@
           "categories",
           "attachmentIds",
           "dependsOn",
-          "proposedTestableGoals"
+          "proposedTestableGoals",
+          "dependsOnTicketIds"
         ],
         "properties": {
           "title": {
@@ -258,10 +268,19 @@
                 "maxLength": 1024
               }
             }
+          },
+          "dependsOnTicketIds": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^CA-[0-9]{6}-[A-HJ-NP-Z2-9]{6}$"
+            },
+            "description": "Full existing board ticket IDs only when the user explicitly requests a dependency. Otherwise use [], even for related or mentioned tickets."
           }
         }
       },
-      "description": "One independent ticket in single mode. For breakdowns list prerequisites first."
+      "description": "One ticket in single mode with dependsOn []. Existing prerequisites are allowed in either mode."
     }
   },
   "$defs": {

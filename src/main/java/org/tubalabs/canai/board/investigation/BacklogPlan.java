@@ -17,12 +17,14 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
 
 /** A review snapshot. The execution only sees these candidates, even for an open selection. */
 public record BacklogPlan(UUID exchange, UUID investigation, UUID turn, String board,
                           PlanScope scope, TicketOrder order,
-                          List<PlanTargetDbo> candidates) {
+                          List<PlanTargetDbo> candidates, List<Assignment> assignments) {
   public BacklogPlan {
+    assignments = List.copyOf(assignments);
     candidates = candidates.stream().sorted(Comparator.comparing(item -> item.id().value())).toList();
     if (candidates.stream().anyMatch(item -> !exchange.equals(item.plan()))) {
       throw new IllegalArgumentException("Mismatched plan target.");
@@ -30,8 +32,8 @@ public record BacklogPlan(UUID exchange, UUID investigation, UUID turn, String b
   }
 
   public static BacklogPlan prepare(String board, Conversation chat, PlanScope scope,
-      TicketGitRepoStorage view, BoardSettingsDbo defaults, EngineChoice engine,
-      List<String> categories, boolean yolo) throws IOException {
+      List<Assignment> assignments, TicketGitRepoStorage view, BoardSettingsDbo defaults,
+      EngineChoice engine, List<String> categories, boolean yolo) throws IOException {
     final Conversation.Turn turn = chat.latest().orElseThrow();
     final UUID exchange = turn.attempt().id();
     final TicketOrder order = turn.message().order().orElseGet(() ->
@@ -43,6 +45,7 @@ public record BacklogPlan(UUID exchange, UUID investigation, UUID turn, String b
     if (!order.automatic() || scope.maximum() != order.maximum()
         || turn.message().automatic() && scope.edits()
         || !scope.edits() && !scope.targets().isEmpty()
+        || scope.create().isEmpty() && !assignments.isEmpty()
         || !categories.containsAll(scope.categories())
         || scope.create().stream().anyMatch(type -> !TicketWork.supported(type)
             || fixed.isPresent() && fixed.get() != type
@@ -50,6 +53,11 @@ public record BacklogPlan(UUID exchange, UUID investigation, UUID turn, String b
                 || !"codex".equals(order.implementation().harness()))
             || !turn.message().automatic() && !type.implementation())) {
       throw new IllegalArgumentException("Scope conflicts with the order or available values.");
+    }
+    for (final Assignment assignment : assignments) {
+      if (assignment.dependsOnTicketIds().stream().anyMatch(view::isYolo)) {
+        throw new IllegalArgumentException("Unavailable prerequisite.");
+      }
     }
     for (final TicketId link : scope.dependencies()) {
       if (view.metadata(link).type() == TicketType.YOLO) {
@@ -72,7 +80,7 @@ public record BacklogPlan(UUID exchange, UUID investigation, UUID turn, String b
       }
     }
     return new BacklogPlan(exchange, chat.header().id(), turn.message().id(), board, scope,
-        order, targets);
+        order, targets, assignments);
   }
 
   static boolean eligible(TicketMetadata ticket) {

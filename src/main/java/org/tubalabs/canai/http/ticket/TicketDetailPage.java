@@ -136,9 +136,9 @@ class TicketDetailPage {
       view.addObject("noHealthChanges", ticket.health().filter(state -> state.noChanges())
           .isPresent());
       view.addObject("canAcceptHealth", snapshot.feedback() != null
-          && !snapshot.feedback().goals().isEmpty()
-          && snapshot.feedback().goals().stream().allMatch(TestGoal::passed));
-      view.addObject("failedTest", snapshot.feedback() != null
+          && (snapshot.feedback().aiOnly() || !snapshot.feedback().goals().isEmpty()
+          && snapshot.feedback().goals().stream().allMatch(TestGoal::passed)));
+      view.addObject("failedTest", snapshot.feedback() != null && !snapshot.feedback().aiOnly()
           && snapshot.feedback().goals().stream().anyMatch(TestGoal::failed));
       store.merges().find(key, TicketMergeDbo.key(key))
           .filter(merge -> merge.verified().isPresent())
@@ -192,6 +192,7 @@ class TicketDetailPage {
                   UUID executionError, String workFailure, TicketExplanation diagnostic,
                   TicketRepairView repair,
                   List<TicketCommentDbo> comments, boolean canComment, String design, String stage,
+                  boolean aiOnly,
                   List<AiTestDbo> evidence, List<AiReviewDbo> decisions,
                   List<TestGoal> goals, List<TicketTimeline.Entry> timeline,
                   Map<TicketAttachmentTarget, List<TicketAttachmentDbo>> files) {
@@ -227,7 +228,7 @@ class TicketDetailPage {
           TicketRepairView.read(store, ticket.metadata()),
           store.comments().list(key), store.humanCommentsAllowed(key),
           store.design().getDesignDocument(key).orElse(""),
-          stage,
+          stage, ticket.status() == TicketStatus.TEST && store.testing().aiOnly(ticket.metadata()),
           store.aiTests().history(key), store.aiTests().decisions(key),
           testGoals(store, ticket, children.goals()),
           TicketTimeline.build(ticket, changes, rounds.stream().map(Round::header).toList(),

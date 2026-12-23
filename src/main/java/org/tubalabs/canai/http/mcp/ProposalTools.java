@@ -8,6 +8,7 @@ import io.modelcontextprotocol.spec.McpSchema.Tool;
 import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
 import java.io.IOException;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,6 +23,7 @@ import org.tubalabs.canai.board.investigation.PlanScope;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.prompts.RewriteEngines;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
 import org.tubalabs.canai.integration.ai.prompts.contract.TicketDraftSchema;
 
 @Component
@@ -35,6 +37,12 @@ final class ProposalTools implements BoardToolSet {
     final Map<String, Object> text = Map.of("type", "string", "pattern", "\\S", "maxLength", 4000);
     final Map<String, Object> links = array(Map.of("type", "string",
         "pattern", "^CA-[0-9]{6}-[A-HJ-NP-Z2-9]{6}$"));
+    final Map<String, Object> number = Map.of("type", "integer", "minimum", 1);
+    final Map<String, Object> prerequisites = new HashMap<>(links);
+    prerequisites.put("minItems", 1);
+    final Map<String, Object> assignment = required(Map.of("number", number,
+        "title", Map.of("type", "string", "pattern", "\\S", "maxLength", 512),
+        "dependsOnTicketIds", prerequisites));
     final Map<String, Object> drafts = JSON.convertValue(TicketDraftSchema.input(
         RewriteEngines.choices(engines, List.of())), new TypeReference<>() {});
     return List.of(tool(board, ProposalSession.Tool.STAGE_TICKET_DRAFTS, drafts,
@@ -46,7 +54,7 @@ final class ProposalTools implements BoardToolSet {
             "Stage one durable rule or lesson for human review. Never saves or approves it."),
         tool(board, ProposalSession.Tool.PROPOSE_BACKLOG_PLAN, required(Map.of(
             "objective", text, "consequences", text,
-            "maximum", Map.of("type", "integer", "minimum", 1),
+            "maximum", number, "assignments", array(assignment),
             "create", array(choices("IMPLEMENTATION", "MICRO_IMPLEMENTATION", "MAINTENANCE",
                 "YOLO")), "targets", links, "dependencies", links, "categories", array(text),
             "priorities", array(choices("LOW", "MEDIUM", "HIGH", "EMERGENCY")))),
@@ -54,6 +62,8 @@ final class ProposalTools implements BoardToolSet {
                 + "types, setting those priorities, or adding/removing those existing categories "
                 + "or prerequisite IDs. Empty targets selects all eligible To do tickets now. "
                 + "Maximum counts edits and created tickets including prerequisites. "
+                + "Use assignments to pin explicitly requested prerequisites to new tickets by "
+                + "absolute number and exact title. Use dependencies for edits only. "
                 + "Chat can create only implementation and micro tickets. An automatic order "
                 + "can only create, using the requested maximum. Use [] for unused lists."));
   }
@@ -96,7 +106,12 @@ final class ProposalTools implements BoardToolSet {
         switch (type) {
           case STAGE_TICKET_DRAFTS -> owner.stage(board, TicketDraftSchema.parse(args));
           case STAGE_KNOWLEDGE -> owner.stage(board, JSON.convertValue(args, KnowledgeRequest.class));
-          case PROPOSE_BACKLOG_PLAN -> owner.stage(board, JSON.convertValue(args, PlanScope.class));
+          case PROPOSE_BACKLOG_PLAN -> {
+            final Map<String, Object> values = new HashMap<>(args);
+            final List<Assignment> assignments = JSON.convertValue(values.remove("assignments"),
+                new TypeReference<>() {});
+            owner.stage(board, JSON.convertValue(values, PlanScope.class), assignments);
+          }
         }
         return CallToolResult.builder().addTextContent("Staged for review with this answer.").build();
       } catch (final InvestigationConflict conflict) {

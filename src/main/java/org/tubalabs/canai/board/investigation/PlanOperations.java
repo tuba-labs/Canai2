@@ -91,6 +91,10 @@ final class PlanOperations {
     if (entries.size() >= creation.maximum() - state.registered()) {
       throw new InvestigationConflict("Maximum reached for this plan.");
     }
+    final int available = creation.maximum() - entries.size() - 1;
+    if (plan.assignments().stream().anyMatch(item -> item.number() > available)) {
+      throw new InvestigationConflict("Keep enough slots for approved prerequisite assignments.");
+    }
     final PlanOperationDbo item = new PlanOperationDbo(plan.exchange(), UUID.randomUUID(),
         Instant.now(), change, target.version(), Outcome.PENDING, "Checking ticket");
     record(item, Outcome.PENDING, item.detail());

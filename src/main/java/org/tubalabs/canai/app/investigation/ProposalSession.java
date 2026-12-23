@@ -13,6 +13,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.investigation.BacklogPlan;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
+import org.tubalabs.canai.board.investigation.CreationAssignments;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationExchanges;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
@@ -22,6 +23,7 @@ import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 
@@ -76,6 +78,13 @@ public final class ProposalSession implements AutoCloseable {
     }
     for (final Proposal input : value.tickets()) {
       final Proposal draft = turn.message().order().map(order -> order.apply(input)).orElse(input);
+      if (!draft.dependsOnTicketIds().isEmpty()) {
+        if (draft.dependsOnTicketIds().stream().anyMatch(tickets.display(board)::isYolo)) {
+          throw new IllegalArgumentException("Unavailable prerequisite.");
+        }
+        CreationAssignments.validate(tickets.forBoard(board).dependencies(),
+            draft.dependsOnTicketIds());
+      }
       if (!files.containsAll(draft.attachmentIds()) || draft.text().isBlank()
           || !draft.attachmentIds().containsAll(TicketAttachmentReferences.in(draft.text()))
           || draft.proposedTestableGoals().stream().anyMatch(goal ->
@@ -93,11 +102,18 @@ public final class ProposalSession implements AutoCloseable {
     knowledge = Optional.of(value);
   }
 
-  public synchronized void stage(BoardBaseDbo target, PlanScope value) throws IOException {
+  public synchronized void stage(BoardBaseDbo target, PlanScope value, List<Assignment> assignments)
+      throws IOException {
     check(target, Tool.PROPOSE_BACKLOG_PLAN, drafts.isEmpty()
-        && plan.map(BacklogPlan::scope).orElse(value).equals(value));
+        && plan.map(item -> item.scope().equals(value) && item.assignments().equals(assignments))
+            .orElse(true));
     if (plan.isEmpty()) {
-      plan = Optional.of(BacklogPlan.prepare(board.id(), chat, value, tickets.display(board),
+      if (!assignments.isEmpty()) {
+        new CreationAssignments(assignments, value.maximum())
+            .validate(tickets.forBoard(board).dependencies());
+      }
+      plan = Optional.of(BacklogPlan.prepare(board.id(), chat, value, assignments,
+          tickets.display(board),
           settings.loadTicketDefaults(board), engine,
           List.copyOf(memories.forBoard(board).listCategories()), settings.yolo(board).enabled()));
     }

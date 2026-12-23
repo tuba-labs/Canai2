@@ -31,6 +31,7 @@ import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
 
 @Tag("automated-integration")
 class CreationLedgerTest extends TicketRepositoryFixture {
@@ -43,7 +44,7 @@ class CreationLedgerTest extends TicketRepositoryFixture {
     return order(new TicketOrder(true, maximum, ready, true, false, ENGINE, CODER));
   }
 
-  private TicketCreation order(TicketOrder order) throws IOException {
+  private TicketCreation order(TicketOrder order, Assignment... assignments) throws IOException {
     final InvestigationStore investigations = new InvestigationStore(checkout);
     final InvestigationDbo header = investigations.create("Trees");
     final TurnDbo message = new TurnDbo(header.id(), turn, 1, Kind.BREAKDOWN, CLOCK.instant(),
@@ -51,7 +52,9 @@ class CreationLedgerTest extends TicketRepositoryFixture {
     final ExchangeDbo plan = ExchangeDbo.begin(turn, 1).toBuilder()
         .status(ExchangeDbo.Status.COMPLETED).build();
     chat = new Conversation(header, List.of(new Conversation.Turn(message, "", List.of(), plan,
-        "Estimated tickets: 1000", List.of(), List.of(), List.of())));
+        "Estimated tickets: 1000", List.of(), List.of(), List.of(), List.of(plan), List.of(),
+        Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
+        List.of(assignments))));
     final TicketCreation creation = investigations.creation(chat, turn);
     creation.save(creation.read().toBuilder().status(Status.RUNNING).user("Reviewer").build());
     return creation;
@@ -69,6 +72,7 @@ class CreationLedgerTest extends TicketRepositoryFixture {
   @Test
   void reconcilesLostEditAcknowledgementAndCountsItAgainstNextBatch() throws IOException {
     final TicketId ticket = create().id();
+    final TicketId second = create().id();
     final InvestigationStore chats = new InvestigationStore(checkout);
     final UUID id = chats.create("Priorities").id();
     final TurnDbo message = chats.begin(chats.read(id), Kind.CHAT, "Unblock work", List.of(),
@@ -76,10 +80,11 @@ class CreationLedgerTest extends TicketRepositoryFixture {
     final Conversation current = chats.read(id);
     final Conversation.Turn latest = current.latest().orElseThrow();
     final PlanScope scope = new PlanScope("Unblock work", "Postpone independent work", 2,
-        List.of(TicketType.IMPLEMENTATION), List.of(ticket), List.of(TicketPriority.LOW),
+        List.of(TicketType.IMPLEMENTATION), List.of(ticket, second), List.of(TicketPriority.LOW),
         List.of(), List.of());
-    final BacklogPlan plan = BacklogPlan.prepare("board", current, scope, store.display(),
-        DEFAULTS, ENGINE, List.of(), false);
+    final BacklogPlan plan = BacklogPlan.prepare("board", current, scope,
+        List.of(new Assignment(1, "Tree 1", List.of(ticket))), store.display(), DEFAULTS, ENGINE,
+        List.of(), false);
     chats.exchanges().suggestions(latest, Optional.empty(), Optional.empty(), Optional.of(plan));
     final InvestigationFiles files = new InvestigationFiles(checkout);
     files.writeText(files.attempt(message, latest.attempt()).resolve("response.txt"),
@@ -112,11 +117,54 @@ class CreationLedgerTest extends TicketRepositoryFixture {
         .hasMessageContaining("Maximum");
     assertThatThrownBy(() -> recovered.stage(state, batch(typed(1,
         new TicketWork(TicketType.YOLO, "", ""))))).hasMessageContaining("outside");
-    recovered.stage(state, batch(draft(1)));
+    assertThatThrownBy(() -> recovered.edit(state, new BacklogChange(second, "LOW",
+        List.of(), List.of(), List.of(), List.of()))).hasMessageContaining("slots");
+    assertThatThrownBy(() -> recovered.publish(state)).hasMessageContaining("assignments");
+    recovered.stage(state, batch(linked(1, "Tree 1", ticket)));
     recovered.publish(state);
     assertThat(resumed.read().status()).isEqualTo(Status.LIMIT);
-    assertThat(store.tickets().listActive()).hasSize(2);
+    assertThat(store.tickets().listActive()).hasSize(3);
+    assertThat(recovered.page(1).getFirst().prerequisites()).containsExactly(ticket);
     assertThat(store.metadata(recovered.page(1).getFirst().id()).ready()).isFalse();
+  }
+
+  @Test
+  void recoversOnlyApprovedLinksTogetherWithEarlierBatchNumbers() throws IOException {
+    final TicketId base = create().id();
+    final TicketId other = create().id();
+    final TicketOrder order = new TicketOrder(true, 2, true, true, false, ENGINE, CODER);
+    final Assignment assignment = new Assignment(2, "Tree 2", List.of(base));
+    final TicketCreation creation = order(order, assignment);
+    final CreationLedger ledger = creation.ledger(store);
+    final CreationStateDbo initial = creation.read();
+    assertThatThrownBy(() -> ledger.stage(initial,
+        new CreationBatch(List.of(draft(1)), "", true))).hasMessageContaining("assignments");
+    final Draft extra = linked(1, "Tree 1", base);
+    assertThatThrownBy(() -> ledger.stage(initial, batch(extra))).hasMessageContaining("approved");
+    ledger.stage(initial, batch(draft(1)));
+    ledger.publish(initial);
+    final CreationStateDbo next = creation.read();
+    for (final Draft invalid : List.of(draft(2), linked(2, "Tree 2", other),
+        linked(2, "Different", base), linked(2, "Tree 2", base, base))) {
+      assertThatThrownBy(() -> ledger.stage(next, batch(invalid))).hasMessageContaining("approved");
+    }
+    ledger.stage(next, new CreationBatch(List.of(linked(2, "Tree 2", base)), "", true));
+    open();
+    final TicketCreation restarted = new InvestigationStore(checkout).creation(chat, turn);
+    final CreationLedger recovered = restarted.ledger(store);
+    assertThat(recovered.recover(next)).isTrue();
+    assertThat(recovered.recover(restarted.read())).isFalse();
+    final List<CreationLedger.Entry> entries = recovered.page(1);
+    assertThat(entries).hasSize(2);
+    assertThat(entries.getLast().prerequisites()).containsExactlyInAnyOrder(base,
+        entries.getFirst().id());
+    assertThat(store.metadata(entries.getLast().id()).ready()).isTrue();
+    assertThat(store.tickets().listActive()).hasSize(4);
+  }
+
+  private static Draft linked(int number, String title, TicketId... ids) {
+    return new Draft(number, title, "Model", List.of("Four seasons"), List.of(), List.of(),
+        number == 1 ? List.of() : List.of(1), TicketWork.IMPLEMENTATION, List.of(ids));
   }
 
   @Test
@@ -173,7 +221,7 @@ class CreationLedgerTest extends TicketRepositoryFixture {
   private static Draft typed(int number, TicketWork work) {
     return new Draft(number, "Work " + number, "More work", List.of("Summer", "Spring"),
         List.of("trees", "Fields"), List.of(), number == 1 ? List.of() : List.of(number - 1),
-        work);
+        work, List.of());
   }
 
   @Test

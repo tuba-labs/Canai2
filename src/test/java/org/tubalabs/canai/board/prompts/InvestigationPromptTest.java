@@ -44,6 +44,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
     assertThat(resumed).doesNotContain("First guidance.");
     assertThat(List.of(first, resumed)).allSatisfy(text -> assertThat(text)
         .contains("Product knowledge (PRODUCT)", "Lessons (LESSON) are advisory",
+            "Default to no Lesson", "Keep useful explanations in answer",
             "Skip stage_knowledge when neither kind qualifies", "The user decides."));
   }
 
@@ -77,7 +78,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
       final RenderedPrompt prompt = prompts.discussion(input, !privateChat, resume, false,
           Optional.empty());
       assertThat(prompt.text()).doesNotContain("saveRequest", "stage_knowledge",
-          "Product knowledge (PRODUCT)");
+          "Product knowledge (PRODUCT)", "Default to no Lesson");
       assertThatThrownBy(() -> prompt.validateReply(request))
           .isInstanceOf(InvalidPromptReplyException.class);
     }

@@ -25,11 +25,13 @@ public final class CreationLedger {
   private final TicketCreation creation;
   private final TicketGitRepoStorage tickets;
   private final Map<Integer, PromotionDbo> receipts = new HashMap<>();
+  private final CreationAssignments assignments;
   private PromotionAttempt staged;
 
   CreationLedger(TicketCreation creation, TicketGitRepoStorage tickets, List<PromotionDbo> history) {
     this.creation = creation;
     this.tickets = tickets;
+    assignments = new CreationAssignments(creation.turn.assignments(), creation.maximum());
     for (final PromotionDbo receipt : history) {
       if (!receipt.published() || receipts.put(receipt.number(), receipt) != null) {
         throw new InvestigationConflict("Resolve conflicting registration receipts.");
@@ -77,20 +79,28 @@ public final class CreationLedger {
         || receipts.size() != state.registered() || pending().isPresent()) {
       throw new InvestigationConflict("Check the current order before submitting another batch.");
     }
-    final int remaining = creation.maximum() - state.registered() - creation.operations.settled().size();
+    final int remaining = creation.maximum() - state.registered()
+        - creation.operations.settled().size();
     if (batch.tickets().size() > remaining) {
       throw new IllegalArgumentException("Maximum tickets exceeded. Submit at most "
           + remaining + " more tickets including prerequisites.");
     }
     final List<Item> items = new ArrayList<>();
     final Set<TicketId> required = new HashSet<>();
+    assignments.coverage(state.registered() + batch.tickets().size(), batch.complete());
     for (final Draft draft : batch.tickets()) {
       final Selection edit = draft.selection(creation.order, receipts.size() + items.size() + 1);
       requireType(edit);
       edit.validate(creation.context, List.of());
+      assignments.check(edit);
+      required.addAll(edit.dependsOnTicketIds());
       for (final int number : edit.dependsOn()) {
         if (number <= receipts.size()) {
-          required.add(receipts.get(number).ticketId());
+          final TicketId earlier = receipts.get(number).ticketId();
+          if (edit.dependsOnTicketIds().contains(earlier)) {
+            throw new InvestigationConflict("Use only the proposal number for " + earlier + ".");
+          }
+          required.add(earlier);
         }
       }
       final PromotionDbo receipt = new PromotionDbo(creation.turn.message().id(), UUID.randomUUID(),
@@ -98,7 +108,7 @@ public final class CreationLedger {
       items.add(new Item(receipt, edit));
     }
     PromotionDrafts.validate(creation.turn, items, tickets);
-    tickets.dependencies().validateNew(List.copyOf(required));
+    CreationAssignments.validate(tickets.dependencies(), List.copyOf(required));
     final PromotionAttempt attempt = new PromotionAttempt(UUID.randomUUID(), items);
     creation.files.save(creation.directory().resolve("coverage.yml"),
         new Coverage(attempt.id(), batch.remaining(), batch.complete()));
@@ -138,6 +148,7 @@ public final class CreationLedger {
     if (staged == null) {
       if (plan().filter(value -> value.scope().edits()).isPresent() && !edits().isEmpty()
           && state.equals(creation.read()) && pending().isEmpty()) {
+        assignments.coverage(state.registered(), true);
         creation.operations.reconcile(tickets);
         creation.save(state.toBuilder().status(Status.COMPLETE).build());
         return;
@@ -160,9 +171,16 @@ public final class CreationLedger {
       throw new InvestigationConflict("Check the interrupted registration against its plan.");
     }
     if (recovery) {
+      assignments.coverage(count, coverage.complete());
       verifySaved(attempt, state.registered());
     }
     synchronized (tickets.dependencies()) {
+      for (final Item item : attempt.items()) {
+        final List<TicketId> links = item.selection().dependsOnTicketIds();
+        if (!links.isEmpty()) {
+          CreationAssignments.validate(tickets.dependencies(), links);
+        }
+      }
       final UUID id = creation.turn.message().investigationId();
       final List<PromotionDbo> earlier = attempt.items().stream()
           .flatMap(item -> item.selection().dependsOn().stream()).distinct()
@@ -186,7 +204,9 @@ public final class CreationLedger {
     for (final Item item : attempt.items()) {
       final Selection edit = item.selection();
       final Draft draft = new Draft(edit.number(), edit.title(), edit.text(), edit.goals(),
-          edit.categories(), List.copyOf(edit.attachmentIds()), edit.dependsOn(), edit.work());
+          edit.categories(), List.copyOf(edit.attachmentIds()), edit.dependsOn(), edit.work(),
+          edit.dependsOnTicketIds());
+      assignments.check(edit);
       if (item.editor().isPresent() || !draft.selection(creation.order, expected++).equals(edit)) {
         throw new InvestigationConflict("Review changed registration options before resuming.");
       }

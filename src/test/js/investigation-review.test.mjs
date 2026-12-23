@@ -51,12 +51,13 @@ function card() {
   return item;
 }
 
-function preview(promotions = [], accepted = true) {
+function preview(promotions = [], accepted = true, existing = []) {
   globalThis.location = { origin: "http://localhost" };
   globalThis.document = { createElement: tag => new Element(tag), importNode: card,
     getElementById: () => ({ content: {} }) };
   const proposals = [[], [1], [1], [2, 3]].map((dependsOn, index) => ({
     title: ["Base", "Left", "Right", "Join"][index], text: "Work", dependsOn,
+    dependsOnTicketIds: existing[index] || [],
     proposedTestableGoals: [], categories: index === 1 ? ["Storage"] : [], attachmentIds: [],
     designEngine: { harness: "fixture" }, implementationEngine: { harness: "fixture" }
   }));
@@ -124,9 +125,9 @@ test("quick and full registration carry per-ticket choices and omit unrelated ed
   const params = new URL(join.querySelector("[data-review]").href).searchParams;
   assert.deepEqual(params.getAll("prerequisites"), ["2"]);
   assert.deepEqual(JSON.parse(params.get("reviewOptions")), [
-    { number: 1, ready: false, skipDesign: true, aiTests: false, dependsOn: [] },
-    { number: 2, ready: true, skipDesign: false, aiTests: true, dependsOn: [1] },
-    { number: 3, ready: false, skipDesign: false, aiTests: false, dependsOn: [] }
+    { number: 1, ready: false, skipDesign: true, aiTests: false, dependsOn: [], dependsOnTicketIds: [] },
+    { number: 2, ready: true, skipDesign: false, aiTests: true, dependsOn: [1], dependsOnTicketIds: [] },
+    { number: 3, ready: false, skipDesign: false, aiTests: false, dependsOn: [], dependsOnTicketIds: [] }
   ]);
   await join.querySelector("[data-register]").onclick();
   assert.deepEqual(result().map(item => item.categories), [[], ["Storage"], []]);
@@ -167,4 +168,23 @@ test("individual registration and editor keep reviewed links and options after a
   await submit.onclick();
   assert.deepEqual(result().map(edit => [edit.number, edit.dependsOn, edit.ready, edit.skipDesign]),
     [[2, [1], true, true]]);
+});
+
+test("reviewed IDs follow their proposal through editor links and receipt updates", async () => {
+  const id = "CA-261218-7E4A8B";
+  const corrected = "CA-261218-7E4A8C";
+  const { form, rows, save, update } = preview([], true, [[], [id], [id]]);
+  const selected = rows[1].at(-1);
+  assert.equal(selected.checked, true);
+  selected.checked = false;
+  rows[2].at(-1).checked = false;
+  form.find("fieldset")[1].find("input").at(-1).value = corrected;
+  form.input();
+  update([{ number: 1, ticketId: "CA-261218-7E4A8D" }], "current");
+  const editor = form.find("footer").map(row => new URL(row.querySelector("[data-review]").href));
+  assert.deepEqual(editor[0].searchParams.getAll("existing"), [corrected]);
+  assert.deepEqual(editor[1].searchParams.getAll("existing"), []);
+  const earlier = JSON.parse(editor[2].searchParams.get("reviewOptions"));
+  assert.deepEqual(earlier.map(row => row.dependsOnTicketIds), [[corrected], []]);
+  assert.deepEqual((await save()).map(row => row.dependsOnTicketIds), [[corrected], [], []]);
 });

@@ -132,6 +132,7 @@ final class InvestigationMessages {
     Optional<PromptReply.Interview> assessment = Optional.empty();
     Optional<BacklogPlan> plan = Optional.empty();
     List<PromptReply.Proposal> drafts = List.of();
+    List<PromptReply.CreationPlan.Assignment> assignments = List.of();
     if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT
         && message.kind() != Kind.REJECT) {
       final Path path = files.attempt(message, current);
@@ -139,12 +140,17 @@ final class InvestigationMessages {
       final InvestigationSuggestions suggestions = new InvestigationSuggestions(files);
       plan = suggestions.plan(path, message, current.id());
       if (plan.isPresent()) {
+        assignments = plan.get().assignments();
         message = message.toBuilder().order(Optional.of(plan.get().order())).build();
       }
       if (message.interview().isPresent()) {
         final PromptReply.Interview reply = JSON.readValue(raw, PromptReply.Interview.class);
         answer = reply.markdown();
         assessment = Optional.of(reply);
+      } else if (message.automatic() && plan.isEmpty()) {
+        final PromptReply.CreationPlan legacy = JSON.readValue(raw, PromptReply.CreationPlan.class);
+        answer = legacy.answer();
+        assignments = legacy.assignments();
       } else {
         final boolean legacyDrafts = !message.kind().answer() && !message.automatic()
             && !files.directory(path.resolve("drafts"));
@@ -173,6 +179,6 @@ final class InvestigationMessages {
         message.automatic() ? List.of() : attempts.pending(message).stream()
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
-        assessment, request, live.list(message, history), plan, change);
+        assessment, request, live.list(message, history), plan, change, assignments);
   }
 }

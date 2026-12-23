@@ -30,6 +30,7 @@ class DashboardController {
   private final BoardBaseService boards;
   private final UsageHistory history;
   private final ResourceHistory resources;
+  private final InterviewHistory interviews;
 
   @GetMapping
   String page(@PathVariable String id, Model model) throws IOException {
@@ -42,7 +43,7 @@ class DashboardController {
   @ResponseBody
   DashboardSnapshot snapshot(@PathVariable String id, @RequestParam Map<String, String> params)
       throws IOException {
-    final String board = board(id).id();
+    final BoardBaseDbo board = board(id);
     final Instant now = Instant.now();
     final long end = now.toEpochMilli() + 1;
     final String range = params.getOrDefault("range", "7d");
@@ -63,9 +64,10 @@ class DashboardController {
     if (from < 0 || from >= to || to - from > Duration.ofDays(366).toMillis()) {
       throw invalid();
     }
-    final UsageReport report = history.report(board, from, to, params);
+    final UsageReport report = history.report(board.id(), from, to, params);
     return DashboardSnapshot.of(from, to, now.toEpochMilli(), history.started(), report,
-        resources.report(from, to, now.toEpochMilli()));
+        resources.report(from, to, now.toEpochMilli()), interviews.report(board, from, to)
+            .orElse(null));
   }
 
   @GetMapping("/executions")
