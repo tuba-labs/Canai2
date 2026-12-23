@@ -55,28 +55,42 @@ record MaintenancePermits(TicketGitRepoStorage store) {
       // Claim before reading. A second process or a crash must never replay an attempt.
       Files.move(file, claimed, ATOMIC_MOVE);
       try {
-        final MaintenancePermitDbo saved =
-            TicketYaml.read(files, claimed, MaintenancePermitDbo.class);
-        final Optional<TicketInputQuestionDbo> question = store.inputQuestions()
-            .find(ticket.id(), saved.round(), saved.question());
-        if (!saved.ticketId().equals(ticket.id()) || question.isEmpty()) {
-          return Optional.empty();
-        }
-        final MaintenanceOperation operation = new MaintenanceOperation(saved.scope(),
-            Path.of(saved.target()), saved.fingerprint());
-        final Permit permit = new Permit(ticket, saved.plan(), question.orElseThrow(), operation,
-            saved.expires());
-        return saved.binding().equals(binding(source, permit))
-            ? Optional.of(permit) : Optional.empty();
+        return Optional.of(read(files, claimed, source, ticket));
       } finally {
         Files.deleteIfExists(claimed);
       }
     } catch (final NoSuchFileException missing) {
       return Optional.empty();
-    } catch (final IOException | IllegalArgumentException failure) {
+    } catch (final IOException | IllegalArgumentException | ApprovalUnavailable failure) {
       log.warn("Cannot use local maintenance approval for {}", ticket.id(), failure);
       return Optional.empty();
     }
+  }
+
+  Permit pending(Path source, TicketDbo queued) {
+    try {
+      return read(new RepositoryFiles(store.checkout().getParent()), path(queued.id()),
+          source, queued);
+    } catch (final NoSuchFileException missing) {
+      throw new ApprovalUnavailable("No local approval on this server.", missing);
+    } catch (final IOException | IllegalArgumentException failure) {
+      throw new ApprovalUnavailable("Local approval is unreadable or damaged.", failure);
+    }
+  }
+
+  private Permit read(RepositoryFiles files, Path file, Path source, TicketDbo ticket)
+      throws IOException {
+    final MaintenancePermitDbo saved = TicketYaml.read(files, file, MaintenancePermitDbo.class);
+    final TicketInputQuestionDbo question = store.inputQuestions()
+        .find(ticket.id(), saved.round(), saved.question()).orElseThrow(() ->
+            new ApprovalUnavailable("Reviewed question is missing."));
+    final MaintenanceOperation operation = new MaintenanceOperation(saved.scope(),
+        Path.of(saved.target()), saved.fingerprint());
+    final Permit permit = new Permit(ticket, saved.plan(), question, operation, saved.expires());
+    if (!saved.ticketId().equals(ticket.id()) || !saved.binding().equals(binding(source, permit))) {
+      throw new ApprovalUnavailable("Local approval no longer matches this ticket or checkout.");
+    }
+    return permit;
   }
 
   void discard(TicketId id) {
