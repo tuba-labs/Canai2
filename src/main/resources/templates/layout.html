@@ -12,10 +12,7 @@
 <body>
 <header class="top" th:fragment="nav(active)">
   <div class="top-inner">
-    <a class="brand" th:href="@{/}">
-      <img th:src="@{/canai-mark.svg}" width="28" height="28" alt="">
-      Canai
-    </a>
+    <a class="brand" th:href="@{/}">Canai</a>
     <nav class="board-tabs" aria-label="Boards" th:if="${boards != null && !boards.isEmpty()}">
       <a th:each="entry : ${boards}" th:href="@{/r/{id}/(id=${entry.id})}"
          th:title="${entry.name}"
