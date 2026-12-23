@@ -1,0 +1,1 @@
+Disabling AI-only testing restores the existing manual testing experience without losing goals, AI evidence or historical human responses.

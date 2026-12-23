@@ -1,0 +1,1 @@
+With AI-only testing enabled, a ticket with AI tests enabled displays its goals, AI verdicts and evidence without human verdict buttons, test response fields, uploads, first-goal entry or human approval counters.

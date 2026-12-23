@@ -1,0 +1,1 @@
+Users can still enter and edit testable goals during registration regardless of the AI-only testing setting.
