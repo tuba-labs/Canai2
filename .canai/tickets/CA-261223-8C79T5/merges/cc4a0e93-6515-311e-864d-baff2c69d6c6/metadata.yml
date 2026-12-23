@@ -1,9 +1,9 @@
 ticketId: "CA-261223-8C79T5"
 id: "cc4a0e93-6515-311e-864d-baff2c69d6c6"
-source: "dbc1fa489b656fc048554ae7903f434b1ba40024"
+source: "10fa81598776349137a914566fc648b77d96e217"
 inputs:
   sourceBranch: "canai/CA-261223-8C79T5"
-  source: "dbc1fa489b656fc048554ae7903f434b1ba40024"
+  source: "10fa81598776349137a914566fc648b77d96e217"
   targetBranch: "test"
-  target: "cad523e095d02bc232f3b7e5724338085581a93a"
+  target: "bb3ea0d2f346b9740b5e9be7da93f149723b6a62"
 publicationIteration: 1

@@ -1,0 +1,10 @@
+ticketId: "CA-261223-82PWUX"
+id: "677e07ae-a003-46fe-856f-236be9cfe72e"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "91d40e52-66d1-4e1e-882c-6879f55faf03"
+interval:
+  startMs: 2601744
+  endMs: 2602996
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

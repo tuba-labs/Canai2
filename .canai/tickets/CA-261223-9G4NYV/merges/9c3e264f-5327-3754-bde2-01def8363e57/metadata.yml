@@ -1,0 +1,9 @@
+ticketId: "CA-261223-9G4NYV"
+id: "9c3e264f-5327-3754-bde2-01def8363e57"
+source: "6caedc6d707abb8f24adbef1d4f9dae35845c96b"
+inputs:
+  sourceBranch: "canai/CA-261223-9G4NYV"
+  source: "6caedc6d707abb8f24adbef1d4f9dae35845c96b"
+  targetBranch: "test"
+  target: "bb3ea0d2f346b9740b5e9be7da93f149723b6a62"
+publicationIteration: 1
