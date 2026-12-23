@@ -1,0 +1,10 @@
+ticketId: "CA-261223-XU7MAD"
+id: "186b148d-01a8-4c5e-bc97-518666dcfb27"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "f847cf73-b3b7-431a-b29e-bff31b4f9a98"
+interval:
+  startMs: 4949909
+  endMs: 5117782
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
