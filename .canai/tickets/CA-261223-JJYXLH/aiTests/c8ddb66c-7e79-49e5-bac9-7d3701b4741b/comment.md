@@ -1,0 +1,2 @@
+Held an implementation worker during approval, polled the engine, released the worker and polled again.
+Observed: The installation stayed queued while blocked, then executed once and reached verification with one review round.

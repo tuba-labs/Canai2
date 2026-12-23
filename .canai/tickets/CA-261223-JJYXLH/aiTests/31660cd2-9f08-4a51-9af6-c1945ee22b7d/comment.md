@@ -1,0 +1,2 @@
+Reopened storage after starting read-only confirmation and separately retried a failed confirmation.
+Observed: Both cases retained the original approval, recorded one review and executed once after confirmation.

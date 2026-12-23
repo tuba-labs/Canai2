@@ -1,0 +1,1 @@
+Selecting the installed Test feature template opens a draft of the new Test feature type.

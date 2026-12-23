@@ -1,0 +1,10 @@
+ticketId: "CA-261223-JJYXLH"
+id: "9c5d424a-dd0d-4d51-8b69-9bc5abed2a64"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "e246594c-be22-4db5-af9d-ea0c79555791"
+interval:
+  startMs: 518633
+  endMs: 598305
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

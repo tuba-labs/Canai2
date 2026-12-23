@@ -1,0 +1,2 @@
+Ran the current installer with an offline archive and mock version process, then tested the approval-to-Test workflow with a harness double.
+Observed: One fixture download supplied installation and verification. The version command ran once, repeat installation was refused and the workflow recorded one approval, start, application and verification before Test.

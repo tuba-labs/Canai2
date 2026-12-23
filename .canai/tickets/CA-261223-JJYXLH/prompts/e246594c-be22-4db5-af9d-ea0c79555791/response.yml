@@ -1,0 +1,20 @@
+ticketId: "CA-261223-JJYXLH"
+id: "e246594c-be22-4db5-af9d-ea0c79555791"
+successfullyCalled: true
+timestamp: "2026-12-23T16:07:20.8898125Z"
+tokenUse:
+  inputTokens: 12741609
+  cachedInputTokens: 12580513
+  outputTokens: 24542
+sessionId: "01a2a390-5619-7422-8440-9950260197f3"
+timing:
+  elapsedMs: 1566008
+  testMs: 735957
+  commandMs: 21683
+  modelMs: 678887
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "7.30265320"

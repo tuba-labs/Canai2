@@ -1,0 +1,23 @@
+id: "CA-261223-PYLFV7"
+version: 4
+title: "Reject ticket button in investigation"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: false
+created: "2026-12-23T16:05:52.0490652Z"
+responseVersion: 0
+branchName: ""
+type: "MICRO_IMPLEMENTATION"

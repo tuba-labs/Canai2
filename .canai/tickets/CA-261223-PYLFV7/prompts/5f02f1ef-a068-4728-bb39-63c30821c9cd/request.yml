@@ -1,0 +1,10 @@
+ticketId: "CA-261223-PYLFV7"
+id: "5f02f1ef-a068-4728-bb39-63c30821c9cd"
+type: "MICRO_IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-23T16:06:09.4082611Z"
+contextRevision: "76c64233b608b8cad68928d6721d0db6ebfabfe7"

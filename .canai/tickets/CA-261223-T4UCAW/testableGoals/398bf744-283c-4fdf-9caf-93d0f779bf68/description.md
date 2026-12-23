@@ -1,0 +1,1 @@
+Reopening a template after editing a draft shows its original pattern.

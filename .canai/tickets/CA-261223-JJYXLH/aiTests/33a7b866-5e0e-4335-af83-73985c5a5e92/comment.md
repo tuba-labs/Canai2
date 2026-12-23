@@ -1,0 +1,2 @@
+Simulated a crash after the installer was invoked, reopened the store and recovered the stale worker.
+Observed: The original plan and start evidence remained. Recovery recorded the interruption, requested inspection and returned to planning without repeating execution.

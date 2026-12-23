@@ -1,0 +1,1 @@
+Investigation drafting requests no placeholder values from the user.

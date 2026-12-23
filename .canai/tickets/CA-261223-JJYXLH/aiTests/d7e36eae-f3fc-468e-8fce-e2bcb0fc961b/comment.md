@@ -1,0 +1,2 @@
+Checked the generated installer plan and the single review question in CodebaseArchiveTest and BoardTicketEngineTest.
+Observed: One review covered Codebase Memory 0.13.0 with bundled CBM Lens, no separate dependencies, the platform release URL and digest, archive cache, executable destination, version check and current-user access without elevation.

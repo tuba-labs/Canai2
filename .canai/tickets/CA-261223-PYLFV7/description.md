@@ -1,0 +1,1 @@
+Should look like the register button, only with a red background, when pressed there should also appear a undo rejection so you can create anyway.

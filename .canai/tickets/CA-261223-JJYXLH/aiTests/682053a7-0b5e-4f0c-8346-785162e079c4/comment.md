@@ -1,0 +1,2 @@
+Counted downloads and inspected the temporary filesystem during planning, then rejected a maintenance review.
+Observed: Inspection caused zero downloads and created neither cache nor installation. Rejection archived the ticket with no eligible work or execution.

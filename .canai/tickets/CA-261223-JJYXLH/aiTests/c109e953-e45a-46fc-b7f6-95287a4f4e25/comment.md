@@ -1,0 +1,2 @@
+Changed the inspected package, versioned path, destination and privilege scope during confirmation in four cases.
+Observed: All returned to planning before a start event or installer call. History identified the changed requirement.

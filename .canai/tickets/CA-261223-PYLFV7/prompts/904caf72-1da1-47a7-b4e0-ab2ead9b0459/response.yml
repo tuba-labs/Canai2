@@ -1,0 +1,18 @@
+ticketId: "CA-261223-PYLFV7"
+id: "904caf72-1da1-47a7-b4e0-ab2ead9b0459"
+successfullyCalled: true
+timestamp: "2026-12-23T16:06:45.111795Z"
+tokenUse:
+  inputTokens: 4508
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 2981
+  testMs: 0
+  commandMs: 0
+  modelMs: 877
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00045480"

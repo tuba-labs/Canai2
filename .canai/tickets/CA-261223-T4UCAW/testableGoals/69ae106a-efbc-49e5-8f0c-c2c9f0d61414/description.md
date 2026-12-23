@@ -1,0 +1,1 @@
+Every completed Test feature report, passing or failing, appears in Test for human review without a testing commit.

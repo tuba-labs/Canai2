@@ -1,0 +1,1 @@
+An interrupted installation with uncertain effects preserves its execution evidence and cannot silently repeat the installation.

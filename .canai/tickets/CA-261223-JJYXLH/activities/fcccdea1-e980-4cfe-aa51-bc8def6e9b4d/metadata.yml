@@ -1,0 +1,10 @@
+ticketId: "CA-261223-JJYXLH"
+id: "fcccdea1-e980-4cfe-aa51-bc8def6e9b4d"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "e246594c-be22-4db5-af9d-ea0c79555791"
+interval:
+  startMs: 933285
+  endMs: 992594
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

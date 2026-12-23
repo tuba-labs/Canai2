@@ -1,0 +1,13 @@
+ticketId: "CA-261223-T4UCAW"
+id: "82418df8-de78-47c9-afac-c770ed8d210b"
+timing:
+  started: "2026-12-23T16:05:38.709133200Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    PROMPT: 456
+    STARTUP: 1949
+    LAUNCH: 34
+    INVOCATION: 14034
+    MODEL_REQUEST: 15983
+    FIRST_INVOCATION: 14034

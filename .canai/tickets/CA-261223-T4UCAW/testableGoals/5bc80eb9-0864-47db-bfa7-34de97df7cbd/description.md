@@ -1,0 +1,1 @@
+A template without placeholders opens the editor directly.

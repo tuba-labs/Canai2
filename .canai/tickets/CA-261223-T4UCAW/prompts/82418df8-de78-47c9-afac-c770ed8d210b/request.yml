@@ -1,0 +1,9 @@
+ticketId: "CA-261223-T4UCAW"
+id: "82418df8-de78-47c9-afac-c770ed8d210b"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-23T16:05:52.5382204Z"
