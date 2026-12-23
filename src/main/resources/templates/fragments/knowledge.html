@@ -149,19 +149,43 @@
   </div>
 </div>
 <section th:fragment="categories">
-  <p class="settings-note" role="status" th:if="${categories.isEmpty()}">
-    No categories yet. Add a category when registering a ticket or editing knowledge.
-  </p>
-  <div class="knowledge-library" th:unless="${categories.isEmpty()}">
-    <nav class="knowledge-list" aria-label="Categories">
-      <a th:each="item : ${categories}"
-         th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${item.category()})}"
-         th:attr="aria-current=${item == selected ? 'page' : null}">
-        <span th:text="${item.category()}"></span>
-        <span class="knowledge-fact" th:unless="${item.markdown().isBlank()}"
-              role="img" aria-label="Has instructions" title="Has instructions">✓</span>
-      </a>
-    </nav>
+  <dialog id="category-create" aria-labelledby="create-category-title">
+    <form method="post" th:action="@{/r/{id}/knowledge/categories/create(id=${board.id})}"
+          data-submit-progress="Creating category…">
+      <input type="hidden" name="token" th:value="${token}">
+      <h2 id="create-category-title">Create category</h2>
+      <label class="settings-label" for="category-name">Category name</label>
+      <div class="settings-control">
+        <input id="category-name" type="text" name="name" required autofocus
+               pattern="[^,]*[^,\s][^,]*" th:value="${categoryName}"
+               aria-describedby="category-name-error" th:attr="aria-invalid=${categoryNameError != null}">
+        <p id="category-name-error" class="settings-note field-error" role="alert"
+           data-submit-error th:hidden="${categoryNameError == null}"
+           th:text="${categoryNameError}"></p>
+      </div>
+      <div class="settings-actions">
+        <button type="button" class="secondary-action">Cancel</button>
+        <button type="submit" class="primary-action">Create</button>
+      </div>
+    </form>
+  </dialog>
+  <div th:class="${categories.isEmpty() ? null : 'knowledge-library'}">
+    <div>
+      <button class="primary-action" type="button" id="create-category"
+              aria-haspopup="dialog" hidden>Create</button>
+      <p class="settings-note" role="status" th:if="${categories.isEmpty()}">
+        No categories yet. Choose Create to add your first category.
+      </p>
+      <nav class="knowledge-list" aria-label="Categories" th:unless="${categories.isEmpty()}">
+        <a th:each="item : ${categories}"
+           th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${item.category()})}"
+           th:attr="aria-current=${item == selected ? 'page' : null}">
+          <span th:text="${item.category()}"></span>
+          <span class="knowledge-fact" th:unless="${item.markdown().isBlank()}"
+                role="img" aria-label="Has instructions" title="Has instructions">✓</span>
+        </a>
+      </nav>
+    </div>
     <div th:if="${selected != null}">
       <h2 th:text="${selected.category()}"></h2>
       <form class="settings-editor knowledge-editor" id="category-editor" method="post"
@@ -246,7 +270,7 @@
       </dialog>
     </div>
   </div>
-  <details open th:if="${selected == null and instructions != null}">
+  <details id="unsaved-category" open th:if="${selected == null and instructions != null}">
     <summary>Unsaved changes</summary>
     <p th:text="${selectedColor}"></p>
     <pre th:text="${instructions}"></pre>

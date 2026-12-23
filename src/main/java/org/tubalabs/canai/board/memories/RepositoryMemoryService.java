@@ -418,19 +418,19 @@ final class RepositoryMemoryService implements MemoryService {
   }
 
   @Override
-  public synchronized String createCategory(String input) throws IOException {
+  public synchronized CategoryCreation createOrFindCategory(String input) throws IOException {
     requireWritable();
     final String name = aliases().canonical(MemoryCategoryName.normalize(input));
     final String key = MemoryCategoryName.key(name);
     final Optional<String> existing = listCategories().stream()
         .filter(category -> MemoryCategoryName.key(category).equals(key)).findFirst();
     if (existing.isPresent()) {
-      return existing.get();
+      return new CategoryCreation(existing.get(), false);
     }
     final List<String> added = Stream.concat(cache.savedCategories().stream(), Stream.of(name))
         .sorted().toList();
     files.saveCategories(added);
     publish(cache.toBuilder().savedCategories(added).build());
-    return name;
+    return new CategoryCreation(name, true);
   }
 }
