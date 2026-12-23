@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.board.data;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture.register;
 import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture.registrations;
@@ -18,8 +19,12 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.investigation.InvestigationManager;
+import org.tubalabs.canai.app.notification.problems.BoardProblemCache;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardMcpStatus;
+import org.tubalabs.canai.app.settings.BoardSkills;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.LessonService;
@@ -32,6 +37,33 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 class KnowledgeCacheTest {
+  @Test
+  void manualRefreshTargetsOneCatalogAtATime(@TempDir Path home) throws IOException {
+    final BoardBaseService boards = registrations(new CanaiRuntimeDirectory(home.toString(), ""));
+    final BoardBaseDbo board = register(boards, "one", "source");
+    final BoardMemoryManager manager = new BoardMemoryManager(boards);
+    final BoardCaches caches = new BoardCaches(mock(BoardTicketMaintenance.class), manager,
+        mock(BoardSkills.class), mock(InvestigationManager.class), mock(BoardProblemCache.class),
+        mock(BoardMcpStatus.class));
+    final MemoryService products = manager.forBoard(board);
+    final LessonService lessons = manager.lessonsForBoard(board);
+    final MemorySuggestionService reviews = manager.suggestionsForBoard(board);
+    final BoardMemoryManager external = new BoardMemoryManager(boards);
+    external.forBoard(board).createProduct("Title", List.of("UI"), "New");
+    external.lessonsForBoard(board).create("Advice", "New", List.of("Other"), Optional.empty());
+    external.suggestionsForBoard(board).submit(proposal("New"), Optional.empty());
+
+    caches.empty(board, "knowledge");
+    assertThat(products.getMemories()).hasSize(1);
+    assertThat(lessons.display()).isEmpty();
+    assertThat(reviews.queue().size()).isZero();
+    caches.empty(board, "lessons");
+    assertThat(lessons.display()).hasSize(1);
+    assertThat(reviews.queue().size()).isZero();
+    caches.empty(board, "reviews");
+    assertThat(reviews.queue().size()).isOne();
+  }
+
   @Test
   void readsEveryCatalogFromMemoryAfterOpeningTheBoard(@TempDir Path home) throws IOException {
     final BoardBaseService boards = registrations(new CanaiRuntimeDirectory(home.toString(), ""));

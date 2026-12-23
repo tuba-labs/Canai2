@@ -9,6 +9,9 @@
            th:placeholder="${cacheDefaults.__${key}__}"
            th:attr="aria-invalid=${invalid ? 'true' : null},aria-describedby=|${key}-help|">
     <span class="settings-unit">seconds</span>
+    <button type="button" class="secondary-action" th:data-empty-cache="${key}"
+            th:aria-label="|Empty now: ${label}|">Empty now</button>
+    <span class="settings-note" role="status"></span>
     <p data-search-description class="settings-note" th:id="|${key}-help|" th:text="${help}"></p>
     <p class="settings-note field-error" th:if="${invalid}">Enter a whole number of seconds.</p>
   </div>

@@ -70,6 +70,12 @@ public class InvestigationManager {
     return stores(board).ordinary().interviewResults(period);
   }
 
+  public void clearSummaries(BoardBaseDbo board) throws IOException {
+    final InvestigationStores pair = stores(board);
+    pair.ordinary().clearSummaries();
+    pair.local().clearSummaries();
+  }
+
   public List<Card> list(BoardBaseDbo board) throws IOException {
     final InvestigationStores pair = stores(board);
     final Instant now = Instant.now();

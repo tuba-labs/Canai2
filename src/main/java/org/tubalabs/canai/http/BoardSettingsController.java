@@ -17,10 +17,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.tubalabs.canai.app.board.data.BoardCaches;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.codebase.CodebaseMemory;
@@ -44,6 +46,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 class BoardSettingsController {
   private final BoardBaseService boards;
   private final BoardSettingsManager settings;
+  private final BoardCaches caches;
   private final BoardAppearanceService appearance;
   private final HarnessRegistry harnesses;
   private final BoardTools tools;
@@ -200,6 +203,20 @@ class BoardSettingsController {
     }
     redirect.addFlashAttribute("dreamSaved", true);
     return new ModelAndView("redirect:/r/{id}/settings#dreaming");
+  }
+
+  @PostMapping("/caching/empty")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void emptyCache(@PathVariable String id, @RequestParam String cache,
+      @RequestParam(defaultValue = "") String settingsToken, HttpSession session)
+      throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    final BoardBaseDbo board = findBoard(id);
+    try {
+      caches.empty(board, cache);
+    } catch (final IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot empty cache.", e);
+    }
   }
 
   @PostMapping("/caching")

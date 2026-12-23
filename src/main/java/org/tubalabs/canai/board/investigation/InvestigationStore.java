@@ -222,10 +222,15 @@ public final class InvestigationStore {
     return list(CacheLifetimesDbo.DEFAULTS.investigations(), Instant.now());
   }
 
+  public synchronized void clearSummaries() {
+    summaries.clear();
+    discussion.clear();
+    loaded = Instant.MIN;
+  }
+
   public synchronized List<Card> list(int lifetimeSeconds, Instant now) throws IOException {
     if (!now.isBefore(loaded.plusSeconds(lifetimeSeconds))) {
-      summaries.clear();
-      discussion.clear();
+      clearSummaries();
       loaded = now;
     }
     final List<Card> cards = new ArrayList<>();

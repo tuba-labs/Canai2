@@ -94,6 +94,11 @@ class ManualTestHookCoverageTest extends TicketRepositoryFixture {
     assertThat(coverage.display(board, Optional.empty()).test(current)).isFalse();
     coverage.verifyForDisplay(board, store);
     verify(git, times(2)).includes(source, head, commit);
+    coverage.invalidate(board);
+    assertThat(coverage.display(board, branch).test(current)).isFalse();
+    coverage.verifyForDisplay(board, store);
+    verify(git, times(3)).includes(source, head, commit);
+    assertThat(coverage.display(board, branch).test(current)).isTrue();
     coverage.clear();
     assertThat(coverage.display(board, branch).test(current)).isFalse();
   }
