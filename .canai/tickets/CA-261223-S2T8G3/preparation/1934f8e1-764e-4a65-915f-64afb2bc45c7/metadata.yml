@@ -1,0 +1,13 @@
+ticketId: "CA-261223-S2T8G3"
+id: "1934f8e1-764e-4a65-915f-64afb2bc45c7"
+timing:
+  started: "2026-12-23T13:57:55.022689600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 35
+    PROMPT: 547
+    INVOCATION: 26252
+    STARTUP: 2148
+    FIRST_INVOCATION: 26252
+    MODEL_REQUEST: 28400
