@@ -78,6 +78,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.board.ticket.persistence.testablegoal.FileGoals;
 import org.tubalabs.canai.board.ticket.persistence.testablegoal.FileTestResponses;
+import org.tubalabs.canai.board.ticket.persistence.testablegoal.TicketTesting;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketKnowledgeContextDbo;
@@ -152,6 +153,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final FileGoals goals;
   private final TicketTestResponseService testResponses;
   private final AiTests aiTests;
+  private final TicketTesting testing;
   private final TicketInputService input;
   private final TicketInputQuestionService inputQuestions;
   private final BlockerMessages blockerMessages;
@@ -244,11 +246,12 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     }
     memories = new FileConnectedMemories(board, documents.ticketMemories());
     final ChildRecords<AiTestDbo> results = new ChildRecords<>(board, documents.aiTests());
+    testing = new TicketTesting(defaults, recoveries);
     goals = new FileGoals(board, documents.ticketGoals(), documents.testResponses().folder(),
-        results);
+        results, testing);
     aiTests = new AiTests(results, new ChildRecords<>(board, documents.aiReviews()), merges, goals);
     testResponses = new FileTestResponses(board, goals, documents.testResponses(), attachments,
-        dependencies);
+        dependencies, testing);
     final FileTicketInput interviews = new FileTicketInput(board, documents.interviewRounds(),
         new ChildRecords<>(board, documents.interviewQuestions()), attachments, prompts);
     input = interviews;

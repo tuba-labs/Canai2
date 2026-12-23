@@ -51,9 +51,9 @@ record AdviceEvidence(TicketGitRepoStorage store, TicketMetadata ticket, BoardBr
   String aiTests() {
     final StringBuilder text = facts().append("AI tests failed before merge. ")
         .append("Revise and resend needs changed requirements or new implementation guidance. ")
-        .append("It preserves work and rechecks all goals. Merge for manual testing requires ")
+        .append("It preserves work and rechecks all goals. Merge despite failures requires ")
         .append("confirmation for this revision and keeps normal merge checks. ")
-        .append("Human acceptance remains mandatory.");
+        .append("Human release approval remains mandatory.");
     if (ticket.responseVersion() == 0) {
       text.append(" Cancel ticket requests cleanup and archival of unpublished work.");
     }

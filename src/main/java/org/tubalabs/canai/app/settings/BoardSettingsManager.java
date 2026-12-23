@@ -135,7 +135,8 @@ public class BoardSettingsManager {
       final BoardSettingsDbo updated = overrides.cacheSeconds().isPresent() ? overrides
           : overrides.toBuilder().cacheSeconds(previous.cacheSeconds()).build();
       store.saveBoard(board, updated);
-      if (!updated.showWhip().equals(previous.showWhip())
+      if (updated.aiOnlyTesting() != previous.aiOnlyTesting()
+          || !updated.showWhip().equals(previous.showWhip())
           || !updated.runningPlacement().equals(previous.runningPlacement())) {
         events.publishEvent(new BoardLayoutChanged(board));
       }
@@ -148,6 +149,7 @@ public class BoardSettingsManager {
 
   private static BoardSettingsDbo generalFields(BoardSettingsDbo base, BoardSettingsDbo source) {
     return base.toBuilder().testingBranch(source.testingBranch())
+        .aiOnlyTesting(source.aiOnlyTesting())
         .maxFactCharacters(source.maxFactCharacters())
         .build();
   }

@@ -37,12 +37,20 @@ public enum TestResolution {
     store.readConsistently(id, () -> {
       final TicketDbo ticket = store.tickets().find(id).orElseThrow();
       if (ticket.version() != version || ticket.responseVersion() != iteration
-          || ticket.status() != TicketStatus.TEST
-          || ManualTestReadiness.check(store, ticket.metadata()) != (this == ACCEPT
-              ? ManualTestReadiness.PASSED : ManualTestReadiness.FAILED)) {
+          || ticket.status() != TicketStatus.TEST) {
         throw new TicketOptimisticLockingException("The test results changed.");
       }
-      if (this == ACCEPT && ticket.health().filter(state -> state.noChanges()).isPresent()) {
+      final boolean acceptReview = this == ACCEPT
+          && ticket.health().filter(state -> state.noChanges()).isPresent();
+      final boolean aiOnly = store.testing().aiOnly(ticket.metadata());
+      final ManualTestReadiness required = this == ACCEPT
+          ? ManualTestReadiness.PASSED : ManualTestReadiness.FAILED;
+      final boolean allowed = aiOnly ? acceptReview
+          : ManualTestReadiness.check(store, ticket.metadata()) == required;
+      if (!allowed) {
+        throw new TicketOptimisticLockingException("The test results changed.");
+      }
+      if (acceptReview) {
         return store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.DONE).build());
       }
       if (ticket.type() == TicketType.YOLO) {

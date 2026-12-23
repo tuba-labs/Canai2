@@ -80,6 +80,29 @@ test("statistics shows indeterminate progress and submits to its own action", ()
   assert.deepEqual(view.visible(), ["cancel"]);
 });
 
+test("AI-only tickets stay selectable for statistics and never enter approval requests", async () => {
+  const ai = ticket("ai:1", 2);
+  ai.dataset.aiOnly = "true";
+  const checks = [ai];
+  const requests = [];
+  const view = approval(checks, (url, { body }) => {
+    requests.push(body.getAll("selected"));
+    return new Response(JSON.stringify({ type: "result", result: { total: 1, issues: [] } }) + "\n",
+      { headers: { "Content-Type": "application/x-ndjson" } });
+  });
+  view.submit();
+  assert.ok(!view.dialog.open);
+  checks.push(ticket("manual:1", 1));
+  view.submit();
+  assert.match(view.status.textContent, /1 remaining goal.*1 selected ticket/);
+  await view.click("all");
+  assert.deepEqual(requests, [["manual:1:snapshot"]]);
+  const statistics = approval([ai], () => assert.fail("unexpected approval"));
+  statistics.submit({ submitter: { value: "statistics" },
+    preventDefault() { assert.fail("statistics blocked"); }, stopPropagation() {} });
+  assert.ok(statistics.dialog.open);
+});
+
 test("investigation statistics navigates without archiving the selection", () => {
   const view = approval([ticket("a"), ticket("b")], () => assert.fail("unexpected archive"),
     "investigation-actions");

@@ -74,7 +74,7 @@ class ManualTestStatisticsController {
       return "board/statistics";
     } catch (final NoSuchElementException | TicketOptimisticLockingException e) {
       redirect.addFlashAttribute("ticketActionError",
-          "The Manual test selection changed. Select tickets again to view statistics.");
+          "The Ready for RC selection changed. Select tickets again to view statistics.");
     } catch (final TicketStorageException e) {
       redirect.addFlashAttribute("ticketActionError",
           "Could not read statistics for all selected tickets. See Problems.");

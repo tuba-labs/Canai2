@@ -41,7 +41,7 @@ record TicketAlerts(TicketGitRepoStorage store, TicketWorkflowChange change) {
   private Optional<OperationalAlert> transition(TicketMetadata ticket) {
     if (ticket.status() == TicketStatus.TEST) {
       return Optional.of(alert(Event.MANUAL_TEST, Integer.toString(ticket.responseVersion()),
-          "Ready for manual testing · iteration " + ticket.responseVersion()));
+          "Ready for RC · iteration " + ticket.responseVersion()));
     }
     if (ticket.status() == TicketStatus.DONE) {
       final TicketLifecycle life = TicketLifecycle.read(store, ticket);

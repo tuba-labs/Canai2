@@ -63,7 +63,7 @@ class TicketAdviceServiceTest extends AdviceFixture {
     final HarnessRequest request = sent.getFirst();
     assertThat(request.access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
     assertThat(request.prompt()).contains("Verify region", "Reset cache and retried", BASE,
-        "Revise and resend", "Merge for manual testing", "Cancel ticket");
+        "Revise and resend", "Merge despite failures", "Cancel ticket");
     assertThat(store.tickets().find(id)).contains(paused);
     assertThat(store.aiTests().decisions(id)).isEmpty();
     assertThat(store.aiTests().current(paused.metadata())).containsExactly(failure);

@@ -315,7 +315,10 @@
          id="testable-goals" class="ticket-feedback-section" aria-labelledby="testable-goals-title"
          th:with="iteration=${editorTicket.responseVersion}, testing=${editorTicket.status.name() == 'TEST'}">
   <h2 id="testable-goals-title">Testable goals</h2>
-  <form method="post" th:if="${testing && #lists.isEmpty(feedback.goals)}"
+  <p class="settings-note" th:if="${feedback.aiOnly && noHealthChanges != true}">
+    AI-only testing. Goals and results are read-only.
+  </p>
+  <form method="post" th:if="${testing && !feedback.aiOnly && #lists.isEmpty(feedback.goals)}"
         th:action="@{/r/{id}/tickets/{key}/goals/first(id=${board.id},key=${editorTicket.id.value})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="responseVersion" th:value="${iteration}">
@@ -334,7 +337,8 @@
     <div th:replace="~{fragments/maintenance :: acceptance}"></div>
   </th:block>
   <div th:if="${testing && noHealthChanges == true}">
-    <p>No source changes. Pass the regression test to accept and archive this review.</p>
+    <p th:if="${feedback.aiOnly}">No source changes. Review the findings before accepting and archiving.</p>
+    <p th:unless="${feedback.aiOnly}">No source changes. Pass the regression test to accept and archive this review.</p>
     <form method="post" th:if="${canAcceptHealth}"
           th:action="@{/r/{id}/tickets/{key}/health/accept(id=${board.id},key=${editorTicket.id.value})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
@@ -373,14 +377,14 @@
         <p class="ai-evidence" th:if="${item.ai != null}" th:text="${item.ai.comment}"></p>
       </div>
     </div>
-    <div class="goal-review"><strong>Human</strong><span th:text="|Result · ${item.verdict()}|"></span></div>
+    <div class="goal-review" th:unless="${feedback.aiOnly}"><strong>Human</strong><span th:text="|Result · ${item.verdict()}|"></span></div>
     <th:block th:if="${!testing && item.result != null}">
       <div th:replace="~{fragments/markdown :: viewer(${item.result.comment})}"></div>
     </th:block>
-    <th:block th:if="${item.result != null}">
+    <th:block th:if="${!feedback.aiOnly && item.result != null}">
       <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.testFiles(item.goal.id, iteration)})}"></ul>
     </th:block>
-    <form th:if="${testing}" method="post" enctype="multipart/form-data" data-attachment-form="test result"
+    <form th:if="${testing && !feedback.aiOnly}" method="post" enctype="multipart/form-data" data-attachment-form="test result"
           th:action="@{/r/{id}/tickets/{key}/goals/{goalId}/verdict(id=${board.id},
             key=${editorTicket.id.value},goalId=${item.goal.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">

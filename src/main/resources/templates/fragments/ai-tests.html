@@ -44,7 +44,7 @@
     </form>
   </details>
   <details class="ai-decision">
-    <summary>Merge for manual testing</summary>
+    <summary>Merge despite failures</summary>
     <form method="post" th:action="@{/r/{id}/tickets/{key}/ai-tests/merge(id=${board.id},key=${editorTicket.id.value})}">
       <th:block th:replace="~{fragments/ai-tests :: reviewed}"></th:block>
       <label class="ticket-feedback-form-field">Decision comment (optional)
@@ -52,9 +52,9 @@
       </label>
       <label class="settings-toggle">
         <input type="checkbox" name="confirmed" value="true" required>
-        Continue with this revision despite failed AI tests. Merge checks and human testing still apply.
+        Continue with this revision despite failed AI tests. Merge checks and release approval still apply.
       </label>
-      <button type="submit" class="secondary-action">Merge for manual testing</button>
+      <button type="submit" class="secondary-action">Merge despite failures</button>
     </form>
   </details>
   <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
@@ -72,7 +72,7 @@
   <summary>AI test history</summary>
   <article th:each="review : ${feedback.decisions}" class="ticket-feedback-item">
     <strong th:text="${review.decision.name() == 'REVISE' ? 'Revise and resend' :
-        (review.decision.name() == 'MERGE' ? 'Merge for manual testing' : 'Cancel ticket')}"></strong>
+        (review.decision.name() == 'MERGE' ? 'Merge despite failures' : 'Cancel ticket')}"></strong>
     <span th:text="|${review.user} · ${review.created}|"></span>
     <p class="settings-note" th:text="|Revision ${review.source} · Exchange ${review.id}|"></p>
     <p class="ai-evidence" th:text="${review.comment}"></p>
