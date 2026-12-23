@@ -1,0 +1,9 @@
+ticketId: "CA-261223-DWCRFR"
+id: "a29f888b-bb1d-3126-afb1-caec613edd85"
+source: "1846e4726a80ed52b7624bf8efb3e1e8bb5966c7"
+inputs:
+  sourceBranch: "canai/CA-261223-DWCRFR"
+  source: "1846e4726a80ed52b7624bf8efb3e1e8bb5966c7"
+  targetBranch: "test"
+  target: "2154632f743a48925cef94a7c57d92c8f464e5ee"
+publicationIteration: 1
