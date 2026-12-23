@@ -1,0 +1,9 @@
+ticketId: "CA-261223-Z7EMP9"
+id: "6fdcdfb5-ef05-3876-b1da-0f06bcca9924"
+source: "94ebaab0342389891bd71ddbd304691ecacc91b8"
+inputs:
+  sourceBranch: "canai/CA-261223-Z7EMP9"
+  source: "94ebaab0342389891bd71ddbd304691ecacc91b8"
+  targetBranch: "test"
+  target: "82d48b484b0238f897a73b345ab254ed8a327685"
+publicationIteration: 1
