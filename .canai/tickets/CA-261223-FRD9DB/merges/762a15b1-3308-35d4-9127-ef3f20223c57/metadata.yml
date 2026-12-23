@@ -1,0 +1,9 @@
+ticketId: "CA-261223-FRD9DB"
+id: "762a15b1-3308-35d4-9127-ef3f20223c57"
+source: "b90df67c1c3bfb455e0a39d4dc06a69af543811c"
+inputs:
+  sourceBranch: "canai/CA-261223-FRD9DB"
+  source: "b90df67c1c3bfb455e0a39d4dc06a69af543811c"
+  targetBranch: "test"
+  target: "04a3d5b8f473ec7c1343358eea61ef1cc9f315dd"
+publicationIteration: 1

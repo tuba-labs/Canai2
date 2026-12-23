@@ -1,0 +1,1 @@
+The inline indicator remains visually consistent and usable in light and dark themes and at narrow viewport widths.

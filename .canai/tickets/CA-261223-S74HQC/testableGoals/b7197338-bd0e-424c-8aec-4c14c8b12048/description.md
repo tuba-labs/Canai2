@@ -1,0 +1,1 @@
+The existing UI design instructions remain intact and no separate progress bar skill is introduced.

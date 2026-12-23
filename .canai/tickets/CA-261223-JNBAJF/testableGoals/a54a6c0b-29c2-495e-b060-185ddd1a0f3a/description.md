@@ -1,0 +1,1 @@
+Starting discovery displays an inline green indeterminate progress bar and a fixed descriptive status message near the discovery action.

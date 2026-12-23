@@ -1,0 +1,1 @@
+The existing ui-design skill contains a dedicated section describing progress indicator conventions.
