@@ -2,13 +2,22 @@ package org.tubalabs.canai.board.memories;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.categories.CategoryChange;
 import org.tubalabs.canai.board.categories.CategoryReview;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
@@ -20,6 +29,7 @@ import org.tubalabs.canai.board.ticket.evidence.TicketFilter;
 import org.tubalabs.canai.board.ticket.evidence.TicketSearch;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.tools.CanaiDirectory;
 
 class CategoryConsolidationTest extends TicketRepositoryFixture {
   private MemoryService catalog;
@@ -39,6 +49,111 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     store.resolveCategoriesWith(catalog);
     queue = new CategoryConsolidation(store, catalog);
     lessons = new LessonService(checkout, catalog);
+  }
+
+  @Test
+  void investigationMergeUsesReviewedLinksDuringAnOpenRead() throws IOException {
+    final TicketId unrelated = create().id();
+    final CategoryApplication application = new CategoryApplication(store, catalog, true);
+    final CategoryChange merge = new CategoryChange(CategoryChange.Action.MERGE,
+        "Use examples.", "#21acbf", "prompts", "prompt", "Same usage");
+    final String before = application.preview("prompt", merge).expected();
+    store.categories().add(create().id(), "prompts", "Editor");
+    final UUID exchange = UUID.randomUUID();
+    assertThatThrownBy(() -> application.apply("prompt", merge,
+        new CategoryDecisionDbo(exchange, before, "prompt", "", "", false)))
+        .isInstanceOf(MemoryReviewConflict.class);
+    final String current = application.preview("prompt", merge).expected();
+    store.readSnapshot(unrelated, () -> {
+      assertTimeoutPreemptively(Duration.ofSeconds(5), () -> application.apply("prompt", merge,
+          new CategoryDecisionDbo(exchange, current, "prompt", "", "", false)));
+      return null;
+    });
+    reopen();
+    assertThat(catalog.aliases().canonical("prompts")).isEqualTo("prompt");
+    assertThat(catalog.categoryInstructions(List.of("prompt")))
+        .containsExactly(new CategoryInstructionsDbo("prompt", "Use examples."));
+    assertThat(new CategoryRemoval(store, catalog).review("prompt").color().rgb())
+        .isEqualTo("#21acbf");
+  }
+
+  @Test
+  void refusesAnInterruptedTicketPublicationUntilRecovery() throws IOException {
+    final TicketId ticket = create().id();
+    final UUID proposal = propose().proposal().id();
+    final Path journal = checkout.resolve(CanaiDirectory.NAME).resolve(".ticket-work")
+        .resolve(ticket.value());
+    final Path plan = Files.createFile(Files.createDirectories(journal).resolve("plan.yml"));
+    assertThatThrownBy(() -> queue.approve(proposal, "prompt", ""))
+        .isInstanceOf(IOException.class).hasMessageContaining("interrupted ticket write");
+    assertThat(catalog.aliases()).isEqualTo(CategoryAliases.NONE);
+    Files.delete(plan);
+    Files.delete(journal);
+    queue.approve(proposal, "prompt", "");
+    assertThat(catalog.aliases().canonical("prompts")).isEqualTo("prompt");
+  }
+
+  @Test
+  void approvesOnceDuringOpenReadAndPreservesBothOriginalLinks() throws IOException {
+    final TicketId unrelated = create().id();
+    final TicketDbo archived = create();
+    final TicketId active = create().id();
+    store.categories().add(active, "prompts", "Editor");
+    store.categories().add(archived.id(), "prompts", "Editor");
+    store.tickets().saveTicket(archived.toBuilder().status(TicketStatus.DONE).build());
+    final List<TicketMemoryCategoryDbo> first = store.categoryLinks(active);
+    final List<TicketMemoryCategoryDbo> second = store.categoryLinks(archived.id());
+    catalog.saveCategoryInstructions("prompt", "One", "");
+    catalog.saveCategoryInstructions("prompts", "Two", "");
+    final UUID proposal = propose().proposal().id();
+    store.readSnapshot(unrelated, () -> {
+      assertTimeoutPreemptively(Duration.ofSeconds(5),
+          () -> queue.approve(proposal, "prompt", "Resolved"));
+      return null;
+    });
+    open();
+    reopen();
+    assertThat(catalog.aliases().canonical("prompts")).isEqualTo("prompt");
+    assertThat(catalog.categoryInstructions(List.of("prompts", "prompt")))
+        .containsExactly(new CategoryInstructionsDbo("prompt", "Resolved"));
+    assertThat(store.categoryLinks(active)).isEqualTo(first);
+    assertThat(store.categoryLinks(archived.id())).isEqualTo(second);
+  }
+
+  @Test
+  void approvesWhileUnrelatedTicketUpdateOwnsItsWriteLock() throws IOException {
+    final TicketDbo unrelated = create();
+    final UUID proposal = propose().proposal().id();
+    store.readConsistently(unrelated.id(), () -> {
+      assertTimeoutPreemptively(Duration.ofSeconds(5), () -> queue.approve(proposal, "prompt", ""));
+      return store.tickets().saveTicket(unrelated.toBuilder().title("Updated").build());
+    });
+    open();
+    reopen();
+    assertThat(store.metadata(unrelated.id()).title()).isEqualTo("Updated");
+    assertThat(catalog.aliases().canonical("prompts")).isEqualTo("prompt");
+  }
+
+  @Test
+  void overlappingApprovalCannotOverwriteTheFirstDecision() throws Exception {
+    final UUID first = propose().proposal().id();
+    final CategoryReview other = queue.scan().propose("workflow", "prompt", "Same usage");
+    queue.suggest(List.of(other));
+    final CategoryConsolidation concurrent = new CategoryConsolidation(store, catalog);
+    final FutureTask<Void> second = new FutureTask<>(() -> {
+      concurrent.approve(other.proposal().id(), "workflow", "");
+      return null;
+    });
+    synchronized (catalog) {
+      final Thread worker = Thread.ofPlatform().daemon().start(second);
+      await().until(() -> worker.getState() == Thread.State.BLOCKED);
+      queue.approve(first, "prompts", "");
+    }
+    assertThatThrownBy(() -> second.get(5, TimeUnit.SECONDS))
+        .isInstanceOf(ExecutionException.class).hasCauseInstanceOf(MemoryReviewConflict.class);
+    reopen();
+    assertThat(catalog.aliases().canonical("prompt")).isEqualTo("prompts");
+    assertThat(catalog.listCategories()).containsExactly("prompts", "workflow");
   }
 
   @Test
@@ -100,7 +215,13 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
   @Test
   void suppressesBothDirectionsUntilRelevantEvidenceChanges() throws IOException {
     final LessonDbo lesson = lessons.create("Summary", "Text", List.of("prompt"), Optional.empty());
-    queue.reject(propose().proposal().id());
+    final UUID proposal = propose().proposal().id();
+    store.readSnapshot(create().id(), () -> {
+      assertTimeoutPreemptively(Duration.ofSeconds(5), () -> queue.reject(proposal));
+      return null;
+    });
+    assertThatThrownBy(() -> queue.approve(proposal, "prompt", ""))
+        .isInstanceOf(MemoryReviewConflict.class);
     reopen();
     catalog.createProduct("Other", List.of("workflow"), "Unrelated.");
     lessons.update(lesson.entryId(), "Summary", "Text", List.of("prompt"));
@@ -126,9 +247,21 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     assertThatThrownBy(() -> queue.approve(id, "prompts", "Resolved"))
         .isInstanceOf(MemoryReviewConflict.class);
     final UUID next = propose().proposal().id();
-    store.categories().add(create().id(), "prompt", "Editor");
+    other.createProduct("Unreviewed", List.of("prompt"), "New knowledge.");
     assertThatThrownBy(() -> queue.approve(next, "prompts", "Resolved"))
         .isInstanceOf(MemoryReviewConflict.class);
+    final TicketDbo archived = create();
+    store.categories().add(archived.id(), "prompt", "Editor");
+    store.tickets().saveTicket(archived.toBuilder().status(TicketStatus.DONE).build());
+    final UUID linked = propose().proposal().id();
+    store.categories().remove(archived.id(), "prompt");
+    assertThatThrownBy(() -> queue.approve(linked, "prompts", "Resolved"))
+        .isInstanceOf(MemoryReviewConflict.class);
+    final UUID unlinked = propose().proposal().id();
+    store.categories().add(create().id(), "prompt", "Editor");
+    assertThatThrownBy(() -> queue.approve(unlinked, "prompts", "Resolved"))
+        .isInstanceOf(MemoryReviewConflict.class);
+    assertThat(catalog.aliases()).isEqualTo(CategoryAliases.NONE);
     assertThat(catalog.categoryInstructions(List.of("prompt", "prompts")))
         .extracting(CategoryInstructionsDbo::markdown).containsExactly("Changed", "Two");
   }
