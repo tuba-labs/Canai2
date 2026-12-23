@@ -2912,6 +2912,7 @@ details.dependency-review { margin-block: .6rem; }
 .work-table tfoot { font-weight: 700; border-top: 1px solid var(--line); }
 .ticket-timing .settings-label { padding-block: 0; }
 #ticket-statistics .metrics-controls { justify-content: flex-start; }
+#ticket-statistics .segments { max-height: none; }
 #statistics-title { margin: 0 auto 0 0; }
 #stat-copy-status { text-align: right; }
 #stat-copy-status:empty { margin: 0; }

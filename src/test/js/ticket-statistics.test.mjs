@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 function row(key, depth, ...classes) {
-  const item = {dataset: {key, depth, views: "all implementation without running running-implementation"},
+  const item = {dataset: {key, depth, views: "all implementation without"},
     nextElementSibling: {}};
   item.buttons = classes.map(className => ({
     className,
@@ -24,13 +24,17 @@ function snapshot() {
   manual.dataset.views = "all";
   const waiting = row("", 0);
   waiting.dataset.views = "all without";
-  const running = {checked: false};
-  const filter = {value: "all"};
+  const filters = ["all", "implementation", "without"].map(value => ({
+    value, id: "stat-" + value,
+    set checked(checked) { if (checked) selected = this; }
+  }));
+  let selected = filters[0];
   return {
-    iteration, run, coding, manual, waiting, filter, running,
+    iteration, run, coding, manual, waiting,
     dataset: {live: "true"},
     querySelectorAll: selector => selector === "[data-views]" ? [waiting, iteration, run, coding, manual] : [],
-    querySelector: selector => ({"#stat-filter": filter, "#stat-running": running})[selector] ?? {},
+    querySelector: selector => selector === "[name=stat-filter]:checked" ? selected
+        : filters.find(filter => "#" + filter.id === selector) ?? {},
     closest: () => null,
     contains: () => false,
     addEventListener(name, listener) { this[name] = listener; },
@@ -42,7 +46,6 @@ test("refresh preserves both expansion choices and nested execution details", as
   const old = snapshot();
   const next = snapshot();
   globalThis.document = {getElementById: () => old};
-  globalThis.CSS = {supports: () => false};
   globalThis.location = {pathname: "/ticket"};
   globalThis.window = {getSelection: () => ({isCollapsed: true})};
   globalThis.DOMParser = class {
@@ -59,25 +62,23 @@ test("refresh preserves both expansion choices and nested execution details", as
   old.click({target: old.run.buttons[1]});
   assert.equal(old.manual.hidden, false);
   assert.equal(old.waiting.hidden, false);
-  old.running.checked = true;
+  old.querySelector("#stat-without").checked = true;
+  old.change();
+  assert.equal(old.waiting.hidden, false);
+  assert.equal(old.manual.hidden, true);
+  assert.equal(old.coding.hidden, false);
+  old.querySelector("#stat-implementation").checked = true;
   old.change();
   assert.equal(old.waiting.hidden, true);
   assert.equal(old.manual.hidden, true);
-  assert.equal(old.coding.hidden, false);
-  old.filter.value = "implementation";
-  old.change();
-  assert.equal(old.manual.hidden, true);
   await refresh();
   assert.equal(old.replaced, next);
-  assert.equal(next.filter.value, "implementation");
-  assert.equal(next.running.checked, true);
+  assert.equal(next.querySelector("[name=stat-filter]:checked").value, "implementation");
+  assert.equal(next.waiting.hidden, true);
   assert.equal(next.manual.hidden, true);
   assert.equal(next.coding.hidden, false);
   assert.equal(next.run.nextElementSibling.hidden, false);
-  next.filter.value = "all";
-  next.change();
-  assert.equal(next.manual.hidden, true);
-  next.running.checked = false;
+  next.querySelector("#stat-all").checked = true;
   next.change();
   assert.equal(next.waiting.hidden, false);
   assert.equal(next.manual.hidden, false);
