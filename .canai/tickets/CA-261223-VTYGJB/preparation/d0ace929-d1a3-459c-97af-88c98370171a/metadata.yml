@@ -1,0 +1,13 @@
+ticketId: "CA-261223-VTYGJB"
+id: "d0ace929-d1a3-459c-97af-88c98370171a"
+timing:
+  started: "2026-12-23T02:19:47.621670600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 8151
+    FIRST_INVOCATION: 6688
+    LAUNCH: 24
+    STARTUP: 1463
+    PROMPT: 324
+    INVOCATION: 6688

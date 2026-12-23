@@ -1,0 +1,9 @@
+ticketId: "CA-261223-82PWUX"
+id: "eef548d1-ea01-30f2-97af-d7beb54114f4"
+source: "02db47b3fe9d24349cb859daaee3cba61705ee82"
+inputs:
+  sourceBranch: "canai/CA-261223-82PWUX"
+  source: "02db47b3fe9d24349cb859daaee3cba61705ee82"
+  targetBranch: "test"
+  target: "c2ec54acee2a321f0bed5d3c65d52a001d6da167"
+publicationIteration: 1
