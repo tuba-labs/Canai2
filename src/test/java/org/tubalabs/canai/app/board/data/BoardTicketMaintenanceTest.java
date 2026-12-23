@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.board.data;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -34,6 +35,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HookCoverageChanged;
+import org.tubalabs.canai.app.ticket.cleanup.TicketWorkspaceCleanup;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.memories.LessonService;
@@ -56,9 +58,10 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
   private final Deque<Runnable> jobs = new ArrayDeque<>();
   private final BoardMemoryManager memories = mock(BoardMemoryManager.class);
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
+  private final TicketWorkspaceCleanup workspaces = mock(TicketWorkspaceCleanup.class);
   private final BoardTicketMaintenance maintenance =
       new BoardTicketMaintenance(tickets, dependencies, hooks, admission, memories, settings,
-          clock, jobs::add);
+          workspaces, clock, jobs::add);
 
   @Override
   @BeforeEach
@@ -103,7 +106,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     when(memories.catalogs()).thenReturn(Map.of(board, catalog));
     when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
         .knowledge(2).lessons(3).build());
-    tick(0, 4);
+    tick(0, 5);
     final MemoryService external = MemoryService.products(checkout);
     external.createProduct("Policy", List.of("Build"), "Approved");
     new LessonService(checkout, external).create("Tip", "Body", List.of("Tests"),
@@ -157,7 +160,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
       }
       assertThat(store.display().description(done.id())).isEqualTo("Archive edit");
       tick(3605, 0);
-      verifyNoInteractions(dependencies, hooks);
+      verifyNoInteractions(dependencies, hooks, workspaces);
     }
   }
 
@@ -214,12 +217,12 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
 
   @Test
   void schedulesEachJobOncePerCheckoutAfterOwnershipIsAcquired() throws Exception {
-    tick(0, 4);
+    tick(0, 5);
     maintenance.reset();
     open();
     maintenance.dispatch();
     maintenance.dispatch();
-    assertThat(jobs).hasSize(4);
+    assertThat(jobs).hasSize(5);
     finishJobs();
     verify(dependencies).verifyForDisplay(board, store);
     verify(hooks).verifyForDisplay(board, store);
@@ -232,6 +235,10 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
         .backgroundStatus(2).build());
     tick(18, 1);
+    at(60);
+    maintenance.dispatch();
+    finishJobs();
+    verify(workspaces, times(2)).scan(board, store);
   }
 
   private void at(int second) {

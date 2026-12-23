@@ -102,6 +102,7 @@ import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.cleanup.TicketWorkspaceCleanup;
 import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup;
 import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup.Origin;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
@@ -216,6 +217,7 @@ import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.GitMerges.Membership;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
+import org.tubalabs.canai.integration.git.GitWorkspaceCleanup;
 import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.integration.github.GitHubRepositoryAccessException;
 import org.tubalabs.canai.tools.CanaiDirectory;
@@ -2507,8 +2509,17 @@ class BoardTicketEngineTest {
     final TicketId id = create(store, TicketPriority.MEDIUM).id();
     when(harness.start(any())).thenReturn(completed(DESIGN), completed(IMPLEMENT),
         completed(MERGED));
-    doReturn(outcome).when(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(),
-        any(), any());
+    final GitWorkspaceCleanup removal = mock(GitWorkspaceCleanup.class);
+    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
+    final TicketWorkspaceCleanup cleanup =
+        new TicketWorkspaceCleanup(runtime, boards, Optional.empty(), admission, removal);
+    doAnswer(call -> {
+      assertThat(store.tested(id, 1)).isPresent();
+      cleanup.scan(board, store);
+      verify(removal, never()).retire(any(), any(), any());
+      assertThat(TicketWorkspace.directory(runtime, board, id)).isDirectory();
+      return outcome;
+    }).when(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
 
     run(next(""));
     run(next(""));
@@ -2518,6 +2529,8 @@ class BoardTicketEngineTest {
         any(), argThat(work -> work.targetRef().equals(Optional.of(HEAD))));
     verify(successes, times(outcome == TicketStageHooks.Outcome.SUCCEEDED ? 1 : 0))
         .record(board, "test", HEAD);
+    cleanup.scan(board, store);
+    verify(removal).retire(any(), any(), argThat(items -> items.getLast().result().equals(HEAD)));
   }
 
   @Test

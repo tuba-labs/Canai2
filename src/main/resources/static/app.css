@@ -808,7 +808,7 @@ h1 {
 #interview [role=status] { flex: 1 1 16rem; }
 #interview-title { color: var(--green); }
 #interview-help { margin: .15rem 0 0; }
-#interview-step {
+#interview-step:not([hidden]) {
   display: grid;
   gap: .55rem;
   margin-top: .65rem;

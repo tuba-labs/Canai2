@@ -24,12 +24,26 @@ public final class TemporaryGitDirectory implements AutoCloseable {
 
   @Override
   public void close() throws IOException {
+    remove(path);
+  }
+
+  static void remove(Path path) throws IOException {
     if (!Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) {
       Files.walkFileTree(path, new Cleanup());
     }
   }
 
   private static final class Cleanup extends SimpleFileVisitor<Path> {
+    @Override
+    public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes)
+        throws IOException {
+      if (attributes.isOther() || !directory.toAbsolutePath().normalize()
+          .equals(directory.toRealPath())) {
+        throw new IOException("Refusing to remove a redirected Git directory");
+      }
+      return FileVisitResult.CONTINUE;
+    }
+
     @Override
     public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
       try {
