@@ -1,0 +1,9 @@
+ticketId: "CA-261223-LYFZSW"
+id: "d6e31895-6e51-31d8-87db-319b9bdc621f"
+source: "71673bbf53570db9548a3ea53b1a077064edf747"
+inputs:
+  sourceBranch: "canai/CA-261223-LYFZSW"
+  source: "71673bbf53570db9548a3ea53b1a077064edf747"
+  targetBranch: "test"
+  target: "7cda839d143b1c4e682a12705c5f115fb57c5d21"
+publicationIteration: 1
