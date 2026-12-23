@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.prompts;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.util.List;
@@ -8,6 +9,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationMessage;
@@ -16,6 +19,9 @@ import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 class InvestigationPromptTest extends BoardPromptFixture {
   private final UUID thread = UUID.randomUUID();
@@ -28,6 +34,49 @@ class InvestigationPromptTest extends BoardPromptFixture {
     id = chats.create("Questions").id();
     memories.createCategory("UI");
     memories.saveCategoryInstructions("UI", "First guidance.", "");
+  }
+
+  @Test
+  void keepsSaveCriteriaOnFollowUpsEvenWhenCategoryGuidanceIsReused() throws IOException {
+    final String first = ask(Status.COMPLETED, "UI");
+    final String resumed = ask(Status.COMPLETED, "UI");
+    assertThat(first).contains("First guidance.");
+    assertThat(resumed).doesNotContain("First guidance.");
+    assertThat(List.of(first, resumed)).allSatisfy(text -> assertThat(text)
+        .contains("Product knowledge (PRODUCT)", "Lessons (LESSON) are advisory",
+            "Omit saveRequest when neither kind qualifies", "The user decides."));
+  }
+
+  @Test
+  void removingOneRedundantFieldDoesNotJustifyAUniversalPersistenceRule() throws IOException {
+    final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
+        List.of(), "We removed a redundant Title field. What does that imply for other fields?");
+    for (final boolean resume : List.of(false, true)) {
+      final RenderedPrompt prompt = prompts.discussion(input, false, resume, false,
+          Optional.empty());
+      assertThat(prompt.text()).contains("Removing a redundant Title field alone cannot justify "
+          + "a rule for all persisted fields.", input.message());
+      assertThat(prompt.validateReply("""
+          {"answer":"This decision only concerns Title."}
+          """)).isEqualTo(new PromptReply.Answer("This decision only concerns Title."));
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({"true, false", "false, true"})
+  void privateAndDisabledDiscussionsExcludeSaveRequests(boolean privateChat, boolean disabled)
+      throws IOException {
+    settings = settings.toBuilder().knowledgeDisabled(disabled).build();
+    final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
+        List.of(), "Question");
+    final String request = contracts.discussionPreview().examples().getLast();
+    for (final boolean resume : List.of(false, true)) {
+      final RenderedPrompt prompt = prompts.discussion(input, privateChat, resume, false,
+          Optional.empty());
+      assertThat(prompt.text()).doesNotContain("saveRequest", "Product knowledge (PRODUCT)");
+      assertThatThrownBy(() -> prompt.validateReply(request))
+          .isInstanceOf(InvalidPromptReplyException.class);
+    }
   }
 
   @Test
