@@ -15,7 +15,15 @@ import org.tubalabs.canai.board.ticket.TicketId;
 
 /** Identifies a suggestion without putting its text or attachment data in the URL. */
 record TicketSuggestionSource(UUID investigation, UUID turn, Integer proposal, String revision,
-                              Boolean reviewed, List<Integer> prerequisites, String reviewOptions) {
+                              Boolean reviewed, List<Integer> prerequisites, String reviewOptions,
+                              List<String> existing) {
+  List<String> existingOr(List<TicketId> defaults) {
+    if (!Boolean.TRUE.equals(reviewed)) {
+      return defaults.stream().map(TicketId::value).toList();
+    }
+    return existing == null ? List.of() : List.copyOf(existing);
+  }
+
   List<Integer> selected(List<Integer> defaults) {
     if (!Boolean.TRUE.equals(reviewed)) {
       return defaults;

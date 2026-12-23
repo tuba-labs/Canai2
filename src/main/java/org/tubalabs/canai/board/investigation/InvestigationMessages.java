@@ -131,6 +131,7 @@ final class InvestigationMessages {
     Optional<KnowledgeRequest> request = Optional.empty();
     Optional<PromptReply.Interview> assessment = Optional.empty();
     List<PromptReply.Proposal> drafts = List.of();
+    List<PromptReply.CreationPlan.Assignment> assignments = List.of();
     if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT
         && message.kind() != Kind.REJECT) {
       final String raw = files.text(files.attempt(message, current).resolve("response.txt"));
@@ -138,7 +139,11 @@ final class InvestigationMessages {
         final PromptReply.Interview reply = JSON.readValue(raw, PromptReply.Interview.class);
         answer = reply.markdown();
         assessment = Optional.of(reply);
-      } else if (message.kind().answer() || message.automatic()) {
+      } else if (message.automatic()) {
+        final PromptReply.CreationPlan plan = JSON.readValue(raw, PromptReply.CreationPlan.class);
+        answer = plan.answer();
+        assignments = plan.assignments();
+      } else if (message.kind().answer()) {
         final PromptReply.Answer reply = JSON.readValue(raw, PromptReply.Answer.class);
         answer = reply.answer();
         if (message.kind() == Kind.CHAT && reply.categoryChange() != null
@@ -162,6 +167,6 @@ final class InvestigationMessages {
         message.automatic() ? List.of() : attempts.pending(message).stream()
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
-        assessment, request, live.list(message, history), change);
+        assessment, request, live.list(message, history), change, assignments);
   }
 }

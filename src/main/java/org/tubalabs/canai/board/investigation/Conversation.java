@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.integration.ai.ContextUsage;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Interview;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 
@@ -141,13 +142,14 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
                      List<InvestigationPromotion.Selection> pending, List<ExchangeDbo> attempts,
                      List<String> categories, Optional<Interview> assessment,
                      Optional<KnowledgeRequest> saveRequest, List<LiveEntry> live,
-                     Optional<CategoryChange> categoryChange) {
+                     Optional<CategoryChange> categoryChange,
+                     List<CreationPlan.Assignment> assignments) {
     public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
         ExchangeDbo attempt, String answer, List<Proposal> proposals,
         List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
       this(message, text, attachments, attempt, answer, proposals, promotions, pending,
           List.of(attempt), List.of(), Optional.empty(), Optional.empty(), List.of(),
-          Optional.empty());
+          Optional.empty(), List.of());
     }
 
     public Proposal proposal(int number) {

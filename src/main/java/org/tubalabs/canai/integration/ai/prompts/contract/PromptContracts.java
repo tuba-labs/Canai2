@@ -29,9 +29,12 @@ public final class PromptContracts {
   private final ResponseContract discovery;
   private final ReplySchema investigation;
   private final ResponseContract discussion;
+  private final ResponseContract creationPlan;
   private final ReplySchema categoryChange;
 
   public PromptContracts() throws IOException {
+    creationPlan = new ResponseContract(ReplyKind.INVESTIGATION, "creation-plan-v1",
+        ReplySchema.read("creation-plan-v1").json());
     categoryChange = ReplySchema.read("category-change-v1");
     investigation = ReplySchema.read("investigation-v2");
     discussion = new ResponseContract(ReplyKind.INVESTIGATION, "investigation-v2",
@@ -92,6 +95,10 @@ public final class PromptContracts {
 
   public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
     return GoalContract.build(kind, schemas.get(kind).json().deepCopy(), goals);
+  }
+
+  public ResponseContract creationPlan() {
+    return creationPlan;
   }
 
   public ResponseContract discussion(boolean allowRequests) {
@@ -255,8 +262,8 @@ public final class PromptContracts {
 
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
-      case REWRITE, MERGE, MICRO_IMPLEMENTATION, INVESTIGATION_TO_TICKETS -> "-v2";
-      case DREAMING -> "-v3";
+      case REWRITE, MERGE, MICRO_IMPLEMENTATION -> "-v2";
+      case INVESTIGATION_TO_TICKETS, DREAMING -> "-v3";
       case IMPLEMENTATION -> "-v10";
       default -> "-v1";
     };

@@ -118,7 +118,7 @@ public final class InvestigationPromotion {
         targets.resolve(receipts.get(edit.number()), Optional.empty());
         continue;
       }
-      final List<TicketId> links = new ArrayList<>();
+      final List<TicketId> links = new ArrayList<>(edit.dependsOnTicketIds());
       for (final int number : edit.dependsOn()) {
         final PromotionDbo previous = receipts.get(number);
         if (published(previous)) {
@@ -170,13 +170,14 @@ public final class InvestigationPromotion {
                           @JsonProperty(required = true)
                           @JsonDeserialize(contentUsing = ProposalNumber.class)
                           List<Integer> dependsOn, boolean ready, boolean skipDesign,
-                          boolean aiTests, TicketWork work)
+                          boolean aiTests, TicketWork work,
+                          @JsonProperty(required = true) List<TicketId> dependsOnTicketIds)
       implements Review {
     public Selection(int number, String title, String text, List<String> goals,
         List<String> categories, Set<UUID> attachmentIds, List<Integer> dependsOn, boolean ready,
         boolean skipDesign, boolean aiTests) {
       this(number, title, text, goals, categories, attachmentIds, dependsOn, ready, skipDesign,
-          aiTests, null);
+          aiTests, null, List.of());
     }
 
     public Selection {
@@ -184,6 +185,7 @@ public final class InvestigationPromotion {
       categories = List.copyOf(categories);
       attachmentIds = Set.copyOf(attachmentIds);
       dependsOn = List.copyOf(dependsOn);
+      dependsOnTicketIds = List.copyOf(dependsOnTicketIds);
     }
 
     @Override

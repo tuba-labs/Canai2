@@ -74,7 +74,7 @@ final class PromotionPublisher {
 
   private List<TicketId> prerequisites(Item item, Map<Integer, PromotionDbo> receipts,
       Set<Integer> verified) {
-    final List<TicketId> required = new ArrayList<>();
+    final List<TicketId> required = new ArrayList<>(item.selection().dependsOnTicketIds());
     for (final int number : item.selection().dependsOn()) {
       final PromotionDbo previous = receipts.get(number);
       if (previous == null || !previous.published()) {

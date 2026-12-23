@@ -2,8 +2,10 @@ package org.tubalabs.canai.http.ticket;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +17,7 @@ import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.ProposalNumber;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionPlan;
+import org.tubalabs.canai.board.ticket.TicketId;
 
 /** Carry only checkbox choices across tabs. Read all proposal content from the same turn. */
 record TicketSuggestionReview(InvestigationRoom room, String revision, Turn turn,
@@ -34,12 +37,12 @@ record TicketSuggestionReview(InvestigationRoom room, String revision, Turn turn
       for (int number = 1; number < owner; number++) {
         options.putIfAbsent(number, new Options(number, defaults.markReadyByDefault(),
             defaults.skipDesignByDefault(), defaults.aiTestsByDefault(),
-            turn.proposal(number).dependsOn()));
+            turn.proposal(number).dependsOn(), turn.proposal(number).dependsOnTicketIds()));
       }
       final PromotionPlan plan = new PromotionPlan(turn, number -> {
         final Options choice = options.get(number);
         return PromotionPlan.suggested(turn, number, choice.ready(), choice.skipDesign(),
-            choice.aiTests(), choice.dependsOn());
+            choice.aiTests(), choice.dependsOn(), choice.dependsOnTicketIds());
       });
       return new TicketSuggestionReview(room, revision, turn, numbers,
           plan.prerequisites(owner, numbers), Map.copyOf(options));
@@ -55,11 +58,15 @@ record TicketSuggestionReview(InvestigationRoom room, String revision, Turn turn
     if (source.reviewOptions() == null) {
       return choices;
     }
-    final Options[] parsed = JSON.readValue(source.reviewOptions(), Options[].class);
-    if (parsed == null) {
+    final JsonNode parsed = JSON.readTree(source.reviewOptions());
+    if (!parsed.isArray()) {
       throw new IllegalArgumentException("Missing proposal choices.");
     }
-    for (final Options option : parsed) {
+    for (final JsonNode node : parsed) {
+      if (node instanceof ObjectNode fields && !fields.has("dependsOnTicketIds")) {
+        fields.putArray("dependsOnTicketIds");
+      }
+      final Options option = JSON.treeToValue(node, Options.class);
       if (option == null || option.number() < 1 || option.number() >= source.proposal()
           || choices.put(option.number(), option) != null) {
         throw new IllegalArgumentException("Unknown or duplicate proposal.");
@@ -74,9 +81,11 @@ record TicketSuggestionReview(InvestigationRoom room, String revision, Turn turn
 
   record Options(@JsonDeserialize(using = ProposalNumber.class) int number,
                  boolean ready, boolean skipDesign, boolean aiTests,
-                 @JsonDeserialize(contentUsing = ProposalNumber.class) List<Integer> dependsOn) {
+                 @JsonDeserialize(contentUsing = ProposalNumber.class) List<Integer> dependsOn,
+                 List<TicketId> dependsOnTicketIds) {
     Options {
       dependsOn = List.copyOf(dependsOn);
+      dependsOnTicketIds = List.copyOf(dependsOnTicketIds);
     }
   }
 }

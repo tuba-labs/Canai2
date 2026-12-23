@@ -119,7 +119,7 @@ public final class FileTicketInput implements TicketInputService {
       final TicketInputDbo round = new TicketInputDbo(ticket, id, sequence, version,
           metadata.ticketSubState(), definitions.size(), State.AWAITING_ANSWERS,
           Optional.of(board.now()), Optional.empty(), originatingExchange, source, target,
-          maintenanceScope, review);
+          maintenanceScope, review, Optional.empty());
       if (originatingExchange.isPresent() && origins.interview(round).isEmpty()) {
         throw conflict();
       }
