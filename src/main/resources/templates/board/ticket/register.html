@@ -19,6 +19,8 @@
           th:text="${feedback.repair.pending() ? '' : feedback.stage}"></span>
     <span th:if="${writeProtected}">Read-only details</span>
     <form th:replace="~{fragments/tickets :: investigate(${editorTicket}, false)}"></form>
+    <span class="ticket-work-status" role="status" hidden
+          th:if="${editorTicket.status.name() == 'RUNNING'}"></span>
   </div>
   <p class="ticket-card-meta ticket-merge-result" th:if="${testMerge != null}">
     Merged into <code th:text="${testMerge.inputs.orElseThrow().targetBranch}"></code>

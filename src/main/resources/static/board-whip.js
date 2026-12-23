@@ -7,12 +7,11 @@ function playWhip() {
   audio.play().catch(() => {}); // A blocked sound must not prevent a reaction.
 }
 
-function speechBubble(text, dismiss) {
+function speechBubble(dismiss) {
   const bubble = document.createElement("div");
   bubble.className = "whip-bubble";
   const message = document.createElement("span");
   message.setAttribute("role", "status");
-  message.textContent = text;
   const close = document.createElement("button");
   close.type = "button";
   close.setAttribute("aria-label", "Dismiss reaction");
@@ -23,14 +22,14 @@ function speechBubble(text, dismiss) {
 }
 
 function anchor(card, bubble) {
-  card.append(bubble);
+  if (!card.contains(bubble)) card.append(bubble);
   const bounds = card.getBoundingClientRect();
   const height = bubble.offsetHeight + 12;
   bubble.classList.toggle("above", bounds.bottom + height > innerHeight && bounds.top > height);
 }
 
 export function setupWhip(board) {
-  const open = new Map();
+  const sequences = new Map();
 
   function mode(enabled) {
     const toggle = board.querySelector("#whip-toggle");
@@ -38,29 +37,34 @@ export function setupWhip(board) {
     toggle?.setAttribute("aria-pressed", String(enabled));
   }
 
-  function dismiss(ticket) {
-    const current = open.get(ticket);
-    if (!current) return;
+  function dismiss(current) {
     clearTimeout(current.timer);
-    current.bubble.remove();
-    open.delete(ticket);
+    current.bubble?.remove();
+    current.bubble = null;
+  }
+
+  function matches(current, report) {
+    return current.run === report.whipRun && current.id === report.whipId;
   }
 
   function reveal(card, event) {
     const report = card.querySelector("progress[data-whip-id]")?.dataset;
     if (!report?.whip || !report.whipRun || !report.whipId) return;
     const ticket = card.dataset.boardCard;
-    let current = open.get(ticket);
-    // Keep the same bubble attached so overlapping strikes can finish independently.
-    if (current?.run !== report.whipRun || current.id !== report.whipId) {
-      dismiss(ticket);
-      const bubble = speechBubble(report.whip, () => dismiss(ticket));
-      anchor(card, bubble);
-      current = { bubble, run: report.whipRun, id: report.whipId };
-      open.set(ticket, current);
+    let current = sequences.get(ticket);
+    if (!current || !matches(current, report)) {
+      if (current) dismiss(current);
+      current = { run: report.whipRun, id: report.whipId, next: 0 };
+      sequences.set(ticket, current);
     }
+    // Public lines cannot contain a pipe. Hold the last line at peak panic.
+    const lines = report.whip.split("|");
+    current.bubble ??= speechBubble(() => dismiss(current));
+    current.bubble.firstElementChild.textContent = lines[current.next];
+    current.next = Math.min(current.next + 1, lines.length - 1);
+    anchor(card, current.bubble);
     clearTimeout(current.timer);
-    current.timer = setTimeout(() => dismiss(ticket), 5000);
+    current.timer = setTimeout(() => dismiss(current), 5000);
     playWhip();
     strike(current.bubble, event);
   }
@@ -87,13 +91,19 @@ export function setupWhip(board) {
 
   return function refresh() {
     mode(board.hasAttribute("data-whip-mode"));
-    if (!open.size) return;
+    if (!sequences.size) return;
     const cards = new Map(Array.from(board.querySelectorAll("#running-tickets [data-board-card]"),
       card => [card.dataset.boardCard, card]));
-    for (const [ticket, current] of open) {
+    for (const [ticket, current] of sequences) {
       const card = cards.get(ticket);
-      if (card?.querySelector("progress")?.dataset.whipRun !== current.run) dismiss(ticket);
-      else if (!card.contains(current.bubble)) anchor(card, current.bubble);
+      const report = card?.querySelector("progress[data-whip-id]")?.dataset;
+      if (!report || !matches(current, report)) {
+        dismiss(current);
+        // A resource wait can temporarily hide the same report.
+        if (!card || report?.whipRun) sequences.delete(ticket);
+      } else if (current.bubble) {
+        anchor(card, current.bubble);
+      }
     }
   };
 }

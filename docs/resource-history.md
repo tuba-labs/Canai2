@@ -1,11 +1,11 @@
-# Machine resources on the Dashboard
+# Machine resources on the Dashboard and Metrics
 
 The Dashboard reads one machine-wide history for the selected UTC period, even when
 the board has no executions. CPU and physical memory include other applications.
 Running agents, occupied resource leases and agents waiting for leases cover Canai
 across boards. Board filters and CSV export remain specific to board usage.
 
-The live Metrics sampler supplies a reading every five seconds while Canai is active.
+The background sampler supplies a reading every five seconds while Canai is active.
 For CPU and memory, percentages use capacity at sampling time. Memory uses the same
 GB unit as Metrics (2³⁰ bytes). Averages weight each valid reading equally. Peaks are
 observed maxima for each measure, so the absolute and percentage peaks can occur at
@@ -38,4 +38,13 @@ filesystem overhead, independent of board count. The hour file accommodates a le
 year. Slots are reused in place. Expiration is logical, so skipped slots after
 downtime can retain old bytes until overwritten. Absolute timestamps and the
 rolling cutoff prevent their use. A checksum failure leaves a gap in that slot.
-The six-hour live Metrics window remains in memory only.
+
+## App-level Metrics
+
+Metrics reads the same resource history once for the selected period. It combines
+local token measurements across all persisted board histories. Each hourly or
+daily total counts input (including cached input) plus output. Missing reports
+leave gaps, and partial cache counts include only reported values.
+
+Both pages load on open, period change or Refresh. The snapshot time is in UTC.
+Collection continues when the pages are closed and history survives restarts.

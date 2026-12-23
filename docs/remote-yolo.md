@@ -20,6 +20,16 @@ access each require explicit confirmation when applicable. Pending approval
 survives restarts on the same server until one hour after approval. Canai
 consumes it when the attempt starts. Sharing board history grants no approval.
 
+For Codebase Memory, review the single release with bundled CBM Lens, the
+archive cache and the executable destination together. Waiting for other
+workers and read-only confirmation count toward the hour. If confirmation
+is interrupted, the same server can resume the unchanged plan within that
+hour. A **Retry** during confirmation keeps the original deadline.
+
+Check **Maintenance history** if Canai requests another review. If an
+installation started without a confirmed result, inspect the recorded target
+and cache before approving another attempt. Canai will not repeat it automatically.
+
 For Codebase Memory, **Retry** at the verification step checks the existing
 executable against the pinned release. Canai keeps the archive locally and
 downloads it again if necessary, including for older installations. The

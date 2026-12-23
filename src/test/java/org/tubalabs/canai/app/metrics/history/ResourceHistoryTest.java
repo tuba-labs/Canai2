@@ -103,7 +103,7 @@ class ResourceHistoryTest {
   static MetricSample sample(long at, Double cpu, Double memory, int running) {
     final MachineUsage usage = new MachineUsage(Optional.of(10), Optional.ofNullable(cpu),
         Optional.of(20.0), Optional.ofNullable(memory));
-    return new MetricSample(at, usage, Optional.empty(), running,
+    return new MetricSample(at, usage, running,
         new Occupancy(1, Optional.of(2), running - 1));
   }
 }
