@@ -1,0 +1,2 @@
+Saved instructions and color #467bda, switched categories and submitted a spelling with a full-width letter, different case and extra spaces. Repeated the match from the selected category.
+Observed: A match notice appeared. Release notes was selected and listed once with its original instructions and color intact.

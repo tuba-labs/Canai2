@@ -1,0 +1,2 @@
+In Chrome, opened Create with Enter and Space on empty and populated lists. Used Tab, Cancel and Escape while tracking submissions and editor values.
+Observed: Category name received focus. Closing returned focus to Create, issued no write and preserved the editor draft.

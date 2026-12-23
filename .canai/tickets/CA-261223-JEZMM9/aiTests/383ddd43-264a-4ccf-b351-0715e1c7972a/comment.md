@@ -1,0 +1,2 @@
+Tested whitespace, commas, a full-width comma and repeated 257-character submissions in Chrome. Declined and accepted discard prompts for edited instructions and color. Controller tests covered blank and multiline input.
+Observed: Invalid names stayed focused and editable with inline guidance. The catalog stayed unchanged. Declining kept both drafts without a write. Only explicit confirmation allowed switching away from edits.

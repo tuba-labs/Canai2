@@ -7,4 +7,8 @@ inputs:
   targetBranch: "test"
   target: "1b9a656003a9a66e6accc0eec67cf760ce5cadb3"
 verified: "1bfaa9beec5aa3292541b2a9d237b1531e87b094"
+reportExchange: "fbac9c9c-d427-4e67-8b08-c2f3335bc8c7"
+implementation:
+  exchange: "fbac9c9c-d427-4e67-8b08-c2f3335bc8c7"
+  source: "c7cfafe8a0a8f4088800aa8f516d7076e9d625dc"
 publicationIteration: 1

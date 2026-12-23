@@ -1,0 +1,10 @@
+ticketId: "CA-261223-JEZMM9"
+id: "c9ab08e2-d860-4dcc-87ac-f6804669b6bb"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "fbac9c9c-d427-4e67-8b08-c2f3335bc8c7"
+interval:
+  startMs: 450798
+  endMs: 536030
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

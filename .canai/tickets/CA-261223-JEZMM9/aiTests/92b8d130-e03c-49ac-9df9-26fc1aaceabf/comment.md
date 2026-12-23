@@ -1,0 +1,2 @@
+Created Release notes on an empty demo board, reloaded Categories and selected the suggestion in ticket registration. Controller tests also refreshed the catalog from disk.
+Observed: The editor selected Release notes with blank instructions and no color. It remained listed and selectable on the ticket form with no knowledge entries.
