@@ -47,7 +47,7 @@ public record DeepDreamDbo(boolean categories, boolean product, boolean instruct
         CATEGORY names a functional area in category. Explain its purpose in content.
         INSTRUCTIONS gives AI guidance specific to that category.
         For PRODUCT, distinguish observed behaviour from confirmed intent in content and evidence.
-        For LESSON, describe a reusable engineering discovery, technique or pitfall.
+        For LESSON, apply the Knowledge findings criteria below even on an empty board.
         Use exact existing categories or ones proposed in this or earlier batches of this run.
         Propose only new categories and at most one instruction document per category.
         All proposals await human review. Do not suggest replacements or removals.
