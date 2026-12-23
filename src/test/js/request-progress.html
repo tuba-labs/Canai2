@@ -35,7 +35,7 @@
   const dialog = document.querySelector("dialog");
   const calls = [];
   const modal = () => document.querySelector(".modal-progress:modal");
-  let bodyStream;
+  const suggestionBody = Promise.withResolvers();
   const registration = Promise.withResolvers();
   const approval = Promise.withResolvers();
   let order = { revision: "one", status: "PLAN", registered: 0, estimate: 5 };
@@ -60,9 +60,12 @@
     if (url === "/tickets") return registration.promise;
     if (url === "/save") return save.promise;
     if (url === "/discover") return discovery.promise;
-    if (url === "/suggest") return new Response(new ReadableStream({
-      start(controller) { bodyStream = controller; }
-    }), { headers: { "Content-Type": "application/json" } });
+    if (url === "/suggest") {
+      // Chrome virtual time can stall while a stream waits for a timer-driven response.
+      const response = Response.json({});
+      response.blob = () => suggestionBody.promise;
+      return response;
+    }
     if (url === "/edit") return edit.promise;
     if (url === "/report") return {
       ok: true,
@@ -181,10 +184,9 @@
 
   const suggestion = mutate("/suggest", {method: "POST", progress: "Preparing a suggestion…"}, true);
   await wait(300);
-  check(bodyStream && modal()?.ariaLabel === "Preparing a suggestion…" && !bar(),
+  check(modal()?.ariaLabel === "Preparing a suggestion…" && !bar(),
     "Headers released the page before the result arrived");
-  bodyStream.enqueue(new TextEncoder().encode('{"value":"Draft"}'));
-  bodyStream.close();
+  suggestionBody.resolve(new Blob(['{"value":"Draft"}']));
   check((await (await suggestion).json()).value === "Draft" && !modal(), "Missing suggestion");
 
   const ticket = document.getElementById("ticket-editor");
