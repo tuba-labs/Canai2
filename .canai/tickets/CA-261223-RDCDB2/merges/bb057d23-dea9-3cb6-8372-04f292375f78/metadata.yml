@@ -1,10 +1,9 @@
 ticketId: "CA-261223-RDCDB2"
 id: "bb057d23-dea9-3cb6-8372-04f292375f78"
-source: "e6c693ffafcc7c38458d11798af436c927686a72"
+source: "555f6938c9ccb99b9730e5c6b70d8839af9895bc"
 inputs:
   sourceBranch: "canai/CA-261223-RDCDB2"
-  source: "e6c693ffafcc7c38458d11798af436c927686a72"
+  source: "555f6938c9ccb99b9730e5c6b70d8839af9895bc"
   targetBranch: "test"
-  target: "67457ec3dc6958c66ab72dc62d58c3c2f59d23f8"
-verified: "8802bc3591f97fbde6158a61760f062e321439ef"
+  target: "9de08d0e9663f94023e90c1996d0b76abd610bbd"
 publicationIteration: 1
