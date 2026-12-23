@@ -1,0 +1,1 @@
+Copy, the saved message and the message supplied to the AI retain the original text and line breaks. The display adds no formatting characters.

@@ -1,0 +1,1 @@
+HTML in user messages appears as literal text and does not execute. Markdown preview, resolved links, attachment downloads and formatted assistant responses remain usable.
