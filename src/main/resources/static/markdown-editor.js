@@ -22,7 +22,7 @@ for (const editor of document.querySelectorAll("[data-markdown-editor]")) {
     previewPane.setAttribute("aria-busy", "true");
     try {
       const response = await mutate(editor.dataset.previewUrl, {
-        method: "POST",
+        method: "POST", disposable: true,
         headers: { "Content-Type": "text/plain;charset=UTF-8" },
         body: markdown,
         signal: pending.signal

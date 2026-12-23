@@ -1,3 +1,4 @@
+import { lockDialog } from "./modal-progress.js";
 import { checkedSelection, visibleFailures } from "./board-selection.js";
 import { forgetReplies } from "./investigation-visibility.js";
 import { readOperation } from "./operation-stream.js";
@@ -21,7 +22,7 @@ export function setupBoardActions(board, mutate) {
   const issues = dialog.querySelector("ul");
   const buttons = dialog.querySelectorAll("button");
   let pending;
-  let busy = false;
+  let loadingStatistics = false;
   let reload = false;
 
   function actions(...values) {
@@ -65,13 +66,17 @@ export function setupBoardActions(board, mutate) {
   function showStatistics(count, noun) {
     title.textContent = "Loading statistics";
     status.textContent = `${count} selected ${noun}${count === 1 ? "" : "s"}`;
-    actions("done");
+    actions("cancel");
+    loadingStatistics = true;
+    dialog.closedBy = "none";
     const loading = bar("Loading statistics");
     dialog.showModal();
     const view = dialog.ownerDocument.defaultView;
     const leave = () => dialog.close();
     view.addEventListener("pagehide", leave, { once: true });
     dialog.addEventListener("close", () => {
+      loadingStatistics = false;
+      dialog.closedBy = "closerequest";
       loading.remove();
       view.removeEventListener("pagehide", leave);
     }, { once: true });
@@ -110,7 +115,7 @@ export function setupBoardActions(board, mutate) {
   });
 
   dialog.addEventListener("cancel", event => {
-    if (busy) event.preventDefault();
+    if (loadingStatistics) event.preventDefault();
   });
   dialog.addEventListener("close", () => {
     pending = null;
@@ -121,6 +126,7 @@ export function setupBoardActions(board, mutate) {
     const button = event.target.closest("button");
     if (!button || button.hidden) return;
     if (button.value === "cancel" || button.value === "done") {
+      if (loadingStatistics) dialog.ownerDocument.defaultView.stop();
       dialog.close();
       return;
     }
@@ -133,9 +139,7 @@ export function setupBoardActions(board, mutate) {
   async function run() {
     const { action, url, body, count } = pending;
     pending = null;
-    busy = true;
-    // Browsers can send a non-cancelable close request after repeated Escape presses.
-    dialog.closedBy = "none";
+    const unlock = lockDialog(dialog);
     reload = true;
     actions();
     list([]);
@@ -167,8 +171,7 @@ export function setupBoardActions(board, mutate) {
       title.textContent = "Action interrupted";
       status.textContent = "Some changes may have been saved. Check the board before retrying.";
     } finally {
-      busy = false;
-      dialog.closedBy = "closerequest";
+      unlock();
       actions("done");
       dialog.querySelector('[value="done"]').focus();
     }

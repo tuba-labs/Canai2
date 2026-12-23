@@ -4,19 +4,21 @@
 <link rel="stylesheet" href="/app.css">
 <div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
      data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
-<main>
+<main class="settings-page">
+  <a href="#left" class="board-back-link">← Back to board</a>
+  <h1>Knowledge</h1>
   <form method="post" action="/save" data-save-in-place>
     <button type="submit">Save</button>
   </form>
   <form method="post" id="category-discovery" action="/discover"
-        data-submit-progress="category-discovery-progress">
-    <button type="submit">Discover equivalent categories</button>
+        data-submit-progress="Comparing categories…">
+    <button type="submit" class="secondary-action">Discover equivalent categories</button>
+    <span class="settings-note">AI compares names and usage. Only you can approve a merge.</span>
   </form>
-  <div role="status">
-    <div id="category-discovery-progress" hidden>
-      <progress aria-label="Category comparison"></progress>Comparing categories…
-    </div>
-  </div>
+  <form id="ticket-editor" method="post" action="/tickets" data-submit-progress="Registering ticket…">
+    <button type="submit">Register ticket</button>
+  </form>
+  <section id="creation"></section>
   <dialog><button>Close</button></dialog>
   <output></output>
 </main>
@@ -32,6 +34,11 @@
   const form = document.querySelector("form");
   const dialog = document.querySelector("dialog");
   const calls = [];
+  const modal = () => document.querySelector(".modal-progress:modal");
+  const suggestionBody = Promise.withResolvers();
+  const registration = Promise.withResolvers();
+  const approval = Promise.withResolvers();
+  let order = { revision: "one", status: "PLAN", registered: 0, estimate: 5 };
   let session;
   let status;
   const save = Promise.withResolvers();
@@ -47,9 +54,18 @@
       return Response.json({status: {phase: "NORMAL", instance: "fixture"}, heading: "", detail: ""},
         {headers: {"X-Canai-Token": "renewed"}});
     }
+    if (url.endsWith("/creation/order") && !options.method) return Response.json(order);
     calls.push(options.method + " " + url);
+    if (url.endsWith("/creation/order")) return approval.promise;
+    if (url === "/tickets") return registration.promise;
     if (url === "/save") return save.promise;
     if (url === "/discover") return discovery.promise;
+    if (url === "/suggest") {
+      // Chrome virtual time can stall while a stream waits for a timer-driven response.
+      const response = Response.json({});
+      response.blob = () => suggestionBody.promise;
+      return response;
+    }
     if (url === "/edit") return edit.promise;
     if (url === "/report") return {
       ok: true,
@@ -61,47 +77,61 @@
   };
 
   const { mutate } = await import("/restart.js");
-  let inserted = 0;
-  const count = new MutationObserver(records => {
-    for (const record of records) inserted += record.addedNodes.length;
-  });
-  count.observe(document.body, {childList: true});
-  await mutate("/quick", {method: "POST"});
-  check(!inserted, "Fast write touched the page");
+  const { beginRequest } = await import("/request-progress.js");
+  const quick = beginRequest();
+  quick();
+  await mutate("/quick", { method: "POST" });
+  check(!bar() && !modal(), "Fast request left an indicator");
   await mutate("/stream", {method: "POST", localProgress: true});
-  check(!inserted, "Duplicated dedicated progress");
+  check(!bar() && !modal(), "Duplicated dedicated progress");
   status = Promise.withResolvers();
   window.dispatchEvent(new Event("online"));
   await wait(300);
-  check(!inserted, "Background status poll touched the page");
+  check(!bar() && !modal(), "Background status showed progress");
   status.resolve();
 
-  session = Promise.withResolvers();
-  form.requestSubmit();
-  check(form.inert && !bar(), "Form did not start immediately");
+  const first = beginRequest();
+  const second = beginRequest();
   await wait(300);
-  const active = bar();
-  check(active?.role === "progressbar" && active.ariaLabel && !active.hasAttribute("aria-valuenow"),
-    "Missing indeterminate progress during session check");
-  const style = getComputedStyle(active);
-  check(style.position === "fixed" && style.pointerEvents === "none" &&
-    active.getBoundingClientRect().width === document.documentElement.clientWidth,
-    "Progress should span the screen without blocking controls");
+  const strip = bar();
+  check(strip?.role === "progressbar" && strip.ariaLabel && !strip.hasAttribute("aria-valuenow")
+    && !modal() && getComputedStyle(strip).pointerEvents === "none"
+    && getComputedStyle(strip).position === "fixed"
+    && strip.getBoundingClientRect().width === document.documentElement.clientWidth,
+    "Disposable reads should share a non-blocking strip");
+  first();
+  check(strip === bar(), "Second read lost progress");
+  second();
+  check(!bar(), "Strip still present");
+
+  session = Promise.withResolvers();
+  const button = form.querySelector("button");
+  button.focus();
+  button.click();
+  const active = modal();
+  check(form.inert && active && !bar(), "Session check not protected immediately");
+  await wait(300);
+  const cancel = new Event("cancel", {cancelable: true});
+  active.dispatchEvent(cancel);
+  document.querySelector("a").click();
+  form.requestSubmit();
+  check(cancel.defaultPrevented && active.closedBy === "none" && active.contains(document.activeElement)
+    && !location.hash && active.querySelector("progress:indeterminate"), "Modal was bypassed");
   session.resolve();
-  const update = mutate("/edit", {method: "PUT"}).catch(error => error.name);
   await wait(50);
-  check(calls.join() === "POST /quick,POST /stream,POST /save,PUT /edit", "Unexpected requests");
+  check(calls.join() === "POST /quick,POST /stream,POST /save", "Unexpected requests");
   save.resolve(new Response('<p role="alert">Review your changes.</p>', {status: 409}));
   await wait(50);
-  check(!form.inert && form.querySelector("[data-submit-error]") && active === bar() && inserted === 1,
-    "Form error interrupted another request");
-  edit.reject(new DOMException("Cancelled", "AbortError"));
-  check(await update === "AbortError" && !bar(), "Abort left progress behind");
+  check(!form.inert && form.querySelector("[data-submit-error]") && !modal()
+    && document.activeElement === button, "Form error cleanup failed");
 
   dialog.showModal();
-  await mutate("/stream", {method: "POST"});
-  check(inserted === 2 && !bar() && document.activeElement === dialog.querySelector("button"),
-    "Modal focus or cleanup failed");
+  const update = mutate("/edit", {method: "PUT"}).catch(error => error.name);
+  await wait(50);
+  check(modal() && dialog.open && !bar(), "Missing protection over existing dialog");
+  edit.reject(new DOMException("Cancelled", "AbortError"));
+  check(await update === "AbortError" && !modal() && document.activeElement === dialog.querySelector("button"),
+    "Abort lost focus or left progress behind");
   dialog.close();
 
   form.setAttribute("action", "/report");
@@ -115,21 +145,30 @@
   HTMLAnchorElement.prototype.click = function () { exported.resolve(this); };
   form.requestSubmit();
   await wait(300);
-  check(form.inert && bar(), "Export stopped before the report arrived");
+  check(form.inert && modal() && !bar(), "Export stopped before the report arrived");
   report.resolve(new Blob(["Report"]));
   const link = await exported.promise;
   await wait(0);
   check(link.download === "statistics.html" && link.href === "blob:fixture" && reportBytes === 6 &&
-    !form.inert && !bar() && !form.querySelector("[data-submit-error]"), "Incorrect report handoff");
+    !form.inert && !modal() && !bar() && !form.querySelector("[data-submit-error]"), "Incorrect report handoff");
 
   const discover = document.getElementById("category-discovery");
-  const progress = document.getElementById(discover.dataset.submitProgress);
-  check(!progress.checkVisibility(), "Discovery appeared busy before submission");
+  check(!modal(), "Discovery appeared busy before submission");
+  discover.querySelector("button").focus();
   discover.requestSubmit();
   discover.requestSubmit();
   await wait(300);
-  check(discover.inert && progress.checkVisibility() && !progress.closest("[inert]") &&
-    progress.querySelector("progress:indeterminate") && !bar(), "Expected only inline progress");
+  const progress = modal();
+  const color = document.createElement("span");
+  color.style.color = "var(--green)";
+  document.body.append(color);
+  const comparison = progress?.querySelector("progress:indeterminate");
+  check(discover.inert && progress?.checkVisibility() && !progress.closest("[inert]") &&
+    comparison?.ariaLabel && progress.ariaLabel && !bar() &&
+    progress.querySelector("[role=status]").textContent === "Comparing categories…" &&
+    document.querySelectorAll("progress").length === 1 &&
+    getComputedStyle(comparison).accentColor === getComputedStyle(color).color,
+    "Expected only the named green comparison modal");
   check(calls.filter(call => call === "POST /discover").length === 1, "Repeated discovery");
   await new Promise(resolve => {
     const restored = new MutationObserver(() => {
@@ -142,6 +181,58 @@
   check(!discover.inert && !progress.checkVisibility() &&
     discover.querySelector("[data-submit-error]")?.textContent === "Discovery failed.",
     "Failed discovery did not restore the form");
+
+  const suggestion = mutate("/suggest", {method: "POST", progress: "Preparing a suggestion…"}, true);
+  await wait(300);
+  check(modal()?.ariaLabel === "Preparing a suggestion…" && !bar(),
+    "Headers released the page before the result arrived");
+  suggestionBody.resolve(new Blob(['{"value":"Draft"}']));
+  check((await (await suggestion).json()).value === "Draft" && !modal(), "Missing suggestion");
+
+  const ticket = document.getElementById("ticket-editor");
+  ticket.requestSubmit();
+  await wait(250);
+  check(ticket.inert && modal()?.ariaLabel === "Registering ticket…", "Registration not protected");
+  ticket.requestSubmit();
+  registration.reject(new TypeError("Interrupted"));
+  await wait(50);
+  window.dispatchEvent(new Event("online"));
+  await wait(100);
+  check(!ticket.inert && !modal() && ticket.textContent.includes("Check the saved result")
+    && calls.filter(call => call === "POST /tickets").length === 1, "Registration replay or no guidance");
+
+  const { investigationPost } = await import("/investigation-post.js");
+  const { creationProgress } = await import("/investigation-creation.js");
+  const page = { dataset: { board: "fixture", token: "token" } };
+  const post = investigationPost(page, () => "revision", () => {}, () => {});
+  const panel = document.getElementById("creation");
+  function reopen() {
+    panel.replaceChildren();
+    const controller = new AbortController();
+    creationProgress(panel, page, { id: "order", order: { maximum: 5 } }, false, post, controller.signal);
+    return controller;
+  }
+  const firstVisit = reopen();
+  await wait(100);
+  const approve = panel.querySelector("button");
+  approve.click();
+  approve.click();
+  await wait(300);
+  check(modal()?.ariaLabel === "Starting ticket creation…" && !bar()
+    && !panel.querySelector("progress").checkVisibility(), "Approval is still pending");
+  order = { revision: "two", status: "RUNNING", registered: 1, estimate: 5 };
+  approval.resolve(new Response(null, {status: 204}));
+  await wait(100);
+  check(!modal() && panel.querySelector("progress").checkVisibility()
+    && panel.querySelector("progress").position === 0.2, "Accepted job should run inline");
+  firstVisit.abort();
+  order = { ...order, registered: 3, revision: "three" };
+  const nextVisit = reopen();
+  await wait(100);
+  check(!modal() && panel.querySelector("progress").position === 0.6
+    && calls.filter(call => call.endsWith("/creation/order")).length === 1,
+    "Reopening should recover the current count without another approval");
+  nextVisit.abort();
   result.textContent = "Passed";
 </script>
 </html>

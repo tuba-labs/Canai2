@@ -84,7 +84,7 @@ function setupPicker(picker) {
 
   async function createCategory(name) {
     const response = await mutate(picker.dataset.categoryUrl, {
-      method: "POST",
+      method: "POST", progress: "Adding category…", trigger: input,
       headers: { Accept: "text/plain" },
       body: new URLSearchParams({ name, ticketToken: form.elements.ticketToken.value })
     });

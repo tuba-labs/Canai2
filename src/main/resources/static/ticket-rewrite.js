@@ -1,3 +1,4 @@
+import { lockDialog } from "./modal-progress.js";
 import { mutate } from "./restart.js";
 import { readOperation } from "./operation-stream.js";
 import { ticketCategories } from "./ticket-categories.js";
@@ -93,10 +94,16 @@ if (button && dialog?.showModal) {
   const apply = dialog.querySelector("[data-rewrite-apply]");
   const bar = dialog.querySelector("[data-rewrite-progress]");
   const label = button.textContent;
+  const dismiss = dialog.querySelector("[data-rewrite-dismiss]");
+  const keepEditing = dismiss.textContent;
+  let unlock;
   let active;
   let choices = [];
 
   function reset() {
+    unlock?.();
+    unlock = undefined;
+    dismiss.textContent = keepEditing;
     active?.abort();
     active = undefined;
     bar.hidden = true;
@@ -143,6 +150,8 @@ if (button && dialog?.showModal) {
     status.textContent = "Requesting a rewrite from the design engine…";
     const attempt = new AbortController();
     active = attempt;
+    unlock = lockDialog(dialog);
+    dismiss.textContent = "Cancel rewrite";
     bar.hidden = false;
     button.disabled = true;
     button.textContent = "Rewriting…";
@@ -169,7 +178,11 @@ if (button && dialog?.showModal) {
   list.addEventListener("change", () => {
     apply.disabled = !choices.some(choice => choice.checkbox.checked);
   });
-  dialog.querySelector("[data-rewrite-dismiss]").addEventListener("click", () => dialog.close());
+  dismiss.addEventListener("click", () => {
+    reset();
+    dialog.close();
+    button.focus();
+  });
   apply.addEventListener("click", () => {
     for (const choice of choices) {
       if (choice.checkbox.checked) choice.apply();
