@@ -1,10 +1,9 @@
 ticketId: "CA-261223-35HU29"
 id: "c3b9d405-3e63-3006-8177-cfc0ba8442e5"
-source: "4c6902e1469ad0e3f1d5cf206738e51886db4539"
+source: "92731aad1f88d7e01d73628a3e50805148c42b55"
 inputs:
   sourceBranch: "canai/CA-261223-35HU29"
-  source: "4c6902e1469ad0e3f1d5cf206738e51886db4539"
+  source: "92731aad1f88d7e01d73628a3e50805148c42b55"
   targetBranch: "test"
-  target: "c2ec54acee2a321f0bed5d3c65d52a001d6da167"
-verified: "825a63a840fc30483e21a80df5e0a8fa7f7a5b52"
+  target: "82d48b484b0238f897a73b345ab254ed8a327685"
 publicationIteration: 1
