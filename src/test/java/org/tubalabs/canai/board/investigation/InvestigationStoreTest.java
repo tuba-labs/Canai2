@@ -61,7 +61,15 @@ class InvestigationStoreTest {
     store.rejectSuggestion(history, breakdown.id(), 1);
     assertThat(store.list().getFirst().pendingSuggestions()).isZero();
     assertThat(store.list().getFirst().revision()).isEqualTo(store.read(id).revision());
-    assertThat(store.read(id).suggestions(breakdown.id()).rejected()).containsExactly(1);
+    final Conversation rejected = store.read(id);
+    assertThat(rejected.suggestions(breakdown.id()).rejected()).containsExactly(1);
+    store.undoRejection(rejected, breakdown.id(), 1);
+    assertThat(store.list().getFirst().pendingSuggestions()).isOne();
+    final Conversation restored = store.read(id);
+    assertThat(store.list().getFirst().revision()).isEqualTo(restored.revision());
+    assertThat(restored.suggestions(breakdown.id()).proposal(1).title()).isEqualTo("Search");
+    assertThatThrownBy(() -> store.undoRejection(restored, breakdown.id(), 1))
+        .isInstanceOf(InvestigationConflict.class);
   }
 
   @Test
