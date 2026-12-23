@@ -130,7 +130,8 @@ class DreamWorkflowTest {
     assertThat(item(run, stale).state()).isEqualTo(State.STALE);
     assertThat(item(run, remove).previous()).contains("Old");
     assertThat(products.find(remove.entryId())).isEmpty();
-    assertThat(products.find(stale.entryId()).orElseThrow().title()).isEqualTo("Human edit");
+    assertThat(products.find(stale.entryId()).orElseThrow().memorySummary())
+        .isEqualTo("Human edit");
     assertThat(products.getMemories()).hasSize(3);
   }
 
@@ -524,6 +525,6 @@ class DreamWorkflowTest {
 
   private static DreamFinding finding(Action action, MemoryDbo entry) {
     return new DreamFinding(action, Kind.PRODUCT, Optional.of(entry.entryId()), Optional.empty(),
-        entry.title(), "", "", FIRST, "Reviewed tests", "Decision");
+        entry.memorySummary(), "", "", FIRST, "Reviewed tests", "Decision");
   }
 }

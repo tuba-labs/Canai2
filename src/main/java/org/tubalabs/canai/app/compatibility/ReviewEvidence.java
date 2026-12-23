@@ -87,7 +87,7 @@ record ReviewEvidence(Assessment assessment, Snapshot source) {
         throw new IllegalArgumentException("Unknown Knowledge entry.");
       }
     }
-    if (kind == Kind.PRODUCT && (!part.entry().isEmpty() || part.title().isBlank()
+    if (kind == Kind.PRODUCT && (!part.entry().isEmpty() || part.summary().isBlank()
         || part.category().isBlank() || part.category().contains(","))) {
       throw new IllegalArgumentException("Invalid new requirement.");
     }

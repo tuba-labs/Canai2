@@ -22,7 +22,8 @@ public record CategoryContents(String name, List<MemoryDbo> products, List<Lesso
     final List<MemoryDbo> products = cache.all().stream()
         .filter(item -> includes(item.category(), key))
         .map(item -> cache.snapshot().products().getOrDefault(item.entryId(), item))
-        .sorted(Comparator.comparing(MemoryDbo::entryId)).toList();
+        .sorted(Comparator.comparing(MemoryDbo::memorySummary, String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(MemoryDbo::entryId)).toList();
     final List<LessonDbo> lessons = cache.lessons().list().stream()
         .filter(item -> includes(item.categories(), key)).toList();
     final CategoryInstructionsDbo document = cache.instructions().getOrDefault(key,

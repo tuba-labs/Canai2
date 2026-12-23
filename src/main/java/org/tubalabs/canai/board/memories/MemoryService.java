@@ -22,17 +22,17 @@ public interface MemoryService {
     return getMemories().stream().filter(product -> product.entryId().equals(id)).findFirst();
   }
 
-  default MemoryDbo createProduct(String title, List<String> categories, String body) {
+  default MemoryDbo createProduct(String summary, List<String> categories, String body) {
     final UUID id = UUID.randomUUID();
-    final MemoryDbo product = MemoryDbo.draft(id + ".md", categories, body)
-        .toBuilder().title(title).entryId(id).build();
+    final MemoryDbo product = MemoryDbo.draft(id + ".md", categories, summary, body)
+        .toBuilder().entryId(id).build();
     saveMemory(product);
     return aliases().product(product);
   }
 
-  default void rename(UUID id, String title) {
+  default void rename(UUID id, String summary) {
     final MemoryDbo current = find(id).orElseThrow();
-    saveReviewed(current.toBuilder().title(title).build(), current.revision());
+    saveReviewed(current.toBuilder().memorySummary(summary).build(), current.revision());
   }
 
   /** Loads the approved catalog with support for legacy files. */

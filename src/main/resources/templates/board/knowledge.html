@@ -54,7 +54,6 @@
          th:text="${knowledgeNotice}"></p>
       <details open th:if="${draft != null and (unavailable == true or (selected == null and creating != true))}">
         <summary>Unsaved changes</summary>
-        <p th:text="${draft.title()}"></p>
         <p th:text="${draft.summary()}"></p>
         <p th:text="${draft.categories()}"></p>
         <pre th:text="${draft.body()}"></pre>
@@ -75,7 +74,7 @@
               <a th:each="item : ${entries}"
                  th:href="@{/r/{id}/knowledge(id=${board.id},entry=${item.entryId()},category=${category},text=${text})}"
                  th:attr="aria-current=${item == selected ? 'page' : null}"
-                 th:text="${item.title()}"></a>
+                 th:text="${item.memorySummary()}"></a>
             </nav>
             <th:block th:if="${creating or selected != null}">
               <form th:replace="~{fragments/knowledge :: editor}"></form>
