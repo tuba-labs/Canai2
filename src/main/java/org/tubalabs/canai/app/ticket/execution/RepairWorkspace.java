@@ -55,8 +55,7 @@ record RepairWorkspace(GitTicketWorkspace git, Path board, Path directory, Strin
     if (operation == Operation.CHECKOUT) {
       git.restoreBase(board, directory, branch);
     }
-    final Checkout checkout = git.open(board, directory, branch, source.commit(), false,
-        Optional.empty());
+    final Checkout checkout = git.open(board, directory, branch, source.commit(), false);
     if (!checkout.branch().equals(branch) || !checkout.directory().equals(directory)
         || failure.stage() == TicketStatus.RUNNING.substate().DESIGNING
             && !checkout.head().equals(checkout.base())

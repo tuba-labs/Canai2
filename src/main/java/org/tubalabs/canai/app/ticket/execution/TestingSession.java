@@ -77,8 +77,7 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
     if (published.isPresent()) {
       return "PUBLISHED " + published.orElseThrow();
     }
-    final Checkout checkout = git.open(plan.board(), directory, branch, target, false,
-        Optional.empty());
+    final Checkout checkout = git.open(plan.board(), directory, branch, target, false);
     final Optional<String> pending = git.pending(directory);
     if (ticket.type() == TicketType.SEQUENTIAL && ticket.responseVersion() == 0
         && saved.isEmpty() && pending.isEmpty()) {
@@ -145,8 +144,7 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
     final MergeRefs refs = saved.inputs().filter(input -> input.source().equals(source)
         && input.target().equals(target)).orElseThrow(GitFailure.CHECKPOINT_CHANGED::failure);
     TicketMergePlan.checkBranches(branches, ticket, refs);
-    final Checkout checkout = git.open(plan.board(), directory, refs.sourceBranch(), target, false,
-        Optional.empty());
+    final Checkout checkout = git.open(plan.board(), directory, refs.sourceBranch(), target, false);
     if (!source.equals(checkout.head())) {
       throw GitFailure.SOURCE_CHANGED.failure();
     }

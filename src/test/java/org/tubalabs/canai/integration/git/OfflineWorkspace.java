@@ -26,9 +26,6 @@ final class OfflineWorkspace {
     this.graph = graph;
     doAnswer(call -> open(call.getArgument(1), call.getArgument(2), call.getArgument(3),
         call.getArgument(4))).when(workspace).open(any(), any(), any(), any(), anyBoolean());
-    doAnswer(call -> workspace.open(call.getArgument(0), call.getArgument(1), call.getArgument(2),
-        call.getArgument(3), call.getArgument(4))).when(workspace)
-        .open(any(), any(), any(), any(), anyBoolean(), any());
     doAnswer(call -> current(call.getArgument(0)).reworkTarget()).when(workspace).pending(any());
     doAnswer(call -> rework(call.getArgument(1), call.getArgument(2), call.getArgument(3)))
         .when(workspace).rework(any(), any(), any(), any());

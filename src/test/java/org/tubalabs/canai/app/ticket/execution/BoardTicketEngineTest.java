@@ -392,6 +392,7 @@ class BoardTicketEngineTest {
         .thenReturn(new Heads(Optional.of(BASE)));
     readiness = new BoardReadiness(boards, settings, sync,
         new org.tubalabs.canai.app.jobs.JobHistory());
+    doCallRealMethod().when(git).open(any(), any(), any(), any(), anyBoolean());
     when(git.open(any(), any(), anyString(), anyString(), anyBoolean(), any())).thenAnswer(call ->
         new Checkout(Files.createDirectories(call.getArgument(1)), call.getArgument(2),
             BASE, BASE));
