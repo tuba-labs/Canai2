@@ -1,0 +1,2 @@
+Reused the Windows integration checks during standby preparation and interrupted publication. The combined-source probe separately supplied pending and retiring receipts.
+Observed: All required releases remained available during handover. Cleanup deferred while either receipt existed, and reconciliation stopped the retiring JVM before removing its obsolete JAR.

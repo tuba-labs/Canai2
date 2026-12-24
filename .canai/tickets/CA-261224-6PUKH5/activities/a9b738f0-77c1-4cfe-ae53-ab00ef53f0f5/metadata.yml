@@ -1,0 +1,10 @@
+ticketId: "CA-261224-6PUKH5"
+id: "a9b738f0-77c1-4cfe-ae53-ab00ef53f0f5"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a5ec6bb1-0216-4363-9b01-2c7b563e8540"
+interval:
+  startMs: 350148
+  endMs: 368074
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

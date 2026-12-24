@@ -1,0 +1,2 @@
+ObservationMigrationTest introduced a conflicting destination, simulated interruption during source cleanup, reopened the store and retried migration. It also restored an unavailable snapshot.
+Observed: Failed verification retained the originals. Overlapping layouts counted each identity once, and retry removed verified originals without duplicating records.

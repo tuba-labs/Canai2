@@ -1,0 +1,10 @@
+ticketId: "CA-261224-469VSL"
+id: "31453a21-74bf-4f61-bd91-0f3b5297e46f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "0b1d3276-26e8-47f2-bc0f-071ff38b277f"
+interval:
+  startMs: 222544
+  endMs: 234035
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

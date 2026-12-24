@@ -1,0 +1,18 @@
+ticketId: "CA-261224-6PUKH5"
+id: "f5041b54-7de3-4baa-9b7d-681823db7254"
+successfullyCalled: true
+timestamp: "2026-12-24T19:22:14.074022Z"
+tokenUse:
+  inputTokens: 4474
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 2740
+  testMs: 0
+  commandMs: 0
+  modelMs: 817
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00045140"

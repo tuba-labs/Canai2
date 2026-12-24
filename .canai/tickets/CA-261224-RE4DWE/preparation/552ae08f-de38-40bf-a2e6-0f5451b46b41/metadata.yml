@@ -1,0 +1,13 @@
+ticketId: "CA-261224-RE4DWE"
+id: "552ae08f-de38-40bf-a2e6-0f5451b46b41"
+timing:
+  started: "2026-12-24T19:13:02.325435800Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 13991
+    STARTUP: 1725
+    MODEL_REQUEST: 15716
+    INVOCATION: 13991
+    LAUNCH: 23
+    PROMPT: 154

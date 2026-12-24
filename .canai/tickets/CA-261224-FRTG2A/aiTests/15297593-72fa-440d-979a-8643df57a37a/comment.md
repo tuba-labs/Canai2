@@ -1,0 +1,2 @@
+ObservationMigrationTest compared complete VersionStatistics records before and after migration and reopening. KnowledgeStatisticsTest and MemoryControllerTest checked usage results, ratings and displayed version comparisons.
+Observed: Complete observation records, version associations, timestamps, engines and ratings survived migration. Used, omitted, unknown and discovered results retained their distinctions and the prior version retained its 50% usage rate.

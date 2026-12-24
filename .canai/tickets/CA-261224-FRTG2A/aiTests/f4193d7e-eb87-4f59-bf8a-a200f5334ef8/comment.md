@@ -1,0 +1,2 @@
+KnowledgeStatisticsTest, CategoryHistoryTest and ObservationMigrationTest exercised pending and completed writes, migrated pending records, older rolled parts and repeated exchanges.
+Observed: Completion replaced the pending observation. Repeated requests and responses preserved the completed result without adding records or changing counts.

@@ -1,0 +1,10 @@
+ticketId: "CA-261224-METQ28"
+id: "2a9cf2ed-f910-4cb7-856f-b82a9e7348ba"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "75c30c1c-d68a-4094-ad5d-928368126fef"
+interval:
+  startMs: 142470
+  endMs: 147028
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

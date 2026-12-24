@@ -1,0 +1,18 @@
+ticketId: "CA-261224-U83CYD"
+id: "c35cc6b7-de22-4e32-90ab-c3d8bdc90ea3"
+successfullyCalled: true
+timestamp: "2026-12-24T19:17:53.1009547Z"
+tokenUse:
+  inputTokens: 4903
+  cachedInputTokens: 0
+  outputTokens: 12
+timing:
+  elapsedMs: 2866
+  testMs: 0
+  commandMs: 0
+  modelMs: 871
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00049630"

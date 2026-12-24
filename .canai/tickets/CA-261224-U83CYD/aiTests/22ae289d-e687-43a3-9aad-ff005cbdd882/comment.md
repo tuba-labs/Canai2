@@ -1,0 +1,2 @@
+The Windows integration exercised failed builds, readiness and activation failures, interrupted publication and failed agent upgrades. The combined-source probe checked an unfinished upgrade receipt.
+Observed: Failures preserved the serving owner and recovery artifacts. An unfinished upgrade prevented deletion, and successful recovery subsequently freed obsolete releases.

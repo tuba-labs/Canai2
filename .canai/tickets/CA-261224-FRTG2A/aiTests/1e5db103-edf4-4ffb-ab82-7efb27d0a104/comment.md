@@ -1,0 +1,2 @@
+CategoryHistoryTest exercised UTF-8 byte boundaries and pending completion. GitBoardHistoryIT#synchronizesRolledKnowledgeHistory filled a production-size part, triggered rollover and synchronized through an isolated local Git repository.
+Observed: The combined history exceeded 50 MiB while each individual part remained within the limit. Both parts survived checkout byte for byte, and reopening returned the complete observation count without duplicate exchange IDs.

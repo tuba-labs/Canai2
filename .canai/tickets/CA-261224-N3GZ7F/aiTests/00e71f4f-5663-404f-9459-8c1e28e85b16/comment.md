@@ -1,0 +1,2 @@
+Reran delayed-response and repeated-click browser checks plus empty-result, invalid-reply and disabled-Knowledge controller scenarios.
+Observed: Modal progress appeared and repeated clicks generated one request. Successful results linked to Proposed in a new tab. Empty results and failures displayed distinct messages, and focus and controls recovered. Disabling Knowledge removed the action and rejected direct requests.

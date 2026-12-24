@@ -1,0 +1,15 @@
+ticketId: "CA-261224-FRTG2A"
+id: "e296a1ad-5654-4157-8e46-fceefdb74275"
+successfullyCalled: true
+timestamp: "2026-12-24T19:12:07.5276223Z"
+tokenUse:
+  inputTokens: 12083992
+  cachedInputTokens: 11934181
+  outputTokens: 30986
+sessionId: "01a2a962-b362-7882-9649-d68ac7df3beb"
+timing:
+  elapsedMs: 1380063
+  testMs: 523342
+  commandMs: 18057
+  modelMs: 745265
+  resourceWaitMs: 6571

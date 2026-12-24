@@ -1,0 +1,1 @@
+With an empty catalog, discovery uses evidence from across the project to propose meaningful subjects with distinct purposes. A folder or cosmetic variation alone does not justify a category.

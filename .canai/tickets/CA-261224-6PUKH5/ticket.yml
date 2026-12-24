@@ -1,5 +1,5 @@
 id: "CA-261224-6PUKH5"
-version: 2
+version: 8
 title: "Settings panel at /settings should have a border and use the background color\
   \ form todo column"
 priority: "MEDIUM"

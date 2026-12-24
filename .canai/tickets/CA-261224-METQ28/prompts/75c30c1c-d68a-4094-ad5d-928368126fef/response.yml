@@ -1,0 +1,20 @@
+ticketId: "CA-261224-METQ28"
+id: "75c30c1c-d68a-4094-ad5d-928368126fef"
+successfullyCalled: true
+timestamp: "2026-12-24T19:18:02.5824414Z"
+tokenUse:
+  inputTokens: 1777822
+  cachedInputTokens: 1716543
+  outputTokens: 6943
+sessionId: "01a2a977-8228-7ed1-bc6e-d322062d3b2f"
+timing:
+  elapsedMs: 371645
+  testMs: 8674
+  commandMs: 21473
+  modelMs: 204872
+  resourceWaitMs: 80596
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.45456920"

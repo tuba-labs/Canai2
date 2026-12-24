@@ -1,0 +1,2 @@
+Reused overlapping launcher, competing upgrade request, stale owner and invalid agent path scenarios. Rechecked mismatched agent identity on the combined source.
+Observed: Competing and stale requests could not perform cleanup. A mismatched agent identity deferred cleanup and preserved all 298 fixture JARs.

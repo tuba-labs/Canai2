@@ -1,0 +1,23 @@
+id: "CA-261224-RE4DWE"
+version: 2
+title: "Yolo - urestricted codex access"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-24T19:12:58.4255416Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

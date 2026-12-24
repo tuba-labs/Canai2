@@ -1,0 +1,1 @@
+A ticket mentioning only Brukawearer can match Enemy-SandMaster before design or implementation. Discovery recognizes the same name and avoids proposing a duplicate. Unrelated or ambiguous terms can yield no match.

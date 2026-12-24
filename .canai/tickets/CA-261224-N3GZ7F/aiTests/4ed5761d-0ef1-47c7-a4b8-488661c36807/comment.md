@@ -1,0 +1,2 @@
+Reran the offline controller fixture with mixed findings and verified the rendered prompt, read-only harness request and knowledge search contract.
+Observed: The investigation received Enemy-OrcDrummer, its Percussion alias, saved guidance and existing knowledge. Only the relevant new rule entered the queue. Unrelated, duplicate, technical and unsupported findings were excluded.

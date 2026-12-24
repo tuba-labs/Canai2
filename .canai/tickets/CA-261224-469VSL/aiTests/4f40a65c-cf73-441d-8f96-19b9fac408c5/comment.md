@@ -1,0 +1,2 @@
+Ran emptyCatalogGetsCrossProjectEvidenceBeforeTheFirstBatch with a 67-file offline project. Verified exported evidence, rendered distinction criteria and staged discovery findings using a simulated reply.
+Observed: The first batch received evidence from later documentation, definitions and tests alongside cosmetic variants. Separate combat and drummer purposes carried forward without creating skin categories or changing the catalog. Live model judgment was not exercised.

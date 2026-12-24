@@ -1,0 +1,2 @@
+The Windows integration kept an offline agent task active across application replacements and exercised hook and managed agent upgrades. The combined-source probe also simulated the final consumer changing releases.
+Observed: The original service and its task survived ordinary deployments with their JAR intact. Verified upgrades allowed the previous JAR to be removed after the final consumer exited.

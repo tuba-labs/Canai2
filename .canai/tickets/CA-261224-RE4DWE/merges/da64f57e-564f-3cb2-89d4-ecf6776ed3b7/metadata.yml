@@ -1,0 +1,9 @@
+ticketId: "CA-261224-RE4DWE"
+id: "da64f57e-564f-3cb2-89d4-ecf6776ed3b7"
+source: "ac8663f7551381e9b78410e64be051f10368fea1"
+inputs:
+  sourceBranch: "canai/CA-261224-RE4DWE"
+  source: "ac8663f7551381e9b78410e64be051f10368fea1"
+  targetBranch: "test"
+  target: "b9718760ccb5e212a108ef371ee3557617b149e0"
+publicationIteration: 1

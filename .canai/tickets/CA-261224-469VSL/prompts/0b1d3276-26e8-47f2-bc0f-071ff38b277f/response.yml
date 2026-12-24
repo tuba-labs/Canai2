@@ -1,0 +1,20 @@
+ticketId: "CA-261224-469VSL"
+id: "0b1d3276-26e8-47f2-bc0f-071ff38b277f"
+successfullyCalled: true
+timestamp: "2026-12-24T19:12:57.4610012Z"
+tokenUse:
+  inputTokens: 1848643
+  cachedInputTokens: 1785322
+  outputTokens: 4112
+sessionId: "01a2a970-fa5c-7810-8c02-793d88dc9319"
+timing:
+  elapsedMs: 494500
+  testMs: 203306
+  commandMs: 9454
+  modelMs: 133504
+  resourceWaitMs: 102606
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.38517680"
