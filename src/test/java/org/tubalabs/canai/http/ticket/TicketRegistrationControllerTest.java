@@ -688,7 +688,7 @@ class TicketRegistrationControllerTest {
     assertThat(html).containsSubsequence("id=\"current-subtask\"", "data-status=\"Failed\"",
         "2. Alpha");
     assertThat(html).contains("id=\"subtasks-report\"", "Items 1 to 50 of 30000",
-        "Attempt 1", "Missing label", "Ask AI", ">Retry<",
+        "Subtask failed · 0 retries", "Attempt 1", "Missing label", "Ask AI", ">Retry<",
         "Skip subtask", "Skip all failing subtasks after N retries", "Cancel all",
         "Stop here and merge").doesNotContain(">Cancel ticket<", "name=\"subtasks\"");
     if (card) {
@@ -1436,7 +1436,9 @@ class TicketRegistrationControllerTest {
     final String root = "/r/cards/";
     final String html = mvc.perform(get(root)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
-    assertThat(html).contains("Inspect error", "Inspect reply", "Retry failed (4)");
+    assertThat(html).contains("Inspect error", "Inspect reply", "Retry failed (4)",
+        "Execution failed · 0 retries", "Invalid AI reply · 0 retries",
+        "Publication needs attention · 1 retry");
     final String selected = cardRetry(html, first);
     mvc.perform(post(root + "tickets/retry-card").param("failure", selected))
         .andExpect(status().isForbidden());
@@ -1464,6 +1466,10 @@ class TicketRegistrationControllerTest {
       submitCard(mvc, root, cardRetry(html, id), "", true);
       assertThat(store.currentRetry(id).orElseThrow().id()).isEqualTo(current);
     }
+    mvc.perform(get(root)).andExpect(content().string(containsString(
+        "Publication needs attention · 2 retries")));
+    mvc.perform(get(root + "tickets/" + publication)).andExpect(content().string(containsString(
+        "Publication needs attention · 2 retries")));
   }
 
   private static String cardRetry(String html, TicketId id) {
@@ -1782,7 +1788,8 @@ class TicketRegistrationControllerTest {
     store.retryExecution(id, ticket.version(), request.id());
     final String queued = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
-    assertThat(queued).contains("Retry queued").doesNotContain("Choose Retry");
+    assertThat(queued).contains("Retry queued", "publication failed · 1 retry")
+        .doesNotContain("Choose Retry");
     assertThat(diagnosticText(queued)).contains("already queued");
   }
 
@@ -1848,7 +1855,8 @@ class TicketRegistrationControllerTest {
         .getResponse().getContentAsString();
     assertThat(html).contains("Draft recovery ticket", "recovery=" + id + "." + ticket.version()
         + "." + request.id());
-    assertThat(failed).contains("Draft recovery ticket", "." + cleanup.id() + ".0")
+    assertThat(failed).contains("Cleanup failed · 0 retries", "Draft recovery ticket",
+        "." + cleanup.id() + ".0")
         .doesNotContain("." + request.id() + ".0");
     final String cleanupReference = id + "." + store.metadata(id).version() + "."
         + cleanup.id() + ".0";
