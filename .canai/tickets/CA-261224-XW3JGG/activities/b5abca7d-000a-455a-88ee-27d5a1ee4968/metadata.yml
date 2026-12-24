@@ -1,0 +1,10 @@
+ticketId: "CA-261224-XW3JGG"
+id: "b5abca7d-000a-455a-88ee-27d5a1ee4968"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "fd0c66eb-0c92-42a4-a092-bcd4ce45d337"
+interval:
+  startMs: 1465299
+  endMs: 1502712
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

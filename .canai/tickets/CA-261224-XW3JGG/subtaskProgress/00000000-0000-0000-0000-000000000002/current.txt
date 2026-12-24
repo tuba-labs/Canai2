@@ -1,1 +1,1 @@
-board/prompts/InvestigationPromptTest.java — Use isolated chat facts for prompt variants. Keep category reload and retry checks.
+http/ticket/TicketRewriteControllerTest.java — Control timeout and late replies explicitly. Keep registration during a pending rewrite.
