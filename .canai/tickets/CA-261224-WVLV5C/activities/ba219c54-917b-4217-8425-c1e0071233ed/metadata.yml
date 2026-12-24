@@ -1,0 +1,10 @@
+ticketId: "CA-261224-WVLV5C"
+id: "ba219c54-917b-4217-8425-c1e0071233ed"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "28503eaf-c68a-4398-8ad0-b866d9a66e4e"
+interval:
+  startMs: 125713
+  endMs: 146421
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

@@ -1,0 +1,2 @@
+Ran scopeAndPreservation against the testing target and reviewed the complete diff.
+Observed: Only root AGENTS.md changed. Removing the single insertion restored the original text exactly, including compatibility, handover and testing instructions.

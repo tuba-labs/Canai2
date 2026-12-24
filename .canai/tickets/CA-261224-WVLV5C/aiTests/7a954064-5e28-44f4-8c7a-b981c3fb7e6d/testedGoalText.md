@@ -1,0 +1,1 @@
+The guidance explains why an MCP input schema cannot require a tool call and rules out relying on tool calls or parsing free-form prose for required final results.

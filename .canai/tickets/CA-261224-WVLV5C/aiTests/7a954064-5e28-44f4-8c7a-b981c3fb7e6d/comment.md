@@ -1,0 +1,2 @@
+Ran toolLimits to check both the input schema explanation and the prohibition.
+Observed: The text explains that validation depends on a call being made and forbids relying on calls or parsing free-form prose for required final results.
