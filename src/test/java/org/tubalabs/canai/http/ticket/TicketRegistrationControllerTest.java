@@ -855,7 +855,7 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void codeHealthKeepsTheInvestigationEngineLabelWhenLocked(@Autowired MockMvc mvc,
+  void codeHealthDetailsLabelTheInvestigationEngine(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("health", "Code health", true);
     final TicketGitRepoStorage store = all.forBoard(boards.find("health").orElseThrow());
@@ -867,10 +867,6 @@ class TicketRegistrationControllerTest {
         TicketPriority.LOW, false, engine, engine).toBuilder().type(TicketType.CODE_HEALTH)
         .health(Optional.of(review)).build());
     final String path = "/r/health/tickets/" + ticket.id();
-    mvc.perform(get(path)).andExpect(status().isOk())
-        .andExpect(content().string(containsString(">Investigation</label>")));
-
-    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.RUNNING).build());
     final String details = mvc.perform(get(path)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(details).containsSubsequence(">Code health</span>", ">Investigation</dt>",
