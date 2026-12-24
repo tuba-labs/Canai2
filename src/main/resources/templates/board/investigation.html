@@ -183,14 +183,14 @@
         <label><input type="checkbox" name="regex"> Regex</label>
       </div>
       <div class="context-filters">
-        <label>Source<select name="source">
+        <div><label for="context-source">Source</label><select id="context-source" name="source">
           <option value="">All sources</option>
           <option value="ticket">Tickets</option>
           <option value="product">Product knowledge</option>
           <option value="lesson">Lessons</option>
           <option value="category">Categories</option>
           <option value="investigation">Investigations</option>
-        </select></label>
+        </select></div>
         <label>Field<select name="field">
           <option value="">All text</option>
           <option value="title">Title or summary</option>
@@ -204,22 +204,25 @@
       <details>
         <summary>Category, status and dates</summary>
         <div class="context-filters">
-          <label>Category<select name="category"><option value="">Any category</option></select></label>
-          <label>Status<select name="status">
+          <div>
+            <label for="context-category">Category</label>
+            <select id="context-category" name="category"><option value="">Any category</option></select>
+          </div>
+          <div><label for="context-status">Status</label><select id="context-status" name="status">
             <option value="">Any status</option>
             <option value="TODO">To do</option>
             <option value="RUNNING">Running</option>
             <option value="TEST">Test</option>
             <option value="DONE">Done</option>
-          </select></label>
-          <label>Created from<input type="date" name="from"></label>
-          <label>Through<input type="date" name="through"></label>
-          <label>Archive<select name="archive">
+          </select></div>
+          <label>Created from<input type="date" name="from" aria-describedby="context-days"></label>
+          <label>Through<input type="date" name="through" aria-describedby="context-days"></label>
+          <div><label for="context-archive">Archive</label><select id="context-archive" name="archive">
             <option value="">All</option>
             <option value="false">Active</option>
             <option value="true">Archived</option>
-          </select></label>
-          <span class="chat-info">Dates include both days in UTC.</span>
+          </select></div>
+          <span class="chat-info" id="context-days">Dates include both days in UTC.</span>
         </div>
       </details>
       <div class="context-summary">
@@ -234,13 +237,14 @@
       </div>
     </form>
   </dialog>
-  <dialog id="ticket-options" th:unless="${chat.yolo}">
+  <dialog id="ticket-options" aria-labelledby="order-title" th:unless="${chat.yolo}">
     <form method="dialog" th:object="${ticketOrder}">
       <template th:replace="~{fragments/engine-choice :: models}"></template>
-      <h2>Create tickets</h2>
-      <label class="settings-row" th:unless="${#lists.isEmpty(ticketTemplates)}">
-        <span class="settings-label">Ticket template</span>
-        <select name="template">
+      <h2 id="order-title">Create tickets</h2>
+      <p class="board-form-error" role="alert" id="order-error" tabindex="-1" hidden></p>
+      <div class="settings-row" th:unless="${#lists.isEmpty(ticketTemplates)}">
+        <label class="settings-label" for="order-template">Ticket template</label>
+        <select name="template" id="order-template">
           <option value="">No template</option>
           <option th:each="item : ${ticketTemplates}" th:value="${item.id}" th:text="${item.name}"
                   th:disabled="${item.ticketType?.name() == 'YOLO' && !yolo.enabled}"
@@ -252,7 +256,7 @@
                     data-implementation-model=${item.implementationEngine?.mode?.modelName},
                     data-implementation-effort=${item.implementationEngine?.effort}"></option>
         </select>
-      </label>
+      </div>
       <p class="settings-note" id="order-template-note" hidden></p>
       <p th:if="${yolo.enabled}" id="order-yolo-warning" class="yolo-warning" role="alert" hidden>
         YOLO tickets stay unready, even with Mark ready.
@@ -265,9 +269,9 @@
           <span class="settings-note">Leave unresolved decisions as open questions.</span>
         </span>
       </label>
-      <div class="settings-row" role="group" aria-labelledby="ticket-mode">
+      <div class="settings-row">
         <span id="ticket-mode" class="settings-label">Output</span>
-        <div class="settings-control">
+        <div class="segments" role="radiogroup" aria-labelledby="ticket-mode">
           <label><input type="radio" name="interview" value="SINGLE" checked> One ticket</label>
           <label><input type="radio" name="interview" value="BREAKDOWN"> Suggest a breakdown</label>
         </div>
@@ -287,8 +291,8 @@
         <span class="settings-label">Maximum tickets</span>
         <span class="settings-control">
           <input type="number" name="maximum" min="1" max="2147483647" step="1"
-                 th:value="*{maximum}" required disabled>
-          <span class="settings-note">Includes prerequisites across all batches.</span>
+                 th:value="*{maximum}" aria-describedby="maximum-help" required disabled>
+          <span class="settings-note" id="maximum-help">Includes prerequisites across all batches.</span>
         </span>
       </label>
       <div class="settings-row order-execution">
@@ -342,7 +346,7 @@
           <button type="button" class="primary-action" data-register>Register ticket</button>
         </div>
       </footer>
-      <dialog class="proposal-details" aria-label="Ticket suggestion">
+      <dialog class="proposal-details">
         <header class="chat-heading">
           <h2>Ticket suggestion</h2>
           <button type="button" class="secondary-action">Close</button>

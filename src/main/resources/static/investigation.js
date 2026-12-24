@@ -10,7 +10,7 @@ import { watchInvestigation } from "./investigation-events.js";
 import { investigationExpertise } from "./investigation-expertise.js";
 import { contextPicker } from "./investigation-picker.js";
 import { contextFooter, latestContext } from "./investigation-context.js";
-import { element, button, review, diagrams } from "./investigation-review.js";
+import { element, button, review, diagrams, confirmInvestigationDeletion } from "./investigation-review.js";
 import { forgetReplies, watchReplies } from "./investigation-visibility.js";
 import { attachmentId } from "./ticket-attachments.js";
 import { onFilePaste } from "./attachment-paste.js";
@@ -36,7 +36,7 @@ const observeReplies = watchReplies(page.dataset.board, chatId, transcript);
 const notifyChanges = conversationNotifications(page.dataset.board, chatId, setupSounds(),
   Number(page.dataset.answerCount));
 const options = byId("ticket-options");
-if (options) setupOrder(options, byId("suggest"));
+if (options) setupOrder(options, byId("suggest"), submitOrder);
 const interview = options && interviewComposer(composer, updateActions, post);
 const jump = byId("jump-bottom");
 let chat;
@@ -317,24 +317,17 @@ if (options) byId("draft-now").onclick = async () => {
     follow();
   }
 };
-if (options) options.querySelector("form").onsubmit = async event => {
-  if (event.submitter.value === "cancel") return;
-  event.preventDefault();
-  options.close();
-  if (byId("suggest").disabled || chat.interview) return;
-  const form = new FormData(event.target);
-  if (byId("skip-interview").checked) {
-    form.set("kind", form.get("interview"));
-    form.delete("interview");
-  }
+async function submitOrder(form, report) {
+  if (chat.interview) return false;
   const selection = new FormData(composer).getAll("categories");
   for (const name of selection.length ? selection : [""]) form.append("categories", name);
-  if (await post("messages", form)) {
-    if (event.target.elements.automatic.checked) event.target.elements.automatic.click();
+  const accepted = await post("messages", form, report);
+  if (accepted) {
     pinned = true;
     follow();
   }
-};
+  return accepted;
+}
 byId("rename").onclick = () => {
   const title = prompt("Investigation title", chat.title);
   if (title?.trim()) post("update", { title, archived: chat.archived });
@@ -344,11 +337,12 @@ byId("archive").onclick = async () => {
   if (await post("update", { title: chat.title, archived }) && archived) back();
 };
 byId("trash").onclick = async () => {
-  if (!confirm("Delete this investigation, its messages and files? Created tickets will remain.")) {
+  const revision = chat.revision;
+  if (!await confirmInvestigationDeletion(chat, byId("chat-menu").querySelector("summary"))) return;
+  if (revision !== chat.revision || byId("trash").disabled) {
+    error("The investigation changed. Review the conversation before deleting.");
     return;
   }
-  if (chat.interview && !confirm("An interview is in progress. "
-      + "You won't be able to resume it. Delete anyway?")) return;
   if (await post("trash")) {
     forgetReplies(page.dataset.board, chatId);
     back();

@@ -24,6 +24,12 @@ function fixture(posts, file) {
     const card = readFileSync(template, "utf8").match(/<template id="ticket-proposal"[\s\S]*?<\/template>/);
     html = html.replace("<!-- card -->", card[0]);
   }
+  if (file === "investigation-controls.html") {
+    const template = new URL("../../main/resources/templates/board/investigation.html", import.meta.url);
+    const view = readFileSync(template, "utf8");
+    html = html.replace("<!-- dialogs -->", view.slice(view.indexOf('<dialog th:if="${canAddContext}"'),
+      view.indexOf('<template id="ticket-proposal"')));
+  }
   const finished = Promise.withResolvers();
   return createServer(async (request, response) => {
     const url = request.url;
@@ -87,7 +93,7 @@ async function runBrowser(t, file, posts) {
   const { stdout } = await promisify(execFile)(browser, [
     "--headless=new", "--no-first-run", "--disable-background-networking", "--disable-extensions",
     "--user-data-dir=" + profile, "--dump-dom",
-    ...(["dialogs.html", "restart-forms.html", "suggestions.html"].includes(file)
+    ...(["dialogs.html", "restart-forms.html", "suggestions.html", "investigation-controls.html"].includes(file)
       ? [] : ["--virtual-time-budget=5000"]),
     "http://127.0.0.1:" + server.address().port + page
   ], { windowsHide: true, timeout: 30000 });
@@ -95,6 +101,11 @@ async function runBrowser(t, file, posts) {
 }
 
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
+
+test("Investigation dialogs preserve context and ticket drafts", options, async t => {
+  const stdout = await runBrowser(t, "investigation-controls.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
 
 test("suggestion decisions preserve per-type flags and wait for confirmation", options, async t => {
   const stdout = await runBrowser(t, "suggestions.html", []);

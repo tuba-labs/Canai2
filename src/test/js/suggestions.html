@@ -60,11 +60,19 @@
   update([], "restored");
   const history = review(turn, [], "board");
   page.append(history.area);
-  history.area.querySelector("h3 button").click();
-  const details = history.area.querySelector("dialog:modal");
+  const title = history.area.querySelector("h3 button");
+  title.click();
+  const details = page.querySelector("dialog:modal");
   check(!history.area.querySelector("footer") && details.querySelector("textarea").readOnly,
     "Keep history read-only");
+  check(details.ariaLabelledByElements[0] === document.activeElement
+    && document.activeElement.textContent === "Ticket suggestion", "Read suggestion first");
+  const refreshed = review(turn, [], "board");
+  history.area.replaceWith(refreshed.area);
+  const closed = new Promise(resolve => details.addEventListener("close", resolve));
   details.close();
+  await closed;
+  check(document.activeElement === refreshed.area.querySelector("h3 button"), "Return to new card");
   result.textContent = "Passed";
   await fetch("/dialogs-finished");
 </script>

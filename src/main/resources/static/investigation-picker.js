@@ -1,6 +1,9 @@
 import { element, button } from "./investigation-review.js";
 import { filterContext } from "./investigation-filter.js";
 import { withProgress } from "./request-progress.js";
+import { openDialog } from "./dialogs.js";
+import { clearFieldError, revealError, showFieldError } from "./field-errors.js";
+import { renderChoice } from "./single-choice.js";
 
 const kinds = { ticket: "Ticket", product: "Product knowledge", lesson: "Lesson",
   category: "Category", investigation: "Investigation" };
@@ -31,6 +34,12 @@ export function contextPicker(page, text) {
   const count = document.getElementById("context-count");
   const status = dialog.querySelector("[role=status]");
   const form = dialog.querySelector("form");
+  const { category, source, query } = form.elements;
+  for (const option of source.options) option.disabled = !!option.value;
+  const sources = renderChoice(source);
+  renderChoice(form.elements.status);
+  renderChoice(form.elements.archive);
+  let invalid;
   let selected = new Map();
   let pending;
   let search;
@@ -44,9 +53,10 @@ export function contextPicker(page, text) {
     rows = snapshot.rows;
     notice = snapshot.partial ? "Some records are not cached." : "";
     for (const row of rows.filter(item => item.kind === "category")) {
-      form.elements.category.add(new Option(row.title, row.keys[0]));
+      category.add(new Option(row.title, row.keys[0]));
     }
-    for (const option of form.elements.source.options) {
+    renderChoice(category);
+    for (const option of sources.querySelectorAll("input, option")) {
       option.disabled = !!option.value && !rows.some(row => row.kind === option.value);
     }
     if (dialog.open) refresh();
@@ -99,20 +109,27 @@ export function contextPicker(page, text) {
     const filters = Object.fromEntries(new FormData(form));
     const match = await withProgress(filterContext(rows, filters, signal))
       .catch(() => ({ error: "Search unavailable." }));
-    if (signal.aborted || !match) return;
+    // Validation can reveal a dialog. Ignore work that finished after dismissal.
+    if (!dialog.open || signal.aborted || !match) return;
+    if (invalid) clearFieldError(invalid);
+    invalid = match.field && form.elements[match.field];
+    if (invalid) {
+      showFieldError(invalid, match.error);
+      revealError(invalid);
+    }
     const found = match.rows ?? [];
-    status.textContent = match.error || [found.length ? found.length + " matches" : "No matches",
-      notice].filter(Boolean).join(" · ");
+    const summary = found.length ? found.length + " matches" : "No matches";
+    status.textContent = invalid ? "" : match.error || [summary, notice].filter(Boolean).join(" · ");
     results.replaceChildren(...found.map(result));
     results.scrollTop = 0;
   }
 
-  function show() {
+  function show(opener) {
     if (dialog.open || page.dataset.yolo === "true") return;
     pending = new Map(selected);
     updateCount();
-    dialog.showModal();
-    form.elements.query.select();
+    openDialog(dialog, { opener, focus: query, fallback: () => text });
+    query.select();
     refresh();
   }
 
@@ -122,10 +139,10 @@ export function contextPicker(page, text) {
     if (!/(?:^|\s)\/addContext$/.test(text.value.slice(0, end))) return;
     text.setRangeText("", end - "/addContext".length, end, "end");
     text.dispatchEvent(new Event("input", { bubbles: true }));
-    show();
+    show(text);
   }
 
-  open.onclick = show;
+  open.onclick = () => show(open);
   text.addEventListener("input", command);
   form.oninput = event => {
     if (!event.target.name || event.isComposing) return;
@@ -134,6 +151,7 @@ export function contextPicker(page, text) {
     timer = setTimeout(refresh, event.target.type === "search" ? 120 : 0);
   };
   form.onreset = () => {
+    search?.abort();
     clearTimeout(timer);
     timer = setTimeout(refresh);
   };
@@ -143,9 +161,9 @@ export function contextPicker(page, text) {
   };
   document.getElementById("context-cancel").onclick = () => dialog.close();
   dialog.onclose = () => {
+    if (dialog.open) return;
     search?.abort();
     clearTimeout(timer);
-    text.focus();
   };
 
   return {

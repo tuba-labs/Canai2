@@ -903,6 +903,7 @@ textarea#interview-answer, .interview-comment textarea {
   max-height: 92dvh;
 }
 #ticket-options .settings-row { padding: 0; }
+#ticket-options form { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 #ticket-options .settings-control { width: 100%; min-width: 0; }
 #ticket-options .order-execution, #order-engines {
   border-top: 1px solid var(--line);
@@ -1111,6 +1112,8 @@ textarea#interview-answer, .interview-comment textarea {
   gap: .65rem;
 }
 .context-search input[type=search], .context-summary span { flex: 1; }
+.context-search, .context-summary { flex-wrap: wrap; }
+.context-search .field-error { flex-basis: 100%; }
 .context-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
@@ -1118,13 +1121,17 @@ textarea#interview-answer, .interview-comment textarea {
   align-items: center;
 }
 details .context-filters { margin-top: .65rem; }
-.context-filters label {
+.context-filters > :is(label, div) {
   display: grid;
   grid-template-columns: 6.7rem minmax(0, 1fr);
   align-items: center;
   font-size: .9rem;
 }
-#context-picker :is(input:not([type=checkbox]), select) {
+.context-filters > :is(div:has(.segments), .field-error) { grid-column: 1 / -1; }
+@media (max-width: 36rem) {
+  .context-filters > :is(label, div) { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+}
+#context-picker :is(input[type=search], input[type=date], select) {
   min-width: 0;
   font: inherit;
   color: var(--ink);
@@ -1185,6 +1192,7 @@ details .context-filters { margin-top: .65rem; }
   overflow: auto;
 }
 .save-review select { display: block; margin-block: .5rem; width: 100%; }
+.save-review .segments { margin-block: .5rem; }
 .save-review [role=alert]:empty { display: none; }
 .save-review .chat-actions { border-top: 1px solid var(--line); padding-top: .9rem; }
 .save-review .chat-actions > :first-child:not(.review-reject) { margin-inline-end: auto; }

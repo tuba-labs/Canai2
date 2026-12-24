@@ -1,8 +1,12 @@
 import { engineChoices } from "./engine-choices.js";
+import { openDialog } from "./dialogs.js";
+import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+import { clearFieldError } from "./field-errors.js";
 import { element, button } from "./investigation-review.js";
 
-export function setupOrder(dialog, suggest) {
-  const { automatic, maximum, ready, interview } = dialog.querySelector("form").elements;
+export function setupOrder(dialog, suggest, submit) {
+  const form = dialog.querySelector("form");
+  const { automatic, maximum, ready, interview } = form.elements;
   const engines = dialog.querySelector("details");
   const skip = dialog.querySelector("#skip-interview");
   skip.onchange = update;
@@ -12,6 +16,7 @@ export function setupOrder(dialog, suggest) {
     const auto = automatic.checked;
     const single = interview.value === "SINGLE";
     maximum.disabled = !auto || single;
+    if (maximum.disabled) clearFieldError(maximum);
     document.getElementById("ticket-maximum").hidden = maximum.disabled;
     document.getElementById("registration-hint").textContent = auto
       ? "Approve one plan, then create tickets in the background. You can pause or stop between batches."
@@ -20,9 +25,9 @@ export function setupOrder(dialog, suggest) {
       skip.checked ? (auto ? "Plan now" : "Draft now")
         : auto ? "Prepare plan" : single ? "Prepare draft" : "Prepare drafts";
   }
-  const form = dialog.querySelector("form");
-  const selector = form.elements.template;
-  const selectedTemplate = () => selector?.selectedOptions[0]?.dataset || {};
+  const selector = form.elements.template && renderChoice(form.elements.template);
+  const selectedTemplate = () => selector?.selectedOptions?.[0]?.dataset
+    ?? selector?.querySelector("input:checked")?.dataset ?? {};
   const warning = dialog.querySelector("#order-yolo-warning");
   function updateWarning() {
     if (!warning || !selector) return;
@@ -32,14 +37,15 @@ export function setupOrder(dialog, suggest) {
   }
   suggest.onclick = () => {
     updateWarning();
-    dialog.showModal();
+    openDialog(dialog, { opener: suggest, focus: selector ? choiceInput(selector) : skip,
+      fallback: () => document.getElementById("transcript") });
   };
   const previous = new Map();
   function applyTemplate() {
     updateWarning();
     const preset = selectedTemplate();
     const note = document.getElementById("order-template-note");
-    note.hidden = !selector?.value;
+    note.hidden = !choiceValue(selector);
     note.textContent = (preset.type?.replaceAll("_", " ") || "Type suggested per ticket")
       + " · Template fields apply to every draft. Expertise stays unchanged.";
     function setFlag(input, value) {
@@ -72,21 +78,54 @@ export function setupOrder(dialog, suggest) {
   }
   if (selector) {
     selector.onchange = applyTemplate;
-    if (selector.value) applyTemplate();
-    form.addEventListener("reset", event => queueMicrotask(() => {
-      if (event.defaultPrevented) return;
-      for (const field of previous.keys()) field.disabled = false;
-      previous.clear();
-      applyTemplate();
-      update();
-    }));
+    if (choiceValue(selector)) applyTemplate();
   }
+  form.addEventListener("reset", event => queueMicrotask(() => {
+    if (event.defaultPrevented) return;
+    report("");
+    for (const field of previous.keys()) field.disabled = false;
+    previous.clear();
+    if (selector) applyTemplate();
+    update();
+  }));
   automatic.onchange = () => {
     if (previous.has(ready)) previous.set(ready, !automatic.checked && ready.defaultChecked);
     else ready.checked = !automatic.checked && ready.defaultChecked;
     update();
   };
   for (const radio of interview) radio.onchange = update;
+  const error = dialog.querySelector("#order-error");
+  function report(message) {
+    error.hidden = !message;
+    error.textContent = message;
+  }
+  form.addEventListener("input", () => {
+    if (!error.hidden) report("");
+  });
+  form.onsubmit = async event => {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    if (form.inert || suggest.disabled) return;
+    const data = new FormData(form);
+    if (skip.checked) {
+      data.set("kind", data.get("interview"));
+      data.delete("interview");
+    }
+    report("");
+    form.inert = true;
+    try {
+      if (await submit(data, report)) {
+        dialog.close();
+        if (automatic.checked) automatic.click();
+      } else if (!error.textContent) {
+        // Conflicts and uncertain outcomes need the conversation's recovery controls.
+        dialog.close();
+      }
+    } finally {
+      form.inert = false;
+      if (dialog.open && !error.hidden) error.focus();
+    }
+  };
   update();
 }
 

@@ -391,6 +391,9 @@ class InvestigationControllerTest {
     references.forEach(id -> selection.add("investigation:" + id));
     final UUID key = UUID.randomUUID();
     path = "/r/" + board.id() + "/investigations/" + key;
+    assertThat(body(mvc.perform(get(path + "?draft=true")).andExpect(status().isOk()).andReturn()))
+        .contains("for=\"context-source\"", "for=\"context-category\"", "for=\"context-status\"",
+            "for=\"context-archive\"", "aria-describedby=\"context-days\"", "All text");
     final String index = body(mvc.perform(get(path + "/context-index"))
         .andExpect(status().isOk()).andReturn());
     assertThat(index).contains("Only in prior messages", "Specific passage.", "Check alignment.",
@@ -2180,6 +2183,9 @@ class InvestigationControllerTest {
         .getResponse().getContentAsString(StandardCharsets.UTF_8);
     assertThat(html).contains("name=\"interview\" value=\"SINGLE\"",
         "name=\"interview\" value=\"BREAKDOWN\"", "value=\"suggest\"")
+        .contains("aria-labelledby=\"order-title\"", "id=\"order-title\">Create tickets",
+            "class=\"segments\" role=\"radiogroup\" aria-labelledby=\"ticket-mode\"",
+            "aria-describedby=\"maximum-help\"")
         .doesNotContain("value=\"draft\"", "name=\"kind\"", "id=\"order-yolo-warning\"");
     assertThat(html).contains("name=\"aiTests\" checked=\"checked\"");
     assertThat(html).containsSubsequence("id=\"ticket-proposal\"", "class=\"ticket-card\"",
@@ -4477,7 +4483,8 @@ class InvestigationControllerTest {
         .implementationEngine(new EngineChoice("codex", null, null)).ready(true).build();
     templates.save(board, new TicketTemplate(fields, List.of(), List.of()), Optional.empty());
     final String page = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
-    assertThat(page).contains("data-type=\"YOLO\"",
+    assertThat(page).contains("data-type=\"YOLO\"", "for=\"order-template\"",
+            "name=\"template\" id=\"order-template\"", "No template",
             "Each attempt requires separate human authorization.")
         .containsPattern("id=\"order-yolo-warning\"[^>]*\\bhidden\\b");
     question(mvc, "Server work");

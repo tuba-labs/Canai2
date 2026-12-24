@@ -1,5 +1,7 @@
 import { button, element } from "./investigation-review.js";
 import { beginRequest } from "./request-progress.js";
+import { openReview } from "./investigation-knowledge.js";
+import { choiceValue, renderChoice } from "./single-choice.js";
 
 export function bindCategory(label) {
   if (!label) return;
@@ -68,23 +70,13 @@ export function categoryRequest(turn, post) {
 
 async function open(line, title, suffix, render) {
   const dialog = element("dialog", "", "save-review category-review");
-  dialog.dataset.request = line.id;
-  dialog.setAttribute("aria-label", title);
   const close = button("Close", () => dialog.close());
   const header = element("header", "", "chat-heading");
   header.append(element("h2", title), close);
   const status = element("p", "Loading category…", "chat-info");
   status.setAttribute("role", "status");
   dialog.append(header, status);
-  line.closest(".investigation").append(dialog);
-  line.setAttribute("aria-expanded", "true");
-  dialog.onclose = () => {
-    const trigger = document.getElementById(line.id);
-    trigger?.setAttribute("aria-expanded", "false");
-    trigger?.focus({ preventScroll: true });
-    dialog.remove();
-  };
-  dialog.showModal();
+  openReview(dialog, line);
   const finish = beginRequest();
   try {
     const response = await fetch(location.pathname + "/category" + suffix, { cache: "no-store" });
@@ -145,12 +137,15 @@ function compare(dialog, data, change, apply, fields) {
   dialog.append(contents(selected), contents(other),
     element("p", "Existing UUID references stay in place and resolve to the surviving category. " +
       "The other category and its name aliases are permanently deleted."));
-  const label = element("label", "Surviving name");
-  const survivor = element("select");
-  for (const item of [selected, other]) survivor.add(new Option(item.name, item.name));
-  survivor.value = change.survivor;
-  label.append(survivor);
-  dialog.append(label);
+  const label = element("h3", "Surviving name");
+  label.id = "survivor-" + dialog.dataset.request;
+  const select = element("select");
+  select.setAttribute("aria-labelledby", label.id);
+  for (const { name } of [selected, other]) {
+    select.add(new Option(name, name, name === change.survivor, name === change.survivor));
+  }
+  dialog.append(label, select);
+  const survivor = renderChoice(select);
   const resolution = element("textarea");
   resolution.rows = 5;
   resolution.value = change.instructions ?? "";
@@ -161,13 +156,13 @@ function compare(dialog, data, change, apply, fields) {
   }
   const result = element("div");
   function update() {
-    fields.survivor = survivor.value;
+    fields.survivor = choiceValue(survivor);
     fields.resolution = resolution.value;
     const text = data.conflict ? resolution.value
       : change.instructions ?? (selected.instructions.trim() ? selected.instructions : other.instructions);
     apply.disabled = data.conflict && !resolution.value.trim();
-    result.replaceChildren(values("Result · " + survivor.value, text,
-      change.color ?? (survivor.value === selected.name ? color : otherColor)));
+    result.replaceChildren(values("Result · " + fields.survivor, text,
+      change.color ?? (fields.survivor === selected.name ? color : otherColor)));
   }
   survivor.onchange = resolution.oninput = update;
   update();
