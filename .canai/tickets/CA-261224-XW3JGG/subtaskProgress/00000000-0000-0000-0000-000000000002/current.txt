@@ -1,1 +1,1 @@
-http/knowledge/MemoryControllerTest.java — Exercise proposal conflicts and filters on fixtures. Keep HTTP review and archive history.
+http/ticket/TicketAdviceControllerTest.java — Script advice completions and intervening edits. Keep HTTP progress and late reply isolation.
