@@ -6,18 +6,36 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.ticket.advice.AdviceTopic;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.HarnessThread;
 
 class AdviceOwnershipTest extends AdviceFixture {
+  private final FileSystem boardFiles = InMemoryBoards.boardFiles();
+
+  @BeforeEach
+  void importedBoard() throws IOException {
+    // AdviceFixture has already bound local ownership receipts to its native runtime.
+    checkout = Files.createDirectory(boardFiles.getPath("/board"));
+    open();
+  }
+
+  @AfterEach
+  void closeBoard() throws IOException {
+    boardFiles.close();
+  }
+
   @Test
   void anImportedWorkflowSessionCannotForkAnotherTicketsThread() throws IOException {
     final AdviceTopic first = questions(Optional.of(original.toString())).getFirst();
@@ -29,6 +47,8 @@ class AdviceOwnershipTest extends AdviceFixture {
         .resolve("response.yml");
     Files.writeString(response, Files.readString(response)
         .replace(replacement.toString(), original.toString()));
+    assertThat(Files.readString(response)).contains(original.toString())
+        .doesNotContain(replacement.toString());
     open();
     ask(copied);
     assertThat(sent.getFirst().thread()).isEmpty();
@@ -64,6 +84,7 @@ class AdviceOwnershipTest extends AdviceFixture {
           .resolve(turn.attempt().id().toString()).resolve("metadata.yml");
       Files.writeString(metadata, Files.readString(metadata).replace(
           turn.attempt().thread().orElseThrow().toString(), forged.toString()));
+      assertThat(Files.readString(metadata)).contains(forged.toString());
       chat = advice.ask(board, topics.getFirst(), Optional.of(chat.revision()), "More?",
           updates::add);
       assertThat(sent.getLast().thread()).isEmpty();
