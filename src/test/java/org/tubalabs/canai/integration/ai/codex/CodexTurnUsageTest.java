@@ -26,6 +26,16 @@ class CodexTurnUsageTest {
   }
 
   @Test
+  void aCacheResetAboveTheBaselineDoesNotBecomeAKnownSplitAgain() throws IOException {
+    turn.resume(update(100, 50, 5));
+    turn.update(update(150, 80, 10));
+    turn.update(update(170, 70, 12));
+    assertThat(turn.usage()).contains(new TokenUsage(70, OptionalLong.empty(), 7));
+    turn.update(update(190, 85, 14));
+    assertThat(turn.usage()).contains(new TokenUsage(90, OptionalLong.empty(), 9));
+  }
+
+  @Test
   void resetAfterAValidSampleCannotBeHiddenByALaterIncrease() throws IOException {
     final List<TokenUsage> observed = new ArrayList<>();
     turn.observe(observed::add);

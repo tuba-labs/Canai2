@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.ai.codex;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.function.Consumer;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
@@ -10,6 +11,7 @@ final class CodexTurnUsage {
   private TokenUsage baseline;
   private TokenUsage previous;
   private boolean uncertain;
+  private boolean cacheReset;
   private Consumer<TokenUsage> observer = ignored -> {};
 
   CodexTurnUsage(boolean resumed) {
@@ -66,12 +68,29 @@ final class CodexTurnUsage {
   }
 
   private boolean consistent(TokenUsage current, Optional<TokenUsage> last) {
-    final Optional<TokenUsage> advance = current.since(previous == null ? baseline : previous);
-    return advance.isPresent() && (last.isEmpty() || advance.get().since(last.get()).isPresent());
+    final TokenUsage earlier = previous == null ? baseline : previous;
+    final Optional<TokenUsage> advance = difference(current, earlier);
+    return advance.isPresent()
+        && (last.isEmpty() || difference(advance.get(), last.get()).isPresent());
+  }
+
+  private Optional<TokenUsage> difference(TokenUsage total, TokenUsage part) {
+    final Optional<TokenUsage> delta = total.since(part);
+    // A cache regression can still be above the original baseline. Do not recover a split
+    // from later totals after a contradiction. A merely omitted intermediate split is harmless.
+    if (total.cachedInputTokens().isPresent() && part.cachedInputTokens().isPresent()
+        && delta.isPresent() && delta.get().cachedInputTokens().isEmpty()) {
+      cacheReset = true;
+    }
+    return delta;
   }
 
   Optional<TokenUsage> usage() {
-    return uncertain || previous == null ? Optional.empty() : previous.since(baseline);
+    if (uncertain || previous == null) {
+      return Optional.empty();
+    }
+    return previous.since(baseline).map(delta -> cacheReset
+        ? new TokenUsage(delta.inputTokens(), OptionalLong.empty(), delta.outputTokens()) : delta);
   }
 
   // An exec completion may echo the session total or already be scoped to this turn.
