@@ -1,1 +1,1 @@
-Standardise release candidate actions and testing controls
+Align Dashboard, Metrics and statistics controls and table layouts
