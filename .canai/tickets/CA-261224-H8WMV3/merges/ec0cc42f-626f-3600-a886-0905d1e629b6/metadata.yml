@@ -1,0 +1,9 @@
+ticketId: "CA-261224-H8WMV3"
+id: "ec0cc42f-626f-3600-a886-0905d1e629b6"
+source: "5ff3450606632389fcf5d8bb74d2c218a24dcb43"
+inputs:
+  sourceBranch: "canai/CA-261224-H8WMV3"
+  source: "5ff3450606632389fcf5d8bb74d2c218a24dcb43"
+  targetBranch: "test"
+  target: "a73f0f4b245a4dc3adef55bee986172f0f08b8a0"
+publicationIteration: 1
