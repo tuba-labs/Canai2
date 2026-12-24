@@ -49,6 +49,7 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.InvalidPrerequisite;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
@@ -396,6 +397,9 @@ class TicketRegistrationController {
       return new ModelAndView("redirect:/r/{id}" + next);
     } catch (final TicketOptimisticLockingException e) {
       return requestFor.isPresent() ? staleRecovery() : conflict(redirect);
+    } catch (final InvalidPrerequisite e) {
+      return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST)
+          .addObject("dependencyError", e.getMessage());
     } catch (final IllegalArgumentException e) {
       return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST)
           .addObject("ticketError", e.getMessage());

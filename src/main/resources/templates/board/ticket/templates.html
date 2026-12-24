@@ -33,12 +33,16 @@
     <p role="alert" class="board-form-error" th:if="${param.unavailable != null}">
       Check unavailable engines, categories or ticket types before using this template.
     </p>
-    <form class="settings-editor" method="post" th:object="${form}"
+    <form class="settings-editor" id="template-editor" method="post" th:object="${form}"
           th:action="@{/r/{id}/ticket-templates(id=${board.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="template" th:value="${templateId}">
       <input type="hidden" name="revision" th:value="${revision}">
-      <p data-submit-error role="alert" class="board-form-error" th:if="${templateError != null}"
+      <p data-submit-error role="alert" class="board-form-error"
+         th:if="${templateError != null && templateField == null}"
+         th:text="${templateError}"></p>
+      <p class="field-error" role="alert" th:if="${templateField != null}"
+         th:attr="data-error-for=${templateField == 'categoryIds' ? 'include-categories' : templateField}"
          th:text="${templateError}"></p>
       <div class="settings-group">
         <label class="settings-row">
@@ -99,7 +103,8 @@
             Testable goals
           </label>
           <fieldset class="settings-control" aria-label="Testable goals" th:disabled="${!included.contains('goals')}">
-            <textarea th:each="goal : ${goals}" name="goals" aria-label="Testable goal" rows="2"
+            <textarea th:each="goal, row : ${goals}" th:id="|goals-${row.index}|"
+                      name="goals" aria-label="Testable goal" rows="2"
                       th:text="${goal}"></textarea>
             <textarea th:if="${#lists.isEmpty(goals)}" name="goals" aria-label="Testable goal" rows="2"></textarea>
             <button type="button" class="secondary-action" id="add-goal">Add goal</button>
@@ -107,7 +112,8 @@
         </div>
         <div class="settings-row">
           <label class="settings-label">
-            <input type="checkbox" name="included" value="categoryIds" th:checked="${included.contains('categoryIds')}">
+            <input id="include-categories" type="checkbox" name="included" value="categoryIds"
+                   th:checked="${included.contains('categoryIds')}">
             Categories
           </label>
           <fieldset class="settings-control" aria-label="Categories" th:disabled="${!included.contains('categoryIds')}">
@@ -237,13 +243,15 @@
             File
           </label>
           <fieldset class="settings-control" aria-label="File" th:disabled="${!included.contains('resource')}">
-            <input th:field="*{resource}" aria-label="File" maxlength="1024">
+            <input name="resource" th:value="${templateField == 'resource' ? '' : form.resource}"
+                   aria-label="File" maxlength="1024">
           </fieldset>
         </div>
       </section>
       <div class="settings-actions">
         <button type="submit" class="primary-action">Save template</button>
-        <button th:if="${templateId != null}" class="secondary-action" type="submit" formnovalidate
+        <button th:if="${templateId != null}" class="secondary-action separate-removal"
+                type="submit" formnovalidate disabled data-delete-template
                 th:formaction="@{/r/{id}/ticket-templates/delete(id=${board.id})}">Delete template</button>
       </div>
     </form>

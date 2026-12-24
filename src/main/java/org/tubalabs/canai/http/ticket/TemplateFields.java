@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.template.InvalidTemplateField;
 import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
@@ -73,33 +74,50 @@ record TemplateFields(List<String> included) {
       Choices choices, HarnessRegistry registry, BindingResult binding) {
     final String title = value("title", form.title());
     if (title != null && !title.isBlank()) {
-      TicketFields.title(title);
+      try {
+        TicketFields.title(title);
+      } catch (final IllegalArgumentException invalid) {
+        throw new InvalidTemplateField("title", invalid.getMessage(), invalid);
+      }
     }
     if (included.contains("branchSuffix") && !TicketBranchName.validInput(form.branchSuffix())) {
-      throw new IllegalArgumentException("Check the branch suffix.");
+      throw new InvalidTemplateField("branchSuffix", "Check the branch suffix.");
     }
     final List<String> categories = included.contains("categoryIds")
         ? choices.aliases().selection(form.categoryIds()) : List.of();
     if (!choices.categories().orElse(List.of()).containsAll(categories)) {
-      throw new IllegalArgumentException("Choose available categories.");
+      throw new InvalidTemplateField("categoryIds", "Choose available categories.");
     }
     final TicketTemplateDbo fields = new TicketTemplateDbo(id, UUID.randomUUID(), name,
-        included.contains("ticketType") ? TicketType.valueOf(form.ticketType()) : null,
+        choice("ticketType", TicketType.class, form.ticketType()),
         title, value("description", form.description()), included.contains("goals") ? goals.size() : -1,
         included.contains("categoryIds") ? categories.size() : -1,
-        included.contains("priority") ? TicketPriority.valueOf(Objects.toString(form.priority(), ""))
-            : null,
+        choice("priority", TicketPriority.class, form.priority()),
         value("color", form.color()), value("branchSuffix", form.branchSuffix()),
         engine("designEngine", form.designEngine(), registry, binding),
         engine("implementationEngine", form.implementationEngine(), registry, binding),
         flag("ready", form.ready()), flag("skipDesign", form.skipDesign()),
         flag("aiTests", form.aiTests()),
-        included.contains("scope") ? Maintenance.Scope.valueOf(Objects.toString(form.scope(), ""))
-            : null, value("resource", form.resource()));
+        choice("scope", Maintenance.Scope.class, form.scope()), value("resource", form.resource()));
     if (fields.scope() != null && fields.resource() != null) {
-      new Maintenance(fields.scope(), fields.resource());
+      try {
+        new Maintenance(fields.scope(), fields.resource());
+      } catch (final IllegalArgumentException invalid) {
+        throw new InvalidTemplateField("resource", invalid.getMessage(), invalid);
+      }
     }
     return new TicketTemplate(fields, included.contains("goals") ? goals : List.of(), categories);
+  }
+
+  private <E extends Enum<E>> E choice(String key, Class<E> type, String value) {
+    if (!included.contains(key)) {
+      return null;
+    }
+    try {
+      return Enum.valueOf(type, Objects.toString(value, ""));
+    } catch (final IllegalArgumentException invalid) {
+      throw new InvalidTemplateField(key, "Choose one of the available options.", invalid);
+    }
   }
 
   private String value(String key, String value) {
@@ -111,7 +129,7 @@ record TemplateFields(List<String> included) {
       return null;
     }
     if (!"true".equals(value) && !"false".equals(value)) {
-      throw new IllegalArgumentException("Choose On or Off for each included option.");
+      throw new InvalidTemplateField(key, "Choose On or Off for each included option.");
     }
     return Boolean.valueOf(value);
   }

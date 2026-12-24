@@ -3498,6 +3498,7 @@ class TicketRegistrationControllerTest {
             .param("priority", "MEDIUM").param("goals", goal))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString(goal)))
+        .andExpect(content().string(containsString("data-error-for=\"ticket-attachments\"")))
         .andExpect(content().string(containsString("Attach the referenced files")));
   }
 
@@ -4256,6 +4257,51 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("implementationEngine-effort-error")))
         .andExpect(content().string(containsString("Choose categories from this board")));
     assertThat(services(boards, all, "unknown").listActive()).isEmpty();
+  }
+
+  @Test
+  void linksTicketErrorsToEditableFields(@Autowired MockMvc mvc) throws Exception {
+    registerBoard("field-errors", "Field errors", true);
+    final String path = "/r/field-errors/";
+    final MvcResult page = mvc.perform(get(path + "tickets/new")).andReturn();
+    mvc.perform(submit(page, "field-errors").param("title", "Check source")
+            .param("ticketType", "MAINTENANCE").param("scope", "REPOSITORY")
+            .param("resource", "https://example.invalid/private-file").param("priority", "LOW"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Enter a valid file path")))
+        .andExpect(content().string(not(containsString("example.invalid/private-file"))));
+    mvc.perform(submit(page, "field-errors").param("title", "Check steps")
+            .param("ticketType", "SEQUENTIAL").param("ready", "bad").param("priority", "LOW"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"description\"")))
+        .andExpect(content().string(containsString("data-error-for=\"ready\"")))
+        .andExpect(content().string(containsString("at least one subtask")));
+    mvc.perform(submit(page, "field-errors").param("title", "Check links").param("priority", "LOW")
+            .param("designEngine.harness", "codex").param("implementationEngine.harness", "codex")
+            .param("dependsOn", "CA-261219-ABC234"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"dependency-search\"")))
+        .andExpect(content().string(containsString("Missing prerequisite")));
+  }
+
+  @Test
+  void linksTemplateErrorsWithoutLosingIncludedFields(@Autowired MockMvc mvc) throws Exception {
+    registerBoard("template-errors", "Template errors", true);
+    final String path = "/r/template-errors/ticket-templates";
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    mvc.perform(withToken(post(path), page).param("templateName", "Example")
+            .param("included", "branchSuffix", "aiTests").param("branchSuffix", "INVALID!")
+            .param("aiTests", "true"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"branchSuffix\"")))
+        .andExpect(content().string(containsString("value=\"INVALID!\"")))
+        .andExpect(content().string(matchesPattern("(?s).*value=\"aiTests\"[^>]*checked.*")));
+    mvc.perform(withToken(post(path), page).param("templateName", "Example")
+            .param("included", "scope", "resource").param("scope", "REPOSITORY")
+            .param("resource", "https://example.invalid/private-file"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"resource\"")))
+        .andExpect(content().string(not(containsString("example.invalid/private-file"))));
   }
 
   @Test

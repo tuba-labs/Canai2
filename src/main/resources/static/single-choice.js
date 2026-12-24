@@ -35,8 +35,9 @@ export function renderSegments(group, name, options, {
     if (invalid) radio.setAttribute("aria-invalid", "true");
     if (form) radio.setAttribute("form", form);
     Object.assign(radio.dataset, option.dataset);
-    label.append(radio, option.label);
-    const icon = option.querySelector("svg");
+    const icon = option.querySelector("svg, .ticket-priority-icon");
+    const text = icon ? option.label.replace(icon.textContent.trim(), "").trim() : option.label;
+    label.append(radio, text);
     if (icon) label.append(icon.cloneNode(true));
     return label;
   });

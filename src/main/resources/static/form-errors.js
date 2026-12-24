@@ -37,6 +37,9 @@ function liveControl(field, form) {
   const controls = [...form.elements].filter(item =>
     item.matches(fields) && !item.matches(":disabled"));
   const byId = field.id && controls.find(item => item.id === field.id);
+  if (byId && byId.matches('input[type="file"][hidden]')) {
+    return byId.closest("[data-attachment-drop]")?.querySelector("[data-attachment-browse]") ?? byId;
+  }
   if (byId) return byId;
   if (!field.name) return;
   const named = controls.filter(item => item.name === field.name);
@@ -71,6 +74,12 @@ function display(form, issues) {
     const issue = issues.get(field);
     if (!issue) continue;
     const existing = issue.error.ownerDocument === document;
+    if (existing && issue.error.parentElement === form && issue.error.hasAttribute("data-error-for")) {
+      issue.error.remove();
+      showFieldError(field, issue.text);
+      first ??= field;
+      continue;
+    }
     if (existing && !form.contains(issue.error)) field.after(issue.error);
     showFieldError(field, issue.text, existing ? issue.error : null);
     first ??= field;

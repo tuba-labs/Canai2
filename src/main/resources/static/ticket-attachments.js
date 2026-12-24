@@ -1,5 +1,6 @@
 import { offsetAtDrop } from "./attachment-text-drop.js";
 import { onFilePaste } from "./attachment-paste.js";
+import { clearFieldError, revealError, showFieldError } from "./field-errors.js";
 
 const transferType = "application/x-canai-draft-attachment";
 const reference = id => "$" + "{attachment:" + id + "}";
@@ -83,8 +84,10 @@ if (dropArea && window.FormDataEvent) {
       ids.push(entry.id);
     }
     refresh();
-    if (ids.length) status.textContent = ids.length === 1
-      ? "Attachment added." : ids.length + " attachments added.";
+    if (ids.length) {
+      clearFieldError(browse);
+      status.textContent = ids.length === 1 ? "Attachment added." : ids.length + " attachments added.";
+    }
     return ids;
   }
 
@@ -98,6 +101,7 @@ if (dropArea && window.FormDataEvent) {
     if (!button) return;
     const entry = entries.get(button.closest("li").dataset.id);
     entries.delete(entry.id);
+    clearFieldError(browse);
     entry.row.remove();
     const token = reference(entry.id);
     for (const form of forms) {
@@ -198,8 +202,8 @@ if (dropArea && window.FormDataEvent) {
     form.addEventListener("submit", event => {
       if (drafts().some(entry => !entry.file)) {
         event.preventDefault();
-        status.textContent = "Choose or remove the remaining attachments before saving.";
-        browse.focus();
+        showFieldError(browse, "Choose or remove the remaining attachments before saving.");
+        revealError(browse);
       }
     }, { capture: true });
     form.addEventListener("formdata", ({ formData }) => {

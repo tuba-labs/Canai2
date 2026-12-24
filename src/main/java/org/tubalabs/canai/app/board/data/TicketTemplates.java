@@ -21,6 +21,7 @@ import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.template.InvalidTemplateField;
 import org.tubalabs.canai.board.ticket.template.TemplateSnapshot;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
@@ -121,7 +122,7 @@ public class TicketTemplates {
     final TicketTemplateDbo fields = template.fields();
     if (list(board).stream().anyMatch(other -> !other.id().equals(fields.id())
         && other.name().equalsIgnoreCase(fields.name()))) {
-      throw new IllegalArgumentException("Use a different template name.");
+      throw new InvalidTemplateField("templateName", "Use a different template name.");
     }
     final TemplateSnapshot snapshot = checked(board, fields.id(), previous);
     snapshot.save(template.categories().isEmpty() ? template
