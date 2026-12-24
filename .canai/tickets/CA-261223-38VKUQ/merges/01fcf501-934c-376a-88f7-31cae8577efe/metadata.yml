@@ -1,0 +1,9 @@
+ticketId: "CA-261223-38VKUQ"
+id: "01fcf501-934c-376a-88f7-31cae8577efe"
+source: "8aa63b9d2ff69ba2ff319e5069963436a8bcff58"
+inputs:
+  sourceBranch: "canai/CA-261223-38VKUQ"
+  source: "8aa63b9d2ff69ba2ff319e5069963436a8bcff58"
+  targetBranch: "test"
+  target: "cd379ef1f00754565f1c203621b364771bc97ea0"
+publicationIteration: 1
