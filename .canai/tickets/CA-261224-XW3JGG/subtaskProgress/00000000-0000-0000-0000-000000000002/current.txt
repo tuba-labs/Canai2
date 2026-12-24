@@ -1,1 +1,1 @@
-http/knowledge/InstructionControllerTest.java — Use a controlled harness timeout for cancellation. Keep the HTTP error contract.
+http/mcp/BoardMcpDrainTest.java — Control lease expiry without waiting on wall time. Keep authenticated timing import and shutdown checks.
