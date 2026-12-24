@@ -1,0 +1,16 @@
+id: "ac08b579-33cb-3246-b93e-cc5d16cc477c"
+sequence: 106
+ticket: "CA-261224-YV3DS3"
+proposal: !<create>
+  filename: "4b2894a5-eb58-3ff5-b78c-b3ef626862d5.md"
+  categories:
+  - "workflow"
+  content: "Workspace pool size limits idle checkouts per board. Unset sizes default\
+    \ to 1, and zero disables retention. Pool capacity never limits concurrent tickets."
+origin:
+  ticketId: "CA-261224-YV3DS3"
+  exchange: "a86d7303-9d13-4b7e-a909-a44725238966"
+  source: "8a19264f8ae200fdbefa6f0983641a4ebf94074b"
+summary: "Workspace retention is independent of ticket concurrency."
+entryId: "10dbfe7a-94ba-34aa-9709-4573784f0a7e"
+lesson: false

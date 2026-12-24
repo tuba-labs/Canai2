@@ -1,11 +1,10 @@
 id: "CA-261224-M6XUEK"
-version: 2
+version: 4
 title: "the following message should say on which board. \"Restart pendingFinishing\
   \ 1 investigation message. New AI requests are paused. New tickets will start after\
   \ restart.\""
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -20,6 +19,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T01:27:59.6231265Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

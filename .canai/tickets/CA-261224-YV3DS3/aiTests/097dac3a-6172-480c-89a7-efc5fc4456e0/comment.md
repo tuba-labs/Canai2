@@ -1,0 +1,2 @@
+Timed local checkouts after taking the fixture remote offline. Compared pack and tracked-file timestamps and Git object counts.
+Observed: Fresh took 2144 ms and reuse took 1860 ms in this fixture. The original pack and unchanged file retained their timestamps. Only three loose objects were added and there was still one pack.

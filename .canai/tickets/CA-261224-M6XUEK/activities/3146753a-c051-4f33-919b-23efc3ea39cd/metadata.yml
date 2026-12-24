@@ -1,0 +1,10 @@
+ticketId: "CA-261224-M6XUEK"
+id: "3146753a-c051-4f33-919b-23efc3ea39cd"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "965f1971-5c33-428d-aa8b-73baabfdf34f"
+interval:
+  startMs: 1123567
+  endMs: 1193627
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

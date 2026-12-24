@@ -1,0 +1,2 @@
+Ran exactLocalAdvanceReusesObjectsAndUnchangedFiles and corruptIdleCheckoutFallsBackAndZeroRetiresWithoutParking.
+Observed: With the source advanced beyond the fetched commit, the new branch, HEAD and base matched the fetched SHA. Only its branch and base refs remained. Output, private tag, config and hook were gone. An untracked artifact triggered fresh fallback.

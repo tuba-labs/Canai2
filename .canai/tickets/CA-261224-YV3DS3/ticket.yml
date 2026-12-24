@@ -1,9 +1,8 @@
 id: "CA-261224-YV3DS3"
-version: 3
+version: 5
 title: "Reuse clean ticket workspaces in a configurable per-board pool"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -12,6 +11,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T01:17:49.4426693Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

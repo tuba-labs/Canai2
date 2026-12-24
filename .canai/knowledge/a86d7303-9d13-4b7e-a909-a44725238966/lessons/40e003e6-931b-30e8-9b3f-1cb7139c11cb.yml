@@ -1,0 +1,12 @@
+entryId: "40e003e6-931b-30e8-9b3f-1cb7139c11cb"
+summary: "Protect occupied checkout destinations during installation."
+content: "Use atomic renames into uniquely reserved staging locations. When installing\
+  \ a prepared checkout at its final same-volume destination, use a move without replacement\
+  \ and test an existing regular file as well as an existing directory."
+categories:
+- "4bdb9dda-82fa-4f71-87b6-db3d27ac4b79"
+origin:
+  ticketId: "CA-261224-YV3DS3"
+  exchange: "a86d7303-9d13-4b7e-a909-a44725238966"
+  source: "8a19264f8ae200fdbefa6f0983641a4ebf94074b"
+revision: "a86d7303-9d13-4b7e-a909-a44725238966"

@@ -1,0 +1,2 @@
+Ran BoardSettingsControllerTest, the Chrome demo and the zero-retention Git fixture.
+Observed: New and previously configured boards defaulted to 1. Separate saves persisted 3 and 0 without changing the other board. Negative, fractional, nonnumeric and overflowing inputs were rejected. Zero left no idle checkout.

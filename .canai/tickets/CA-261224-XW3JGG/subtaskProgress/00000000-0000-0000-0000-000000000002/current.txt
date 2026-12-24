@@ -1,1 +1,1 @@
-app/ticket/execution/BoardTicketEngineTest.java — Drive workflow variants with scripted Git, tickets and agents. Keep 101-step resume, competing writers, merge evidence and timing safeguards.
+app/ticket/advice/TicketAdviceServiceTest.java — Seed advice scenarios directly. Keep read-only decisions and thread continuity on reopen.

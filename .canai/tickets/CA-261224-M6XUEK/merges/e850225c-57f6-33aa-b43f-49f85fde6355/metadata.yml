@@ -1,9 +1,14 @@
 ticketId: "CA-261224-M6XUEK"
 id: "e850225c-57f6-33aa-b43f-49f85fde6355"
-source: "08c14e85dbfd1f3ac5df831a6d9590141583dce5"
+source: "6a5b7594679c676061844897adf6e417be98245e"
 inputs:
   sourceBranch: "canai/CA-261224-M6XUEK"
-  source: "08c14e85dbfd1f3ac5df831a6d9590141583dce5"
+  source: "6a5b7594679c676061844897adf6e417be98245e"
   targetBranch: "test"
-  target: "707705e10db23ef6a5e48bcee4bc233ff6b0ceb3"
+  target: "0f09593cdba9f64ee88d30af5b8aad05c07f69c6"
+verified: "7b4c05b89a0fae0dc40bdd7d86527fd1f81e58c3"
+reportExchange: "965f1971-5c33-428d-aa8b-73baabfdf34f"
+implementation:
+  exchange: "965f1971-5c33-428d-aa8b-73baabfdf34f"
+  source: "6a5b7594679c676061844897adf6e417be98245e"
 publicationIteration: 1

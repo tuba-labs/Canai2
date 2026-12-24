@@ -1,0 +1,10 @@
+ticketId: "CA-261224-M6XUEK"
+id: "05253e80-b8db-4690-80b5-1b021e0df9df"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "965f1971-5c33-428d-aa8b-73baabfdf34f"
+interval:
+  startMs: 59323
+  endMs: 173055
+  activity: "CODING"
+  source: "REPORTED"

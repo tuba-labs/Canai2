@@ -1,10 +1,11 @@
 ticketId: "CA-261224-XW3JGG"
 id: "00000000-0000-0000-0000-000000000002"
 total: 55
-completed: 0
+completed: 4
 skipped: 0
 attempts: 0
 stopped: false
-head: ""
-sequence: 0
+head: "8624e887179306e12d54915e08fddf2f44e2e6a5"
+sequence: 4
 affected: 0
+lastExchange: "34d4643d-15cd-4c96-b5de-cc38dcae256d"

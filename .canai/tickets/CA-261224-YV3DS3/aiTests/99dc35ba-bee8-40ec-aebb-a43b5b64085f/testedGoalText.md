@@ -1,0 +1,1 @@
+Restart during a handoff and exercise the recovery sweep. No checkout is assigned twice. Paused, uncertain, dirty or unpublished work stays in place, and existing workspaces and retries retain their pinned state.

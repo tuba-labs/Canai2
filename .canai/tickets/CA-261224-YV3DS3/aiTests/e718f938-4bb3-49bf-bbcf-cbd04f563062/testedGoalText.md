@@ -1,0 +1,1 @@
+On failure, Git and its helpers stop before cleanup, failed staging directories are safely retired and failed setups never enter the pool.

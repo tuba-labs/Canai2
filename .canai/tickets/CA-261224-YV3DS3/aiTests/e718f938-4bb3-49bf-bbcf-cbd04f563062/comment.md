@@ -1,0 +1,2 @@
+Ran the stalled process-tree test, obstructed installation and interrupted disposal recovery.
+Observed: Both recorded processes were gone when the timeout returned. The destination file survived failed setup. No staging tree or idle checkout was published, and a later sweep recovered a failed disposal.

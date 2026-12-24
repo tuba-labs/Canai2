@@ -1,0 +1,15 @@
+ticketId: "CA-261224-YV3DS3"
+id: "83455bbf-c1dd-34dc-8a50-c10e8b797708"
+source: "8a19264f8ae200fdbefa6f0983641a4ebf94074b"
+inputs:
+  sourceBranch: "canai/CA-261224-YV3DS3"
+  source: "8a19264f8ae200fdbefa6f0983641a4ebf94074b"
+  targetBranch: "test"
+  target: "7b4c05b89a0fae0dc40bdd7d86527fd1f81e58c3"
+verified: "d6fa83db682d825bff095635635f70b9fe3f3f72"
+knowledgeExchange: "a86d7303-9d13-4b7e-a909-a44725238966"
+reportExchange: "a86d7303-9d13-4b7e-a909-a44725238966"
+implementation:
+  exchange: "a86d7303-9d13-4b7e-a909-a44725238966"
+  source: "8a19264f8ae200fdbefa6f0983641a4ebf94074b"
+publicationIteration: 1

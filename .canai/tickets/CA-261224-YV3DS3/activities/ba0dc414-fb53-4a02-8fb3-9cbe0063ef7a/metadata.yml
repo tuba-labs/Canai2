@@ -1,0 +1,10 @@
+ticketId: "CA-261224-YV3DS3"
+id: "ba0dc414-fb53-4a02-8fb3-9cbe0063ef7a"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a86d7303-9d13-4b7e-a909-a44725238966"
+interval:
+  startMs: 2154193
+  endMs: 2182528
+  activity: "CODING"
+  source: "REPORTED"

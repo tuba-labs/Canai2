@@ -1,0 +1,8 @@
+ticketId: "CA-261224-YV3DS3"
+id: "99dc35ba-bee8-40ec-aebb-a43b5b64085f"
+goalId: "9274444a-765b-4f2a-87cf-1049ab590871"
+implementation:
+  exchange: "a86d7303-9d13-4b7e-a909-a44725238966"
+  source: "8a19264f8ae200fdbefa6f0983641a4ebf94074b"
+created: "2026-12-24T01:30:19.6428846Z"
+verdict: "PASSED"
