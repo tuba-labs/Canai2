@@ -47,6 +47,11 @@ final class CodexTurnUsage {
       return;
     }
     final TokenUsage current = total.orElseThrow();
+    if (previous == null && current.equals(baseline) && last.isPresent()
+        && (last.get().inputTokens() > 0 || last.get().outputTokens() > 0)) {
+      // A replay of the last historical call has not advanced any counters.
+      return;
+    }
     if (baseline == null) {
       // Only the first scoped update can identify the start when resume telemetry is absent.
       baseline = last.filter(value -> value.inputTokens() > 0 || value.outputTokens() > 0)
@@ -71,6 +76,13 @@ final class CodexTurnUsage {
 
   // An exec completion may echo the session total or already be scoped to this turn.
   Optional<TokenUsage> reconcile(TokenUsage completion) {
-    return usage().filter(delta -> completion.equals(previous) || completion.equals(delta));
+    return usage().filter(delta -> matches(completion, previous) || matches(completion, delta));
+  }
+
+  private static boolean matches(TokenUsage reported, TokenUsage expected) {
+    return reported.inputTokens() == expected.inputTokens()
+        && reported.outputTokens() == expected.outputTokens()
+        && (reported.cachedInputTokens().isEmpty() || expected.cachedInputTokens().isEmpty()
+        || reported.cachedInputTokens().equals(expected.cachedInputTokens()));
   }
 }

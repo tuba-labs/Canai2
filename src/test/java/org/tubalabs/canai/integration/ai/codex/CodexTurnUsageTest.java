@@ -16,6 +16,16 @@ class CodexTurnUsageTest {
   private final CodexTurnUsage turn = new CodexTurnUsage(true);
 
   @Test
+  void repeatedHistoryAndCallsDoNotContributeAgain() throws IOException {
+    turn.resume(update(100, 50, 5));
+    turn.update(update(100, 50, 5));
+    turn.update(update(110, 55, 6));
+    turn.update(update(110, 55, 6));
+    turn.update(update(120, 60, 7));
+    assertThat(turn.usage()).contains(new TokenUsage(20, OptionalLong.of(10), 2));
+  }
+
+  @Test
   void resetAfterAValidSampleCannotBeHiddenByALaterIncrease() throws IOException {
     final List<TokenUsage> observed = new ArrayList<>();
     turn.observe(observed::add);

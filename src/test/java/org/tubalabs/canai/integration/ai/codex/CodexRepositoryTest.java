@@ -46,8 +46,9 @@ class CodexRepositoryTest {
   void injectedMapHasNoPreviousModelUsageEvenThoughExecResumesItsChild() throws Exception {
     final UUID root = UUID.randomUUID();
     final UUID child = UUID.randomUUID();
-    when(cli.appServer(any(), anyList())).thenReturn(session(root, null, "map"),
-        session(child, root, "changes"));
+    final ProcessBuilder warm = session(root, null, "map");
+    final ProcessBuilder fork = session(child, root, "changes");
+    when(cli.appServer(any(), anyList())).thenReturn(warm, fork);
     final RepositoryBaseline baseline = new CodexRepository(cli, json, home)
         .create(home, choice, Optional.empty(), "map");
     final Path logs = Files.createDirectory(home.resolve("logs"));

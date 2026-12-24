@@ -15,6 +15,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -34,6 +37,26 @@ class CodexUsageTest {
   private final UUID child = UUID.randomUUID();
   @TempDir
   Path home;
+
+  @Test
+  void datePartitionedSessionUsesItsLatestCompleteCountAfterALargeTranscript()
+      throws Exception {
+    final UUID saved = UUID.fromString("019fa000-0000-7000-8000-000000000000");
+    final String date = Instant.ofEpochMilli(saved.getMostSignificantBits() >>> 16)
+        .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("uuuu/MM/dd"));
+    final Path path = Files.createDirectories(home.resolve("sessions").resolve(date))
+        .resolve("rollout-" + saved + ".jsonl");
+    Files.writeString(path, """
+        {"type":"session_meta","payload":{"id":"%s"}}
+        {"type":"response_item","payload":{"text":"%s"}}
+        """.formatted(saved, "x".repeat(4200000)) + turn(tokens(100, 30, 8)));
+    assertThat(CodexRollout.snapshot(home, json, saved).orElseThrow().total())
+        .isEqualTo(new TokenUsage(100, OptionalLong.of(30), 8));
+    Files.writeString(path, """
+        {"type":"event_msg","payload":{"type":"task_started","turn_id":"next"}}
+        """, APPEND);
+    assertThat(CodexRollout.snapshot(home, json, saved)).isEmpty();
+  }
 
   @Test
   void independentReviewsChargeOnlyProcessingAfterTheSameDraft() throws Exception {

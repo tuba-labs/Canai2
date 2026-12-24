@@ -12,24 +12,41 @@ import org.tubalabs.canai.integration.ai.TokenUsage;
 
 /** The event_msg totals share the counter domain of exec and app-server notifications. */
 record CodexRollout(CodexSessions sessions, UUID parent, long offset, TokenUsage total) {
+  private static final long TAIL_BYTES = 4 * 1024 * 1024;
 
   static Optional<CodexRollout> snapshot(Path home, ObjectMapper json, UUID id) {
     try {
       final CodexSessions sessions = new CodexSessions(home, json);
       final Path path = sessions.find(id);
       final long offset = Files.size(path);
-      try (final BufferedReader lines = sessions.open(path, 0)) {
-        sessions.header(lines, id);
+      // Long investigations can have very large transcripts. Only the last count is relevant.
+      final long start = Math.max(0, offset - TAIL_BYTES);
+      if (start > 0) {
+        try (final BufferedReader header = sessions.open(path, 0)) {
+          sessions.header(header, id);
+        }
+      }
+      try (final BufferedReader lines = sessions.open(path, start)) {
+        if (start == 0) {
+          sessions.header(lines, id);
+        } else {
+          lines.readLine(); // Skip the partial record at the start of the tail.
+        }
         Optional<TokenUsage> latest = Optional.empty();
+        boolean complete = false;
         for (JsonNode event; (event = sessions.next(lines)) != null; ) {
           switch (event.path("type").asText()) {
-            case "task_started" -> latest = Optional.empty();
+            case "task_started" -> {
+              complete = false;
+              latest = Optional.empty();
+            }
             case "token_count" -> latest = CodexUsage.read(event.path("info")
                 .path("total_token_usage"));
+            case "task_complete" -> complete = true;
             default -> { }
           }
         }
-        return Files.size(path) == offset
+        return complete && Files.size(path) == offset
             ? latest.map(value -> new CodexRollout(sessions, id, offset, value)) : Optional.empty();
       }
     } catch (final IOException | RuntimeException unavailable) {
