@@ -51,7 +51,7 @@
             class="settings-group" aria-labelledby="work-title">
         <h2 id="work-title">Ticket processing</h2>
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-        <p class="board-form-error" role="alert" th:if="${workError}" th:text="${workError}"></p>
+        <p class="board-form-error" role="alert" th:data-error-for="${workField}" th:if="${workError}" th:text="${workError}"></p>
         <div class="settings-row">
           <span class="settings-label">New ticket work</span>
           <div>
@@ -88,12 +88,14 @@
     </section>
     <section class="settings-pane" id="harnesses" data-settings-panel="harnesses"
              aria-labelledby="harnesses-tab">
-      <p class="board-form-error" role="alert" th:if="${codexSettingsError != null}"
+      <p class="board-form-error" role="alert" th:if="${codexReadFailed == true}"
          th:text="${codexSettingsError}"></p>
       <p class="settings-saved" role="status" th:if="${codexSettingsSaved}">Codex settings saved.</p>
       <form class="settings-editor" method="post" th:action="@{/settings/codex}"
             th:unless="${codexReadFailed}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <p class="board-form-error" role="alert" th:if="${codexSettingsError != null}"
+           th:data-error-for="${codexField}" th:text="${codexSettingsError}"></p>
         <section class="settings-group" aria-labelledby="codex-settings-title">
           <h2 id="codex-settings-title">OpenAI Codex</h2>
           <div class="settings-row">
@@ -112,7 +114,7 @@
             <label class="settings-label" for="codex-run-timeout">Run timeout</label>
             <div class="settings-control">
               <input id="codex-run-timeout" name="codexRunTimeoutSeconds" type="number"
-                     min="1" step="1" th:value="${codexRunTimeoutSeconds}"
+                     min="1" step="1" max="2147483647" th:value="${codexRunTimeoutSeconds}"
                      th:placeholder="${T(org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo).DEFAULT_RUN_TIMEOUT_SECONDS}"
                      aria-describedby="codex-run-timeout-help">
               <p data-search-description class="settings-note" id="codex-run-timeout-help">
@@ -162,7 +164,8 @@
                    th:text="${field == 'input' ? 'Uncached input' : (field == 'cached' ? 'Cached input' : 'Output')}"></label>
             <div class="settings-control">
               <input th:id="|pricing-${field}|" th:name="${field}" inputmode="decimal"
-                     required maxlength="100" placeholder="Unpriced" aria-describedby="pricing-help">
+                     required maxlength="100" pattern="(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)"
+                     title="Enter a nonnegative decimal rate." placeholder="Unpriced" aria-describedby="pricing-help">
             </div>
           </div>
           <div class="settings-row">

@@ -4,6 +4,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.Objects;
 import lombok.Builder;
+import org.tubalabs.canai.board.InvalidSetting;
 
 @Builder(toBuilder = true)
 public record DeploymentSettingsDbo(Mode mode, int intervalMinutes, String dailyTime,
@@ -15,23 +16,31 @@ public record DeploymentSettingsDbo(Mode mode, int intervalMinutes, String daily
     Objects.requireNonNull(mode);
     command = Objects.requireNonNullElse(command, "").strip();
     if (intervalMinutes < 1 || intervalMinutes > 1440) {
-      throw new IllegalArgumentException("Choose an interval from 1 minute to 24 hours.");
+      throw new InvalidSetting("deploymentInterval",
+          "Choose an interval from 1 minute to 24 hours.");
     }
     if (timeoutMinutes < 1) {
-      throw new IllegalArgumentException("Enter a positive timeout in whole minutes.");
+      throw new InvalidSetting("deploymentTimeout", "Enter a positive timeout in whole minutes.");
     }
     try {
       if (dailyTime == null || dailyTime.length() != 5) {
-        throw new IllegalArgumentException("Enter a daily time in HH:mm format.");
+        throw new InvalidSetting("deploymentTime", "Enter a daily time in HH:mm format.");
       }
       LocalTime.parse(dailyTime);
     } catch (final DateTimeParseException e) {
-      throw new IllegalArgumentException("Enter a daily time in HH:mm format.", e);
+      throw new InvalidSetting("deploymentTime", "Enter a daily time in HH:mm format.", e);
     }
-    if (mode != Mode.OFF || !command.isEmpty()) {
-      if (!new HookCommand(command).variables().isEmpty()) {
-        throw new IllegalArgumentException("Deployment commands cannot use ticket placeholders.");
-      }
+    if ((mode != Mode.OFF || !command.isEmpty()) && !parse(command).variables().isEmpty()) {
+      throw new InvalidSetting("deploymentCommand",
+          "Deployment commands cannot use ticket placeholders.");
+    }
+  }
+
+  private static HookCommand parse(String command) {
+    try {
+      return new HookCommand(command);
+    } catch (final IllegalArgumentException e) {
+      throw new InvalidSetting("deploymentCommand", e.getMessage(), e);
     }
   }
 

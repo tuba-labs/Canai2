@@ -2,14 +2,16 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div th:fragment="editor(action, defaults, boardOverrides, part)">
-  <p class="board-form-error" role="alert" th:if="${settingsError != null and (editedTab == null or editedTab == part)}"
+  <p class="board-form-error" role="alert" th:if="${settingsReadFailed == true and settingsError != null}"
      th:text="${settingsError}"></p>
   <p class="board-form-error" role="alert" th:if="${appDefaultsError != null}"
      th:text="${appDefaultsError}"></p>
   <p class="settings-saved" role="status" th:if="${settingsSaved == true and (savedTab == null or savedTab == part)}">Settings saved.</p>
-  <form class="settings-editor" method="post" th:action="${action}" th:object="${__${editedTab != null and editedTab != part ? 'savedForm' : 'settingsForm'}__}"
+  <form class="settings-editor" th:id="|settings-${part}|" method="post" th:action="${action}" th:object="${__${editedTab != null and editedTab != part ? 'savedForm' : 'settingsForm'}__}"
         th:with="engines=${part == 'board-defaults' or part == 'app'}"
         th:unless="${settingsReadFailed}">
+    <p class="board-form-error" role="alert" th:if="${settingsError != null and (editedTab == null or editedTab == part)}"
+       th:data-error-for="${settingsField}" th:text="${settingsError}"></p>
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
     <input th:if="${boardOverrides}" type="hidden" name="section"
            th:value="${part == 'general' ? 'GENERAL' : 'DEFAULTS'}">
@@ -77,7 +79,8 @@
           <p data-search-description class="settings-note" id="mark-ready-help">
             Preselect Mark ready so new tickets can start as soon as they’re registered.
           </p>
-          <p class="settings-note field-error" th:if="${#fields.hasErrors('markReadyByDefault')}">
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('markReadyByDefault')}"
+             id="markReadyByDefault-error" data-error-for="markReadyByDefault">
             Choose whether to mark new tickets ready.
           </p>
         </div>
@@ -92,7 +95,8 @@
           <p data-search-description class="settings-note" id="skip-design-help">
             Preselect Skip design so new tickets start with implementation when ready.
           </p>
-          <p class="settings-note field-error" th:if="${#fields.hasErrors('skipDesignByDefault')}">
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('skipDesignByDefault')}"
+             id="skipDesignByDefault-error" data-error-for="skipDesignByDefault">
             Choose whether to skip design for new tickets.
           </p>
         </div>
@@ -107,7 +111,8 @@
           <p data-search-description class="settings-note" id="ai-tests-help">
             Preselect AI tests to verify each goal during implementation on new tickets.
           </p>
-          <p class="settings-note field-error" th:if="${#fields.hasErrors('aiTestsByDefault')}">
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('aiTestsByDefault')}"
+             id="aiTestsByDefault-error" data-error-for="aiTestsByDefault">
             Choose whether to verify goals with AI for new tickets.
           </p>
         </div>
@@ -122,6 +127,9 @@
             <input type="checkbox" id="quickRegister" th:field="*{quickRegister}"
                    aria-describedby="quick-register-help">
           </div>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('quickRegister')}" data-error-for="quickRegister">
+            Choose whether to enable this setting.
+          </p>
           <p data-search-description class="settings-note" id="quick-register-help">
             Show a shortcut next to Create Ticket in To do. Choose a type and enter a title
             to register a ticket with no description using the board’s defaults.
@@ -135,6 +143,9 @@
             <input type="checkbox" id="editTicketDrafts" th:field="*{editTicketDrafts}"
                    aria-describedby="edit-drafts-help">
           </div>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('editTicketDrafts')}" data-error-for="editTicketDrafts">
+            Choose whether to enable this setting.
+          </p>
           <p data-search-description class="settings-note" id="edit-drafts-help">
             Review AI drafts before ticket creation. AI Rewrite uses one extra call for a new
             draft and none for an existing ticket. Investigations use up to seven extra calls
@@ -156,7 +167,8 @@
             Make results read-only in Ready for RC for tickets with AI tests enabled.
             Recovery tickets still require human tests. Release candidate testing stays unchanged.
           </p>
-          <p class="settings-note field-error" th:if="${#fields.hasErrors('aiOnlyTesting')}">
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('aiOnlyTesting')}"
+             id="aiOnlyTesting-error" data-error-for="aiOnlyTesting">
             Choose whether to use AI-only testing.
           </p>
         </div>
@@ -167,13 +179,17 @@
       <div class="settings-row" th:with="maximum=${T(org.tubalabs.canai.board.memories.MemoryDbo).DEFAULT_MAX_FACT_CHARACTERS}">
         <label class="settings-label" for="maxFactCharacters">Maximum fact length</label>
         <div class="settings-control">
-          <input type="number" min="1" step="1" th:field="*{maxFactCharacters}"
-                 th:placeholder="${maximum}" aria-describedby="fact-length-help">
+          <input type="number" min="1" step="1" max="2147483647" th:field="*{maxFactCharacters}"
+                 th:placeholder="${maximum}"
+                 th:attr="aria-invalid=${#fields.hasErrors('maxFactCharacters') ? 'true' : null},
+                          aria-describedby=${#fields.hasErrors('maxFactCharacters')
+                            ? 'fact-length-help maxFactCharacters-error' : 'fact-length-help'}">
           <p data-search-description class="settings-note" id="fact-length-help">
             Ticket prompts include the full text up to this many characters. Longer entries
             appear as references. Leave blank for <span th:text="${maximum}"></span> characters.
           </p>
-          <p class="settings-note field-error" th:if="${#fields.hasErrors('maxFactCharacters')}">
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('maxFactCharacters')}"
+             id="maxFactCharacters-error" data-error-for="maxFactCharacters">
             Enter a positive whole number.
           </p>
         </div>
@@ -207,6 +223,9 @@
             <input type="checkbox" id="automaticDeployment" th:field="*{automaticDeployment}"
                    aria-describedby="deployment-help">
           </div>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('automaticDeployment')}" data-error-for="automaticDeployment">
+            Choose whether to enable this setting.
+          </p>
           <p data-search-description class="settings-note" id="deployment-help">
             Check Canai’s own testing branch with the managed Windows launcher.
             One deployment replaces Canai for all boards. Deploy now works even when this is off.
@@ -220,12 +239,15 @@
       <div class="settings-row">
         <label class="settings-label" for="deploymentMinutes">Deployment interval (minutes)</label>
         <div class="settings-control">
-          <input type="number" min="1" step="1" required th:field="*{deploymentMinutes}"
-                 aria-describedby="deployment-interval-help">
+          <input type="number" min="1" step="1" max="2147483647" required th:field="*{deploymentMinutes}"
+                 th:attr="aria-invalid=${#fields.hasErrors('deploymentMinutes') ? 'true' : null},
+                          aria-describedby=${#fields.hasErrors('deploymentMinutes')
+                            ? 'deployment-interval-help deploymentMinutes-error' : 'deployment-interval-help'}">
           <p data-search-description class="settings-note" id="deployment-interval-help">
             The next check runs one interval after you change the schedule. Unchanged revisions skip restart.
           </p>
-          <p class="settings-note field-error" th:if="${#fields.hasErrors('deploymentMinutes')}">
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('deploymentMinutes')}"
+             id="deploymentMinutes-error" data-error-for="deploymentMinutes">
             Enter a deployment interval in whole minutes, at least 1.
           </p>
         </div>
@@ -233,14 +255,17 @@
       <div class="settings-row">
         <label class="settings-label" for="recoveryTimeoutSeconds">Recovery timeout</label>
         <div class="settings-control">
-          <input type="number" min="1" step="1" th:field="*{recoveryTimeoutSeconds}"
+          <input type="number" min="1" step="1" max="2147483647" th:field="*{recoveryTimeoutSeconds}"
                  th:placeholder="${defaults?.recoveryTimeoutSeconds ?:
                     T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_RECOVERY_TIMEOUT_SECONDS}"
-                 aria-describedby="recovery-timeout-help">
+                 th:attr="aria-invalid=${#fields.hasErrors('recoveryTimeoutSeconds') ? 'true' : null},
+                          aria-describedby=${#fields.hasErrors('recoveryTimeoutSeconds')
+                            ? 'recovery-timeout-help recoveryTimeoutSeconds-error' : 'recovery-timeout-help'}">
           <p data-search-description class="settings-note" id="recovery-timeout-help">
             Seconds without a Canai heartbeat before an interrupted run can be recovered.
           </p>
-          <p class="settings-note field-error" th:if="${#fields.hasErrors('recoveryTimeoutSeconds')}">
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('recoveryTimeoutSeconds')}"
+             id="recoveryTimeoutSeconds-error" data-error-for="recoveryTimeoutSeconds">
             Enter a whole number.
           </p>
         </div>
@@ -248,13 +273,16 @@
       <div class="settings-row">
         <label class="settings-label" for="hookTimeoutSeconds">Stage hook timeout</label>
         <div class="settings-control">
-          <input type="number" min="1" step="1" th:field="*{hookTimeoutSeconds}"
+          <input type="number" min="1" step="1" max="2147483647" th:field="*{hookTimeoutSeconds}"
                  th:placeholder="${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_HOOK_TIMEOUT_SECONDS}"
-                 aria-describedby="hook-timeout-help">
+                 th:attr="aria-invalid=${#fields.hasErrors('hookTimeoutSeconds') ? 'true' : null},
+                          aria-describedby=${#fields.hasErrors('hookTimeoutSeconds')
+                            ? 'hook-timeout-help hookTimeoutSeconds-error' : 'hook-timeout-help'}">
           <p data-search-description class="settings-note" id="hook-timeout-help">
             Maximum seconds per stage hook command. Canai logs failures and continues.
           </p>
-          <p class="settings-note field-error" th:if="${#fields.hasErrors('hookTimeoutSeconds')}">
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('hookTimeoutSeconds')}"
+             id="hookTimeoutSeconds-error" data-error-for="hookTimeoutSeconds">
             Enter a whole number.
           </p>
         </div>
@@ -291,6 +319,10 @@
                      aria-describedby="interview-engine-help">
               <span th:text="${boardOverrides ? 'Override app default' : 'Use a separate engine'}"></span>
             </label>
+            <p class="settings-note field-error" data-error-for="investigationInterviewEngine.configured"
+               th:if="${#fields.hasErrors('investigationInterviewEngine.configured')}">
+              Choose whether to use a separate interview engine.
+            </p>
             <p class="settings-note" th:if="${boardOverrides and defaults != null}"
                th:text="|App default · ${defaults.investigationInterviewEngine.configured ?
                    defaults.investigationInterviewEngine.summary(harnesses) : 'Investigation chat engine'}|"></p>
@@ -332,7 +364,7 @@
               minimum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MIN_PARALLELISM}">
   <label class="settings-label" th:for="${field}" th:text="${label}"></label>
   <div class="settings-control" data-parallelism-slider>
-    <div class="parallelism-slider">
+    <div class="parallelism-slider" data-field-group>
       <input type="range" step="1" th:field="*{__${field}__}"
              th:attr="min=${minimum},max=${maximum},
                       aria-invalid=${invalid ? 'true' : null},

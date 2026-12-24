@@ -1,3 +1,4 @@
+import { clearFieldError } from "./field-errors.js";
 import { openDialog } from "./dialogs.js";
 import { beginModal } from "./modal-progress.js";
 
@@ -29,6 +30,7 @@ form.dataset.saveInPlace = "";
 function showField(field, visible) {
   field.closest(".settings-row").hidden = !visible;
   field.disabled = !visible;
+  if (!visible) clearFieldError(field);
 }
 
 function values() {
@@ -54,11 +56,13 @@ let savedDestination = destination.value;
 let savedRepository = repository.value;
 updateFields();
 let baseline = values();
-form.addEventListener("input", () => {
+function edited() {
   updateFields();
   updateHomepage();
   status.textContent = values() !== baseline ? "Unsaved changes" : "";
-});
+}
+form.addEventListener("input", edited);
+form.addEventListener("reset", () => queueMicrotask(edited));
 form.addEventListener("canai-saved", ({ detail }) => {
   form.elements.publishBlog.defaultChecked = detail.has("publishBlog");
   savedDestination = destination.value;

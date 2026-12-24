@@ -1,8 +1,11 @@
+import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+
 const editors = document.querySelectorAll("[data-placeholder-editor]");
 let editor = editors[0];
 const help = document.getElementById("placeholder-help");
 const reference = document.getElementById("placeholder-reference");
 const tokens = document.getElementById("reference-token");
+const selector = reference ? renderChoice(tokens) : tokens;
 const menu = document.getElementById("placeholder-menu");
 const filter = document.getElementById("placeholder-filter");
 const options = document.getElementById("placeholder-options");
@@ -21,7 +24,8 @@ function insert(token) {
 }
 
 function showExample() {
-  const { description, example } = tokens.selectedOptions[0].dataset;
+  const current = choiceInput(selector);
+  const { description, example } = (current.selectedOptions?.[0] ?? current).dataset;
   document.getElementById("reference-description").textContent = description;
   document.getElementById("reference-example").textContent = example;
 }
@@ -29,14 +33,14 @@ function showExample() {
 help?.addEventListener("click", () => {
   showExample();
   reference.showModal();
-  tokens.focus();
+  choiceInput(selector).focus();
 });
-if (reference) tokens.addEventListener("change", showExample);
+if (reference) selector.addEventListener("change", showExample);
 document.getElementById("reference-insert")?.addEventListener("click", () => {
   reference.close();
-  insert(tokens.value);
+  insert(choiceValue(selector));
 });
-if (help) help.hidden = false;
+if (help) help.hidden = tokens.options.length === 0;
 
 const items = Array.from(tokens.options, option => {
   const item = document.createElement("button");

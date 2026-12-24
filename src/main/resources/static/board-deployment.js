@@ -1,3 +1,5 @@
+import { clearFieldError } from "./field-errors.js";
+
 const mode = document.getElementById("deploymentMode");
 if (mode) {
   const interval = document.getElementById("deploymentInterval");
@@ -16,11 +18,15 @@ if (mode) {
   }
 
   function render() {
-    const enabled = mode.value !== "OFF";
+    const selected = mode.querySelector("input:checked")?.value ?? "OFF";
+    const enabled = selected !== "OFF";
     for (const row of document.querySelectorAll("[data-deployment-mode]")) {
       row.hidden = row.dataset.deploymentMode === "enabled" ? !enabled
-          : row.dataset.deploymentMode !== mode.value;
-      for (const field of row.querySelectorAll("input")) field.disabled = row.hidden;
+          : row.dataset.deploymentMode !== selected;
+      for (const field of row.querySelectorAll("input")) {
+        field.disabled = row.hidden;
+        if (field.disabled) clearFieldError(field);
+      }
     }
     command.required = enabled;
     manual.hidden = !enabled;
@@ -28,6 +34,7 @@ if (mode) {
   }
 
   mode.addEventListener("change", render);
+  mode.form.addEventListener("reset", () => queueMicrotask(render));
   interval.addEventListener("input", formatInterval);
   window.addEventListener("pageshow", render);
   render();

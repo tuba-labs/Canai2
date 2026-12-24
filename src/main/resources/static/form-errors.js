@@ -43,7 +43,8 @@ function liveControl(field, form) {
   if (byId) return byId;
   if (!field.name) return;
   const named = controls.filter(item => item.name === field.name);
-  if (named.length === 1 || named[0]?.type === "radio") return named[0];
+  if (named.length === 1 || named[0]?.type === "radio"
+      || named[0]?.closest("[data-checkbox-group]")) return named[0];
 }
 
 function collect(source, form) {

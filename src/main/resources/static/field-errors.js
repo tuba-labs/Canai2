@@ -3,6 +3,10 @@ const errors = new WeakMap();
 let sequence = 0;
 
 function controls(field) {
+  if (field.type === "checkbox" && field.closest("[data-checkbox-group]")) {
+    return [...field.closest("[data-checkbox-group]").querySelectorAll("input:enabled")]
+      .filter(item => item.name === field.name);
+  }
   if (field.type !== "radio" || !field.name || !field.form) return [field];
   return [...field.form.elements].filter(item =>
     item.type === "radio" && item.name === field.name && !item.matches(":disabled"));
@@ -35,7 +39,8 @@ function messageBeside(field) {
   node.setAttribute("role", "alert");
   const group = field.closest(".segments, [data-field-group]");
   const label = field.closest("label");
-  (group ?? label ?? field).after(node);
+  if (group?.hasAttribute("data-checkbox-group")) (label ?? field).before(node);
+  else (group ?? label ?? field).after(node);
   return node;
 }
 

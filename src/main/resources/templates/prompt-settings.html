@@ -40,8 +40,8 @@
       </div>
     </form>
     <p class="settings-saved" role="status" th:if="${promptSaved}">Prompt settings saved.</p>
-    <p class="board-form-error" role="alert" th:if="${promptError}" th:text="${promptError}"></p>
     <form class="settings-editor" method="post" th:action="@{|${settingsPath}/prompts|}">
+      <p class="board-form-error" role="alert" th:data-error-for="${promptField}" th:if="${promptError}" th:text="${promptError}"></p>
       <input type="hidden" name="settingsToken" th:value="${settingsToken}">
       <input type="hidden" name="revision" th:value="${review.revision()}">
       <input type="hidden" name="type" th:value="${review.type}">

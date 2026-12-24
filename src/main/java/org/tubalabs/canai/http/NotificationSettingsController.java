@@ -32,6 +32,7 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.report.BlogPublishing;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HomepageLink;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
@@ -137,12 +138,13 @@ class NotificationSettingsController {
       final Optional<String> separate = switch (blogDestination) {
         case "SOURCE" -> Optional.empty();
         case "SEPARATE" -> Optional.of(repositoryUrl);
-        default -> throw new IllegalArgumentException("Choose a publishing destination.");
+        default -> throw new InvalidSetting("blogDestination", "Choose a publishing destination.");
       };
       publishing.save(scope.board(), publishBlog, includeBlogDetails, integrate, publicUrl,
           separate, homepageLink, otherUrl);
     } catch (final IllegalArgumentException | GitHubAppException invalid) {
-      return publishingError(id, session, HttpStatus.BAD_REQUEST, invalid.getMessage());
+      return publishingError(id, session, HttpStatus.BAD_REQUEST, invalid.getMessage())
+          .addObject("publishingField", InvalidSetting.fieldOf(invalid).orElse(null));
     } catch (final IOException failure) {
       return publishingError(id, session, HttpStatus.INTERNAL_SERVER_ERROR,
           "Could not save publishing preferences. Check the board’s local settings.");

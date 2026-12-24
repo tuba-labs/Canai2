@@ -17,6 +17,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.restart.WorkSettingsDbo;
 import org.tubalabs.canai.app.restart.WorkSettingsService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
 
@@ -45,7 +46,7 @@ class CanaiController {
       work.save(new WorkSettingsDbo(paused, enableOnStart, reason));
     } catch (final IllegalArgumentException e) {
       return page.render(session, model, HttpStatus.BAD_REQUEST, BOARD_DEFAULTS)
-          .addObject("workError", e.getMessage());
+          .addObject("workError", e.getMessage()).addObject("workField", "reason");
     } catch (final IOException e) {
       log.error("Could not save ticket scheduling", e);
       return page.render(session, model, HttpStatus.INTERNAL_SERVER_ERROR, BOARD_DEFAULTS)
@@ -70,7 +71,8 @@ class CanaiController {
       settings.saveAppSettings(form.toSettings(false));
     } catch (final IllegalArgumentException e) {
       return page.render(session, model, HttpStatus.BAD_REQUEST, BOARD_DEFAULTS)
-          .addObject("settingsError", e.getMessage());
+          .addObject("settingsError", e.getMessage())
+          .addObject("settingsField", InvalidSetting.fieldOf(e).orElse(null));
     } catch (final IOException e) {
       log.error("Could not save app board defaults", e);
       return page.render(session, model, HttpStatus.INTERNAL_SERVER_ERROR, BOARD_DEFAULTS)
@@ -83,7 +85,7 @@ class CanaiController {
   @PostMapping("/settings/codex")
   ModelAndView saveCodexSettings(
       @RequestParam(name = "codexExecutable", defaultValue = "") String executable,
-      @RequestParam(name = "codexRunTimeoutSeconds", required = false) Integer timeout,
+      @RequestParam(name = "codexRunTimeoutSeconds", required = false) String timeout,
       @RequestParam(name = "settingsToken", defaultValue = "") String token,
       HttpSession session,
       Model model,
@@ -91,10 +93,14 @@ class CanaiController {
     FormToken.require(session, token, "Reopen App settings.");
     try {
       final String command = executable.isBlank() ? null : executable.strip();
-      codexSettings.saveCliSettings(new CodexCliSettingsDbo(command, timeout));
+      final Integer seconds = timeout == null || timeout.isBlank() ? null
+          : Integer.valueOf(timeout.strip());
+      codexSettings.saveCliSettings(new CodexCliSettingsDbo(command, seconds));
     } catch (final IllegalArgumentException e) {
       return page.render(session, model, HttpStatus.BAD_REQUEST, HARNESSES)
-          .addObject("codexSettingsError", e.getMessage())
+          .addObject("codexField", "codexRunTimeoutSeconds")
+          .addObject("codexSettingsError", e instanceof NumberFormatException
+              ? "Enter a whole number of seconds." : e.getMessage())
           .addObject("codexExecutable", executable)
           .addObject("codexRunTimeoutSeconds", timeout);
     } catch (final IOException e) {

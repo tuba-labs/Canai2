@@ -129,6 +129,13 @@ test("ticket editors preserve conditional fields and safe template deletion", op
   assert.match(stdout, /<output>Passed<\/output>/);
 });
 
+test("settings restore deployment and placeholder choices and target grouped errors", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "settings-controls.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts, []);
+});
+
 test("engine choices preserve rewrites and independent pricing", options, async t => {
   const stdout = await runBrowser(t, "engine-choices.html", []);
   assert.match(stdout, /<output>Passed<\/output>/);

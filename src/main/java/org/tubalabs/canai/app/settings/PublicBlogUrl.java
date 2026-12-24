@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.settings;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import org.tubalabs.canai.board.InvalidSetting;
 
 final class PublicBlogUrl {
   private static final String FORMAT = "Enter a public HTTPS blog directory without credentials, "
@@ -15,7 +16,7 @@ final class PublicBlogUrl {
     try {
       uri = new URI(value);
     } catch (final URISyntaxException invalid) {
-      throw new IllegalArgumentException(FORMAT, invalid);
+      throw new InvalidSetting("publicUrl", FORMAT, invalid);
     }
     if (!"https".equals(uri.getScheme()) || uri.getHost() == null
         || !uri.getHost().equals(uri.getRawAuthority())
@@ -24,7 +25,7 @@ final class PublicBlogUrl {
         || !uri.getRawPath().matches("(/[A-Za-z0-9_.-]+)*/?")
         || !uri.normalize().equals(uri) || uri.getPath().contains("/../")
         || uri.getPath().endsWith("/..")) {
-      throw new IllegalArgumentException(FORMAT);
+      throw new InvalidSetting("publicUrl", FORMAT);
     }
     return value.endsWith("/") ? value : value + "/";
   }

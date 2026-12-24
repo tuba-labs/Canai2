@@ -60,11 +60,10 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   await open("/r/fixture/settings/hooks", "#deploymentMode");
   const select = async value => evaluate(`(() => {
     const mode = document.querySelector("#deploymentMode");
-    mode.value = "${value}";
-    mode.dispatchEvent(new Event("change"));
+    mode.querySelector('input[value="${value}"]').click();
     return [...new FormData(mode.form).keys()].filter(key => key.startsWith("deployment"));
   })()`);
-  assert.equal(await evaluate('document.querySelector("#deploymentMode").value'), "OFF");
+  assert.equal(await evaluate('document.querySelector("#deploymentMode input:checked").value'), "OFF");
   assert.deepEqual(await select("OFF"), ["deploymentMode"]);
   assert.deepEqual(await select("INTERVAL"), ["deploymentMode", "deploymentInterval",
     "deploymentCommand", "deploymentTimeout"]);
@@ -93,7 +92,7 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
     time.form.requestSubmit();
   })()`);
   await waitFor(`document.querySelector(".settings-saved") &&
-    document.querySelector("#deploymentMode").value === "DAILY" &&
+    document.querySelector("#deploymentMode input:checked").value === "DAILY" &&
     document.querySelector("#deploymentTime").value === "02:02"`);
   await capture("board-daily", "[aria-labelledby=project-deployment-title]");
   await command("Emulation.setDeviceMetricsOverride",
@@ -133,7 +132,7 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
     .every(button => !button.disabled) && !document.querySelector("#test-approval").open`));
   await capture("manual-test", "[data-stage=MANUAL_TEST]");
   await open("/r/fixture/settings/hooks", "#deploymentMode");
-  assert.ok(await evaluate(`document.querySelector("#deploymentMode").value === "DAILY" &&
+  assert.ok(await evaluate(`document.querySelector("#deploymentMode input:checked").value === "DAILY" &&
     document.querySelector("#deploymentTime").value === "02:02" &&
     document.querySelector("#deploymentCommand").value === "powershell.exe -File deploy.ps1"`));
   await open("/settings", "#deploymentMinutes");

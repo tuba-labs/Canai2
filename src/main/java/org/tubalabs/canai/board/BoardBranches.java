@@ -18,7 +18,7 @@ public record BoardBranches(Optional<String> testingBranch) {
   private static void requireName(String name, String label) {
     if (!GitRefNames.validBranch(name) || name.equalsIgnoreCase("canai-reports")
         || name.startsWith("canai-rc/")) {
-      throw new IllegalArgumentException(label + " must be a Git branch name.");
+      throw new InvalidSetting("testingBranch", label + " must be a Git branch name.");
     }
   }
 }

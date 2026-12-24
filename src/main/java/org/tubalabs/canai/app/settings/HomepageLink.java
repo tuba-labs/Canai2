@@ -5,6 +5,7 @@ import java.net.URISyntaxException;
 import java.util.Optional;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.InvalidSetting;
 
 @Getter
 @RequiredArgsConstructor
@@ -27,11 +28,11 @@ public enum HomepageLink {
           || !("https".equalsIgnoreCase(uri.getScheme())
           || "http".equalsIgnoreCase(uri.getScheme()))
           || value.length() > 2048) {
-        throw new IllegalArgumentException(message);
+        throw new InvalidSetting("otherUrl", message);
       }
       return Optional.of(uri.toASCIIString());
     } catch (final URISyntaxException invalid) {
-      throw new IllegalArgumentException(message, invalid);
+      throw new InvalidSetting("otherUrl", message, invalid);
     }
   }
 }

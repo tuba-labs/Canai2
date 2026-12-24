@@ -3,6 +3,7 @@ package org.tubalabs.canai.http;
 import java.util.Objects;
 import java.util.Optional;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.RunningPlacement;
 
 record BoardSettingsForm(
@@ -73,7 +74,7 @@ record BoardSettingsForm(
 
   BoardSettingsDbo toSettings(boolean boardOverrides) {
     if (!boardOverrides && automaticDeployment != null && deploymentMinutes == null) {
-      throw new IllegalArgumentException("Enter a deployment interval in whole minutes.");
+      throw new InvalidSetting("deploymentMinutes", "Enter a deployment interval in whole minutes.");
     }
     return BoardSettingsDbo.builder()
         .automaticDeployment(!boardOverrides && Boolean.TRUE.equals(automaticDeployment))

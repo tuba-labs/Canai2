@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.deployment.DeploymentLauncher;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
@@ -49,12 +50,14 @@ public class BoardHookSettings {
         try {
           new HookCommand(value.command());
         } catch (final IllegalArgumentException e) {
-          throw new IllegalArgumentException(hook.getLabel() + ". " + e.getMessage(), e);
+          throw new InvalidSetting("command-" + hook.name(),
+              hook.getLabel() + ". " + e.getMessage(), e);
         }
       }
     });
     if (launchesCanai(settings.deployment())) {
-      throw new IllegalArgumentException("Use a project command. Manage Canai in App settings.");
+      throw new InvalidSetting("deploymentCommand",
+          "Use a project command. Manage Canai in App settings.");
     }
     store.save(file(board), settings);
     events.publishEvent(new BoardDeploymentChanged(board));

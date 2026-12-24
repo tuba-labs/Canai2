@@ -37,7 +37,7 @@
     <label for="pricing-model">Model</label>
     <select name="model" id="pricing-model" aria-describedby="pricing-help"></select>
     <p id="pricing-help">Prices per million tokens</p>
-    <input name="input" required><input name="cached" required><input name="output" required>
+    <input name="input" required><input name="cached" aria-describedby="pricing-help" required><input name="output" required>
     <button type="button">Suggest</button><button type="submit">Save</button>
     <p role="status"></p><a hidden></a>
   </form>
@@ -93,7 +93,12 @@
         {headers: {"X-Canai-Token": "renewed"}});
     }
     calls.push(options.body);
-    if (url.endsWith("/pricing")) return new Response("Saved");
+    if (url.endsWith("/pricing")) {
+      if (options.body.get("cached") === "-1") {
+        return new Response("Use a nonnegative rate.", {status: 400, headers: {"X-Canai-Field": "cached"}});
+      }
+      return new Response("Saved");
+    }
     const result = url.endsWith("/suggest")
       ? {rates: {input: "11", cached: "7", output: "13"}, source: "https://example.invalid"}
       : {title: "Draft", text: "Description", categories: [],
@@ -150,6 +155,17 @@
   check(pricing.elements.input.value === "2", "Lost distinct prices for the same model");
   byId("pricing-model").querySelector('input[value=""]').click();
   check(pricing.elements.input.value === "11" && calls.length === 3, "Lost saved price or repeated a write");
+  const cached = pricing.elements.cached;
+  cached.value = "-1";
+  pricing.requestSubmit();
+  await waitFor(() => cached === document.activeElement, "Rate error did not receive focus");
+  check(!cached.disabled && cached.getAttribute("aria-invalid") === "true"
+    && cached.getAttribute("aria-describedby").startsWith("pricing-help ")
+    && cached.value === "-1" && pricing.elements.input.value === "11", "Rate or help lost");
+  cached.value = "0";
+  cached.dispatchEvent(new Event("input", { bubbles: true }));
+  check(!cached.hasAttribute("aria-invalid") && cached.getAttribute("aria-describedby") === "pricing-help",
+    "Rate error remained");
   result.textContent = "Passed";
 </script>
 </html>

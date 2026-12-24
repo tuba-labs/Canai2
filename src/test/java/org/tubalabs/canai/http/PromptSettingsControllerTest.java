@@ -79,6 +79,10 @@ class PromptSettingsControllerTest {
           .andExpect(content().string(containsString("browserVerification")));
     }
     final MvcResult appPage = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();
+    mvc.perform(submit(APP, appPage, Choice.SAVE).param("text", "Draft ${missingVariable}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"text\"")))
+        .andExpect(content().string(containsString("Draft ${missingVariable}")));
     mvc.perform(submit(APP, appPage, Choice.SAVE).param("text", "App wording"))
         .andExpect(redirectedUrl(APP + "?type=" + TYPE));
     final MvcResult boardPage = mvc.perform(get(BOARD)).andExpect(status().isOk())

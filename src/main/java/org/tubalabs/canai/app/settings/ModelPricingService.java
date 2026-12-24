@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -28,10 +29,14 @@ public class ModelPricingService {
   }
 
   public Harness requireChoice(String id, String model) {
-    return harnesses.find(id).filter(harness -> model.isEmpty()
-        || harness.supportedChoices().stream().map(EngineChoice::mode)
-            .anyMatch(new AIModel(model)::equals))
-        .orElseThrow(() -> new IllegalArgumentException("Choose a registered harness and model."));
+    final String message = "Choose a registered harness and model.";
+    final Harness harness = harnesses.find(id)
+        .orElseThrow(() -> new InvalidSetting("harness", message));
+    if (!model.isEmpty() && harness.supportedChoices().stream().map(EngineChoice::mode)
+        .noneMatch(new AIModel(model)::equals)) {
+      throw new InvalidSetting("model", message);
+    }
+    return harness;
   }
 
   public void save(ModelPricingDbo pricing) throws IOException {

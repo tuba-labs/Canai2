@@ -111,7 +111,7 @@
           <div>
             <div class="settings-toggle">
               <input type="checkbox" id="yolo-enabled" name="yoloEnabled" value="true"
-                   th:checked="${yolo.enabled}"
+                   th:data-draft="${draftEnabled}" th:checked="${yolo.enabled}"
                    aria-describedby="yolo-risk yolo-access">
             </div>
             <p data-search-description class="settings-note" id="yolo-risk">Codex has unrestricted access
@@ -132,7 +132,7 @@
           <div>
             <div class="settings-toggle">
               <input type="checkbox" id="yolo-planning" name="yoloPlanning" value="true"
-                   th:checked="${yolo.planningRequired}" th:disabled="${!yolo.enabled}"
+                   th:data-draft="${draftPlanning}" th:checked="${yolo.planningRequired}" th:disabled="${!yolo.enabled}"
                    aria-describedby="yolo-planning-help">
             </div>
             <p data-search-description class="settings-note" id="yolo-planning-help">Review a read-only plan

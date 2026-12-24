@@ -47,11 +47,11 @@ public final class SkillCatalog {
     validate(draft);
     final String directory = existing.map(this::find).map(Entry::directory).orElse(draft.name());
     if (existing.isEmpty() && snapshot.occupied().stream().anyMatch(directory::equalsIgnoreCase)) {
-      throw new InvalidSkill("That directory already exists. Choose a different name.");
+      throw new InvalidSkill("skillName", "That directory already exists. Choose a different name.");
     }
     if (entries.stream().anyMatch(entry -> !entry.directory().equals(directory)
         && entry.skill().name().equalsIgnoreCase(draft.name()))) {
-      throw new InvalidSkill("A skill with that name already exists.");
+      throw new InvalidSkill("skillName", "A skill with that name already exists.");
     }
     final String before = snapshot.documents().getOrDefault(directory, "");
     final String after = existing.isPresent() ? SkillDocument.parse(before).edit(draft)
@@ -69,14 +69,16 @@ public final class SkillCatalog {
     final String name = draft.name();
     if (name.length() > 64 || !name.matches("[a-z0-9]+(-[a-z0-9]+)*")
         || !GitSkills.validDirectory(name)) {
-      throw new InvalidSkill("Use up to 64 lowercase letters or digits with single hyphens "
+      throw new InvalidSkill("skillName",
+          "Use up to 64 lowercase letters or digits with single hyphens "
           + "between words. Avoid reserved device names.");
     }
     if (draft.description().isBlank() || draft.description().length() > 1024) {
-      throw new InvalidSkill("Describe when to use the skill in up to 1,024 characters.");
+      throw new InvalidSkill("description",
+          "Describe when to use the skill in up to 1,024 characters.");
     }
     if (draft.instructions().isBlank() || draft.instructions().contains("\0")) {
-      throw new InvalidSkill("Enter the instructions as Markdown text.");
+      throw new InvalidSkill("instructions", "Enter the instructions as Markdown text.");
     }
   }
 

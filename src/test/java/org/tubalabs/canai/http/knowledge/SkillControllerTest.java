@@ -153,6 +153,7 @@ class SkillControllerTest {
     mvc.perform(review("other", BASE).param("directory", "../other"))
         .andExpect(status().isBadRequest());
     mvc.perform(review("other", BASE)).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"skillName\"")))
         .andExpect(content().string(containsString("already exists")));
     verify(git, never()).publish(any(), any(), any());
   }

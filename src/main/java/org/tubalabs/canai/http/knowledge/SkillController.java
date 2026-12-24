@@ -110,7 +110,8 @@ class SkillController {
       GitCheckoutException.class, GitHubAppException.class})
   ModelAndView rejected(Exception failure) {
     final ModelAndView error = new ModelAndView("fragments/skills :: error");
-    if (failure instanceof InvalidSkill) {
+    if (failure instanceof InvalidSkill invalid) {
+      invalid.getField().ifPresent(field -> error.addObject("skillField", field));
       return KnowledgePage.error(error, HttpStatus.BAD_REQUEST, failure.getMessage());
     }
     if (failure instanceof SkillConflict || failure instanceof GitOperationException git

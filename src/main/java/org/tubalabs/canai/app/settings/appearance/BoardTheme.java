@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.settings.appearance;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.InvalidSetting;
 
 @Getter
 @RequiredArgsConstructor
@@ -23,7 +24,7 @@ public enum BoardTheme {
     try {
       return valueOf(value);
     } catch (final IllegalArgumentException e) {
-      throw new IllegalArgumentException("Choose a listed board theme.", e);
+      throw new InvalidSetting("theme", "Choose a listed board theme.", e);
     }
   }
 }

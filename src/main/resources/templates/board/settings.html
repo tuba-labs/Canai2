@@ -83,14 +83,14 @@
             th:object="${__${editedTab != null and editedTab != 'appearance' ? 'savedForm' : 'settingsForm'}__}"
             th:action="@{/r/{id}/settings/appearance(id=${board.id})}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-        <p class="board-form-error" role="alert" th:if="${appearanceError}" th:text="${appearanceError}"></p>
+        <p class="board-form-error" role="alert" th:data-error-for="${appearanceField}" th:if="${appearanceError}" th:text="${appearanceError}"></p>
         <p class="settings-saved" role="status" th:if="${appearanceSaved}">Appearance saved.</p>
         <section class="settings-group" aria-labelledby="appearance-title">
           <h2 id="appearance-title">Board appearance</h2>
           <div class="settings-row">
             <span class="settings-label" id="board-theme">Board theme</span>
             <div class="settings-control">
-              <div class="theme-options" role="radiogroup" aria-labelledby="board-theme"
+              <div class="theme-options" data-field-group role="radiogroup" aria-labelledby="board-theme"
                    aria-describedby="theme-help" data-search-description>
                 <label th:each="choice : ${boardThemes}">
                   <input type="radio" name="theme" th:value="${choice}" th:checked="${choice == boardTheme}">
@@ -106,7 +106,7 @@
           <div class="settings-row">
             <label class="settings-label" for="tab-image">Tab image</label>
             <div class="settings-control">
-              <div class="appearance-input">
+              <div class="appearance-input" data-field-group>
                 <img id="tab-preview" width="28" height="28" alt=""
                      th:src="${boardIcon} ?: @{/canai-mark.svg}" th:data-default="@{/canai-mark.svg}">
                 <input type="file" id="tab-image" name="tabImage" accept="image/png,image/jpeg"
@@ -123,16 +123,18 @@
         <section class="settings-group" aria-labelledby="layout-title">
           <h2 id="layout-title">Board layout</h2>
           <div class="settings-row" th:with="invalid=${#fields.hasErrors('runningPlacement')}">
-            <label class="settings-label" for="runningPlacement">Running placement</label>
+            <span class="settings-label" id="running-label">Running placement</span>
             <div class="settings-control">
-              <select th:field="*{runningPlacement}" required
-                      th:attr="aria-invalid=${invalid ? 'true' : null},
-                               aria-describedby=${invalid ? 'running-error' : 'running-help'}">
-                <option value="SWIMLANE">Swimlane</option>
-                <option value="FIRST_COLUMN">Firstcolumn</option>
-                <option value="BEFORE_NEEDS_INPUT">Before Needs input</option>
-                <option value="LAST_COLUMN">Lastcolumn</option>
-              </select>
+              <fieldset class="segments" id="runningPlacement" role="radiogroup" aria-labelledby="running-label">
+                <label><input type="radio" required aria-describedby="running-help"
+                              th:field="*{runningPlacement}" value="SWIMLANE">Swimlane</label>
+                <label><input type="radio" required aria-describedby="running-help"
+                              th:field="*{runningPlacement}" value="FIRST_COLUMN">First column</label>
+                <label><input type="radio" required aria-describedby="running-help"
+                              th:field="*{runningPlacement}" value="BEFORE_NEEDS_INPUT">Before Needs input</label>
+                <label><input type="radio" required aria-describedby="running-help"
+                              th:field="*{runningPlacement}" value="LAST_COLUMN">Last column</label>
+              </fieldset>
               <p class="settings-note field-error" id="running-error" th:if="${invalid}">
                 Choose a Running placement from the list.
               </p>
@@ -243,7 +245,7 @@
             th:action="@{/r/{id}/settings/dreaming(id=${board.id})}">
         <p class="settings-note" th:if="${knowledgeDisabled}">Knowledge is disabled. All Dreaming is paused.</p>
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-        <p class="board-form-error" role="alert" th:if="${dreamError}" th:text="${dreamError}"></p>
+        <p class="board-form-error" role="alert" th:data-error-for="${dreamField}" th:if="${dreamError}" th:text="${dreamError}"></p>
         <p class="settings-saved" role="status" th:if="${dreamSaved}">Dreaming settings saved.</p>
         <section class="settings-group" aria-labelledby="dream-title">
           <h2 id="dream-title">Schedule and approvals</h2>
@@ -258,15 +260,15 @@
           <div class="settings-row">
             <label class="settings-label" for="dream-start">Daily start</label>
             <div class="settings-control">
-              <input type="time" id="dream-start" name="start" th:value="${dream.start}" required>
-              <p class="settings-note" th:text="|Server time · ${zone}|"></p>
+              <input type="time" id="dream-start" name="start" aria-describedby="dream-start-help" th:value="${dream.start}" required>
+              <p class="settings-note" id="dream-start-help" th:text="|Server time · ${zone}|"></p>
             </div>
           </div>
           <div class="settings-row">
             <label class="settings-label" for="dream-end">End</label>
             <div class="settings-control">
-              <input type="time" id="dream-end" name="end" th:value="${dream.end}" required>
-              <p data-search-description class="settings-note">An earlier end time continues into the next day.</p>
+              <input type="time" id="dream-end" name="end" aria-describedby="dream-end-help" th:value="${dream.end}" required>
+              <p data-search-description class="settings-note" id="dream-end-help">An earlier end time continues into the next day.</p>
             </div>
           </div>
           <div class="settings-row">
@@ -296,7 +298,7 @@
             th:unless="${settingsReadFailed}"
             th:action="@{/r/{id}/settings/caching(id=${board.id})}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-        <p class="board-form-error" role="alert" th:if="${cacheError}" th:text="${cacheError}"></p>
+        <p class="board-form-error" role="alert" th:if="${cacheError != null and cacheInvalid != true}" th:text="${cacheError}"></p>
         <p class="settings-saved" role="status" th:if="${cachingSaved}">Cache settings saved.</p>
         <section class="settings-group" aria-labelledby="lifetime-title">
           <h2 id="lifetime-title">Cache lifetimes</h2>

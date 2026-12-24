@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -450,6 +451,7 @@ class BoardSettingsControllerTest {
     mvc.perform(post(health + "/run")).andExpect(status().isForbidden());
     mvc.perform(submit(page, health).param("start", "22:00").param("end", "04:00")
         .param("budget", "2")).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"checks\"")))
         .andExpect(content().string(containsString("Select at least one Code health check.")))
         .andExpect(content().string(containsString("data-active-tab=\"dreaming\"")));
     mvc.perform(submit(page, health).param("start", "22:00").param("end", "04:00")
@@ -467,6 +469,7 @@ class BoardSettingsControllerTest {
         .andExpect(status().isForbidden());
     mvc.perform(submit(page, save).param("start", "02:00").param("end", "02:00"))
         .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"end\"")))
         .andExpect(content().string(containsString("data-active-tab=\"dreaming\"")));
     mvc.perform(submit(page, save).param("start", "23:00").param("end", "04:15")
         .param("enabled", "true").param("autoApprove", "true"))
@@ -512,13 +515,14 @@ class BoardSettingsControllerTest {
     final String html = page.getResponse().getContentAsString().replaceAll("\\s+", " ");
     final String panel = html.substring(html.indexOf("data-settings-panel=\"appearance\""),
         html.indexOf("data-settings-panel=\"jobs\""));
-    assertThat(html)
-        .containsOnlyOnce("name=\"runningPlacement\"").containsOnlyOnce("name=\"showWhip\"")
+    assertThat(html.split("name=\"runningPlacement\"", -1)).hasSize(5);
+    assertThat(html).containsOnlyOnce("name=\"showWhip\"")
         .containsOnlyOnce("name=\"autoHideNeedsInput\"").doesNotContain("Save board layout");
     assertThat(panel).containsOnlyOnce("<form ").containsOnlyOnce("type=\"submit\"")
         .containsSubsequence("multipart/form-data", "Board appearance", "name=\"theme\"",
             "name=\"tabImage\"", "Board layout", "name=\"runningPlacement\"",
-            "value=\"FIRST_COLUMN\" selected", "name=\"autoHideNeedsInput\"", "name=\"showWhip\"",
+            "value=\"FIRST_COLUMN\"", "checked=\"checked\">First column</label>",
+            "name=\"autoHideNeedsInput\"", "name=\"showWhip\"",
             "Save appearance", "</form>");
 
     final String save = path + "/appearance";
@@ -544,7 +548,7 @@ class BoardSettingsControllerTest {
     final String saved = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
     assertThat(saved).containsPattern("name=\"theme\"[^>]*value=\"FIREFLY\"[^>]*checked")
         .containsPattern("name=\"autoHideNeedsInput\"[^>]*checked")
-        .contains("value=\"LAST_COLUMN\" selected")
+        .containsPattern("value=\"LAST_COLUMN\"[^>]*checked")
         .doesNotContainPattern("name=\"showWhip\"[^>]*checked");
     final BoardSettingsDbo updated = original.toBuilder().showWhip(false)
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN)).build();
@@ -630,6 +634,7 @@ class BoardSettingsControllerTest {
     for (final String invalid : List.of("0", "-1", "1.5", "9999999999")) {
       mvc.perform(submit(page, caching).param("lessons", invalid))
           .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("lessons-help lessons-error")))
           .andExpect(content().string(containsString("data-active-tab=\"caching\"")));
       mvc.perform(submit(page, caching).param("skills", invalid))
           .andExpect(status().isBadRequest())
@@ -841,12 +846,14 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("name=\"showWhip\" value=\"true\" checked")))
         .andExpect(content().string(not(containsString("Restart behaviour"))))
         .andExpect(content().string(not(containsString("Drain all work"))))
+        .andExpect(content().string(matchesPattern(
+            "(?s).*value=\"SWIMLANE\"[^>]*name=\"runningPlacement\""
+                + " checked=\"checked\">Swimlane</label>.*")))
+        .andExpect(content().string(containsString("value=\"BEFORE_NEEDS_INPUT\"")))
+        .andExpect(content().string(containsString(">First column</label>")))
         .andExpect(content().string(containsString(
-            "value=\"SWIMLANE\" selected=\"selected\">Swimlane</option>")))
-        .andExpect(content().string(containsString(">Firstcolumn</option>")))
-        .andExpect(content().string(containsString(
-            "value=\"BEFORE_NEEDS_INPUT\">Before Needs input</option>")))
-        .andExpect(content().string(containsString(">Lastcolumn</option>")))
+            "name=\"runningPlacement\">Before Needs input</label>")))
+        .andExpect(content().string(containsString(">Last column</label>")))
         .andExpect(content().string(containsString("Ticket defaults")))
         .andExpect(content().string(containsString("Publishing &amp; notifications")))
         .andExpect(content().string(not(containsString("publishBlog"))))
@@ -935,8 +942,9 @@ class BoardSettingsControllerTest {
             "title=\"Open in IntelliJ. Select the integration/team branch in IntelliJ after "
                 + "opening the project.\"")));
     mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
-        .andExpect(content().string(containsString(
-            "value=\"LAST_COLUMN\" selected=\"selected\">Lastcolumn</option>")))
+        .andExpect(content().string(matchesPattern(
+            "(?s).*value=\"LAST_COLUMN\"[^>]*name=\"runningPlacement\""
+                + " checked=\"checked\">Last column</label>.*")))
         .andExpect(content().string(not(containsString("name=\"showWhip\" value=\"true\" checked"))))
         .andExpect(content().string(not(containsString("restartBehaviour"))))
         .andExpect(content().string(
@@ -980,6 +988,7 @@ class BoardSettingsControllerTest {
             .param("testingBranch", "invalid..branch").param("deploymentBranch", "release/team"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString(checkoutPath)))
+        .andExpect(content().string(containsString("data-error-for=\"testingBranch\"")))
         .andExpect(content().string(containsString("Testing branch must be a Git branch name.")));
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
             .param("testingBranch", "canai-reports"))
@@ -990,8 +999,9 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(boardPage, BOARD_SETTINGS).param("runningPlacement", "BEFORE_NEEDS_INPUT"))
         .andExpect(redirectedUrl(BOARD_SETTINGS));
     mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
-        .andExpect(content().string(containsString(
-            "value=\"BEFORE_NEEDS_INPUT\" selected=\"selected\">Before Needs input</option>")));
+        .andExpect(content().string(matchesPattern(
+            "(?s).*value=\"BEFORE_NEEDS_INPUT\"[^>]*name=\"runningPlacement\""
+                + " checked=\"checked\">Before Needs input</label>.*")));
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
             .param("_markReadyByDefault", "on")
@@ -1053,6 +1063,7 @@ class BoardSettingsControllerTest {
 
     mvc.perform(submit(page, APP_SAVE).param("writeParallelism", "51"))
         .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"writeParallelism\"")))
         .andExpect(content().string(containsString("Write parallelism must be between 1 and 50.")));
     mvc.perform(submit(page, APP_SAVE).param("readOnlyParallelism", "0"))
         .andExpect(status().isBadRequest())
@@ -1105,7 +1116,8 @@ class BoardSettingsControllerTest {
     mvc.perform(get(path)).andExpect(content().string(containsString("value=\"02:02\"")));
     for (final String minutes : List.of("0", "1441", "5.5")) {
       mvc.perform(submit(page, path).param("deploymentMode", "INTERVAL")
-              .param("deploymentInterval", minutes)).andExpect(status().isBadRequest());
+              .param("deploymentInterval", minutes)).andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("data-error-for=\"deploymentInterval\"")));
     }
     mvc.perform(submit(page, path).param("deploymentMode", "DAILY")
             .param("deploymentTime", "25:00")).andExpect(status().isBadRequest());
@@ -1142,6 +1154,7 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(page, path).param("enabled-BEGIN_DESIGN", "true")
             .param("command-BEGIN_DESIGN", "notify ${fullTicket}"))
         .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"command-BEGIN_DESIGN\"")))
         .andExpect(content().string(containsString("single-value placeholders")));
     assertThat(hooks.load(board).commands()).containsEntry(TicketHook.BEGIN_DESIGN,
         new Hook(true, command));
@@ -1206,9 +1219,11 @@ class BoardSettingsControllerTest {
     final String rate = "2.1234567890123456789";
     mvc.perform(price(page, model, rate)).andExpect(status().isOk());
     mvc.perform(price(page, "", "0")).andExpect(status().isOk());
-    mvc.perform(price(page, model, "-1")).andExpect(status().isBadRequest());
+    mvc.perform(price(page, model, "-1")).andExpect(status().isBadRequest())
+        .andExpect(header().string("X-Canai-Field", "input"));
     mvc.perform(price(page, model, "1e100")).andExpect(status().isBadRequest());
-    mvc.perform(price(page, "unlisted", "1")).andExpect(status().isBadRequest());
+    mvc.perform(price(page, "unlisted", "1")).andExpect(status().isBadRequest())
+        .andExpect(header().string("X-Canai-Field", "model"));
     mvc.perform(price(page, model, "1").session(new MockHttpSession()))
         .andExpect(status().isForbidden());
     final TokenCost saved = pricing.cost("codex", model).orElseThrow();
@@ -1568,7 +1583,7 @@ class BoardSettingsControllerTest {
     assertThat(settings.blog(board).destination()).isEqualTo(target.cloneUrl());
     assertThat(mvc.perform(get(path)).andReturn().getResponse().getContentAsString())
         .containsPattern("value=\"SEPARATE\"[^>]*checked")
-        .containsPattern("value=\"NONE\"[^>]*selected").contains(target.cloneUrl());
+        .containsPattern("value=\"NONE\"[^>]*checked").contains(target.cloneUrl());
     final Path file = home.resolve("blog-settings.yml");
     final String saved = Files.readString(file);
     when(github.authorizePublication(new GitHubRepository("private", "site")))

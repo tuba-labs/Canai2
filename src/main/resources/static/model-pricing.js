@@ -1,3 +1,4 @@
+import { clearFieldError, revealError, showFieldError } from "./field-errors.js";
 import { beginModal } from "./modal-progress.js";
 import { mutate } from "./restart.js";
 import { readOperation } from "./operation-stream.js";
@@ -14,6 +15,7 @@ function setupPricing(form) {
   const source = form.querySelector("a");
 
   function showRates(rates) {
+    for (const field of [input, cached, output]) clearFieldError(field);
     input.value = rates.input;
     cached.value = rates.cached;
     output.value = rates.output;
@@ -38,6 +40,7 @@ function setupPricing(form) {
 
   async function request(preview) {
     if (suggest.disabled) return;
+    let issue;
     const body = new FormData(form);
     const { finish, update } = beginModal(preview ? "Checking subscription and rates…" : "Saving pricing…");
     const controls = form.querySelectorAll("button:enabled, input:enabled, select:enabled");
@@ -62,7 +65,15 @@ function setupPricing(form) {
           throw new Error("Could not save rates. Reopen App settings.");
         }
         const message = await response.text();
-        if (!response.ok) throw new Error(message);
+        if (!response.ok) {
+          const name = response.headers.get("X-Canai-Field");
+          const field = name && [...controls].find(control => control.name === name);
+          if (field) {
+            issue = { field, message };
+            return;
+          }
+          throw new Error(message);
+        }
         for (const field of [input, cached, output]) {
           selected.dataset[field.name] = field.value;
         }
@@ -74,6 +85,10 @@ function setupPricing(form) {
     } finally {
       for (const control of controls) control.disabled = false;
       finish();
+      if (issue) {
+        showFieldError(issue.field, issue.message);
+        revealError(issue.field);
+      }
     }
   }
 
