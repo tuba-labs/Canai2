@@ -1,0 +1,9 @@
+testingBranch: "test"
+runningPlacement: "BEFORE_NEEDS_INPUT"
+showWhip: true
+markReadyByDefault: true
+skipDesignByDefault: true
+aiTestsByDefault: true
+aiOnlyTesting: true
+editTicketDrafts: true
+quickRegister: true
