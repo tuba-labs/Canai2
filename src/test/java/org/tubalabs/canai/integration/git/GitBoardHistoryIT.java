@@ -1,22 +1,105 @@
 package org.tubalabs.canai.integration.git;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
 
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.knowledge.usage.EntryVersionDbo;
+import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
+import org.tubalabs.canai.board.knowledge.usage.ObservationDbo;
+import org.tubalabs.canai.board.knowledge.usage.VersionStatistics;
+import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.tools.BoardFileSize;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.ProgressReporter;
 
 @Tag("manual-integration")
 class GitBoardHistoryIT {
+  @Test
+  void synchronizesRolledKnowledgeHistory(@TempDir Path root) throws IOException {
+    final Path source = Files.createDirectory(root.resolve("source"));
+    run(source, "init", "-b", "test").require("Initialize");
+    final GitRemote remote = new GitRemote(source.toString(), Optional.empty(), Optional.empty());
+    final Path data = root.resolve("board");
+    new GitBoardCheckout(data).create(source, remote, ProgressReporter.NONE);
+    final MemoryService catalog = MemoryService.products(data);
+    final MemoryDbo product = catalog.createProduct("Filters", List.of("UI"), "Keep filters");
+    final KnowledgeVersion pin = catalog.current();
+    final KnowledgeStatistics usage = new KnowledgeStatistics(data);
+    final UUID initial = observe(usage, pin, product);
+    final String category = pin.aliases().reference("UI");
+    final Path directory = data.resolve(CanaiDirectory.NAME)
+        .resolve("knowledge/.usage/categories");
+    final Path first = directory.resolve(category + ".00000001.jsonl");
+    final Path next = directory.resolve(category + ".00000002.jsonl");
+    final int count = fillPart(first, initial);
+    final UUID extra = observe(usage, pin, product);
+    assertThat(Files.size(first)).isLessThanOrEqualTo(BoardFileSize.MAX_BYTES);
+    assertThat(Files.size(first) + Files.size(next)).isGreaterThan(BoardFileSize.MAX_BYTES);
+    assertThat(Files.readString(next)).contains(extra.toString());
+    final BoardHistory history = new GitBoardHistory();
+    final String head = KnowledgeStatistics.checkpoint(data,
+        () -> history.checkpoint(data, remote.url()));
+    assertThat(history.synchronize(data, remote, head)).isEmpty();
+    final Path copy = root.resolve("copy");
+    new GitBoardCheckout(copy).create(source, remote, ProgressReporter.NONE);
+    for (final Path part : List.of(first, next)) {
+      assertThat(Files.mismatch(part, copy.resolve(data.relativize(part)))).isEqualTo(-1);
+    }
+    final VersionStatistics received = new KnowledgeStatistics(copy)
+        .compare(EntryVersionDbo.product(product)).getFirst();
+    assertThat(received.supplied()).isEqualTo(count + 1);
+    assertThat(received.history()).extracting(ObservationDbo::exchange)
+        .contains(initial, extra).doesNotHaveDuplicates();
+  }
+
+  private static UUID observe(KnowledgeStatistics usage, KnowledgeVersion pin, MemoryDbo product)
+      throws IOException {
+    final TicketId ticket = new TicketId("CA-261224-ABC234");
+    final OffsetDateTime at = OffsetDateTime.parse("2026-12-24T12:00Z");
+    final UUID id = UUID.randomUUID();
+    final EngineChoice engine = new EngineChoice("測試", null, null);
+    final TicketPromptRequestDbo request = new TicketPromptRequestDbo(ticket, id,
+        PromptType.DESIGN, "Prompt", engine, at, Optional.of(pin.revision()));
+    final TicketPromptResponseDbo reply = new TicketPromptResponseDbo(ticket, id, true,
+        "{\"usedKnowledge\":[]}", at.plusSeconds(1), Optional.empty(), Optional.empty(),
+        Optional.empty());
+    usage.observe(pin, Set.of(product.entryId()), request, Optional.of(reply));
+    return id;
+  }
+
+  private static int fillPart(Path part, UUID initial) throws IOException {
+    final String line = Files.readString(part);
+    final int count = (int) (BoardFileSize.MAX_BYTES / line.getBytes(UTF_8).length);
+    try (final BufferedWriter writer = Files.newBufferedWriter(part)) {
+      writer.write(line);
+      for (int index = 1; index < count; index++) {
+        writer.write(line.replace(initial.toString(), new UUID(0, index).toString()));
+      }
+    }
+    return count;
+  }
+
   @Test
   void checkpointsTicketLogsWithoutPublishingThem(@TempDir Path root) throws IOException {
     final Path source = Files.createDirectory(root.resolve("source"));

@@ -63,6 +63,57 @@ Acceptance applies the displayed generation and leaves local sharing and
 privileges alone. If the files change, reopen and review again. Until then
 the last accepted values remain active, or local defaults on a new computer.
 
+## Knowledge usage history
+
+Open an entry's usage history to compare its current text with earlier versions.
+Product knowledge, Lessons, review ratings and saved MCP snapshots keep their
+existing files. The board stores usage under `.canai/knowledge/.usage/`.
+Each entry and text version keeps its `text.json` and optional `generality.json`.
+
+Observations share `categories/<category UUID>.<eight-digit part>.jsonl`.
+Parts start at 00000001. Each UTF-8 line holds one observation with its entry,
+text version, ticket, exchange, workflow, engine, request time, optional completion
+time and result. The entry, version and exchange together identify the row.
+The first completion replaces a pending row in place. Retries retain the completed
+row. USED and OMITTED count as supplied with a report. UNKNOWN counts as supplied
+without a usable report, including pending requests. DISCOVERED counts separately.
+
+The exchange's saved knowledge revision determines the category. A rename keeps
+the same UUID. Merging or removing a category leaves earlier rows where they were,
+even when someone reuses a name. Each later exchange uses the owner in its own
+snapshot. For older snapshots without IDs, Canai derives a name UUID from UTF-8
+`usage:category:` plus the normalized canonical category key in that snapshot.
+For several assignments the smallest UUID in Java UUID order owns the only row.
+Empty assignments share the name UUID for `usage:unassigned`.
+
+Canai starts another part before exceeding 50 MiB, counting encoded bytes and
+the LF after each row. Each pending row reserves at least 4096 bytes toward
+that limit for completion with a longer engine name and timestamp. The category
+folder's Git attributes preserve these line endings.
+
+### Recover knowledge usage
+
+Opening or refreshing the board ticket store migrates old
+`<entry>/<version>/history/<exchange>.json` files. Canai looks up each active or
+archived request's context revision, checks the entry version and reads back the
+new rows before deleting verified originals. An already completed observation
+supersedes a matching pending request. During recovery, comparisons read both
+layouts and count each identity once.
+
+* After a stop, restart Canai. It replays `.usage/.tmp/pending.json` before
+  the next usage operation or board checkpoint. The journal is local and
+  temporary. Leave it and any remaining originals in place. The lock file
+  can remain after a clean shutdown.
+* If the log reports a missing exchange or snapshot, its old records stay
+  readable. Restore the original ticket prompt metadata and matching
+  `.canai/knowledge/.revisions/<context revision>.json` from board history.
+* For a conflict, unreadable part or verification error, stop writers and
+  back up the board checkout including ignored files. Compare the indicated
+  identity, request and completion with the originals and last good board
+  checkpoint. Restore the affected records, preserving newer observations.
+  Keep the numbered sequence intact. Restart to retry, then check the entry's
+  version totals and the board synchronization status.
+
 ## Resolve Problems
 
 Stop writes and back up the registration and both histories before manual

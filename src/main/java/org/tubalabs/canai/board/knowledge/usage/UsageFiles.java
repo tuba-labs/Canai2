@@ -1,5 +1,7 @@
 package org.tubalabs.canai.board.knowledge.usage;
 
+import com.fasterxml.jackson.core.StreamReadFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
@@ -8,23 +10,39 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 final class UsageFiles {
-  private static final JsonMapper JSON = JsonMapper.builder()
+  static final JsonMapper JSON = JsonMapper.builder()
       .addModule(new JavaTimeModule()).addModule(new Jdk8Module())
+      .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+      .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+      .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
       .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build();
   private final RepositoryFiles files;
   private final Path root;
+  private final CategoryHistory categories;
 
   UsageFiles(Path board) throws IOException {
     files = new RepositoryFiles(board);
     root = board.toAbsolutePath().normalize().resolve(CanaiDirectory.NAME)
         .resolve("knowledge/.usage");
+    categories = new CategoryHistory(files, root);
+  }
+
+  <T> T exclusive(IoSupplier<T> operation) throws IOException {
+    return new UsageLock(files, root).exclusive(() -> {
+      categories.recover();
+      return operation.get();
+    });
   }
 
   private Path directory(EntryVersionDbo text) {
@@ -38,14 +56,12 @@ final class UsageFiles {
     }
   }
 
-  void record(EntryVersionDbo text, ObservationDbo observation) throws IOException {
-    retain(text);
-    final Path path = directory(text).resolve("history").resolve(observation.exchange() + ".json");
-    if (files.regular(path) && (observation.completed().isEmpty()
-        || JSON.readValue(files.text(path), ObservationDbo.class).completed().isPresent())) {
-      return;
-    }
-    files.writeText(path, JSON.writeValueAsString(observation));
+  void record(ObservationBatchDbo batch) throws IOException {
+    categories.record(batch);
+  }
+
+  void migrate(TicketGitRepoStorage tickets) throws IOException {
+    new ObservationMigration(new LegacyObservations(files, root), categories).migrate(tickets);
   }
 
   void rate(EntryVersionDbo text, UUID review, int rating) throws IOException {
@@ -54,7 +70,7 @@ final class UsageFiles {
     files.writeText(directory(text).resolve("generality.json"), JSON.writeValueAsString(value));
   }
 
-  List<EntryVersionDbo> previous(EntryVersionDbo current) throws IOException {
+  private List<EntryVersionDbo> previous(EntryVersionDbo current) throws IOException {
     final List<EntryVersionDbo> versions = new ArrayList<>();
     for (final Path folder : files.entries(root.resolve(current.entry().toString()))) {
       final Path path = folder.resolve("text.json");
@@ -82,21 +98,33 @@ final class UsageFiles {
     return Optional.of(value.rating());
   }
 
-  VersionStatistics statistics(EntryVersionDbo text) throws IOException {
-    final Path folder = directory(text);
-    final Optional<Integer> score = rating(text);
-    final List<ObservationDbo> history = new ArrayList<>();
-    for (final Path path : files.entries(folder.resolve("history"))) {
-      if (path.getFileName().toString().endsWith(".json")) {
-        final ObservationDbo item = JSON.readValue(files.text(path), ObservationDbo.class);
-        if (!item.entry().equals(text.entry()) || !item.version().equals(text.version())
-            || !path.getFileName().toString().equals(item.exchange() + ".json")) {
-          throw new IOException("Inconsistent knowledge observation.");
-        }
-        history.add(item);
+  List<VersionStatistics> compare(EntryVersionDbo current) throws IOException {
+    final Map<UUID, Map<UUID, ObservationDbo>> history = new HashMap<>();
+    categories.read(row -> {
+      if (row.entry().equals(current.entry())) {
+        history.computeIfAbsent(row.version(), ignored -> new HashMap<>())
+            .merge(row.exchange(), row, UsageFiles::latest);
       }
+    });
+    final List<EntryVersionDbo> texts = new ArrayList<>();
+    texts.add(current);
+    texts.addAll(previous(current));
+    final List<VersionStatistics> versions = new ArrayList<>();
+    final LegacyObservations legacy = new LegacyObservations(files, root);
+    for (final EntryVersionDbo text : texts) {
+      final Map<UUID, ObservationDbo> rows = history.computeIfAbsent(text.version(),
+          ignored -> new HashMap<>());
+      for (final ObservationDbo row : legacy.read(directory(text))) {
+        rows.merge(row.exchange(), row, (saved, original) -> latest(original, saved));
+      }
+      versions.add(new VersionStatistics(text, rating(text), rows.values().stream()
+          .sorted(Comparator.comparing(ObservationDbo::at).reversed()
+              .thenComparing(row -> row.exchange().toString())).toList()));
     }
-    history.sort(Comparator.comparing(ObservationDbo::at).reversed());
-    return new VersionStatistics(text, score, List.copyOf(history));
+    return List.copyOf(versions);
+  }
+
+  private static ObservationDbo latest(ObservationDbo saved, ObservationDbo incoming) {
+    return saved.completed().isEmpty() && incoming.completed().isPresent() ? incoming : saved;
   }
 }
