@@ -1,1 +1,1 @@
-app/board/data/ManualTestHookCoverageTest.java — Use fake ancestry and merge records for coverage, retry and invalidation.
+app/board/data/BoardTicketMaintenanceTest.java — Advance the clock across expiry boundaries and signal scan completion. Keep real index expiry.
