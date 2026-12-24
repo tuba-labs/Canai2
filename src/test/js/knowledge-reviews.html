@@ -167,7 +167,7 @@
   const closed = new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
   document.activeElement.click();
   await closed;
-  check(!q("dialog"), "Dismissed confirmation removed");
+  check(!dialog.isConnected && !q(".removal-confirmation"), "Dismissed confirmation removed");
   check(writes.length === 1, "Cancelled");
   button.click();
   await until(() => current() === "review-two");

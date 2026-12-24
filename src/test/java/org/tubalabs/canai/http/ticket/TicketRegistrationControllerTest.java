@@ -4598,7 +4598,8 @@ class TicketRegistrationControllerTest {
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("data-error-for=\"description\"")))
         .andExpect(content().string(containsString("data-error-for=\"ready\"")))
-        .andExpect(content().string(containsString("at least one subtask")));
+        .andExpect(content().string(containsString(
+            "data-error-for=\"subtasks\">Add at least one subtask.")));
     mvc.perform(submit(page, "field-errors").param("title", "Check links").param("priority", "LOW")
             .param("designEngine.harness", "codex").param("implementationEngine.harness", "codex")
             .param("dependsOn", "CA-261219-ABC234"))

@@ -647,7 +647,8 @@ class InvestigationControllerTest {
     final String history = home + "dreams";
     final String action = history + "/" + run + "/" + review;
     assertThat(body(mvc.perform(get(history)).andReturn()))
-        .containsSubsequence(action, "Accept", "Reject", "Start investigation");
+        .containsSubsequence(action, "value=\"REJECT\"", ">Reject</button>", "Start investigation",
+            "value=\"ACCEPT\"", "class=\"primary-action\">Accept</button>");
     mvc.perform(post(action).param("choice", "INVESTIGATE")).andExpect(status().isForbidden());
     mvc.perform(post(history + "/" + run + "/" + UUID.randomUUID()).session(session)
         .param("settingsToken", token).param("choice", "INVESTIGATE"))
