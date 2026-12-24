@@ -1,0 +1,1 @@
+Forked runs retain the existing prompt history and publication safeguards.

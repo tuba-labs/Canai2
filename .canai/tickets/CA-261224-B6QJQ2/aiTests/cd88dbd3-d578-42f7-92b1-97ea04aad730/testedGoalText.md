@@ -1,0 +1,1 @@
+Repository context leaves room for required prompts and work even when the board's ceiling exceeds the available space.

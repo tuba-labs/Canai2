@@ -1,0 +1,1 @@
+With Codebase Memory disabled, missing or unavailable, the repository map contains filenames only.

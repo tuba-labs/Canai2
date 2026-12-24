@@ -1,0 +1,2 @@
+Verified the checkout guidance and local instructions reached the fork. A synthetic provider cannot demonstrate model file inspection.
+Manual check: Change a method locally after indexing. Start a ticket that uses it and confirm the agent reads the file and follows its edited behavior.

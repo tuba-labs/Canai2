@@ -1,0 +1,1 @@
+New and upgraded boards without saved context settings default to Maximum detail for both workflows.

@@ -1,0 +1,1 @@
+Each fork receives its own task's instructions, permissions and tools. A distinctive task-only value introduced in one fork is absent from the baseline and subsequent forks.

@@ -1,0 +1,2 @@
+Compared actual provider inputs across five turns and exercised managed tool routing in AgentMcpRelayTest.
+Observed: Only the first chat and its follow-up saw the first marker. Only the ticket had workspace write grants. Tool routing tests passed.

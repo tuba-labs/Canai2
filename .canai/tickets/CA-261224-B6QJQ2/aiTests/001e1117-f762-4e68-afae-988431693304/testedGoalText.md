@@ -1,0 +1,1 @@
+When local edits differ from indexed context, the task inspects the checked-out files and treats their contents as authoritative.

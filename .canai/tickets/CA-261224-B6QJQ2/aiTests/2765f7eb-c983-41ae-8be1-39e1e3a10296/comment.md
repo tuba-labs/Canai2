@@ -1,0 +1,2 @@
+Repeated managed submission and reopened the receipt store in AgentRunsTest. Ran ticket recovery scenarios.
+Observed: The fork-bearing exchange launched once and the reopened store returned its result.

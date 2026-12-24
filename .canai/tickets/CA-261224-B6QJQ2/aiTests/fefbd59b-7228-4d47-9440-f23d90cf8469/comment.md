@@ -1,0 +1,2 @@
+Tested rejected setup, parent identity reuse and modified history. Counted actual provider requests.
+Observed: Unsafe setup returned the ordinary request. The modified parent produced one task-only turn with no inherited map.

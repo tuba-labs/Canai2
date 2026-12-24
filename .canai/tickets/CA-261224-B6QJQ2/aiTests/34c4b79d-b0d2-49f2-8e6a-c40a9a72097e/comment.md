@@ -1,0 +1,2 @@
+RepositoryContextsTest supplied matching indexed call rows within budget. The native CLI could not load runtime settings, so graph input was simulated.
+Observed: Both Maximum maps included Kept.java, first and second and their call relationship.

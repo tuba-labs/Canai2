@@ -1,0 +1,2 @@
+Exercised board, settings, workflow, revision and modified parent checks in context and Codex tests.
+Observed: Changed settings invalidated both slots. Wrong targets and altered parent history were bypassed.

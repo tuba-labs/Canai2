@@ -1,0 +1,2 @@
+Checked prompt equality through managed serialization and ran BoardTicketEngineTest and OfflineTestingSessionTest.
+Observed: The task prompt remained unchanged. Publication, target advancement and acknowledgement recovery checks passed.

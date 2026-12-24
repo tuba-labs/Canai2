@@ -1,0 +1,2 @@
+AgentRunsTest round-tripped the managed Micro request. The Codex probe separately exercised receipt validation and workspace grants.
+Observed: The managed harness received the fork plan, ticket directory, original prompt and workspace write access once.
