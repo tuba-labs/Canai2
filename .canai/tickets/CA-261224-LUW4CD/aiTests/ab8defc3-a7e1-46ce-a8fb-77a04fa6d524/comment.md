@@ -1,0 +1,2 @@
+Exercised malformed and oversized registration inputs, invalid selections and screenshot decoding. The host skipped the separate symlink test.
+Observed: Invalid and oversized images were blocked. Valid snapshots retained their verified pixels after the producer's file was replaced.

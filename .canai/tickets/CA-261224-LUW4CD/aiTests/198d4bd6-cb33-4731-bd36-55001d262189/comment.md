@@ -1,0 +1,2 @@
+Checked rendered attempt ordering with MockMvc and expanded the row in Chrome using the keyboard.
+Observed: Each screenshot appeared beneath its own written verification with descriptive alternative text and a keyboard-accessible full-size link.

@@ -1,0 +1,2 @@
+Validated text-only replies under both the current sequential contract and the restored historical contract, and reran existing workflow scenarios.
+Observed: Existing replies without images remained valid and completed their normal workflow.

@@ -1,0 +1,2 @@
+Ran the cross-ticket workflow scenario and replayed references during later attempts and corrections.
+Observed: Another ticket at the same sequence and item could not select or retrieve the first ticket's image. Stale attempt references were also blocked.

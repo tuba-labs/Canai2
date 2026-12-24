@@ -1,0 +1,2 @@
+Read persisted images immediately after checkpoints, during an input round and at a failed-item pause. Exercised the image route on a running ticket.
+Observed: Recorded images were available before the parent reached testing, including while awaiting input and retry decisions.

@@ -1,0 +1,1 @@
+A failed attempt and its successful retry each retain their own verification images.

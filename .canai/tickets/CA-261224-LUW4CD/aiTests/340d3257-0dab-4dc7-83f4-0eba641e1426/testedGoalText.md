@@ -1,0 +1,1 @@
+Historical attempts without images still display their written verification.

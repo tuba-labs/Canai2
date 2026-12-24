@@ -1,0 +1,1 @@
+An unchanged subtask can provide images without creating a commit.

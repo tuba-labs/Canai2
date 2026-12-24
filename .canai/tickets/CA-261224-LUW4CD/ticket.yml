@@ -1,9 +1,8 @@
 id: "CA-261224-LUW4CD"
-version: 3
+version: 5
 title: "Show verification images for each sequential subtask attempt"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T15:30:35.2763275Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

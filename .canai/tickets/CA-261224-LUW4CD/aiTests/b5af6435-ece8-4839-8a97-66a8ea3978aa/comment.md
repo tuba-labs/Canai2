@@ -1,0 +1,2 @@
+Ran onlyPublicReportImagesReachTheBlogForSequentialWork with separate private verification and public report screenshots.
+Observed: The generated blog contained only the explicitly selected public report image. Private attempt descriptions and image assets were absent.

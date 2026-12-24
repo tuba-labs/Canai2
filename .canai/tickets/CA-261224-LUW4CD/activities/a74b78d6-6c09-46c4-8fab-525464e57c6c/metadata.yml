@@ -1,0 +1,10 @@
+ticketId: "CA-261224-LUW4CD"
+id: "a74b78d6-6c09-46c4-8fab-525464e57c6c"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "04906212-e8bd-4a4f-a17f-14259aaeb0bf"
+interval:
+  startMs: 854183
+  endMs: 860217
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

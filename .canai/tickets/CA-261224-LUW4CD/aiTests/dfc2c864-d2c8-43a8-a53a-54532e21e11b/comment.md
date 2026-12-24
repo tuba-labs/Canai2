@@ -1,0 +1,2 @@
+Repeated rendered history and image retrieval checks after moving the fixture ticket to Done.
+Observed: Archived ticket details retained both attempts and served their original thumbnails and full-resolution images.
