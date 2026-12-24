@@ -1,0 +1,9 @@
+ticketId: "CA-261224-PVG7LY"
+id: "2aad4822-4414-4483-816c-a6729d407342"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-24T00:41:34.5335775Z"

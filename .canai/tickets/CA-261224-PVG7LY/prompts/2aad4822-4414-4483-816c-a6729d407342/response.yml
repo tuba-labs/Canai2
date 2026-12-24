@@ -1,0 +1,18 @@
+ticketId: "CA-261224-PVG7LY"
+id: "2aad4822-4414-4483-816c-a6729d407342"
+successfullyCalled: true
+timestamp: "2026-12-24T00:41:37.5619496Z"
+tokenUse:
+  inputTokens: 4864
+  cachedInputTokens: 0
+  outputTokens: 12
+timing:
+  elapsedMs: 2817
+  testMs: 0
+  commandMs: 0
+  modelMs: 894
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00049240"
