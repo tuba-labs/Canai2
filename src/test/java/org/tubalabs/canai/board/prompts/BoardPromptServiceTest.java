@@ -75,6 +75,11 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     store.memories().connect(input.id(), reference.memoryId(), "Editor");
     for (final PromptType type : List.of(PromptType.DESIGN, PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
+      final RenderedPrompt bundled = prompts.render(type, input);
+      assertThat(bundled.text()).contains("Lookups are optional", "Keep the filter.",
+          reference.entryId().toString(), "Long", "get_product_knowledge", "get_lesson")
+          .doesNotContain("read every reference", "Fail on any required read", "x".repeat(250));
+      assertThat(bundled.contextRevision()).isPresent();
       prompts.templates().save(type, "${productKnowledge.facts} ${memories.facts}");
       final RenderedPrompt prompt = prompts.render(type, input);
       assertThat(prompt.suppliedKnowledge().orElseThrow()).containsExactly(fact.entryId());

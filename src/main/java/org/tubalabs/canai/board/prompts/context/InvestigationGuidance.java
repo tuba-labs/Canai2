@@ -22,9 +22,9 @@ public record InvestigationGuidance(String text, UUID fingerprint, String revisi
       rules and reply contract take precedence over category guidance. Lessons are advisory.
       These categories guide discussion only. Choose ticket categories independently.
       """;
-  private static final String LOOKUP = """
-      Facts are complete. Read every Product knowledge reference with get_product_knowledge
-      and every Lesson reference with get_lesson by ID. If a read fails, mention the gap.
+  public static final String LOOKUP = """
+      Product facts are complete. Lookups are optional. For relevant summaries, you may fetch
+      full text by ID with get_product_knowledge or get_lesson at this turn's pinned revision.
       You may search_knowledge for other relevant context without changing the selection.
       """;
 
@@ -41,19 +41,11 @@ public record InvestigationGuidance(String text, UUID fingerprint, String revisi
     final StringBuilder revisions = new StringBuilder();
     for (final JsonNode reference : knowledge.path("productKnowledge").path("references")) {
       final MemoryDbo product = version.snapshot().products().get(id(reference));
-      if (tools) {
-        revisions.append(product.revision());
-      } else {
-        ((ObjectNode) reference).put("content", product.memory());
-      }
+      revisions.append(product.revision());
     }
     for (final JsonNode reference : knowledge.path("lessons").path("references")) {
       final LessonDbo lesson = version.snapshot().lessons().get(id(reference));
-      if (tools) {
-        revisions.append(lesson.revision());
-      } else {
-        ((ObjectNode) reference).put("content", lesson.content());
-      }
+      revisions.append(lesson.revision());
     }
     final String text = header + PromptYaml.render("knowledge", knowledge);
     return new InvestigationGuidance(text, UUID.nameUUIDFromBytes((text + revisions)

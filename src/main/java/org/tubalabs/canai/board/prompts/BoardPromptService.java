@@ -70,10 +70,14 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   public InvestigationTicket investigationTicket(TicketId id) throws IOException {
+    return investigationTicket(id, settings.get().knowledgeDisabled()
+        ? KnowledgeVersion.disabled() : knowledge.get());
+  }
+
+  public InvestigationTicket investigationTicket(TicketId id, KnowledgeVersion version)
+      throws IOException {
     final TicketGitRepoStorage store = tickets.get();
     final BoardSettingsDbo board = settings.get();
-    final KnowledgeVersion version = board.knowledgeDisabled()
-        ? KnowledgeVersion.disabled() : knowledge.get();
     return store.readSnapshot(id, () -> {
       final List<String> fields = List.of("fullTicket");
       final Instant now = clock.instant();
@@ -83,17 +87,19 @@ public final class BoardPromptService implements PromptGeneratorService {
       final String evidence = context.values(fields).get("fullTicket")
           + InvestigationContext.timing(store, store.metadata(id), now);
       return new InvestigationTicket(id, context.type() == TicketType.YOLO,
-          EvidenceText.withoutCredentials(evidence));
+          EvidenceText.withoutCredentials(evidence), version.revision());
     });
   }
 
-  InvestigationGuidance guidance(List<String> selection, boolean tools) throws IOException {
+  InvestigationGuidance guidance(List<String> selection, boolean tools,
+      Optional<KnowledgeVersion> pinned) throws IOException {
     final BoardSettingsDbo board = settings.get();
     final MemoryService source = memories.get();
     final KnowledgeVersion version;
     final List<CategoryInstructionsDbo> instructions;
     synchronized (source) {
-      version = board.knowledgeDisabled() ? KnowledgeVersion.disabled() : source.current();
+      version = board.knowledgeDisabled() ? KnowledgeVersion.disabled()
+          : pinned.isPresent() ? pinned.get() : source.current();
       instructions = source.categoryInstructions(selection);
     }
     return InvestigationGuidance.resolve(version, instructions, board.factLimit(),

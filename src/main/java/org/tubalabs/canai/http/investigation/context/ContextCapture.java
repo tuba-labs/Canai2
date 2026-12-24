@@ -14,6 +14,7 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.investigation.FirstContext;
 import org.tubalabs.canai.board.investigation.InvestigationTicket;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -37,19 +38,27 @@ public class ContextCapture {
       throw ContextSelection.unavailable();
     }
     final ContextSelection selected = ContextSelection.parse(input);
+    final boolean knowledge = !selected.products().isEmpty() || !selected.lessons().isEmpty()
+        || !selected.categories().isEmpty();
+    final KnowledgeVersion version = !memories.disabled(board)
+        && (knowledge || !selected.tickets().isEmpty()) ? memories.current(board)
+        : KnowledgeVersion.disabled();
     final StringBuilder text = new StringBuilder();
     try {
       for (final TicketId id : selected.tickets()) {
         if (linked.map(InvestigationTicket::id).filter(id::equals).isPresent()) {
           continue;
         }
-        final InvestigationTicket ticket = prompts.forBoard(board).investigationTicket(id);
+        final InvestigationTicket ticket = prompts.forBoard(board).investigationTicket(id, version);
         if (ticket.privateTicket()) {
           throw ContextSelection.unavailable();
         }
         text.append("\nTicket ").append(id).append('\n').append(ticket.text()).append('\n');
       }
-      SelectedKnowledge.append(text, memories, board, selected);
+      if (knowledge) {
+        SelectedKnowledge.append(text, memories.forBoard(board), version.snapshot(), selected,
+            settings.boardOverrides(board).factLimit());
+      }
       if (!selected.investigations().isEmpty()) {
         if (!supportsReferences(board)) {
           throw new IllegalArgumentException("Investigation references need an MCP engine.");
@@ -63,7 +72,7 @@ public class ContextCapture {
       throw new IllegalArgumentException("A selected item is no longer available.", missing);
     }
     return Optional.of(new FirstContext(EvidenceText.withoutCredentials(text.toString()),
-        selected.investigations(), List.copyOf(selected.categories())));
+        selected.investigations(), List.copyOf(selected.categories()), version.revision()));
   }
 
   boolean supportsReferences(BoardBaseDbo board) throws IOException {

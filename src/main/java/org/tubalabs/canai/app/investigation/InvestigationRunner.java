@@ -31,6 +31,7 @@ import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TicketCreation;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.prompts.InvestigationPrompt;
 import org.tubalabs.canai.board.prompts.context.CreationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
@@ -160,15 +161,23 @@ public class InvestigationRunner {
       final Investigation input = new Investigation(branch, commit,
           previous.flatMap(ExchangeDbo::commit), store.references(chat, fork || interview),
           guidance + InvestigationContext.message(chat, previous), yolo);
+      final Optional<String> revision = turn.sequence() == 1 && !memories.disabled(board)
+          ? store.firstKnowledgeRevision(chat.header().id()) : Optional.empty();
+      final List<String> included = turn.sequence() == 1
+          ? store.contextCategories(turn) : List.of();
+      final Optional<KnowledgeVersion> pinned = revision.isPresent()
+          && !included.containsAll(chat.categories())
+          ? Optional.of(memories.revision(board, revision.get())) : Optional.empty();
       final InvestigationPrompt prompt = InvestigationPrompt.render(prompts.forBoard(board),
           input, chat, previous, harness.supportsBoardMcp(),
-          turn.sequence() == 1 ? store.contextCategories(turn) : List.of());
+          included, pinned);
       final RenderedPrompt linked = thread.isPresent() ? prompt.rendered()
           : prompt.withSource(chat.header().sourceDream().isPresent()
               ? "Dreaming finding" : "ticket", store.sourceContext(chat.header()));
       rendered = turn.sequence() == 1
           ? new InvestigationPrompt(linked, prompt.guidance()).withSelection(
-              store.firstContext(chat.header().id()), !references.isEmpty()) : linked;
+              store.firstContext(chat.header().id()), !references.isEmpty(), revision,
+              harness.supportsBoardMcp()) : linked;
       store.exchanges().prepare(turn, branch, commit, choice, rendered.text(), prompt.guidance());
     }
     updates.progress().accept(new HarnessProgress(OptionalInt.empty(),

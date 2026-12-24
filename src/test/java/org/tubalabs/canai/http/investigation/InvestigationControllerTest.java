@@ -423,10 +423,12 @@ class InvestigationControllerTest {
     assertThat(passage).contains("Specific passage.");
     assertThat(denied).contains("Unavailable investigation reference.");
     assertThat(first.request().thread()).isEmpty();
-    assertThat(prompt).containsOnlyOnce(body).containsOnlyOnce("Double check.")
+    assertThat(prompt).containsOnlyOnce(product.entryId().toString())
+        .containsOnlyOnce(lesson.entryId().toString()).containsOnlyOnce("Measure")
+        .contains("Long rule", "Lookups are optional").doesNotContain(body, "Double check.")
         .containsOnlyOnce("Check alignment.").containsOnlyOnce("Retain gutters.")
         .containsOnlyOnce("Use simple words.")
-        .contains("My draft", "Lesson (advisory)", "read_investigation")
+        .contains("My draft", "Lessons are advisory", "read_investigation")
         .doesNotContain("Only in prior messages", "Specific passage.", "Excluded selection.");
     evidence.forEach(ticket -> assertThat(withoutAges(prompt)).contains(withoutAges(ticket)));
     references.forEach(id -> assertThat(prompt).containsOnlyOnce(id.toString()));
@@ -435,9 +437,16 @@ class InvestigationControllerTest {
     catalog.saveMemory(product.toBuilder().memory("Later amendment.").build());
     mvc.perform(local("retry", failed.revision())).andExpect(status().isAccepted());
     final Pending retry = pending.poll(5, TimeUnit.SECONDS);
-    retry.complete(ANSWER, thread);
+    try {
+      assertThat(tool(retry.request(), "get_product_knowledge",
+          "{\"id\":\"" + product.entryId() + "\"}"))
+          .contains(body).doesNotContain("Later amendment.");
+    } finally {
+      retry.complete(ANSWER, thread);
+    }
     final Conversation saved = finished();
-    assertThat(retry.request().prompt()).contains(body).doesNotContain("Later amendment.");
+    assertThat(retry.request().prompt()).contains("Long rule")
+        .doesNotContain(body, "Later amendment.");
     mvc.perform(local("messages", saved.revision()).param("context", context).param("text", "?"))
         .andExpect(status().isBadRequest());
     assertThat(question(mvc, "Next")).doesNotContain("Check alignment.", body, prior.toString(),
@@ -1071,7 +1080,10 @@ class InvestigationControllerTest {
     catalog.saveCategoryInstructions("UI", "Check spacing.", "");
     catalog.saveCategoryInstructions("Writing", "Review ${message}.", "");
     catalog.saveCategoryInstructions("Other", "Unrelated instructions.", "");
-    lessons.create("Tip", "Read it aloud.", List.of("Writing"), Optional.empty());
+    final LessonDbo tip = lessons.create("Tip", "Read it aloud.", List.of("Writing"),
+        Optional.empty());
+    final MemoryDbo longRule = catalog.createProduct("House style", List.of("Writing"),
+        "Hidden details ".repeat(25));
     lessons.create("Unrelated tip", "Something else.", List.of("Other"), Optional.empty());
     when(harness.supportsBoardMcp()).thenReturn(false);
     prompts.forBoard(board).templates().save(PromptType.INVESTIGATION,
@@ -1083,7 +1095,9 @@ class InvestigationControllerTest {
         "human instructions", "approved Product knowledge", "Lessons are advisory",
         "Order implies no priority").containsOnlyOnce("Check spacing.")
         .containsOnlyOnce("Review ${message}.").containsOnlyOnce("Allow space.")
-        .containsOnlyOnce("Use plain language.").containsOnlyOnce("Read it aloud.")
+        .containsOnlyOnce("Use plain language.").containsOnlyOnce(tip.entryId().toString())
+        .contains("Tip", "House style", longRule.entryId().toString())
+        .doesNotContain("Read it aloud.", "Hidden details")
         .doesNotContain("Unrelated", "Other", "Something else.", "allCategories");
     final Conversation start = room.read();
     assertThat(start.categories()).containsExactly("UI", "Writing");
@@ -1840,6 +1854,8 @@ class InvestigationControllerTest {
             "search_knowledge", reference.entryId().toString(), lesson.entryId().toString())
             .doesNotContain("Old body", "Details", "Extra knowledge.", "ExcludedCategory93");
         lessons.update(lesson.entryId(), "Layout", "New body", List.of("UI"));
+        assertThat(tool(run.request(), "get_lesson", "{\"id\":\"" + lesson.entryId() + "\"}"))
+            .contains(revision, "Old body").doesNotContain("New body");
         mvc.perform(post(connection.endpoint().getPath()).header("Host", "127.0.0.1:8081")
             .header("Authorization", "Bearer " + connection.token()).with(request -> {
               request.setLocalPort(8081);

@@ -19,9 +19,9 @@ Canai links this to the published revision for manual testing.
   Identify those edits, which checks you reran, remaining verification gaps and reasons for skips.
 
 ## Board knowledge
-- Apply approved productKnowledge. Facts are complete. At this invocation's knowledge revision,
-  read every reference by ID via get_product_knowledge and every lessons.references ID via
-  get_lesson. Fail on any required read error.
+- Apply approved productKnowledge. Facts are complete. Other entries have IDs and summaries.
+  Lookups are optional. When useful, fetch full text by ID at this invocation's pinned revision
+  with get_product_knowledge or get_lesson. Continue with available context if unavailable.
 - Lessons are advisory. They never override explicit human instructions or approved Product knowledge.
 
 Return durable findings in two arrays. Use empty arrays when none qualify.
