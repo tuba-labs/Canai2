@@ -1,0 +1,2 @@
+Reused CategoryHistoryTest coverage of Product knowledge and Lesson observations across multiple exchanges. The storage implementation and test are unchanged in the combined source.
+Observed: Entries sharing a category UUID used one JSON Lines file. New observations created no legacy per-observation files.

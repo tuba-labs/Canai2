@@ -1,0 +1,1 @@
+Multi-category and uncategorized entries retain their observations under deterministic rules, with each observation counted exactly once.

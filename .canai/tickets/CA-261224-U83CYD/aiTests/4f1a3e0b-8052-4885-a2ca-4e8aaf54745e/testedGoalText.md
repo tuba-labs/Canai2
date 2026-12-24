@@ -1,0 +1,1 @@
+A locked or temporarily inaccessible obsolete JAR produces a diagnostic without failing the deployment. A later cleanup retries deletion and removes the JAR once accessible if it is still obsolete.

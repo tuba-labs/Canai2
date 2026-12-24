@@ -1,0 +1,20 @@
+ticketId: "CA-261224-RE4DWE"
+id: "fe3364dc-5721-473d-a1f8-2bae4375ee58"
+successfullyCalled: true
+timestamp: "2026-12-24T19:31:16.0882963Z"
+tokenUse:
+  inputTokens: 1067738
+  cachedInputTokens: 1029182
+  outputTokens: 2810
+sessionId: "01a2a985-847a-7ff1-856e-b7ec653d0234"
+timing:
+  elapsedMs: 247037
+  testMs: 94412
+  commandMs: 17759
+  modelMs: 104908
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.83252080"

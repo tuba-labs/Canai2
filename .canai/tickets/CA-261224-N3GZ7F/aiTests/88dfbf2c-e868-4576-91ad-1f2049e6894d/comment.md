@@ -1,0 +1,2 @@
+Reused the empty-category controller scenario and reran isolated Chrome checks at 320 and 1120 pixels in light and dark themes against the merged stylesheet.
+Observed: The discovery button appeared for an empty category, fitted the narrow viewport and remained outside the editor form. Requests contained only the category identity and session token. Unsaved instructions and color were preserved.

@@ -1,0 +1,2 @@
+Reused CategoryHistoryTest scenarios with reversed category assignment order, uncategorized Lessons and replayed exchanges.
+Observed: Both assignment orders selected the same lowest UUID in Java UUID order. Uncategorized observations shared a deterministic owner. Each entry retained exactly three supplied observations across three exchanges.

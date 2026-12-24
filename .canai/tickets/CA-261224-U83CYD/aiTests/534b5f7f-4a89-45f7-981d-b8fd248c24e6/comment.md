@@ -1,0 +1,2 @@
+Reused the Windows junction and unmanaged-file integration checks. The final revision probe checked application and agent logs, receipts and unrelated JAR names.
+Observed: Only recognized obsolete release JARs were removed. Logs, receipts and unrelated files retained their original contents, and the external junction target remained untouched.

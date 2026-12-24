@@ -1,0 +1,1 @@
+Interrupted migration is recoverable without loss or duplication, and superseded files are removed only after their migrated records are verified.

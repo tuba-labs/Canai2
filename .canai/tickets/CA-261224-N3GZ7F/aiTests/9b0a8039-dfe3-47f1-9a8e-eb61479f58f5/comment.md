@@ -1,0 +1,2 @@
+Reused the passing persistence, reload, rejection, acceptance, review history and category identity scenarios. Rechecked the rendered proposal in Chrome.
+Observed: Each proposal displayed its supporting quote, source and decision explanation. Rejection preserved the catalog. Approval added the reviewed rule to the existing category. No Lessons, categories or instruction edits were created.

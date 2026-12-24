@@ -1,0 +1,2 @@
+Reused KnowledgeStatisticsTest, CategoryHistoryTest and ObservationMigrationTest coverage of pending requests, migrated pending records, completion in older parts and repeated requests and responses.
+Observed: Completion replaced the pending row. Replayed requests and responses preserved the completed result and unchanged counts.

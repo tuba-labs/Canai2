@@ -1,0 +1,2 @@
+Reused the Windows handover recovery integration with an exclusive file lock. Repeated the lock and retry against the final bundled cleanup script.
+Observed: The locked JAR generated a diagnostic identifying its release without failing cleanup. Other obsolete JARs were removed. A later cleanup removed the unlocked JAR after checking ownership again.
