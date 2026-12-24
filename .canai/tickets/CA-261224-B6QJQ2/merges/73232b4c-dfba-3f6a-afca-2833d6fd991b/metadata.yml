@@ -1,9 +1,9 @@
 ticketId: "CA-261224-B6QJQ2"
 id: "73232b4c-dfba-3f6a-afca-2833d6fd991b"
-source: "e8a9f2f53b85615600f1085fc5cb142844dd0739"
+source: "53d58d2710997a7b8568efca6828dcc6a04442ab"
 inputs:
   sourceBranch: "canai/CA-261224-B6QJQ2"
-  source: "e8a9f2f53b85615600f1085fc5cb142844dd0739"
+  source: "53d58d2710997a7b8568efca6828dcc6a04442ab"
   targetBranch: "test"
-  target: "d4e8004aa51d03db147b9a64f1bf1c1c3f402345"
+  target: "3458e016d445ecfa2761311a604d9377dda8c2e8"
 publicationIteration: 1
