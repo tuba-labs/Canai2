@@ -17,7 +17,8 @@ record ActivityHarness(PromptType type, BoardSettingsDbo settings) {
           ADVICE, INSTRUCTION_DRAFT -> settings.suggestedDesignEngine();
       case INVESTIGATION_INTERVIEW -> settings.suggestedInvestigationInterviewEngine()
           .or(settings::suggestedInvestigationEngine);
-      case CODE_HEALTH, DREAMING, DREAM_UPDATE, INVESTIGATION, INVESTIGATION_TO_TICKETS ->
+      case CODE_HEALTH, DREAMING, DREAM_UPDATE, KNOWLEDGE_AUDIT, INVESTIGATION,
+          INVESTIGATION_TO_TICKETS ->
           settings.suggestedInvestigationEngine();
       case MERGE, MERGE_RESUME, REVERT, REVERT_RESUME -> settings.suggestedMergeEngine()
           .or(settings::suggestedImplementationEngine);

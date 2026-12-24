@@ -44,6 +44,9 @@ public class PromptTemplates {
 
   private PromptTemplate override(PromptType type, String text) {
     final PromptTemplate template = new PromptTemplate(type, origin, text);
+    if (type == PromptType.KNOWLEDGE_AUDIT && !template.variables().contains("auditEntries")) {
+      throw new IllegalArgumentException("Auditing knowledge requires ${auditEntries}.");
+    }
     if (type == PromptType.DREAM_UPDATE && !template.variables().contains("dreamEvidence")) {
       throw new IllegalArgumentException("Updating knowledge requires ${dreamEvidence}.");
     }

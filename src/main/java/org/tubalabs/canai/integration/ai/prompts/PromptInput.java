@@ -58,6 +58,9 @@ public sealed interface PromptInput {
     }
   }
 
+  record Audit(@NonNull String entries, int maxFactCharacters) implements PromptInput {
+  }
+
   record Fact(String entryText, int maxFactCharacters) implements PromptInput {
   }
 

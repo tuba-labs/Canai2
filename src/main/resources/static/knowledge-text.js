@@ -1,3 +1,9 @@
+export function defaultKnowledgeSummary(body) {
+  const first = body.split("\n").find(line => line.trim()) ?? "";
+  const points = Array.from(first);
+  return points.length < 200 ? first : points.slice(0, 160).join("") + "…";
+}
+
 export function bindKnowledgeText(editor, mutate) {
   const scope = editor.closest(".knowledge-review") ?? editor.form;
   const metrics = scope.querySelector("[data-fact-limit]");
@@ -17,9 +23,7 @@ export function bindKnowledgeText(editor, mutate) {
     fact.hidden = !isFact;
     reference.hidden = isFact;
     preview.hidden = isFact;
-    const first = body.split("\n").find(line => line.trim()) ?? "";
-    const points = Array.from(first);
-    const fallback = points.length < 200 ? first : points.slice(0, 160).join("") + "…";
+    const fallback = defaultKnowledgeSummary(body);
     summary.textContent = summaryInput ? summaryInput.value.trim() || fallback
         : scope.dataset.summary || fallback;
   }

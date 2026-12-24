@@ -1144,6 +1144,18 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return new TicketIntegrity(this, board).inspect();
   }
 
+  /** Called before taking the knowledge lock so ongoing ticket reads can finish. */
+  public boolean withStableMemoryLinks(IoSupplier<Boolean> change) throws IOException {
+    return board.awaitCheckpoint(change);
+  }
+
+  /** Checks both stable IDs and legacy filenames, including archived ticket links. */
+  public boolean referencesMemory(UUID entry, String filename) {
+    return board.indexed(() -> board.locations.allIds().stream()
+        .anyMatch(id -> memories.list(id).stream().anyMatch(link ->
+            link.memoryId().equals(entry.toString()) || link.memoryId().equals(filename))));
+  }
+
   public List<Problem> unresolvedMemories(MemoryService catalog) {
     return new TicketIntegrity(this, board).unresolved(catalog);
   }

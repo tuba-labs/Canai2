@@ -10,7 +10,8 @@ const tokens = ["ticketToken", "settingsToken", "connectionToken", "token"];
 const aiActions = '#ticket-rewrite, #model-pricing button[type=button], #send, #suggest, '
   + '#ticket-options button[value=suggest], #draft-now, '
   + '[data-retry-message], #compact-context, '
-  + '[data-rewrite-fact], button[value=UPDATE_KNOWLEDGE], [data-ask], #category-discovery button';
+  + '[data-rewrite-fact], button[value=UPDATE_KNOWLEDGE], [data-ask], #category-discovery button, '
+  + '#generate-audit button';
 const writes = 'form[method=post] button:is([type=submit], :not([type])), '
   + '#chat-menu button, #stop, #deploy-now, #retry-failed, #test-approval [value=retry], '
   + '#upgrade-agent, .ticket-proposals [data-register], [data-add-category]';
@@ -111,6 +112,7 @@ document.addEventListener("click", event => {
 document.addEventListener("submit", event => {
   const ai = event.submitter?.value === "UPDATE_KNOWLEDGE" ||
     event.target.id === "composer" || event.target.id === "category-discovery" ||
+    event.target.id === "generate-audit" ||
     (event.target.closest("#ticket-options") && event.submitter?.value !== "cancel");
   if ((ai || event.target.method === "post") && blocked(ai)) prevent(event);
 }, true);
