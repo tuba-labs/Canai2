@@ -162,6 +162,7 @@
         <includes>
           <include>restart-test.ps1</include>
           <include>canai-process.ps1</include>
+          <include>canai-releases.ps1</include>
           <include>canai-proxy.ps1</include>
           <include>StopCanai.java</include>
         </includes>

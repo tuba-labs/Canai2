@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $publisher = Join-Path $Directory 'publisher'
 $checkout = Join-Path $Directory 'test checkout'
 $state = Join-Path $Directory 'launcher state'
+$releases = Join-Path $state 'releases'
 $receipt = Join-Path $state 'running.json'
 $pending = Join-Path $state 'pending.json'
 $proxy = Join-Path $state 'proxy.json'
@@ -43,6 +44,15 @@ function Wait-For($description, [scriptblock]$condition) {
 
 function Get-Record($file) {
     if (Test-Path -LiteralPath $file) { Get-Content -Raw -LiteralPath $file -Encoding UTF8 | ConvertFrom-Json }
+}
+
+function Assert-ReleaseJars([string[]]$expected) {
+    $actual = @(Get-ChildItem -LiteralPath $releases -Directory | ForEach-Object {
+        Get-ChildItem -LiteralPath $_.FullName -File -Filter 'Canai-1.0-SNAPSHOT.jar'
+    })
+    if ($actual.Count -ne $expected.Count -or ($actual.FullName | Where-Object { $_ -notin $expected })) {
+        throw "Expected only $expected, found $($actual.FullName)."
+    }
 }
 
 function Assert-Serving($expected) {
@@ -99,8 +109,8 @@ Invoke-Git $publisher config user.email test@example.invalid
 Invoke-Git $publisher config user.name Fixture
 [IO.File]::WriteAllLines((Join-Path $publisher 'mvnw.cmd'), @(
     '@echo off', 'if exist ..\fail-build exit /b 3', 'ping 127.0.0.1 -n 3 >nul',
-    'if not exist target mkdir target', 'copy /y "%CANAI_FIXTURE_JAR%" target\fixture-1.jar >nul'))
-[IO.File]::WriteAllText((Join-Path $publisher 'pom.xml'), '<project><artifactId>fixture</artifactId><version>1</version></project>')
+    'if not exist target mkdir target', 'copy /y "%CANAI_FIXTURE_JAR%" target\Canai-1.0-SNAPSHOT.jar >nul'))
+[IO.File]::WriteAllText((Join-Path $publisher 'pom.xml'), '<project><artifactId>Canai</artifactId><version>1.0-SNAPSHOT</version></project>')
 Invoke-Git $publisher add .
 Invoke-Git $publisher commit -m 'Initial test version'
 Invoke-Git $Directory clone $publisher $checkout
@@ -144,6 +154,7 @@ try {
             (Invoke-RestMethod "$url/restart/status").status.acceptingWork
     }
     Assert-Serving $original
+    Assert-ReleaseJars @($original.jar)
     [IO.File]::Delete($failedBuild)
     Start-Probes upgrade
     Complete-Probes
@@ -154,6 +165,8 @@ try {
         $original.id -eq $outdated.id -or (Test-Path (Join-Path $state 'managed.json'))) {
         throw 'Same-revision hook upgrade failed.'
     }
+    Wait-For 'obsolete hook release cleanup' { !(Test-Path -LiteralPath $outdated.jar) }
+    Assert-ReleaseJars @($original.jar)
     $credential = & "$env:JAVA_HOME\bin\java.exe" --add-modules jdk.attach -jar $env:CANAI_FIXTURE_JAR issue $original.id
     if ($LASTEXITCODE) { throw 'JMX issue failed.' }
     Assert-Mcp
@@ -205,6 +218,7 @@ try {
     }
     $stream.WriteByte(100)
     Assert-Serving $original
+    Assert-ReleaseJars @($original.jar, (Get-Record $pending).jar)
     [IO.File]::Delete($warming)
     Wait-For 'agent detached while the admitted write is draining' {
         $status = (Invoke-RestMethod "$url/restart/status" -TimeoutSec 5).status
@@ -246,6 +260,7 @@ try {
     Complete-Probes
     $current = Get-Record $receipt
     if ($current.commit -cne $latest -or $current.id -eq $original.id) { throw 'Wrong deployed commit.' }
+    Assert-ReleaseJars @($original.jar, $current.jar)
     Assert-Serving $current
     Assert-Mcp
     if ($current.agent -ne $agent -or !(Get-Process -Id $child -ErrorAction SilentlyContinue)) {
@@ -257,6 +272,9 @@ try {
     Start-Probes 2
     Invoke-Launcher deploy
     Complete-Probes
+    $current = Get-Record $receipt
+    Assert-ReleaseJars @($original.jar, $current.jar)
+    & "$PSScriptRoot/deployment-retention.ps1"
     $current = Get-Record $receipt
     Assert-Serving $current
     Assert-Mcp
@@ -295,13 +313,21 @@ try {
         throw 'Manual or scheduled replacement interrupted the harness.'
     }
 
+    $failedJars = @($original.jar, $current.jar)
     foreach ($fault in 'fail-build','fail-ready','fail-activation') {
+        $existing = (Get-ChildItem -LiteralPath $releases -Directory).Name
         $marker = Join-Path $Directory $fault
         [IO.File]::WriteAllText($marker, 'fail')
         Invoke-Launcher deploy $true
         [IO.File]::Delete($marker)
         Assert-Serving $current
         if (Test-Path -LiteralPath $pending) { throw "Leaked candidate after $fault." }
+        if ($fault -ne 'fail-build') {
+            $candidate = Get-ChildItem -LiteralPath $releases -Directory |
+                Where-Object { $_.Name -notin $existing }
+            $failedJars += Join-Path $candidate.FullName 'Canai-1.0-SNAPSHOT.jar'
+        }
+        Assert-ReleaseJars $failedJars
     }
     # Lose a successful reload acknowledgement. Restore the live configuration and previous owner.
     $config = Join-Path $state 'canai-proxy.ps1'
@@ -351,6 +377,7 @@ function Set-Route(`$proxy, `$config) {
     Invoke-Launcher deploy
     [IO.File]::Delete($legacy)
     $current = Get-Record $receipt
+    Assert-ReleaseJars @($current.jar)
     $agent = $current.agent
     $proxyId = (Get-Record $proxy).id
     $before = @(Get-ChildItem (Join-Path $state 'releases')).Count
@@ -378,6 +405,7 @@ function Set-Route(`$proxy, `$config) {
         $status.operations.INVESTIGATION -ne 1) { throw 'Upgrade failed to retain admitted work.' }
     & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $launcher -Action check -Owner $current.instance
     if ($LASTEXITCODE -ne 2) { throw 'Competing check was not skipped.' }
+    Assert-ReleaseJars @($current.jar)
     Invoke-Git $publisher commit --allow-empty -m 'Published during upgrade drain'
     $latest = Invoke-Git $publisher rev-parse HEAD
     [IO.File]::Delete($hold)
@@ -386,7 +414,9 @@ function Set-Route(`$proxy, `$config) {
         if ($phase -eq 'failed') { throw 'Managed upgrade failed.' }
         $phase -eq 'verified'
     }
+    Wait-For 'obsolete managed release cleanup' { !(Test-Path -LiteralPath $current.jar) }
     $current = Get-Record $receipt
+    Assert-ReleaseJars @($current.jar)
     $proxyId = (Get-Record $proxy).id
     Assert-Serving $current
     if ($current.commit -cne $latest -or $current.agent -eq $agent -or
