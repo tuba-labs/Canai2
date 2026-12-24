@@ -42,9 +42,9 @@ class CodexRepositoryTest {
     final UUID root = UUID.randomUUID();
     final UUID first = UUID.randomUUID();
     final UUID second = UUID.randomUUID();
+    final ProcessBuilder warm = session(root, null, "map");
     final ProcessBuilder[] forks = {session(first, root, "changes"),
         session(second, root, "changes"), session(root, root, "changes"), rejected()};
-    final ProcessBuilder warm = session(root, null, "map");
     when(cli.appServer(any(), anyList())).thenReturn(warm, forks);
     final RepositoryBaseline baseline =
         repository.create(home, choice, Optional.empty(), "map");
