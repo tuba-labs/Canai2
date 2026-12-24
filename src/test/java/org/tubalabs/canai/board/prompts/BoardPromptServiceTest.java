@@ -6,12 +6,19 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.tubalabs.canai.board.investigation.CategoryDraft;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.ticket.Maintenance;
@@ -40,6 +47,24 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 class BoardPromptServiceTest extends BoardPromptFixture {
+  private FileSystem files;
+
+  // Select the checkout before the inherited ticket, knowledge and template services open it.
+  @RegisterExtension
+  final BeforeEachCallback promptCheckout = context -> {
+    if (!context.getTags().contains("native-filesystem")) {
+      files = Jimfs.newFileSystem(Configuration.unix());
+      checkout = Files.createDirectory(files.getPath("/board"));
+    }
+  };
+
+  @AfterEach
+  void closeCheckout() throws IOException {
+    if (files != null) {
+      files.close();
+    }
+  }
+
   @Test
   void reportsOnlyRenderedKnowledgeAcrossTemplatesAndOutcomes() throws IOException {
     final PromptInput.Saved input = new PromptInput.Saved(create().id());
@@ -197,6 +222,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  @Tag("native-filesystem")
   void microOverridesAndUpgradeReviewsAreIndependent() throws IOException {
     final PromptType micro = PromptType.MICRO_IMPLEMENTATION;
     final PromptInput.Saved input = new PromptInput.Saved(create().id());
@@ -605,6 +631,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  @Tag("native-filesystem")
   void givesDraftsReusableCandidatesAndAllocatesTheFinalIdAtRegistration() throws IOException {
     final TicketDraft fields = new TicketDraft("", "Rough draft", TicketPriority.HIGH, false,
         ENGINE, ENGINE, "layout");
@@ -634,6 +661,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  @Tag("native-filesystem")
   void archivesOnlyAfterTheClaimedCleanupReturnsACompleteResult() throws IOException {
     final TicketDbo running = store.tickets().saveTicket(create().toBuilder()
         .status(TicketStatus.RUNNING)
