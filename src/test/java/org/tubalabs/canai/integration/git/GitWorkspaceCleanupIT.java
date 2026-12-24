@@ -465,6 +465,8 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
   }
 
   private static String git(Path path, String... args) {
-    return LocalGitCommand.run(path, args).require("Fixture");
+    final LocalGitCommand.Result result = LocalGitCommand.run(path, args);
+    assertThat(result.ok()).as("Local fixture %s: %s", args[0], result.output()).isTrue();
+    return result.output();
   }
 }

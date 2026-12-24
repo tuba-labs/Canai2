@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.git;
 
 import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,6 +55,10 @@ record ReusableCheckout(Path tree) {
     final String format = revision.length() == 64 ? "sha256" : "sha1";
     run(tree, "init", "--template=", "--object-format=" + format)
         .require("Initialize the ticket checkout");
+    if (File.separatorChar == '\\') {
+      run(tree, "config", "--local", "core.longpaths", "true")
+          .require("Allow long paths in the isolated checkout");
+    }
   }
 
   void fetch(Path board, String head, boolean detached) {

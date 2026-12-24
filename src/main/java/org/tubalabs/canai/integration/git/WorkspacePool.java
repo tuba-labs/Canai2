@@ -27,7 +27,7 @@ public record WorkspacePool(Path runs, Path source, String repository, int limit
 
   private List<Path> idle(RepositoryFiles files) throws IOException {
     return files.entries(directory()).stream().filter(path -> path.getFileName().toString()
-        .matches("[0-9a-f]{40}([0-9a-f]{24})?-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))
+        .matches("[0-9a-f]{40}([0-9a-f]{24})?-[0-9a-f]{16}"))
         .toList();
   }
 
@@ -49,7 +49,9 @@ public record WorkspacePool(Path runs, Path source, String repository, int limit
   void park(Path stage, String commit) throws IOException {
     final RepositoryFiles files = new RepositoryFiles(runs);
     files.createDirectories(directory());
-    Files.move(stage, directory().resolve(commit + "-" + UUID.randomUUID()), ATOMIC_MOVE);
+    // Leave room for pack names under the Git for Windows path limit.
+    final String suffix = "%016x".formatted(UUID.randomUUID().getLeastSignificantBits());
+    Files.move(stage, directory().resolve(commit + "-" + suffix), ATOMIC_MOVE);
     trim();
   }
 
