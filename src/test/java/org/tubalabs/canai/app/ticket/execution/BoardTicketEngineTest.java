@@ -3877,6 +3877,69 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void sharedAlternateNameCanRemainUnmatchedBeforeDesign() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = store.tickets().createTicket(new TicketDraft("Courier", "",
+        TicketPriority.HIGH, true, ENGINE, ENGINE)).id();
+    final MemoryService catalog = memories.forBoard(board);
+    for (final String name : List.of("Shipping", "Messages")) {
+      catalog.createCategory(name);
+      catalog.saveCategoryInstructions(name, "Alias: Courier", "");
+    }
+    when(harness.supportsTextOnly()).thenReturn(true);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      if (request.operation() == HarnessRequest.Operation.TEXT_ONLY) {
+        assertThat(request.prompt()).containsSubsequence("alternateNames", "Messages", "Courier",
+            "Shipping", "Courier").contains("ambiguous");
+        return completed("{\"categories\":[]}");
+      }
+      return completed(DESIGN);
+    });
+    run(next(""));
+    assertThat(store.categories().list(id)).isEmpty();
+    assertThat(store.design().getDesignDocument(id)).isPresent();
+  }
+
+  @Test
+  void reconsiderAfterAnAlternateNameEditBeforeImplementation() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = store.tickets().createTicket(new TicketDraft("Brukawearer", "",
+        TicketPriority.HIGH, true, ENGINE, ENGINE).toBuilder().skipDesign(true).build()).id();
+    final MemoryService catalog = memories.forBoard(board);
+    catalog.createCategory("Manual");
+    store.categories().add(id, "Manual", "Tester");
+    final String category = catalog.createCategory("Enemy-SandMaster");
+    catalog.saveCategoryInstructions(category, "Also known as Dune King.\nPrivate rule.", "");
+    when(harness.supportsTextOnly()).thenReturn(true);
+    final List<HarnessRequest> sent = new ArrayList<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      sent.add(request);
+      if (request.operation() == HarnessRequest.Operation.TEXT_ONLY) {
+        assertThat(request.prompt()).contains("Brukawearer", "Enemy-SandMaster", "alternateNames")
+            .doesNotContain("Private rule", "Also known as");
+        return completed(request.prompt().contains("Dune King") ? "{\"categories\":[]}"
+            : "{\"categories\":[\"Enemy-SandMaster\"]}");
+      }
+      return completed(sent.size() == 2 ? "invalid work reply" : QUESTION);
+    });
+    run(next(""));
+    assertThat(sent.getFirst().prompt()).contains("Dune King");
+    assertThat(sent.get(1).prompt()).doesNotContain("Private rule");
+    final String revision = catalog.categoryInstructions(List.of(category)).getFirst().revision();
+    catalog.saveCategoryInstructions(category, "Also known as Brukawearer. Private rule.", revision);
+    store.retryInvalidReply(id, store.metadata(id).version(), diagnostic(store, id).id());
+    run(next(""));
+    assertThat(sent).hasSize(4);
+    assertThat(sent.get(2).prompt()).containsSubsequence("alternateNames", category, "Brukawearer")
+        .doesNotContain("Dune King");
+    assertThat(sent.getLast().prompt()).contains("Private rule");
+    assertThat(store.categories().find(id, "Manual").orElseThrow().userId()).isEqualTo("Tester");
+    assertThat(store.categories().find(id, category)).isPresent();
+  }
+
+  @Test
   void skipDesignClassifiesBeforeCodingAndSkipsUnchangedRetries() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
