@@ -1,49 +1,77 @@
-const provider = document.querySelector("#provider");
-const form = provider.form;
+import { clearFieldError } from "./field-errors.js";
+import { choiceValue, renderChoice } from "./single-choice.js";
+
+const source = document.querySelector("#provider");
+const form = source.form;
+// Capture the access fields before replacing choice lists with radios.
 const access = form.querySelectorAll("[data-for] input");
 const matrix = [...form.querySelectorAll('[data-for="Matrix"] input')]
   .filter(input => input.name !== "trustAllDevices");
-const session = form.querySelector("#matrix-session");
-const bot = form.querySelector("#bot-connection");
-
+const provider = source.matches("select") ? renderChoice(source) : source;
+const session = choice("#matrix-session");
+const bot = choice("#bot-connection");
 const connect = form.querySelector("#matrix-connect");
-const initial = provider.dataset.saved === "Matrix" ? session?.dataset.saved || "" : "password";
-if (session) session.value = initial;
+const save = form.querySelector('[value="SAVE"]');
+const initial = value(session);
+
+function choice(selector) {
+  const list = form.querySelector(selector);
+  return list && renderChoice(list);
+}
+
+function value(control) {
+  return control?.matches(".segments") ? choiceValue(control) ?? "" : control?.value;
+}
+
+function select(control, selected) {
+  if (!control) return;
+  if (control.matches("select")) {
+    control.value = selected;
+    clearFieldError(control);
+  } else {
+    for (const input of control.elements) input.checked = input.value === selected;
+    clearFieldError(control.elements[0]);
+  }
+}
 
 function hasSavedAccess() {
-  return provider.value !== "" && provider.value === provider.dataset.saved &&
-    (provider.value !== "Matrix" || !session || session.value === (session.dataset.saved || ""));
+  const current = value(provider);
+  return current !== "" && current === provider.dataset.saved &&
+    (current !== "Matrix" || !session || value(session) === (session.dataset.saved || ""));
 }
 
 function updateMatrixRequirements() {
   const changed = matrix.some(input => !input.disabled &&
     (input.type === "checkbox" ? input.checked : input.value.trim()));
-  const required = provider.value === "Matrix" && (!hasSavedAccess() || changed);
+  const required = value(provider) === "Matrix" && (!hasSavedAccess() || changed);
   for (const input of matrix) {
     input.required = input.type !== "checkbox" && !input.disabled && required;
-    if (!input.required) input.removeAttribute("aria-invalid");
+    if (!input.required && !input.value) clearFieldError(input);
   }
   if (connect) {
-    connect.hidden = !required || !session.value;
+    connect.hidden = !required || !value(session);
     // Keep Enter mapped to Save when the connection action is hidden.
     const button = connect.querySelector('[value="CONNECT"]');
     button.type = connect.hidden ? "button" : "submit";
     button.disabled = connect.hidden;
+    save.classList.toggle("primary-action", connect.hidden);
+    save.classList.toggle("secondary-action", !connect.hidden);
   }
 }
 
 function showProvider() {
   const saved = hasSavedAccess();
-  const type = ["", "Matrix", "Discord", "Slack", "Simulation"].includes(provider.value)
-    ? provider.value : "other";
+  const current = value(provider);
+  const type = ["", "Matrix", "Discord", "Slack", "Simulation"].includes(current)
+    ? current : "other";
   for (const item of form.querySelectorAll("[data-for], [data-saved-only]")) {
     item.hidden = (item.hasAttribute("data-for") && !item.dataset.for.split(" ").includes(type))
       || (item.hasAttribute("data-saved-only") && !saved);
   }
   if (session) {
     session.disabled = type !== "Matrix";
-    const mode = !session.value ? "manual" :
-      ["password", "token"].includes(session.value) ? session.value : "saved";
+    const sender = value(session);
+    const mode = !sender ? "manual" : ["password", "token"].includes(sender) ? sender : "saved";
     for (const row of form.querySelectorAll("[data-mode]")) {
       row.hidden = !row.dataset.mode.split(" ").includes(mode);
     }
@@ -51,11 +79,12 @@ function showProvider() {
   const channel = type === "Discord" || type === "Slack";
   if (bot) {
     bot.disabled = !channel;
-    for (const option of bot.options) {
-      option.hidden = !!option.value && option.dataset.provider !== type;
-      option.disabled = option.hidden;
+    for (const option of bot.options ?? bot.elements) {
+      const hidden = !!option.value && option.dataset.provider !== type;
+      (option.labels?.[0] ?? option).hidden = hidden;
+      option.disabled = hidden;
     }
-    form.querySelector("#credential-row").hidden = channel && !!bot.value;
+    form.querySelector("#credential-row").hidden = channel && !!value(bot);
   }
   for (const input of access) {
     input.disabled = !!input.closest("[hidden]");
@@ -63,8 +92,10 @@ function showProvider() {
   const address = form.querySelector("#address");
   address.inputMode = type === "Discord" ? "numeric" : "text";
   address.required = channel && !saved;
-  form.querySelector("#credential").required = channel && !bot?.value &&
+  const credential = form.querySelector("#credential");
+  credential.required = channel && !value(bot) &&
     (!saved || !!bot?.dataset.saved && !form.querySelector("[name=clear]")?.checked);
+  if (!credential.required && !credential.value) clearFieldError(credential);
   updateMatrixRequirements();
 }
 
@@ -72,15 +103,15 @@ function resetAccess(inputs) {
   for (const input of inputs) {
     if (input.type === "checkbox") input.checked = false;
     else input.value = "";
-    input.removeAttribute("aria-invalid");
+    clearFieldError(input);
   }
   form.querySelector("[data-submit-error]")?.remove();
   showProvider();
 }
 
 provider.addEventListener("change", () => {
-  if (session) session.value = initial;
-  if (bot) bot.value = hasSavedAccess() ? bot.dataset.saved || "" : "";
+  select(session, initial);
+  if (bot) select(bot, hasSavedAccess() ? bot.dataset.saved || "" : "");
   resetAccess(access);
 });
 bot?.addEventListener("change", () => {
@@ -88,12 +119,12 @@ bot?.addEventListener("change", () => {
 });
 form.querySelector("[name=clear]")?.addEventListener("change", showProvider);
 session?.addEventListener("change", () => {
-  const keepServer = ["password", "token"].includes(session.value);
+  const keepServer = ["password", "token"].includes(value(session));
   resetAccess(matrix.filter(field =>
     !keepServer || !["homeserver", "sender", "room"].includes(field.name)));
 });
 form.querySelector("#reconnect")?.addEventListener("click", () => {
-  session.value = "password";
+  select(session, "password");
   resetAccess(matrix);
   form.querySelector("#homeserver").focus();
 });
@@ -102,13 +133,6 @@ if (session) {
     form.querySelector("[name=allowPlain]").checked = false;
   });
 }
-form.addEventListener("formdata", () => {
-  form.querySelector("#credential").value = "";
-  for (const field of matrix) {
-    if (field.type === "password") field.value = "";
-  }
-});
+form.addEventListener("reset", () => queueMicrotask(showProvider));
 for (const input of matrix) input.addEventListener("input", updateMatrixRequirements);
-form.addEventListener("invalid", event => event.target.setAttribute("aria-invalid", "true"), true);
-form.addEventListener("input", event => event.target.removeAttribute("aria-invalid"));
 showProvider();

@@ -11,6 +11,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.board.InvalidSetting;
 
 /** Authenticate without posting or reading any channels. Never surface a provider response. */
 @Component
@@ -35,7 +36,7 @@ public final class BotVerification {
       case "Discord" -> {
         if (!token.matches("[A-Za-z0-9._-]{1,512}") || token.startsWith("xoxb-")
             || token.startsWith("xoxe.")) {
-          throw new IllegalArgumentException("Paste the Discord bot token without a Bot prefix.");
+          throw new InvalidSetting("botToken", "Paste the Discord bot token without a Bot prefix.");
         }
         request.uri(URI.create("https://discord.com/api/v10/users/@me"))
             .header("User-Agent", "DiscordBot (https://github.com/tubalabs/canai, 1.0)")
@@ -43,12 +44,12 @@ public final class BotVerification {
       }
       case "Slack" -> {
         if (!token.matches("(?:xoxe\\.)?xoxb-[A-Za-z0-9_-]+")) {
-          throw new IllegalArgumentException("Paste the Slack Bot User OAuth Token.");
+          throw new InvalidSetting("botToken", "Paste the Slack Bot User OAuth Token.");
         }
         request.uri(URI.create("https://slack.com/api/auth.test"))
             .header("Authorization", "Bearer " + token).POST(HttpRequest.BodyPublishers.noBody());
       }
-      default -> throw new IllegalArgumentException("Choose Discord or Slack.");
+      default -> throw new InvalidSetting("provider", "Choose Discord or Slack.");
     }
     final JsonNode body = check(request.build());
     if (provider.equals("Discord")) {
@@ -63,7 +64,7 @@ public final class BotVerification {
         return team + "/" + bot;
       }
     }
-    throw new IllegalArgumentException("Check the bot token and app installation.");
+    throw new InvalidSetting("botToken", "Check the bot token and app installation.");
   }
 
   private JsonNode check(HttpRequest request) {
@@ -74,7 +75,7 @@ public final class BotVerification {
         return json.readTree(response.body());
       }
       if (response.statusCode() == 401 || response.statusCode() == 403) {
-        throw new IllegalArgumentException("Access denied. Check the bot token.");
+        throw new InvalidSetting("botToken", "Access denied. Check the bot token.");
       }
     } catch (final InterruptedException e) {
       Thread.currentThread().interrupt();

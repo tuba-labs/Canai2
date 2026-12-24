@@ -175,7 +175,7 @@ class NotificationSettingsController {
           final String bot = fields.getOrDefault("botConnection", "");
           if (choice == Action.CONNECT || item.provider().equals(MatrixAddress.PROVIDER)) {
             if (!bot.isEmpty()) {
-              throw new IllegalArgumentException("Choose a Matrix sender.");
+              throw new InvalidSetting("matrixSession", "Choose a Matrix sender.");
             }
             yield matrix.save(scope.id(), item, revision, fields, choice == Action.CONNECT);
           }
@@ -203,8 +203,7 @@ class NotificationSettingsController {
     } catch (final IllegalArgumentException invalid) {
       // The restart-aware form handler keeps the editor open on validation errors.
       if ("1".equals(guarded)) {
-        return new ModelAndView("notification-settings :: error",
-            Map.of("notificationError", invalid.getMessage()), HttpStatus.BAD_REQUEST);
+        return IntegrationError.invalid(invalid);
       }
       if ("Discord".equals(fields.get("provider"))) {
         final ModelAndView page = open(id, Optional.empty(), session);
@@ -213,9 +212,13 @@ class NotificationSettingsController {
       }
       redirect.addFlashAttribute("notificationError", invalid.getMessage());
     } catch (final IOException failure) {
-      redirect.addFlashAttribute("notificationError", MatrixAddress.PROVIDER.equals(
+      final String message = MatrixAddress.PROVIDER.equals(
           fields.get("provider")) && !fields.getOrDefault("matrixSession", "").isEmpty()
-          ? DeliveryFeedback.MATRIX_STORAGE.getMessage() : "Could not update notification storage.");
+          ? DeliveryFeedback.MATRIX_STORAGE.getMessage() : "Could not update notification storage.";
+      if ("1".equals(guarded)) {
+        return IntegrationError.storage(message);
+      }
+      redirect.addFlashAttribute("notificationError", message);
     }
     return new ModelAndView("redirect:" + scope.path() + "/notifications");
   }
@@ -224,7 +227,7 @@ class NotificationSettingsController {
     try {
       return UUID.fromString(value);
     } catch (final IllegalArgumentException invalid) {
-      throw new IllegalArgumentException("Choose a saved bot on this board.");
+      throw new InvalidSetting("botConnection", "Choose a saved bot on this board.");
     }
   }
 

@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.notification.DeliveryReady;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixConnection;
@@ -140,7 +141,7 @@ public final class NotificationSettings {
         || rows.values().stream().map(DestinationDbo::destination)
         .anyMatch(other -> !other.id().equals(destination.id())
             && other.name().equalsIgnoreCase(destination.name()))) {
-      throw new IllegalArgumentException("Use a unique destination name of 1 to 80 characters.");
+      throw new InvalidSetting("name", "Use a unique destination name of 1 to 80 characters.");
     }
     return saved;
   }
@@ -151,7 +152,7 @@ public final class NotificationSettings {
     final Optional<DestinationDbo> saved = checked(destinations, destination, revision);
     final NotificationProvider provider = providers.get(destination.provider());
     if (provider == null) {
-      throw new IllegalArgumentException("Choose an installed provider.");
+      throw new InvalidSetting("provider", "Choose an installed provider.");
     }
     final Optional<DestinationDbo> same = saved.filter(row -> !clear
         && row.destination().provider().equals(destination.provider()));
@@ -175,7 +176,7 @@ public final class NotificationSettings {
         access.stored(), subscription, access.bot());
     if (row.matrixSession().isPresent() && sessions.list(board).stream()
         .noneMatch(session -> row.matrixSession().get().equals(session.id()))) {
-      throw new IllegalArgumentException("Choose a saved Matrix session on this board.");
+      throw new InvalidSetting("matrixSession", "Choose a saved Matrix session on this board.");
     }
     repository.save(row);
     return destination.enabled() && destination.events().boardProblem()

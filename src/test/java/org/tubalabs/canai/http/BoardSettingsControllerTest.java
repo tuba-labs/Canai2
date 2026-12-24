@@ -1742,6 +1742,47 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void guardedIntegrationFailuresIdentifyFieldsWithoutReturningPrivateValues(@Autowired MockMvc mvc)
+      throws Exception {
+    registerBoard();
+    final String path = BOARD_SETTINGS + "/notifications";
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    final String secret = "private-fixture";
+    final String destination = UUID.randomUUID().toString();
+    fieldFailure(mvc, submit(page, path).param("choice", "SAVE").param("destination", destination)
+        .param("provider", "Discord").param("name", "Alerts").param("address", secret), "address");
+    fieldFailure(mvc, submit(page, path).param("choice", "SAVE").param("destination", destination)
+        .param("provider", "Slack").param("name", "Alerts").param("address", "C123")
+        .param("credential", secret), "credential");
+    fieldFailure(mvc, submit(page, path).param("choice", "SAVE").param("destination", destination)
+        .param("provider", "Simulation").param("canaiUrl", "https://user:" + secret + "@test"),
+        "canaiUrl");
+    fieldFailure(mvc, submit(page, path + "/bots").param("choice", "SAVE")
+        .param("provider", "Discord").param("name", secret).param("botToken", secret), "name");
+    for (final String field : List.of("fingerprints", "plainRooms")) {
+      fieldFailure(mvc, submit(page, path + "/matrix").param("choice", "CREATE")
+          .param("name", "Sender").param("homeserver", "https://example.test")
+          .param("sender", "@bot:test").param("device", "DEVICE").param("accessToken", secret)
+          .param(field, secret), field);
+    }
+    fieldFailure(mvc, submit(page, BOARD_SETTINGS + "/youtube/enable")
+        .param("authorization", destination).param("title", "Recording").param("consent", "true")
+        .param("description", "<" + secret).param("visibility", "private")
+        .param("kids", "false").param("synthetic", "false"), "description");
+    verifyNoInteractions(matrix, youtube);
+  }
+
+  private static void fieldFailure(MockMvc mvc, MockHttpServletRequestBuilder request, String field)
+      throws Exception {
+    final MvcResult result = mvc.perform(request.header("X-Canai-Form", "1"))
+        .andExpect(status().isBadRequest()).andReturn();
+    assertThat(result.getResponse().getContentAsString())
+        .contains("data-error-for=\"" + field + "\"")
+        .doesNotContain("private-fixture");
+    assertThat(result.getFlashMap().keySet()).isEmpty();
+  }
+
+  @Test
   void boardDestinationKeepsSubscriptionsAndAccessPrivate(@Autowired MockMvc mvc,
       @Autowired NotificationSettings settings) throws Exception {
     registerBoard();
@@ -1760,6 +1801,7 @@ class BoardSettingsControllerTest {
             .param("address", "#private").param("credential", token))
         .andExpect(status().isBadRequest()).andExpect(content().string(containsString("channel ID")))
         .andExpect(content().string(containsString("role=\"alert\"")))
+        .andExpect(content().string(containsString("data-error-for=\"address\"")))
         .andExpect(content().string(not(containsString("#private"))))
         .andExpect(content().string(not(containsString(token))));
     mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
@@ -2283,6 +2325,9 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(path));
     final Path file = runtime.resolve("boards/team/youtube-client.yml");
     final String revision = videos.client(board).orElseThrow().revision().toString();
+    fieldFailure(mvc, submit(page, path + "/client").param("revision", revision)
+        .param("clientSecret", "private-fixture").param("redirectUri", "https://example.test"),
+        "redirectUri");
     for (final String invalid : List.of(callback.replace("team", "another"),
         callback.replace("https", "http"), callback + "?private", callback + "#fragment")) {
       mvc.perform(submit(page, path + "/client").param("revision", revision)
@@ -2376,7 +2421,9 @@ class BoardSettingsControllerTest {
     assertThat(videos.view(board).enabled()).isFalse();
     final String connection = videos.view(board).authorization().orElseThrow().toString();
     final String html = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
-    assertThat(html).contains("Demo Lab", "Unlisted", "Private", "Public")
+    assertThat(html).contains("Demo Lab", "Unlisted", "Private", "Public",
+        "data-choice", "data-removal=\"Demo Lab\"",
+        "class=\"primary-action\" type=\"submit\">Save Google client")
         .doesNotContain("local-secret", "grant-token", "refresh-token", "local-sign-in",
             "AI setup prompt", "youtube-setup.js");
     for (final String consent : List.of("false", "true")) {

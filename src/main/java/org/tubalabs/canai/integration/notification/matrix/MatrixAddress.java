@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.notification.matrix;
 
 import java.net.URI;
 import java.util.stream.Stream;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 
 /** The full route binds queued work and transaction IDs to one homeserver, device and room. */
@@ -16,10 +17,10 @@ public record MatrixAddress(String homeserver, String sender, String device, Str
   public static void requireDevice(String homeserver, String sender, String device) {
     requireHomeserver(homeserver);
     if (!sender.matches("@[^:\\s]+:\\S+")) {
-      throw new IllegalArgumentException("Enter the full Matrix sender ID, including its server.");
+      throw new InvalidSetting("sender", "Enter the full Matrix sender ID, including its server.");
     }
     if (!device.matches("[A-Za-z0-9_-]{1,128}")) {
-      throw new IllegalArgumentException("Use letters, digits, underscores or hyphens "
+      throw new InvalidSetting("device", "Use letters, digits, underscores or hyphens "
           + "for the Matrix device ID.");
     }
   }
@@ -35,7 +36,7 @@ public record MatrixAddress(String homeserver, String sender, String device, Str
 
   public static void requireRoom(String room) {
     if (!room.matches("!\\S+")) {
-      throw new IllegalArgumentException("Enter the internal Matrix room ID starting with !.");
+      throw new InvalidSetting("room", "Enter the internal Matrix room ID starting with !.");
     }
   }
 
@@ -48,7 +49,8 @@ public record MatrixAddress(String homeserver, String sender, String device, Str
   }
 
   private static IllegalArgumentException invalidServer() {
-    return new IllegalArgumentException("Use an HTTPS homeserver URL without credentials or query.");
+    return new InvalidSetting("homeserver",
+        "Use an HTTPS homeserver URL without credentials or query.");
   }
 
   public static Access input(String homeserver, String sender, String device, String room) {
@@ -64,7 +66,7 @@ public record MatrixAddress(String homeserver, String sender, String device, Str
   public static MatrixAddress parse(Access access) {
     final String[] parts = access.address().split(" ", -1);
     if (parts.length != 4) {
-      throw new IllegalArgumentException("Set the Matrix homeserver, sender, device and room.");
+      throw new InvalidSetting("homeserver", "Set the Matrix homeserver, sender, device and room.");
     }
     return new MatrixAddress(parts[0], parts[1], parts[2], parts[3]);
   }

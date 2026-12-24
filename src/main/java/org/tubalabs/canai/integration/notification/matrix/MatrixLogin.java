@@ -1,5 +1,6 @@
 package org.tubalabs.canai.integration.notification.matrix;
 
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 
 /** Only predefined feedback may cross the private login boundary into the editor. */
@@ -45,7 +46,20 @@ public interface MatrixLogin {
         default -> "Check the Matrix client API URL and supported authentication methods.";
       };
       if (!advice.isEmpty()) {
-        throw new IllegalArgumentException(advice);
+        final String field = switch (code) {
+          case "PASSWORD" -> "matrixPassword";
+          case "UNSUPPORTED" -> "matrixSession";
+          case "IDENTITY" -> "device";
+          case "AUTH" -> "accessToken";
+          case "CONSENT" -> "allowPlain";
+          case "REDIRECT" -> "homeserver";
+          case "UNKNOWN_ROOM", "ROOM" -> "room";
+          default -> "";
+        };
+        if (field.isEmpty()) {
+          throw new IllegalArgumentException(advice);
+        }
+        throw new InvalidSetting(field, advice);
       }
     }
 

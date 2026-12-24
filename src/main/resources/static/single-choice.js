@@ -74,8 +74,9 @@ function segments(select, options, previous) {
   const name = select.name || "choice-" + ++sequence;
   const all = [...select.options];
   renderSegments(group, name, options, {
+    // A disabled select still has a reset default. Ignore only disabled options and groups.
     initial: all.findLast(option => option.defaultSelected)
-      ?? all.find(option => !option.matches(":disabled")),
+      ?? all.find(option => !option.disabled && !option.closest("optgroup:disabled")),
     required: select.required,
     invalid: select.getAttribute("aria-invalid") === "true",
     describedBy: select.getAttribute("aria-describedby"),

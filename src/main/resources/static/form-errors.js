@@ -119,6 +119,10 @@ export async function submissionFailure(response, form) {
   const messages = source ? [...source.querySelectorAll(formError)] : [];
   const fragment = page.body.firstElementChild;
   if (page.body.childElementCount === 1 && fragment.matches('.board-form-error, [role="alert"]')) {
+    if (fragment.dataset.errorFor && !fragment.hidden && fragment.textContent.trim()) {
+      const field = liveControl(fieldFor(fragment, form), form);
+      if (field) issues.set(field, { text: fragment.textContent.trim(), error: fragment });
+    }
     messages.push(fragment);
   }
   for (const error of page.querySelectorAll("[data-form-error-for]")) {

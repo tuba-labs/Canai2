@@ -136,6 +136,13 @@ test("settings restore deployment and placeholder choices and target grouped err
   assert.deepEqual(posts, []);
 });
 
+test("integration settings keep active choices and drafts on rejection", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "integration-settings.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts, []);
+});
+
 test("engine choices preserve rewrites and independent pricing", options, async t => {
   const stdout = await runBrowser(t, "engine-choices.html", []);
   assert.match(stdout, /<output>Passed<\/output>/);

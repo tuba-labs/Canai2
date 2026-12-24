@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
 
 public record MatrixSessionInput(String name, String homeserver, String sender, String device,
@@ -23,20 +24,22 @@ public record MatrixSessionInput(String name, String homeserver, String sender, 
     device = device.strip();
     token = token.strip();
     if (name.isEmpty() || name.length() > 80 || !token.isEmpty() && name.contains(token)) {
-      throw new IllegalArgumentException("Enter a public session name of 1 to 80 characters.");
+      throw new InvalidSetting("name", "Enter a public session name of 1 to 80 characters.");
     }
     if (!token.isEmpty() && !token.matches("[!-~]+")) {
-      throw new IllegalArgumentException("Enter the access token without spaces or line breaks.");
+      throw new InvalidSetting("accessToken",
+          "Enter the access token without spaces or line breaks.");
     }
     if (clearTrust && !fingerprints.isBlank() || clearRooms && !rooms.isBlank()) {
-      throw new IllegalArgumentException("Either replace a list or clear it.");
+      final String field = clearTrust && !fingerprints.isBlank() ? "fingerprints" : "plainRooms";
+      throw new InvalidSetting(field, "Either replace a list or clear it.");
     }
   }
 
   MatrixSessionDbo create(String board) {
     MatrixAddress.requireDevice(homeserver, sender, device);
     if (token.isEmpty()) {
-      throw new IllegalArgumentException("Enter the Matrix access token for this device.");
+      throw new InvalidSetting("accessToken", "Enter the Matrix access token for this device.");
     }
     final byte[] secret = new byte[32];
     RANDOM.nextBytes(secret);
@@ -49,7 +52,7 @@ public record MatrixSessionInput(String name, String homeserver, String sender, 
       throw new IllegalArgumentException("Add a new session to change the Matrix device.");
     }
     if (name.contains(saved.accessToken()) || name.contains(saved.passphrase())) {
-      throw new IllegalArgumentException("Use a public name without credentials.");
+      throw new InvalidSetting("name", "Use a public name without credentials.");
     }
     return saved.toBuilder().revision(UUID.randomUUID()).name(name)
         .accessToken(token.isEmpty() ? saved.accessToken() : token)
@@ -63,11 +66,11 @@ public record MatrixSessionInput(String name, String homeserver, String sender, 
         continue;
       }
       if (other.name().equalsIgnoreCase(row.name())) {
-        throw new IllegalArgumentException("Use a unique session name on this board.");
+        throw new InvalidSetting("name", "Use a unique session name on this board.");
       }
       if (other.device().equals(row.device()) && other.sender().equals(row.sender())
           && sameServer(other, row)) {
-        throw new IllegalArgumentException("Reuse the saved session for this Matrix device.");
+        throw new InvalidSetting("device", "Reuse the saved session for this Matrix device.");
       }
     }
   }
@@ -89,7 +92,8 @@ public record MatrixSessionInput(String name, String homeserver, String sender, 
           || !parts[2].matches("[A-Za-z0-9+/]{43}")
           || result.computeIfAbsent(parts[0], key -> new LinkedHashMap<>())
               .putIfAbsent(parts[1], parts[2]) != null) {
-        throw new IllegalArgumentException("Enter each trusted device once with its full user ID, "
+        throw new InvalidSetting("fingerprints",
+            "Enter each trusted device once with its full user ID, "
             + "device ID and 43-character Ed25519 fingerprint.");
       }
     }
@@ -98,7 +102,11 @@ public record MatrixSessionInput(String name, String homeserver, String sender, 
 
   private Set<String> plainRooms() {
     final Set<String> result = new LinkedHashSet<>(lines(rooms));
-    result.forEach(MatrixAddress::requireRoom);
+    try {
+      result.forEach(MatrixAddress::requireRoom);
+    } catch (final InvalidSetting invalid) {
+      throw new InvalidSetting("plainRooms", invalid.getMessage(), invalid);
+    }
     return result;
   }
 

@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.report.video;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Upload;
 
@@ -10,9 +11,9 @@ public record UploadOptions(String title, String description, String visibility,
                             boolean synthetic) {
   public UploadOptions {
     checkTitle(title);
-    check(description, 4000);
+    check("description", description, 4000);
     if (!Set.of("private", "unlisted", "public").contains(visibility)) {
-      throw new IllegalArgumentException("Choose a YouTube visibility.");
+      throw new InvalidSetting("visibility", "Choose a YouTube visibility.");
     }
   }
 
@@ -26,7 +27,7 @@ public record UploadOptions(String title, String description, String visibility,
     final String text = expand(description, ticket, iteration, caption)
         + "\n\n" + article;
     checkTitle(name);
-    check(text, 5000);
+    check("description", text, 5000);
     return new Upload(name, text, visibility, kids, synthetic);
   }
 
@@ -36,16 +37,16 @@ public record UploadOptions(String title, String description, String visibility,
   }
 
   private static void checkTitle(String title) {
-    check(title, 400);
+    check("title", title, 400);
     if (title.codePointCount(0, title.length()) > 100) {
-      throw new IllegalArgumentException("Keep the YouTube title within 100 characters.");
+      throw new InvalidSetting("title", "Keep the YouTube title within 100 characters.");
     }
   }
 
-  private static void check(String value, int maximum) {
+  private static void check(String field, String value, int maximum) {
     if (value == null || value.isBlank() || value.contains("<") || value.contains(">")
         || value.getBytes(StandardCharsets.UTF_8).length > maximum) {
-      throw new IllegalArgumentException(
+      throw new InvalidSetting(field,
           "Check YouTube text length and remove any angle brackets.");
     }
   }

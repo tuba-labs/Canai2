@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 
@@ -49,11 +50,25 @@ final class DiscordProvider implements NotificationProvider {
 
   @Override
   public Optional<String> validationError(Access access) {
+    return issue(access).map(InvalidSetting::getMessage);
+  }
+
+  @Override
+  public void validate(Access access) {
+    final Optional<InvalidSetting> problem = issue(access);
+    if (problem.isPresent()) {
+      throw problem.get();
+    }
+  }
+
+  private static Optional<InvalidSetting> issue(Access access) {
     if (!DiscordResponse.snowflake(access.address())) {
-      return Optional.of("Enter a numeric Discord channel ID. Use Copy Channel ID in Discord.");
+      return Optional.of(new InvalidSetting("address",
+          "Enter a numeric Discord channel ID. Use Copy Channel ID in Discord."));
     }
     if (!access.credential().matches("[A-Za-z0-9._-]{1,512}")) {
-      return Optional.of("Enter the Discord bot token without spaces or the Bot prefix.");
+      return Optional.of(new InvalidSetting("credential",
+          "Enter the Discord bot token without spaces or the Bot prefix."));
     }
     return Optional.empty();
   }

@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.notification.settings;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 
@@ -11,7 +12,7 @@ record DestinationAccess(Access stored, Optional<UUID> bot) {
   static DestinationAccess merge(Optional<DestinationDbo> same, Access input, boolean clear,
       Optional<UUID> selected) {
     if (selected.isPresent() && (clear || !input.credential().isBlank())) {
-      throw new IllegalArgumentException("Select a saved bot or enter a separate token.");
+      throw new InvalidSetting("botConnection", "Select a saved bot or enter a separate token.");
     }
     final Optional<UUID> bot = selected.or(() -> same.filter(row -> input.credential().isBlank())
         .flatMap(DestinationDbo::botConnection));
@@ -29,14 +30,16 @@ record DestinationAccess(Access stored, Optional<UUID> bot) {
       Map<UUID, BotConnectionDbo> bots, boolean clear) {
     final boolean cleared = clear && stored.address().isEmpty() && stored.credential().isEmpty();
     if (cleared && destination.enabled() && provider.validationError(stored).isPresent()) {
-      throw new IllegalArgumentException("Disable notifications before clearing access.");
+      throw new InvalidSetting("enabled", "Disable notifications before clearing access.");
     }
     if (destination.enabled() || !cleared) {
       final Access resolved = resolve(destination, bots);
       provider.validate(resolved);
       if (bot.isPresent() && (destination.name().contains(resolved.credential())
           || destination.canaiUrl().contains(resolved.credential()))) {
-        throw new IllegalArgumentException("Keep credentials out of the name and Canai URL.");
+        final String field = destination.name().contains(resolved.credential())
+            ? "name" : "canaiUrl";
+        throw new InvalidSetting(field, "Keep credentials out of the name and Canai URL.");
       }
     }
   }
@@ -47,7 +50,8 @@ record DestinationAccess(Access stored, Optional<UUID> bot) {
     }
     final BotConnectionDbo connection = bots.get(bot.get());
     if (connection == null || !connection.provider().equals(destination.provider())) {
-      throw new IllegalArgumentException("Choose a saved bot for this provider on this board.");
+      throw new InvalidSetting("botConnection",
+          "Choose a saved bot for this provider on this board.");
     }
     return stored.toBuilder().credential(connection.token()).build();
   }

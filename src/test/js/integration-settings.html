@@ -1,0 +1,97 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<form method="post">
+  <label for="provider">Provider</label>
+  <select id="provider" name="provider" required>
+    <option value="" data-prompt disabled selected>Choose</option>
+    <option>Discord</option><option>Slack</option><option>Matrix</option><option>Simulation</option>
+  </select>
+  <div data-for="Discord Slack" hidden>
+    <input id="address" name="address" disabled>
+    <label for="bot-connection">Connection</label>
+    <select id="bot-connection" name="botConnection" disabled>
+      <option value="">Separate token</option>
+      <option value="one" data-provider="Discord">One</option>
+      <option value="two" data-provider="Slack">Two</option>
+    </select>
+    <div id="credential-row"><input id="credential" name="credential" data-private disabled></div>
+  </div>
+  <div data-for="Matrix" hidden>
+    <label for="matrix-session">Sender</label>
+    <select id="matrix-session" name="matrixSession" disabled>
+      <option value="password">New sender</option><option value="token">Token</option>
+      <option value="">Manual</option><option value="one">One</option>
+      <option value="two">Two</option><option value="three">Three</option>
+    </select>
+    <div data-mode="password"><input name="matrixPassword" data-private disabled></div>
+    <div data-mode="token"><input name="accessToken" data-private disabled></div>
+    <input id="room" name="room" disabled>
+    <input type="checkbox" name="allowPlain" disabled>
+  </div>
+  <button>Save</button>
+</form>
+<form method="post">
+  <details>
+    <summary>Import</summary>
+    <textarea name="fingerprints" aria-describedby="help">draft</textarea>
+    <p id="help">Paste fingerprints</p>
+  </details>
+  <input type="password" name="accessToken" data-private>
+  <button>Save session</button>
+</form>
+<output></output>
+<script type="module">
+  import "/integration-forms.js";
+  import "/notification-settings.js";
+  import { guardForms } from "/restart-forms.js";
+
+  const result = document.querySelector("output");
+  function check(condition, message) {
+    if (!condition) {
+      result.textContent = message;
+      throw new Error(message);
+    }
+  }
+  const [form, session] = document.forms;
+  const provider = form.querySelectorAll("[name=provider]");
+  const { botConnection, matrixSession, credential, address } = form.elements;
+  const values = name => new FormData(form).getAll(name);
+  check(provider.length === 4 && !values("provider").length, "Initial prompt");
+  provider[0].click();
+  check(botConnection.length === 3 && botConnection[2].disabled, "Filter after counting");
+  credential.value = "fixture";
+  botConnection[1].click();
+  check(!credential.value && credential.disabled && values("botConnection").join() === "one",
+    "Saved bot");
+  provider[1].click();
+  check(botConnection[1].disabled && botConnection[0].checked && credential.required, "Switch");
+  provider[2].click();
+  check(address.disabled && matrixSession.length === 6 && matrixSession[0].checked, "Matrix");
+  matrixSession[2].click();
+  check(values("matrixSession").length === 1 && values("matrixSession")[0] === "", "Manual");
+  form.reset();
+  await Promise.resolve();
+  check(!values("provider").length && !values("matrixSession").length
+    && matrixSession[0].checked && botConnection[0].checked, "Reset disabled defaults");
+
+  let submitted;
+  guardForms(async (url, options) => {
+    submitted = options.body.get("accessToken");
+    return new Response('<p class="board-form-error" data-error-for="fingerprints">Check list</p>',
+      { status: 400 });
+  });
+  const { fingerprints, accessToken } = session.elements;
+  accessToken.value = "test-token";
+  session.requestSubmit();
+  for (let i = 0; i < 100 && session.inert; i++) await new Promise(done => setTimeout(done, 10));
+  check(submitted === "test-token" && !accessToken.value && session.innerText.includes("Cleared"),
+    "Token re-entry");
+  check(document.activeElement === fingerprints && fingerprints.value === "draft"
+    && fingerprints.getAttribute("aria-describedby").startsWith("help ")
+    && session.querySelector(".field-error").textContent === "Check list", "Open and focus");
+  fingerprints.dispatchEvent(new Event("input", { bubbles: true }));
+  check(!fingerprints.hasAttribute("aria-invalid")
+    && fingerprints.getAttribute("aria-describedby") === "help", "Correction");
+  result.textContent = "Passed";
+</script>
