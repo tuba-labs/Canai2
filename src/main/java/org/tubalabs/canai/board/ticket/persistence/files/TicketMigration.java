@@ -41,8 +41,13 @@ public final class TicketMigration {
     for (final Path work : List.of(transactions.directory(), transactions.privateWork(),
         files.root().resolve(".ticket-leases"), files.local().resolve(".ticket-leases"))) {
       for (final Path entry : registration.entries(work)) {
-        if (!entry.endsWith(".gitignore")) {
-          throw new IOException("Recover outstanding ticket work first: " + entry);
+        if (entry.endsWith(".tmp")) {
+          // Atomic lease writes leave this directory behind even after the lease is released.
+          for (final Path staged : registration.entries(entry)) {
+            requireIgnoreFile(staged);
+          }
+        } else {
+          requireIgnoreFile(entry);
         }
       }
     }
@@ -85,6 +90,13 @@ public final class TicketMigration {
       registration.createDirectories(backup);
       Files.createFile(complete);
     }
+  }
+
+  private void requireIgnoreFile(Path entry) throws IOException {
+    if (!entry.endsWith(".gitignore")) {
+      throw new IOException("Recover outstanding ticket work first: " + entry);
+    }
+    registration.requireFile(entry);
   }
 
   private void convert(Path source, Path stage) throws IOException {

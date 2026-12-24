@@ -31,6 +31,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.tools.CanaiDirectory;
+import org.tubalabs.canai.tools.RepositoryFiles;
 
 class TicketEventsTest extends TicketRepositoryFixture {
   @Test
@@ -71,6 +73,29 @@ class TicketEventsTest extends TicketRepositoryFixture {
     }
     open();
     assertThat(store.comments().list(ticket.id())).hasSize(8).doesNotContain(comment);
+  }
+
+  @Test
+  void migrationAcceptsReleasedLeaseStagingButRejectsOutstandingWork() throws IOException {
+    final Path board = Files.createDirectory(checkout.resolve("board"));
+    final RepositoryFiles disk = new RepositoryFiles(board);
+    final Path leases = board.resolve(CanaiDirectory.NAME).resolve(".ticket-leases");
+    disk.prepareIgnoredDirectory(leases);
+    final Path lease = leases.resolve("CA-261224-ABCDEF.yml");
+    disk.writeText(lease, "reserved");
+    final TicketMigration migration = new TicketMigration(board);
+    assertThatThrownBy(() -> migration.run("migrate")).isInstanceOf(IOException.class)
+        .hasMessageContaining(lease.toString());
+    Files.delete(lease);
+    final Path staged = Files.writeString(leases.resolve(".tmp/write-1.tmp"), "unfinished");
+    assertThatThrownBy(() -> migration.run("migrate")).isInstanceOf(IOException.class)
+        .hasMessageContaining(staged.toString());
+    assertThat(checkout.resolve(".board-ticket-backup")).doesNotExist();
+    Files.delete(staged);
+    migration.run("migrate");
+    migration.run("verify");
+    assertThat(checkout.resolve(".board-ticket-backup/complete")).exists();
+    assertThat(leases.resolve(".tmp/.gitignore")).exists();
   }
 
   @Test
