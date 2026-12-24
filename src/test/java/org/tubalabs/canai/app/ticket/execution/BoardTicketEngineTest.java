@@ -32,6 +32,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -60,9 +61,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -82,6 +86,7 @@ import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.dream.DreamAgent;
 import org.tubalabs.canai.app.dream.DreamWorker;
 import org.tubalabs.canai.app.health.HealthReviews;
@@ -278,8 +283,14 @@ class BoardTicketEngineTest {
   private static final String HEAD = "c".repeat(40);
   private static final String DEPLOYMENT = "f".repeat(40);
 
+  private static PromptCatalog catalog;
+  private static PromptContracts bundled;
+  private static RenderedPrompt implementationV9;
+  private static RenderedPrompt microV1;
+
   @TempDir
   Path home;
+  private FileSystem boardFiles;
   private BoardBaseService boards;
   private BoardBaseDbo board;
   private BoardTicketManager tickets;
@@ -310,24 +321,9 @@ class BoardTicketEngineTest {
   private TestingOperations testing;
   private PromptContracts contracts;
 
-  @BeforeEach
-  void setUp() throws IOException {
-    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
-    boards = registrations(runtime);
-    board = register(boards, "one", "checkout");
-    harness = mock(Harness.class);
-    when(harness.id()).thenReturn(ENGINE.harness());
-    when(harness.enabled()).thenReturn(true);
-    when(harness.runTimeout()).thenReturn(Duration.ofMinutes(1));
-    final HarnessRegistry harnesses = new HarnessRegistry(List.of(harness));
-    settings = createSettings(runtime, boards, harnesses);
-    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
-        .testingBranch(Optional.of("test")).build());
-    memories = new BoardMemoryManager(boards, Optional.of(settings));
-    tickets = new BoardTicketManager(boards, memories, new IdGenerator(), settings,
-        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
-        ignored -> {});
-    final PromptCatalog catalog = new PromptCatalog(List.of(
+  @BeforeAll
+  static void loadBundledPrompts() throws IOException {
+    catalog = new PromptCatalog(List.of(
         new PromptDefinition(PromptType.CODE_HEALTH, ReplyKind.CODE_HEALTH),
         new PromptDefinition(PromptType.DREAMING, ReplyKind.DREAMING),
         new PromptDefinition(PromptType.CANCEL, ReplyKind.CANCEL),
@@ -348,11 +344,40 @@ class BoardTicketEngineTest {
         new PromptDefinition(PromptType.MICRO_IMPLEMENTATION, ReplyKind.MICRO_IMPLEMENTATION),
         new PromptDefinition(PromptType.IMPLEMENTATION, ReplyKind.IMPLEMENTATION),
         new PromptDefinition(PromptType.IMPLEMENTATION_RESUME, ReplyKind.IMPLEMENTATION)));
+    bundled = new PromptContracts();
+    implementationV9 = SavedImplementation.prompt("implementation-v9");
+    microV1 = SavedImplementation.prompt("micro-implementation-v1");
+  }
+
+  @BeforeEach
+  void setUp(TestInfo test) throws IOException {
+    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
+    // Keep native paths for host operations, cross-checkout copies and publication recovery.
+    if (test.getTags().contains("native-filesystem")) {
+      boards = registrations(runtime);
+    } else {
+      Files.createDirectories(runtime.path());
+      boardFiles = InMemoryBoards.boardFiles();
+      boards = registrations(InMemoryBoards.runtime(boardFiles));
+    }
+    board = register(boards, "one", "checkout");
+    harness = mock(Harness.class);
+    when(harness.id()).thenReturn(ENGINE.harness());
+    when(harness.enabled()).thenReturn(true);
+    when(harness.runTimeout()).thenReturn(Duration.ofMinutes(1));
+    final HarnessRegistry harnesses = new HarnessRegistry(List.of(harness));
+    settings = createSettings(runtime, boards, harnesses);
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("test")).build());
+    memories = new BoardMemoryManager(boards, Optional.of(settings));
+    tickets = new BoardTicketManager(boards, memories, new IdGenerator(), settings,
+        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
+        ignored -> {});
     // Exercise upgrade recovery using replies created by the previous implementation contracts.
-    contracts = spy(new PromptContracts());
-    doReturn(SavedImplementation.prompt("implementation-v9").contract()).when(contracts)
+    contracts = spy(bundled);
+    doReturn(implementationV9.contract()).when(contracts)
         .forRequest(eq(ReplyKind.IMPLEMENTATION), any(), any());
-    doReturn(SavedImplementation.prompt("micro-implementation-v1").contract()).when(contracts)
+    doReturn(microV1.contract()).when(contracts)
         .forRequest(eq(ReplyKind.MICRO_IMPLEMENTATION), any(), any());
     prompts = new BoardPromptManager(boards, new AppPromptService(runtime, catalog), tickets,
         memories, settings, catalog, contracts, harnesses);
@@ -413,6 +438,13 @@ class BoardTicketEngineTest {
             new BuildRepair(hooks, new ResourceLeaseManager(settings), progress)), attempts);
     queue = new BoardTicketQueue(boards, tickets, settings, harnesses, readiness,
         dependencies);
+  }
+
+  @AfterEach
+  void closeBoardFiles() throws IOException {
+    if (boardFiles != null) {
+      boardFiles.close();
+    }
   }
 
   private TicketId sequential(TicketGitRepoStorage store, int count) {
@@ -1287,6 +1319,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void microRecoversVerifiedPublicationWithoutRepeatingTheImplementation() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = micro(store);
@@ -1834,6 +1867,7 @@ class BoardTicketEngineTest {
       """;
 
   @Test
+  @Tag("native-filesystem")
   void maintenanceRequiresReviewedPlanAndHumanAcceptanceBeforeUnblocking() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2131,6 +2165,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void codebaseCopiedHistoryHasNoLocalPermission() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = planInstallation(store);
@@ -2250,6 +2285,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void maintenanceBlocksConflictingWorkersAcrossBoards() throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2276,6 +2312,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void maintenanceRejectsStalePrivilegesAndGenericInterviewAnswers() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2302,6 +2339,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void maintenancePermitSurvivesRestartWithOriginalExpiryAndCannotBeReplayed() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2325,6 +2363,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void maintenanceCannotUseAnApprovalForChangedTicketText() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2339,6 +2378,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void maintenanceRequiresFreshReviewAfterLocalApprovalDamage() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2357,6 +2397,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void importedApprovalCannotExecuteAndRejectionArchives() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -3245,12 +3286,27 @@ class BoardTicketEngineTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"legacy", "superseded", "missing", "invalid", "failed", "questions"})
-  void mergesWithoutGuessingFromHistoryWhenEvidenceIsUnusable(String scenario) throws IOException {
+  void rejectsUnusableMergeEvidence(String scenario) throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo ticket = withMergeEvidence(store, scenario);
+    final TicketLeaseDbo lease = store.leases()
+        .claim(ticket.metadata(), UUID.randomUUID(), Instant.now()).orElseThrow();
+    try {
+      final TicketExecution execution = new TicketExecution(board, store, lease);
+      final TicketMergePlan plan = new TicketMergePlan(execution,
+          boards.sourceCheckoutDirectory(board), boards, merges);
+      final MergeRefs refs = plan.checkpoint().inputs().orElseThrow();
+      assertThat(new MergeVerification(prompts).forMerge(plan, refs)).isEmpty();
+    } finally {
+      store.leases().release(lease);
+    }
+  }
+
+  private static TicketDbo withMergeEvidence(TicketGitRepoStorage store, String scenario) {
     final TicketDbo ticket = create(store, TicketPriority.HIGH);
     final TicketId id = ticket.id();
     final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.IMPLEMENTATION,
-        ENGINE, "Implementation", Optional.empty());
+        ENGINE, implementationV9.text(), Optional.empty());
     final String reply = switch (scenario) {
       case "invalid" -> "{}";
       case "questions" -> QUESTION;
@@ -3265,10 +3321,19 @@ class BoardTicketEngineTest {
       case "missing" -> Optional.of(new ImplementationRevision(UUID.randomUUID(), SOURCE));
       default -> Optional.of(new ImplementationRevision(request.id(), SOURCE));
     };
+    final MergeRefs refs = new MergeRefs(TicketBranchName.forTicket(ticket.metadata()), SOURCE,
+        "test", BASE, Optional.empty());
     final TicketMergeDbo checkpoint = new TicketMergeDbo(id, TicketMergeDbo.key(id), SOURCE,
-        Optional.empty(), Optional.empty()).toBuilder().implementation(revision).build();
-    store.beginIntegration(ticket.toBuilder().status(TicketStatus.RUNNING)
+        Optional.of(refs), Optional.empty()).toBuilder().implementation(revision).build();
+    return store.beginIntegration(ticket.toBuilder().status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(), checkpoint);
+  }
+
+  @Test
+  @Tag("native-filesystem")
+  void mergesWithoutGuessingFromSupersededEvidence() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = withMergeEvidence(store, "superseded").id();
     when(harness.start(any())).thenReturn(completed(MERGED));
     run(next(""));
 
@@ -5320,6 +5385,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void retriesExactPublicationAcrossRestartsAndHandsOffKnowledgeAndHooksOnce() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
@@ -6169,6 +6235,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void missingAndArchivedFailuresBothExplainWhyReadyWorkIsBlocked() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId failed = dependent(store, "Failure", true);

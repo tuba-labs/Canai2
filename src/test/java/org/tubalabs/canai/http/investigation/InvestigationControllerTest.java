@@ -63,6 +63,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
@@ -83,6 +84,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.TicketTemplates;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.dream.DreamReviewDbo;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.app.dream.DreamRunDbo;
@@ -159,6 +161,7 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 @Tag("automated-integration")
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(InMemoryBoards.class)
 class InvestigationControllerTest {
   @MockitoBean
   org.tubalabs.canai.integration.git.GitCheckout checkoutGit;
@@ -184,6 +187,7 @@ class InvestigationControllerTest {
   private final MockHttpSession session = new MockHttpSession();
   private final String token = FormToken.forSession(session);
   private BoardBaseDbo board;
+  private Path registration;
   private InvestigationRoom room;
   private String path;
   private MockMvc tools;
@@ -227,10 +231,10 @@ class InvestigationControllerTest {
       }
     });
     final String id = "board-" + UUID.randomUUID();
-    final Path root = Files.createDirectories(runtime.resolve("boards").resolve(id));
-    Files.createDirectory(root.resolve("checkout"));
-    Files.createDirectory(root.resolve("board"));
-    Files.writeString(root.resolve("settings.yml"), """
+    registration = Files.createDirectories(boards.boardsDirectory().resolve(id));
+    Files.createDirectory(registration.resolve("checkout"));
+    Files.createDirectory(registration.resolve("board"));
+    Files.writeString(registration.resolve("settings.yml"), """
         id: %s
         name: Investigation test
         gitPath: https://github.com/owner/project.git
@@ -792,11 +796,10 @@ class InvestigationControllerTest {
       assertThat(item.session()).isNull();
       assertThat(item.id()).isNotEqualTo(saved.latest().orElseThrow().attempt().id());
     });
-    final Path root = runtime.resolve("boards").resolve(board.id());
-    final Path chat = root.resolve(CanaiDirectory.NAME).resolve("investigations")
+    final Path chat = registration.resolve(CanaiDirectory.NAME).resolve("investigations")
         .resolve(key.toString());
     assertThat(first.request().workspace()).isEqualTo(chat.resolve("workspace"));
-    assertThat(root.resolve("checkout").resolve(CanaiDirectory.NAME)
+    assertThat(registration.resolve("checkout").resolve(CanaiDirectory.NAME)
         .resolve("investigations").resolve(key.toString())).doesNotExist();
     assertThat(first.request().choice().effort()).isEqualTo(AIEffort.LOW);
     final UUID attachment = saved.files().findFirst().orElseThrow().id();
@@ -964,8 +967,7 @@ class InvestigationControllerTest {
     standalone(HarnessRequest.Access.YOLO).completion()
         .completeExceptionally(new IOException("Disconnected"));
     final Conversation lost = finished();
-    final InvestigationStore reopened = new InvestigationStore(
-        runtime.resolve("boards").resolve(board.id()), true);
+    final InvestigationStore reopened = new InvestigationStore(registration, true);
     reopened.begin(lost, Kind.EXECUTE, "Interrupted by restart", List.of(), Optional.empty());
     final Conversation repaired = manager.room(board, key, true).read();
     assertThat(repaired.turns()).allSatisfy(turn ->
@@ -1087,10 +1089,10 @@ class InvestigationControllerTest {
     final String old = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
     catalog.saveCategoryInstructions("UI", "Check alignment.", old);
     assertThat(catalog.current().revision()).isEqualTo(revision);
-    assertThat(question(mvc, "Edit instructions")).contains("Check alignment.")
+    assertThat(followUp("Edit instructions")).contains("Check alignment.")
         .doesNotContain("Check spacing.");
     catalog.saveMemory(product.toBuilder().memory("Use gutters.").build());
-    assertThat(question(mvc, "Edit fact")).contains("Use gutters.").doesNotContain("Allow space.");
+    assertThat(followUp("Edit fact")).contains("Use gutters.").doesNotContain("Allow space.");
     assertThat(question(mvc, "Narrow", "UI")).contains("Replace all previous", "Use gutters.")
         .doesNotContain("Writing", "Read it aloud.", "Use plain language.");
     final UUID id = start.header().id();
@@ -1103,10 +1105,10 @@ class InvestigationControllerTest {
     final InvestigationStore reopened = new InvestigationStore(
         boards.sourceCheckoutDirectory(board));
     assertThat(reopened.read(id).categories()).containsExactly("UI");
-    assertThat(question(mvc, "After compact")).contains("Check alignment.", "Use gutters.");
+    assertThat(followUp("After compact")).contains("Check alignment.", "Use gutters.");
     assertThat(question(mvc, "Clear", "")).contains("Discard all earlier category guidance")
         .doesNotContain("Check alignment.", "Use gutters.", "allCategories");
-    assertThat(question(mvc, "General")).doesNotContain("guidance", "expertise", "UI", "Writing");
+    assertThat(followUp("General")).doesNotContain("guidance", "expertise", "UI", "Writing");
     assertThat(room.read().categories()).isEmpty();
     assertThat(room.read().turns()).startsWith(start.turns().getFirst());
   }
@@ -1293,7 +1295,7 @@ class InvestigationControllerTest {
       throws Exception {
     final Pending run = discussion(mvc, "Check the export. password=fixture-value");
     final Path source = Files.writeString(run.request().workspace().resolve("source.txt"), "safe");
-    final Path outside = Files.writeString(runtime.resolve("unrelated.txt"), "host-only");
+    final Path outside = Files.writeString(registration.resolve("unrelated.txt"), "host-only");
     final Path alias = Files.createLink(run.request().workspace().resolve("chat.txt"), outside);
     final JsonMapper json = new JsonMapper();
     for (final Map<String, Object> args : List.<Map<String, Object>>of(
@@ -1763,6 +1765,16 @@ class InvestigationControllerTest {
       request.param("categories", categories);
     }
     mvc.perform(request).andExpect(status().isAccepted());
+    return answer(before);
+  }
+
+  private String followUp(String text) throws Exception {
+    final Conversation before = room.read();
+    room.send(before.revision(), Kind.CHAT, text, List.of(), Optional.empty());
+    return answer(before);
+  }
+
+  private String answer(Conversation before) throws Exception {
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
     run.complete(ANSWER, thread);
     assertThat(finished().turns().getLast().attempt().status()).isEqualTo(Status.COMPLETED);
@@ -3940,7 +3952,8 @@ class InvestigationControllerTest {
       final String data = inputs.getLast();
       final String location = new JsonMapper().readTree(data.substring(data.indexOf('{')))
           .path("attachments").get(0).path("path").asText();
-      assertThat(Path.of(location)).hasContent("evidence");
+      assertThat(run.request().workspace().getFileSystem().getPath(location))
+          .hasContent("evidence");
     }
     assertThat(inputs).hasSize(3);
     assertThat(pending).isEmpty();
@@ -5032,7 +5045,8 @@ class InvestigationControllerTest {
   }
 
   private Conversation finished() throws IOException {
-    await().until(() -> !room.running());
+    await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
+        .until(() -> !room.running());
     return room.read();
   }
 
