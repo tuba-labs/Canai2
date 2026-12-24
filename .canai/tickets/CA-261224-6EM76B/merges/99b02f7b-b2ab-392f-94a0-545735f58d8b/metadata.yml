@@ -6,4 +6,5 @@ inputs:
   source: "9277e2dc17ce9b2608ab162c8bfd65ea8515d72e"
   targetBranch: "test"
   target: "503bfcc42deee360c7f64fbff1614b63e6b7973d"
+verified: "34f3010e545529ee831ac7419788a531a8046539"
 publicationIteration: 1

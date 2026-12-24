@@ -1,0 +1,9 @@
+ticketId: "CA-261224-B6QJQ2"
+id: "73232b4c-dfba-3f6a-afca-2833d6fd991b"
+source: "e8a9f2f53b85615600f1085fc5cb142844dd0739"
+inputs:
+  sourceBranch: "canai/CA-261224-B6QJQ2"
+  source: "e8a9f2f53b85615600f1085fc5cb142844dd0739"
+  targetBranch: "test"
+  target: "d4e8004aa51d03db147b9a64f1bf1c1c3f402345"
+publicationIteration: 1
