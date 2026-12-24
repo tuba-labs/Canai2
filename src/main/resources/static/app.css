@@ -1312,7 +1312,11 @@ details .context-filters { margin-top: .65rem; }
   background: transparent;
   cursor: default;
 }
-#candidate-filter { font-size: .9rem; }
+#candidate-filter {
+  flex-wrap: nowrap;
+  font-size: .9rem;
+}
+#candidate-filter label { min-width: max-content; }
 #retry-failed {
   justify-content: center;
   min-width: 5rem;

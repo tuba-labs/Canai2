@@ -2,6 +2,7 @@ package org.tubalabs.canai.http.mcp;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.math.BigInteger;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -25,9 +26,9 @@ record KnowledgeResults(KnowledgeVersion version) {
     final String kind = (String) args.getOrDefault("kind", "");
     final String category = (String) args.getOrDefault("category", "");
     final String query = ((String) args.getOrDefault("text", "")).toLowerCase(Locale.ROOT);
-    final int limit = (int) args.getOrDefault("limit", 20);
+    final int limit = pageSize(args.getOrDefault("limit", 20));
     final int offset = (int) args.getOrDefault("offset", 0);
-    if (limit < 1 || limit > 50 || offset < 0 || query.length() > 512 || category.length() > 256
+    if (offset < 0 || query.length() > 512 || category.length() > 256
         || !List.of("", "product", "lesson").contains(kind)) {
       throw new IllegalArgumentException("Bad search");
     }
@@ -40,10 +41,23 @@ record KnowledgeResults(KnowledgeVersion version) {
         .sorted(Comparator.comparing(Item::id)).skip(offset).limit(limit + 1L).toList();
     final ArrayNode entries = result.putArray("entries");
     page.stream().limit(limit).forEach(item -> item.write(entries.addObject(), false));
-    if (page.size() > limit) {
-      result.put("nextOffset", offset + limit);
+    if (page.size() > entries.size()) {
+      result.put("nextOffset", offset + entries.size());
     }
     return true;
+  }
+
+  private static int pageSize(Object value) {
+    final BigInteger requested = switch (value) {
+      case Integer number -> BigInteger.valueOf(number);
+      case Long number -> BigInteger.valueOf(number);
+      case BigInteger number -> number;
+      case null, default -> throw new IllegalArgumentException("Expected an integer limit");
+    };
+    if (requested.signum() <= 0) {
+      throw new IllegalArgumentException("Expected a positive limit");
+    }
+    return requested.min(BigInteger.valueOf(50)).intValue();
   }
 
   private Stream<Item> items() {
