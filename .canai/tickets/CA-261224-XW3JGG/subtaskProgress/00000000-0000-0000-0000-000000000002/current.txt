@@ -1,1 +1,1 @@
-app/ticket/advice/FailureAdviceTest.java — Seed failure evidence and cleanup attempts directly to test advice and retry eligibility.
+board/prompts/TicketPromptContextTest.java — Use fixed-time ticket snapshots for context variants. Keep attachment ownership and stored history.
