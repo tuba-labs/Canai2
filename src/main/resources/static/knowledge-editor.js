@@ -59,6 +59,45 @@ if (merge) {
 }
 
 const editor = document.getElementById("category-editor");
+const discovery = document.getElementById("discover-products");
+if (discovery) {
+  const panel = discovery.closest(".product-discovery");
+  const message = panel.querySelector("[role=status] span");
+  const review = panel.querySelector("a");
+  panel.hidden = false;
+  discovery.onclick = async () => {
+    if (discovery.disabled) return;
+    discovery.disabled = true;
+    review.hidden = true;
+    message.textContent = "";
+    const { token, category, categoryId } = editor.elements;
+    try {
+      const response = await mutate(discovery.dataset.url, {
+        method: "POST", progress: "Discovering domain knowledge…", trigger: discovery,
+        body: new URLSearchParams({
+          token: token.value, category: category.value, categoryId: categoryId.value
+        })
+      }, true);
+      const { count, error } = await response.json();
+      if (!response.ok && error) {
+        message.textContent = error;
+        review.hidden = response.status !== 503;
+      } else if (response.ok && Number.isInteger(count)) {
+        message.textContent = count === 0 ? "No new findings for this category."
+          : count === 1 ? "1 new proposal." : count + " new proposals.";
+        review.hidden = count === 0;
+      } else {
+        throw new Error("Unexpected discovery response");
+      }
+    } catch {
+      message.textContent = "Could not confirm discovery. Check Proposed before trying again.";
+      review.hidden = false;
+    } finally {
+      discovery.disabled = false;
+      discovery.focus();
+    }
+  };
+}
 const create = document.getElementById("category-create");
 if (create) bindCategoryCreation(create);
 const rename = document.getElementById("category-rename");

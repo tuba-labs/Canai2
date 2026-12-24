@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.board.knowledge.ProductFinding;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
 import org.tubalabs.canai.board.memories.MemorySuggestionService.Counts;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -19,6 +20,31 @@ import org.tubalabs.canai.board.ticket.TicketId;
 class RepositoryMemorySuggestionServiceTest {
   @TempDir
   Path boardDirectory;
+
+  @Test
+  void discoveryChecksLiveGuidanceAndFollowsTheReviewedCategoryIdentity() throws IOException {
+    final MemoryService catalog = MemoryService.products(boardDirectory);
+    final MemorySuggestionService queue = catalog.suggestions(boardDirectory);
+    final String name = catalog.createCategory("Exports");
+    final UUID id = catalog.aliases().primary(name).orElseThrow();
+    final ProductScope initial = queue.scope(name, id);
+    final ProductFinding rule = new ProductFinding(name, ProductFinding.Kind.PRODUCT,
+        "Export scope", "Export includes all matching rows.", "Export every matching page.",
+        "Guide", "Exporting the current page alone would omit results.");
+    catalog.saveCategoryInstructions(name, "Check filters.", "");
+    assertThatThrownBy(() -> queue.propose(initial, List.of(rule)))
+        .isInstanceOf(MemoryReviewConflict.class);
+    assertThat(queue.queue().size()).isZero();
+    final ProductScope updated = queue.scope(name, id);
+    assertThat(queue.propose(updated, List.of(rule, rule))).isOne();
+    catalog.renameCategory(id, name, "Reports");
+    assertThatThrownBy(() -> queue.propose(updated, List.of(rule)))
+        .isInstanceOf(MemoryReviewConflict.class);
+    final MemoryReview review = queue.queue().next().orElseThrow();
+    assertThat(review.categories(false)).containsExactly("Reports");
+    assertThat(review.suggestion().evidence().orElseThrow().category()).isEqualTo(name);
+    assertThat(catalog.getMemories()).isEmpty();
+  }
 
   @Test
   void reloadsPendingProposalsAndPersistsDecisions() throws IOException {
