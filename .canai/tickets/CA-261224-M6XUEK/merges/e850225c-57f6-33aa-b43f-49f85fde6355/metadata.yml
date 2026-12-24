@@ -1,0 +1,9 @@
+ticketId: "CA-261224-M6XUEK"
+id: "e850225c-57f6-33aa-b43f-49f85fde6355"
+source: "08c14e85dbfd1f3ac5df831a6d9590141583dce5"
+inputs:
+  sourceBranch: "canai/CA-261224-M6XUEK"
+  source: "08c14e85dbfd1f3ac5df831a6d9590141583dce5"
+  targetBranch: "test"
+  target: "707705e10db23ef6a5e48bcee4bc233ff6b0ceb3"
+publicationIteration: 1
