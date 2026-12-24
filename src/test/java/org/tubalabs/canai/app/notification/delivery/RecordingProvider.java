@@ -13,6 +13,8 @@ final class RecordingProvider implements NotificationProvider {
   final List<Call> sent = new CopyOnWriteArrayList<>();
   final List<UUID> checked = new CopyOnWriteArrayList<>();
   final Queue<Result> results = new ConcurrentLinkedQueue<>();
+  final Queue<Result> reconciliations = new ConcurrentLinkedQueue<>();
+  boolean scripted;
   Result outcome = Result.failure(Status.UNKNOWN);
   boolean idempotent;
 
@@ -34,6 +36,9 @@ final class RecordingProvider implements NotificationProvider {
   @Override
   public Result send(Access access, UUID key, Notification message, Optional<String> parent) {
     sent.add(new Call(key, message, parent));
+    if (scripted) {
+      return expected(results, "send");
+    }
     if (access.credential().equals("lost-ack")) {
       throw new IllegalStateException("secret transport details");
     }
@@ -50,7 +55,15 @@ final class RecordingProvider implements NotificationProvider {
   @Override
   public Result reconcile(Access access, UUID key) {
     checked.add(key);
-    return outcome;
+    return scripted ? expected(reconciliations, "reconcile") : outcome;
+  }
+
+  private static Result expected(Queue<Result> replies, String operation) {
+    final Result result = replies.poll();
+    if (result == null) {
+      throw new AssertionError("Unexpected notification " + operation);
+    }
+    return result;
   }
 
   record Call(UUID key, Notification message, Optional<String> parent) {

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -48,6 +49,8 @@ import org.tubalabs.canai.integration.notification.Notification.Event;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
+import org.tubalabs.canai.tools.ManualClock;
+import org.tubalabs.canai.tools.ManualExecutor;
 import org.tubalabs.canai.tools.RepositoryYaml;
 
 @Tag("automated-integration")
@@ -89,6 +92,35 @@ class NotificationDeliveryTest {
     listener.accept(new ReportPublished(before == null ? Type.PUBLISHED : Type.REPUBLISHED,
         "team", TICKET, URL, revision, 1, after, OffsetDateTime.now(), "Public title",
         "Public excerpt", Optional.of(IMAGE), Optional.ofNullable(before), 1, Optional.empty()));
+  }
+
+  @Test
+  void dispatchesOneUnconfirmedSendAndReconcilesOnlyWhenDue() throws IOException {
+    final ManualExecutor tasks = new ManualExecutor();
+    final ManualClock clock = new ManualClock(Instant.EPOCH);
+    final NotificationDelivery delivery = new NotificationDelivery(settings, deliveries,
+        (url, revision) -> true, new DeliveryAttempt(deliveries));
+    schedule = new ManualDispatch(deliveries, delivery, problems, tasks);
+    provider.scripted = true;
+    provider.results.add(Result.failure(NotificationProvider.Status.UNKNOWN));
+    provider.reconciliations.add(Result.delivered("receipt"));
+    add("News", ACCESS);
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(clock.millis());
+    schedule.dispatch(clock.millis());
+    assertThat(tasks.pending()).isOne();
+    assertThat(provider.sent).isEmpty();
+    tasks.runNext();
+    final DeliveryDbo pending = deliveries.pending().iterator().next();
+    schedule.dispatch(clock.millis());
+    assertThat(tasks.pending()).isZero();
+    clock.advance(Duration.ofMillis(pending.due()));
+    schedule.dispatch(clock.millis());
+    tasks.runNext();
+    assertThat(provider.sent).extracting(RecordingProvider.Call::key)
+        .containsExactly(pending.submissionKey());
+    assertThat(provider.checked).containsExactly(pending.submissionKey());
+    assertThat(deliveries.pending()).isEmpty();
   }
 
   @Test
