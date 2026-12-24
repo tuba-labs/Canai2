@@ -46,7 +46,7 @@ class FactRewriteController {
       HttpSession session) throws IOException {
     FormToken.require(session, token, "Reopen the entry.");
     final BoardBaseDbo board = page.board(id);
-    return rewrite(board, () -> knowledge.forBoard(board).preview(entry, revision, body));
+    return rewrite(board, "", () -> knowledge.forBoard(board).preview(entry, revision, body));
   }
 
   @PostMapping("/r/{id}/knowledge/proposals/{proposal}/rewrite")
@@ -54,19 +54,20 @@ class FactRewriteController {
       @RequestParam String token, @RequestParam Optional<TicketId> ticket,
       @RequestParam(defaultValue = "") String revision,
       @RequestParam(defaultValue = "NEW") Mode mode,
+      @RequestParam(defaultValue = "") String instruction,
       @RequestParam String body, HttpSession session) throws IOException {
     FormToken.require(session, token, "Reopen the Product knowledge suggestion.");
     final BoardBaseDbo board = page.board(id);
-    return rewrite(board, () -> knowledge.suggestionsForBoard(board)
+    return rewrite(board, instruction, () -> knowledge.suggestionsForBoard(board)
         .preview(proposal, ticket, revision, new Edit(mode, body, false)));
   }
 
-  private ResponseEntity<?> rewrite(BoardBaseDbo board, Preview preview) {
+  private ResponseEntity<?> rewrite(BoardBaseDbo board, String instruction, Preview preview) {
     try (final Permit permit = admission.interactive(Operation.FACT_REWRITE, board)) {
       if (!startup.ready()) {
         return error(HttpStatus.SERVICE_UNAVAILABLE, "Board setup is incomplete.");
       }
-      return ResponseEntity.ok(rewriter.suggest(board, preview.load().memory()));
+      return ResponseEntity.ok(rewriter.suggest(board, preview.load().memory(), instruction));
     } catch (final MemoryReviewConflict e) {
       return error(HttpStatus.CONFLICT, e.getMessage());
     } catch (final InvalidPromptReplyException e) {

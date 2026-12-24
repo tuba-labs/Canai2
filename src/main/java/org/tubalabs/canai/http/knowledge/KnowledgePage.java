@@ -3,7 +3,9 @@ package org.tubalabs.canai.http.knowledge;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +19,8 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
-import org.tubalabs.canai.board.memories.MemorySuggestionService.Queue;
+import org.tubalabs.canai.board.memories.MemoryReview;
+import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.http.FormToken;
@@ -58,12 +61,19 @@ class KnowledgePage {
     }
     if (Set.of("entries", "proposals", "history").contains(tab)) {
       try {
-        final Queue queue = knowledge.suggestionsForBoard(board).queue();
-        page.addObject("pendingCount", queue.size());
-        if (tab.equals("proposals") || (preferProposals && queue.next().isPresent())) {
-          page.addObject("tab", "proposals").addObject("review", queue.next().orElse(null))
-              .addObject("linkedTickets", links(board,
-                  queue.next().stream().flatMap(item -> item.suggestion().ticket().stream())));
+        final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+        if (tab.equals("proposals") || preferProposals) {
+          final List<MemoryReview> pending = reviews.pending();
+          page.addObject("pendingCount", pending.size());
+          if (tab.equals("proposals") || !pending.isEmpty()) {
+            page.addObject("tab", "proposals")
+                .addObject("groups", pending.stream().collect(Collectors.groupingBy(
+                    KnowledgePage::category, TreeMap::new, Collectors.toList())))
+                .addObject("linkedTickets", links(board,
+                    pending.stream().flatMap(item -> item.suggestion().ticket().stream())));
+          }
+        } else {
+          page.addObject("pendingCount", reviews.reviewCounts().pending());
         }
       } catch (final IOException | UncheckedIOException e) {
         log.warn("Could not load Product knowledge proposals for {}", board.id(), e);
@@ -74,6 +84,10 @@ class KnowledgePage {
       }
     }
     return page;
+  }
+
+  private static String category(MemoryReview review) {
+    return String.join(", ", review.categories(false));
   }
 
   Set<TicketId> links(BoardBaseDbo board, Stream<TicketId> ids) {

@@ -48,6 +48,8 @@ public interface MemorySuggestionService {
 
   Queue queue() throws IOException;
 
+  List<MemoryReview> pending() throws IOException;
+
   List<MemoryReview> pending(TicketId ticket) throws IOException;
 
   void refreshReviews();

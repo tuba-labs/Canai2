@@ -2190,6 +2190,158 @@ fieldset.segments { inline-size: 100%; }
   --settings-label-width: clamp(7rem, 13vw, 11rem);
   max-inline-size: 78rem;
 }
+.knowledge-page:has(#proposal-queue) { max-inline-size: 108rem; }
+#proposal-search, #rewrite-instruction, .draft-table textarea {
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--control-line);
+  border-radius: .4rem;
+  padding: .4rem .65rem;
+}
+#proposal-search { margin-inline-start: auto; width: min(24rem, 100%); }
+#proposal-queue {
+  display: grid;
+  grid-template-columns: minmax(12rem, 20%) minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+#proposal-queue [hidden] { display: none; }
+#proposal-queue button:not(.primary-action, .secondary-action) {
+  background: none;
+  border: 0;
+  padding: .35rem .5rem;
+  color: var(--green);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+#proposal-queue button:not(.primary-action, .secondary-action):enabled:hover {
+  text-decoration: underline;
+}
+#proposal-queue button:disabled { opacity: .55; cursor: default; }
+.proposal-categories {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: .25rem .65rem .25rem .25rem;
+  border-right: 1px solid var(--line);
+}
+#proposal-queue .proposal-categories button {
+  display: flex;
+  justify-content: space-between;
+  gap: .6rem;
+  text-align: start;
+  color: var(--ink);
+  font-weight: 400;
+  border-left: .25rem solid transparent;
+  border-radius: .25rem;
+}
+#proposal-queue .proposal-categories button[aria-current] {
+  color: var(--green);
+  background: var(--selected);
+  border-color: currentColor;
+  font-weight: 700;
+}
+.proposal-review > header, .proposal-actions, #proposal-queue footer, .rewrite-input {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .7rem;
+  padding: .6rem;
+}
+.proposal-review > header h2 { margin: 0; font-size: 1.25rem; }
+#next-category, #select-matching, #apply-decisions, #cancel-drafts { margin-inline-start: auto; }
+.proposal-actions {
+  background: var(--selected);
+  border-radius: .45rem;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+#proposal-queue footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--control-line);
+  padding-block: .85rem;
+  margin-top: .7rem;
+}
+.proposal-table, .draft-table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  text-align: left;
+}
+#proposal-queue :is(td, th) {
+  padding: .48rem .6rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+#proposal-queue thead th:first-child, .proposal-table thead th:last-child { width: 3rem; }
+.proposal-table thead th:nth-child(3) { width: 10rem; }
+#proposal-queue input[type=checkbox] {
+  accent-color: var(--green);
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: .15rem;
+  vertical-align: top;
+}
+.proposal-group, .draft-table thead { background: var(--lane); }
+.proposal-table tr:has(input:checked), .draft-table mark { background: var(--selected); }
+.proposal-text, .proposal-draft, .draft-table td { white-space: pre-wrap; }
+.proposal-draft { border-left: 2px solid var(--green); padding-left: .7rem; margin-top: .4rem; }
+.proposal-error, .proposal-state[data-action=REJECT], #reject-selection { color: var(--error); }
+.proposal-state[data-action=ACCEPT], .draft-table mark { color: var(--green); }
+.proposal-state:not([data-action=""]) { font-weight: 650; }
+#proposal-queue .proposal-edit { display: flex; padding: .1rem .25rem; }
+#proposal-empty, #proposal-notice:not(:empty) { padding: .65rem; }
+#proposal-queue dialog {
+  width: min(80rem, 96vw);
+  max-height: 92dvh;
+  border: 1px solid var(--control-line);
+  border-radius: .8rem;
+  padding: 1.5rem;
+  color: var(--ink);
+  background: var(--surface);
+}
+#proposal-queue dialog::backdrop { background: var(--backdrop); }
+#proposal-queue dialog h2 { font-size: 1.6rem; margin-right: 3rem; }
+#proposal-queue .proposal-close { position: absolute; right: .8rem; top: .6rem; font-size: 1.6rem; }
+#proposal-rewrite label { display: block; margin-top: 1rem; font-weight: 650; }
+.rewrite-input { padding: .4rem 0 1rem; }
+#rewrite-instruction { flex: 1 1 16rem; }
+.draft-table { margin-bottom: .7rem; border: 1px solid var(--line); }
+.draft-table .proposal-edit { float: right; }
+.draft-table textarea { width: 100%; }
+.draft-table td:nth-child(2) mark {
+  background: color-mix(in srgb, var(--error) 12%, var(--surface));
+  color: var(--error);
+}
+@media (max-width: 50rem) {
+  #proposal-queue { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+  .proposal-categories { position: static; max-height: 10rem; border-right: 0; }
+  #proposal-search { width: 100%; margin-top: .6rem; }
+  .proposal-actions { gap: .25rem; }
+  #select-matching { margin-left: 0; }
+  .proposal-table thead th:nth-child(3) { width: 6rem; }
+  #proposal-queue :is(td, th) { padding-inline: .3rem; }
+  #proposal-queue dialog { padding: .9rem; }
+  #proposal-rewrite footer { position: static; }
+  .draft-table tr { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); }
+  .draft-table tr > :first-child { grid-row: span 2; }
+  .draft-table thead { display: none; }
+  .draft-table td:nth-child(2)::before { content: "Original · "; font-weight: 650; }
+  .draft-table td:nth-child(3)::before { content: "Draft · "; font-weight: 650; }
+}
+@media (max-height: 35rem) {
+  .proposal-actions { position: static; }
+}
 .knowledge-audit { overflow-wrap: anywhere; }
 .knowledge-audit [hidden] { display: none !important; }
 .audit-heading, .audit-overview, .audit-toolbar, .audit-actions {

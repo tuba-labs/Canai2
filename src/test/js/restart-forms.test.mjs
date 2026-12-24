@@ -51,6 +51,10 @@ function fixture(posts, file) {
     const audit = boardTemplate("../fragments/knowledge-audit");
     html = html.replace("<!-- decision -->", audit.match(/<dialog id="audit-decision"[\s\S]*?<\/dialog>/)[0]);
   }
+  if (file === "proposal-queue.html") {
+    const queue = boardTemplate("../fragments/proposal-queue");
+    html = html.replace("<!-- queue -->", queue.slice(queue.indexOf("<section"), queue.indexOf("</body>")));
+  }
   if (file === "suggestions.html") {
     const card = boardTemplate("investigation").match(/<template id="ticket-proposal"[\s\S]*?<\/template>/);
     html = html.replace("<!-- card -->", card[0]);
@@ -136,6 +140,13 @@ const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or
 test("Dashboard groups locally, inspects selected hours and identifies invalid UTC dates", options, async t => {
   const stdout = await runBrowser(t, "dashboard.html", []);
   assert.match(stdout, /<output>Passed<\/output>/);
+});
+
+test("Product proposals stage edits and isolate failed decisions", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "proposal-queue.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts, []);
 });
 
 test("Dreaming advances only after acceptance and keeps category destinations distinct", options, async t => {

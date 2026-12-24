@@ -31,7 +31,7 @@
         Lessons cannot override Product knowledge or human instructions. Edits take effect immediately.
       </p>
       <th:block th:if="${products}">
-        <p class="settings-note">
+        <p class="settings-note" th:unless="${tab == 'proposals'}">
           AI suggestions require approval by default. Dreaming can auto-approve eligible changes.
           Removing Product knowledge always requires your approval.
         </p>
@@ -43,6 +43,8 @@
              th:text="${pendingCount > 0 ? 'Proposed (' + pendingCount + ')' : 'Proposed'}">Proposed</a>
           <a th:href="@{/r/{id}/knowledge/history(id=${board.id})}"
              th:attr="aria-current=${tab == 'history' ? 'page' : null}">History</a>
+          <input th:if="${tab == 'proposals' and pendingCount > 0}" id="proposal-search"
+                 type="search" aria-label="Search proposals" placeholder="Search proposals">
           <a class="secondary-action" th:if="${tab == 'entries' and creating != true and knowledgeDisabled != true}"
              th:href="@{/r/{id}/knowledge/new(id=${board.id},category=${category},text=${text})}">New entry</a>
         </nav>
@@ -66,7 +68,7 @@
         <form th:replace="~{fragments/knowledge :: filter}"></form>
       </th:block>
       <fieldset class="read-only-knowledge" th:unless="${unavailable == true}"
-                th:disabled="${knowledgeDisabled == true and (products or advice or tab == 'merges' or tab == 'removal')}"
+                th:disabled="${knowledgeDisabled == true and tab != 'proposals' and (products or advice or tab == 'merges' or tab == 'removal')}"
                 th:switch="${tab}">
         <th:block th:case="'entries'">
           <p class="settings-note" role="status"
@@ -87,10 +89,10 @@
         </th:block>
         <th:block th:case="'proposals'">
           <details th:replace="~{fragments/knowledge-review :: unsaved}"></details>
-          <p class="settings-note" role="status" th:if="${review == null and queueUnavailable != true}">
+          <p class="settings-note" role="status" th:if="${pendingCount == 0 and queueUnavailable != true}">
             No pending proposals.
           </p>
-          <section th:replace="~{fragments/knowledge-review :: review}"></section>
+          <section th:replace="~{fragments/proposal-queue :: queue}"></section>
         </th:block>
         <th:block th:case="'history'">
           <p class="settings-note" role="status" th:if="${history.isEmpty()}">No reviewed proposals.</p>
@@ -121,6 +123,7 @@
   </div>
 </main>
 <script type="module" th:src="@{/knowledge-editor.js}"></script>
+<script type="module" th:if="${tab == 'proposals'}" th:src="@{/proposal-queue.js}"></script>
 <script type="module" th:if="${tab == 'skills'}"
         th:src="@{/instruction-assistant.js}"></script>
 <script type="module" th:if="${tab == 'skills'}" th:src="@{/skill-editor.js}"></script>

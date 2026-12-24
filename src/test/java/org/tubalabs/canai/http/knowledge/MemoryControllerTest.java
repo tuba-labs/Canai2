@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -108,6 +109,104 @@ class MemoryControllerTest {
   }
 
   @Test
+  void rendersTheWholeQueueByCategory(@Autowired MockMvc mvc, @Autowired BoardBaseService boards,
+      @Autowired BoardMemoryManager knowledge) throws Exception {
+    final BoardBaseDbo board = register(boards, "adventure");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final List<String> categories = List.of("Inventory", "Crafting", "Combat", "Exploration",
+        "Travel", "Quests", "Trading", "Skills", "Storage", "Companions", "Rewards", "Equipment",
+        "Maps", "Cooking", "Alliances", "Farming", "Fishing", "Mounts", "Magic", "Weather",
+        "Housing", "Guilds", "Mining", "Pets", "Sailing", "Tools");
+    final List<String> rules = List.of("Keys take no space in the backpack.",
+        "Quest items cannot be sold.", "Equipped items still count toward carry weight.",
+        "When a stack is split, both stacks stay in the same bag.",
+        "Coins go directly into the wallet.", "Each potion stack holds up to ten bottles.",
+        "Sorting the bag discards broken tools.", "Locked items cannot be dropped.",
+        "Rare items require confirmation before sale.", "Empty bags weigh nothing.");
+    final List<MemoryProposal> proposals = IntStream.range(0, 257).mapToObj(index -> {
+      final String category = categories.get(index % categories.size());
+      final String body = category.equals("Inventory") ? rules.get(index / categories.size())
+          : category + " rule " + index + ".";
+      return (MemoryProposal) new MemoryProposal.Create("rule-" + index + ".md",
+          List.of(category), body);
+    }).toList();
+    reviews.submitAll(proposals, Optional.empty());
+    final String html = mvc.perform(get("/r/adventure/knowledge/proposals"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Proposed (257)", "id=\"category-count\">26", "Mining rule 256.",
+        "Keys take no space in the backpack.", "Select proposal 257");
+  }
+
+  @Test
+  void appliesIndependentReviewsAndKeepsConflictsPending(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = register(boards, "bulk");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo saved = catalog.createProduct("Rules", List.of("Old"), "Existing rule");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final List<UUID> ids = reviews.submitAll(List.of(
+        new MemoryProposal.Update(saved.memoryId(), List.of("New"), List.of("Old"), "Change"),
+        new MemoryProposal.Create("skip.md", List.of("UI"), "Reject"),
+        new MemoryProposal.Create("keep.md", List.of("UI"), "Original")), Optional.empty());
+    final MockHttpSession session = new MockHttpSession();
+    final String path = "/r/bulk/knowledge/proposals";
+    final String token = FormToken.forSession(session);
+    final String batch = """
+        [{"id":"%s","action":"ACCEPT","revision":"",
+          "edit":{"mode":"NEW","body":"Edited draft"}},
+         {"id":"%s","action":"ACCEPT","revision":"old",
+          "edit":{"mode":"REPLACE","body":"Change"}},
+         {"id":"%s","action":"REJECT"}]
+        """.formatted(ids.getLast(), ids.getFirst(), ids.get(1));
+    mvc.perform(post(path + "/apply").session(session).header("X-Canai-Token", "bad")
+        .contentType("application/json").content(batch)).andExpect(status().isForbidden());
+    assertThat(reviews.history()).isEmpty();
+    mvc.perform(post(path + "/apply").session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(batch)).andExpect(status().isOk())
+        .andExpect(content().json("""
+            [{"id":"%s","applied":true},{"id":"%s","applied":false},{"id":"%s","applied":true}]
+            """.formatted(ids.getLast(), ids.getFirst(), ids.get(1))));
+    assertThat(catalog.find("keep.md").orElseThrow().memory()).isEqualTo("Edited draft");
+    assertThat(catalog.find(saved.entryId())).contains(saved);
+    assertThat(reviews.pending()).singleElement().satisfies(
+        review -> assertThat(review.suggestion().id()).isEqualTo(ids.getFirst()));
+    mvc.perform(get("/r/bulk/knowledge/history")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Edited draft")))
+        .andExpect(content().string(containsString("Rejected")));
+    mvc.perform(post(path + "/apply").session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(batch)).andExpect(status().isOk());
+    assertThat(reviews.history()).hasSize(2);
+    final String implicit = """
+        [{"id":"%s","action":"ACCEPT","revision":"%s","edit":{"mode":"NEW","body":"Draft"}}]
+        """.formatted(ids.getFirst(), saved.revision());
+    mvc.perform(post(path + "/apply").session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(implicit)).andExpect(status().isOk())
+        .andExpect(content().json("[{\"applied\":false}]"));
+    final String update = """
+        [{"id":"%s","action":"ACCEPT","revision":"%s",
+          "edit":{"mode":"MERGE","body":"Reviewed","applyCategories":true}}]
+        """.formatted(ids.getFirst(), saved.revision());
+    settings.knowledgeEnabled(board, false);
+    final String disabled = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(disabled).contains("Knowledge is disabled", "Existing rule")
+        .doesNotContain("id=\"apply-decisions\"", "id=\"rewrite-selection\"");
+    mvc.perform(post(path + "/apply").session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(update)).andExpect(status().isConflict());
+    mvc.perform(post(path + "/" + ids.getFirst() + "/rewrite").session(session)
+        .param("token", token).param("body", "Change")).andExpect(status().isConflict());
+    assertThat(catalog.find(saved.entryId())).contains(saved);
+    settings.knowledgeEnabled(board, true);
+    mvc.perform(post(path + "/apply").session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(update)).andExpect(status().isOk());
+    final MemoryDbo changed = catalog.find(saved.entryId()).orElseThrow();
+    assertThat(changed.memory()).isEqualTo("Reviewed");
+    assertThat(changed.category()).containsExactly("New");
+    assertThat(reviews.history()).hasSize(3);
+  }
+
+  @Test
   void rewritesAnExistingEntryDraftWithoutSavingIt(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
       @Autowired BoardSettingsManager settings, @Autowired BoardPromptManager prompts)
@@ -183,12 +282,14 @@ class MemoryControllerTest {
         .andExpect(status().isForbidden());
     mvc.perform(post(url).session(session).param("token", token).param("body", "Draft")
         .param("revision", "stale")).andExpect(status().isConflict());
-    mvc.perform(post(url).session(session).param("token", token).param("body", "My edits"))
+    mvc.perform(post(url).session(session).param("token", token).param("body", "Go")
+        .param("instruction", "Use active voice"))
         .andExpect(status().isOk()).andExpect(content().json("{\"fact\":\"Keep\"}"));
     final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
     verify(harness).start(request.capture());
     assertThat(request.getValue().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
-    assertThat(request.getValue().prompt()).endsWith("Shorten to 4\nMy edits");
+    assertThat(request.getValue().prompt()).contains("Use active voice")
+        .endsWith("Shorten to 4\nGo");
     mvc.perform(post(url).session(session).param("token", token).param("body", "My edits"))
         .andExpect(status().isBadGateway());
     assertThat(reviews.queue().next().orElseThrow().suggestion().proposal().content())

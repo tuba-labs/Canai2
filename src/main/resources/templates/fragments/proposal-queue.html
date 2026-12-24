@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section id="proposal-queue" th:fragment="queue" th:if="${pendingCount > 0}"
+         th:data-base="@{/r/{id}/knowledge/proposals(id=${board.id})}"
+         th:data-limit="${factLimit}" th:data-token="${token}" th:data-disabled="${knowledgeDisabled}">
+  <nav class="proposal-categories" aria-label="Proposal categories">
+    <h2>Categories (<span id="category-count" th:text="${groups.size()}"></span>)</h2>
+    <button aria-current="true">All proposals <span th:text="${pendingCount}"></span></button>
+    <button th:each="group : ${groups}" th:data-category="${group.key}">
+      <span th:text="${group.key.isEmpty() ? 'Uncategorized' : group.key}"></span>
+      <span th:text="${group.value.size()}"></span>
+    </button>
+  </nav>
+  <div class="proposal-review">
+    <header>
+      <h2 id="proposal-heading">All proposals</h2>
+      <span id="match-count"></span>
+      <button id="next-category">Next category ›</button>
+    </header>
+    <div class="proposal-actions" th:unless="${knowledgeDisabled}">
+      <strong id="selection-count" role="status">0 selected</strong>
+      <button class="secondary-action" id="accept-selection" disabled>Accept</button>
+      <button class="secondary-action" id="rewrite-selection" disabled>Rewrite with AI…</button>
+      <button class="secondary-action review-reject" id="reject-selection" disabled>Reject</button>
+      <button id="clear-selection">Clear</button>
+      <button id="select-matching">Select all matching</button>
+      <button id="select-remaining">Select remaining</button>
+    </div>
+    <p id="proposal-notice" role="status"></p>
+    <table class="proposal-table">
+      <thead>
+      <tr>
+        <th><input id="toggle-matching" aria-label="Select all matching" type="checkbox"
+                   th:disabled="${knowledgeDisabled}"></th>
+        <th>Proposed text</th>
+        <th>Decision</th>
+        <th aria-label="Review"></th>
+      </tr>
+      </thead>
+      <tbody th:each="group : ${groups}" th:data-category="${group.key}">
+      <tr class="proposal-group">
+        <th colspan="4" scope="rowgroup" th:text="${group.key.isEmpty() ? 'Uncategorized' : group.key}"></th>
+      </tr>
+      <tr th:each="review : ${group.value}" th:with="item=${review.suggestion()}"
+          th:data-id="${item.id()}" th:data-revision="${review.revision()}"
+          th:data-missing="${review.missingTarget()}" th:data-finish="${item.publication().isPresent()}">
+        <td><input type="checkbox" th:disabled="${knowledgeDisabled}"
+                   th:aria-label="|Select proposal ${item.sequence()}|"></td>
+        <td>
+          <strong th:if="${item.lesson()}">Lesson · </strong>
+          <strong th:if="${review.saved().isPresent()}">Update · </strong>
+          <span class="proposal-text" th:text="${item.proposal().content()}"></span>
+          <div class="proposal-draft" hidden></div>
+          <div class="proposal-error" role="alert"></div>
+        </td>
+        <td class="proposal-state">—</td>
+        <td>
+          <button class="proposal-edit" th:aria-label="|Review proposal ${item.sequence()}|" title="Review and edit">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                 stroke-width="2" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
+          </button>
+          <template><section th:replace="~{fragments/knowledge-review :: review}"></section></template>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+    <p id="proposal-empty" class="settings-note" hidden>No matching proposals.</p>
+    <footer th:unless="${knowledgeDisabled}">
+      <strong id="decision-count" role="status"></strong>
+      <button id="undo-decision" disabled>↶ Undo</button>
+      <button id="apply-decisions" class="primary-action" disabled>Apply decisions</button>
+    </footer>
+  </div>
+  <dialog id="proposal-detail">
+    <button class="proposal-close" aria-label="Close">×</button>
+    <fieldset class="read-only-knowledge" th:disabled="${knowledgeDisabled}"></fieldset>
+    <p class="settings-note" th:unless="${knowledgeDisabled}">Decisions are staged until you apply them.</p>
+  </dialog>
+  <dialog id="proposal-rewrite" th:unless="${knowledgeDisabled}">
+    <button class="proposal-close" aria-label="Close">×</button>
+    <h2>Rewrite with AI</h2>
+    <p class="settings-note" id="rewrite-scope"></p>
+    <label for="rewrite-instruction">Instruction for all selected proposals</label>
+    <div class="rewrite-input">
+      <input id="rewrite-instruction" required placeholder="Keep every rule and exception. Address the player as you.">
+      <button id="generate-drafts" class="secondary-action">Generate drafts</button>
+      <button id="retry-drafts" class="secondary-action" hidden>Retry failed</button>
+    </div>
+    <table class="draft-table">
+      <thead><tr><th aria-label="Include"></th><th>Original</th><th>AI draft</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p>Uncheck a draft to leave its proposal undecided. Review saved entries individually before acceptance.</p>
+    <footer>
+      <span>Nothing is saved until you apply decisions.</span>
+      <button id="cancel-drafts" class="secondary-action">Cancel</button>
+      <button id="stage-drafts" class="primary-action" disabled>Mark drafts for acceptance</button>
+    </footer>
+  </dialog>
+</section>
+</body>
+</html>

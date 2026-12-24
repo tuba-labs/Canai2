@@ -180,6 +180,12 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   }
 
   @Override
+  public List<MemoryReview> pending() {
+    final MemoryCache cache = approved.cache();
+    return cache.reviews().pending().stream().map(item -> review(cache, item)).toList();
+  }
+
+  @Override
   public List<MemoryReview> pending(TicketId ticket) {
     final MemoryCache cache = approved.cache();
     return cache.reviews().pending().stream()
@@ -285,11 +291,10 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
 
   private MemorySuggestionDbo requirePending(UUID id, Optional<TicketId> ticket)
       throws IOException {
-    // Board reviews follow arrival order. A ticket can review any of its own pending items.
     approved.requireWritable();
     return approved.cache().reviews().pending().stream()
-        .filter(item -> ticket.isEmpty() || (item.ticket().equals(ticket) && item.id().equals(id)))
-        .findFirst().filter(item -> item.id().equals(id))
+        .filter(item -> item.id().equals(id) && (ticket.isEmpty() || item.ticket().equals(ticket)))
+        .findFirst()
         .orElseThrow(() -> new MemoryReviewConflict(
             "This proposal is no longer available. Refresh the review."));
   }
