@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.ByteArrayInputStream;
@@ -96,7 +97,7 @@ class TicketCacheTest extends TicketRepositoryFixture {
     final TicketDbo active = create();
     final ObjectNode legacy = TicketYaml.fields(first.metadata());
     legacy.remove("suggestedDesignEngine");
-    Files.write(archived(first.id()).resolve("ticket.yml"), TicketYaml.bytes(legacy));
+    at(archived(first.id()).resolve("ticket.yml")).write( TicketYaml.bytes(legacy));
     final CountDownLatch entered = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
     final Clock clock = mock(Clock.class);
@@ -154,7 +155,7 @@ class TicketCacheTest extends TicketRepositoryFixture {
     store.reconcileActive();
     assertThat(store.display().tickets().listActive()).isEmpty();
     assertThat(store.display().tickets().find(id)).contains(done);
-    Files.writeString(archived(id).resolve("description.md"), "Externally edited");
+    at(archived(id).resolve("description.md")).write( "Externally edited");
     store.reconcileArchive();
     assertThat(store.display().description(id)).isEqualTo("Externally edited");
     Files.move(archived(id), checkout.resolve("deleted"));
@@ -223,14 +224,14 @@ class TicketCacheTest extends TicketRepositoryFixture {
     store = new TicketGitRepoStorage(checkout, new IdGenerator(), clock, () -> DEFAULTS);
     final TicketDbo ticket = create();
     final Path file = active(ticket.id()).resolve("ticket.yml");
-    Files.writeString(file, "broken");
+    at(file).write( "broken");
     store.reconcileActive();
     when(clock.instant()).thenReturn(CLOCK.instant().plusSeconds(29));
     assertThat(store.displayStale()).isFalse();
     assertThat(store.display().tickets().find(ticket.id())).contains(ticket);
     when(clock.instant()).thenReturn(CLOCK.instant().plusSeconds(30));
     assertThat(store.displayStale()).isTrue();
-    Files.write(file, TicketYaml.bytes(ticket.metadata()));
+    at(file).write( TicketYaml.bytes(ticket.metadata()));
     store.reconcileActive();
     assertThat(store.displayStale()).isFalse();
     for (int i = 1; i <= 12; i++) {

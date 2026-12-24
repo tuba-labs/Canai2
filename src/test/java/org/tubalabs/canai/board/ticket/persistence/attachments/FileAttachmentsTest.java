@@ -71,7 +71,7 @@ class FileAttachmentsTest extends TicketRepositoryFixture {
         "result.bin", "application/octet-stream", new ByteArrayInputStream(new byte[]{4, 2}));
     assertThat(replaced.size()).isEqualTo(2);
     final Path directory = archived(id).resolve("attachments").resolve(first.id().toString());
-    assertThat(directory.resolve("text.txt")).doesNotExist();
+    assertThat(Files.readAllBytes(directory.resolve("text.txt"))).isEqualTo(BYTES);
     assertThat(Files.readAllBytes(directory.resolve("result.bin"))).isEqualTo(new byte[]{4, 2});
     assertThat(store.attachments().find(id, first.id())).contains(replaced);
     store.attachments().delete(id, second.id());

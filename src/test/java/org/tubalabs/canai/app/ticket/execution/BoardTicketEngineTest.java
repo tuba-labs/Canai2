@@ -26,6 +26,7 @@ import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createHookSettings;
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createSettings;
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.hookProblems;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -2052,7 +2053,7 @@ class BoardTicketEngineTest {
     final Path archive = files.yoloArchive(id);
     final Path relative = files.privateTickets().resolve(id.value()).relativize(attachment);
     assertThat(archive.resolve(relative)).hasContent("one");
-    assertThat(archive.resolve("description.md")).content().contains("Check npm");
+    assertThat(files.text(archive.resolve("description.md"))).contains("Check npm");
     assertThat(files.entries(archive.resolve("prompts"))).hasSize(3);
     assertThat(TicketYaml.read(files, archive.resolve("ticket.yml"), TicketMetadata.class)
         .status()).isEqualTo(TicketStatus.DONE);
@@ -2189,7 +2190,7 @@ class BoardTicketEngineTest {
     final Path source = store.checkout().resolveSibling(".board-yolo/tickets").resolve(id.value());
     final Path imported = Files.createDirectories(copy.checkout().resolve(".canai/tickets")
         .resolve(id.value()));
-    for (final String name : List.of("ticket.yml", "description.md")) {
+    for (final String name : List.of("ticket.jsonl", ".gitattributes")) {
       Files.copy(source.resolve(name), imported.resolve(name));
     }
     copy.refresh();
@@ -6146,7 +6147,7 @@ class BoardTicketEngineTest {
       assertThat(opened.prompts().diagnostic(id, item.id())).contains(item);
       final Path directory = store.checkout().resolve(CanaiDirectory.NAME).resolve("tickets")
           .resolve(id.value()).resolve("prompts").resolve(item.id().toString());
-      assertThat(Files.readString(directory.resolve("diagnostic.yml"))).doesNotContain(
+      assertThat(at(directory.resolve("diagnostic.yml")).read()).doesNotContain(
           "Authorization", "Bearer", "privateKey", "/home", "Users", "RAW_LOG", "ENV=", "fixture");
     }
   }
@@ -7190,8 +7191,8 @@ class BoardTicketEngineTest {
 
   private static TicketDbo externalChange(TicketGitRepoStorage store, TicketDbo ticket)
       throws IOException {
-    Files.write(store.checkout().resolve(CanaiDirectory.NAME).resolve("tickets")
-        .resolve(ticket.id().value()).resolve("ticket.yml"), TicketYaml.bytes(ticket.metadata()));
+    at(store.checkout().resolve(CanaiDirectory.NAME).resolve("tickets")
+        .resolve(ticket.id().value()).resolve("ticket.yml")).write(TicketYaml.bytes(ticket.metadata()));
     store.refresh();
     return ticket;
   }

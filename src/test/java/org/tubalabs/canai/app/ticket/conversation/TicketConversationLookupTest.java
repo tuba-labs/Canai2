@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import java.io.IOException;
 import java.nio.file.FileSystem;
@@ -110,12 +111,12 @@ class TicketConversationLookupTest extends TicketRepositoryFixture {
     final TicketBlocker blocker = new TicketBlocker(Kind.EXECUTION_ERROR, request.id());
     final Path path = active(ticket).resolve("prompts").resolve(request.id().toString())
         .resolve("response.yml");
-    final String original = Files.readString(path);
+    final String original = at(path).read();
     for (final String invalid : List.of("1-2-3-4-5", "not-a-uuid", "../session")) {
-      Files.writeString(path, original.replace("1-2-3-4-5", invalid));
+      at(path).write(original.replace("1-2-3-4-5", invalid));
       assertThat(lookup.forBlocker(board, ticket, blocker).orElseThrow().threadId()).isEmpty();
     }
-    Files.writeString(path, original.replace("1-2-3-4-5", thread.toString())
+    at(path).write(original.replace("1-2-3-4-5", thread.toString())
         + "usedEngine:\n  harness: other\n");
     assertThat(lookup.forBlocker(board, ticket, blocker).orElseThrow().threadId()).isEmpty();
     final TicketPromptRequestDbo missing = failure(Optional.empty());
@@ -151,9 +152,9 @@ class TicketConversationLookupTest extends TicketRepositoryFixture {
     final UUID question = store.inputQuestions().list(ticket, round.id()).getFirst().id();
     final Path response = active(ticket).resolve("prompts").resolve(exchange.toString())
         .resolve("response.txt");
-    Files.writeString(response, Files.readString(response).replace("Why?", "Where?"));
+    at(response).write(at(response).read().replace("Why?", "Where?"));
     assertThat(lookup.forQuestion(board, ticket, round.id(), question)).isEmpty();
-    Files.writeString(response, "not JSON");
+    at(response).write("not JSON");
     assertThat(lookup.forBlocker(board, ticket, new TicketBlocker(Kind.INTERVIEW, round.id())))
         .isEmpty();
   }
@@ -171,7 +172,7 @@ class TicketConversationLookupTest extends TicketRepositoryFixture {
     assertThat(origin.threadId()).isEmpty();
     final Path header = active(ticket).resolve("input").resolve(round.id().toString())
         .resolve("metadata.yml");
-    Files.writeString(header, Files.readString(header)
+    at(header).write(at(header).read()
         .replace(first.toString(), second.toString()));
     assertThat(lookup.forQuestion(board, ticket, round.id(), question)).isEmpty();
     assertThat(lookup.forBlocker(board, ticket, new TicketBlocker(Kind.EXECUTION_ERROR, second)))

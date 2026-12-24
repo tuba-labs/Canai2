@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.spy;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,15 +36,15 @@ class TicketQueriesTest extends TicketRepositoryFixture {
     final UUID round = UUID.randomUUID();
     final Path path = Files.createDirectories(active(running.id()).resolve("input")
         .resolve(round.toString()));
-    Files.writeString(path.resolve("metadata.yml"), """
+    at(path.resolve("metadata.yml")).write("""
         ticketId: "%s"
         id: "%s"
         sequence: 1
         ticketVersion: %d
         resumed: true
         """.formatted(running.id(), round, running.version()));
-    Files.writeString(path.resolve("question.md"), "Why?");
-    Files.writeString(path.resolve("answer.md"), "Reason");
+    at(path.resolve("question.md")).write("Why?");
+    at(path.resolve("answer.md")).write("Reason");
     final Interview result = new TicketQueries(store).design(running.id()).rounds().getFirst();
     assertThat(result.state()).isEqualTo(State.RESUMED);
     assertThat(result.questions()).containsExactly(

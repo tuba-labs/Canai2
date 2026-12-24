@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import java.io.IOException;
 import java.nio.file.FileSystem;
@@ -45,9 +46,9 @@ class AdviceOwnershipTest extends AdviceFixture {
         .originatingExchange().orElseThrow();
     final Path response = active(copied.ticket()).resolve("prompts").resolve(exchange.toString())
         .resolve("response.yml");
-    Files.writeString(response, Files.readString(response)
+    at(response).write(at(response).read()
         .replace(replacement.toString(), original.toString()));
-    assertThat(Files.readString(response)).contains(original.toString())
+    assertThat(at(response).read()).contains(original.toString())
         .doesNotContain(replacement.toString());
     open();
     ask(copied);
@@ -63,7 +64,7 @@ class AdviceOwnershipTest extends AdviceFixture {
     final Path question = active(topic.ticket()).resolve("input")
         .resolve(topic.reference().toString()).resolve("questions")
         .resolve(topic.question().orElseThrow().toString()).resolve("question.md");
-    Files.writeString(question, "What about scoring?");
+    at(question).write("What about scoring?");
     open();
     ask(topic);
     assertThat(sent.getFirst().thread()).isEmpty();

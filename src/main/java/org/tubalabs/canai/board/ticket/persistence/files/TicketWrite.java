@@ -5,15 +5,15 @@ import static java.nio.file.StandardOpenOption.CREATE_NEW;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -21,20 +21,18 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.tools.BoardFileSize;
 import org.tubalabs.canai.tools.PortableFilename;
 
-/**
- * Stages one entity's changes. The manifest and both file generations survive a failed commit.
- */
+/** Collect logical changes and publish them in one append under the ticket lock. */
 public final class TicketWrite implements AutoCloseable {
   private final TicketFiles files;
   private final TicketId ticket;
   private final Path work;
   private final Path entity;
   private final Path staged;
-  private final Path previous;
+  private final Path root;
+  private final Map<String, String> writes = new LinkedHashMap<>();
+  private final Map<String, String> binaries = new LinkedHashMap<>();
   private final Clock clock;
-  private Path activity;
   private final List<String> removals = new ArrayList<>();
-  private final List<Path> childRemovals = new ArrayList<>();
   private final List<Runnable> checks = new ArrayList<>();
   private final List<Runnable> committed = new ArrayList<>();
   private boolean committing;
@@ -53,7 +51,7 @@ public final class TicketWrite implements AutoCloseable {
     this.work = work;
     this.entity = entity;
     staged = Files.createDirectory(work.resolve("new"));
-    previous = work.resolve("old");
+    root = files.requireTicketPath(ticket, entity);
   }
 
   public void text(String name, String content) throws IOException {
@@ -65,22 +63,19 @@ public final class TicketWrite implements AutoCloseable {
   }
 
   public Staged content() {
-    return new Staged(staged);
+    return new Staged(entity);
   }
 
   public Staged at(Path directory) throws IOException {
     if (!directory.startsWith(entity) || !directory.equals(directory.normalize())) {
       throw new IllegalArgumentException("Cannot stage files outside the written entity.");
     }
-    final Path path = staged.resolve(entity.relativize(directory));
-    files.createDirectories(path);
-    return new Staged(path);
+    return new Staged(directory);
   }
 
   /** Stages a child for publication with a new ticket directory. */
   public Staged child(String collection, UUID id) throws IOException {
-    final Path child = part(staged, collection).resolve(id.toString());
-    files.createDirectories(child);
+    final Path child = part(entity, collection).resolve(id.toString());
     return new Staged(child);
   }
 
@@ -98,25 +93,21 @@ public final class TicketWrite implements AutoCloseable {
 
   public void removeChild(String collection, UUID id) {
     final Path child = part(entity, collection).resolve(id.toString());
-    childRemovals.add(entity.relativize(child));
+    removals.add(key(child));
   }
 
   private static Path part(Path directory, String name) {
-    if (!PortableFilename.valid(name) && !name.equals(".gitattributes")) {
+    if (!PortableFilename.valid(name)) {
       throw new IllegalArgumentException("Invalid ticket file component.");
     }
     return directory.resolve(name);
   }
 
   public void create() throws IOException {
-    files.createDirectories(entity.getParent());
     if (files.directory(entity)) {
       throw new FileAlreadyExistsException(entity.toString());
     }
-    publish("create", entity, List.of(), () -> {
-      TicketFiles.move(staged, entity);
-      return Optional.of(files.requireTicketPath(ticket, entity));
-    });
+    publish("create", root, Optional.empty());
   }
 
   public void update() throws IOException {
@@ -150,111 +141,91 @@ public final class TicketWrite implements AutoCloseable {
         throw new FileAlreadyExistsException(destination.toString());
       }
     }
-    final List<String> changed = prepareFiles();
-    for (final Path child : childRemovals) {
-      files.requireDirectory(entity.resolve(child));
-      files.createDirectories(previous.resolve(child.getParent()));
-      removals.add(child.toString().replace('\\', '/'));
-    }
-    if (changed.isEmpty() && removals.isEmpty() && destination.equals(entity)) {
-      return;
-    }
-    publish(receipt.isPresent() ? "accept" : "update", destination, changed,
-        () -> replaceFiles(destination, receipt, changed));
-  }
-
-  private Optional<Path> replaceFiles(Path destination, Optional<Path> receipt,
-      List<String> changed) throws IOException {
-    for (final String name : removals) {
-      TicketFiles.move(entity.resolve(name), previous.resolve(name));
-    }
-    for (final String name : changed) {
-      files.createDirectories(entity.resolve(name).getParent());
-      replace(staged.resolve(name), entity.resolve(name));
-    }
-    if (!destination.equals(entity)) {
-      TicketFiles.move(entity, destination);
-    }
-    if (receipt.isPresent()) {
-      TicketFiles.move(work.resolve("receipt"), receipt.orElseThrow());
-      return Optional.empty();
-    }
-    return Optional.of(files.requireTicketPath(ticket, destination));
-  }
-
-  private List<String> prepareFiles() throws IOException {
-    Files.createDirectory(previous);
-    final List<String> changed = new ArrayList<>();
-    prepareFiles(staged, changed);
-    for (final String name : removals) {
-      files.requireFile(entity.resolve(name));
-      files.createDirectories(previous.resolve(name).getParent());
-    }
-    return changed;
-  }
-
-  private void prepareFiles(Path directory, List<String> changed) throws IOException {
-    for (final Path candidate : files.entries(directory)) {
-      if (Files.isDirectory(candidate, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-        prepareFiles(candidate, changed);
-        continue;
-      }
-      files.requireFile(candidate);
-      final String name = staged.relativize(candidate).toString().replace('\\', '/');
-      final Path current = entity.resolve(name);
-      if (!files.regular(current)) {
-        changed.add(name);
-      } else if (Files.mismatch(candidate, current) != -1) {
-        files.createDirectories(previous.resolve(name).getParent());
-        Files.copy(current, previous.resolve(name));
-        changed.add(name);
-      }
+    final TicketState current = files.events.load(root).state();
+    writes.entrySet().removeIf(
+        entry -> entry.getValue().equals(current.text().get(entry.getKey())));
+    if (!writes.isEmpty() || !removals.isEmpty() || !binaries.isEmpty()
+        || !destination.equals(entity)) {
+      publish(receipt.isPresent() ? "accept" : "update",
+          files.requireTicketPath(ticket, destination), receipt);
     }
   }
 
   void delete() throws IOException {
     files.requireDirectory(entity);
-    publish("delete", entity, List.of(), () -> {
-      TicketFiles.move(entity, previous);
-      final Path source = files.requireTicketPath(ticket, entity);
-      return source.equals(entity) ? Optional.empty() : Optional.of(source);
-    });
+    if (!entity.equals(root)) {
+      removals.add(key(entity));
+    }
+    publish("delete", root, Optional.empty());
   }
 
-  private static void replace(Path source, Path current) throws IOException {
-    try {
-      Files.move(source, current, StandardCopyOption.ATOMIC_MOVE,
-          StandardCopyOption.REPLACE_EXISTING);
-    } catch (final AtomicMoveNotSupportedException e) {
-      Files.move(source, current, StandardCopyOption.REPLACE_EXISTING);
-    }
+  private String key(Path path) {
+    return root.relativize(path).toString().replace('\\', '/');
   }
 
-  private void publish(String operation, Path destination, List<String> writes,
-      IoSupplier<Optional<Path>> apply) throws IOException {
-    final Path source = files.requireTicketPath(ticket, entity);
-    if (!(operation.equals("delete") && source.equals(entity))
-        && TicketActivityFile.stage(files, work, source, OffsetDateTime.now(clock))) {
-      activity = files.requireTicketPath(ticket, destination).resolve(TicketActivityFile.NAME);
+  private void publish(String operation, Path destination, Optional<Path> receipt)
+      throws IOException {
+    final boolean create = operation.equals("create") && root.equals(entity);
+    final boolean delete = operation.equals("delete") && root.equals(entity);
+    final TicketProjection before = create ? null : files.events.load(root);
+    final long offset = create ? 0 : before.stamp().size();
+    final TicketState state = create ? new TicketState() : before.state();
+    final OffsetDateTime now = OffsetDateTime.now(clock);
+    if (!delete && (create || TicketActivityFile.read(files, root).filter(
+        time -> !now.isAfter(time)).isEmpty())) {
+      writes.put(TicketActivityFile.NAME, new String(
+          TicketYaml.bytes(new TicketActivityDbo(now)), UTF_8));
     }
-    final Plan plan = new Plan(operation, relative(entity), relative(destination), writes,
-        removals, activity == null ? null : relative(activity),
-        operation.equals("accept") ? relative(files.acceptance(ticket)) : null);
+    final TicketEvent event = new TicketEvent(1, state.sequence() + 1, ticket.value(),
+        operation, writes, removals, binaries);
+    final Plan plan = new Plan(operation, relative(root), relative(destination), offset,
+        List.copyOf(binaries.values()), receipt.map(this::relative).orElse(null));
     final byte[] manifest = TicketYaml.bytes(plan);
-    // Keep staging, callbacks and cache loading outside the publication lock.
+    if (create) {
+      files.createDirectories(root.getParent());
+      Files.writeString(staged.resolve(".gitattributes"), TicketEvent.ATTRIBUTES, CREATE_NEW);
+      event.stage(staged.resolve(TicketEvent.NAME));
+    } else if (!delete) {
+      event.stage(work.resolve("event.jsonl"));
+    }
     publications.publish(ticket, () -> {
       checks.forEach(Runnable::run);
       Files.write(work.resolve("plan.yml"), manifest, CREATE_NEW);
       committing = true;
-      final Optional<Path> result = apply.get();
-      if (activity != null) {
-        replace(work.resolve(TicketActivityFile.STAGED), activity);
+      if (delete) {
+        TicketFiles.move(root, work.resolve("old"));
+        files.events.forget(root);
+      } else {
+        if (create) {
+          TicketFiles.move(staged, root);
+        } else {
+          append(offset, destination, receipt);
+        }
+        state.apply(event);
+        files.events.committed(root, destination, state);
       }
       Files.createFile(work.resolve("committed"));
       committing = false;
-      publication = result;
+      publication = delete || receipt.isPresent() ? Optional.empty() : Optional.of(destination);
       return null;
     });
+  }
+
+  private void append(long offset, Path destination, Optional<Path> receipt)
+      throws IOException {
+    for (final String name : binaries.values()) {
+      final Path payload = root.resolve(name);
+      files.events.disk.createDirectories(payload.getParent());
+      TicketFiles.move(staged.resolve(name), payload);
+    }
+    files.events.disk.requireFile(root.resolve(TicketEvent.NAME));
+    TicketEvent.publish(work.resolve("event.jsonl"), root.resolve(TicketEvent.NAME), offset);
+    if (!root.equals(destination)) {
+      TicketFiles.move(root, destination);
+    }
+    if (receipt.isPresent()) {
+      TicketFiles.move(work.resolve("receipt"), receipt.orElseThrow());
+    }
   }
 
   private String relative(Path path) {
@@ -289,8 +260,8 @@ public final class TicketWrite implements AutoCloseable {
     }
   }
 
-  private record Plan(String operation, String source, String destination, List<String> writes,
-                      List<String> removals, String activityFile, String receipt) {
+  private record Plan(String operation, String source, String destination, long offset,
+                      List<String> payloads, String receipt) {
   }
 
   public final class Staged {
@@ -301,20 +272,32 @@ public final class TicketWrite implements AutoCloseable {
     }
 
     public void text(String name, String content) throws IOException {
-      Files.writeString(part(directory, name), content, UTF_8, CREATE_NEW);
+      if (!UTF_8.newEncoder().canEncode(content)) {
+        throw new IOException("Invalid UTF-8 ticket text");
+      }
+      if (writes.putIfAbsent(key(part(directory, name)), content) != null) {
+        throw new FileAlreadyExistsException(name);
+      }
     }
 
     public void yaml(String name, Object value) throws IOException {
-      Files.write(part(directory, name), TicketYaml.bytes(value), CREATE_NEW);
+      text(name, new String(TicketYaml.bytes(value), UTF_8));
     }
 
     public void remove(String name) {
-      removals.add(staged.relativize(part(directory, name)).toString().replace('\\', '/'));
+      removals.add(key(part(directory, name)));
     }
 
     public long upload(String name, InputStream content) throws IOException {
       final InputStream source = gitBacked() ? BoardFileSize.limit(content) : content;
-      return Files.copy(source, part(directory, name));
+      final Path path = part(directory, name);
+      final String logical = key(path);
+      final String ref = files.events.disk.occupied(path)
+          ? "versions/" + UUID.randomUUID() + "/" + name : logical;
+      final Path target = staged.resolve(ref);
+      files.createDirectories(target.getParent());
+      binaries.put(logical, ref);
+      return Files.copy(source, target);
     }
   }
 }

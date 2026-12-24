@@ -39,6 +39,7 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.board.ticket.persistence.files.EventFixture;
 import org.tubalabs.canai.tools.IdGenerator;
 import org.tubalabs.canai.tools.ManualClock;
 import org.tubalabs.canai.tools.ManualExecutor;
@@ -79,7 +80,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     tick(0, 2);
     final TicketGitRepoStorage pinned = store.display();
     for (final Path path : List.of(active(ticket.id()), archived(done.id()))) {
-      final Path text = path.resolve("description.md");
+      final Path text = path.resolve("ticket.jsonl");
       final FileTime stamp = Files.getLastModifiedTime(text);
       Files.writeString(text, Files.readString(text).replace("First", "Third"));
       Files.setLastModifiedTime(text, stamp);
@@ -155,8 +156,8 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
       assertThat(admission.worker()).isEmpty();
       assertThat(admission.background()).isEmpty();
       tick(0, 2);
-      Files.writeString(active(ticket.id()).resolve("description.md"), "External active edit");
-      Files.writeString(archived(done.id()).resolve("description.md"), "Archive edit");
+      EventFixture.at(active(ticket.id()).resolve("description.md")).write("External active edit");
+      EventFixture.at(archived(done.id()).resolve("description.md")).write("Archive edit");
       tick(4, 0);
       // Retry, dependency, stale warning and workspace intervals, then just before expiry.
       for (final int second : List.of(5, 15, 30, 60, 3595, 3599)) {
@@ -216,7 +217,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
         ? store.tickets().saveTicket(create().toBuilder().status(TicketStatus.DONE).build())
         : create();
     final Path directory = archive ? archived(ticket.id()) : active(ticket.id());
-    final Path metadata = directory.resolve("ticket.yml");
+    final Path metadata = directory.resolve("ticket.jsonl");
     admission.prepare();
     final byte[] original = Files.readAllBytes(metadata);
     Files.writeString(metadata, "broken");

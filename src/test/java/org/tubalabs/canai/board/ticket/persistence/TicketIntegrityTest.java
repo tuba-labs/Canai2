@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.ticket.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -27,7 +28,7 @@ class TicketIntegrityTest extends TicketRepositoryFixture {
     final TicketDbo good = create();
     final TicketDbo bad = create();
     final Path yaml = active(bad.id()).resolve("ticket.yml");
-    final String original = Files.readString(yaml);
+    final String original = at(yaml).read();
     for (final String invalid : List.of("[broken", original.replace("TODO", "INVALID"),
         original + "substate: DESIGNING\n", original + "substate: UNKNOWN\n",
         original.replace("version: 1", "version: -1"), original + "title: Duplicate key\n",
@@ -35,14 +36,14 @@ class TicketIntegrityTest extends TicketRepositoryFixture {
         original.replace("ready: false", ""),
         original.replace("title: \"Ticket title\"", "title: 42"),
         original.replace(bad.id().value(), "../escape"))) {
-      Files.writeString(yaml, invalid);
+      at(yaml).write( invalid);
       assertThat(store.tickets().listActive()).containsExactly(good.metadata());
       assertThatThrownBy(() -> store.tickets().find(bad.id())).isInstanceOf(
           TicketDataException.class);
       assertThat(store.problems()).anyMatch(
           problem -> problem.problemId().contains(bad.id().value()));
     }
-    Files.writeString(yaml, original);
+    at(yaml).write( original);
     final Path duplicate = Files.createDirectories(archived(bad.id()));
     final Path invalidId = Files.createDirectory(active(good.id()).resolveSibling("bad-id"));
     open();
@@ -54,9 +55,9 @@ class TicketIntegrityTest extends TicketRepositoryFixture {
     assertThat(duplicate).isDirectory();
     Files.delete(duplicate);
     store.refresh();
-    Files.delete(active(bad.id()).resolve("description.md"));
+    at(active(bad.id()).resolve("description.md")).remove();
     assertThat(store.tickets().listActive()).containsExactly(good.metadata());
-    assertThat(Files.readString(yaml)).isEqualTo(original);
+    assertThat(at(yaml).read()).isEqualTo(original);
   }
 
   @Test
@@ -67,24 +68,24 @@ class TicketIntegrityTest extends TicketRepositoryFixture {
         "text/plain", new ByteArrayInputStream(new byte[]{1}));
     final Path dir = active(id).resolve("attachments").resolve(attached.id().toString());
     final Path yaml = dir.resolve("metadata.yml");
-    final String original = Files.readString(yaml);
+    final String original = at(yaml).read();
     final Path outside = Files.writeString(checkout.resolve("outside.txt"), "untouched");
     for (final String name : List.of("../../outside.txt", "C:/outside.txt", "metadata.yml",
         "C:stream", "CON", "file. ")) {
-      Files.writeString(yaml, original.replace("safe.txt", name));
+      at(yaml).write( original.replace("safe.txt", name));
       assertThatThrownBy(() -> store.attachments().copyContent(id, attached.id(),
           new ByteArrayOutputStream())).isInstanceOf(TicketDataException.class);
       assertThatThrownBy(() -> store.attachments().delete(id, attached.id()))
           .isInstanceOf(TicketDataException.class);
     }
-    Files.writeString(yaml,
+    at(yaml).write(
         original.replace(attached.id().toString(), UUID.randomUUID().toString()));
     assertThat(store.attachments().list(id)).isEmpty();
     assertThat(Files.readString(outside)).isEqualTo("untouched");
     final TicketCommentDbo comment = store.comments().add(id, "System", "intact");
     final Path comments = active(id).resolve("comments");
-    Files.createDirectory(comments.resolve("invalid-uuid"));
-    Files.createDirectory(comments.resolve(UUID.randomUUID().toString()));
+    at(comments.resolve("invalid-uuid/metadata.yml")).write("broken");
+    at(comments.resolve(UUID.randomUUID().toString()).resolve("metadata.yml")).write("bad");
     assertThat(store.comments().list(id)).containsExactly(comment);
     assertThat(store.tickets().find(id)).contains(ticket);
     assertThat(store.problems()).hasSizeGreaterThanOrEqualTo(3);
@@ -125,16 +126,16 @@ class TicketIntegrityTest extends TicketRepositoryFixture {
     final TicketDbo ticket = create();
     final Path yaml = active(ticket.id()).resolve("ticket.yml");
     assertThat(store.tickets().listActive()).containsExactly(ticket.metadata());
-    final String changed = Files.readString(yaml).replace("Ticket title", "Edited title");
-    Files.writeString(yaml, changed);
-    Files.setLastModifiedTime(yaml, FileTime.fromMillis(10000));
+    final String changed = at(yaml).read().replace("Ticket title", "Edited title");
+    at(yaml).write( changed);
+    Files.setLastModifiedTime(at(yaml).log(), FileTime.fromMillis(10000));
     assertThat(store.tickets().listActive()).singleElement()
         .satisfies(header -> assertThat(header.title()).isEqualTo("Edited title"));
     final TicketId imported = new TicketId("CA-250501-ABC234");
     final Path importedDir = Files.createDirectories(active(imported));
-    Files.writeString(importedDir.resolve("ticket.yml"),
-        changed.replace(ticket.id().value(), imported.value()));
-    Files.writeString(importedDir.resolve("description.md"), "Imported through Git");
+    Files.writeString(importedDir.resolve("ticket.jsonl"),
+        Files.readString(at(yaml).log()).replace(ticket.id().value(), imported.value()));
+    at(importedDir.resolve("description.md")).write("Imported through Git");
     store.refresh();
     assertThat(store.tickets().find(imported).orElseThrow().text()).isEqualTo(
         "Imported through Git");
@@ -148,7 +149,7 @@ class TicketIntegrityTest extends TicketRepositoryFixture {
     final Path work = checkout.resolve(".canai/.ticket-work").resolve(ticket.id().value());
     final Path old = Files.createDirectories(work.resolve("old"));
     final Path staged = Files.createDirectories(work.resolve("new"));
-    Files.copy(active(ticket.id()).resolve("description.md"), old.resolve("description.md"));
+    Files.writeString(old.resolve("description.md"), ticket.text());
     Files.writeString(staged.resolve("description.md"), "proposed edit");
     Files.writeString(work.resolve("plan.yml"), "operation: update\n");
     open();

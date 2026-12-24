@@ -2,10 +2,10 @@ package org.tubalabs.canai.board.ticket.persistence.prompts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.NoSuchElementException;
@@ -54,7 +54,7 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
     store.promptResponses().record(response);
     assertThat(store.metadata(id).version()).isEqualTo(version);
     final Path dir = active(id).resolve("prompts").resolve(request.id().toString());
-    assertThat(Files.readString(dir.resolve("response.yml"))).contains("pricing:", "usd:",
+    assertThat(at(dir.resolve("response.yml")).read()).contains("pricing:", "usd:",
         "inputPerMillion:", "cachedPerMillion:", "outputPerMillion:")
         .doesNotContain("Private", "sessionId");
     open();
@@ -140,8 +140,8 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
     final TicketPromptRequestDbo request = store.prompts().create(ticket, PromptType.DESIGN,
         ENGINE, message, Optional.of(revision));
     final Path dir = active(ticket).resolve("prompts").resolve(request.id().toString());
-    assertThat(Files.readString(dir.resolve("request.txt"))).isEqualTo(message);
-    assertThat(Files.readString(dir.resolve("request.yml"))).doesNotContain("Resolved facts");
+    assertThat(at(dir.resolve("request.txt")).read()).isEqualTo(message);
+    assertThat(at(dir.resolve("request.yml")).read()).doesNotContain("Resolved facts");
     open();
     assertThat(store.prompts().find(ticket, request.id())).contains(request);
     assertThat(store.promptResponses().find(ticket, request.id())).isEmpty();
@@ -154,7 +154,7 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
         "Process exited\ncode 2", OffsetDateTime.now(CLOCK), Optional.empty(), Optional.empty(),
         Optional.empty());
     store.promptResponses().record(failure);
-    assertThat(Files.readString(dir.resolve("response.yml")))
+    assertThat(at(dir.resolve("response.yml")).read())
         .doesNotContain("usedEngine", "tokenUse", "sessionId", "Process exited", "timing");
     final TicketPromptRequestDbo retry = store.prompts().create(ticket, request.type(), ENGINE,
         message, Optional.of(revision));
@@ -174,9 +174,9 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
             assertThat(row.response().orElseThrow().timing()).isEqualTo(ok.timing()));
     assertThat(store.prompts().history(ticket)).extracting(TicketPromptExchange::response)
         .allMatch(Optional::isPresent).hasSize(2);
-    // Metadata can still be read when a message cannot be decoded.
-    Files.write(dir.resolve("request.txt"), new byte[]{(byte) 0xff});
-    assertThat(store.prompts().history(ticket)).hasSize(2);
+    // The independent exchange remains readable if a required message is missing.
+    at(dir.resolve("request.txt")).remove();
+    assertThat(store.prompts().history(ticket)).hasSize(1);
     assertThatThrownBy(() -> store.prompts().find(ticket, request.id()))
         .isInstanceOf(TicketDataException.class);
   }
@@ -217,7 +217,7 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
     final TicketPromptRequestDbo request = store.prompts().create(ticket, PromptType.ADVICE, ENGINE,
         "hello", Optional.empty());
     final Path dir = active(ticket).resolve("prompts").resolve(request.id().toString());
-    Files.writeString(dir.resolve("response.txt"), "partial");
+    at(dir.resolve("response.txt")).write("partial");
     final TicketPromptResponseDbo response = new TicketPromptResponseDbo(ticket, request.id(), true,
         "new", OffsetDateTime.now(CLOCK), Optional.empty(), Optional.empty(), Optional.empty());
     assertThatThrownBy(() -> store.promptResponses().record(response)).isInstanceOf(
@@ -225,7 +225,7 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
     assertThat(store.prompts().history(ticket)).isEmpty();
     assertThat(store.problems()).anyMatch(
         problem -> problem.name().contains("Incomplete prompt response"));
-    assertThat(Files.readString(dir.resolve("response.txt"))).isEqualTo("partial");
+    assertThat(at(dir.resolve("response.txt")).read()).isEqualTo("partial");
     assertThatThrownBy(() -> store.promptResponses()
         .record(response.toBuilder().id(java.util.UUID.randomUUID()).build()))
         .isInstanceOf(NoSuchElementException.class);

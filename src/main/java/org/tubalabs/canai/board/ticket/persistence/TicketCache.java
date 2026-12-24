@@ -48,7 +48,8 @@ final class TicketCache {
 
   void committed(TicketId id, Optional<Path> path) {
     try {
-      final CachedTicket next = path.isEmpty() ? null : loader.load(path.orElseThrow(), null);
+      final CachedTicket next = path.isEmpty() ? null
+          : loader.load(path.orElseThrow(), published.get(id), false);
       synchronized (this) {
         // Also covers a directory discovered and deleted since the scan started.
         scans.forEach(scan -> scan.superseded.add(id));

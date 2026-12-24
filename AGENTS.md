@@ -22,7 +22,7 @@ When writing, reviewing or speeding up tests, use the [testing skill](.agents/sk
 - Use Lombok to remove routine code while keeping the class contract visible.
 - If that is persisted to disc use Dbo pattern from the existing source (clean record + service)
 - When creating mutated variants of immutable objects use lomboks toBuilder and mutate only the expected field.
-- Persist every one-to-many relationship independently. Each child has a repository
+- Outside ticket storage, persist every one-to-many relationship independently. Each child has a repository
   and a stable typed parent key. Load and compose related records explicitly, using
   bulk reads when needed. Parent DBOs contain no child collections, lazy loaders or
   cascading writes.
@@ -36,9 +36,11 @@ When writing, reviewing or speeding up tests, use the [testing skill](.agents/sk
   Resolve conflicting copies before retrying. The registration's `.tickets-migrated`
   receipt prevents old source records from reappearing.
   `BoardTicketManager.forBoard` supplies the repositories and locks for that board.
-- Declare each ticket child’s folder, metadata filename and separate text files
-  in a typed `TicketDocument` bean in `TicketDocuments`. Put lifecycle decisions
-  in the service and compare persisted state directly at its point of use.
+- Use one append-only UTF-8 ticket.jsonl per ticket. One LF-terminated versioned event
+  covers one transaction. Replay in contiguous sequence order without side effects.
+  Update the disposable projection on commit. Never split logs or persist snapshots.
+  TicketDocuments defines logical metadata and text keys within events. Only binary
+  payloads have separate files. Preserve historical references on replacement.
 - Keep active tickets in `.canai/tickets/{id}`. Completing a ticket moves its whole
   directory to `.canai/tickets_done/{completion-yyyy-MM}/{id}`. Reopening moves it
   back. Reserve the full UTC-dated `TicketIdGenerator` candidate across both locations
@@ -48,11 +50,9 @@ When writing, reviewing or speeding up tests, use the [testing skill](.agents/sk
   the branch from the ID actually allocated.
   The editor accepts up to 50 lowercase ASCII letters, digits or underscores in new suffixes.
   Existing longer names remain valid while their stored value stays the same.
-- Store core metadata in `ticket.yml` and description in `description.md`. Create
-  child directories on demand under `attachments`, `comments`, `prompts`, `categories`,
-  `memories` and `testableGoals`. Use stable YAML fields and canonical status names.
-  Store free-form text in adjacent UTF-8 files. Each ticket's `.gitattributes`
-  preserves exact content and upload bytes across Git line-ending conversions.
+- Preserve stable field names, exact text, typed relationships and canonical statuses.
+  Use Git attributes for the stream and payloads. Only canonical event files
+  are exempt from the board file size limit.
 - Resolve attachments by ticket and attachment ID. Product knowledge lives in the board
   checkout. Its UUID stays with the entry across title and file renames. Legacy links refer to the
   catalog filename or category name. Their directory UUID derives from the full
@@ -62,10 +62,9 @@ When writing, reviewing or speeding up tests, use the [testing skill](.agents/sk
   Missing targets stay linked and are reported in Problems.
 - Core edits check and advance `TicketDbo.version`, starting at one. Child writes
   leave it alone. All operations on a ticket share its lock with archive and reopen.
-  Journal the last activity time in `activity.yml` with core and child mutations, including
+  Record the last activity time with core and child mutations, including
   interview answers and execution exchanges. Use creation time for older tickets without it.
-  Journal stage and substage transitions with the core update. Save timing events in
-  `timing/{id}/metadata.yml` with the readiness, worker, merge or handoff change.
+  Journal stage and substage transitions with the core update. Save timing events in the same transaction with the readiness, worker, merge or handoff change.
   Count active intervals from Ready or requeue until the next pause or handoff.
   A measured `timing.resourceWaitMs` in a prompt response is part of that run's elapsed time.
   When archiving an invalid reply, keep the failed step and exchange in the transition.
@@ -74,7 +73,7 @@ When writing, reviewing or speeding up tests, use the [testing skill](.agents/sk
   changes, queue one linked withdrawal ticket in REVERTING for the revert agent. Archive the
   original with its cancellation explanation. Discard its isolated workspace on a best-effort
   basis. A failed publication check requires a retry before archiving.
-  The optional current design is stored in `design.md` and moves with the ticket.
+  The optional design moves with the ticket.
   Registration saves both engine choices and publishes initial category links, goals
   and attachments with the ticket. Read missing legacy engine choices from current
   defaults and persist them with the next core save.
@@ -83,17 +82,14 @@ When writing, reviewing or speeding up tests, use the [testing skill](.agents/sk
   still match the submitted snapshot.
   The ticket editor only saves To do tickets. Its submission checks the core
   version and child snapshot under the ticket lock and journals the full edit.
-  Each interview round has a header at `input/{round-id}/metadata.yml`. Keep ordered
-  questions under `questions/{question-id}/` with metadata, `question.md`, and
-  `answer.md` after submission. Save each answer by question ID against the current
+  Keep ordered questions and answers with their round and question IDs. Save each answer by question ID against the current
   round, ticket version and running step. Keep answers editable until the round
   resumes. The final answer queues the current step automatically. The current
   round's `ANSWERED` state is the resume signal. Follow-ups receive a new
   round ID and sequence. Legacy single-question rounds
   remain readable and convert on their next answer or resume.
   Comments capture their creation state. Entering `TEST` advances `responseVersion`
-  once. Only that open iteration accepts human test edits. Each goal response at
-  `testableGoals/{goal}/responses/{version}` includes its tested text and comment.
+  once. Only that open iteration accepts human test edits. Each goal response includes its tested text and comment.
   Archive goals with history. AI verification evidence belongs in a separate record.
   Store comment, answer and test response attachments as separate attachment records
   with their owning feedback identifier. Journal the feedback and its uploads together.
@@ -111,14 +107,8 @@ When writing, reviewing or speeding up tests, use the [testing skill](.agents/sk
   an external checkout, merge or manual repair, call `BoardTicketManager.refresh(board)`
   to rebuild the locations, invalidate headers, reload the memory catalog and clear
   old storage Problems.
-- Interrupted writes block only their ticket. Inspect the Git-ignored
-  `.canai/.ticket-work/{id}` alongside the live files. Before `plan.yml` is published,
-  changes are staged only. The plan names the source, destination, writes and removals.
-  `old/` holds replaced files and any published removals. `new/` holds pending files.
-  When the plan lists an `activityFile`, `activity-old.yml` backs up its previous value
-  if present and `activity-new.yml` holds the replacement until published.
-  `committed` marks completed publication. Preserve a copy, finish or reverse the
-  recorded changes and directory move, then move the reviewed journal aside and refresh.
+- Interrupted writes block their ticket. Follow [Ticket events](docs/ticket-events.md)
+  for offline conversion, rollback and interrupted publication recovery.
 
 Board synchronization checkpoints completed ticket and knowledge writes in the data
 checkout. The registration's optional `share-board-history.txt` must contain the exact

@@ -49,8 +49,9 @@ public final class FileReleases {
         return false;
       }
       final TicketId release = read().ticketId();
-      return !id.equals(release) && board.files().directory(board.files().activeTickets()
-          .resolve(release.value()).resolve(records.document().folder())
+      final Path active = board.files().activeTickets().resolve(release.value());
+      return !id.equals(release) && board.files().directory(active)
+          && board.files().directory(active.resolve(records.document().folder())
           .resolve(ReleaseMemberDbo.key(release, id).toString()));
     })) {
       throw new TicketOptimisticLockingException("Open the release candidate to test this ticket.");

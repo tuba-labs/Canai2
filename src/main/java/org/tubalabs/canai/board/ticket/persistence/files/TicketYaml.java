@@ -53,6 +53,10 @@ public final class TicketYaml {
     }
   }
 
+  static String type(String header) throws IOException {
+    return YAML.readValue(header, ObjectNode.class).path("type").asText();
+  }
+
   public static byte[] bytes(Object value) throws IOException {
     return YAML.writeValueAsBytes(value);
   }

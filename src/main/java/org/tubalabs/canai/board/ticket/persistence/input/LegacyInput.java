@@ -16,14 +16,14 @@ import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 
 /** Reads the original single-question format when an old round is opened or migrated. */
-final class LegacyInput {
+public final class LegacyInput {
   static final String QUESTION = "question.md";
   static final String ANSWER = "answer.md";
 
   private LegacyInput() {
   }
 
-  static TicketInputDbo round(TicketFiles files, Path dir, ObjectNode fields, String questionFolder)
+  public static TicketInputDbo round(TicketFiles files, Path dir, ObjectNode fields, String questionFolder)
       throws IOException {
     final Header header = TicketYaml.bind(fields, Header.class);
     if (files.occupied(dir.resolve(questionFolder))) {

@@ -90,13 +90,6 @@ final class FileTickets implements TicketService, TicketHistoryService {
         try (final TicketWrite write = board.writes().begin(id, directory)) {
           write.yaml("ticket.yml", ticket.metadata());
           write.text("description.md", ticket.text());
-          write.text(".gitattributes", """
-              *.yml text eol=lf
-              *.md -text
-              *.txt -text
-              attachments/** -text
-              reportImages/** -text
-              """);
           stageTransition(write, ticket, now, Optional.empty());
           board.timeLog().changed(write, ticket, now);
           if (list.isPresent()) {

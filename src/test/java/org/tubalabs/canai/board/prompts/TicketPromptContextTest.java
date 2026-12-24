@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.prompts;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.jimfs.Configuration;
@@ -250,8 +251,7 @@ class TicketPromptContextTest extends BoardPromptFixture {
   @Tag("native-filesystem")
   void selectedScalarsReadOnlyTheRequestedTicketData() throws IOException {
     final TicketDbo ticket = create();
-    Files.write(active(ticket.id()).resolve("description.md"), new byte[]{-1});
-    Files.writeString(active(ticket.id()).resolve("comments"), "broken collection");
+    at(active(ticket.id()).resolve("comments/broken/metadata.yml")).write("broken");
     prompts.templates().save(PromptType.DESIGN,
         "${ticket.priority} ${fullTicket.designEngine.model}");
     assertThat(prompts.render(PromptType.DESIGN, new PromptInput.Saved(ticket.id())).text())

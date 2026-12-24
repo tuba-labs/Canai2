@@ -155,7 +155,7 @@ public final class TicketTransactions {
 
   private void validateContents(Path directory) throws IOException {
     for (final Path entry : files.entries(directory)) {
-      if (Files.isDirectory(entry, NOFOLLOW_LINKS)) {
+      if (files.directory(entry)) {
         validateContents(entry);
       } else {
         files.requireFile(entry);
@@ -169,7 +169,7 @@ public final class TicketTransactions {
       if (!allowed.contains(entry.getFileName().toString())) {
         throw new IOException("Unexpected file in entity selected for deletion: " + entry);
       }
-      if (Files.isDirectory(entry, NOFOLLOW_LINKS)) {
+      if (files.directory(entry)) {
         if (!files.entries(entry).isEmpty()) {
           throw new IOException("Entity still has child records: " + entry);
         }

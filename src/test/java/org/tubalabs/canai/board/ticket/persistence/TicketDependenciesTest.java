@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.ticket.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import com.google.common.jimfs.Configuration;
 import com.google.common.jimfs.Jimfs;
@@ -41,7 +42,7 @@ class TicketDependenciesTest extends TicketRepositoryFixture {
     assertThat(store.children(b.id()).revision()).isNotEqualTo(revision);
     final Path record = active(b.id()).resolve("dependencies")
         .resolve(new TicketDependencyDbo(b.id(), a.id()).id().toString()).resolve("metadata.yml");
-    assertThat(record).isRegularFile();
+    assertThat(at(record).exists()).isTrue();
     assertThatThrownBy(() -> store.deletion().delete(a.id(), a.version(), ticket -> {}))
         .isInstanceOf(TicketOptimisticLockingException.class).hasMessageContaining(b.id().value());
     final TicketDbo done = store.tickets().saveTicket(updated.toBuilder()
@@ -53,7 +54,7 @@ class TicketDependenciesTest extends TicketRepositoryFixture {
     assertThatThrownBy(() -> store.edit(a.id(), edit(a, b.id())))
         .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("cycle");
     store.edit(b.id(), edit(reopened));
-    assertThat(record).doesNotExist();
+    assertThat(at(record).exists()).isFalse();
     store.deletion().delete(a.id(), a.version(), ticket -> {});
     assertThat(store.dependencies().list(b.id())).isEmpty();
   }
@@ -76,9 +77,9 @@ class TicketDependenciesTest extends TicketRepositoryFixture {
     store.refresh();
     assertThat(store.problems()).anySatisfy(problem ->
         assertThat(problem.toString()).contains("Missing prerequisite", b.id().value()));
-    Files.writeString(active(a.id()).resolve("dependencies")
+    at(active(a.id()).resolve("dependencies")
         .resolve(new TicketDependencyDbo(a.id(), b.id()).id().toString())
-        .resolve("metadata.yml"), "invalid");
+        .resolve("metadata.yml")).write("invalid");
     assertThatThrownBy(() -> store.dependencies().list(a.id()))
         .isInstanceOf(TicketDataException.class);
   }
