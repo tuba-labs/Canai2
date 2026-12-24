@@ -34,9 +34,26 @@ public final class CreationSession implements AutoCloseable {
   private boolean closed;
   private boolean submitted;
   private boolean edit;
+  private boolean structured;
 
   void prepareEditing(boolean enabled) {
+    structured = true;
     edit = enabled;
+  }
+
+  List<CreationLedger.Entry> registered() {
+    final List<CreationLedger.Entry> entries = new ArrayList<>();
+    for (int first = 1; first <= state.registered(); first += CreationBatch.SIZE) {
+      entries.addAll(ledger.page(first));
+    }
+    return List.copyOf(entries);
+  }
+
+  synchronized void accept(CreationBatch batch) throws IOException {
+    close();
+    if (active.getAsBoolean() && !Thread.currentThread().isInterrupted()) {
+      ledger.stage(state, batch, edit);
+    }
   }
 
   boolean reviewPending() throws IOException {
@@ -78,8 +95,8 @@ public final class CreationSession implements AutoCloseable {
     }
     return switch (tool) {
       case "inspect_creation" -> true;
-      case "submit_ticket_batch" -> ledger.plan().map(plan -> !plan.scope().create().isEmpty())
-          .orElse(true);
+      case "submit_ticket_batch" -> !structured && ledger.plan()
+          .map(plan -> !plan.scope().create().isEmpty()).orElse(true);
       case "edit_backlog_ticket" -> ledger.plan().map(plan -> plan.scope().edits()).orElse(false);
       default -> false;
     };
@@ -110,7 +127,7 @@ public final class CreationSession implements AutoCloseable {
 
   public synchronized void submit(BoardBaseDbo target, CreationBatch batch) throws IOException {
     check(target);
-    if (submitted) {
+    if (structured || submitted) {
       throw new InvestigationConflict("Batch already accepted. End this turn.");
     }
     ledger.stage(state, batch, edit);

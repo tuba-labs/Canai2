@@ -4383,17 +4383,26 @@ class InvestigationControllerTest {
       assertThat(batchCall(mvc, unrelated.token())).contains("NOT_AUTHORIZED");
     }
     assertThat(batchCall(mvc, access.issue(board.id()))).contains("NOT_AUTHORIZED");
-    assertThat(batchCall(mvc, writer.token())).contains("approved title");
-    assertThat(batchCall(mvc, writer.token(), foundation)).contains("ACCEPTED");
-    assertThat(batchCall(mvc, writer.token())).contains("already accepted");
+    assertThat(batchCall(mvc, writer.token())).contains("NOT_AUTHORIZED");
+    assertThat(tool(first.request(), "inspect_creation", "{\"first\":1}"))
+        .contains("remainingLimit");
+    assertThat(first.request().prompt()).contains("creation-batch-v1")
+        .doesNotContain("submit_ticket_batch");
+    first.complete(batchReply(), UUID.randomUUID());
+    awaitStatus(turn, "PAUSED");
+    assertThat(tickets.forBoard(board).tickets().listActive()).hasSize(1);
+    control(mvc, turn, "RESUME");
+    pending.poll(5, TimeUnit.SECONDS).complete(batchReply(foundation), UUID.randomUUID());
+    final Pending interrupted = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(interrupted.request().prompt()).contains("Add trees", "Terrain", "from 2");
     control(mvc, turn, "PAUSE");
-    first.complete("Done", UUID.randomUUID());
+    interrupted.complete("Done", UUID.randomUUID());
     awaitStatus(turn, "PAUSED");
     assertThat(access.authorize(board.id(), "Bearer " + writer.token())).isEmpty();
     await().untilAsserted(() -> assertThat(usage.details(board.id(), started,
         System.currentTimeMillis() + 1, Map.of("Work type", "INVESTIGATION_TO_TICKETS")))
         .anySatisfy(item -> assertThat(item.usage().internal())
-            .containsEntry("submit_ticket_batch", 3L)));
+            .containsEntry("inspect_creation", 1L)));
     mvc.perform(get(operation)).andExpect(jsonPath("$.registered").value(1))
         .andExpect(jsonPath("$.remaining").value("Add trees"));
     final TicketGitRepoStorage repository = tickets.forBoard(board);
@@ -4813,6 +4822,38 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void resumesNumberedBatchAfterMissingReplyWithoutDuplicatingTickets(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager tickets) throws Exception {
+    final UUID turn = propose(planning(), """
+        {"objective":"Native trees","consequences":"Adds two tickets.","maximum":2,
+        "create":["IMPLEMENTATION"],"targets":[],"priorities":[],
+        "categories":[],"dependencies":[],"assignments":[]}
+        """);
+    control(mvc, turn, "APPROVE");
+    final String terrain = batchReply().replace("MICRO_IMPLEMENTATION", "IMPLEMENTATION");
+    pending.poll(5, TimeUnit.SECONDS).complete(terrain, UUID.randomUUID());
+    pending.poll(5, TimeUnit.SECONDS).complete("{\"answer\":\"Done\"}", UUID.randomUUID());
+    awaitStatus(turn, "PAUSED");
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    assertThat(store.tickets().listActive()).hasSize(1);
+    final TicketId first = store.tickets().listActive().getFirst().id();
+    control(mvc, turn, "RESUME");
+    final Pending retry = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(retry.request().prompt()).contains(first.value(), "Terrain", "Add trees", "from 2");
+    retry.complete("""
+        {"batch":{"tickets":[{"number":2,"title":"Trees","text":"Plant trees",
+        "work":{"type":"IMPLEMENTATION","scope":"","resource":""},
+        "goals":["Trees fit"],"categories":[],"attachmentIds":[],
+        "dependsOn":[1],"dependsOnTicketIds":[],"templateValues":{}}],
+        "remaining":"","complete":true}}
+        """, UUID.randomUUID());
+    awaitStatus(turn, "COMPLETE");
+    assertThat(store.tickets().listActive()).hasSize(2);
+    final TicketId second = room.history(turn).created().getLast().ticketId();
+    assertThat(store.dependencies().list(second)).containsExactly(first);
+  }
+
+  @Test
   void editsAutomaticBatchBeforeRegistration(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings, @Autowired BoardTicketManager tickets)
       throws Exception {
@@ -4910,13 +4951,13 @@ class InvestigationControllerTest {
         """);
     control(mvc, turn, "APPROVE");
     final Pending generation = pending.poll(5, TimeUnit.SECONDS);
-    assertThat(tool(generation.request(), "submit_ticket_batch", """
-        {"tickets":[{"number":1,"title":"Trees","text":"Plant trees",
+    generation.complete("""
+        {"batch":{"tickets":[{"number":1,"title":"Trees","text":"Plant trees",
         "work":{"type":"IMPLEMENTATION","scope":"","resource":""},
         "goals":["Trees fit"],"categories":[],"attachmentIds":[],
-        "dependsOn":[],"dependsOnTicketIds":[]}],"remaining":"","complete":true}
-        """)).contains("ACCEPTED");
-    generation.complete("Done", UUID.randomUUID());
+        "dependsOn":[],"dependsOnTicketIds":[],"templateValues":{}}],
+        "remaining":"","complete":true}}
+        """, UUID.randomUUID());
     return turn;
   }
 
@@ -5090,15 +5131,21 @@ class InvestigationControllerTest {
         .andExpect(status().isNoContent());
   }
 
-  private String batchCall(MockMvc mvc, String credential, TicketId... ids) throws Exception {
+  private String batchCall(MockMvc mvc, String credential) throws Exception {
     return creationCall(mvc, credential, """
         {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"submit_ticket_batch",
-         "arguments":{"tickets":[{"number":1,"title":"Terrain","text":"Make terrain",
+         "arguments":%s}}
+        """.formatted(new JsonMapper().readTree(batchReply()).path("batch")));
+  }
+
+  private String batchReply(TicketId... ids) {
+    return """
+        {"batch":{"tickets":[{"number":1,"title":"Terrain","text":"Make terrain",
          "work":{"type":"MICRO_IMPLEMENTATION","scope":"","resource":""},
          "goals":["Trees fit"],"categories":[],"attachmentIds":[],
-         "dependsOn":[],"dependsOnTicketIds":%s}],
-         "remaining":"Add trees","complete":false}}}
-        """.formatted(ids.length == 0 ? "[]" : "[\"" + ids[0] + "\"]"));
+         "dependsOn":[],"dependsOnTicketIds":%s,"templateValues":{}}],
+         "remaining":"Add trees","complete":false}}
+        """.formatted(ids.length == 0 ? "[]" : "[\"" + ids[0] + "\"]");
   }
 
   private String creationCall(MockMvc mvc, String credential, String requestBody) throws Exception {

@@ -294,6 +294,21 @@ class PromptContractsTest {
   }
 
   @Test
+  void batchesRequireDraftsCoverageAndCompletion() throws IOException {
+    final ResponseContract contract = contract(ReplyKind.CREATION_BATCH);
+    final String example = ReplySchema.read("creation-batch-v1").examples().getFirst();
+    final ObjectNode reply = (ObjectNode) ResponseContract.JSON.readTree(example);
+    rejects(contract, "{\"answer\":\"Done\"}");
+    for (final String field : List.of("tickets", "remaining", "complete")) {
+      final ObjectNode missing = reply.deepCopy();
+      missing.withObject("/batch").remove(field);
+      rejects(contract, missing.toString());
+    }
+    reply.withObject("/batch").put("complete", false);
+    rejects(contract, reply.toString());
+  }
+
+  @Test
   void automaticPlansRequireScopeAssignmentsAndANumericEstimate() throws IOException {
     final ResponseContract contract = contract(ReplyKind.BACKLOG_PLAN);
     final String example = ReplySchema.read("backlog-plan-v1").examples().getFirst();

@@ -8,6 +8,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import lombok.Builder;
 import org.tubalabs.canai.board.categories.CategoryChange;
+import org.tubalabs.canai.board.investigation.CreationBatch;
 import org.tubalabs.canai.board.investigation.PlanScope;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
@@ -147,6 +148,9 @@ public sealed interface PromptReply {
       }
       return result.toString();
     }
+  }
+
+  record Batch(CreationBatch batch) implements PromptReply {
   }
 
   record Plan(int estimate, PlanScope scope, List<CreationPlan.Assignment> assignments) {

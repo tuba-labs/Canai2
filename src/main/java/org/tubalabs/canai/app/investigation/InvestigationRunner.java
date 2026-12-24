@@ -257,16 +257,23 @@ public class InvestigationRunner {
         plan.commit().orElseThrow(), Optional.empty(), store.references(context, true),
         InvestigationContext.ticketInstructions(context, settings.yolo(board).enabled())
             + InvestigationContext.transcript(context));
-    final String prompt = prompts.forBoard(board).creationBatch(input, state, creation.maximum(),
-        creation.plan().map(planScope -> AgentJson.encode(planScope.scope())));
+    final boolean creating = creation.plan().map(value -> !value.scope().create().isEmpty())
+        .orElse(true);
+    final RenderedPrompt prompt = prompts.forBoard(board).creationBatch(input, state,
+        creation.maximum(), creation.plan().map(value -> AgentJson.encode(value.scope())),
+        AgentJson.encode(session.registered()), creating);
     final UUID batch = UUID.randomUUID();
     final Path directory = logs.directory(board, context.header().id()).resolve(batch.toString());
-    final HarnessRequest request = new HarnessRequest(choice, prompt,
+    final HarnessRequest request = new HarnessRequest(choice, prompt.text(),
         boards.sourceCheckoutDirectory(board), directory, HarnessRequest.Access.READ_ONLY);
     session.prepareEditing(settings.boardOverrides(board).editTicketDrafts());
     final HarnessResult result = runs.createTickets(board, harness, request, session,
         Attempt.interactive(board.id(), batch, choice, "INVESTIGATION_TO_TICKETS",
             context.categories()));
+    if (creating) {
+      final PromptReply.Batch reply = (PromptReply.Batch) prompt.validateReply(result.response());
+      session.accept(reply.batch());
+    }
     session.editDrafts(editing, store, context, choice, result.threadId(), result.response());
   }
 
