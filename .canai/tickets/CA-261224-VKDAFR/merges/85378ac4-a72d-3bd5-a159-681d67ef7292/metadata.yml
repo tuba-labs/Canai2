@@ -1,10 +1,9 @@
 ticketId: "CA-261224-VKDAFR"
 id: "85378ac4-a72d-3bd5-a159-681d67ef7292"
-source: "e8ba8a919137c6ff0973ebad5ce521d88118574c"
+source: "0184ffc3a164634e786db164041eec0941c4cf78"
 inputs:
   sourceBranch: "canai/CA-261224-VKDAFR"
-  source: "e8ba8a919137c6ff0973ebad5ce521d88118574c"
+  source: "0184ffc3a164634e786db164041eec0941c4cf78"
   targetBranch: "test"
-  target: "6c2956eecfe5fe4314d624793e1bac60d859dc44"
-verified: "b6adf2c2a79c74af6cf3b360734d61b959f5d274"
+  target: "22e2a238dd231820cd5a54ecd3e387704517acce"
 publicationIteration: 1
