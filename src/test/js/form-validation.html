@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/app.css">
+<div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
+     data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
+<main class="settings-page">
+  <nav class="settings-tabs">
+    <a href="#other">Other</a>
+    <a href="#edit">Edit</a>
+  </nav>
+  <section id="other"></section>
+  <section id="edit" hidden>
+    <dialog aria-labelledby="title">
+      <h2 id="title">Edit</h2>
+      <form method="post" action="/validation" id="editor">
+        <details>
+          <summary>Settings</summary>
+          <div class="settings-control" hidden>
+            <label class="settings-label" for="limit">Limit</label>
+            <input id="limit" name="limit" type="number" required min="1" aria-describedby="help">
+            <p id="help">Number of items</p>
+          </div>
+          <label for="branch">Branch</label>
+          <input id="branch" name="branch" value="draft">
+        </details>
+        <button type="submit">Save</button>
+      </form>
+    </dialog>
+  </section>
+  <output></output>
+</main>
+<script type="module">
+  import "/restart.js";
+  import "/settings-tabs.js";
+
+  const form = document.querySelector("form");
+  const { limit, branch } = form.elements;
+  const details = form.querySelector("details");
+  const result = document.querySelector("output");
+  function check(condition, message) {
+    if (!condition) {
+      result.textContent = message;
+      throw new Error(message);
+    }
+  }
+  function edited(input, value) {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  function checkError(input, message) {
+    const ids = input.getAttribute("aria-describedby").split(" ");
+    const error = document.getElementById(ids.at(-1));
+    check(error && !error.hidden && error.textContent === message, "Missing " + message);
+    check(input.getAttribute("aria-invalid") === "true", "Invalid state");
+    if (input === limit) check(ids.length === 2 && ids[0] === "help", "Keep field help");
+  }
+  async function submit() {
+    const button = form.querySelector("button");
+    button.focus();
+    button.click();
+    check(form.inert, "Missing submission guard");
+    await new Promise(resolve => {
+      const observer = new MutationObserver(() => {
+        if (form.inert) return;
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe(form, { attributes: true, attributeFilter: ["inert"] });
+    });
+    check(!document.querySelector(".modal-progress"), "Unlock before focus");
+  }
+
+  window.addEventListener("load", async () => {
+    form.requestSubmit();
+    await new Promise(resolve => setTimeout(resolve));
+    check(document.querySelector("#edit").hidden === false, "Reveal editor");
+    check(document.querySelector('[aria-controls="edit"]').ariaSelected === "true", "Select tab");
+    check(details.open && document.activeElement === limit, "Reveal and focus native error");
+    checkError(limit, limit.validationMessage);
+    edited(limit, "18");
+    check(limit.getAttribute("aria-describedby") === "help", "Clear native error");
+    details.open = false;
+    await submit();
+    check(details.open && document.activeElement === limit, "Focus in form order");
+    check(limit.value === "18" && branch.value === "draft", "Retain drafts");
+    checkError(limit, "Enter a smaller number.");
+    checkError(branch, "Choose another branch.");
+    check(form.querySelector("[data-submit-error]").textContent === "The changes were declined.",
+      "Separate form error");
+    check(!/Unrelated|Informational|Wrong form/.test(form.textContent), "Ignore other alerts");
+    edited(limit, "7");
+    check(!limit.hasAttribute("aria-invalid"), "Clear corrected field");
+    checkError(branch, "Choose another branch.");
+    form.reset();
+    check(!form.querySelector(".field-error, [aria-invalid=true]"), "Clear errors on reset");
+    edited(limit, "12");
+    form.action = "/conflict";
+    await submit();
+    check(form.querySelector("[data-submit-error]").textContent === "The ticket changed.",
+      "Show conflict");
+    check(document.activeElement === form.querySelector("button"), "Restore submitter focus");
+    check(!form.querySelector("[aria-invalid=true]"), "Conflict must stay at form level");
+    result.textContent = "Passed";
+  });
+</script>

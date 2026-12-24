@@ -1,7 +1,12 @@
+import { watchFields } from "./field-errors.js";
+import { clearSubmission, initialErrors, showFailure, submissionFailure } from "./form-errors.js";
 import { beginModal } from "./modal-progress.js";
 
 // Run after validation, attachment handling and editor-specific submit handlers.
 export function guardForms(mutate, refresh) {
+  watchFields();
+  if (document.readyState === "complete") initialErrors();
+  else document.addEventListener("DOMContentLoaded", initialErrors);
   let submitting = false;
   window.addEventListener("submit", async event => {
     const form = event.target;
@@ -20,24 +25,25 @@ export function guardForms(mutate, refresh) {
     const body = form.enctype === "multipart/form-data" ? data : new URLSearchParams(data);
     const { finish } = beginModal(submissionMessage(form, button, download), button);
     form.inert = true;
+    let failure;
     try {
       const response = await mutate(action, {
         method: "POST", body, headers: { "X-Canai-Form": "1", Accept: "text/html" }
       }, form.id === "category-discovery");
       if (download && response.ok && response.headers.has("Content-Disposition")) {
         await saveAttachment(response);
-        form.querySelector("[data-submit-error]")?.remove();
+        clearSubmission(form);
         return;
       }
       const next = response.headers.get("X-Canai-Location");
       if (response.ok && next) {
         if (form.hasAttribute("data-save-in-place")) {
-          form.querySelector("[data-submit-error]")?.remove();
+          clearSubmission(form);
           form.dispatchEvent(new CustomEvent("canai-saved", { detail: data }));
           return;
         }
         if (form.hasAttribute("data-refresh-status")) {
-          form.querySelector("[data-submit-error]")?.remove();
+          clearSubmission(form);
           await refresh();
           return;
         }
@@ -52,13 +58,14 @@ export function guardForms(mutate, refresh) {
         }
         return;
       }
-      showError(form, await failure(response));
+      failure = await submissionFailure(response, form);
     } catch {
-      showError(form, "Could not confirm the change. Check the saved result before retrying.");
+      failure = {};
     } finally {
       form.inert = false;
       submitting = false;
       finish();
+      if (failure) showFailure(form, failure);
     }
   });
 }
@@ -81,33 +88,4 @@ async function saveAttachment(response) {
   link.href = URL.createObjectURL(await response.blob());
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
-async function failure(response) {
-  if (response.headers.has("X-Canai-Restart")) return response.text();
-  if (response.status === 403) return response.headers.get("X-Canai-Forbidden")
-    || "Session changed. Check your entries and submit again.";
-  const page = new DOMParser().parseFromString(await response.text(), "text/html");
-  const messages = Array.from(page.querySelectorAll(".field-error, .board-form-error, [role=alert]"))
-    .filter(item => !item.hidden && !item.hasAttribute("data-yolo-only"))
-    .map(item => item.textContent.trim()).filter(Boolean);
-  const detail = [...new Set(messages)].join(" ");
-  if (response.ok || (response.status >= 500 && !detail)) {
-    return "Could not confirm the change. Check the saved result before retrying.";
-  }
-  return detail || "Check your entries and try again.";
-}
-
-function showError(form, message) {
-  let error = form.querySelector("[data-submit-error]");
-  if (!error) {
-    error = document.createElement("p");
-    error.className = "board-form-error";
-    error.dataset.submitError = "";
-    error.setAttribute("role", "alert");
-    form.prepend(error);
-  }
-  error.hidden = false;
-  error.textContent = message;
-  error.scrollIntoView({ block: "nearest" });
 }

@@ -29,6 +29,20 @@ function fixture(posts, file) {
         response.writeHead(204).end();
       } else if (url === "/conflict") {
         response.writeHead(409).end('<p role="alert">The ticket changed.</p>');
+      } else if (url === "/validation") {
+        response.writeHead(400, { "Content-Type": "text/html" }).end(`
+          <p role="alert" class="board-form-error">Unrelated warning</p>
+          <form id="other"><p class="field-error" data-error-for="limit">Wrong form</p></form>
+          <form id="editor" method="post" action="/validation">
+            <p role="alert">Informational warning</p>
+            <input name="branch" aria-invalid="true" aria-describedby="branch-error">
+            <p class="field-error" id="branch-error">Choose another branch.</p>
+            <div class="settings-control">
+              <input name="limit" value="999">
+              <p class="field-error">Enter a smaller number.</p>
+            </div>
+            <p class="board-form-error">The changes were declined.</p>
+          </form>`);
       } else {
         response.writeHead(200, { "X-Canai-Location": page }).end();
       }
@@ -63,6 +77,15 @@ async function runBrowser(t, file, posts) {
 }
 
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
+
+test("validation restores field focus and retains help and draft values", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "form-validation.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts.map(post => post.url), ["/validation", "/conflict"]);
+  assert.equal(posts[0].data.get("limit"), "18");
+  assert.equal(posts[0].data.get("branch"), "draft");
+});
 
 test("unsafe submissions lock navigation until completion or confirmed background execution", options, async t => {
   const posts = [];
