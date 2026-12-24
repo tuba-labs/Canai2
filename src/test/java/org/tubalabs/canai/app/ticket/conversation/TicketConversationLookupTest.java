@@ -7,17 +7,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
-import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup.Origin;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
@@ -41,16 +43,20 @@ import org.tubalabs.canai.tools.RepositoryYaml;
 class TicketConversationLookupTest extends TicketRepositoryFixture {
   private static final EngineChoice CODEX = new EngineChoice("codex", null, null);
   private final BoardBaseDbo board = new BoardBaseDbo("one", "One", "repo", null);
+  private final FileSystem files = InMemoryBoards.boardFiles();
   private TicketSessionStore sessions;
   private TicketConversationLookup lookup;
   private TicketId ticket;
 
+  @Override
   @BeforeEach
-  void prepare() throws IOException {
+  protected void open() throws IOException {
+    checkout = Files.createDirectory(files.getPath("/board"));
+    super.open();
     final BoardTicketManager boards = mock(BoardTicketManager.class);
     // Even an identical copy of the history on another board has no local conversation there.
     when(boards.forBoard(any())).thenReturn(store);
-    sessions = new TicketSessionStore(new CanaiRuntimeDirectory(checkout.toString(), ""),
+    sessions = new TicketSessionStore(InMemoryBoards.runtime(files),
         RepositoryYaml.builder().build());
     final BoardPromptManager prompts = mock(BoardPromptManager.class);
     final ResponseContract design = new PromptContracts().forRequest(ReplyKind.DESIGN,
@@ -59,6 +65,11 @@ class TicketConversationLookupTest extends TicketRepositoryFixture {
         .thenAnswer(call -> design.validate(call.getArgument(1)));
     lookup = new TicketConversationLookup(boards, sessions, prompts);
     ticket = create().id();
+  }
+
+  @AfterEach
+  void closeFiles() throws IOException {
+    files.close();
   }
 
   @Test
