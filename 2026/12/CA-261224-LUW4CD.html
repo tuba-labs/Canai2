@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Show verification images for each sequential subtask attempt</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-24T16:13:51.012957Z">24 Dec 2026 · 16:13 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Show verification images for each sequential subtask attempt</h1>
+    <div class="meta">
+      <span>CA-261224-LUW4CD</span>
+      <a href="CA-261224-LUW4CD-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Sequential subtasks can now include screenshots alongside their written verification. Expand a subtask to see the images recorded for each attempt, including failed attempts, retries and corrections.</p>
+      <p>Thumbnails load when needed. Select one to open the full-resolution image in a new tab. Earlier evidence remains available while work continues and after the ticket is archived.</p>
+      <p>Verification images stay with the ticket and are excluded from automatic development blog publication.</p>
+      
+      <figure>
+        <a href="CA-261224-LUW4CD-1-0.png">
+          <img src="CA-261224-LUW4CD-1-0.png" alt="Expanded sequential subtask showing separate verification screenshots for a failed attempt and its successful retry.">
+        </a>
+        <figcaption>Expanded sequential subtask showing separate verification screenshots for a failed attempt and its successful retry.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-24T16:13:47.951202400Z">24 Dec 2026 · 16:13 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>An intermediate `refresh_testing` checkpoint can include verification image references.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The final subtask response of a batch can include verification image references.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Written verification is required even when images are supplied.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Subtask responses use lightweight image references without embedded binary data, Base64 or filesystem paths.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Invalid image references and images that fail existing ownership, format or size checks are rejected.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>References belonging to another attempt or ticket are rejected.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Expanding a subtask shows accessible thumbnails beneath the written verification of the attempt that supplied them.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Thumbnails load on demand.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Selecting a thumbnail opens the full-resolution image.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Images are available as soon as the attempt is recorded, including while the parent ticket is running, paused or awaiting input.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A failed attempt and its successful retry each retain their own verification images.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A corrected attempt can show new images without replacing the original attempt’s images.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An unchanged subtask can provide images without creating a commit.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Resuming an interrupted batch preserves previously recorded images without duplication.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Archived tickets retain their subtask verification images.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing text-only subtask responses remain valid.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Historical attempts without images still display their written verification.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Subtask verification images are excluded from automatic development blog publication.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
