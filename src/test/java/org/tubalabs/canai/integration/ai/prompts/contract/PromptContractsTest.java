@@ -34,6 +34,29 @@ class PromptContractsTest {
   PromptContractsTest() throws IOException {
   }
 
+  @Test
+  void sequentialVerificationRequiresTextAndOnlyAcceptsReferences() throws IOException {
+    final String text = """
+        {"outcome":"continue","sequence":0,"item":1,"action":"fail","evidence":"Checked",
+         "checkpoints":[]}""";
+    final String reply = text.substring(0, text.length() - 1) + """
+        ,"images":[{"name":"media-1.png","fileId":"%s","alt":"Label"}]}""".formatted(
+        UUID.randomUUID());
+    final ResponseContract contract = contracts.sequential();
+    assertThat(contract.validate(reply)).isInstanceOf(PromptReply.Sequential.class);
+    assertThat(contract.validate(text)).isInstanceOf(PromptReply.Sequential.class);
+    rejects(contract, reply.replace("Checked", " "), reply.replace("media-", "../media-"),
+        reply.replace("fileId", "base64"), reply.replace("alt", "data"),
+        reply.replace("Label", " "));
+    final ReplySchema old = ReplySchema.read("sequential-v1").withWorkflowOutcomes(
+        ReplySchema.read("questions-v1").withQuestionItems(ReplySchema.read("question-v3")),
+        ReplySchema.read("failure-v1")).withUsage();
+    final ResponseContract restored = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+        "## Final reply (sequential-v1)\n" + old.json());
+    assertThat(restored.validate(text)).isInstanceOf(PromptReply.Sequential.class);
+    rejects(restored, reply);
+  }
+
   @ParameterizedTest
   @EnumSource(ReplyKind.class)
   void previewsMatchTheSchemaAndEveryExampleParsesAsAnAnswer(ReplyKind kind) throws IOException {

@@ -81,6 +81,24 @@ class TicketController {
     return result;
   }
 
+  @GetMapping("/subtask-images/{imageId}")
+  ResponseEntity<byte[]> verificationImage(@PathVariable("id") String id,
+      @PathVariable("ticketId") String ticketId, @PathVariable("imageId") String imageId,
+      @RequestParam(defaultValue = "false") boolean thumbnail) throws IOException {
+    if (!startup.ready()) {
+      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    final TicketGitRepoStorage store = tickets.forBoard(findBoard(id));
+    try {
+      final byte[] png = store.subtasks().images().png(parseTicketId(ticketId),
+          TicketFields.uuid(imageId), thumbnail);
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+          .contentType(MediaType.IMAGE_PNG).body(png);
+    } catch (final IllegalArgumentException | NoSuchElementException | TicketStorageException e) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Screenshot unavailable", e);
+    }
+  }
+
   @GetMapping("/report-images/{imageId}")
   ResponseEntity<byte[]> screenshot(@PathVariable("id") String id,
       @PathVariable("ticketId") String ticketId, @PathVariable("imageId") String imageId)

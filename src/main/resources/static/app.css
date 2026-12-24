@@ -3563,7 +3563,9 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 .subtask-fields { padding: .25rem .6rem .45rem 1.9rem; }
 .subtask-fields input { display: block; width: 100%; margin-block: .25rem; }
 .subtask-attempt + .subtask-attempt { margin-top: .8rem; }
-.subtask-evidence { white-space: pre-wrap; }
+.subtask-evidence { white-space: pre-wrap; overflow-wrap: anywhere; }
+.subtask-images { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); }
+.subtask-images img { max-height: 9rem; }
 #cancel-ticket input[name="retries"] { width: 5rem; padding: .3rem; }
 .ticket-goal-input textarea, #subtasks, .subtask-fields input {
   flex: 1;

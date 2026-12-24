@@ -36,6 +36,7 @@ import org.tubalabs.canai.board.ticket.release.CandidateGoalDbo;
 import org.tubalabs.canai.board.ticket.release.CandidateTicketDbo;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskAttemptDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImageDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskPlanDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.AiReviewDbo;
@@ -53,7 +54,7 @@ import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 @Configuration
 public class TicketDocuments {
   public List<TicketDocument<?>> children() {
-    return List.of(subtaskPlans(), subtaskProgress(), subtaskAttempts(),
+    return List.of(subtaskPlans(), subtaskProgress(), subtaskAttempts(), subtaskImages(),
         healthBatches(), dependencies(), origins(), planReceipts(), recoveries(),
         maintenanceEvents(),
         releaseMembers(), candidateTickets(), candidateGoals(), candidateEvents(),
@@ -65,6 +66,12 @@ public class TicketDocuments {
         diagnostics(), invalidReplies(), retryRequests(), workFailures(), publications(),
         ticketTimes(), preparations(), ticketTransitions(), cancellations(), interviewQuestions(),
         blockerMessages());
+  }
+
+  @Bean
+  public TicketDocument<SubtaskImageDbo> subtaskImages() {
+    return new TicketDocument<>(SubtaskImageDbo.class, "subtaskImages", "metadata.yml",
+        Map.of("alt", "alt.txt"));
   }
 
   @Bean

@@ -31,6 +31,7 @@ public final class TestingOperations {
   private final DependencyGate dependencies;
   private final GitTicketWorkspace workspace;
   private final GitMerges git;
+  private final SubtaskMedia media;
   private final Map<UUID, TestingSession> sessions = new ConcurrentHashMap<>();
 
   interface Binding extends AutoCloseable {
@@ -75,7 +76,7 @@ public final class TestingOperations {
       if (session.current().type() != TicketType.SEQUENTIAL) {
         return "BLOCKED This ticket has no ordered list.";
       }
-      return session.execution().owned(() -> new SubtaskCheckpoints(session).apply(command));
+      return session.execution().owned(() -> new SubtaskCheckpoints(session, media).apply(command));
     });
   }
 
