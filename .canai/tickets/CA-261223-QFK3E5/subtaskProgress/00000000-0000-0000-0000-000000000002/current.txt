@@ -1,1 +1,1 @@
-Align Dashboard, Metrics and statistics controls and table layouts
+Guard submissions through confirmation and unify accessible progress
