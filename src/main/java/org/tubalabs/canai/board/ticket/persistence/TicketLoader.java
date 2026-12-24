@@ -33,19 +33,24 @@ final class TicketLoader {
     }
   }
 
-  CachedTicket load(Path directory, CachedTicket previous) throws IOException {
+  CachedTicket load(Path directory, CachedTicket previous, boolean reload) throws IOException {
     final TicketFiles files = board.files();
     files.requireDirectory(directory);
-    final TicketTree tree = TicketTree.scan(directory, directory.resolve(attempts),
+    final TicketFiles scanned = files.snapshot(directory, reload);
+    final TicketTree tree = TicketTree.scan(scanned, directory, directory.resolve(attempts),
         directory.resolve(images));
     if (previous != null && tree.unchanged(previous.tree())) {
       return previous;
     }
-    final TicketFiles scanned = new ScannedFiles(files, tree);
     final TicketMetadata header = board.headers.read(scanned, directory);
     final Map<Path, Object> records = new HashMap<>();
     for (final Path file : tree.files().keySet()) {
-      read(scanned, directory, file, records, header.completed().isPresent());
+      if (previous != null && previous.records().containsKey(file)
+          && previous.tree().files().get(file).fileKey() == tree.files().get(file).fileKey()) {
+        records.put(file, previous.records().get(file));
+      } else {
+        read(scanned, directory, file, records, header.completed().isPresent());
+      }
     }
     return new CachedTicket(directory, UUID.randomUUID(), header, tree, Map.copyOf(records));
   }

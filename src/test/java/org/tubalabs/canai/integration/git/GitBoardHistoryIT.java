@@ -36,6 +36,28 @@ import org.tubalabs.canai.tools.ProgressReporter;
 @Tag("manual-integration")
 class GitBoardHistoryIT {
   @Test
+  void onlyTicketLogsCanExceedBoardLimit(@TempDir Path root) throws IOException {
+    run(root, "init", "-b", "test").require("Initialize");
+    final BoardTree tree = new BoardTree(root);
+    final Path ticket = Files.createDirectories(root.resolve(".canai/tickets/CA-261218-ABC234"));
+    final Path log = ticket.resolve("ticket.jsonl");
+    try (final BufferedWriter output = Files.newBufferedWriter(log)) {
+      final String chunk = "a".repeat(1024 * 1024);
+      for (int i = 0; i < 51; i++) {
+        output.write(chunk);
+      }
+    }
+    tree.check(false);
+    commit(root);
+    tree.validate("HEAD");
+    final Path upload = Files.createDirectories(ticket.resolve("attachments/example"));
+    Files.move(log, upload.resolve("ticket.jsonl"));
+    assertThatThrownBy(() -> tree.check(false)).isInstanceOf(IOException.class);
+    commit(root);
+    assertThatThrownBy(() -> tree.validate("HEAD")).isInstanceOf(GitCheckoutException.class);
+  }
+
+  @Test
   void synchronizesRolledKnowledgeHistory(@TempDir Path root) throws IOException {
     final Path source = Files.createDirectory(root.resolve("source"));
     run(source, "init", "-b", "test").require("Initialize");

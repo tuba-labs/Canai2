@@ -2,9 +2,9 @@ package org.tubalabs.canai.board.ticket.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -80,14 +80,14 @@ class TicketActivityTest extends TicketRepositoryFixture {
   void olderTicketsUseCreationAndCorruptActivityIsReported() throws IOException {
     final TicketDbo ticket = create();
     final Path file = active(ticket.id()).resolve("activity.yml");
-    Files.delete(file);
+    at(file).remove();
     assertThat(store.lastActivity(ticket.id())).isEqualTo(ticket.created());
-    Files.writeString(file, "lastEdited: not-a-date");
+    at(file).write("lastEdited: not-a-date");
     assertThat(store.problems()).anyMatch(problem -> problem.problemId().endsWith("activity.yml"));
     atHour(1);
     assertThatThrownBy(() -> store.design().saveDesign(ticket.id(), "Pending"))
         .isInstanceOf(TicketStorageException.class);
-    assertThat(Files.readString(file)).contains("not-a-date");
+    assertThat(at(file).read()).contains("not-a-date");
     assertThat(store.design().getDesignDocument(ticket.id())).isEmpty();
   }
 

@@ -2,12 +2,12 @@ package org.tubalabs.canai.board.ticket.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.FileTime;
 import java.time.YearMonth;
 import java.util.ArrayDeque;
 import java.util.List;
@@ -47,7 +47,7 @@ class FileTicketsTest extends TicketRepositoryFixture {
     final TicketDbo done = store.tickets().saveTicket(task.toBuilder()
         .status(TicketStatus.DONE).build());
     final Path local = files.maintenanceArchive().resolve("2026-11").resolve(task.id().value());
-    assertThat(local.resolve("description.md")).hasContent("Local check");
+    assertThat(files.text(local.resolve("description.md"))).isEqualTo("Local check");
     assertThat(active(task.id())).doesNotExist();
     assertThat(archived(task.id())).doesNotExist();
     open();
@@ -69,8 +69,11 @@ class FileTicketsTest extends TicketRepositoryFixture {
       @TempDir Path registration) throws IOException {
     final TicketFiles files = new TicketFiles(Files.createDirectory(registration.resolve("board")));
     final TicketId id = new TicketId("CA-261128-ABC234");
-    final Path local = Files.createDirectories(files.privateTickets().resolve(id.value()));
-    Files.writeString(local.resolve("description.md"), "Private task");
+    final Path local = files.privateTickets().resolve(id.value());
+    try (final TicketWrite write = new TicketTransactions(files).begin(id, local)) {
+      write.text("description.md", "Private task");
+      write.create();
+    }
     Files.createDirectories(files.acceptance(id));
     final TicketTransactions writes = new TicketTransactions(files);
     assertThatThrownBy(() -> {
@@ -79,7 +82,7 @@ class FileTicketsTest extends TicketRepositoryFixture {
       }
     }).isInstanceOf(java.nio.file.FileAlreadyExistsException.class);
     final Path pending = writes.privateWork().resolve(id.value());
-    assertThat(files.yoloArchive(id).resolve("description.md")).hasContent("Private task");
+    assertThat(files.text(files.yoloArchive(id).resolve("description.md"))).isEqualTo("Private task");
     assertThat(pending.resolve("committed")).doesNotExist();
     assertThat(pending.resolve("plan.yml")).content().contains("accepted/" + id);
     final TicketGitRepoStorage recovered = new TicketGitRepoStorage(registration.resolve("board"),
@@ -127,14 +130,14 @@ class FileTicketsTest extends TicketRepositoryFixture {
     ((ObjectNode) fields.get("suggestedImplementationEngine")).remove("harness");
     final Path yaml = active(initial.id()).resolve("ticket.yml");
     final byte[] legacy = TicketYaml.bytes(fields);
-    Files.write(yaml, legacy);
+    at(yaml).write(legacy);
     open();
     assertThat(store.tickets().listActive()).containsExactly(initial.metadata());
     assertThat(store.tickets().find(initial.id())).contains(initial);
     assertThat(initial.type()).isSameAs(TicketType.IMPLEMENTATION);
-    assertThat(Files.readAllBytes(yaml)).isEqualTo(legacy);
+    assertThat(at(yaml).read().getBytes(java.nio.charset.StandardCharsets.UTF_8)).isEqualTo(legacy);
     store.tickets().saveTicket(initial.toBuilder().title("Edited").build());
-    assertThat(Files.readString(yaml)).contains("suggestedDesignEngine:", "harness: \"fixture\"",
+    assertThat(at(yaml).read()).contains("suggestedDesignEngine:", "harness: \"fixture\"",
         "skipDesign: false", "type: \"IMPLEMENTATION\"");
   }
 
@@ -214,15 +217,15 @@ class FileTicketsTest extends TicketRepositoryFixture {
     final TicketDbo initial = create();
     final TicketId id = initial.id();
     final Path description = active(id).resolve("description.md");
-    Files.setLastModifiedTime(description, FileTime.fromMillis(10000));
-    final FileTime savedTime = Files.getLastModifiedTime(description);
+    final String prefix = Files.readString(at(description).log());
     final TicketDbo running = store.tickets().saveTicket(initial.toBuilder()
         .status(TicketStatus.RUNNING).branchName("canai/" + id.value() + "_review")
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING))
         .ready(true).suggestedDesignEngine(ENGINE).suggestedImplementationEngine(ENGINE).build());
 
-    assertThat(Files.getLastModifiedTime(description)).isEqualTo(savedTime);
-    assertThat(Files.readString(active(id).resolve("ticket.yml")))
+    assertThat(Files.readString(at(description).log())).startsWith(prefix)
+        .containsOnlyOnce("description.md");
+    assertThat(at(active(id).resolve("ticket.yml")).read())
         .contains("RUNNING", "DESIGNING", id.value())
         .doesNotContain("First line", "class:", "testGoals");
     open();

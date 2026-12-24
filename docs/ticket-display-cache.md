@@ -23,7 +23,11 @@ leaves the ticket version unchanged. Workers obtain fresh Git evidence before
 acting. The board reads the pending review count and per-ticket totals from
 the same snapshot, independently of ticket scans.
 
-A successful ticket journal close publishes that ticket under the writer lock.
+The [event log](ticket-events.md) is authoritative. A cold read replays it
+in order. A commit applies just the new transaction to the in-memory projection.
+Record revisions let the display cache reuse decoded children whose metadata
+and text are unchanged. A successful journal close publishes that ticket under
+the writer lock.
 Release pointers and batch receipts have separate publication hooks. Each
 background scan remembers its starting publication and skips entries superseded
 by commits, including deletions. Explicit refresh and incoming fast-forward
@@ -34,7 +38,7 @@ remote publication consent.
 
 Run `.\mvnw.cmd -Pmanual-integration '-Dtest=TicketCacheScaleIT#measure' '-DargLine=-Xmx3g' test`
 on Windows. The opt-in fixture uses 300 active and 10,000 completed tickets,
-with 16 and 26 files respectively. It includes category links, comments, two
+with one event log and Git attributes per ticket. It includes category links, comments, two
 goals, prompt and reply text, timing, transitions and archived test responses.
 The generated tickets average about 28 KiB of text each. Fixture creation and
 cleanup are outside the measurements. The test delays starting the archive
@@ -43,6 +47,7 @@ second during loading, both scans and search, checking for a 204 within the
 4.5-second browser timeout. A separate concurrency test holds an archive
 reader inside legacy ticket parsing while editing and archiving active tickets.
 
+These historical measurements used separate record files before JSONL.
 On Windows with Temurin 21.0.13, local disk and four scan readers, cold open
 through first active cards took 3.396 seconds. The table shows one run of the
 controller and session comparison with unrelated services stubbed, including

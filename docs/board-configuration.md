@@ -1,5 +1,7 @@
 # Board configuration and recovery
 
+Before upgrading, follow [Ticket event migration and rollback](ticket-events.md).
+
 Use **Board settings** and **Prompt templates** as usual. The independent
 `canai-board` checkout holds these files under `.canai` alongside tickets
 and knowledge.

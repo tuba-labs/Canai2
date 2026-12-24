@@ -160,7 +160,7 @@ final class TicketScan {
         if (!known.equals(path) && files.occupied(known)) {
           throw new IOException("Duplicate ticket ID");
         }
-        return loader.load(path, reload ? null : previous);
+        return loader.load(path, reload ? null : previous, reload);
       });
       if (previous != next) {
         changes.put(id, next);

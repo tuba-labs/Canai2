@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.ticket.persistence.input;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,9 +36,9 @@ class LegacyTicketInputTest extends TicketRepositoryFixture {
         """.formatted(ticket.id(), id, ticket.version(), state == State.RESUMED);
     final String question = "Which targets?\n\n1. Windows\n2. Linux\r\n";
     final String answer = "Both targets.\n\nKeep the existing workflow.\r\n";
-    Files.writeString(dir.resolve("metadata.yml"), metadata);
-    Files.writeString(dir.resolve("question.md"), question);
-    Files.writeString(dir.resolve("answer.md"), state == State.AWAITING_ANSWERS ? "" : answer);
+    at(dir.resolve("metadata.yml")).write(metadata);
+    at(dir.resolve("question.md")).write(question);
+    at(dir.resolve("answer.md")).write(state == State.AWAITING_ANSWERS ? "" : answer);
     final TicketInputDbo round = store.input().history(ticket.id()).getFirst();
     assertThat(round.state()).isEqualTo(state);
     assertThat(round.originatingExchange()).isEmpty();
@@ -46,15 +47,15 @@ class LegacyTicketInputTest extends TicketRepositoryFixture {
     assertThat(old.id()).isEqualTo(id);
     assertThat(old.answer()).isEqualTo(state == State.AWAITING_ANSWERS
         ? Optional.empty() : Optional.of(answer));
-    assertThat(Files.readString(dir.resolve("metadata.yml"))).isEqualTo(metadata);
-    assertThat(dir.resolve("questions")).doesNotExist();
+    assertThat(at(dir.resolve("metadata.yml")).read()).isEqualTo(metadata);
+    assertThat(at(dir.resolve("questions")).exists()).isFalse();
     if (state == State.AWAITING_ANSWERS) {
       store.input().answer(ticket.id(), ticket.version(), id, answer);
     }
     if (state != State.RESUMED) {
       store.input().resume(ticket.id(), store.metadata(ticket.id()).version(), id);
-      assertThat(dir.resolve("question.md")).doesNotExist();
-      assertThat(dir.resolve("answer.md")).doesNotExist();
+      assertThat(at(dir.resolve("question.md")).exists()).isFalse();
+      assertThat(at(dir.resolve("answer.md")).exists()).isFalse();
     }
     open();
     assertThat(store.input().current(ticket.id())).isEmpty();

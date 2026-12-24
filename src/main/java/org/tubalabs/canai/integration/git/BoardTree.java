@@ -43,16 +43,22 @@ record BoardTree(Path checkout, Set<String> folders) {
     }
   }
 
-  private static void checkFiles(Path root) throws IOException {
+  private void checkFiles(Path root) throws IOException {
     try (final Stream<Path> paths = Files.walk(root)) {
       for (final Path path : paths.toList()) {
         if (!Files.isDirectory(path, NOFOLLOW_LINKS)
             && (!Files.isRegularFile(path, NOFOLLOW_LINKS)
-                || Files.size(path) > BoardFileSize.MAX_BYTES)) {
+                || oversized(checkout.relativize(path).toString().replace('\\', '/'), Files.size(path)))) {
           throw new IOException("Check linked, special or oversized board file " + path);
         }
       }
     }
+  }
+
+  private static boolean oversized(String path, long size) {
+    return size > BoardFileSize.MAX_BYTES && !path.matches(
+        "[.]canai/(tickets|tickets_done/[0-9]{4}-(0[1-9]|1[0-2])|yolo_done)/"
+            + "CA-[0-9]{6}-[A-HJ-NP-Z2-9]{6}/ticket[.]jsonl");
   }
 
   Map<String, String> validate(String tree) {
@@ -71,7 +77,7 @@ record BoardTree(Path checkout, Set<String> folders) {
           || (!folders.contains(path[1]) && !config)
           || (config && Long.parseLong(parts[3]) > 1024 * 1024)
           || List.of(path).contains(".tmp") || !parts[0].equals("100644")
-          || !parts[1].equals("blob") || Long.parseLong(parts[3]) > BoardFileSize.MAX_BYTES) {
+          || !parts[1].equals("blob") || oversized(fields[1], Long.parseLong(parts[3]))) {
         throw new GitCheckoutException("Review unexpected or oversized ticket or board content.");
       }
       if (config) {

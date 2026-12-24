@@ -131,6 +131,7 @@ import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.files.EventFixture;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
@@ -4165,7 +4166,7 @@ class TicketRegistrationControllerTest {
         .branchName("canai/" + initial.id() + "_" + suffix).build();
     final Path metadata = boardsDirectory.resolve("branches/board/.canai/tickets")
         .resolve(original.id().value()).resolve("ticket.yml");
-    Files.write(metadata, TicketYaml.bytes(original.metadata()));
+    EventFixture.at(metadata).write(TicketYaml.bytes(original.metadata()));
     all.refresh(boards.find("branches").orElseThrow());
     final String path = "/r/branches/tickets/" + original.id();
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())

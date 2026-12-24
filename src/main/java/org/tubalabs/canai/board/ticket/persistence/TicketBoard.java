@@ -132,6 +132,7 @@ final class TicketBoard implements TicketRecordStore {
     try {
       cache.invalidateScans();
       locations.refresh(writes);
+      files.clearEvents();
       headers.clear();
       cache.refresh(true, true, true);
       cache.invalidateScans();

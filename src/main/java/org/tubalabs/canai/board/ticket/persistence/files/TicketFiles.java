@@ -2,12 +2,16 @@ package org.tubalabs.canai.board.ticket.persistence.files;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.tools.CanaiDirectory;
@@ -15,8 +19,12 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 
 /** Resolves ticket locations in the board, private work area and local logs checkout. */
 public class TicketFiles extends RepositoryFiles {
+  final TicketEvents events;
+  private TicketProjection pinned;
+
   protected TicketFiles(TicketFiles source) {
     super(source);
+    events = source.events;
   }
 
   public <T> T record(Path file, Class<T> type, IoSupplier<T> reader) throws IOException {
@@ -25,6 +33,104 @@ public class TicketFiles extends RepositoryFiles {
 
   public TicketFiles(Path checkout) throws IOException {
     super(checkout);
+    events = new TicketEvents(this);
+  }
+
+  public TicketFiles snapshot(Path directory, boolean reload) throws IOException {
+    if (reload) {
+      events.forget(directory);
+    }
+    final TicketFiles view = new TicketFiles(this);
+    view.pinned = events.load(directory);
+    return view;
+  }
+
+  public void clearEvents() {
+    events.clear();
+  }
+
+  private TicketProjection projection(Path path) throws IOException {
+    if (pinned != null) {
+      return pinned;
+    }
+    final Path root = events.root(path);
+    if (root == null || path.equals(root)) {
+      return null;
+    }
+    final Path first = root.resolve(path.getName(root.getNameCount()));
+    if (Files.exists(first, NOFOLLOW_LINKS)) {
+      events.disk.requireDirectory(first);
+    }
+    return events.load(root);
+  }
+
+  @Override
+  public boolean directory(Path path) throws IOException {
+    // RepositoryFiles validates the checkout during construction.
+    final TicketProjection view = events == null ? null : projection(path);
+    return view == null ? super.directory(path) : view.directories().containsKey(path);
+  }
+
+  @Override
+  public List<Path> entries(Path path) throws IOException {
+    if (pinned != null) {
+      return pinned.directories().getOrDefault(path, List.of());
+    }
+    final Path root = events.root(path);
+    if (root == null) {
+      return super.entries(path);
+    }
+    final TicketProjection view = path.equals(root) ? events.load(root) : projection(path);
+    return view.directories().getOrDefault(path, List.of());
+  }
+
+  @Override
+  public boolean regular(Path path) throws IOException {
+    final TicketProjection view = projection(path);
+    return view == null ? super.regular(path) : view.regular(path);
+  }
+
+  @Override
+  public boolean occupied(Path path) throws IOException {
+    final TicketProjection view = projection(path);
+    return view == null ? super.occupied(path)
+        : view.regular(path) || view.directories().containsKey(path);
+  }
+
+  @Override
+  public BasicFileAttributes fileAttributes(Path path) throws IOException {
+    final TicketProjection view = projection(path);
+    return view == null ? super.fileAttributes(path) : view.attributes(path, events.disk);
+  }
+
+  @Override
+  public String text(Path path) throws IOException {
+    final TicketProjection view = projection(path);
+    if (view != null) {
+      final String text = view.state().text().get(view.key(path));
+      if (text != null) {
+        return text;
+      }
+    }
+    return super.text(path);
+  }
+
+  @Override
+  public InputStream input(Path path) throws IOException {
+    final TicketProjection view = projection(path);
+    if (view == null) {
+      return super.input(path);
+    }
+    final String text = view.state().text().get(view.key(path));
+    return text == null ? events.disk.input(view.binary(path))
+        : new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
+  }
+
+  @Override
+  public String checkoutRelative(Path file) throws IOException {
+    final TicketProjection view = projection(file);
+    return view == null ? super.checkoutRelative(file)
+        : events.disk.checkoutRelative(view.binary(file));
   }
 
   public static TicketId ticketId(Path ticketDirectory) {
@@ -53,7 +159,11 @@ public class TicketFiles extends RepositoryFiles {
   }
 
   public Path yoloArchive(TicketId id) {
-    return logs().resolve(CanaiDirectory.NAME).resolve("yolo_done").resolve(id.value());
+    return yoloArchiveRoot().resolve(id.value());
+  }
+
+  public Path yoloArchiveRoot() {
+    return logs().resolve(CanaiDirectory.NAME).resolve("yolo_done");
   }
 
   @Override

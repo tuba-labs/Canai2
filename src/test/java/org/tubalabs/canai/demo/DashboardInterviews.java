@@ -20,6 +20,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.input.InterviewResults;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.files.EventFixture;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
@@ -57,7 +58,7 @@ final class DashboardInterviews {
         .results(Optional.of(new InterviewResults(0, 1, 1, 0))).build();
     final Path folder = store.checkout().resolve(CanaiDirectory.NAME).resolve("tickets")
         .resolve(ticket.id().value()).resolve("input").resolve(round.id().toString());
-    Files.write(folder.resolve("metadata.yml"), TicketYaml.bytes(resumed));
+    EventFixture.at(folder.resolve("metadata.yml")).write(TicketYaml.bytes(resumed));
     store.refresh();
     store.input().request(ticket.id(), ticket.version(), "Again?");
     return resumed.resumedAt().orElseThrow().toInstant();

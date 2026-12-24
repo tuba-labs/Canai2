@@ -3,10 +3,12 @@ package org.tubalabs.canai.board.ticket.persistence.input;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.FileInputStream;
+import com.sun.nio.file.ExtendedOpenOption;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,9 +36,11 @@ class InputFilesystemIT extends TicketRepositoryFixture {
     final List<TicketInputQuestionDbo> items = store.inputQuestions().list(ticket.id(), round.id());
     final Map<UUID, String> answers = Map.of(items.getFirst().id(), "First answer",
         items.getLast().id(), "Second answer");
-    final Path dir = active(ticket.id()).resolve("input").resolve(round.id().toString());
-    try (final FileInputStream lock = new FileInputStream(dir.resolve("metadata.yml").toFile())) {
-      assertThat(lock.read()).isNotNegative();
+    final Path log = active(ticket.id()).resolve("ticket.jsonl");
+    final String initial = Files.readString(log);
+    try (final FileChannel lock = FileChannel.open(log, StandardOpenOption.READ,
+        ExtendedOpenOption.NOSHARE_WRITE)) {
+      assertThat(lock.size()).isPositive();
       assertThatThrownBy(() -> store.input().answer(ticket.id(), ticket.version(), round.id(),
           answers)).isInstanceOf(TicketStorageException.class);
     }
@@ -46,15 +50,8 @@ class InputFilesystemIT extends TicketRepositoryFixture {
         .isInstanceOf(TicketDataException.class);
     assertThat(store.problems()).anyMatch(problem -> problem.name().contains("Unfinished"));
     final Path journal = checkout.resolve(".canai/.ticket-work").resolve(ticket.id().value());
-    final Path input = Path.of("input", round.id().toString());
-    assertThat(Files.readString(journal.resolve("old").resolve(input).resolve("metadata.yml")))
-        .contains("AWAITING_ANSWERS");
-    assertThat(Files.readString(journal.resolve("old/ticket.yml"))).contains("ready: false");
-    for (final Map.Entry<UUID, String> answer : answers.entrySet()) {
-      final Path relative = Path.of("questions", answer.getKey().toString(), "answer.md");
-      final Path staged = journal.resolve("new").resolve(input).resolve(relative);
-      assertThat(Files.readString(Files.exists(staged) ? staged : dir.resolve(relative)))
-          .isEqualTo(answer.getValue());
-    }
+    assertThat(Files.readString(log)).isEqualTo(initial).contains("AWAITING_ANSWERS", "ready: false");
+    assertThat(Files.readString(journal.resolve("event.jsonl")))
+        .contains("First answer", "Second answer");
   }
 }

@@ -2,11 +2,11 @@ package org.tubalabs.canai.board.ticket.persistence.records;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.FileTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -35,14 +35,14 @@ class TicketDocumentTest extends TicketRepositoryFixture {
     final TicketDbo ticket = create();
     final TicketCommentDbo comment = store.comments().add(ticket.id(), "Sam", "One\r\nTwo");
     final Path dir = active(ticket.id()).resolve("discussion").resolve(comment.id().toString());
-    assertThat(dir.resolve("comment.yml")).isRegularFile();
-    assertThat(Files.readString(dir.resolve("message.md"))).isEqualTo(comment.content());
+    assertThat(at(dir.resolve("comment.yml")).exists()).isTrue();
+    assertThat(at(dir.resolve("message.md")).read()).isEqualTo(comment.content());
     store = new TicketGitRepoStorage(checkout, new IdGenerator(), CLOCK, () -> DEFAULTS, documents);
     assertThat(store.comments().find(ticket.id(), comment.id())).contains(comment);
     store.comments().edit(ticket.id(), comment.id(), "Updated");
-    assertThat(Files.readString(dir.resolve("message.md"))).isEqualTo("Updated");
+    assertThat(at(dir.resolve("message.md")).read()).isEqualTo("Updated");
     store.comments().delete(ticket.id(), comment.id());
-    assertThat(dir).doesNotExist();
+    assertThat(at(dir).exists()).isFalse();
   }
 
   @Test
@@ -61,8 +61,8 @@ class TicketDocumentTest extends TicketRepositoryFixture {
       document.stage(write.child(document.folder(), id), original, Optional.empty());
       write.update();
     }
-    assertThat(dir.resolve("metadata.yml")).isRegularFile();
-    final FileTime modified = Files.getLastModifiedTime(dir.resolve("note.md"));
+    assertThat(at(dir.resolve("metadata.yml")).exists()).isTrue();
+    final Path log = at(dir).log();
     try (final TicketWrite write = transactions.begin(ticket.id(), ticketDir)) {
       document.stage(write.child(document.folder(), id), translated, Optional.of(original));
       write.update();
@@ -72,9 +72,16 @@ class TicketDocumentTest extends TicketRepositoryFixture {
       document.stage(write.child(document.folder(), id), original, Optional.of(translated));
       write.update();
     }
-    assertThat(dir.resolve("translation.md")).doesNotExist();
+    assertThat(at(dir.resolve("translation.md")).exists()).isFalse();
     assertThat(document.read(files, dir)).isEqualTo(original);
-    assertThat(Files.getLastModifiedTime(dir.resolve("note.md"))).isEqualTo(modified);
+    assertThat(Files.readString(log)).containsOnlyOnce("note.md");
+    // Replacing a pending child must keep identical fields after its removal is applied.
+    try (final TicketWrite write = transactions.begin(ticket.id(), ticketDir)) {
+      write.removeChild(document.folder(), id);
+      document.stage(write.child(document.folder(), id), translated, Optional.empty());
+      write.update();
+    }
+    assertThat(document.read(new TicketFiles(checkout), dir)).isEqualTo(translated);
   }
 
   @Test

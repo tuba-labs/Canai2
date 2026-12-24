@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.ticket.persistence.input;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import com.google.common.jimfs.Configuration;
 import com.google.common.jimfs.Jimfs;
@@ -170,7 +171,7 @@ class FileTicketInputTest extends TicketRepositoryFixture {
     assertThatThrownBy(() -> store.input().saveAnswer(ticket, round.ticketVersion(), round.id(),
         new TicketInputService.Answer(question, "", comment, "Tester", List.of())))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThat(file).doesNotExist();
+    assertThat(at(file).exists()).isFalse();
     final TicketInputDbo saved = store.input().saveAnswer(ticket, round.ticketVersion(), round.id(),
         new TicketInputService.Answer(question, "Yes", comment, "Tester", List.of()));
     assertThat(saved.readyToResume()).isTrue();
@@ -179,10 +180,10 @@ class FileTicketInputTest extends TicketRepositoryFixture {
         .orElseThrow();
     assertThat(item.answer()).contains("Yes");
     assertThat(item.comment()).contains(comment);
-    assertThat(Files.readString(file)).isEqualTo(comment);
+    assertThat(at(file).read()).isEqualTo(comment);
     store.input().saveAnswer(ticket, saved.ticketVersion(), round.id(),
         new TicketInputService.Answer(question, "No", "  ", "Tester", List.of()));
-    assertThat(file).doesNotExist();
+    assertThat(at(file).exists()).isFalse();
     assertThat(store.inputQuestions().list(ticket, round.id()).getFirst().comment()).isEmpty();
   }
 
@@ -192,7 +193,7 @@ class FileTicketInputTest extends TicketRepositoryFixture {
     final UUID id = store.inputQuestions().list(ticket, first.id()).getFirst().id();
     final Path file = active(ticket).resolve("input").resolve(first.id().toString())
         .resolve("questions").resolve(id.toString()).resolve("metadata.yml");
-    Files.writeString(file, Files.readString(file).replaceAll("(?m)^skipped:.*$", ""));
+    at(file).write(at(file).read().replaceAll("(?m)^skipped:.*$", ""));
     open();
     final TicketInputDbo answered = store.input().answer(ticket, first.ticketVersion(),
         first.id(), "CSV");
@@ -208,12 +209,12 @@ class FileTicketInputTest extends TicketRepositoryFixture {
     final TicketInputDbo first = ask("Which format?");
     final Path header = active(ticket).resolve("input").resolve(first.id().toString())
         .resolve("metadata.yml");
-    final String old = Files.readString(header).replaceAll("(?m)^maintenanceScope:.*$", "");
+    final String old = at(header).read().replaceAll("(?m)^maintenanceScope:.*$", "");
     assertThat(old).doesNotContain("maintenanceScope");
-    Files.writeString(header, old);
+    at(header).write(old);
     open();
     assertThat(store.input().current(ticket)).contains(first);
-    assertThat(Files.readString(header)).isEqualTo(old);
+    assertThat(at(header).read()).isEqualTo(old);
   }
 
   @Test
@@ -232,13 +233,13 @@ class FileTicketInputTest extends TicketRepositoryFixture {
     final String example = "CSV, UTF-8\r\n\nInclude headers.\n";
     final Path dir = active(ticket).resolve("input").resolve(first.id().toString());
     final Path file = dir.resolve("questions").resolve(format.toString()).resolve("question.md");
-    assertThat(Files.readString(dir.resolve("metadata.yml"))).doesNotContain("Which format?");
-    assertThat(file.resolveSibling("answer.md")).doesNotExist();
+    assertThat(at(dir.resolve("metadata.yml")).read()).doesNotContain("Which format?");
+    assertThat(at(file.resolveSibling("answer.md")).exists()).isFalse();
     final TicketInputDbo answered = store.input().answer(ticket, running.version(), first.id(),
         Map.of(recipients, "Finance", format, example));
     assertThat(answered.state()).isEqualTo(State.ANSWERED);
-    assertThat(Files.readString(file)).isEqualTo(question);
-    assertThat(Files.readString(file.resolveSibling("answer.md"))).isEqualTo(example);
+    assertThat(at(file).read()).isEqualTo(question);
+    assertThat(at(file.resolveSibling("answer.md")).read()).isEqualTo(example);
     open();
     assertThat(store.input().current(ticket)).contains(answered);
     assertThat(store.metadata(ticket).ready()).isTrue();
@@ -328,7 +329,7 @@ class FileTicketInputTest extends TicketRepositoryFixture {
     final UUID broken = items.getLast().id();
     final Path dir = active(ticket).resolve("input").resolve(round.id().toString())
         .resolve("questions").resolve(broken.toString());
-    Files.delete(dir.resolve("question.md"));
+    at(dir.resolve("question.md")).remove();
     assertThat(store.input().current(ticket)).contains(round);
     assertThat(store.inputQuestions().find(ticket, round.id(), items.getFirst().id()))
         .contains(items.getFirst());
@@ -338,15 +339,15 @@ class FileTicketInputTest extends TicketRepositoryFixture {
     assertThat(store.problems())
         .anyMatch(problem -> problem.problemId().endsWith(broken.toString()));
     assertThat(store.tickets().find(ticket)).contains(running);
-    assertThat(dir.resolve("answer.md")).doesNotExist();
+    assertThat(at(dir.resolve("answer.md")).exists()).isFalse();
   }
 
   @Test
   void addressesAQuestionIndependentlyOfItsRoundHeader() throws IOException {
     final TicketInputDbo round = ask("First?", "Second?");
     final TicketInputQuestionDbo first = store.inputQuestions().list(ticket, round.id()).getFirst();
-    Files.writeString(active(ticket).resolve("input").resolve(round.id().toString())
-        .resolve("metadata.yml"), "resumed: false\n");
+    at(active(ticket).resolve("input").resolve(round.id().toString())
+        .resolve("metadata.yml")).write("resumed: false\n");
     assertThat(store.inputQuestions().find(ticket, round.id(), first.id())).contains(first);
     assertThatThrownBy(() -> store.input().current(ticket)).isInstanceOf(TicketDataException.class);
     assertThat(store.problems())

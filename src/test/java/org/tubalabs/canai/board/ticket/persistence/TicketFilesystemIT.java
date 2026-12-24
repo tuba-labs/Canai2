@@ -1,7 +1,6 @@
 package org.tubalabs.canai.board.ticket.persistence;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -42,6 +41,24 @@ import org.tubalabs.canai.tools.IdGenerator;
 
 @Tag("manual-integration")
 class TicketFilesystemIT extends TicketRepositoryFixture {
+  @Test
+  void replaysAndExtendsLargeTickets() throws IOException {
+    final TicketDbo ticket = create();
+    final String design = "a".repeat(51 * 1024 * 1024);
+    store.design().saveDesign(ticket.id(), design);
+    open();
+    assertThat(store.design().getDesignDocument(ticket.id())).contains(design);
+    store.design().saveDesign(ticket.id(), "smaller");
+    open();
+    assertThat(store.design().getDesignDocument(ticket.id())).contains("smaller");
+    final Path root = active(ticket.id());
+    assertThat(Files.size(root.resolve("ticket.jsonl"))).isGreaterThan(50L * 1024 * 1024);
+    assertThat(root).isDirectoryContaining("glob:**ticket.jsonl");
+    try (final java.util.stream.Stream<Path> paths = Files.list(root)) {
+      assertThat(paths).hasSize(2);
+    }
+  }
+
   @Test
   @EnabledOnOs(OS.WINDOWS)
   void rejectsDirectoryJunctionsWithoutTouchingTheirTarget() throws Exception {
@@ -91,9 +108,11 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
         Clock.offset(CLOCK, Duration.ofHours(1)), () -> DEFAULTS);
     assertThat(store.tickets().listActive()).containsExactly(ticket.metadata());
     final Path dir = active(ticket.id());
-    final Path metadata = dir.resolve("ticket.yml");
-    try (final FileInputStream handle = new FileInputStream(metadata.toFile())) {
-      assertThat(handle.read()).isNotNegative();
+    final Path metadata = dir.resolve("ticket.jsonl");
+    final long offset = Files.size(metadata);
+    try (final java.nio.channels.FileChannel handle = java.nio.channels.FileChannel.open(
+        metadata, java.nio.file.StandardOpenOption.READ, com.sun.nio.file.ExtendedOpenOption.NOSHARE_WRITE)) {
+      assertThat(handle.size()).isPositive();
       assertThatThrownBy(() -> store.tickets().saveTicket(ticket.toBuilder()
           .status(TicketStatus.DONE).text("Proposed edit").build()))
           .isInstanceOf(TicketStorageException.class);
@@ -105,16 +124,10 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     assertThat(store.problems()).anyMatch(problem -> problem.name().contains("Unfinished"));
     final Path pending = checkout.resolve(".canai/.ticket-work").resolve(ticket.id().value());
     assertThat(Files.readString(pending.resolve("plan.yml")))
-        .contains("update", "tickets_done/2026-11/" + ticket.id() + "/activity.yml");
-    assertThat(Files.readString(pending.resolve("activity-old.yml")))
-        .isEqualTo(Files.readString(dir.resolve("activity.yml")));
-    assertThat(Files.readString(pending.resolve("activity-new.yml")))
-        .isNotEqualTo(Files.readString(dir.resolve("activity.yml")));
-    assertThat(Files.readString(dir.resolve("description.md"))).isEqualTo("Proposed edit");
-    assertThat(Files.readString(pending.resolve("new/ticket.yml"))).contains("DONE");
-    Files.copy(pending.resolve("old/description.md"), dir.resolve("description.md"),
-        REPLACE_EXISTING);
-    Files.copy(pending.resolve("old/ticket.yml"), metadata, REPLACE_EXISTING);
+        .contains("update", "tickets_done/2026-11/" + ticket.id(), "offset: " + offset);
+    assertThat(Files.readString(pending.resolve("event.jsonl")))
+        .contains("Proposed edit", "activity.yml", "DONE");
+    assertThat(Files.size(metadata)).isEqualTo(offset);
     Files.move(pending, checkout.resolve("reviewed-write"));
     store.refresh();
     assertThat(store.tickets().find(ticket.id())).contains(ticket);
@@ -134,7 +147,7 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
         "notes.txt", "text/plain", new ByteArrayInputStream(text.getBytes(UTF_8)));
     assertThat(store.tickets().listActive()).contains(ticket.metadata(), unrelated.metadata());
 
-    try (final FileInputStream handle = new FileInputStream(dir.resolve("ticket.yml").toFile())) {
+    try (final FileInputStream handle = new FileInputStream(dir.resolve("ticket.jsonl").toFile())) {
       assertThat(handle.read()).isNotNegative();
       assertThatThrownBy(() -> store.deletion().delete(ticket.id(), ticket.version(), ignored -> {}))
           .isInstanceOf(TicketStorageException.class);
@@ -142,7 +155,7 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     assertThat(Files.readString(pending.resolve("plan.yml")))
         .contains("delete", "tickets/" + ticket.id());
     assertThat(pending.resolve("committed")).doesNotExist();
-    assertThat(dir.resolve("ticket.yml")).exists();
+    assertThat(dir.resolve("ticket.jsonl")).exists();
     open();
     assertThat(store.tickets().listActive()).containsExactly(unrelated.metadata());
     assertThat(store.problems()).anyMatch(problem -> problem.name().contains("Unfinished"));
@@ -182,11 +195,7 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     run(checkout, "git", "check-ignore", "--quiet", ".canai/.ticket-work/example");
     final Path dir = active(ticket.id());
     Files.delete(dir.resolve("attachments").resolve(upload.id().toString()).resolve("notes.txt"));
-    Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("request.txt"));
-    Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("response.txt"));
-    Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("response.yml"));
-    Files.delete(dir.resolve("adviceMessages").resolve(advice.id().toString())
-        .resolve("prompt.txt"));
+    Files.delete(dir.resolve("ticket.jsonl"));
     run(checkout, "git", "-c", "core.autocrlf=true", "checkout-index", "--all", "--force");
     store.refresh();
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();

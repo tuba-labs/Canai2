@@ -1,9 +1,9 @@
 package org.tubalabs.canai.board.ticket.diagnostic;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -74,8 +74,8 @@ class TicketDiagnosticsTest extends TicketRepositoryFixture {
   void unreadableOptionalEvidenceLeavesTheOriginalFailureAndRecoveryUsable() throws IOException {
     final TicketDiagnosticDbo failure = mergeFailure("TARGET_CHANGED", 0);
     final TicketId id = failure.ticketId();
-    Files.writeString(active(id).resolve("prompts").resolve(failure.id().toString())
-        .resolve("diagnostic.yml"), "malformed: [");
+    at(active(id).resolve("prompts").resolve(failure.id().toString())
+        .resolve("diagnostic.yml")).write("malformed: [");
     final TicketExplanation explanation = current(id);
     assertThat(explanation.shareText()).contains("unknown", "Retry").doesNotContain("RAW_LOG");
     assertThat(store.executionExplanation(id, failure.id())).contains(PRIVATE);

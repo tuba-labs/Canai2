@@ -2,9 +2,9 @@ package org.tubalabs.canai.board.ticket.persistence.comments;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -26,8 +26,8 @@ class FileCommentsTest extends TicketRepositoryFixture {
     final TicketCommentDbo first = store.comments().add(id, "john@gmail.com", body);
     final TicketCommentDbo second = store.comments().add(id, "Codex", "Note");
     final Path comment = active(id).resolve("comments").resolve(first.id().toString());
-    assertThat(Files.readString(comment.resolve("metadata.yml"))).doesNotContain("Line 1");
-    assertThat(Files.readString(comment.resolve("body.md"))).isEqualTo(body);
+    assertThat(at(comment.resolve("metadata.yml")).read()).doesNotContain("Line 1");
+    assertThat(at(comment.resolve("body.md")).read()).isEqualTo(body);
     assertThat(store.tickets().find(id)).contains(running);
     store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).build());
@@ -36,10 +36,10 @@ class FileCommentsTest extends TicketRepositoryFixture {
     assertThat(store.comments().list(id)).extracting(TicketCommentDbo::id)
         .containsExactlyElementsOf(List.of(first.id(), second.id()).stream().sorted().toList());
     final Path yaml = comment.resolve("metadata.yml");
-    final String annotated = "# Retain this annotation\n" + Files.readString(yaml);
-    Files.writeString(yaml, annotated);
+    final String annotated = "# Retain this annotation\n" + at(yaml).read();
+    at(yaml).write(annotated);
     final TicketCommentDbo edited = store.comments().edit(id, first.id(), "new\nbody\n");
-    assertThat(Files.readString(yaml)).isEqualTo(annotated);
+    assertThat(at(yaml).read()).isEqualTo(annotated);
     assertThat(edited).isEqualTo(first.toBuilder().content("new\nbody\n").build());
     assertThatThrownBy(() -> store.comments().add(id, "System\nbad", "a"))
         .isInstanceOf(IllegalArgumentException.class);
