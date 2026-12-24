@@ -305,7 +305,8 @@ class TicketRegistrationControllerTest {
         .andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).containsSubsequence("To do actions",
         "Create Ticket", "id=\"quick-register\"", "tickets/quick", "name=\"ticketType\"",
-        "name=\"title\"").doesNotContain("value=\"YOLO\"");
+        "value=\"MAINTENANCE\">Maintenance</option>", "name=\"title\"")
+        .doesNotContain("value=\"YOLO\"");
     mvc.perform(post(path).param("title", "Title").param("ticketType", "IMPLEMENTATION"))
         .andExpect(status().isForbidden());
     mvc.perform(withToken(post(path), page).param("title", " ")
