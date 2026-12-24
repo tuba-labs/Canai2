@@ -1,5 +1,5 @@
 id: "CA-261224-6EM76B"
-version: 2
+version: 3
 title: "in ticketview mark Sequential subtasks that are done green, failed red, not\
   \ started yet leave as is, running same color as running column"
 priority: "MEDIUM"

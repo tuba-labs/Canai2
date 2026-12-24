@@ -1,0 +1,10 @@
+ticketId: "CA-261224-6EM76B"
+id: "55cb492c-0941-4c8b-9691-3be6ae0cf640"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "d21e4956-9d60-4477-a1be-baae178360a6"
+interval:
+  startMs: 541614
+  endMs: 575303
+  activity: "RESOLVING_CONFLICTS"
+  source: "REPORTED"
