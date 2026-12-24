@@ -52,11 +52,25 @@
     result.textContent = message;
     if (!condition) throw new Error(message);
   }
+  function checkSegments(group) {
+    const labels = [...group.querySelectorAll("label:not([hidden])")];
+    const first = labels[0].getBoundingClientRect();
+    for (const label of labels) {
+      const rect = label.getBoundingClientRect();
+      check(first.width > 0 && first.height > 0 && Math.abs(rect.width - first.width) < .1
+        && Math.abs(rect.height - first.height) < .1, group.id + " unequal segments");
+      check(label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1,
+        group.id + " clipped label");
+    }
+    check(group.scrollHeight <= group.clientHeight + 1 && group.scrollWidth <= group.clientWidth + 1,
+      group.id + " scrolling choices");
+  }
   const [source, origin, large, locked, local] = editor.querySelectorAll("select");
   let changes = 0;
   editor.onchange = () => changes++;
   source.options[4].textContent = "Long label " + "x".repeat(130);
   let answer = renderChoice(source);
+  checkSegments(answer);
   const defaults = renderChoice(origin);
   const lock = renderChoice(locked);
   renderChoice(local);
@@ -79,9 +93,11 @@
   const third = answer.querySelector('[value="three"]');
   third.focus();
   third.click();
+  checkSegments(answer);
   check(third.dataset.note === "third" && third.getAttribute("aria-describedby") === "help",
     "Choice metadata and help");
   answer = renderChoice(source, answer);
+  checkSegments(answer);
   check(choiceInput(answer) === document.activeElement && choiceValue(answer) === "three",
     "Keep selection and keyboard focus on refresh");
   source.add(new Option("Six", "six"), source.options[6]);
@@ -101,12 +117,16 @@
   const selected = new Map([["Category", "Second"]]);
   filters({Category: ["First", "Second"]}, selected);
   const category = document.getElementById("category");
+  checkSegments(category);
+  category.style.width = "220px";
   choiceInput(category).focus();
-  filters({Category: ["Second", "Third"]}, selected);
+  filters({Category: ["Second", "Third", "Fourth", "Fifth", "Sixth", "x".repeat(70)]}, selected);
+  checkSegments(category);
+  check(category.lastElementChild.offsetTop > category.firstElementChild.offsetTop,
+    "Exercise multiple rows");
   check(choiceInput(category) === document.activeElement
     && new FormData(category.closest("form")).getAll("Category").join() === "Second",
     "Preserve Dashboard selection");
-  check(answer.scrollHeight <= answer.clientHeight && answer.scrollWidth <= answer.clientWidth,
-    "Long choices must wrap without scrolling");
+  checkSegments(answer);
   result.textContent = "Passed";
 </script>
