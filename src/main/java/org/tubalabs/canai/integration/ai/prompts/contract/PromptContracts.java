@@ -26,6 +26,7 @@ public final class PromptContracts {
   private final ResponseContract mergeV1;
   private final List<ResponseContract> previousMicro;
   private final ResponseContract discovery;
+  private final ResponseContract sequential;
   private final ReplySchema categoryChange;
 
   public PromptContracts() throws IOException {
@@ -35,6 +36,9 @@ public final class PromptContracts {
     final ReplySchema typed = questions.withQuestionItems(ReplySchema.read("question-v2"));
     final ReplySchema items = ReplySchema.read("question-v3");
     final ReplySchema recommended = questions.withQuestionItems(items);
+    sequential = new ResponseContract(ReplyKind.IMPLEMENTATION, "sequential-v1",
+        ReplySchema.read("sequential-v1").withWorkflowOutcomes(recommended, failure)
+            .withUsage().json());
     previousDreams = List.of(dreamContract("dreaming-v1"), dreamContract("dreaming-v2"),
         dreamContract("dreaming-v3"), dreamContract("deep-dream-v1"),
         dreamContract("deep-dream-v2"));
@@ -93,6 +97,10 @@ public final class PromptContracts {
         fixed.put(kind, contract(kind, schemas.get(kind).json()));
       }
     }
+  }
+
+  public ResponseContract sequential() {
+    return sequential;
   }
 
   public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
@@ -203,6 +211,9 @@ public final class PromptContracts {
 
   /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
+    if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, sequential)) {
+      return sequential;
+    }
     if (kind == ReplyKind.DREAMING) {
       for (final ResponseContract saved : previousDreams) {
         if (matches(prompt, saved)) {

@@ -479,6 +479,13 @@ class BoardTicketEngineTest {
     return store.register(draft, List.of(), List.of(), List.of(), "User").id();
   }
 
+  private TicketId legacySequential(TicketGitRepoStorage store, int count) {
+    final TicketId id = sequential(store, count);
+    doReturn(bundled.forRequest(ReplyKind.IMPLEMENTATION, List.of(), List.of()))
+        .when(contracts).sequential();
+    return id;
+  }
+
   private AtomicInteger checkpointHistory(int commits) {
     final AtomicInteger number = new AtomicInteger();
     final AtomicReference<String> revision = new AtomicReference<>(BASE);
@@ -505,30 +512,35 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = sequential(store, 3);
     final AtomicInteger commits = checkpointHistory(2);
+    final AtomicInteger turns = new AtomicInteger();
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      if (turns.incrementAndGet() == 3) {
+        assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + BASE);
+        assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+        return completed(published(SUPPORTED, HEAD));
+      }
       assertThat(request.prompt()).containsSubsequence("already satisfied", "no_change",
           "clean checkout", "give check results");
       if (store.subtasks().progress(id).sequence() == 0) {
         assertThat(item(exchange, "no_change", 0, 2)).startsWith("BLOCKED");
         assertThat(testing.subtask(board, exchange, new SubtaskCommand("no_change", 0, 1, " ")))
             .hasValueSatisfying(reply -> assertThat(reply).startsWith("BLOCKED"));
-        assertThat(item(exchange, "no_change", 0, 1)).startsWith("CONTINUE sequence=1")
-            .contains("head=" + BASE, "1 completed", "0 skipped");
-        assertThat(item(exchange, "no_change", 0, 1)).contains("sequence=1");
         return completed("""
-            {"outcome":"failed","reason":"SUBTASK_BATCH","progress":"Checked first item"}
+            {"outcome":"continue","sequence":0,"item":1,"action":"no_change",
+             "evidence":"Checked 1","checkpoints":[]}
             """);
       }
       assertThat(item(exchange, "inspect", 0, 1)).contains("No change required", "Checked 1");
       assertThat(item(exchange, "complete", 1, 2)).contains("3/3");
       assertThat(item(exchange, "correct", 2, 1)).contains("3/3");
-      assertThat(item(exchange, "no_change", 3, 3)).startsWith("VERIFY sequence=4")
-          .contains("head=" + SOURCE, "3 completed", "0 skipped");
-      assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + BASE);
-      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
-      return completed(published(SUPPORTED, HEAD));
+      assertThat(item(exchange, "no_change", 3, 3)).startsWith("BLOCKED");
+      return completed("""
+          {"outcome":"continue","sequence":3,"item":3,"action":"no_change",
+           "evidence":"Checked 3","checkpoints":[{"item":2,"action":"complete"},
+           {"item":1,"action":"correct"}]}
+          """);
     });
     run(next(""));
     assertThat(commits.get()).isZero();
@@ -536,6 +548,8 @@ class BoardTicketEngineTest {
       assertThat(event.commit()).isEmpty();
       assertThat(event.evidence()).isEqualTo("Checked 1");
     });
+    run(next(""));
+    assertThat(reopened().subtasks().progress(id).completed()).isEqualTo(3);
     run(next(""));
     assertThat(commits.get()).isEqualTo(2);
     assertThat(store.subtasks().history(id, 1)).hasSize(2);
@@ -547,9 +561,41 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void sequentialInterruptedBatchConfirmsEarlierCheckpointWithoutRepeatingIt() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = sequential(store, 2);
+    final AtomicInteger commits = checkpointHistory(1);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      if (commits.get() == 0) {
+        assertThat(item(exchange, "complete", 0, 1)).startsWith("CONTINUE");
+        return completed("""
+            {"outcome":"needs_input","questions":["Which label?"],"progress":"Saved first"}
+            """);
+      }
+      assertThat(request.prompt()).contains("1 Completed", "Current sequence 1");
+      assertThat(item(exchange, "fail", 1, 2)).startsWith("BLOCKED");
+      return completed("""
+          {"outcome":"continue","sequence":1,"item":2,"action":"fail",
+           "evidence":"Label missing","checkpoints":[{"item":1,"action":"complete"}]}
+          """);
+    });
+    run(next(""));
+    final TicketInputDbo input = store.input().current(id).orElseThrow();
+    store.input().answer(id, input.ticketVersion(), input.id(), "North");
+    run(next(""));
+    assertThat(commits.get()).isOne();
+    assertThat(reopened().subtasks().progress(id).failure()).isPresent();
+    assertThat(store.subtasks().history(id, 1)).hasSize(1);
+    assertThat(store.subtasks().history(id, 2)).hasSize(1);
+    verify(git).isolateFailedItem(any(), any());
+  }
+
+  @Test
   void sequentialNoChangeRequiresCleanEvidenceAndDoesNotPublishTheBase() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = sequential(store, 1);
+    final TicketId id = legacySequential(store, 1);
     checkpointHistory(0);
     doThrow(GitFailure.DIRTY_RESULT.failure()).doNothing().when(git).requireReviewed(any());
     doThrow(GitFailure.NO_TICKET_COMMIT.failure()).when(git).checkpoint(any(), any(), any());
@@ -579,30 +625,39 @@ class BoardTicketEngineTest {
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      if (commits.get() == 103) {
+        assertThat(refresh(exchange)).startsWith("READY");
+        assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+        return completed(published(SUPPORTED, HEAD));
+      }
       assertThat(request.prompt()).contains("Sequential implementation", "no batch limit");
       assertThat(store.leases().current(id)).isPresent();
       if (commits.get() == 0) {
         assertThat(refresh(exchange)).startsWith("BLOCKED");
-        for (int i = 1; i <= 101; i++) {
+        final List<String> actions = new ArrayList<>();
+        for (int i = 1; i <= 100; i++) {
+          actions.add("{\"item\":" + i + ",\"action\":\"complete\"}");
           assertThat(item(exchange, "complete", i - 1, i)).startsWith("CONTINUE");
         }
-        assertThat(item(exchange, "complete", 100, 101)).contains("102/102");
+        assertThat(item(exchange, "complete", 99, 100)).contains("101/102");
         return completed("""
-            {"outcome":"failed","reason":"SUBTASK_BATCH","progress":"Checked 101 items"}
-            """);
+            {"outcome":"continue","sequence":100,"item":101,"action":"complete",
+             "evidence":"Checked 101","checkpoints":[%s]}
+            """.formatted(String.join(",", actions)));
       }
       assertThat(request.prompt()).contains("Checked 101");
       assertThat(item(exchange, "status", 0, 0)).contains("102/102");
       assertThat(item(exchange, "correct", 101, 2)).contains("102/102");
-      assertThat(item(exchange, "complete", 102, 102)).startsWith("VERIFY");
-      assertThat(refresh(exchange)).startsWith("READY");
-      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
-      return completed(published(SUPPORTED, HEAD));
+      return completed("""
+          {"outcome":"continue","sequence":102,"item":102,"action":"complete",
+           "evidence":"Checked 102","checkpoints":[{"item":2,"action":"correct"}]}
+          """);
     });
     run(next(""));
     assertThat(reopened().subtasks().progress(id).completed()).isEqualTo(101);
     run(next(""));
     assertThat(commits.get()).isEqualTo(103);
+    run(next(""));
     assertThat(store.subtasks().history(id, 2)).hasSize(2);
     assertThat(store.subtasks().history(id, 3)).hasSize(1);
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
@@ -612,7 +667,7 @@ class BoardTicketEngineTest {
   @Test
   void sequentialRetrySkipAndPersistentPolicy() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = sequential(store, 4);
+    final TicketId id = legacySequential(store, 4);
     final AtomicInteger commits = checkpointHistory(1);
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
@@ -660,7 +715,7 @@ class BoardTicketEngineTest {
     when(harness.supportsRepositoryCleanup()).thenReturn(true);
     settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow()
         .toBuilder().suggestedWithdrawTicketEngine(Optional.of(ENGINE)).build());
-    final TicketId id = sequential(store, 4);
+    final TicketId id = legacySequential(store, 4);
     final AtomicInteger commits = checkpointHistory(1);
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);

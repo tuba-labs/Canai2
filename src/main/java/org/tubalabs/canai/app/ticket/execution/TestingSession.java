@@ -56,7 +56,8 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
   private void requireFinished(TicketDbo ticket) {
     if (ticket.type() == TicketType.SEQUENTIAL) {
       final SubtaskProgressDbo state = execution().store().subtasks().progress(ticket.id());
-      if (!state.finished() || state.failure().isPresent() || state.pending().isPresent()) {
+      if (!state.finished() || state.failure().isPresent() || state.pending().isPresent()
+          || state.batchStart().isPresent() || contract.sequential()) {
         throw GitFailure.CHECKPOINT_MISSING.failure();
       }
     }

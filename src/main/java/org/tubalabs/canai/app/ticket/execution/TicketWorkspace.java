@@ -25,6 +25,7 @@ import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
@@ -44,6 +45,12 @@ class TicketWorkspace {
   static Path directory(CanaiRuntimeDirectory runtime, BoardBaseDbo board, TicketId id) {
     return runtime.path().resolve("runs").resolve(board.id()).resolve(id.value())
         .resolve("workspace");
+  }
+
+  boolean checkpoint(TicketExecution execution, Path board, Checkout checkout, Result result,
+      PromptReply.Sequential batch) {
+    return execution.owned(() -> new SubtaskCheckpoints(execution, board, checkout.directory(),
+        result.diagnostics(), git, false).finish(batch));
   }
 
   Optional<Result> implement(TicketExecution execution, TicketDbo ticket, Path board,

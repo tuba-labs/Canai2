@@ -24,6 +24,12 @@ import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
+  record Sequential(String outcome, List<Checkpoint> checkpoints, long sequence, int item,
+                    String action, String evidence) implements PromptReply {
+    public record Checkpoint(int item, String action) {
+    }
+  }
+
   record Health(List<String> components, Map<String, String> coverage,
                 List<Finding> findings) implements PromptReply {
     public record Finding(String key, String check, String references, String severity,

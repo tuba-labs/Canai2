@@ -25,6 +25,7 @@ import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 
@@ -71,6 +72,25 @@ class TicketImplementation {
 
   private void apply(TicketExecution execution, Path board, Checkout checkout, long entry,
       PromptWork context, Result result, Optional<UUID> rework) throws IOException {
+    if (result.reply() instanceof PromptReply.Sequential batch) {
+      try {
+        if (execution.ticket().type() != TicketType.SEQUENTIAL
+            || !workspaces.checkpoint(execution, board, checkout, result, batch)) {
+          final String message = "Check the item, sequence, intermediate actions and edits.";
+          TicketStepOutcome.record(execution, result.diagnostics().agent(
+              new PromptReply.Failure("failed", message, batch.evidence())), message,
+              TicketWorkFailureDbo.Kind.AGENT);
+        } else if (execution.store().subtasks().progress(execution.id()).failure().isPresent()) {
+          canIntegrate(execution, result);
+        } else {
+          queue(execution);
+        }
+      } catch (final GitCheckoutException e) {
+        TicketStepOutcome.fail(execution, RepositoryStep.CHECKOUT_FAILED.diagnostic(
+            result.diagnostics(), e, Optional.empty()));
+      }
+      return;
+    }
     if (execution.ticket().type() == TicketType.SEQUENTIAL && !canIntegrate(execution, result)) {
       return;
     }
@@ -127,17 +147,21 @@ class TicketImplementation {
     });
   }
 
+  private void queue(TicketExecution execution) {
+    execution.owned(() -> execution.store().tickets().saveTicket(
+        execution.ticket().toBuilder().ready(true).build()));
+  }
+
   private boolean canIntegrate(TicketExecution execution, Result result) {
     final SubtaskProgressDbo state = execution.store().subtasks().progress(execution.id());
     if (state.finished() && state.pending().isEmpty()) {
       return true;
     }
     if (result.reply() instanceof PromptReply.Failure failure
-        && state.failure().isEmpty() && state.pending().isEmpty()
+        && state.failure().isEmpty() && state.pending().isEmpty() && state.batchStart().isEmpty()
         && state.lastExchange().filter(result.request().id()::equals).isPresent()
         && failure.reason().equals("SUBTASK_BATCH")) {
-      execution.owned(() -> execution.store().tickets().saveTicket(
-          execution.ticket().toBuilder().ready(true).build()));
+      queue(execution);
     } else if (state.failure().isPresent()
         || result.reply() instanceof PromptReply.Implementation) {
       final String reason = state.failure().isPresent()

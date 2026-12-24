@@ -39,6 +39,10 @@ public final class ResponseContract {
     validator = FACTORY.getSchema(schema);
   }
 
+  public boolean sequential() {
+    return version.equals("sequential-v1");
+  }
+
   ObjectNode definition() {
     return requirements.deepCopy();
   }
@@ -122,7 +126,8 @@ public final class ResponseContract {
         case TEST_FEATURE -> PromptReply.FeatureReport.class;
         case MICRO_IMPLEMENTATION -> outcome.equals("escalate")
             ? PromptReply.Escalation.class : PromptReply.MicroImplementation.class;
-        case IMPLEMENTATION -> PromptReply.Implementation.class;
+        case IMPLEMENTATION -> sequential()
+            ? PromptReply.Sequential.class : PromptReply.Implementation.class;
         case MERGE, REVERT -> PromptReply.GitChange.class;
         case CANCEL -> PromptReply.Cancellation.class;
         case REPAIR -> PromptReply.Repair.class;

@@ -356,7 +356,12 @@ public final class BoardPromptService implements PromptGeneratorService {
     final List<PromptEngineChoice> engines = kind == ReplyKind.REWRITE
         ? RewriteEngines.choices(harnesses, values.engines()) : List.of();
     final RenderedPrompt rendered;
-    if (values.tests().isPresent()) {
+    if (values.sequential()) {
+      final ResponseContract contract = contracts.sequential();
+      final String text = catalog.batchInstructions(type, board.showWhip()) + "\n\n"
+          + template.render(values.fields(), replyFormat(contract));
+      rendered = new RenderedPrompt(type, text, contract);
+    } else if (values.tests().isPresent()) {
       final GoalVerification tests = values.tests().orElseThrow();
       final ResponseContract contract = contracts.forGoals(kind, tests.goals());
       final String text = catalog.instructions(type, board.showWhip()) + "\n\n"
@@ -397,7 +402,11 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     return new TicketValues(context.values(variables),
         kind == ReplyKind.REWRITE ? context.engines() : List.of(), version,
-        GoalVerification.read(store, input, kind), template.type().tracksKnowledge()
+        GoalVerification.read(store, input, kind),
+        kind == ReplyKind.IMPLEMENTATION && context.type() == TicketType.SEQUENTIAL
+            && input instanceof PromptInput.Saved saved
+            && !store.subtasks().progress(saved.id()).finished(),
+        template.type().tracksKnowledge()
             ? Optional.of(context.supplied(variables)) : Optional.empty());
   }
 
@@ -436,6 +445,6 @@ public final class BoardPromptService implements PromptGeneratorService {
 
   private record TicketValues(Map<String, String> fields, List<EngineChoice> engines,
                               KnowledgeVersion version, Optional<GoalVerification> tests,
-                              Optional<Set<UUID>> supplied) {
+                              boolean sequential, Optional<Set<UUID>> supplied) {
   }
 }
