@@ -56,6 +56,13 @@ public final class JobHistory {
       start = null;
     }
 
+    synchronized void interrupted(Instant at) {
+      // Restoring this run must not postpone the next check on each handover.
+      start = at;
+      finish(at, "Interrupted", "Application restart interrupted discovery. "
+          + "The next scheduled check will retry automatically.");
+    }
+
     public synchronized List<Run> list() {
       return List.copyOf(runs);
     }

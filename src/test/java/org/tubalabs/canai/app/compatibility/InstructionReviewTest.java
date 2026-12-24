@@ -11,9 +11,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,7 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.tubalabs.canai.app.ai.HarnessRunManager;
+import org.tubalabs.canai.app.ai.MeasuredRuns;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -39,7 +42,10 @@ import org.tubalabs.canai.app.restart.RestartPendingException;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSkills;
+import org.tubalabs.canai.app.usage.UsageHistory;
+import org.tubalabs.canai.app.usage.UsageTotals;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.integration.ai.AIModel;
@@ -73,6 +79,8 @@ class InstructionReviewTest {
   private final Map<String, String> files = new HashMap<>();
   private final List<HarnessRequest> calls = new ArrayList<>();
   private InstructionReview review;
+  private CanaiRuntimeDirectory runtime;
+  private UsageHistory usage;
   private ReviewedPublication publisher;
   private final RestartAdmission admission = new RestartAdmission();
   private Runnable onStart = () -> {};
@@ -101,7 +109,9 @@ class InstructionReviewTest {
       onStart.run();
       assertThat(request.access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
       assertThat(request.mcp().orElseThrow().leaseTimeout()).isEmpty();
-      final BoardMcpAccess.Scope scope = access.authorize(board.id(),
+      final String endpoint = request.mcp().get().endpoint().getPath();
+      final String boardId = endpoint.substring(endpoint.lastIndexOf('/') + 1);
+      final BoardMcpAccess.Scope scope = access.authorize(boardId,
           "Bearer " + request.mcp().get().token()).orElseThrow();
       assertThat(scope.revision()).contains(products.current().revision());
       assertThat(scope.implementation()).isEmpty();
@@ -122,11 +132,157 @@ class InstructionReviewTest {
       return new Snapshot(revision, selected, Map.of());
     });
     access.listening(8080);
-    final RepositoryDiscovery discovery = new RepositoryDiscovery(admission,
-        new HarnessRegistry(List.of(agent)), new CanaiRuntimeDirectory("", home.toString()),
-        new HarnessRunManager(settings, Optional.of(access)), git);
-    review = new InstructionReview(skills, settings, memories, git, discovery);
+    runtime = new CanaiRuntimeDirectory("", home.toString());
+    usage = new UsageHistory(runtime);
+    review = reopen();
     publisher = new ReviewedPublication(boards, settings, memories, skills, git, review);
+  }
+
+  private InstructionReview reopen() {
+    final RepositoryDiscovery discovery = new RepositoryDiscovery(admission,
+        new HarnessRegistry(List.of(agent)), runtime, new MeasuredRuns(settings, access, usage),
+        git);
+    return new InstructionReview(skills, settings, memories, git, discovery,
+        new ReviewStore(runtime, git));
+  }
+
+  @Test
+  void eachOwnerRestoresTheLatestBoardSpecificWarningWithCurrentEvidence() throws IOException {
+    final BoardBaseDbo other = board.toBuilder().id("second").build();
+    configure(other);
+    final MemoryDbo entry = products.createProduct("Returns", List.of("Shop"), "Refunds.");
+    files.put(ROOT, MENTION);
+    files.put("docs/rules.md", "No refunds.");
+    reply = root(MENTION, true);
+    review.inspect(other, false);
+    reply = json(false, List.of(authority(MENTION), new Section("docs/rules.md", "No refunds.",
+        Kind.CONFLICT, "Contradicts approved rule", entry.entryId().toString(), "", "")),
+        List.of("docs"));
+    final Result original = review.inspect(board, false);
+    final InstructionReview next = reopen();
+    assertThat(next.inspect(other, false).assessment().warning()).isFalse();
+    final Result restored = next.inspect(board, false);
+    assertThat(restored.reused()).isTrue();
+    assertThat(restored.assessment()).isEqualTo(original.assessment());
+    assertThat(restored.source()).isEqualTo(original.source());
+    assertThat(restored.assessment().sections().getLast().existing(restored.inputs().entries()))
+        .isEqualTo(entry);
+    assertThat(calls).hasSize(2);
+    reply = root(MENTION, true);
+    assertThat(next.inspect(board, true).reused()).isFalse();
+    review.clear();
+    revision = "b".repeat(40);
+    files.put("src/Main.java", "Unrelated");
+    final Result updated = review.inspect(board, false);
+    assertThat(updated.reused()).isTrue();
+    assertThat(updated.assessment().warning()).isFalse();
+    assertThat(updated.source().revision()).isEqualTo(revision);
+    assertThat(calls).hasSize(3);
+    verify(git, never()).publish(any(), any(), any(), any());
+  }
+
+  private void configure(BoardBaseDbo registration) throws IOException {
+    final Target target = skills.testing(board);
+    final BoardSettingsDbo defaults = settings.loadTicketDefaults(board);
+    when(memories.forBoard(registration)).thenReturn(products);
+    when(boards.find(registration.id())).thenReturn(Optional.of(registration));
+    when(skills.testing(registration)).thenReturn(target);
+    when(settings.loadTicketDefaults(registration)).thenReturn(defaults);
+  }
+
+  @Test
+  void savedAssessmentRequiresSameRepositoryBranchAndDesignEngine() throws IOException {
+    reply = json(false, List.of(), List.of());
+    review.inspect(board, false);
+    final BoardBaseDbo moved = board.toBuilder().gitPath("new-remote").build();
+    configure(moved);
+    assertThat(reopen().inspect(moved, false).reused()).isFalse();
+    when(skills.testing(moved)).thenReturn(new Target(runtime.path(), null, "next"));
+    assertThat(reopen().inspect(moved, false).reused()).isFalse();
+    when(settings.loadTicketDefaults(moved)).thenReturn(BoardSettingsDbo.builder()
+        .suggestedDesignEngine(Optional.of(DESIGN.toBuilder().mode(new AIModel("b")).build()))
+        .build());
+    assertThat(reopen().inspect(moved, false).reused()).isFalse();
+    assertThat(reopen().inspect(moved, false).reused()).isTrue();
+    assertThat(calls).hasSize(4);
+  }
+
+  @Test
+  void restorationTracksExaminedFilesNewInstructionsLocationsAndProducts() throws IOException {
+    files.put(ROOT, MENTION);
+    files.put("docs/guide", "Guide");
+    files.put("outside/rules", "Rules");
+    reply = json(false, List.of(authority(MENTION)), List.of("docs"));
+    review.inspect(board, false);
+    files.put("outside/rules", "Changed");
+    assertThat(reopen().inspect(board, false).reused()).isFalse();
+    files.put("docs/new/rules.md", "New");
+    assertThat(reopen().inspect(board, false).reused()).isFalse();
+    files.put("nested/AGENTS.md", "Instructions");
+    assertThat(reopen().inspect(board, false).reused()).isFalse();
+    files.remove("docs/guide");
+    assertThat(reopen().inspect(board, false).reused()).isFalse();
+    products.createProduct("Payment", List.of("Shop"), "Pay once.");
+    assertThat(reopen().inspect(board, false).reused()).isFalse();
+    assertThat(reopen().inspect(board, false).reused()).isTrue();
+    assertThat(calls).hasSize(6);
+  }
+
+  @Test
+  void rejectsDamagedIncompatibleAndSupersededAssessments() throws IOException {
+    files.put(ROOT, MENTION);
+    reply = root(MENTION, false);
+    assertThat(review.inspect(board, false).reused()).isFalse();
+    final Path file = runtime.path().resolve("instruction-reviews/shop/assessment.json");
+    final String valid = Files.readString(file);
+    final ReviewDbo saved = ReviewEvidence.JSON.readValue(valid, ReviewDbo.class);
+    for (final String invalid : List.of("{", valid + "{}", valid.replace(MENTION, "Invented"),
+        valid.replace("Review", "Tampered"), valid.replace(saved.criteria(), "older-criteria"),
+        valid.replace("\"version\":1", "\"version\":0"),
+        valid.replace("\"complete\":true", "\"complete\":false"))) {
+      Files.writeString(file, invalid);
+      assertThat(reopen().inspect(board, false).reused()).isFalse();
+      assertThat(Files.readString(file)).isEqualTo(valid);
+    }
+    assertThat(reopen().inspect(board, false).reused()).isTrue();
+    assertThat(calls).hasSize(8);
+  }
+
+  @Test
+  void incompleteManualResponseKeepsCompletedWarningAndFailsTheAttempt() throws IOException {
+    files.put(ROOT, MENTION);
+    reply = root(MENTION, false);
+    final Result warning = review.inspect(board, false);
+    reply = reply.replace("\"complete\":true", "\"complete\":false");
+    assertThatThrownBy(() -> review.inspect(board, true)).isInstanceOf(ReviewFailure.class);
+    assertThat(review.latest(board)).isEqualTo(warning);
+    final Result restored = reopen().inspect(board, false);
+    assertThat(restored.reused()).isTrue();
+    assertThat(restored.assessment()).isEqualTo(warning.assessment());
+    assertThat(calls).hasSize(2);
+    final long now = System.currentTimeMillis();
+    final UsageTotals totals = usage.report(board.id(), now - 60000, now + 1, Map.of()).totals;
+    assertThat(totals.attempts).isEqualTo(2);
+    assertThat(totals.failed).isOne();
+    assertThat(totals.interrupted).isZero();
+  }
+
+  @Test
+  void scheduledDiscoveryResumesWhenTheOriginalIntervalExpires() throws IOException {
+    final ReviewStore store = new ReviewStore(runtime, git);
+    store.interrupted(new InstructionReview.Inputs(board, "test", DESIGN, Map.of()));
+    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.DEFAULTS);
+    assertThatThrownBy(() -> reopen().inspect(board, false)).isInstanceOf(ReviewDeferred.class);
+    assertThat(calls).isEmpty();
+    final Path file = runtime.path().resolve("instruction-reviews/shop/interrupted.json");
+    final ObjectNode receipt = (ObjectNode) ReviewEvidence.JSON.readTree(Files.readString(file));
+    Files.writeString(file, receipt.put("at", Instant.now().minusSeconds(3601).toEpochMilli())
+        .toString());
+    reply = json(false, List.of(), List.of());
+    assertThat(reopen().inspect(board, false).reused()).isFalse();
+    assertThat(file).doesNotExist();
+    assertThat(reopen().inspect(board, false).reused()).isTrue();
+    assertThat(calls).hasSize(1);
   }
 
   @Test
@@ -269,6 +425,34 @@ class InstructionReviewTest {
     assertThatThrownBy(() -> review.inspect(board, false)).hasMessageContaining("input limit")
         .hasMessageNotContaining("secret-value");
     assertThat(review.latest(board)).isNull();
+  }
+
+  @Test
+  void restoredWarningRequiresExplicitAndCurrentMigrationRequest() throws IOException {
+    files.put("Shop.md", "Pay once.");
+    reply = json(false, List.of(), List.of());
+    review.inspect(board, false);
+    final InstructionReview next = reopen();
+    final Result restored = next.inspect(board, false);
+    assertThat(restored.reused()).isTrue();
+    assertThat(calls).singleElement().satisfies(request ->
+        assertThat(request.prompt()).doesNotContain("Analyze migration"));
+    revision = "b".repeat(40);
+    assertThatThrownBy(() -> next.migrate(board, restored.id())).hasMessageContaining("changed");
+    assertThat(calls).hasSize(1);
+    final Result refreshed = next.inspect(board, false);
+    reply = json(false, List.of(new Section("Shop.md", "Pay once.", Kind.PRODUCT,
+        "New rule", "", "Payment", "Shop")), List.of());
+    final Result migration = next.migrate(board, refreshed.id());
+    assertThat(calls).hasSize(2);
+    assertThat(calls.getLast().prompt()).contains("Analyze migration");
+    final MigrationPlan plan = MigrationPlan.preview(migration, Set.of(0));
+    assertThat(products.getMemories()).isEmpty();
+    assertThat(reopen().inspect(board, false).assessment()).isEqualTo(restored.assessment());
+    products.createProduct("Returns", List.of("Shop"), "Allow returns.");
+    assertThatThrownBy(() -> publisher.publish(board, plan))
+        .isInstanceOf(IllegalStateException.class);
+    verify(git, never()).publish(any(), any(), any(), any());
   }
 
   @Test

@@ -14,6 +14,7 @@ import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.compatibility.InstructionReview;
 import org.tubalabs.canai.app.compatibility.InstructionReview.Result;
+import org.tubalabs.canai.app.compatibility.ReviewDeferred;
 import org.tubalabs.canai.app.compatibility.ReviewFailure;
 import org.tubalabs.canai.app.dream.DreamMaintenance;
 import org.tubalabs.canai.app.jobs.JobHistory.History;
@@ -67,8 +68,14 @@ public class BoardJobs {
         try (reservation) {
           try {
             execute(board, job, manual, runs);
+          } catch (final ReviewDeferred deferred) {
+            runs.interrupted(deferred.interruptedAt());
           } catch (final RestartPendingException restart) {
-            runs.defer();
+            if (job == BoardJob.COMPATIBILITY) {
+              runs.interrupted(Instant.now());
+            } else {
+              runs.defer();
+            }
           } catch (final IOException | RuntimeException e) {
             runs.finish(Instant.now(), "Failed", job == BoardJob.COMPATIBILITY
                 ? ReviewFailure.explain(e) : "Check configuration and retry.");
