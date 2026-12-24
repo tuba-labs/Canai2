@@ -1,1 +1,1 @@
-app/notification/delivery/MatrixDeliveryTest.java — Signal receipt and handover phases directly. Preserve delivery ownership across restart.
+app/ticket/cleanup/TicketWorkspaceCleanupTest.java — Control rename and disposal separately to prove when a fix can start.
