@@ -28,7 +28,7 @@
         </option>
         <option value="YOLO" th:if="${(yolo != null && yolo.enabled && recoveryDraft == null) || form.ticketType == 'YOLO'}"
                 th:selected="${form.ticketType == 'YOLO'}">
-          <span>YOLO · unrestricted Codex access</span>
+          <span>YOLO</span>
           <svg th:replace="~{fragments/tickets :: typeIcon('YOLO')}"></svg>
         </option>
         <option th:if="${recoveryDraft == null}" value="TEST_FEATURE"
