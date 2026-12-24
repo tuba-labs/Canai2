@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Make Canai’s views consistent with the UI design skill</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-24T16:42:45.179631600Z">24 Dec 2026 · 16:42 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Make Canai’s views consistent with the UI design skill</h1>
+    <div class="meta">
+      <span>CA-261223-QFK3E5</span>
+      <a href="CA-261223-QFK3E5-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Canai now uses more consistent controls across the board, tickets, Investigations, settings and reviews. Short lists of choices appear as labelled options you can select directly, and layouts adapt to smaller screens.</p>
+      <p>Ticket suggestions put registration options together and make Register ticket the clear next action. Editing and rejection are separate, with confirmation before a suggestion is rejected.</p>
+      <p>Forms now bring you to the field that needs attention and retain recoverable edits. Submission progress stays visible until Canai confirms the result, including when sending Investigation messages or approving plans.</p>
+      
+      <figure>
+        <a href="CA-261223-QFK3E5-1-0.png">
+          <img src="CA-261223-QFK3E5-1-0.png" alt="Wide ticket suggestion with registration options on the left and separated Reject suggestion, Edit ticket and Register ticket actions on the right.">
+        </a>
+        <figcaption>Wide ticket suggestion with registration options on the left and separated Reject suggestion, Edit ticket and Register ticket actions on the right.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261223-QFK3E5-1-1.png">
+          <img src="CA-261223-QFK3E5-1-1.png" alt="Narrow ticket suggestion with registration options above the action buttons in keyboard order.">
+        </a>
+        <figcaption>Narrow ticket suggestion with registration options above the action buttons in keyboard order.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-24T16:42:42.327589400Z">24 Dec 2026 · 16:42 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A wide editable suggestion card shows Mark ready, Skip design and AI tests on the left and Reject suggestion, Edit ticket and Register ticket on the right in one row. There is extra space after Reject suggestion. Edit ticket is secondary and only Register ticket is primary. Narrow cards wrap options first, in keyboard order.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Editing, selecting multiple suggestions, registering singly or in bulk, rejecting and undoing rejection preserve type-specific options and prerequisites. Existing historical cards remain intact.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ticket creation, backlog, YOLO and maintenance reviews separate Reject from Request changes and put approval last. Category reviews show Reject before Approve merge. Enter never unintentionally rejects, deletes, publishes or approves.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Single-choice fields with 2–6 meaningful options show all choices as labelled native radio segments. Five choices plus Other show six radios; six plus Other use a larger list. A meaningful empty default counts, a prompt does not, and temporary filtering or disabling does not change the control type. Independent flags and multiple selections remain checkboxes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Keyboard navigation, refresh and polling retain the appropriate focus and selection, including the Ready for RC filter. Reset restores defaults, initially unanswered fields remain unanswered where applicable, and disabled and locked states are respected.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Each single-choice submission sends the expected name/value once. Filter and save timing remain unchanged. Arrow keys never commit a write, including a priority change or test verdict.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Browser and server validation reveal the affected sections, link errors to their fields alongside help and focus the first invalid control after unlocking. Correction clears stale errors. Unrelated alerts and form-level failures do not become field errors.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Recoverable failures retain safe branch and discovery inputs, ticket creation options, current interview answers, comments and goal responses. Credentials and sensitive uploads are excluded from restored server-side form data. The application never repopulates file inputs and explains any required re-entry. Client-side validation need not clear an existing browser file selection.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A failed Dreaming review retains the current finding and draft. The next finding becomes active only after server confirmation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>After a confirmed category submission rejection, Apply reflects the current form’s validity and focus returns. A successful merge offers an accessible completion heading and Close action. An uncertain result directs the user to check the latest state before retrying.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Dialogs announce their visible headings, start with appropriate focus and return focus on close. The context picker returns focus to Add context or the composer according to how it opened.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Destructive confirmations identify affected items, explain consequences, preserve applicable counts and warnings and initially focus the safe choice. Investigation deletion includes the title and focuses Keep investigation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Release drafts emphasise Save changes when editing and Start release when creating. Reject RC is separated from Approve RC. Template deletion, notification removal or restoration and YouTube disconnection are visually separated from their non-destructive alternatives.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Send, live steering and approvals show one modal from session checks through response completion. Inline progress begins only after a confirmed recoverable handoff. Duplicate submissions and unsafe dismissal are prevented.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Slow disposable reads use delayed progress, polling stays quiet and streams and downloads remain guarded until complete. Supported cancellation, failures and uncertain outcomes restore safe controls and focus without replaying writes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ask AI and release progress use named, full-width green native indicators at 0.8rem height and respect reduced motion. Known totals and estimates are retained, unknown values are omitted and meaningful activity changes are announced without timer ticks.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>In both themes, with long content at wide and narrow widths, settings, action rows and segments remain usable without clipping focus or overflowing the page. Small choice groups do not scroll internally. Only genuinely wide content scrolls horizontally within its wrapper.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Centred pages retain full-width navigation and Back to board before the heading. No color shows a blank swatch and value while checked and restores the selected colour when unchecked.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
