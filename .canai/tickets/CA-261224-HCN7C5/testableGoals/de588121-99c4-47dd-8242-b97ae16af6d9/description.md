@@ -1,0 +1,1 @@
+Migration does not retire the old layout if validation of converted records or binary references fails.

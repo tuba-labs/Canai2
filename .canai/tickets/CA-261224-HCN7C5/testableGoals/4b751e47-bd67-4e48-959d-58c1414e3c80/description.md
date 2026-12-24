@@ -1,0 +1,1 @@
+The documented rollback procedure restores the original ticket layout from the retained backup.

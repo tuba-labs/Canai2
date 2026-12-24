@@ -1,0 +1,1 @@
+The offline script converts active and archived tickets, including locally stored records, preserving their current state and recorded history without inventing past actions.

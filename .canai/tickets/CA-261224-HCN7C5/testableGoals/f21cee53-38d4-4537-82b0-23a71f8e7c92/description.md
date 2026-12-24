@@ -1,0 +1,1 @@
+Attachment and image bytes are stored outside the event file and can be retrieved byte-for-byte through their event references.

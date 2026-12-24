@@ -1,0 +1,1 @@
+Concurrent writes preserve transaction boundaries without losing committed changes.

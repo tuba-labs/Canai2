@@ -1,0 +1,1 @@
+Replay reconstructs complete prompt exchanges with exact prompt and response text, metadata and request-response relationships.
