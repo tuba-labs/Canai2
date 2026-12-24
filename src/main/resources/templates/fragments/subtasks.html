@@ -70,7 +70,7 @@
     <details class="subtask-row" th:each="row : ${list.rows}"
              th:with="current=${!list.state.finished() && row.number == list.state.item()}"
              th:id="${current ? 'current-subtask' : null}">
-      <summary th:attr="aria-current=${current ? 'step' : null}">
+      <summary th:attr="data-status=${row.status}, aria-current=${current ? 'step' : null}">
         <span class="subtask-heading">
           <span th:text="|${row.number}. ${row.name}|"></span>
           <span class="subtask-state">

@@ -133,7 +133,20 @@
     </section>
     <section id="slowest-tests" aria-labelledby="test-title">
       <div class="board-heading">
-        <h2 id="test-title">Slowest tests</h2>
+        <div class="test-heading">
+          <h2 id="test-title">Slowest tests</h2>
+          <span id="test-help" tabindex="0" role="note" aria-label="How tests are ranked"
+                aria-describedby="test-tip">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M12 7v6m0 4v0"/>
+            </svg>
+            <span id="test-tip" role="tooltip">Each test is ranked by its average time across
+              its five most recent measurements, or all if fewer than five are available.
+              The selected dashboard period does not affect the ranking.</span>
+          </span>
+        </div>
         <span id="test-coverage"></span>
         <div id="test-pages" hidden>
           <button type="button" class="secondary-action" id="test-previous">Previous</button>

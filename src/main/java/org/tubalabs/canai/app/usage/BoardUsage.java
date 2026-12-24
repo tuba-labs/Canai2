@@ -11,11 +11,12 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Consumer;
+import java.util.UUID;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 
@@ -105,12 +106,34 @@ final class BoardUsage {
     return dates;
   }
 
-  synchronized UsageReport report(long from, long to, Map<String, String> filters)
-      throws IOException {
+  UsageReport report(long from, long to, Map<String, String> filters) throws IOException {
     final UsageReport result = new UsageReport(filters);
+    final Set<UUID> attempts = new HashSet<>();
+    collect(from, to, result, attempts);
+    // Reading case files for completed attempts need not block new usage writes.
+    attempts.forEach(id -> result.tests.read(directory, id));
+    return result;
+  }
+
+  private synchronized void collect(long from, long to, UsageReport result, Set<UUID> attempts)
+      throws IOException {
     final Queues active = queues();
-    result.incomplete = !read(from, to, result::accept,
-        summary -> result.tests(directory, from, to, summary));
+    final Set<LocalDate> period = sources(from, to);
+    final UsageReader reader = new UsageReader(from, to);
+    result.incomplete = !read(period, (source, summary) -> {
+      result.collectTests(summary, attempts);
+      return reader.read(source, summary, result::accept);
+    });
+    try {
+      final Set<LocalDate> otherDays = logDates();
+      otherDays.removeAll(period);
+      result.tests.partial |= !read(otherDays, (source, summary) -> {
+        result.collectTests(summary, attempts);
+        return !summary.incomplete();
+      });
+    } catch (final IOException | RuntimeException unavailable) {
+      result.tests.partial = true;
+    }
     for (final UsageDbo open : active.tickets().values()) {
       if (open.start() >= to) {
         continue;
@@ -118,24 +141,25 @@ final class BoardUsage {
       UsageSlices.split(open.toBuilder().end(to).build(), from, to)
           .forEach((time, totals) -> result.accept(time, open.dimensions(), totals, Map.of()));
     }
-    return result;
   }
 
   synchronized boolean read(long from, long to, UsageReader.Sink sink) throws IOException {
-    return read(from, to, sink, ignored -> {});
+    final UsageReader reader = new UsageReader(from, to);
+    return read(sources(from, to), (source, summary) -> reader.read(source, summary, sink));
   }
 
-  private boolean read(long from, long to, UsageReader.Sink sink,
-      Consumer<UsageSummaryDbo> tests) throws IOException {
+  @FunctionalInterface
+  private interface SummaryReader {
+    boolean read(UsageLog source, UsageSummaryDbo summary) throws IOException;
+  }
+
+  private boolean read(Set<LocalDate> dates, SummaryReader reader) {
     boolean complete = !incomplete && Files.notExists(directory.resolve("incomplete"));
-    final UsageReader reader = new UsageReader(from, to);
-    for (final LocalDate date : sources(from, to)) {
+    for (final LocalDate date : dates) {
       final UsageLog source = day(date);
       if (Files.exists(source.log)) {
         try {
-          final UsageSummaryDbo summary = source.load();
-          complete &= reader.read(source, summary, sink);
-          tests.accept(summary);
+          complete &= reader.read(source, source.load());
         } catch (final IOException | RuntimeException unavailable) {
           complete = false;
         }
@@ -160,13 +184,18 @@ final class BoardUsage {
     return result;
   }
 
-  void maintain() throws IOException {
+  private Set<LocalDate> logDates() throws IOException {
     try (final Stream<Path> files = Files.list(directory)) {
-      for (final Path file : files.filter(path -> path.getFileName().toString()
-          .matches("[0-9]{4}-[0-9]{2}-[0-9]{2}\\.jsonl")).toList()) {
-        synchronized (this) {
-          day(LocalDate.parse(file.getFileName().toString().substring(0, 10))).load();
-        }
+      return new HashSet<>(files.map(path -> path.getFileName().toString())
+          .filter(name -> name.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}\\.jsonl"))
+          .map(name -> LocalDate.parse(name.substring(0, 10))).toList());
+    }
+  }
+
+  void maintain() throws IOException {
+    for (final LocalDate date : logDates()) {
+      synchronized (this) {
+        day(date).load();
       }
     }
   }

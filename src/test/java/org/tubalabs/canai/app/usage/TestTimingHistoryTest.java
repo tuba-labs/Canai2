@@ -40,13 +40,18 @@ class TestTimingHistoryTest {
   }
 
   private void save(String board, String category, long at, int... seconds) throws Exception {
+    saveTest(board, category, "store.Cache", at, seconds);
+  }
+
+  private void saveTest(String board, String category, String suite, long at, int... seconds)
+      throws Exception {
     final UsageDbo attempt = attempt(category, at - 100);
     final Path folder = Files.createDirectories(root.resolve("board-usage").resolve(board));
     final TestTimingSession session = new TestTimingSession(attempt.id(), root,
         Clock.fixed(Instant.ofEpochMilli(at), ZoneOffset.UTC));
     for (int run = 1; run <= seconds.length; run++) {
       session.report(folder, run, "begin", null);
-      final Batch batch = new Batch(1, false, List.of(measured("store.Cache", seconds[run - 1])));
+      final Batch batch = new Batch(1, false, List.of(measured(suite, seconds[run - 1])));
       session.report(folder, run, "cases", batch);
       session.report(folder, run, "cases", batch);
     }
@@ -57,7 +62,7 @@ class TestTimingHistoryTest {
   }
 
   @Test
-  void countsRerunsAcrossRestartAndUsesMeasurementTimeAndAttemptFilters() throws Exception {
+  void countsRerunsAcrossRestartAndAppliesAttemptFiltersAcrossPeriodBoundaries() throws Exception {
     final long boundary = 86_400_000;
     save("one", "Web", boundary - 1, 2, 6);
     save("two", "Web", boundary - 1, 90);
@@ -68,18 +73,55 @@ class TestTimingHistoryTest {
     assertThat(history.report("one", from, to, Map.of()).tests.rows()).containsExactly(first);
     save("one", "Api", boundary, 6);
     final UsageHistory after = restart();
-    assertThat(after.report("one", from, boundary, Map.of()).tests.rows()).containsExactly(first);
+    final Row combined = new Row("store.Cache#loads", 3, 14000.0 / 3, 6000, 14000);
+    assertThat(after.report("one", from, boundary, Map.of()).tests.rows())
+        .containsExactly(combined);
     assertThat(after.report("one", from, boundary, Map.of()).choices.get("Category"))
         .contains("Web");
     assertThat(after.report("one", from, to, Map.of("Category", "Web", "Effort", "HIGH",
         "Model", "demo", "Work type", "IMPLEMENTATION", "Harness", "fixture")).tests.rows())
         .containsExactly(first);
     assertThat(after.report("one", boundary, to, Map.of()).tests.rows())
-        .containsExactly(new Row("store.Cache#loads", 1, 6000, 6000, 6000));
+        .containsExactly(combined);
     assertThat(after.report("one", from, to, Map.of("Category", "All cases")).tests.rows())
-        .containsExactly(new Row("store.Cache#loads", 3, 14000.0 / 3, 6000, 14000));
+        .containsExactly(combined);
     assertThat(after.report("two", from, to, Map.of()).tests.rows().getFirst().runs()).isOne();
     assertThat(after.report("one", from, to, Map.of("Harness", "other")).tests.rows()).isEmpty();
+  }
+
+  @Test
+  void ranksEachTestByItsLatestFiveEvenMonthsAfterActivity() throws Exception {
+    final long day = 86_400_000L;
+    final Path source = Files.writeString(root.resolve("Search.java"), "class Search {}");
+    saveTest("one", "Web", "Search", day, 3);
+    Files.writeString(source, "class Search { int revision; }");
+    saveTest("one", "Web", "Search", day + 1000, 5);
+    save("one", "Web", day * 3, 3, 4, 5);
+    save("one", "Web", day * 2, 60, 1, 2);
+    save("two", "Web", day * 4, 90, 90, 90, 90, 90);
+
+    final UsageHistory history = restart();
+    final UsageReport active = history.report("one", 0, day * 5, Map.of());
+    final UsageReport quiet = history.report("one", day * 120, day * 120 + 900_000, Map.of());
+    assertThat(active.totals.attempts).isEqualTo(4);
+    assertThat(active.tests.rows()).containsExactly(
+        new Row("Search#loads", 2, 4000, 5000, 8000),
+        new Row("store.Cache#loads", 5, 3000, 5000, 15000));
+    assertThat(quiet.totals.attempts).isZero();
+    assertThat(quiet.groups).isEmpty();
+    assertThat(quiet.tests.rows()).isEqualTo(active.tests.rows());
+    assertThat(quiet.choices.get("Category")).contains("Web");
+  }
+
+  @Test
+  void limitsMeasurementsAfterFilteringAndPreservesOlderMatches() throws Exception {
+    save("one", "Web", 1000, 60, 1, 2, 3, 4, 5);
+    save("one", "Api", 2000, 9, 9, 9, 9, 9);
+    final UsageHistory history = restart();
+    assertThat(history.report("one", 0, 3000, Map.of()).tests.rows())
+        .containsExactly(new Row("store.Cache#loads", 5, 9000, 9000, 45000));
+    assertThat(history.report("one", 0, 3000, Map.of("Category", "Web")).tests.rows())
+        .containsExactly(new Row("store.Cache#loads", 5, 3000, 5000, 15000));
   }
 
   @Test
