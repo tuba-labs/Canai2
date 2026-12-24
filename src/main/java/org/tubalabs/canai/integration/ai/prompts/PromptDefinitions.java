@@ -37,6 +37,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition knowledgeAuditPrompt() {
+    return new PromptDefinition(PromptType.KNOWLEDGE_AUDIT, ReplyKind.KNOWLEDGE_AUDIT);
+  }
+
+  @Bean
   PromptDefinition factRewritePrompt() {
     return new PromptDefinition(PromptType.FACT_REWRITE, ReplyKind.FACT);
   }

@@ -295,6 +295,17 @@ public final class BoardPromptService implements PromptGeneratorService {
         || input instanceof PromptInput.Dream) {
       throw new IllegalArgumentException("Dreaming requires a maintenance scope.");
     }
+    if (kind == ReplyKind.KNOWLEDGE_AUDIT && input instanceof PromptInput.Audit audit) {
+      if (settings.get().knowledgeDisabled()) {
+        throw new IllegalStateException("Knowledge is disabled.");
+      }
+      return assemble(original, Map.of("auditEntries", audit.entries(),
+          "maxFactCharacters", Integer.toString(audit.maxFactCharacters())),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (kind == ReplyKind.KNOWLEDGE_AUDIT || input instanceof PromptInput.Audit) {
+      throw new IllegalArgumentException("An audit requires the selected entries.");
+    }
     if (kind == ReplyKind.FACT && input instanceof PromptInput.Fact fact) {
       return assemble(original, Map.of("entryText", fact.entryText(),
           "maxFactCharacters", Integer.toString(fact.maxFactCharacters())),

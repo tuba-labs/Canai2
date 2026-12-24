@@ -7,6 +7,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 public enum PromptType {
   TICKET_REWRITE,
   FACT_REWRITE,
+  KNOWLEDGE_AUDIT,
   INSTRUCTION_DRAFT,
   DREAMING,
   CODE_HEALTH,

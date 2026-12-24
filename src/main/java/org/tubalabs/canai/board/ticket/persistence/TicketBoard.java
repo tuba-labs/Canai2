@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -107,6 +108,22 @@ final class TicketBoard implements TicketRecordStore {
       return locks.tryWriting(ids, operation);
     } finally {
       indexLock.readLock().unlock();
+    }
+  }
+
+  boolean awaitCheckpoint(IoSupplier<Boolean> operation) throws IOException {
+    try {
+      if (!indexLock.writeLock().tryLock(2, TimeUnit.SECONDS)) {
+        return false;
+      }
+    } catch (final InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException("Interrupted while waiting for ticket edits.", e);
+    }
+    try {
+      return operation.get();
+    } finally {
+      indexLock.writeLock().unlock();
     }
   }
 
