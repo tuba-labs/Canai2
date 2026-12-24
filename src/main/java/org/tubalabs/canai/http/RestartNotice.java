@@ -1,9 +1,10 @@
 package org.tubalabs.canai.http;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Comparator;
 import java.util.Map;
-import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.tubalabs.canai.app.restart.RestartAdmission.PendingOperation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 import org.tubalabs.canai.app.restart.RestartAdmission.Status;
 
@@ -23,7 +24,7 @@ record RestartNotice(Status status, String heading, String detail) {
       case NORMAL -> status.acceptingWork() ? new RestartNotice(status, "", "") : waiting(status);
       case TICKETS -> waiting(status);
       case AI -> new RestartNotice(status, "Restart pending",
-          "Finishing " + describe(status.operations()) + ". " + restrictions(status));
+          "Finishing " + describe(status.pendingOperations()) + ". " + restrictions(status));
       case RESTARTING -> new RestartNotice(status, "Canai is restarting",
           "Changes are temporarily disabled. We’ll reconnect automatically.");
     };
@@ -50,26 +51,34 @@ record RestartNotice(Status status, String heading, String detail) {
         : "Resume work in App settings to start new tickets.";
   }
 
-  private static String describe(Map<Operation, Integer> operations) {
-    final List<String> parts = new ArrayList<>();
-    for (final Operation operation : Operation.values()) {
-      final int count = operations.getOrDefault(operation, 0);
-      if (count > 0) {
-        final String label = switch (operation) {
-          case INVESTIGATION -> "investigation message";
-          case RETRY -> "investigation retry request";
-          case SUGGESTION -> "ticket suggestion request";
-          case REWRITE -> "ticket rewrite";
-          case DREAM_UPDATE -> "Dreaming knowledge update";
-          case FACT_REWRITE -> "fact rewrite";
-          case CATEGORY_DISCOVERY -> "category scan";
-          case INSTRUCTION_DRAFT -> "instruction draft";
-          case PRICING -> "pricing suggestion";
-          case ADVICE -> "advice request";
-        };
-        parts.add(count + " " + (count == 1 ? label : label + "s"));
-      }
+  private static String describe(Map<PendingOperation, Integer> operations) {
+    final Comparator<PendingOperation> order = Comparator.comparing(PendingOperation::operation)
+        .thenComparing(PendingOperation::boardName).thenComparing(PendingOperation::boardId);
+    return operations.entrySet().stream().sorted(Map.Entry.comparingByKey(order))
+        .map(entry -> describe(entry.getKey(), entry.getValue(), operations.keySet()))
+        .collect(Collectors.joining(", "));
+  }
+
+  private static String describe(PendingOperation pending, int count, Set<PendingOperation> all) {
+    final String label = switch (pending.operation()) {
+      case INVESTIGATION -> "investigation message";
+      case RETRY -> "investigation retry request";
+      case SUGGESTION -> "ticket suggestion request";
+      case REWRITE -> "ticket rewrite";
+      case DREAM_UPDATE -> "Dreaming knowledge update";
+      case FACT_REWRITE -> "fact rewrite";
+      case CATEGORY_DISCOVERY -> "category scan";
+      case INSTRUCTION_DRAFT -> "instruction draft";
+      case PRICING -> "pricing suggestion";
+      case ADVICE -> "advice request";
+    };
+    final String work = count + " " + (count == 1 ? label : label + "s");
+    if (pending.boardId().isEmpty()) {
+      return work;
     }
-    return String.join(", ", parts);
+    final boolean ambiguous = all.stream().anyMatch(other ->
+        other.boardName().equals(pending.boardName())
+            && !other.boardId().equals(pending.boardId()));
+    return work + " on " + pending.boardName() + (ambiguous ? " (" + pending.boardId() + ")" : "");
   }
 }

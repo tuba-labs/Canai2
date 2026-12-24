@@ -28,7 +28,7 @@ public class CategoryDiscovery {
   public int discover(BoardBaseDbo board) throws IOException {
     memories.requireEnabled(board);
     try (final RestartAdmission.Permit permit = admission.interactive(
-        RestartAdmission.Operation.CATEGORY_DISCOVERY)) {
+        RestartAdmission.Operation.CATEGORY_DISCOVERY, board)) {
       final CategoryConsolidation queue = new CategoryConsolidation(tickets.forBoard(board),
           memories.forBoard(board));
       final CategoryScan scan = queue.scan();

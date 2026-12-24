@@ -62,7 +62,7 @@ class FactRewriteController {
   }
 
   private ResponseEntity<?> rewrite(BoardBaseDbo board, Preview preview) {
-    try (final Permit permit = admission.interactive(Operation.FACT_REWRITE)) {
+    try (final Permit permit = admission.interactive(Operation.FACT_REWRITE, board)) {
       if (!startup.ready()) {
         return error(HttpStatus.SERVICE_UNAVAILABLE, "Board setup is incomplete.");
       }

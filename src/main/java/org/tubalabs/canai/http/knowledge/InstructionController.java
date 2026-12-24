@@ -54,7 +54,7 @@ class InstructionController {
       @RequestHeader("X-Canai-Token") String token, @RequestBody Draft draft) throws IOException {
     FormToken.require(session, token, "Reopen the instruction editor.");
     final BoardBaseDbo board = page.board(id);
-    try (final Permit permit = admission.interactive(Operation.INSTRUCTION_DRAFT)) {
+    try (final Permit permit = admission.interactive(Operation.INSTRUCTION_DRAFT, board)) {
       if (!startup.ready()) {
         return error(HttpStatus.SERVICE_UNAVAILABLE, "Board setup is incomplete.");
       }
