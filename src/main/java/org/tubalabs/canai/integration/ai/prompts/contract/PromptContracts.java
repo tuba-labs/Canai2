@@ -124,13 +124,18 @@ public final class PromptContracts {
         exports ? "category-discussion-v4" : "category-discussion-basic-v1", schema);
   }
 
-  public ResponseContract withDrafts(ResponseContract chat, List<PromptEngineChoice> engines) {
+  public ResponseContract withProposals(ResponseContract chat,
+      List<PromptEngineChoice> engines) {
     final ObjectNode drafts = TicketDraftSchema.input(engines);
     final ObjectNode schema = chat.definition();
     schema.set("$defs", drafts.required("$defs"));
     schema.withObject("/properties").set("tickets", drafts.at("/properties/tickets"));
+    final ObjectNode plan = schemas.get(ReplyKind.BACKLOG_PLAN).json();
+    schema.withObject("/$defs").setAll(plan.withObject("/$defs"));
+    schema.withObject("/properties").set("plan", plan.at("/properties/plan"));
+    schema.putObject("not").putArray("required").add("tickets").add("plan");
     final String version = schema.at("/properties").has("categoryChange")
-        ? "category-discussion-v5" : "investigation-chat-v4";
+        ? "category-discussion-v6" : "investigation-chat-v5";
     return new ResponseContract(ReplyKind.INVESTIGATION_CHAT, version, schema);
   }
 

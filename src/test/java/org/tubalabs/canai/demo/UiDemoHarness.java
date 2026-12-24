@@ -223,19 +223,18 @@ final class UiDemoHarness implements Harness {
 
   private static HarnessResult suggestion(HarnessRequest request) {
     final Matcher limit = Pattern.compile("Maximum tickets: (\\d+)\\.").matcher(request.prompt());
-    if (request.prompt().contains("Call propose_backlog_plan once.") && limit.find()) {
-      stage(request, "propose_backlog_plan", """
-          {"objective":"Keep the board filter","consequences":"Register one ticket.",
-           "maximum":%s,"create":["IMPLEMENTATION"],"targets":[],"priorities":[],
-           "categories":[],"dependencies":[],"assignments":[]}
-          """.formatted(limit.group(1)));
-    } else {
-      return new HarnessResult("{\"tickets\":[" + REWRITE.strip().replaceFirst("}$",
-          ", \"attachmentIds\":[], \"dependsOn\":[], \"dependsOnTicketIds\":[]}") + "]}",
-          Optional.of(ENGINE), Optional.empty(), Optional.of(UUID.randomUUID()));
+    if (request.prompt().contains("backlog-plan-v1") && limit.find()) {
+      return new HarnessResult("""
+          {"answer":"Restore filters.","plan":{"estimate":1,"assignments":[],"scope":{
+          "objective":"Keep the board filter","consequences":"Register one ticket.",
+          "maximum":%s,"create":["IMPLEMENTATION"],"targets":[],"priorities":[],
+          "categories":[],"dependencies":[]}}}
+          """.formatted(limit.group(1)), Optional.of(ENGINE), Optional.empty(),
+          Optional.of(UUID.randomUUID()));
     }
-    return new HarnessResult("{\"answer\":\"Ready for review.\"}", Optional.of(ENGINE),
-        Optional.empty(), Optional.of(UUID.randomUUID()));
+    return new HarnessResult("{\"tickets\":[" + REWRITE.strip().replaceFirst("}$",
+        ", \"attachmentIds\":[], \"dependsOn\":[], \"dependsOnTicketIds\":[]}") + "]}",
+        Optional.of(ENGINE), Optional.empty(), Optional.of(UUID.randomUUID()));
   }
 
   private static void stage(HarnessRequest request, String tool, String arguments) {

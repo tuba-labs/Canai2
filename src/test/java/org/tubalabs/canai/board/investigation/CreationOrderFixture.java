@@ -36,9 +36,9 @@ abstract class CreationOrderFixture extends TicketRepositoryFixture {
     final ExchangeDbo plan = ExchangeDbo.begin(turn, 1).toBuilder()
         .status(ExchangeDbo.Status.COMPLETED).build();
     chat = new Conversation(header, List.of(new Conversation.Turn(message, "", List.of(), plan,
-        "Estimated tickets: 1000", List.of(), List.of(), List.of(), List.of(plan), List.of(),
+        "Plant trees", List.of(), List.of(), List.of(), List.of(plan), List.of(),
         Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
-        List.of(assignments), List.of(), List.of())));
+        List.of(assignments), List.of(), List.of(), 1000)));
     final TicketCreation creation = investigations.creation(chat, turn);
     creation.save(creation.read().toBuilder().status(Status.RUNNING).user("Reviewer").build());
     return creation;

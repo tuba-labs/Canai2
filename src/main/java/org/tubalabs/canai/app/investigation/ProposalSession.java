@@ -119,7 +119,16 @@ public final class ProposalSession implements AutoCloseable {
 
   // The harness closes tool access before returning the final reply.
   synchronized void accept(PromptReply reply) throws IOException {
-    if (reply instanceof PromptReply.Answer answer && !answer.tickets().isEmpty()) {
+    if (!(reply instanceof PromptReply.Answer answer)) {
+      return;
+    }
+    if (answer.plan() != null) {
+      if (!allowed(Tool.PROPOSE_BACKLOG_PLAN)) {
+        throw new InvestigationConflict("Backlog proposals unavailable.");
+      }
+      acceptPlan(answer.plan().scope(), answer.plan().assignments());
+    }
+    if (!answer.tickets().isEmpty()) {
       if (!allowed(Tool.STAGE_TICKET_DRAFTS)) {
         throw new InvestigationConflict("Ticket drafts unavailable.");
       }
@@ -190,9 +199,15 @@ public final class ProposalSession implements AutoCloseable {
 
   public synchronized void stage(BoardBaseDbo target, PlanScope value, List<Assignment> assignments)
       throws IOException {
-    check(target, Tool.PROPOSE_BACKLOG_PLAN, drafts.isEmpty()
-        && plan.map(item -> item.scope().equals(value) && item.assignments().equals(assignments))
-            .orElse(true));
+    check(target, Tool.PROPOSE_BACKLOG_PLAN, true);
+    acceptPlan(value, assignments);
+  }
+
+  private void acceptPlan(PlanScope value, List<Assignment> assignments) throws IOException {
+    if (drafts.isPresent() || plan.filter(item -> !item.scope().equals(value)
+        || !item.assignments().equals(assignments)).isPresent()) {
+      throw new InvestigationConflict("Different proposal already staged.");
+    }
     if (plan.isEmpty()) {
       if (!assignments.isEmpty()) {
         new CreationAssignments(assignments, value.maximum())

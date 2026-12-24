@@ -14,12 +14,9 @@ public record CreationStateDbo(UUID attempt, UUID revision, Status status, Strin
 
   static CreationStateDbo plan(Conversation.Turn turn) {
     final UUID attempt = turn.attempt().id();
-    final int estimate = turn.answer().lines().findFirst()
-        .map(line -> line.replaceFirst("^Estimated tickets: *", "").strip())
-        .filter(value -> value.matches("[1-9][0-9]{0,8}")).map(Integer::valueOf).orElse(0);
     final UUID revision = turn.backlogPlan().map(BacklogPlan::revision).orElse(attempt);
-    return new CreationStateDbo(attempt, revision, Status.PLAN, "", 0, estimate, "", "", revision,
-        false);
+    return new CreationStateDbo(attempt, revision, Status.PLAN, "", 0, turn.estimate(), "", "",
+        revision, false);
   }
 
   public boolean finished() {

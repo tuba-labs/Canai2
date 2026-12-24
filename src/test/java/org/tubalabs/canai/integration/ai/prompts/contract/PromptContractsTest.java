@@ -294,7 +294,24 @@ class PromptContractsTest {
   }
 
   @Test
-  void onlyHistoricalRepliesContainAssignments() throws IOException {
+  void automaticPlansRequireScopeAssignmentsAndANumericEstimate() throws IOException {
+    final ResponseContract contract = contract(ReplyKind.BACKLOG_PLAN);
+    final String example = ReplySchema.read("backlog-plan-v1").examples().getFirst();
+    final ObjectNode reply = (ObjectNode) ResponseContract.JSON.readTree(example);
+    rejects(contract, "{\"answer\":\"Done\"}");
+    for (final String field : List.of("estimate", "scope", "assignments")) {
+      final ObjectNode missing = reply.deepCopy();
+      missing.withObject("/plan").remove(field);
+      rejects(contract, missing.toString());
+    }
+    for (final String value : List.of("0", "-1", "1.5", "\"3\"")) {
+      reply.withObject("/plan").set("estimate", ResponseContract.JSON.readTree(value));
+      rejects(contract, reply.toString());
+    }
+  }
+
+  @Test
+  void readsHistoricalTopLevelAssignments() throws IOException {
     final String legacy = """
         {"answer":"Estimated tickets: 2"}
         """;

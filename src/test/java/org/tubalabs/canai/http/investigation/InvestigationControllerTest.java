@@ -1179,7 +1179,7 @@ class InvestigationControllerTest {
       throws Exception {
     final Pending first = discussion(mvc, "Export this café discussion and sample bytes.");
     assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
-    assertThat(first.request().prompt()).contains("investigation-chat-v4", "download links")
+    assertThat(first.request().prompt()).contains("investigation-chat-v5", "download links")
         .doesNotContain("base64", "inline files");
     final UUID sample = generate(first, "sample.bin", "SEQUENCE", ",\"byteCount\":3");
     generate(first, "unused.bin", "SEQUENCE", ",\"byteCount\":4");
@@ -1215,7 +1215,7 @@ class InvestigationControllerTest {
         .andExpect(status().isNotFound());
     final Pending next = discussion(mvc, "Check ${attachment:" + file + "}");
     assertThat(next.request().prompt()).contains("notes.txt", "download links", file.toString(),
-        "investigation-chat-v4").doesNotContain("User: Export this", "base64");
+        "investigation-chat-v5").doesNotContain("User: Export this", "base64");
     next.complete(ANSWER, thread);
     room.archive(finished().revision());
     mvc.perform(get(download)).andExpect(status().isOk()).andExpect(content().bytes(expected));
@@ -1536,7 +1536,7 @@ class InvestigationControllerTest {
         .andExpect(status().isAccepted());
     final Pending follow = pending.poll(5, TimeUnit.SECONDS);
     assertThat(follow.request().prompt()).contains("Check layout.", "categoryChange",
-        "category-discussion-v5", "fileId").doesNotContain("base64");
+        "category-discussion-v6", "fileId").doesNotContain("base64");
     final UUID export = generate(follow, "review.txt", "DISCUSSION", "");
     follow.complete("""
         {"answer":"One category can cover spacing and navigation.",
@@ -2808,7 +2808,7 @@ class InvestigationControllerTest {
     assertThat(body(mvc.perform(get(home)).andReturn())).contains("data-suggestions=\"0\"");
     assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
     assertThat(question(mvc, "Back to the code")).contains("End the interview",
-        "## Final reply (investigation-chat-v4)").doesNotContain("investigation-interview-v1");
+        "## Final reply (investigation-chat-v5)").doesNotContain("investigation-interview-v1");
   }
 
   @Test
@@ -2999,7 +2999,7 @@ class InvestigationControllerTest {
     assertThat(reopened.list().getFirst().ongoingInterview()).isFalse();
     room.change(saved.revision(), saved.header().title(), false);
     assertThat(question(mvc, "Explain the filters")).contains("End the interview",
-        "## Final reply (investigation-chat-v4)").doesNotContain("investigation-interview-v1");
+        "## Final reply (investigation-chat-v5)").doesNotContain("investigation-interview-v1");
     interview(mvc, "SINGLE", "Export visible columns").complete("""
         {"answer":"Visible columns.","questions":["Which format?"]}
         """, thread);
@@ -3476,7 +3476,7 @@ class InvestigationControllerTest {
         .param("answer", "Visible")).andExpect(status().isConflict());
     assertThat(pending).isEmpty();
     assertThat(question(mvc, "Explain the filters")).contains("End the interview",
-        "## Final reply (investigation-chat-v4)").doesNotContain("investigation-interview-v1");
+        "## Final reply (investigation-chat-v5)").doesNotContain("investigation-interview-v1");
   }
 
   private Pending interview(MockMvc mvc, String step, String... values) throws Exception {
@@ -4351,26 +4351,17 @@ class InvestigationControllerTest {
         {"answer":"Clear","questions":[]}
         """, thread);
     final Pending plan = pending.poll(5, TimeUnit.SECONDS);
-    assertThat(plan.request().prompt()).contains("Estimated tickets", "Native species",
-        "Birch and pine", "assignments", "dependsOnTicketIds");
+    assertThat(plan.request().prompt()).contains("backlog-plan-v1", "Native species",
+        "Birch and pine", "assignments", "dependsOnTicketIds", "estimate")
+        .doesNotContain("propose_backlog_plan", "Estimated tickets:");
     final String scope = """
         {"objective":"Native trees","consequences":"Adds three unready tickets.","maximum":3,
         "create":["IMPLEMENTATION"],"targets":[],"priorities":[],
         "categories":[],"dependencies":[],
          "assignments":[{"number":1,"title":"Terrain","dependsOnTicketIds":["%s"]}]}
         """.formatted(foundation);
-    for (final String invalid : List.of(scope.substring(0, scope.lastIndexOf(",\n")) + "}",
-        scope.replace(foundation.value(), foundation.shortId()),
-        scope.replace(foundation.value(), foundation + "\",\"" + foundation),
-        scope.replace("\"number\":1", "\"number\":4"))) {
-      assertThat(tool(plan.request(), "propose_backlog_plan", invalid)).doesNotContain("Staged");
-    }
-    assertThat(tool(plan.request(), "propose_backlog_plan", scope)).contains("Staged");
-    assertThat(tool(plan.request(), "propose_backlog_plan", scope.replace("Terrain", "Water")))
-        .contains("already staged");
-    plan.complete("""
-        {"answer":"Estimated tickets: 3\\nPrepare terrain, then add birch and pine."}
-        """, UUID.randomUUID());
+    plan.complete(planReply(scope, "Prepare terrain, then add birch and pine.", 3),
+        UUID.randomUUID());
     final Conversation chat = finished();
     final UUID turn = chat.latest().orElseThrow().message().id();
     final String operation = path + "/creation/" + turn;
@@ -4780,10 +4771,44 @@ class InvestigationControllerTest {
         """.formatted(id);
   }
 
+  private static String planReply(String fields, String answer, int estimate) throws IOException {
+    final JsonMapper json = new JsonMapper();
+    final ObjectNode scope = (ObjectNode) json.readTree(fields);
+    final ObjectNode reply = json.createObjectNode().put("answer", answer);
+    final ObjectNode plan = reply.putObject("plan").put("estimate", estimate);
+    plan.set("assignments", scope.remove("assignments"));
+    plan.set("scope", scope);
+    return reply.toString();
+  }
+
+  @Test
+  void earlierPlanToolStillRejectsInvalidAndConflictingAssignments(
+      @Autowired BoardTicketManager tickets) throws Exception {
+    final TicketId foundation = prerequisite(tickets);
+    final Pending plan = planning();
+    final String scope = """
+        {"objective":"Native trees","consequences":"Adds three unready tickets.","maximum":3,
+        "create":["IMPLEMENTATION"],"targets":[],"priorities":[],
+        "categories":[],"dependencies":[],
+         "assignments":[{"number":1,"title":"Terrain","dependsOnTicketIds":["%s"]}]}
+        """.formatted(foundation);
+    for (final String invalid : List.of(scope.substring(0, scope.lastIndexOf(",\n")) + "}",
+        scope.replace(foundation.value(), foundation.shortId()),
+        scope.replace(foundation.value(), foundation + "\",\"" + foundation),
+        scope.replace("\"number\":1", "\"number\":4"))) {
+      assertThat(tool(plan.request(), "propose_backlog_plan", invalid)).doesNotContain("Staged");
+    }
+    assertThat(tool(plan.request(), "propose_backlog_plan", scope)).contains("Staged");
+    assertThat(tool(plan.request(), "propose_backlog_plan", scope)).contains("Staged");
+    assertThat(tool(plan.request(), "propose_backlog_plan", scope.replace("Terrain", "Water")))
+        .contains("already staged");
+    plan.complete(ANSWER, thread);
+    assertThat(finished().latest().orElseThrow().assignments()).hasSize(1);
+  }
+
   private UUID propose(Pending run, String plan) throws Exception {
-    assertThat(tool(run.request(), "propose_backlog_plan", plan)).contains("Staged");
-    assertThat(tool(run.request(), "propose_backlog_plan", plan)).contains("Staged");
-    run.complete(ANSWER, thread);
+    final int estimate = new JsonMapper().readTree(plan).path("create").isEmpty() ? 0 : 1;
+    run.complete(planReply(plan, "Review the changes.", estimate), thread);
     return finished().latest().orElseThrow().message().id();
   }
 
