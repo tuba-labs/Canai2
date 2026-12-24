@@ -1,3 +1,5 @@
+import { openDialog } from "./dialogs.js";
+
 const openMenu = ".ticket-menu[open], .ticket-priority-menu[open], .selection-menu[open]";
 
 document.addEventListener("click", event => {
@@ -46,11 +48,17 @@ if (deletion?.showModal) {
     confirmation.querySelector("[data-submit-error]")?.remove();
     confirmation.action = request.action;
     confirmation.elements.version.value = request.dataset.version;
-    deletion.showModal();
+    const id = CSS.escape(card.dataset.boardCard);
+    openDialog(deletion, {
+      opener: event.submitter,
+      fallback: () => document.querySelector(`[data-board-card="${id}"] .ticket-delete-request button`)
+        ?? document.querySelector('[data-stage="TODO"] [data-select-all]:enabled, #quick-register')
+    });
   });
 }
 
 document.addEventListener("click", event => {
+  if (event.target.closest("dialog")) return;
   for (const menu of document.querySelectorAll(openMenu)) {
     if (!menu.contains(event.target)) menu.open = false;
   }

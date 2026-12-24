@@ -1,3 +1,4 @@
+import { openDialog } from "./dialogs.js";
 import { lockDialog } from "./modal-progress.js";
 import { mutate } from "./restart.js";
 import { readOperation } from "./operation-stream.js";
@@ -142,7 +143,7 @@ if (button && dialog?.showModal) {
     list.replaceChildren();
     choices = [];
     apply.hidden = true;
-    dialog.showModal();
+    openDialog(dialog, { focus: "heading", opener: button });
     if (ticketCategories.busy()) {
       status.textContent = "Finish adding the category, then try rewriting again.";
       return;

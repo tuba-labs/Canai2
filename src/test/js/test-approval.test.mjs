@@ -24,15 +24,19 @@ function approval(checks, mutate, id = "approve-tests") {
     showModal() { this.open = true; },
     close() { this.open = false; this.closeHandler(); }
   };
-  const board = { addEventListener(type, handler) { this[type] = handler; }, querySelector: () => dialog,
+  const replacement = { focus() { this.focused = true; } };
+  const board = { addEventListener(type, handler) { this[type] = handler; },
+    querySelector: selector => selector === "#retry-failed" ? replacement : dialog,
     querySelectorAll: () => checks.filter(card => !card.hidden) };
   setupBoardActions(board, mutate);
   const elements = Object.assign(checks, { ticketToken: { value: "token" } });
   const form = { id, getAttribute: () => "/submit", elements };
   const submit = (event = {}) => board.submit({ target: form, preventDefault() {}, ...event });
   const click = value => dialog.clickHandler({ target: { closest: () => buttons.find(b => b.value === value) } });
-  const retry = () => board.click({ target: { closest: () => ({ dataset: { url: "/retry" } }) } });
-  return { submit, click, retry, dialog, status, progress, issues,
+  const retry = () => board.click({ target: { closest: () => ({
+    dataset: { url: "/retry" }, isConnected: false
+  }) } });
+  return { submit, click, retry, dialog, status, progress, issues, replacement,
     visible: () => buttons.filter(b => !b.hidden).map(b => b.value) };
 }
 
@@ -53,6 +57,7 @@ test("retry keeps the confirmed attempts across polls and reports each outcome",
   assert.deepEqual(view.issues, ["A · Title A", "B · Title B", "C · Title C", "D · Title D"]);
   await view.click("cancel");
   assert.equal(requests.length, 0);
+  assert.equal(view.replacement.focused, true);
   view.retry();
   cards[3].dataset.retry = "D:2:new";
   cards[4].hidden = false;

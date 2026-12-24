@@ -19,9 +19,20 @@ const endpoint = "/r/fixture/tickets/todo-actions";
 
 function fixture(posts, file) {
   const html = readFileSync(new URL(file, import.meta.url));
+  const finished = Promise.withResolvers();
   return createServer(async (request, response) => {
     const url = request.url;
-    if (request.method === "POST") {
+    if (url === "/wait-for-dialogs") {
+      // Keep load pending through real animation frames. Virtual time can finish
+      // before Chrome delivers the close events of successive modal dialogs.
+      const timeout = setTimeout(finished.resolve, 5000);
+      await finished.promise;
+      clearTimeout(timeout);
+      response.writeHead(204).end();
+    } else if (url === "/dialogs-finished") {
+      finished.resolve();
+      response.writeHead(204).end();
+    } else if (request.method === "POST") {
       let body = "";
       for await (const chunk of request) body += chunk;
       posts.push({ url, data: new URLSearchParams(body), guard: request.headers["x-canai-form"] });
@@ -70,13 +81,21 @@ async function runBrowser(t, file, posts) {
   t.after(() => rmSync(profile, { recursive: true, force: true, maxRetries: 3 }));
   const { stdout } = await promisify(execFile)(browser, [
     "--headless=new", "--no-first-run", "--disable-background-networking", "--disable-extensions",
-    "--user-data-dir=" + profile, "--dump-dom", "--virtual-time-budget=5000",
+    "--user-data-dir=" + profile, "--dump-dom",
+    ...(["dialogs.html", "restart-forms.html"].includes(file) ? [] : ["--virtual-time-budget=5000"]),
     "http://127.0.0.1:" + server.address().port + page
   ], { windowsHide: true, timeout: 30000 });
   return stdout;
 }
 
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
+
+test("deletion confirmations retain interview warnings and focus across polls", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "dialogs.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts, []);
+});
 
 test("single choices keep native form semantics when the options change", options, async t => {
   const posts = [];

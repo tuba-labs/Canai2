@@ -1,3 +1,4 @@
+import { openDialog } from "./dialogs.js";
 import { beginModal } from "./modal-progress.js";
 
 const form = document.querySelector("#publishing");
@@ -110,7 +111,7 @@ function showReview(result) {
   }));
   notice.textContent = "";
   confirmation = result.key;
-  dialog.showModal();
+  openDialog(dialog, { focus: dialog.querySelector("#homepage-cancel"), opener: review });
 }
 
 async function setup(path, progress, key) {

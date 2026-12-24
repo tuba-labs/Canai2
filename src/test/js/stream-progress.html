@@ -21,6 +21,7 @@
     <button type="button" id="ticket-rewrite">AI Rewrite</button>
   </form>
   <dialog class="ticket-rewrite-review" id="ticket-rewrite-review">
+    <h2 id="ticket-rewrite-title">Review rewrite</h2>
     <progress data-rewrite-progress max="100" hidden></progress>
     <p data-rewrite-status role="status"></p>
     <div data-rewrite-changes></div>
@@ -74,6 +75,8 @@
     "Interrupted connection did not restore the form");
   rewrite.click();
   const review = await estimated(35);
+  check(review.getAttribute("aria-labelledby") === "ticket-rewrite-title"
+    && document.activeElement === review.querySelector("h2"), "Review heading lost focus");
   review.querySelector("[data-rewrite-dismiss]").click();
   stream.close();
   await wait(50);

@@ -22,6 +22,8 @@ export function setupBoardActions(board, mutate) {
   const issues = dialog.querySelector("ul");
   const buttons = dialog.querySelectorAll("button");
   let pending;
+  let opener;
+  let fallback;
   let loadingStatistics = false;
   let reload = false;
 
@@ -47,6 +49,8 @@ export function setupBoardActions(board, mutate) {
     const body = new URLSearchParams({ ticketToken: "" });
     for (const card of cards) body.append("selected", card.dataset.retry);
     pending = { action: "RETRY", url: button.dataset.url, body, count: cards.length };
+    opener = button;
+    fallback = "#retry-failed";
     title.textContent = cards.length === 1 ? "Retry 1 failed ticket?"
       : `Retry ${cards.length} failed tickets?`;
     status.textContent = "Retries may consume agent tokens. Changed tickets will be skipped.";
@@ -93,6 +97,8 @@ export function setupBoardActions(board, mutate) {
       return;
     }
     const button = event.submitter;
+    opener = button;
+    fallback = `.selection-menu:has(#${form.id}) summary`;
     if (button?.value === "statistics") {
       // Keep native navigation for the HTML report, bypassing the redirect-only save handler.
       event.stopPropagation();
@@ -122,6 +128,10 @@ export function setupBoardActions(board, mutate) {
     pending = null;
     list([]);
     if (reload) location.reload();
+    else if (opener && (!opener.isConnected || !opener.getClientRects().length)) {
+      board.querySelector(fallback)?.focus({ preventScroll: true });
+    }
+    opener = null;
   });
   dialog.addEventListener("click", event => {
     const button = event.target.closest("button");

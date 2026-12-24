@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/app.css">
+<main data-board-id="fixture">
+  <img hidden src="/wait-for-dialogs" alt="">
+  <section class="lane">
+    <details class="selection-menu" open>
+      <summary>Investigation actions</summary>
+      <form id="investigation-actions" method="post">
+        <button value="ARCHIVE">Archive</button>
+        <button value="TRASH">Trash</button>
+      </form>
+    </details>
+    <div class="investigation-choice">
+      <strong>Check data import</strong>
+      <span class="ongoing-interview">Interview</span>
+      <input type="checkbox" name="selected" form="investigation-actions" value="chat:3" checked>
+    </div>
+  </section>
+  <button id="review">Review</button>
+  <dialog id="proposal">
+    <h2>Proposed changes</h2>
+    <button type="button">Close</button>
+  </dialog>
+  <output></output>
+</main>
+<script type="module">
+  import { openDialog } from "/dialogs.js";
+  import { setupTicketSelection } from "/board-selection.js";
+
+  const board = document.querySelector("main");
+  setupTicketSelection(board);
+  const result = document.querySelector("output");
+  function check(condition, message) {
+    result.textContent = message;
+    if (!condition) throw new Error(message);
+  }
+
+  const writes = [];
+  board.addEventListener("submit", event => {
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    writes.push(event.submitter.value);
+  });
+  const trash = () => board.querySelector('[value="TRASH"]').click();
+  const current = () => document.querySelector(".removal-confirmation:modal");
+  async function decide(accept) {
+    const dialog = current();
+    check(dialog && dialog.querySelector(".secondary-action") === document.activeElement,
+      "Focus the safe action");
+    const closed = new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
+    dialog.querySelector(accept ? ".primary-action" : ".secondary-action").click();
+    await closed;
+    await new Promise(resolve => setTimeout(resolve));
+  }
+
+  board.querySelector('[value="ARCHIVE"]').click();
+  check(!current() && writes.join() === "ARCHIVE", "Keep archive independent");
+  trash();
+  check(current().textContent.includes("Check data import"), "Name the investigation");
+  const lane = board.querySelector(".lane");
+  lane.replaceWith(lane.cloneNode(true));
+  await decide(true);
+  check(current().textContent.includes("interview is in progress"), "Keep interview warning");
+  await decide(false);
+  check(document.activeElement === board.querySelector("summary") && writes.length === 1,
+    "Cancel after refresh");
+  trash();
+  await decide(true);
+  await decide(true);
+  check(writes.join() === "ARCHIVE,TRASH", "One write after both confirmations");
+  board.querySelector(".ongoing-interview").remove();
+  trash();
+  await decide(true);
+  check(!current() && writes.join() === "ARCHIVE,TRASH,TRASH", "One review without an interview");
+
+  const opener = document.getElementById("review");
+  const proposal = document.getElementById("proposal");
+  opener.onclick = () => openDialog(proposal, { focus: "heading", opener });
+  proposal.querySelector("button").onclick = () => proposal.close();
+  opener.click();
+  check(document.activeElement === proposal.querySelector("h2")
+    && proposal.getAttribute("aria-labelledby") === document.activeElement.id,
+    "Name and focus the proposal");
+  const closed = new Promise(resolve => proposal.addEventListener("close", resolve, { once: true }));
+  proposal.close();
+  await closed;
+  check(document.activeElement === opener, "Return to review");
+  result.textContent = "Passed";
+  await fetch("/dialogs-finished");
+</script>

@@ -1,3 +1,4 @@
+import { openDialog } from "./dialogs.js";
 import { mutate } from "./restart.js";
 
 const form = document.querySelector("#skill-editor");
@@ -50,7 +51,7 @@ async function review(event) {
     current.parentElement.hidden = !preview.before;
     current.textContent = preview.before;
     dialog.querySelector("[data-after]").textContent = preview.after;
-    dialog.showModal();
+    openDialog(dialog, { focus: "heading", opener: button });
   } catch {
     error.textContent = "Could not review this draft. Check the connection and try again.";
     error.hidden = false;
