@@ -1,0 +1,64 @@
+{
+  "outcome": "implemented",
+  "summary": "Implemented automatic release JAR cleanup under the deployment lock, including protection for active consumers, interrupted upgrades and handovers, diagnostic warnings and retries. Updated the Windows deployment documentation and integration coverage.\n\nFinal revision checks passed. The focused Maven deployment and restart suite passed all 31 tests. The two updated TicketRegistrationControllerTest scenarios passed with the automated-integration profile. All five bundled launcher resources matched their source files byte for byte. Git diff checks passed and the workspace is clean. The initial Maven wrapper invocation failed before testing, then succeeded with access to the local Maven cache.\n\nReused the passing PowerShellDeploymentIT#waitsForWorkAndDeploysTheRevisionPublishedDuringDrain and earlier 298-release cleanup probes. The intervening changes affected ticket labels and controller assertions only. Deployment scripts, packaging, Java deployment code and retention fixtures were unchanged. The manual integration and full verification suites were not rerun during this conflict-free merge. No known outstanding issues.",
+  "report": {
+    "paragraphs": [
+      "Windows deployments now automatically remove obsolete Canai release JARs after successful deployments. The launcher keeps the active application and any older release still used by the persistent agent.",
+      "Cleanup waits until handovers and upgrades are safely resolved. Locked files produce a warning and are retried later. Application logs, service logs, receipts and unrelated files remain in place.",
+      "Update an existing installation by rerunning the launcher’s install action with its existing configuration and state directory."
+    ],
+    "images": [],
+    "excitement": "AVERAGE"
+  },
+  "proposedProductKnowledge": [],
+  "lessons": [],
+  "usedKnowledge": [
+    "505beff5-48b1-3660-822d-63829fc6368f"
+  ],
+  "source": "39f8d0368db5583a864b262731c558b53c9f530e",
+  "target": "81aaf376c658f739e2b5f2027e4e2420644f2356",
+  "goalResults": [
+    {
+      "goalId": "abd99cbc-825a-47ca-85a7-2491da79ffdd",
+      "verdict": "PASSED",
+      "comment": "Reused the passing Windows deployment integration and repeated cleanup probe with 298 temporary releases. Confirmed the combined revision contains identical launcher code and fixtures.",
+      "observed": "Repeated cleanup retained the active application and distinct agent releases. Once both consumers moved to the same release, only that JAR remained. No rollback-only copy was retained."
+    },
+    {
+      "goalId": "9f95ff1b-6975-4edd-9830-096f52545ba5",
+      "verdict": "PASSED",
+      "comment": "Reused the Windows integration exercising an active offline agent task across application replacements and explicit upgrades. Reran the focused deployment and restart unit tests successfully.",
+      "observed": "Ordinary deployments preserved the agent process, active task and older JAR. A verified upgrade removed the older JAR after its final consumer exited."
+    },
+    {
+      "goalId": "ee60634d-5700-4df8-bdd5-ab31132f1275",
+      "verdict": "PASSED",
+      "comment": "Reused the pending and retiring receipt probes and the Windows standby and interrupted-publication integration scenarios against unchanged deployment code.",
+      "observed": "Pending and retiring states deferred deletion and preserved all 298 temporary releases. Recovery retired the previous JVM before removing its obsolete JAR."
+    },
+    {
+      "goalId": "4a53339f-fcc1-422f-92dc-51ab119e527a",
+      "verdict": "PASSED",
+      "comment": "Reused passing build, readiness, activation, interrupted-publication and failed-upgrade integration scenarios, together with the draining, building and failed upgrade phase probes.",
+      "observed": "Unverified upgrades retained every fixture release. Failed activations preserved the serving owner and recovery artifacts. Interrupted publication retained both handover releases until reconciliation."
+    },
+    {
+      "goalId": "e11a1324-a893-4625-b3a2-0c03e4c0a548",
+      "verdict": "PASSED",
+      "comment": "Reused mismatched agent PID, invalid service path and incorrect public route probes, plus overlapping deployment, competing upgrade and stale-owner integration scenarios. The final focused deployment tests passed.",
+      "observed": "Uncertain ownership preserved all 298 temporary releases. Competing and stale requests could not trigger cleanup."
+    },
+    {
+      "goalId": "851ff691-aafa-4daf-a89d-6e06fff04417",
+      "verdict": "PASSED",
+      "comment": "Reused the file-preservation probe and Windows junction integration scenario. Verified that the final bundled cleanup script matches the tested source byte for byte.",
+      "observed": "Cleanup removed only recognized obsolete release JARs. Logs, receipts, unrelated JARs, files at the release root and the external junction target remained unchanged."
+    },
+    {
+      "goalId": "c1646e2b-72cc-4adf-8370-312528d88138",
+      "verdict": "PASSED",
+      "comment": "Reused the exclusive Windows file-lock probe and passing integration scenario covering a locked release during handover recovery. The cleanup implementation and test inputs are unchanged.",
+      "observed": "The launcher identified the locked release in a warning and continued cleanup without failing deployment. A later cleanup rechecked ownership and removed the unlocked obsolete JAR."
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+Reran CategoryHistoryTest with reversed category order, uncategorized entries and repeated exchanges.
+Observed: Both category orders selected the same lowest UUID. Uncategorized observations shared a deterministic owner. Each tested entry retained exactly three supplied observations across three exchanges.

@@ -1,0 +1,2 @@
+Reran CategoryHistoryTest with twelve concurrent writer tasks across six exchanges and an interrupted multi-category update, alongside BoardSynchronizationTest.
+Observed: All six exchanges retained unique completed observations. Recovery finished the missing category write, preserved the existing row once and cleared the journal before checkpointing.

@@ -1,0 +1,2 @@
+Reran ObservationMigrationTest, CategoryIdentityTest, KnowledgeToolsTest and ticket workflow scenarios covering archived exchanges, category changes and pinned revisions.
+Observed: Historical observations retained ownership from their exchange snapshots through renames, merges, removal and name reuse. Missing snapshots left readable originals available until restoration.
