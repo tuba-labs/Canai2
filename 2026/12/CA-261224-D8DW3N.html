@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Rank slowest tests by the average of each test’s five most recent measurements</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-24T13:05:59.334303500Z">24 Dec 2026 · 13:05 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Rank slowest tests by the average of each test’s five most recent measurements</h1>
+    <div class="meta">
+      <span>CA-261224-D8DW3N</span>
+      <a href="CA-261224-D8DW3N-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Slowest tests now ranks tests by the average of their five most recent measurements. Tests with fewer measurements use all available results, including timed failures.</p>
+      <p>The ranking stays visible even when the selected dashboard period has no activity. Category and other filters still apply, so you can compare recent performance within a specific selection.</p>
+      <p>Hover over the exclamation icon beside Slowest tests or focus it with the keyboard to see how the ranking works.</p>
+      
+      <figure>
+        <a href="CA-261224-D8DW3N-1-0.png">
+          <img src="CA-261224-D8DW3N-1-0.png" alt="Dark dashboard showing five tests ranked by average duration and the focused explanation of the five-measurement limit.">
+        </a>
+        <figcaption>Dark dashboard showing five tests ranked by average duration and the focused explanation of the five-measurement limit.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-24T13:05:56.374835800Z">24 Dec 2026 · 13:05 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>For measurements of 60, 1, 2, 3, 4 and 5 seconds in chronological order, the row shows 5 runs, a 3 s average, a 5 s maximum and a 15 s total.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A test averaging 4 s ranks above a test whose measurements, from oldest to newest, are 60, 1, 2, 3, 4 and 5 seconds.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A test measured twice still shows 2 runs after six newer measurements of a different test.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Four 1 s passes followed by a 6 s timed failure and an invalid measurement yield 5 runs, a 2 s average, a 6 s maximum and a 10 s total.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Measurements for an identically named test on another board neither contribute to nor displace the selected board’s measurements.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A test last measured months ago remains visible when the selected 15-minute period has no activity.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Changing only the dashboard period leaves the Slowest tests rows, statistics and order unchanged while other dashboard metrics still reflect the selected period.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Selecting a category shows the five newest matching measurements per test even when newer measurements exist in another category.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Two measurements under the same test name, one before and one after a source edit, count as 2 runs.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>For a test reported without a source file, only the five most recent of six measurements contribute to its statistics.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The small exclamation icon beside Slowest tests shows a tooltip on both hover and keyboard focus. It explains the five-measurement limit per test and independence from the selected dashboard period.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
