@@ -112,6 +112,10 @@ class TicketImplementation {
           conflict.getMessage());
       return;
     }
+    if (work.source().isPresent()) {
+      handoff.review(execution, board, checkout, result, work, staged, images);
+      return;
+    }
     if (work.testingCommit().isPresent()) {
       handoff.complete(execution, board, checkout, result, work.testingCommit().orElseThrow(),
           staged, images);

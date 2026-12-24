@@ -103,8 +103,15 @@ public final class PromptContracts {
     return sequential;
   }
 
+  public ResponseContract priorPublication(Map<UUID, String> goals) {
+    return GoalContract.build(ReplyKind.IMPLEMENTATION,
+        schemas.get(ReplyKind.IMPLEMENTATION).json().deepCopy(), goals);
+  }
+
   public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
-    return GoalContract.build(kind, schemas.get(kind).json().deepCopy(), goals);
+    final ObjectNode schema = schemas.get(kind).json().deepCopy();
+    return kind == ReplyKind.IMPLEMENTATION ? GoalContract.review(schema, goals)
+        : GoalContract.build(kind, schema, goals);
   }
 
   public ResponseContract categoryDiscussion(boolean knowledge) {
@@ -252,6 +259,10 @@ public final class PromptContracts {
         return contract;
       }
       if (kind == ReplyKind.IMPLEMENTATION && !legacy) {
+        final ResponseContract published = priorPublication(goals);
+        if (matches(prompt, published)) {
+          return published;
+        }
         for (final ReplySchema schema : publicationSchemas) {
           final ResponseContract historical = GoalContract.build(kind, schema.json().deepCopy(),
               goals);

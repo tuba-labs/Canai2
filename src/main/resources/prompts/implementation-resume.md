@@ -2,7 +2,7 @@
 - Stay on the ticket branch. Preserve edits. Use saved progress, goals, interview answers and human test feedback.
 - Follow the design. If `designDocument` is null, use ticket context, active goals and code.
 - Resolve attachments from operation.boardCheckout. Follow repository implementation checks.
-- Complete testing publication before success. Human acceptance stays separate.
+- Follow the shared testing and reply instructions for this turn. Human acceptance stays separate.
 
 If operation.targetRef is set, Canai brought in testing for merge repair.
 - Use failure details in operation.reason.

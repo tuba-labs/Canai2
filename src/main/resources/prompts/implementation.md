@@ -2,7 +2,7 @@
 - Stay on the ticket branch. New branches start from testingBranch. Resume on the pinned checkout.
 - Follow the design. If `designDocument` is null, use ticket context, active goals and code.
 - Resolve attachments from operation.boardCheckout. Follow repository implementation checks.
-- Complete testing publication before success. Human acceptance stays separate.
+- Follow the shared testing and reply instructions for this turn. Human acceptance stays separate.
 
 ## Tester summary
 Canai links this to the published revision for manual testing.

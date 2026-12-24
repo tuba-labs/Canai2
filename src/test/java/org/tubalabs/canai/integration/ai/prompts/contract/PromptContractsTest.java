@@ -530,7 +530,8 @@ class PromptContractsTest {
     final ResponseContract contract = contracts.forGoals(ReplyKind.IMPLEMENTATION, goals);
     final String prompt = "## Final reply (" + contract.version() + ")\n" + contract.schema();
     final String reply = """
-        {"outcome":"implemented","testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+        {"outcome":"implemented","source":"cccccccccccccccccccccccccccccccccccccccc",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
          "summary":"Verified layout",
          "report":{"excitement":"AVERAGE",
            "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
@@ -539,9 +540,19 @@ class PromptContractsTest {
          {"goalId":"%s","verdict":"UNABLE_TO_TEST","comment":"Missing phone",
           "manualCheck":"Verify filter on phone"}]}""".formatted(first, second);
     final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
-    assertThat(saved.version()).isEqualTo("implementation-v13");
-    final String unpublished = reply.replace("\"testingCommit\":\"" + "c".repeat(40) + "\",", "");
+    assertThat(saved.version()).isEqualTo("implementation-v14");
+    final String unpublished = reply.replace("\"source\":\"" + "c".repeat(40) + "\",", "")
+        .replace("\"target\":\"" + "b".repeat(40) + "\",", "");
     rejects(saved, unpublished);
+    final ResponseContract v13 = GoalContract.build(ReplyKind.IMPLEMENTATION,
+        contract(ReplyKind.IMPLEMENTATION).definition(), goals);
+    final String published = unpublished.replace("{\"outcome\":", "{\"testingCommit\":\""
+        + "c".repeat(40) + "\",\"outcome\":");
+    final ResponseContract restored = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+        "## Final reply (implementation-v13)\n" + v13.schema());
+    assertThat(restored.validate(published)).isInstanceOf(PromptReply.Implementation.class);
+    rejects(restored, unpublished);
+    rejects(saved, published);
     final ResponseContract previous = SavedImplementation.withGoals(goals);
     final String historical = "## Final reply (implementation-v10)\n" + previous.schema();
     final ResponseContract recovered = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
@@ -564,7 +575,7 @@ class PromptContractsTest {
     final ResponseContract empty = contracts.forGoals(ReplyKind.IMPLEMENTATION, Map.of());
     assertThat(empty.validate(none)).isInstanceOf(PromptReply.Implementation.class);
     rejects(empty, reply);
-    final String oldReply = reply.substring(0, reply.indexOf(",\"goalResults\"")) + "}";
+    final String oldReply = published.substring(0, published.indexOf(",\"goalResults\"")) + "}";
     final ResponseContract old = contracts.forRequest(ReplyKind.IMPLEMENTATION, List.of(),
         List.of());
     final String original = "## Final reply (" + old.version() + ")\n" + old.schema();
@@ -584,6 +595,8 @@ class PromptContractsTest {
          "observed":"Timeout","repairs":"Retried after reconnecting"}""".formatted(goal);
     final String reply = """
         {"outcome":"implemented","summary":"Failed to save",
+         "source":"cccccccccccccccccccccccccccccccccccccccc",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
          "report":{"excitement":"AVERAGE","paragraphs":["Saving settings.","Retry."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[],"goalResults":[%s]}""".formatted(result);
     assertThat(contract.validate(reply)).isInstanceOfSatisfying(PromptReply.Implementation.class,

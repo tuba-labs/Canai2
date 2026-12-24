@@ -274,7 +274,8 @@ public sealed interface PromptReply {
                         List<KnowledgeChange> lessons, List<MemoryProposal> proposedMemories,
                         List<String> proposedTestableGoals,
                         Optional<ImplementationReport> report, Optional<String> testingCommit,
-                        List<GoalResult> goalResults)
+                        List<GoalResult> goalResults, Optional<String> source,
+                        Optional<String> target)
       implements PromptReply {
     public Implementation {
       goalResults = goalResults == null ? List.of() : List.copyOf(goalResults);

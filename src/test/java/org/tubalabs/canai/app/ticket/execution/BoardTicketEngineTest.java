@@ -779,13 +779,27 @@ class BoardTicketEngineTest {
 
   private HarnessRun publishGoals(HarnessRequest request, String result) {
     final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
-    assertThat(request.prompt()).contains("implementation-v13", "stop before publish_testing");
+    assertThat(request.prompt()).contains("implementation-v14", "once in the final reply")
+        .doesNotContain("publish_testing");
     assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + BASE);
     assertThat(publish(exchange, SOURCE, BASE, List.of())).startsWith("REVIEW_REQUIRED");
     final List<?> goals = List.of(AgentJson.decode(result, JsonNode.class));
     assertThat(testing.invoke(board, exchange, Optional.of(SOURCE), Optional.of(BASE),
-        List.of(), goals)).contains("PUBLISHED " + HEAD);
-    return completed(published(withGoals(result), HEAD));
+        List.of(), goals)).hasValueSatisfying(reply -> assertThat(reply)
+            .startsWith("REVIEW_REQUIRED"));
+    return completed(reviewed(withGoals(result), SOURCE, BASE));
+  }
+
+  private static String reviewed(String reply, String source, String target) {
+    return reply.replace("{\"outcome\"", "{\"source\":\"" + source + "\",\"target\":\""
+        + target + "\",\"outcome\"");
+  }
+
+  private HarnessRun failedReview(HarnessRequest request, UUID goal, String source) {
+    final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+    when(merges.includes(any(), eq(source), eq(BASE))).thenReturn(true);
+    assertThat(refresh(exchange)).isEqualTo("READY source=" + source + " target=" + BASE);
+    return completed(reviewed(failedGoal(goal), source, BASE));
   }
 
   private static String published(String reply, String head) {
@@ -1651,7 +1665,7 @@ class BoardTicketEngineTest {
     assertThat(new ReportCapture(board, settings, store).record(id)).isFalse();
     store.testResponses().record(id, goal, 1, "Tester", TestResult.FAILED, "Still wrong");
     TestResolution.FIX.queue(store, id, store.metadata(id).version(), 1);
-    doReturn(completed(failedGoal(goal))).when(harness).start(any());
+    doAnswer(call -> failedReview(call.getArgument(0), goal, SOURCE)).when(harness).start(any());
     run(next(""));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.RUNNING);
     assertThat(store.blocker(id)).isPresent();
@@ -3154,7 +3168,7 @@ class BoardTicketEngineTest {
           .at("/goalResults/0");
       assertThat(testing.invoke(board, exchange, Optional.of(SOURCE), Optional.of(BASE),
           List.of(), List.of(failed)).orElseThrow()).startsWith("REVIEW_REQUIRED");
-      return completed(failedGoal(goal));
+      return completed(reviewed(failedGoal(goal), SOURCE, BASE));
     }).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.choice()).isEqualTo(ENGINE);
@@ -3187,6 +3201,79 @@ class BoardTicketEngineTest {
     assertThat(store.aiTests().current(store.metadata(id))).hasSize(1);
     assertThat(ManualTestReadiness.check(store, store.metadata(id)))
         .isEqualTo(ManualTestReadiness.INCOMPLETE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"missing", "invalid", "stale"})
+  void goalPublicationRequiresCompleteEvidenceForTheReadyPair(String scenario) throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(refresh(exchange)).startsWith("READY");
+      final String result = """
+          {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Oslo"}
+          """.formatted(goal);
+      return completed(switch (scenario) {
+        case "missing" -> reviewed(EMPTY, SOURCE, BASE);
+        case "invalid" -> reviewed(withGoals(result.replace("Oslo", "")), SOURCE, BASE);
+        default -> reviewed(withGoals(result), SOURCE, DEPLOYMENT);
+      });
+    });
+    run(next(""));
+    assertThat(store.blocker(id)).isPresent();
+    assertThat(store.aiTests().history(id)).isEmpty();
+    verify(merges, never()).publish(any(), any(), any(), any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void goalPublicationReconcilesLostAcknowledgementOrReassessesAdvancedTesting(boolean lost)
+      throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    final String passed = """
+        {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Oslo"}
+        """.formatted(goal);
+    final AtomicInteger turns = new AtomicInteger();
+    when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE, lost ? HEAD : DEPLOYMENT);
+    when(merges.includes(any(), eq(SOURCE), eq(DEPLOYMENT))).thenReturn(true);
+    doAnswer(call -> {
+      assertThat(reopened().aiTests().history(id)).singleElement()
+          .satisfies(test -> assertThat(test.comment()).contains("Oslo"));
+      throw lost ? GitFailure.PUBLICATION_UNCONFIRMED.mismatch(HEAD, null)
+          : GitFailure.TARGET_CHANGED.mismatch(BASE, DEPLOYMENT);
+    }).doNothing().when(merges).publish(any(), any(), any(), any());
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      final boolean first = turns.incrementAndGet() == 1;
+      final String target = first ? BASE : DEPLOYMENT;
+      if (!first) {
+        assertThat(request.prompt()).contains("Testing advanced", "Oslo", "Recheck affected");
+      }
+      assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + target);
+      return completed(reviewed(withGoals(first ? passed : passed.replace("Oslo", "Bergen")),
+          SOURCE, target));
+    });
+    run(next(""));
+    if (!lost) {
+      assertThat(store.tested(id, 1)).isEmpty();
+      assertThat(store.metadata(id).ready()).isTrue();
+      run(next(""));
+    }
+    assertThat(turns.get()).isEqualTo(lost ? 1 : 2);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.aiTests().history(id)).hasSize(turns.get());
+    assertThat(store.aiTests().current(store.metadata(id))).singleElement()
+        .satisfies(test -> assertThat(test.comment()).contains(lost ? "Oslo" : "Bergen"));
+    verify(merges, times(turns.get())).publish(any(), any(), any(), any());
+    verify(merges).confirm(any(), any(), any(), eq(HEAD));
   }
 
   @Test
@@ -3229,7 +3316,7 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = aiTicket(store);
     final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
-    when(harness.start(any())).thenReturn(completed(failedGoal(goal)));
+    when(harness.start(any())).thenAnswer(call -> failedReview(call.getArgument(0), goal, SOURCE));
     doThrow(new IOException("Workspace busy")).when(cleanupWorkspaces).discard(any(), any());
     run(next(""));
     final AiTestReview review = review(store, id, "Drop the region change");
@@ -3257,7 +3344,7 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = aiTicket(store);
     final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
-    when(harness.start(any())).thenReturn(completed(failedGoal(goal)), completed(failedGoal(goal)));
+    when(harness.start(any())).thenAnswer(call -> failedReview(call.getArgument(0), goal, SOURCE));
     run(next(""));
     final AiTestReview first = review(store, id, "Also try offline mode");
     store.reviseImplementation(id, first, new AiTestReview.Revision("Settings",
@@ -3291,7 +3378,7 @@ class BoardTicketEngineTest {
         {"goalId":"%s","verdict":"UNABLE_TO_TEST","comment":"No device. Unit checks passed.",
          "manualCheck":"Open Settings on the device."}
         """.formatted(goal);
-    when(harness.start(any())).thenReturn(completed(failedGoal(goal)))
+    when(harness.start(any())).thenAnswer(call -> failedReview(call.getArgument(0), goal, SOURCE))
         .thenAnswer(call -> publishGoals(call.getArgument(0), unable));
     run(next(""));
     final AiTestReview first = review(store, id, " ");
@@ -3359,7 +3446,7 @@ class BoardTicketEngineTest {
         {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Oslo"}
         """.formatted(goal);
     when(harness.start(any())).thenAnswer(call -> publishGoals(call.getArgument(0), passed))
-        .thenReturn(completed(failedGoal(goal)));
+        .thenAnswer(call -> failedReview(call.getArgument(0), goal, "f".repeat(40)));
     run(next(""));
     assertThat(store.prompts().history(id)).hasSize(1);
     assertThat(store.tested(id, 1).orElseThrow().verified()).contains(HEAD);
@@ -3387,9 +3474,9 @@ class BoardTicketEngineTest {
     assertThat(store.aiTests().history(id)).hasSize(2);
     assertThat(store.tested(id, 1)).isPresent();
     when(merges.verifyRevert(any(), any(), any(), any(), any())).thenReturn(DEPLOYMENT);
-    when(harness.start(any())).thenReturn(completed("""
+    doReturn(completed("""
         {"outcome":"reverted","summary":"Removed changes.","commits":[]}
-        """));
+        """)).when(harness).start(any());
     run(next(""));
     verify(merges).publishRevert(any(), any(), any(), eq(DEPLOYMENT), eq(List.of(HEAD)));
     assertThat(store.prompts().history(withdrawal)).singleElement()
@@ -5303,8 +5390,10 @@ class BoardTicketEngineTest {
     final TicketId id = aiTicket(store);
     final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
     final String corrected = "d".repeat(40);
-    when(harness.start(any())).thenReturn(completed(failedGoal(goal)), completed(BUILD_CONFLICT),
-        completed(failedGoal(goal)), completed(mergedGoals("")));
+    when(harness.start(any())).thenAnswer(call -> failedReview(call.getArgument(0), goal, SOURCE))
+        .thenReturn(completed(BUILD_CONFLICT))
+        .thenAnswer(call -> failedReview(call.getArgument(0), goal, corrected))
+        .thenReturn(completed(mergedGoals("")));
     when(git.publish(any(), any(), anyString())).thenReturn(SOURCE, corrected);
     prepareRework(BASE);
     for (final String source : List.of(SOURCE, corrected)) {

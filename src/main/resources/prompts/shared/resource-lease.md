@@ -1,5 +1,6 @@
 ## Resource leases
-Light work needs no lease. For each CPU- or memory-intensive task (build, full suite, app launch)
+Wait for capacity before expensive work. Light work needs no lease.
+For each CPU- or memory-intensive task (build, full suite, app launch)
 1. Call Canai `acquire_resource_lease(reason)` with a short public reason. Use direct MCP if available.
    In Code Mode await in a dedicated cell starting `// @exec: {"yield_time_ms": 3600000}`.
    If it yields, wait on that cell with the same long yield.

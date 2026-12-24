@@ -137,7 +137,7 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
     final TicketDbo ticket = current();
     requireFinished(ticket);
     if (!contract.permitsPublication(goalResults)) {
-      return "REVIEW_REQUIRED Check goalResults against the reply schema. "
+      return "REVIEW_REQUIRED Follow the reply schema for goalResults and publication. "
           + "Return unresolved failures for human review without publishing.";
     }
     final TicketMergeDbo saved = active(execution())

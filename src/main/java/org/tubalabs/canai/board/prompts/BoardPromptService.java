@@ -363,9 +363,17 @@ public final class BoardPromptService implements PromptGeneratorService {
       rendered = new RenderedPrompt(type, text, contract);
     } else if (values.tests().isPresent()) {
       final GoalVerification tests = values.tests().orElseThrow();
-      final ResponseContract contract = contracts.forGoals(kind, tests.goals());
-      final String text = catalog.instructions(type, board.showWhip()) + "\n\n"
-          + catalog.goalInstructions(kind)
+      final ResponseContract contract = tests.reconciling()
+          ? contracts.priorPublication(tests.goals()) : contracts.forGoals(kind, tests.goals());
+      final String instructions = kind == ReplyKind.IMPLEMENTATION && !tests.reconciling()
+          ? catalog.reviewInstructions(type, board.showWhip())
+          : catalog.instructions(type, board.showWhip());
+      final String goals = tests.reconciling()
+          ? "Reconcile the previous publication before editing. Verify each goal. If another "
+              + "push is needed, include goalResults for the legacy publication check. "
+              + "Withhold publication on failure and return the failed results for review."
+          : catalog.goalInstructions(kind);
+      final String text = instructions + "\n\n" + goals
           + "\n\n" + template.render(values.fields(), replyFormat(contract)) + tests.revision();
       rendered = new RenderedPrompt(type, text, contract);
     } else {
