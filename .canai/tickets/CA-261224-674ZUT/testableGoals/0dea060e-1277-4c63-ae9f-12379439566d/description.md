@@ -1,0 +1,1 @@
+Options within each dynamically generated segmented radio group have equal widths and heights both initially and after the choices refresh.

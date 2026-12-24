@@ -1,0 +1,16 @@
+ticketId: "CA-261224-674ZUT"
+id: "e8ee2fca-a8db-4b8e-bf86-c51371ca4d7b"
+timing:
+  started: "2026-12-24T20:06:00.863968700Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 19
+    CHECKOUT: 438
+    SCHEDULING: 0
+    INVOCATION: 12296
+    FIRST_INVOCATION: 7616
+    WORKSPACE: 3701
+    PROMPT: 835
+    FETCH: 3104
+    CLASSIFICATION: 3334
