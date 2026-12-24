@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
+import org.tubalabs.canai.board.knowledge.ProductFinding;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Decision;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Publication;
@@ -39,7 +40,36 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
           List.of(request.category()), request.content());
       save(new MemorySuggestionDbo(exchange, sequence, Optional.empty(), proposal, Optional.empty(),
           Optional.empty(), Optional.empty(), Optional.of(request.summary()), exchange,
-          request.kind() == KnowledgeRequest.Kind.LESSON));
+          request.kind() == KnowledgeRequest.Kind.LESSON, Optional.empty()));
+    }
+  }
+
+  @Override
+  public ProductScope scope(String category, UUID id) {
+    return ProductScope.from(approved.cache(), category, id);
+  }
+
+  @Override
+  public synchronized int propose(ProductScope scope, List<ProductFinding> findings)
+      throws IOException {
+    synchronized (approved) {
+      approved.requireWritable();
+      final MemoryCache cache = approved.cache();
+      final List<ProductFinding> additions = scope.additions(cache, findings);
+      final List<MemorySuggestionDbo> reviews = cache.reviews().all();
+      long sequence = reviews.isEmpty() ? 0 : reviews.getLast().sequence();
+      for (final ProductFinding item : additions) {
+        final UUID id = UUID.randomUUID();
+        final MemoryProposal proposal = new MemoryProposal.Create(id + ".md",
+            List.of(scope.id().toString()), item.content());
+        final MemorySuggestionDbo.Evidence evidence = new MemorySuggestionDbo.Evidence(
+            scope.name(), item.quote(), item.source(), item.justification());
+        sequence = Math.incrementExact(sequence);
+        save(new MemorySuggestionDbo(id, sequence, Optional.empty(), proposal, Optional.empty(),
+            Optional.empty(), Optional.empty(), Optional.of(item.summary()), id, false,
+            Optional.of(evidence)));
+      }
+      return additions.size();
     }
   }
 
@@ -195,6 +225,10 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
     final MemoryReview review = review(approved.cache(), suggestion);
     if (!review.revision().equals(revision)) {
       throw new MemoryReviewConflict("The saved entry changed. Review the current version.");
+    }
+    if (suggestion.evidence().isPresent()
+        && !approved.listCategories().containsAll(review.categories(false))) {
+      throw new MemoryReviewConflict("This category is no longer available.");
     }
     return review.result(edit);
   }

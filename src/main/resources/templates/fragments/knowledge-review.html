@@ -22,6 +22,14 @@
     From ticket
     <th:block th:replace="~{fragments/knowledge :: ticket(${suggestion.ticket().orElseThrow()})}"></th:block>
   </p>
+  <div th:fragment="evidence(suggestion)" th:if="${suggestion.evidence().isPresent()}"
+       th:with="evidence=${suggestion.evidence().get()}">
+    <h3>Evidence</h3>
+    <q th:text="${evidence.quote()}"></q>
+    <p class="settings-note" th:text="${evidence.source()}"></p>
+    <h3>Decision</h3>
+    <p th:text="${evidence.justification()}"></p>
+  </div>
   <p class="knowledge-warning" th:if="${saved != null}">
     Replace and Merge overwrite the saved entry text. Review the result before saving.
   </p>
@@ -129,7 +137,7 @@
       <h3>Original proposal</h3>
       <p th:if="${item.summary().isPresent()}" th:text="${item.summary().orElseThrow()}"></p>
       <p class="settings-note" th:if="${proposal instanceof T(org.tubalabs.canai.board.memories.MemoryProposal$Create)}"
-         th:text="|Create · ${proposal.categories().isEmpty() ? 'No categories' : #strings.listJoin(proposal.categories(), ', ')}|"></p>
+         th:text="|Create · ${item.evidence().isPresent() ? item.evidence().get().category() : (proposal.categories().isEmpty() ? 'No categories' : #strings.listJoin(proposal.categories(), ', '))}|"></p>
       <th:block th:if="${proposal instanceof T(org.tubalabs.canai.board.memories.MemoryProposal$Update)}">
         <p class="settings-note">Update</p>
         <p th:unless="${proposal.addCategories().isEmpty()}"
@@ -138,6 +146,7 @@
            th:text="|Remove categories · ${#strings.listJoin(proposal.removeCategories(), ', ')}|"></p>
       </th:block>
       <pre th:text="${proposal.content()}"></pre>
+      <div th:replace="~{fragments/knowledge-review :: evidence(${item})}"></div>
     </section>
     <section th:if="${publication != null}" th:with="result=${publication.result()}">
       <h3>Accepted text</h3>

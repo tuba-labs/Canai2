@@ -66,6 +66,9 @@ record WorkflowAccess(PromptType type, boolean boardTools) {
       case INSTRUCTION_DRAFT -> rows.add(new Permission("Instructions", "Draft only", CANAI,
           "Only selected Lessons accompany the editor text and request. Accepting a suggestion"
               + " updates the draft. Saving requires a separate action."));
+      case PRODUCT_DISCOVERY -> rows.add(new Permission("Product knowledge",
+          "Suggestions require human approval", CANAI,
+          "Canai queues new entries for the selected category for individual review."));
       case CATEGORY_DISCOVERY -> rows.add(new Permission("Category merges",
           "Suggestions require human approval", CANAI,
           "Canai queues proposals so a reviewer can decide which category survives."));
