@@ -1,0 +1,23 @@
+id: "CA-261224-NYYDSG"
+version: 2
+title: "add \"Auto-hide Running\" similar to the setting to hide needs input.."
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "MICRO_IMPLEMENTATION"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: false
+created: "2026-12-24T14:54:16.5418066Z"
+responseVersion: 0
+branchName: ""
+type: "MICRO_IMPLEMENTATION"

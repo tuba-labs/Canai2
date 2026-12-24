@@ -1,0 +1,13 @@
+ticketId: "CA-261224-DNB7HQ"
+id: "87225714-7a94-4d41-84da-0deb8565be76"
+timing:
+  started: "2026-12-24T14:52:53.687875500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    LAUNCH: 16
+    INVOCATION: 3376
+    MODEL_REQUEST: 4938
+    STARTUP: 1562
+    FIRST_INVOCATION: 3376
+    PROMPT: 114

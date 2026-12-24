@@ -1,0 +1,20 @@
+ticketId: "CA-261224-DNB7HQ"
+id: "023719f5-d446-45e8-89d8-d1183e466af5"
+successfullyCalled: true
+timestamp: "2026-12-24T14:52:29.7960925Z"
+tokenUse:
+  inputTokens: 72973
+  cachedInputTokens: 52774
+  outputTokens: 308
+sessionId: "01a2a889-c4df-79d3-97e1-b023bb627097"
+timing:
+  elapsedMs: 19331
+  testMs: 0
+  commandMs: 1468
+  modelMs: 13086
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.19502160"

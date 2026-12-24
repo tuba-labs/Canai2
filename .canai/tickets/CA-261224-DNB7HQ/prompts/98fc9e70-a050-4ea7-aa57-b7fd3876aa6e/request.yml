@@ -1,0 +1,10 @@
+ticketId: "CA-261224-DNB7HQ"
+id: "98fc9e70-a050-4ea7-aa57-b7fd3876aa6e"
+type: "IMPLEMENTATION_RESUME"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-24T14:53:00.7402086Z"
+contextRevision: "a4b4bffcb117f8db0be769176127e5e4dd07e0a2"

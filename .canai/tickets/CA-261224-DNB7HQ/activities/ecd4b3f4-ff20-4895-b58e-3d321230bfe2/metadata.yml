@@ -1,0 +1,10 @@
+ticketId: "CA-261224-DNB7HQ"
+id: "ecd4b3f4-ff20-4895-b58e-3d321230bfe2"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "023719f5-d446-45e8-89d8-d1183e466af5"
+interval:
+  startMs: 0
+  endMs: 7074
+  activity: "OTHER"
+  source: "UNREPORTED"

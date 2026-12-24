@@ -1,0 +1,16 @@
+ticketId: "CA-261224-DNB7HQ"
+id: "98fc9e70-a050-4ea7-aa57-b7fd3876aa6e"
+timing:
+  started: "2026-12-24T14:52:53.687875500Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    CHECKOUT: 887
+    WORKSPACE: 264
+    FIRST_INVOCATION: 3376
+    FETCH: 2526
+    LAUNCH: 13
+    CLASSIFICATION: 2854
+    SCHEDULING: 0
+    INVOCATION: 7619
+    PROMPT: 516
