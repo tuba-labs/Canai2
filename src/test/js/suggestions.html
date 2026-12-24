@@ -58,6 +58,20 @@
   await area.querySelector('[aria-label^="Undo rejection"]').onclick();
   check(writes[1].action === "undo-rejection", "Submit undo");
   update([], "restored");
+  const cards = area.querySelectorAll(".ticket-card");
+  cards[0].querySelector("[name=skipDesign]").click();
+  const edit = new URL(cards[1].querySelector("[data-review]").href);
+  check(edit.searchParams.get("prerequisites") === "1"
+    && JSON.parse(edit.searchParams.get("reviewOptions"))[0].skipDesign, "Editor links keep defaults");
+  await cards[1].querySelector("[data-register]").onclick();
+  check(writes[2].action === "promote" && writes[2].data.selected.map(item => item.number).join() === "1,2"
+    && writes[2].data.selected[0].skipDesign, "Register prerequisites first");
+  update([], "retry");
+  for (const index of [0, 3, 4, 5]) cards[index].querySelector(".proposal-files input").click();
+  await area.querySelector(".chat-actions .primary-action").onclick();
+  check(writes[3].data.selected.map(item => item.number).join() === "1,2,3"
+    && writes[3].data.selected[2].dependsOn.join() === "1", "Include a shared prerequisite once");
+  update([], "current");
   const history = review(turn, [], "board");
   page.append(history.area);
   const title = history.area.querySelector("h3 button");

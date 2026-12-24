@@ -167,7 +167,6 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Tag("automated-integration")
 @SpringBootTest
-@DirtiesContext
 @AutoConfigureMockMvc
 @Import(InMemoryBoards.class)
 // Stop the metrics sampler before JUnit deletes this class's temporary runtime.

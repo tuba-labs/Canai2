@@ -78,6 +78,18 @@
     <datalist id="destinations"><option value="UI"><option value="Build"></datalist>
   </form>
   <output></output>
+  <section class="knowledge-audit">
+    <div class="audit-row" data-entry="source" data-action="MERGE">
+      <button data-choice="MERGE">Merge</button>
+      <button data-choice="DELETE">Delete</button>
+    </div>
+    <template id="audit-targets">
+      <div data-id="source"><span>Old entry</span><pre>Original</pre></div>
+      <div data-id="docs" data-revision="one"><span>Docs</span><pre>Documentation</pre></div>
+      <div data-id="ui" data-revision="two"><span>UI</span><pre>Appearance</pre></div>
+    </template>
+    <!-- decision -->
+  </section>
   <img hidden src="/wait-for-dialogs" alt="">
 </main>
 <script type="module">
@@ -206,6 +218,21 @@
   await until(() => filter().matches(".segments"));
   check(filter().elements[0].checked && document.activeElement === q("#search")
     && reads === 2 && writes.length === 2, "Clear returns to All without writing");
+  await import("/knowledge-audit.js");
+  const decision = q("#audit-decision");
+  const auditForm = decision.querySelector("form");
+  q('[data-choice="MERGE"]').click();
+  check(document.activeElement.matches("[data-cancel]") && q("#audit-target").elements.length === 2
+    && !new FormData(auditForm).has("target"), "Start with no merge choice and focus Cancel");
+  q('#audit-target input[value="ui"]').click();
+  check(new FormData(auditForm).getAll("target").join() === "ui"
+    && auditForm.elements.targetRevision.value === "two" && auditForm.elements.body.value === "Appearance"
+    && !auditForm.elements.confirmed.checked, "Audit destination loads one reviewed version");
+  decision.close();
+  q('[data-choice="DELETE"]').click();
+  check(document.activeElement.matches("[data-cancel]") && !new FormData(auditForm).has("target")
+    && q("#audit-decision [data-title]").textContent === "Old entry", "Safe deletion after merge");
+  decision.close();
   q("output").textContent = "Passed";
   await original("/dialogs-finished");
 </script>
