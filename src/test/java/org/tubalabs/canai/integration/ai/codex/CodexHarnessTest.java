@@ -118,7 +118,7 @@ class CodexHarnessTest {
     final CodexTiming timing = spy(new CodexTiming());
     when(timing.elapsedMs()).thenReturn(17L);
     final HarnessRun run = new CodexRun(process, files, new ObjectMapper(), timing,
-        Optional.empty(), request.progress(), request.counters());
+        Optional.empty(), request, new CodexUsage());
     Files.writeString(files.stderr(), "fixture diagnostic");
     exit.complete(process);
 

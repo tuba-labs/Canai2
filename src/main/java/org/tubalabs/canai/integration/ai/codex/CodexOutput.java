@@ -23,14 +23,16 @@ final class CodexOutput {
   private final CodexTiming timing;
   private final CodexProgress progress;
   private final CodexTools tools;
+  private final CodexUsage usage;
   private final ByteArrayOutputStream line = new ByteArrayOutputStream();
 
   CodexOutput(ObjectMapper mapper, CodexTiming timing, CodexProgress progress) {
-    this(mapper, timing, progress, new RunCounters());
+    this(mapper, timing, progress, new RunCounters(), new CodexUsage());
   }
 
   CodexOutput(ObjectMapper mapper, CodexTiming timing, CodexProgress progress,
-      RunCounters counters) {
+      RunCounters counters, CodexUsage usage) {
+    this.usage = usage;
     tools = new CodexTools(counters);
     json = mapper.reader().with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
         .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -83,6 +85,8 @@ final class CodexOutput {
       timing.command(event, time);
       if ("item.completed".equals(event.path("type").asText())) {
         tools.completed(event.path("item"));
+      } else if ("turn.completed".equals(event.path("type").asText())) {
+        usage.complete(event.path("usage"));
       }
       if (terminated && line.size() <= MAX_PROGRESS_EVENT) {
         progress.accept(event, json, timing, time);

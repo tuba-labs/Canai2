@@ -49,6 +49,26 @@ class BoardUsageTest {
   }
 
   @Test
+  void lateCacheSplitPricesOnlyTheConfirmedRunTotal() throws IOException {
+    final RunCounters counters = new RunCounters();
+    counters.sample(10, new TokenUsage(100, OptionalLong.empty(), 10));
+    final TokenUsage total = new TokenUsage(150, OptionalLong.of(80), 20);
+    counters.sample(20, total);
+    final RunUsage measured = UsageCollector.finish(counters.snapshot(), 30, Optional.of(total));
+    assertThat(measured.samples()).containsExactly(new Sample(30, total));
+    final BoardUsage usage = new BoardUsage(root);
+    usage.record(attempt(30).toBuilder().usage(measured)
+        .rates(TokenCost.perMillion(BigDecimal.TWO, BigDecimal.ONE, BigDecimal.TEN)).build());
+    final UsageTotals report = new BoardUsage(root).report(0, HOUR, Map.of()).totals;
+    assertThat(report.input).isEqualTo(150);
+    assertThat(report.cached).isEqualTo(80);
+    assertThat(report.output).isEqualTo(20);
+    assertThat(report.usd).isEqualByComparingTo("0.000420");
+    assertThat(UsageCollector.finish(counters.snapshot(), 30, Optional.of(tokens(9))).samples())
+        .isEmpty();
+  }
+
+  @Test
   void incrementalUsageAndCompletionReconcileAcrossMidnightAndPartialHours() throws IOException {
     final BoardUsage usage = new BoardUsage(root);
     final RunCounters counters = new RunCounters();

@@ -18,6 +18,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessThread;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.RepositoryBaseline;
 import org.tubalabs.canai.integration.ai.TokenCost;
@@ -151,16 +152,18 @@ public class CodexHarness implements Harness {
       }
       final boolean stream = request.access() == Access.READ_ONLY
           && request.responseText().isPresent();
+      // Repository preparation injects text without any model turns. Its child starts at zero.
       if (request.operation() == Operation.COMPACT || stream) {
-        return server(request, files);
+        return server(request, files, original.thread());
       }
-      return launch(request, files);
+      return launch(request, files, original.thread());
     } catch (final IOException e) {
       throw new AgentException("Could not start Codex for run " + request.runDirectory(), e);
     }
   }
 
-  private HarnessRun server(HarnessRequest request, CodexRunFiles files) throws IOException {
+  private HarnessRun server(HarnessRequest request, CodexRunFiles files,
+      Optional<HarnessThread> inherited) throws IOException {
     final CodexTiming timing = new CodexTiming();
     final Optional<CodexTelemetry> telemetry = request.timer()
         .flatMap(ignored -> CodexTelemetry.open(json, timing));
@@ -173,20 +176,25 @@ public class CodexHarness implements Harness {
           .redirectError(files.stderr().toFile()).start();
       final Optional<CodexMedia> media = request.media()
           .map(sink -> new CodexMedia(models.home(), sink, files.prompt()));
-      return new CodexServerRun(process, files, json, request, timing, telemetry, media, () -> {
+      final CodexTurnUsage usage = new CodexTurnUsage(inherited.isPresent());
+      final CodexServerRun.Exec fallback = () -> {
         withoutCompaction = binary;
         if (request.operation() == Operation.COMPACT) {
           throw new AgentException("This Codex version does not support native compaction.");
         }
-        return launch(request, files);
-      });
+        return launch(request, files, inherited);
+      };
+      return new CodexServerRun(process, files, json, request, timing, telemetry, media, usage,
+          fallback);
     } catch (final IOException | RuntimeException e) {
       telemetry.ifPresent(CodexTelemetry::close);
       throw e;
     }
   }
 
-  private CodexRun launch(HarnessRequest request, CodexRunFiles files) throws IOException {
+  private CodexRun launch(HarnessRequest request, CodexRunFiles files,
+      Optional<HarnessThread> inherited) throws IOException {
+    final CodexUsage usage = new CodexUsage(inherited, models.home(), json);
     final CodexTiming timing = new CodexTiming(request.mcp()
         .filter(connection -> connection.leaseTimeout().isPresent())
         .map(McpConnection::resourceWaits));
@@ -197,8 +205,7 @@ public class CodexHarness implements Harness {
           .redirectInput(files.prompt().toFile())
           .redirectError(files.stderr().toFile())
           .start();
-      return new CodexRun(process, files, json, timing, telemetry, request.progress(),
-          request.counters());
+      return new CodexRun(process, files, json, timing, telemetry, request, usage);
     } catch (final IOException | RuntimeException e) {
       telemetry.ifPresent(CodexTelemetry::close);
       throw e;

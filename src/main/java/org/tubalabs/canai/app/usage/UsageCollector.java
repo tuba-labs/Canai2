@@ -99,7 +99,9 @@ public final class UsageCollector {
           .rates(new TicketCostEstimator(pricing)
               .estimate(attempt.engine(), actual, TokenUsage.ZERO)
               .map(PromptPricing::rates).orElse(null))
-          .incremental(!live.samples().isEmpty()).usage(usage).build();
+          .incremental(!live.samples().isEmpty() && !usage.samples().isEmpty()
+              && usage.samples().getFirst().equals(live.samples().getFirst()))
+          .usage(usage).build();
       history.record(attempt.board(), item);
     } catch (final RuntimeException unavailable) {
       history.missed(attempt.board());
@@ -117,12 +119,25 @@ public final class UsageCollector {
   }
 
   static RunUsage finish(RunUsage live, long end, Optional<TokenUsage> completion) {
+    if (completion.isEmpty()) {
+      return live;
+    }
     final List<Sample> samples = new ArrayList<>(live.samples());
     Optional<TokenUsage> remaining = completion;
     for (final Sample sample : samples) {
       remaining = remaining.flatMap(total -> total.since(sample.tokens()));
     }
-    remaining.filter(delta -> samples.isEmpty() || delta.inputTokens() + delta.outputTokens() > 0)
+    if (remaining.isEmpty()) {
+      // Conflicting run totals. Neither the samples nor the completion establish the count.
+      samples.clear();
+    } else if (completion.get().cachedInputTokens().isPresent()
+        && remaining.get().cachedInputTokens().isEmpty()) {
+      // The final cache split cannot be distributed reliably over the earlier timestamps.
+      samples.clear();
+      remaining = completion;
+    }
+    remaining.filter(delta -> samples.isEmpty()
+            || delta.inputTokens() > 0 || delta.outputTokens() > 0)
         .ifPresent(delta -> samples.add(new Sample(end, delta)));
     return new RunUsage(samples, live.tools(), live.internal(), live.skills(), live.toolFailures());
   }

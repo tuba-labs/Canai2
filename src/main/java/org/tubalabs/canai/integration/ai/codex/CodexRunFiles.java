@@ -1,15 +1,12 @@
 package org.tubalabs.canai.integration.ai.codex;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.util.Optional;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
-import org.tubalabs.canai.integration.ai.HarnessResult;
 
 record CodexRunFiles(Path directory) {
   static CodexRunFiles prepare(HarnessRequest request) throws IOException {
@@ -39,10 +36,5 @@ record CodexRunFiles(Path directory) {
 
   Path response() {
     return directory.resolve("response.txt");
-  }
-
-  HarnessResult readResult(ObjectMapper json) throws IOException {
-    return new HarnessResult(Files.readString(response()), Optional.empty(),
-        CodexUsage.read(stdout(), json));
   }
 }
