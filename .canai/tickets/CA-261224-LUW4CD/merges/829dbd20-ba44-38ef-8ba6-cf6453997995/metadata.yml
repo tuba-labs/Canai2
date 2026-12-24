@@ -1,0 +1,9 @@
+ticketId: "CA-261224-LUW4CD"
+id: "829dbd20-ba44-38ef-8ba6-cf6453997995"
+source: "ee78232d2db581ffc0c8008820699e987c1527c5"
+inputs:
+  sourceBranch: "canai/CA-261224-LUW4CD"
+  source: "ee78232d2db581ffc0c8008820699e987c1527c5"
+  targetBranch: "test"
+  target: "536e5f20ce20ac9b381f012214ddcf0240baa588"
+publicationIteration: 1
