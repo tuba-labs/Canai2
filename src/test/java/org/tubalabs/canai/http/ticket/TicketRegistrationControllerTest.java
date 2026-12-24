@@ -3335,6 +3335,9 @@ class TicketRegistrationControllerTest {
     final MvcResult page = mvc.perform(get(path + "/new")).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString())
         .contains("Ready for RC warnings", "Manual testing is incomplete", ticket.title())
+        .containsPattern("<button[^>]*class=\"secondary-action\"[^>]*>Save draft</button>")
+        .containsPattern("<button[^>]*class=\"primary-action\"[^>]*>Start release</button>")
+        .containsSubsequence(">Save draft</button>", ">Start release</button>")
         .doesNotContain("Resolve these tickets", "Ready for history")
         .doesNotContainPattern("<button[^>]*disabled[^>]*>Start release");
     final MvcResult saved = mvc.perform(releaseSubmit(page, path).param("commitId", head)
@@ -3372,7 +3375,13 @@ class TicketRegistrationControllerTest {
     final String after = mvc.perform(get(candidate)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(after).contains("Empty file", "1 failed goal", "1 incomplete goal",
-        "Approve RC", "Reject RC").doesNotContain("disabled>Approve RC");
+        "Rejection publishes the test report", "Approval publishes the test report")
+        .containsSubsequence("secondary-action review-reject", ">Reject RC</button>",
+            "primary-action", ">Approve RC</button>")
+        .doesNotContainPattern("<button[^>]*disabled[^>]*>Approve RC")
+        .containsSubsequence("role=\"radiogroup\" aria-labelledby=\"scope-label\"",
+            "name=\"scope\" value=\"ALL\" checked>All", "name=\"scope\" value=\"AI\">AI only",
+            "name=\"scope\" value=\"MANUAL\">Manual only");
     assertThatThrownBy(() -> store.tickets().saveTicket(ticket.toBuilder()
         .status(TicketStatus.RUNNING).ticketSubState(Optional.of(
             TicketStatus.RUNNING.substate().IMPLEMENTING)).build()))
@@ -3407,6 +3416,9 @@ class TicketRegistrationControllerTest {
     final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
     final String detail = "/r/release-edit/tickets/" + id;
     final MvcResult edit = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
+    assertThat(edit.getResponse().getContentAsString())
+        .containsPattern("<button[^>]*class=\"primary-action\"[^>]*>Save changes</button>")
+        .doesNotContain(">Start release</button>", ">Save draft</button>");
     mvc.perform(withToken(post(detail + "/release-candidate/edit"), edit).param("version", "1")
             .param("commitId", commit).param("targetBranch", "stable").param("tagName", "v1.3"))
         .andExpect(redirectedUrl(detail));

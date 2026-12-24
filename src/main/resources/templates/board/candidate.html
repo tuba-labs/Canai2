@@ -41,10 +41,10 @@
               <summary th:text="|${event.kind} · ${event.at}|"></summary>
               <p th:text="${event.comment}"></p>
             </details>
-            <div class="rc-actions" th:if="${editable && count > 0}">
-              <button data-command="PASS">Pass goal</button>
-              <button data-command="BLOCKED">Block</button>
-              <button data-command="FAIL">Fail goal</button>
+            <div class="ticket-feedback-actions" th:if="${editable && count > 0}">
+              <button class="primary-action" data-command="PASS">Pass goal</button>
+              <button class="secondary-action" data-command="BLOCKED">Block</button>
+              <button class="secondary-action separate-removal" data-command="FAIL">Fail goal</button>
             </div>
           </div>
           <details class="rc-context">
@@ -57,10 +57,10 @@
             </th:block>
           </details>
         </details>
-        <div class="rc-actions" th:if="${editable}">
-          <button data-command="PASS" th:unless="${column == 'Tested OK'}">Pass</button>
-          <button data-command="AI" data-mode="ALL" th:if="${count > 0}">AI test</button>
-          <button data-command="FAIL" th:unless="${column == 'Test failed'}">Fail</button>
+        <div class="ticket-feedback-actions" th:if="${editable}">
+          <button class="primary-action" data-command="PASS" th:unless="${column == 'Tested OK'}">Pass</button>
+          <button class="secondary-action" data-command="AI" data-mode="ALL" th:if="${count > 0}">AI test</button>
+          <button class="secondary-action separate-removal" data-command="FAIL" th:unless="${column == 'Test failed'}">Fail</button>
         </div>
       </article>
     </section>
@@ -82,14 +82,17 @@
       </dl>
       <p class="rc-warning" th:unless="${rc.warning().isEmpty()}" th:text="${rc.warning()}"></p>
       <th:block th:if="${editable}">
-        <button data-command="AI" data-mode="UNTESTED">AI test all untested</button>
-        <button data-command="AI" data-mode="FAILED">Retest failed</button>
-        <button data-command="AI" data-mode="ALL">Retest all</button>
-        <button data-command="ACCEPT_AI" th:disabled="${rc.eligible() == 0}"
-                th:text="|Approve AI-passed goals (${rc.eligible()})|"></button>
-        <hr>
-        <button data-command="APPROVE">Approve RC</button>
-        <button data-command="REJECT">Reject RC</button>
+        <div class="ticket-feedback-actions">
+          <button class="secondary-action" data-command="AI" data-mode="UNTESTED">AI test all untested</button>
+          <button class="secondary-action" data-command="AI" data-mode="FAILED">Retest failed</button>
+          <button class="secondary-action" data-command="AI" data-mode="ALL">Retest all</button>
+          <button class="secondary-action" data-command="ACCEPT_AI" th:disabled="${rc.eligible() == 0}"
+                  th:text="|Approve AI-passed goals (${rc.eligible()})|"></button>
+        </div>
+        <div class="settings-actions">
+          <button class="secondary-action review-reject" data-command="REJECT">Reject RC</button>
+          <button class="primary-action" data-command="APPROVE">Approve RC</button>
+        </div>
       </th:block>
     </aside>
   </div>
@@ -105,20 +108,26 @@
       <input type="hidden" name="goal">
       <h2 id="rc-action"></h2>
       <p id="rc-target"></p>
+      <p id="rc-reject">Rejection publishes the test report and closes this candidate.
+        Its tickets stay in Ready for RC.</p>
+      <p id="rc-approve">Approval publishes the test report, tags the captured commit and
+        archives the included tickets with their test results.</p>
       <p id="rc-warnings" class="rc-warning" th:text="${rc.warning()}"></p>
       <div id="rc-scope" class="settings-row">
-        <label for="scope">Test scope</label>
-        <div><select id="scope" name="scope">
-          <option value="ALL">All</option>
-          <option value="AI">AI only</option>
-          <option value="MANUAL">Manual only</option>
-        </select>
-        <p class="settings-note">AI only includes tickets with implementation AI tests enabled.
-          Manual only includes opted-out tickets and Micro tickets.</p></div>
+        <span class="settings-label" id="scope-label">Test scope</span>
+        <div class="settings-control">
+          <div class="segments" role="radiogroup" aria-labelledby="scope-label" aria-describedby="scope-note">
+            <label><input type="radio" name="scope" value="ALL" checked>All</label>
+            <label><input type="radio" name="scope" value="AI">AI only</label>
+            <label><input type="radio" name="scope" value="MANUAL">Manual only</label>
+          </div>
+          <p class="settings-note" id="scope-note">AI only includes tickets with implementation AI tests enabled.
+            Manual only includes opted-out tickets and Micro tickets.</p>
+        </div>
       </div>
       <label id="rc-comment">Comment<textarea rows="4" name="comment"></textarea></label>
-      <p data-submit-error hidden role="alert"></p>
-      <div class="rc-actions">
+      <div class="settings-actions">
+        <button type="submit" hidden disabled></button>
         <button type="button" class="secondary-action">Cancel</button>
         <button type="submit" class="primary-action">Confirm</button>
       </div>

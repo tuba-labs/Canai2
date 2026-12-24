@@ -3526,7 +3526,7 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   padding: var(--gutter);
   overflow-wrap: anywhere;
 }
-.rc-heading, .rc-lane h2, .rc-actions {
+.rc-heading, .rc-lane h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3559,29 +3559,15 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 .rc-card summary strong { display: block; margin-block: .3rem; font-size: 1.14rem; }
 .rc-check, .rc-context { margin-top: .7rem; border-top: 1px solid var(--line); padding-top: .7rem; }
 .rc-check p, .rc-check strong, .rc-context p { white-space: pre-wrap; }
-.rc-actions { margin-top: .8rem; justify-content: flex-start; }
-.rc-actions [data-command="FAIL"], .rc-actions button[type="submit"] { margin-left: auto; }
-.rc [data-command] {
-  color: var(--ink);
-  background: var(--paper);
-  font: inherit;
-  font-weight: 600;
-  padding: .42rem .9rem;
-  border: 1px solid var(--control-line);
-  border-radius: .4rem;
-  cursor: pointer;
-}
-.rc :is([data-command="PASS"], [data-command="APPROVE"]) { background: #c7ef85; color: #20390a; border-color: #83b04a; }
-.rc :is([data-command="FAIL"], [data-command="REJECT"]) { background: #ffc2d1; color: #691631; border-color: #cc8696; }
-.rc [data-command]:enabled:hover { outline: 2px solid var(--focus-ring); }
-.rc [data-command]:disabled { opacity: .62; cursor: default; }
+.rc .ticket-feedback-actions { margin-top: .8rem; }
+.rc .settings-actions { margin-top: 1rem; padding-bottom: 0; }
+.rc-summary .settings-actions { gap: 1.25rem; justify-content: space-between; }
+.rc-summary .review-reject { margin-inline-end: 0; }
 .rc-summary { align-self: start; padding: 1.2rem; }
 .rc-summary dl { display: grid; grid-template-columns: 1fr auto; gap: .36rem; margin-block: 1rem; }
 .rc-summary dd { text-align: right; margin: 0; font-weight: 700; }
-.rc-summary button, .rc-summary progress, .rc textarea, .rc select { width: 100%; }
+.rc-summary .ticket-feedback-actions button, .rc-summary progress, .rc textarea { width: 100%; }
 .rc-summary progress { accent-color: var(--green); }
-.rc-summary button { margin-top: .6rem; }
-.rc-summary hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0 .4rem; }
 .rc dialog { width: min(40rem, 95vw); padding: 1.5rem; }
 .rc dialog::backdrop { background: var(--backdrop); }
 .rc dialog [hidden] { display: none; }
