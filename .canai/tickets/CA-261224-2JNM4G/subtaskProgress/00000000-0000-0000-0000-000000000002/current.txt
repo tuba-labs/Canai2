@@ -1,1 +1,1 @@
-Return editable drafts in the reply for single tickets, breakdowns and Sequential discovery without requiring stage_ticket_drafts. Preserve template values, attachments and explicit prerequisites.
+Return the automatic creation plan, numeric ticket estimate, proposed scope for approval and prerequisite assignments as structured data. Remove reliance on propose_backlog_plan and the first line of Markdown.

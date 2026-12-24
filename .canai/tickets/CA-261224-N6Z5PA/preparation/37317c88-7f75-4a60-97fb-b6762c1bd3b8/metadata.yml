@@ -1,0 +1,13 @@
+ticketId: "CA-261224-N6Z5PA"
+id: "37317c88-7f75-4a60-97fb-b6762c1bd3b8"
+timing:
+  started: "2026-12-24T12:11:32.749442500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    PROMPT: 98
+    STARTUP: 1615
+    INVOCATION: 29740
+    MODEL_REQUEST: 31355
+    LAUNCH: 23
+    FIRST_INVOCATION: 29740
