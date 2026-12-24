@@ -305,7 +305,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final PromptType micro = PromptType.MICRO_IMPLEMENTATION;
     final PromptInput.Saved input = new PromptInput.Saved(create().id());
     final String bundled = prompts.render(micro, input).text();
-    assertThat(bundled).contains("micro-implementation-v3", "reviewedFiles", "browserVerification",
+    assertThat(bundled).contains("micro-implementation-v4", "testingCommit", "browserVerification",
         "escalate", "needs_input", "failed", "CANAI_REPORT_DIR", "ticket review only", "images")
         .contains("browser", "interactions", "uncertain impact")
         .doesNotContain("Public development report", "proposedProductKnowledge", "## Micro",
@@ -356,7 +356,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final List<PromptType> types = List.of(PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME);
     for (final PromptType type : types) {
-      assertThat(prompts.render(type, input).text()).contains("implementation-v12", "testingCommit",
+      assertThat(prompts.render(type, input).text()).contains("implementation-v15", "testingCommit",
           "acquire_resource_lease", "verification", "report_test_timings", "timed failures",
           "surefire").doesNotContain("goalResults", "## AI tests");
     }
@@ -373,10 +373,10 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           .doesNotContain("\"whip\"");
       settings = settings.toBuilder().showWhip(true).build();
       assertThat(List.of(app, board)).allSatisfy(text -> assertThat(text)
-          .containsOnlyOnce("## AI tests").contains("implementation-v14", "goalResults",
-              "READY source and target", "once in the final reply",
+          .containsOnlyOnce("## AI tests").contains("implementation-v16", "goalResults",
+              "git push origin", "testingCommit",
               goal.toString(), "Open ${ticket}", "UNABLE_TO_TEST", "acquire_resource_lease",
-              "report_test_timings").doesNotContain("publish_testing", "testingCommit"));
+              "report_test_timings").doesNotContain("publish_testing", "refresh_testing"));
     }
     assertThat(prompts.render(PromptType.DESIGN, input).text()).doesNotContain("## AI tests");
   }
@@ -392,8 +392,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         Optional.of("c".repeat(40))).toBuilder().publicationIteration(Optional.of(1)).build());
     final RenderedPrompt recovery = prompts.render(PromptType.IMPLEMENTATION_RESUME,
         new PromptInput.Saved(ticket.id()));
-    assertThat(recovery.text()).contains("implementation-v13", "Reconcile the previous",
-        "publish_testing", "testingCommit", "goalResults");
+    assertThat(recovery.text()).contains("implementation-v16", "check remote history",
+        "git push origin", "testingCommit", "goalResults");
   }
 
   @Test
@@ -424,22 +424,22 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
-  void implementationPromptsLeaveCheckoutValidationToCanai() throws IOException {
+  void implementationPromptsUseOrdinaryGitAndStructuredReceipts() throws IOException {
     final PromptWork work = PromptWork.builder().sourceRef(Optional.of("a".repeat(40)))
         .targetRef(Optional.of("b".repeat(40))).build();
     final PromptInput.Saved input = new PromptInput.Saved(create().id(), work);
     for (final PromptType type : List.of(PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
       final String text = prompts.render(type, input).text();
-      assertThat(text).doesNotContain("HEAD", "operation.sourceRef", "Check branchName",
+      assertThat(text).doesNotContain("refresh_testing", "publish_testing", "operation.sourceRef",
+              "Check branchName",
               "Check the prepared ticket branch", "Integrate into testing now")
           .doesNotContain("refs/canai/base", "Review the full diff", "target-to-source diff",
               "merge base to target", "review the diff", "Review all changes")
           .containsOnlyOnce("Resolve attachments relative to operation.boardCheckout")
           .containsOnlyOnce("Lookups are optional")
-          .contains("prepared the checkout", "handles Git writes", "Resolve conflicts",
-              "refresh_testing before editing", "NO_CHANGES", "READY", "publish_testing",
-              "ADVANCED", "lost acknowledgement", "Only PUBLISHED", "continue independent work");
+          .contains("prepared the ticket branch", "Fetch origin", "Resolve conflicts",
+              "git push origin", "normal push only", "continue independent work");
     }
     assertThat(prompts.render(PromptType.IMPLEMENTATION_RESUME, input).text())
         .contains("operation.reason", "human test feedback", "preserve both sets of changes",
@@ -711,7 +711,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final String resume = prompts.render(PromptType.IMPLEMENTATION_RESUME,
         new PromptInput.Saved(ticket.id())).text();
     assertThat(List.of(first, resume)).allSatisfy(text -> assertThat(text.replaceAll("\\s+", " "))
-        .contains("implementation-v12", "proposedProductKnowledge", "lessons", "human review",
+        .contains("implementation-v15", "proposedProductKnowledge", "lessons", "human review",
             "report.excitement", "UNEXCITING", "AVERAGE", "EXCITING", "bug fixes",
             "exactly one `category`", "list_categories",
             "each check or command, its result and scope", "remaining verification gaps",

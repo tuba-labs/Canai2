@@ -22,7 +22,7 @@ record TicketAgentTurn(TicketExecution execution, TicketPromptRequestDbo request
       case CODE_HEALTH, DREAMING, DESIGN, TEST_FEATURE, IMPLEMENTATION, IMPLEMENTATION_RESUME,
           MICRO_IMPLEMENTATION, MERGE, MERGE_RESUME, REVERT, REVERT_RESUME,
           MAINTENANCE_PLAN, MAINTENANCE_VERIFY, YOLO_PLAN, YOLO_EXECUTE -> execution.service()
-              .filter(client -> !request.type().integratesTesting()
+              .filter(client -> !request.usesTestingTools()
                   || execution.lease().agent().isPresent() || client.testingTools())
               .map(client -> new TicketAgentTurn(execution, request, attempt, client));
       // Maintenance execution has already spent its single-use permit. Repair holds build state.

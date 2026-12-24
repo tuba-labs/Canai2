@@ -846,8 +846,10 @@ class TicketRegistrationControllerTest {
     final TicketPromptRequestDbo work = store.prompts().create(id, PromptType.MICRO_IMPLEMENTATION,
         running.suggestedImplementationEngine(), "Fixture", Optional.empty());
     store.promptResponses().record(new TicketPromptResponseDbo(id, work.id(), true, """
-        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
-         "outcome":"cosmetic","summary":"Updated Save button.","reviewedFiles":["button.css"],
+        {"source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+         "testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"cosmetic","summary":"Updated Save button.",
          "browserVerification":"Chrome showed blue on focus. Clicking Save saved the form."}
         """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
     store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
@@ -932,7 +934,9 @@ class TicketRegistrationControllerTest {
     final TicketPromptRequestDbo resume = reopened.prompts().create(id,
         PromptType.IMPLEMENTATION_RESUME, engine, "Fixture", Optional.empty());
     reopened.promptResponses().record(new TicketPromptResponseDbo(id, resume.id(), true, """
-        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+        {"source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+         "testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
          "outcome":"implemented","summary":"Retested without screenshots.",
          "report":{"excitement":"AVERAGE","paragraphs":["Updated.","Try it."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[]}
@@ -956,8 +960,10 @@ class TicketRegistrationControllerTest {
         "images":[{"file":"filters.png","alt":"Board with the \\"Interface\\" filter selected"}]
         """;
     final String reply = micro ? """
-        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc","outcome":"cosmetic",
-         "summary":"Highlighted selected filters.","reviewedFiles":["button.css"],
+        {"source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+         "testingCommit":"cccccccccccccccccccccccccccccccccccccccc","outcome":"cosmetic",
+         "summary":"Highlighted selected filters.",
          "browserVerification":"Checked focus and selection in Chrome.",%s}
         """ : """
         {"outcome":"implemented","summary":"Highlighted selected filters.",
@@ -2310,7 +2316,9 @@ class TicketRegistrationControllerTest {
     final TicketPromptRequestDbo merge = store.prompts().create(ticket.id(),
         PromptType.MERGE, engine, "Private merge", Optional.empty());
     store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), work.id(), true, """
-        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+        {"source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+         "testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
          "outcome":"implemented","summary":"Restored <filter>. 6 tests passed. UI check pending.",
          "report":{"excitement":"AVERAGE",
            "paragraphs":["Board filters are saved.","Return to view them."],"images":[]},

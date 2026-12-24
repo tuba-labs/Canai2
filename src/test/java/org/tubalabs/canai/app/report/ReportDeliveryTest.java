@@ -195,7 +195,9 @@ class ReportDeliveryTest {
           input.responseVersion() + 1, Optional.of(change));
     }
     final String reply = """
-        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+        {"source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+         "testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
          "outcome":"implemented","summary":"private summary","lessons":[],
         "proposedProductKnowledge":[],"report":{"excitement":"%s",
         "paragraphs":["%s","Choose <script> & save."],

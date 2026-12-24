@@ -44,15 +44,16 @@ public final class BoardTools {
   }
 
   public Catalog catalog(BoardBaseDbo board) {
-    final List<Entry> entries = tools(board).map(tool -> {
-      final Tool definition = tool.definition();
-      return new Entry(definition.name(), definition.description(), definition.inputSchema(),
-          tool.access() != BoardTool.Access.AUTHENTICATED,
-          tool.access() == BoardTool.Access.IMPLEMENTATION,
-          tool.access() == BoardTool.Access.CREATION,
-          tool.access() == BoardTool.Access.PROPOSAL,
-          usage.read(board.id(), definition.name()));
-    }).sorted(Comparator.comparing(Entry::name)).toList();
+    final List<Entry> entries = tools(board)
+        .filter(tool -> tool.access() != BoardTool.Access.IMPLEMENTATION).map(tool -> {
+          final Tool definition = tool.definition();
+          return new Entry(definition.name(), definition.description(), definition.inputSchema(),
+              tool.access() != BoardTool.Access.AUTHENTICATED,
+              tool.access() == BoardTool.Access.IMPLEMENTATION,
+              tool.access() == BoardTool.Access.CREATION,
+              tool.access() == BoardTool.Access.PROPOSAL,
+              usage.read(board.id(), definition.name()));
+        }).sorted(Comparator.comparing(Entry::name)).toList();
     final List<McpToolUsage> counts = entries.stream()
         .flatMap(entry -> entry.usage().stream()).toList();
     final boolean complete = counts.size() == entries.size();

@@ -41,7 +41,7 @@ public final class TestingOperations {
 
   Binding bind(TicketExecution execution, TicketPromptRequestDbo request,
       ResponseContract contract, AttemptDiagnostics attempt) {
-    if (!request.type().integratesTesting()) {
+    if (!request.usesTestingTools()) {
       return () -> {};
     }
     try {
@@ -63,6 +63,11 @@ public final class TestingOperations {
     } catch (final IOException e) {
       throw new AgentException("Cannot prepare testing operations.", e);
     }
+  }
+
+  /** Older relay processes send only a board and an implementation flag during discovery. */
+  public boolean legacyRun(BoardBaseDbo board) {
+    return sessions.values().stream().anyMatch(session -> session.execution().board().equals(board));
   }
 
   public Optional<String> invoke(BoardBaseDbo board, UUID exchange, Optional<String> source,

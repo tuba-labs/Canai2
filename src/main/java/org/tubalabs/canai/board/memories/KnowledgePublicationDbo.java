@@ -9,10 +9,10 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 record KnowledgePublicationDbo(KnowledgeOrigin origin, int iteration, String verified, long order) {
   boolean eligible(TicketGitRepoStorage tickets) {
     try {
-      return tickets.tested(origin.ticketId(), iteration).filter(merge ->
-          merge.source().equals(origin.source())
+      return tickets.reviewEvidence(origin.ticketId(), iteration)
+          .filter(merge -> merge.source().equals(origin.source())
               && merge.knowledgeExchange().filter(origin.exchange()::equals).isPresent()
-              && merge.verified().filter(verified::equals).isPresent()).isPresent();
+              && merge.verified().orElse(merge.source()).equals(verified)).isPresent();
     } catch (final TicketDataException | NoSuchElementException e) {
       // Deleted tickets and interrupted writes reported in Problems cannot authorize publication.
       return false;

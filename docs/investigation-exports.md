@@ -35,8 +35,9 @@ answer. The engine's own file retention policy still applies to originals.
 
 ## Generation
 
-The harness calls `generate_attachment` during the turn. A portable display
-name is required. The producer has no filesystem, command or network inputs.
+The final reply describes each requested download in `files`. Canai checks
+the reply before generating the files. Each entry needs a portable filename.
+The producer accepts no filesystem, command or network inputs.
 
 * `{"name":"sequence.bin","format":"SEQUENCE","byteCount":2097152}` writes
   the requested number of bytes. Optional `start` and `step` are integers
@@ -46,9 +47,9 @@ name is required. The producer has no filesystem, command or network inputs.
   redaction as discussion search and excludes prompts, progress, tool traffic
   and attachment contents. Review the text before sharing.
 
-The tool returns `fileId`, `name` and byte `size`. The answer selects each
-download by the returned `fileId` and exact `name` in `files`. Only the current
-attempt can collect it. Canai streams the selection into the investigation
+For images and videos, use the exact `name` and `fileId` from the read-only
+`list_media` lookup. Only the current attempt can collect them.
+Canai streams the selection into the investigation
 and assigns each saved attachment a fresh ID. The browser uses the usual
 investigation download route. Use the saved attachment in a follow-up or
 select it when creating a ticket from a regular investigation. The ticket gets

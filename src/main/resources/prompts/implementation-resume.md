@@ -6,6 +6,7 @@ Preserve the intent and coverage of existing tests and fix the underlying failur
 
 ${commonInstructions}
 
+testingBranch: `${testingBranch}`
 ${fullTicket}
 ${testResults}
 ${operation}

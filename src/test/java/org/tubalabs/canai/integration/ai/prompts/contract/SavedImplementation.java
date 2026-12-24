@@ -20,6 +20,19 @@ public final class SavedImplementation {
     return GoalContract.build(ReplyKind.IMPLEMENTATION, schema.json(), goals);
   }
 
+  public static ResponseContract prior(String version) throws IOException {
+    final ReplySchema schema = ReplySchema.read(version)
+        .withWorkflowOutcomes(ReplySchema.read("questions-v1")
+            .withQuestionItems(ReplySchema.read("question-v3")), ReplySchema.read("failure-v1"))
+        .withUsage();
+    return new ResponseContract(version.startsWith("micro-") ? ReplyKind.MICRO_IMPLEMENTATION
+        : ReplyKind.IMPLEMENTATION, version, schema.json());
+  }
+
+  public static ResponseContract review(Map<UUID, String> goals) throws IOException {
+    return GoalContract.review(prior("implementation-v12").definition(), goals);
+  }
+
   public static RenderedPrompt prompt(String version) throws IOException {
     final ReplySchema schema = ReplySchema.read(version)
         .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));

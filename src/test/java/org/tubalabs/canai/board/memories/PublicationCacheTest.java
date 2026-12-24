@@ -80,7 +80,7 @@ class PublicationCacheTest {
   private void checkpoint(UUID revision) {
     final TicketMergeDbo merge = checkpointFor(revision);
     when(merges.find(id, TicketMergeDbo.key(id))).thenReturn(Optional.of(merge));
-    when(store.tested(id, 1)).thenReturn(Optional.of(merge));
+    when(store.reviewEvidence(id, 1)).thenReturn(Optional.of(merge));
   }
 
   private KnowledgeBatch batch() throws IOException {
@@ -183,7 +183,7 @@ class PublicationCacheTest {
     final KnowledgeFiles files = new KnowledgeFiles(board);
     files.save(incoming);
     files.prepare(new KnowledgePublicationDbo(origin, 1, verified, 3));
-    when(store.tested(id, 1)).thenReturn(Optional.of(checkpointFor(origin.exchange())));
+    when(store.reviewEvidence(id, 1)).thenReturn(Optional.of(checkpointFor(origin.exchange())));
     reviews.recover(store);
     assertThat(lessons.list()).containsExactly(incoming);
     assertThat(products.listCategories()).containsExactly("Git");

@@ -78,6 +78,7 @@ final class UiDemoTickets {
         """);
     executionError(steps.IMPLEMENTING);
 
+    knowledgeReview();
     final TicketDbo awaiting = manualTest("Ready for RC · Awaiting results",
         UiDemoMemories.IMPLEMENTATION, true);
     final TicketDbo tested = manualTest("Ready for RC · Result recorded");
@@ -171,9 +172,28 @@ final class UiDemoTickets {
     return store.tickets().saveTicket(running);
   }
 
+  private void knowledgeReview() {
+    final TicketDbo ticket = startStep(store.tickets().createTicket(draft("Review filter rules",
+        "Check existing filter behaviour without changing the repository.",
+        TicketPriority.MEDIUM, false)), TicketStatus.RUNNING.substate().IMPLEMENTING);
+    final TicketId id = ticket.id();
+    report(id, PromptType.IMPLEMENTATION, """
+        {"outcome":"no_changes","summary":"Checked the existing filter rules. No changes needed.",
+         "proposedProductKnowledge":[],"lessons":[]}
+        """, new RunTiming(10000, 0, 0, OptionalLong.empty(), OptionalLong.empty()));
+    final ImplementationRevision revision = new ImplementationRevision(
+        store.prompts().history(id).getLast().request().id(), "a".repeat(40));
+    final TicketMergeDbo result = new TicketMergeDbo(id, TicketMergeDbo.key(id),
+        revision.source(), Optional.empty(), Optional.empty()).toBuilder().reviewOnly(true)
+        .publicationIteration(Optional.of(1)).implementation(Optional.of(revision)).build();
+    store.beginManualTest(store.beginIntegration(ticket, result));
+  }
+
   private TicketDbo manualTest(String title) {
     return manualTest(title, """
-        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+        {"source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+         "testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
          "outcome":"implemented","summary":"Saved filter preferences. All six tests passed.",
          "report":{"excitement":"AVERAGE",
            "paragraphs":["Board filters are saved.","Return to view them."],"images":[]},

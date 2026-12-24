@@ -43,7 +43,9 @@ public record ReleaseReview(TicketGitRepoStorage store) {
           .isEmpty() && (ticket.responseVersion() > 0 || ticket.ticketSubState()
               .filter(TicketStatus.RUNNING.substate().REVERTING::equals).isPresent())) {
         try {
-          inspect(ticket.id(), Optional.empty(), blockers, warnings, aiOnly);
+          if (!store.reviewOnly(ticket.id(), ticket.responseVersion())) {
+            inspect(ticket.id(), Optional.empty(), blockers, warnings, aiOnly);
+          }
         } catch (final NoSuchElementException e) {
           // The ticket was deleted after it was listed.
         }

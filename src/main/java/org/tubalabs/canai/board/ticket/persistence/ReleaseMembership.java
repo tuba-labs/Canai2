@@ -34,6 +34,9 @@ record ReleaseMembership(TicketBoard board, TicketGitRepoStorage store) {
     }
     final TicketId id = ticket.id();
     final int iteration = ticket.responseVersion();
+    if (store.reviewOnly(id, iteration)) {
+      return Optional.empty();
+    }
     if (iteration == 0) {
       if (store.merges().find(id, TicketMergeDbo.key(id)).flatMap(TicketMergeDbo::verified)
           .filter(included).isPresent()) {

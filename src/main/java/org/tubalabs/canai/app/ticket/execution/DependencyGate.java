@@ -345,7 +345,8 @@ public final class DependencyGate {
           throw new Waiting(target, "waiting for YOLO acceptance.", false);
         }
         if (store.metadata(target).type() == TicketType.MAINTENANCE
-            || store.metadata(target).type() == TicketType.TEST_FEATURE) {
+            || store.metadata(target).type() == TicketType.TEST_FEATURE
+            || store.reviewOnly(target, store.metadata(target).responseVersion())) {
           new DependencyEvidence(store).requireAccepted(target);
         } else {
           closure.put(target, verifiedMerge(target));

@@ -6,8 +6,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.modelcontextprotocol.json.McpJsonDefaults;
@@ -160,12 +160,15 @@ class AgentMcpRelayTest {
     bind(application("fresh"));
     final Map<String, Object> status = Map.of("subtask", Map.of("action", "status",
         "sequence", 0, "item", 0, "evidence", ""));
+    assertThat(names(write)).contains("acquire_resource_lease")
+        .doesNotContain("refresh_testing", "publish_testing");
+    when(operations.legacyRun(board)).thenReturn(true);
     assertThat(names(write)).contains("refresh_testing", "publish_testing",
         "acquire_resource_lease").doesNotContain("private_tool");
     assertThat(names(read)).containsExactly("fresh");
     assertThat(call(read, "refresh_testing", status).isError()).isTrue();
     assertThat(call(write, "refresh_testing", Map.of("subtask", Map.of())).isError()).isTrue();
-    verifyNoInteractions(operations);
+    verify(operations, times(2)).legacyRun(board);
     final SubtaskCommand command = new SubtaskCommand("status", 0L, 0, "");
     when(operations.subtask(board, exchange, command)).thenReturn(Optional.of("NEXT 1"));
     assertThat(call(write, "refresh_testing", status).content().toString()).contains("NEXT 1");

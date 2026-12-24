@@ -41,7 +41,7 @@ class TicketStepHistory {
           .filter(merge -> merge.implementation().isPresent());
       if (staged.isPresent()) {
         final TicketMergeDbo merge = staged.orElseThrow();
-        if (merge.verified().isPresent()) {
+        if (merge.verified().isPresent() || merge.reviewOnly()) {
           final UUID exchange = merge.implementation().orElseThrow().exchange();
           return Optional.of(new SavedReply(execution.store().prompts().find(ticket.id(), exchange)
               .orElseThrow(), execution.store().promptResponses().find(ticket.id(), exchange)
@@ -106,7 +106,7 @@ class TicketStepHistory {
     return TestingSession.active(execution).map(saved -> {
       if (saved.verified().isEmpty() && saved.implementation().isPresent()) {
         final UUID prior = saved.implementation().orElseThrow().exchange();
-        return "Testing advanced. Refresh testing, review intervening changes and reassess "
+        return "Fetch testing, review intervening changes and reassess "
             + "all goals. Recheck affected results. Previous source " + saved.source()
             + ". Prior evidence: "
             + execution.store().aiTests().history(ticket.id()).stream()
@@ -114,7 +114,7 @@ class TicketStepHistory {
                 .map(item -> item.goalId() + " " + item.verdict() + " " + item.comment()).toList();
       }
       final String state = saved.verified().map(head -> "Publication attempted for " + head
-          + ". Reconcile with refresh_testing before editing. If PUBLISHED, finish the report.")
+          + ". Check the remote history before editing. If present, finish the report.")
           .orElse("Resume combined verification from the ticket checkout.");
       return state + " Saved source " + saved.source() + "."
           + previous.map(text -> "\n" + text).orElse("");

@@ -33,7 +33,8 @@ import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.export.AttemptExports;
-import org.tubalabs.canai.integration.ai.export.ExportRequest;
+import org.tubalabs.canai.integration.ai.export.ExportException;
+import org.tubalabs.canai.integration.ai.prompts.contract.AnswerFile;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
@@ -43,8 +44,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class ProposalSession implements AutoCloseable {
   public enum Tool {
-    STAGE_TICKET_DRAFTS, STAGE_KNOWLEDGE, PROPOSE_BACKLOG_PLAN, READ_INVESTIGATION,
-    GENERATE_ATTACHMENT, LIST_MEDIA
+    READ_INVESTIGATION, LIST_MEDIA
   }
 
   private final BoardBaseDbo board;
@@ -74,38 +74,39 @@ public final class ProposalSession implements AutoCloseable {
     if (chat.header().yolo() || turn.message().interview().isPresent()) {
       return false;
     }
-    if (tool == Tool.GENERATE_ATTACHMENT || tool == Tool.LIST_MEDIA) {
+    if (tool == Tool.LIST_MEDIA) {
       return turn.message().kind() == Kind.CHAT && !turn.message().automatic()
           && store.local() == chat.header().privateTicket();
     }
-    if (downloadsOnly()) {
-      return false;
-    }
-    if (turn.message().kind() == Kind.CHAT) {
-      if (tool == Tool.READ_INVESTIGATION) {
-        return !references.isEmpty();
-      }
-      try {
-        return tool != Tool.STAGE_KNOWLEDGE || !memories.disabled(board);
-      } catch (final IOException unavailable) {
-        return false;
-      }
-    }
-    return turn.message().automatic() ? tool == Tool.PROPOSE_BACKLOG_PLAN
-        : tool == Tool.STAGE_TICKET_DRAFTS;
+    return !downloadsOnly() && turn.message().kind() == Kind.CHAT && !references.isEmpty();
   }
 
   public synchronized List<AttemptExports.Metadata> media(BoardBaseDbo target) {
-    check(target, Tool.LIST_MEDIA, true);
+    if (!permits(target, Tool.LIST_MEDIA)) {
+      throw new InvestigationConflict("Media unavailable.");
+    }
     return outputs.media();
   }
 
-  public synchronized AttemptExports.Metadata generate(BoardBaseDbo target, ExportRequest request)
-      throws IOException {
-    if (!permits(target, Tool.GENERATE_ATTACHMENT)) {
-      throw new InvestigationConflict("Attachment generation unavailable.");
+  List<AnswerFile> files(List<AnswerFile> requested) {
+    if (!allowed(Tool.LIST_MEDIA)) {
+      throw new InvestigationConflict("Attachments unavailable.");
     }
-    return outputs.generate(request, () -> DiscussionText.download(chat));
+    final List<AnswerFile> files = new ArrayList<>();
+    for (final AnswerFile file : requested) {
+      if (file.format() == null) {
+        files.add(file);
+      } else {
+        try {
+          final AttemptExports.Metadata export = outputs.generate(file.recipe(),
+              () -> DiscussionText.download(chat));
+          files.add(file.generated(export.fileId()));
+        } catch (final IOException | ExportException unavailable) {
+          // Preserve the answer and any other downloads that were generated successfully.
+        }
+      }
+    }
+    return List.copyOf(files);
   }
 
   public synchronized String passage(BoardBaseDbo target, UUID id, String query, int offset)
@@ -116,34 +117,33 @@ public final class ProposalSession implements AutoCloseable {
     return InvestigationPassage.read(store.read(id), query, offset);
   }
 
-  private void check(BoardBaseDbo target, Tool tool, boolean valid) {
-    if (!permits(target, tool) || !valid) {
-      throw new InvestigationConflict("Unavailable or different proposal already staged.");
-    }
-  }
-
   // The harness closes tool access before returning the final reply.
   synchronized void accept(PromptReply reply) throws IOException {
     if (!(reply instanceof PromptReply.Answer answer)) {
       return;
     }
+    final Turn turn = chat.latest().orElseThrow();
+    final boolean discussion = turn.message().kind() == Kind.CHAT;
+    final boolean restricted = downloadsOnly() || chat.header().yolo()
+        || turn.message().interview().isPresent();
+    if (answer.saveRequest() != null) {
+      if (restricted || !discussion || memories.disabled(board)) {
+        throw new InvestigationConflict("Knowledge proposals unavailable.");
+      }
+      knowledge = Optional.of(answer.saveRequest());
+    }
     if (answer.plan() != null) {
-      if (!allowed(Tool.PROPOSE_BACKLOG_PLAN)) {
+      if (restricted || !discussion && !turn.message().automatic()) {
         throw new InvestigationConflict("Backlog proposals unavailable.");
       }
       acceptPlan(answer.plan().scope(), answer.plan().assignments());
     }
     if (!answer.tickets().isEmpty()) {
-      if (!allowed(Tool.STAGE_TICKET_DRAFTS)) {
+      if (restricted || !discussion && turn.message().automatic()) {
         throw new InvestigationConflict("Ticket drafts unavailable.");
       }
       acceptDrafts(new Proposals(answer.tickets()));
     }
-  }
-
-  public synchronized void stage(BoardBaseDbo target, Proposals value) throws IOException {
-    check(target, Tool.STAGE_TICKET_DRAFTS, true);
-    acceptDrafts(value);
   }
 
   private void acceptDrafts(Proposals value) throws IOException {
@@ -195,17 +195,6 @@ public final class ProposalSession implements AutoCloseable {
     final SubtaskList list = SubtaskList.parse(input.text());
     return input.toBuilder().text(list.draft())
         .work(new TicketWork(TicketType.SEQUENTIAL, "", "")).build();
-  }
-
-  public synchronized void stage(BoardBaseDbo target, KnowledgeRequest value) {
-    check(target, Tool.STAGE_KNOWLEDGE, knowledge.orElse(value).equals(value));
-    knowledge = Optional.of(value);
-  }
-
-  public synchronized void stage(BoardBaseDbo target, PlanScope value, List<Assignment> assignments)
-      throws IOException {
-    check(target, Tool.PROPOSE_BACKLOG_PLAN, true);
-    acceptPlan(value, assignments);
   }
 
   private void acceptPlan(PlanScope value, List<Assignment> assignments) throws IOException {

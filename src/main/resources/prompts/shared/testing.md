@@ -1,11 +1,10 @@
-## Testing
-Canai prepared the checkout and handles Git writes. Preserve existing work and board data.
-Call refresh_testing when the work is ready to integrate. If a previous publication
-may have succeeded, reconcile with refresh_testing before editing.
+## Git
+Canai prepared the ticket branch in this checkout. Use Git here. Preserve board data
+and unrelated work. The configured origin tracks the board's testing branch. Check its
+history before resuming a possible push. If this ticket's merge is already there, use
+its actual commits and finish the reply.
 
-- On NO_CHANGES, finish the requested changes before trying again.
-- INTEGRATING means testing advanced. Resolve conflicts and check affected interactions.
-  Preserve unrelated work and test coverage. Call refresh_testing after edits or resolutions.
-- READY identifies the combined source and target to verify. Follow repository checks
-  for the affected behaviour. Reuse results that still apply.
-- If integration remains blocked, preserve the work and explain what is needed to resume.
+Commit your work on the ticket branch (source). Fetch origin, start from the latest
+testing tip (target) in a temporary Git worktree and merge the ticket branch with
+--no-ff. Keep testing as first parent. Resolve conflicts and verify the combined changes,
+reusing checks that still apply. Remove the temporary worktree after a successful push.

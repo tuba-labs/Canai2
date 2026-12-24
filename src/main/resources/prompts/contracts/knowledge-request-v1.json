@@ -1,0 +1,21 @@
+{
+  "examples": [],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "summary", "category", "content"],
+  "properties": {
+    "kind": {"enum": ["PRODUCT", "LESSON"]},
+    "summary": {"type": "string", "pattern": "\\S", "maxLength": 4000},
+    "category": {"type": "string", "pattern": "\\S", "maxLength": 4000},
+    "content": {"type": "string", "pattern": "\\S"},
+    "quote": {"type": "string", "pattern": "\\S", "maxLength": 4000},
+    "source": {"type": "string", "pattern": "\\S", "maxLength": 4000},
+    "justification": {"type": "string", "pattern": "\\S", "maxLength": 4000},
+    "evidence": {"type": "string", "pattern": "\\S", "maxLength": 4000},
+    "repositoryRelevance": {"type": "string", "pattern": "\\S", "maxLength": 4000}
+  },
+  "oneOf": [
+    {"properties": {"kind": {"const": "PRODUCT"}}, "required": ["quote", "source", "justification"]},
+    {"properties": {"kind": {"const": "LESSON"}}, "required": ["evidence", "repositoryRelevance"]}
+  ]
+}

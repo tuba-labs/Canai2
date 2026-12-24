@@ -50,7 +50,7 @@ public final class AgentPermissions {
       final String summary = (harness.enabled() ? "" : "Execution unavailable. Configured for ")
           + agent.getFirst().value()
           + (harness.automaticReview(type.access()) ? " · Automatic review" : "")
-          + (workflow.testing() ? " · Testing publication" : "")
+          + (workflow.testing() ? " · Git push to testing" : "")
           + local.map(row -> " · " + row.value()).orElse("");
       return new PermissionGuide(harness.name(), summary, agent, List.copyOf(rows),
           workflow.leases());

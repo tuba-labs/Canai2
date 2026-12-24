@@ -37,7 +37,7 @@ final class BoardMcpController {
     this.access = access;
     this.tools = (transport, client) -> client.downloadsOnly()
         ? BoardTools.server(transport,
-            List.of(proposals.download(client.board()), proposals.media(client.board())),
+            List.of(proposals.media(client.board())),
             (board, name, origin, at, success) -> {})
         : tools.server(transport, client.board());
   }

@@ -64,7 +64,10 @@ class TicketMicroImplementation {
     if (work.testingCommit().isPresent()) {
       final Optional<List<ReportScreenshot>> images = files.screenshots(execution, result,
           work.images());
-      if (images.isPresent()) {
+      if (images.isPresent() && work.source().isPresent()) {
+        handoff.recorded(execution, checkout, result, work.source(), work.target(),
+            work.testingCommit(), Optional.empty(), images.orElseThrow());
+      } else if (images.isPresent()) {
         handoff.complete(execution, board, checkout, result, work.testingCommit().orElseThrow(),
             Optional.empty(), images.orElseThrow());
       }

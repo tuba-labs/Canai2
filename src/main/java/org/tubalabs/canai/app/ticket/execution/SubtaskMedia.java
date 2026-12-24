@@ -36,6 +36,19 @@ record SubtaskMedia(TicketRunFiles files, ExportStorage storage) {
     return report.resolveSibling("verified").resolve(scope(command));
   }
 
+  List<Verified> collect(TicketExecution run, UUID exchange, List<Image> screenshots)
+      throws IOException {
+    final List<Verified> images = new ArrayList<>();
+    final Path directory = report(run, exchange);
+    new RepositoryFiles(files.runtime().path()).requireDirectory(directory);
+    for (final Image image : screenshots) {
+      final String name = "media-" + (images.size() + 1) + ".png";
+      final SubtaskImage reference = new SubtaskImage(name, UUID.randomUUID(), image.alt());
+      images.add(new Verified(reference, ReportScreenshot.read(directory, image)));
+    }
+    return List.copyOf(images);
+  }
+
   String register(TicketExecution run, UUID exchange, SubtaskCommand command) throws IOException {
     final Path report = report(run, exchange);
     final Path source = report.resolve(scope(command));

@@ -128,9 +128,11 @@ Recover divergent board history manually, preserving both histories. Never force
   require the call. Never rely on a tool call or parse free-form prose to obtain a
   required final result.
 - Canai supplies mandatory context directly. Use read-only MCP lookups for optional information.
-- Explicitly justify each operational MCP call by explaining which intermediate result
-  the agent needs to continue and why. For example, the agent must receive a resource
-  lease grant before starting expensive work.
+- Keep MCP read-only except for resource leases and optional test timing telemetry.
+  A resource lease grant is needed before starting expensive work. Test timing is
+  observational. Neither tool supplies ticket progress or completion evidence.
+  Return investigation suggestions, download recipes, ticket drafts, plans, batches,
+  edits, sequential progress and Git results in the final structured reply.
 - The running application supplies managed board tool definitions and validates calls.
   The agent forwards tool names and arguments and owns resource leases and test timing.
   Keep existing tool names, accepted arguments and meanings compatible across handovers.
@@ -243,15 +245,19 @@ Choose checks by the behavior changed. Combine the relevant checks for mixed cha
 
 ### Testing integration during implementation
 
-- When the implementation prompt provides Canai testing tools, use `refresh_testing` to
-  checkpoint edits and incorporate testing in the isolated checkout. Resolve conflicts and
-  correct integration failures in affected code, tests or fixtures while preserving coverage.
-  Repeat after edits. Use `publish_testing` with the verified READY revisions. On ADVANCED,
-  repeat integration and reassess the checks below. On uncertain publication reconcile with
-  `refresh_testing`. Report only the confirmed testing commit. Keep Micro verification cosmetic.
+- Canai provides a ticket branch based on the latest configured testing revision.
+  For source changes, commit the ticket work, fetch origin and merge the ticket branch
+  into the latest testing tip with testing as the first parent. Resolve conflicts,
+  verify the combined changes and push normally to the configured testing branch.
+  On a competing update, fetch and reassess the new integration. Check remote history
+  before retrying a push with an uncertain result. Return to the ticket branch and
+  report source, target and the pushed testingCommit in the final reply.
+- For knowledge-only or already satisfied requests, return no_changes with any
+  proposals and evidence. Leave Git unchanged. For sequential work, return one
+  item action per reply. Canai checkpoints it and schedules combined verification.
 - With AI tests enabled, verify goals against the combined source before publication.
-  Include the goal results in the publication request. When a failure remains, withhold
-  publication and return the evidence for human review.
+  Return goalResults in the final reply. If a failure remains, withhold publication
+  and return the evidence for human review.
 - Older merges and human-confirmed merges after failed AI tests use the pinned inputs
   and permissions of their own prompt.
 

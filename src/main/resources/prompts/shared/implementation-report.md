@@ -1,3 +1,6 @@
+If the request is satisfied without source changes, including knowledge proposals alone,
+return no_changes with the summary and proposals. Skip the Git merge, push and public report.
+
 ## Tester summary
 For the tester, report changes, open issues and each check or command,
 its result and scope. Separate checks covering the final content from checks run before

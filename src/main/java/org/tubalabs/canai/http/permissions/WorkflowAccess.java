@@ -13,7 +13,7 @@ record WorkflowAccess(PromptType type, boolean boardTools) {
   }
 
   boolean testing() {
-    return leases() && type.integratesTesting();
+    return type.integratesTesting();
   }
 
   List<Permission> describe() {
@@ -82,15 +82,15 @@ record WorkflowAccess(PromptType type, boolean boardTools) {
 
   private void publication(List<Permission> rows) {
     if (testing()) {
-      rows.add(new Permission("Git publication", "refresh_testing and publish_testing", CANAI,
-          "For this active implementation, Canai commits edits and integrates testing, then"
-              + " checks the exact source and target before publishing to testing."
+      rows.add(new Permission("Git publication", "Agent pushes to testing", INSTRUCTION,
+          "Canai prepares the ticket branch. The agent integrates and verifies the changes,"
+              + " pushes to the configured testing branch and reports the commit in its reply."
               + " Human acceptance remains separate."));
-    } else if (!type.integratesTesting()) {
-      rows.add(new Permission("Git publication", "Canai verifies and publishes", CANAI,
-          "The agent prepares the local result. Canai checks the commits and target before"
-              + " updating the remote branch. The agent has no testing publication tools."));
+      return;
     }
+    rows.add(new Permission("Git publication", "Canai verifies and publishes", CANAI,
+        "The agent prepares the local result. Canai checks the commits and target before"
+            + " updating the remote branch."));
     rows.add(new Permission("Direct Git actions", "No direct push or tag", INSTRUCTION,
         "The prompt tells the agent to leave remote changes to Canai so verification runs first."
             + " This instruction alone cannot block a shell command."));

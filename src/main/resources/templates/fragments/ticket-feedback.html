@@ -364,7 +364,7 @@
          id="testable-goals" class="ticket-feedback-section" aria-labelledby="testable-goals-title"
          th:with="iteration=${editorTicket.responseVersion}, testing=${editorTicket.status.name() == 'TEST'}">
   <h2 id="testable-goals-title">Testable goals</h2>
-  <p class="settings-note" th:if="${feedback.aiOnly && noHealthChanges != true}">
+  <p class="settings-note" th:if="${feedback.aiOnly && noHealthChanges != true && reviewOnly != true}">
     AI-only testing. Goals and results are read-only.
   </p>
   <form method="post" th:if="${testing && !feedback.aiOnly && #lists.isEmpty(feedback.goals)}"
@@ -401,6 +401,16 @@
               th:text="${failedTest ? 'Request another check' : 'Accept report and archive'}"></button>
     </form>
   </div>
+  <div th:if="${testing && reviewOnly == true}">
+    <p>No source changes. Review the result and any knowledge suggestions separately.</p>
+    <form method="post" th:if="${canAcceptHealth || feedback.goals.isEmpty()}"
+          th:action="@{/r/{id}/tickets/{key}/review/accept(id=${board.id},key=${editorTicket.id.value})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${editorVersion}">
+      <input type="hidden" name="responseVersion" th:value="${iteration}">
+      <button type="submit" class="primary-action">Accept and archive</button>
+    </form>
+  </div>
   <div th:if="${testing && noHealthChanges == true}">
     <p th:if="${feedback.aiOnly}">No source changes. Review the findings before accepting and archiving.</p>
     <p th:unless="${feedback.aiOnly}">No source changes. Pass the regression test to accept and archive this review.</p>
@@ -413,10 +423,11 @@
     </form>
   </div>
   <div class="release-readiness" th:if="${testing && failedTest == true && noHealthChanges != true && editorTicket.type.implementation()}">
-    <p><strong>Manual testing failed.</strong> Send the feedback to Codex for another iteration
-      or undo this ticket’s changes on the testing branch.</p>
+    <p><strong>Manual testing failed.</strong> Send the feedback to Codex for another iteration<span
+        th:unless="${reviewOnly == true}"> or undo this ticket’s changes on the testing branch</span>.</p>
     <div class="ticket-feedback-actions">
       <form method="post" th:each="decision : ${ {'fix', 'revert'} }"
+            th:if="${decision == 'fix' || reviewOnly != true}"
             th:action="@{/r/{id}/tickets/{key}/failed-test/{action}(id=${board.id},key=${editorTicket.id.value},action=${decision})}">
         <input type="hidden" name="ticketToken" th:value="${ticketToken}">
         <input type="hidden" name="version" th:value="${editorVersion}">

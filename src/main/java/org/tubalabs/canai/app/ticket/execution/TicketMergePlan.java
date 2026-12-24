@@ -101,6 +101,7 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
     final TicketId owner = merge.withdrawalOf().orElse(ticket.id());
     final int iterations = execution.store().metadata(owner).responseVersion();
     final List<String> tested = IntStream.rangeClosed(1, iterations)
+        .filter(iteration -> !execution.store().reviewOnly(owner, iteration))
         .mapToObj(iteration -> execution.store().tested(owner, iteration)
             .flatMap(TicketMergeDbo::verified).orElseThrow(() ->
                 GitFailure.TESTED_MERGE_MISSING.failure()))

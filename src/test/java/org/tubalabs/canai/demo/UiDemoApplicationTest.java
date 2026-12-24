@@ -202,6 +202,12 @@ class UiDemoApplicationTest {
     final TicketGitRepoStorage store = tickets.forBoard(boards.find("ui-demo").orElseThrow());
     final List<TicketMetadata> active = store.tickets().listActive();
     final String path = "/r/ui-demo/tickets/";
+    final TicketMetadata review = active.stream()
+        .filter(item -> item.title().equals("Review filter rules")).findFirst().orElseThrow();
+    mvc.perform(get(path + review.id())).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Accept and archive")))
+        .andExpect(content().string(containsString("/review/accept")))
+        .andExpect(content().string(not(containsString("Revert changes"))));
     final TicketMetadata sample = active.stream()
         .filter(item -> item.title().equals("Ready for RC · Awaiting results")).findFirst()
         .orElseThrow();

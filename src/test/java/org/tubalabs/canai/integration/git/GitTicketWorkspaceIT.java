@@ -317,6 +317,41 @@ class GitTicketWorkspaceIT {
         .hasMessageNotContaining(unknownRemote.toString());
   }
 
+  @Test
+  void agentMergesOnTheLatestTestingParentAndPushesToTheRegisteredOrigin() throws IOException {
+    final Path board = repository("agent board");
+    final String base = git(board, "rev-parse", "HEAD");
+    git(board, "config", "user.name", "Tester");
+    git(board, "config", "user.email", "tester@example.invalid");
+    git(board, "branch", "qa");
+    final String branch = "canai/CA-261224-ABCDEF";
+    final Path directory = temporary.resolve("ticket workspace");
+    final GitTicketWorkspace workspace = new GitTicketCli();
+    workspace.open(board, directory, branch, base, true);
+    workspace.configureOrigin(directory, board.toString(), Optional.empty(), "qa");
+    Files.writeString(directory.resolve("feature.txt"), "done");
+    git(directory, "add", "feature.txt");
+    git(directory, "commit", "-m", "Feature");
+    final String source = git(directory, "rev-parse", "HEAD");
+    git(directory, "fetch", "origin");
+    git(directory, "switch", "--detach", "origin/qa");
+    git(directory, "merge", "--no-ff", "--no-edit", branch);
+    git(board, "commit", "--allow-empty", "-m", "Another ticket");
+    final String latest = git(board, "rev-parse", "HEAD");
+    git(board, "update-ref", "refs/heads/qa", latest);
+    assertThat(LocalGitCommand.run(directory, "push", "origin", "HEAD:refs/heads/qa").ok())
+        .isFalse();
+    git(directory, "fetch", "origin");
+    git(directory, "switch", "--detach", "origin/qa");
+    git(directory, "merge", "--no-ff", "--no-edit", branch);
+    git(directory, "push", "origin", "HEAD:refs/heads/qa");
+    git(directory, "switch", branch);
+    assertThat(git(board, "rev-parse", "qa^1")).isEqualTo(latest);
+    assertThat(git(board, "rev-parse", "qa^2")).isEqualTo(source);
+    assertThat(git(board, "show", "qa:feature.txt")).isEqualTo("done");
+    assertThat(workspace.open(board, directory, branch, latest, false).head()).isEqualTo(source);
+  }
+
   private Path repository(String name) throws IOException {
     final Path directory = Files.createDirectory(temporary.resolve(name));
     git(directory, "init", "-b", "main");

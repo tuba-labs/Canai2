@@ -16,12 +16,13 @@ public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
                              Optional<UUID> reportExchange, Optional<TicketId> replacement,
                              Optional<ImplementationRevision> implementation,
                              Optional<Integer> publicationIteration,
-                             Optional<TicketId> withdrawalOf)
+                             Optional<TicketId> withdrawalOf, boolean reviewOnly)
     implements TicketChild {
   public TicketMergeDbo(TicketId ticketId, UUID id, String source, Optional<MergeRefs> inputs,
       Optional<String> verified) {
     this(ticketId, id, source, inputs, verified, Optional.empty(), Optional.empty(),
-        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+        false);
   }
 
   public TicketMergeDbo {
@@ -32,6 +33,10 @@ public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
     replacement = replacement == null ? Optional.empty() : replacement;
     publicationIteration = publicationIteration == null ? Optional.empty() : publicationIteration;
     implementation = implementation == null ? Optional.empty() : implementation;
+    if (reviewOnly && (inputs.isPresent() || verified.isPresent() || implementation.isEmpty()
+        || publicationIteration.isEmpty())) {
+      throw new IllegalArgumentException("Review without publication requires a reply and iteration.");
+    }
     if (!MergeRefs.validCommit(source) || inputs.filter(refs -> !source.equals(refs.source()))
         .isPresent() || verified.filter(sha -> inputs.isEmpty() || !MergeRefs.validCommit(sha))
         .isPresent()) {

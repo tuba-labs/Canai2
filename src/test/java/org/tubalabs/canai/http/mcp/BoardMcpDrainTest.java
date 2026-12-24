@@ -175,8 +175,17 @@ class BoardMcpDrainTest {
     final String tool = "report_test_timings";
     final TicketPromptRequestDbo attempt = new TicketPromptRequestDbo(
         new TicketId("CA-261222-ABC234"), UUID.randomUUID(), PromptType.IMPLEMENTATION,
-        "implementation-v12", new EngineChoice("fixture", null, null), OffsetDateTime.now(),
-        Optional.empty());
+        "## Final reply (implementation-v15)\n{}", new EngineChoice("fixture", null, null),
+        OffsetDateTime.now(), Optional.empty());
+    try (final McpConnection connection = access.connectWorkspace(board, attempt, workspace,
+        Duration.ofMinutes(1)).orElseThrow()) {
+      final String list = mvc.perform(request("tools/list", "{}")
+          .header("Authorization", "Bearer " + connection.token()))
+          .andReturn().getResponse().getContentAsString();
+      assertThat(list).contains(ACQUIRE, RELEASE, "report_test_timings")
+          .doesNotContain("refresh_testing", "publish_testing", "stage_knowledge",
+              "generate_attachment", "edit_backlog_ticket", "submit_ticket_batch");
+    }
     final Path folder = Files.createDirectories(workspace.resolve("target/surefire-reports"));
     final String xml = """
         <testsuite name="demo.Cache" time="45">
@@ -248,9 +257,9 @@ class BoardMcpDrainTest {
   void measuresOnlyAuthenticatedInvocationsAndShowsTheSameDefinitionsInSettings(
       @Autowired MockMvc mvc, @Autowired BoardMcpAccess access) throws Exception {
     final JsonNode before = catalog(mvc);
-    assertThat(before.path("totalTools").asInt()).isEqualTo(27);
+    assertThat(before.path("totalTools").asInt()).isEqualTo(19);
     assertThat(before.path("trackingStarted").asText()).isNotBlank();
-    assertThat(before.path("tools")).hasSize(27);
+    assertThat(before.path("tools")).hasSize(19);
     final String external = access.issue(board.id());
     try (final McpConnection reader = access.connect(board, Optional.empty()).orElseThrow()) {
       mvc.perform(request("initialize", """
@@ -273,10 +282,9 @@ class BoardMcpDrainTest {
           .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
       assertThat(page).contains("id=\"codex-mcp\"", "Install MCP configuration", "Tool catalog",
           "href=\"" + SETTINGS + "/mcp/tools\"",
-          "27 registered tools", "Approved investigation plans only", "Tracking started",
+          "19 registered tools", "Approved investigation plans only", "Tracking started",
           "Investigation chats only, including private ticket chats",
-          "Investigation proposals for human review", "Eligible managed runs only", "Unused",
-          "Implementation runs only",
+          "Selected investigation references only", "Eligible managed runs only", "Unused",
           "First invocation", "Last success", "Last 7 days", "Last 30 days", "Managed agents",
           "Independent clients", "required", "optional", "integer");
       final JsonNode after = catalog(mvc);
@@ -288,11 +296,8 @@ class BoardMcpDrainTest {
         final String name = tool.path("name").asText();
         assertThat(page).contains(name, tool.path("description").asText());
         assertThat(tool.path("eligibleManagedOnly").asBoolean())
-            .isEqualTo(List.of(ACQUIRE, RELEASE, "report_test_timings", "refresh_testing",
-                "publish_testing",
-                "inspect_creation", "submit_ticket_batch", "edit_backlog_ticket",
-                "stage_ticket_drafts", "stage_knowledge", "propose_backlog_plan",
-                "read_investigation", "generate_attachment", "list_media").contains(name));
+            .isEqualTo(List.of(ACQUIRE, RELEASE, "report_test_timings", "inspect_creation",
+                "read_investigation", "list_media").contains(name));
       }
       assertUsage(after);
       try (final Stream<Path> files = Files.walk(runtime.resolve("mcp-usage"))) {

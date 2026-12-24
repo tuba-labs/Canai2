@@ -26,7 +26,7 @@ import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 
-/** Match the final reply with the pre-push checkpoint, then confirm history before handoff. */
+/** Record agent publications and finish older, Canai-managed publications during recovery. */
 @Component
 @RequiredArgsConstructor
 class TestingHandoff {
@@ -35,6 +35,36 @@ class TestingHandoff {
   private final GitTicketWorkspace git;
   private final TicketStageHooks hooks;
   private final TicketPublication publication;
+
+  void recorded(TicketExecution execution, Checkout checkout, Result result,
+      Optional<String> source, Optional<String> target, Optional<String> published,
+      Optional<UUID> knowledge, List<ReportScreenshot> images) throws IOException {
+    final String tip = source.orElse(checkout.head());
+    final Optional<MergeRefs> inputs = published.isEmpty() ? Optional.empty()
+        : Optional.of(new MergeRefs(checkout.branch(), tip, publication.testingBranch(execution),
+            target.orElseThrow(), Optional.empty()));
+    final Optional<UUID> report = result.reply() instanceof PromptReply.Implementation work
+        ? work.report().map(value -> result.request().id()) : Optional.empty();
+    final TicketMergeDbo receipt = TicketSource.checkpoint(result, tip).toBuilder()
+        .inputs(inputs).verified(published).knowledgeExchange(knowledge).reportExchange(report)
+        .reviewOnly(published.isEmpty())
+        .publicationIteration(Optional.of(execution.ticket().responseVersion() + 1)).build();
+    execution.owned(() -> {
+      if (TestingSession.active(execution).filter(receipt::equals).isPresent()) {
+        return execution.ticket();
+      }
+      return execution.store().beginIntegration(execution.ticket(), receipt, images,
+          ImplementationEvidence.from(result, receipt.implementation().orElseThrow()));
+    });
+    TicketExecution.checkInterrupted();
+    if (published.isPresent()) {
+      hooks.run(execution, TicketHook.END_IMPLEMENTATION,
+          TicketStepHistory.transition(execution).ticketVersion(), checkout.directory(),
+          PromptWork.builder().sourceRef(source).targetRef(published)
+              .boardCheckout(Optional.of(execution.store().checkout().toString())).build());
+    }
+    publication.recorded(execution, checkout.directory(), receipt);
+  }
 
   void review(TicketExecution execution, Path board, Checkout checkout, Result result,
       PromptReply.Implementation work, Optional<UUID> knowledge, List<ReportScreenshot> images)

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "cosmetic",
+      "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "testingCommit": "cccccccccccccccccccccccccccccccccccccccc",
+      "images": [{"file": "focus.png", "alt": "Blue Save button with keyboard focus"}],
+      "summary": "Changed the Save button colour.",
+      "browserVerification": "Chrome showed blue on hover and keyboard focus. Clicking Save still saved the form."
+    },
+    {
+      "outcome": "escalate",
+      "reason": "The icon controls a state transition. Kept the draft artwork for standard implementation."
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "source", "target", "testingCommit", "summary", "browserVerification"],
+      "properties": {
+        "outcome": {"const": "cosmetic"},
+        "source": {"type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$", "description": "Ticket tip before the merge."},
+        "target": {"type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$", "description": "Testing tip merged into."},
+        "testingCommit": {
+          "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+          "description": "Full merge commit successfully pushed to testing."
+        },
+        "summary": {"type": "string", "pattern": "\\S"},
+        "images": {
+          "type": "array", "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file", "alt"],
+            "properties": {
+              "file": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}\\.(png|jpg|jpeg)$"},
+              "alt": {"type": "string", "pattern": "\\S"}
+            }
+          }
+        },
+        "browserVerification": {"type": "string", "pattern": "\\S"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "reason"],
+      "properties": {
+        "outcome": {"const": "escalate"},
+        "reason": {"type": "string", "pattern": "\\S"}
+      }
+    }
+  ]
+}

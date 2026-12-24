@@ -37,7 +37,7 @@ record KnowledgePublisher(MemorySuggestionFiles files, RepositoryMemoryService a
     final TicketMergeDbo merge = store.merges().find(ticket.id(), TicketMergeDbo.key(ticket.id()))
         .filter(item -> item.ticketId().equals(batch.ticketId())
             && item.knowledgeExchange().filter(batch.exchange()::equals).isPresent()
-            && item.verified().isPresent()).orElseThrow();
+            && (item.verified().isPresent() || item.reviewOnly())).orElseThrow();
     final KnowledgeOrigin origin = new KnowledgeOrigin(ticket.id(), batch.exchange(),
         merge.source());
     final KnowledgeFiles knowledge = files.knowledge();
@@ -50,7 +50,7 @@ record KnowledgePublisher(MemorySuggestionFiles files, RepositoryMemoryService a
     final KnowledgePlan plan = validate(batch, history);
     final long order = published.isEmpty() ? 1 : Math.incrementExact(published.getLast().order());
     final KnowledgePublicationDbo publication = new KnowledgePublicationDbo(origin,
-        ticket.responseVersion() + 1, merge.verified().orElseThrow(), order);
+        ticket.responseVersion() + 1, merge.verified().orElse(merge.source()), order);
     final List<MemorySuggestionDbo> reviews = saveReviews(plan, history, origin);
     final List<LessonDbo> lessons = plan.lessons(origin).stream()
         .filter(lesson -> !history.submitted(lesson)).toList();

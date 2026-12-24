@@ -244,22 +244,15 @@ a runtime with outstanding work.
   stale or partial catalog. Canai starts Codex with a required server and a 60-second
   startup timeout. Existing runs can retain earlier instructions and tool schemas,
   so keep changes backward compatible until those runs have finished.
-* A managed `refresh_testing` or `publish_testing` call can arrive after its ticket
-  worker detaches. The agent waits up to ten minutes for the same exchange to reattach
-  on the replacement or restored board. The wait ends if the run closes or its
-  credential expires. The agent checks the connection before dispatch. A failed
-  check keeps the request waiting. An admitted Git operation finishes before the board releases
-  ownership. If the reply is lost, use `refresh_testing` to check publication before
-  trying to publish again. Reconnection and waiting run in the agent JVM. Use
-  **Upgrade agent** to apply changes to them. An ordinary board deployment keeps
-  the existing agent and its MCP listener.
-* If a Codex implementation returns `failed` and its last tool call was a Canai
-  `refresh_testing` or `publish_testing` call that returned `UNAVAILABLE`, the board
-  automatically queues one more run in the same checkout. This also applies to Micro
-  and resumed implementations. The board checks the saved tool event and records the
-  retry against the failed exchange. Restarting the board preserves the one-retry
-  limit for that implementation step. A repeat failure goes to **Needs input**.
-  This fallback takes effect when the board updates, even with an older agent.
+* Implementation runs use Git in the ticket checkout. Configure Git access for
+  the service account on the board origin. The checkout uses the registered URL
+  and SSH identity when configured. Canai keeps GitHub App tokens out of the checkout.
+  The agent merges into the latest testing tip, pushes normally and reports the
+  revisions in its structured reply. After an interrupted push, check the remote
+  history before repeating the work.
+* Older implementation exchanges retain their original testing tools during
+  handover. The relay can wait up to ten minutes for the same exchange to
+  reattach. Only those exchanges can retry a confirmed testing tool outage.
 * Design, implementation, Micro, merge, revert, YOLO, maintenance planning and
   verification can detach. The application waits for any Git, recording and workflow
   mutations already in progress. The new owner adopts each reserved exchange with

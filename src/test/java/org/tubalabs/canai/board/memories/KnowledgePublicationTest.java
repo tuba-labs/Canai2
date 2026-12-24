@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.git.MergeRefs;
 
@@ -29,7 +30,7 @@ class KnowledgePublicationTest {
         .id(TicketMergeDbo.testedKey(id, 1)).source(source).inputs(Optional.of(inputs))
         .verified(Optional.of(verified)).knowledgeExchange(Optional.of(exchange)).build();
     assertThat(receipt.eligible(store)).isFalse();
-    when(store.tested(id, 1)).thenReturn(Optional.of(tested));
+    when(store.reviewEvidence(id, 1)).thenReturn(Optional.of(tested));
     assertThat(receipt.eligible(store)).isTrue();
     final KnowledgeOrigin superseded = new KnowledgeOrigin(id, UUID.randomUUID(), source);
     final KnowledgeOrigin other = new KnowledgeOrigin(id, exchange, "d".repeat(40));
@@ -37,5 +38,14 @@ class KnowledgePublicationTest {
     assertThat(new KnowledgePublicationDbo(other, 1, verified, 1).eligible(store)).isFalse();
     assertThat(new KnowledgePublicationDbo(origin, 1, source, 1).eligible(store)).isFalse();
     assertThat(new KnowledgePublicationDbo(origin, 2, verified, 2).eligible(store)).isFalse();
+
+    final TicketMergeDbo review = tested.toBuilder().reviewOnly(true).inputs(Optional.empty())
+        .verified(Optional.empty()).publicationIteration(Optional.of(1))
+        .implementation(Optional.of(new ImplementationRevision(exchange, source))).build();
+    when(store.reviewEvidence(id, 1)).thenReturn(Optional.of(review));
+    assertThat(new KnowledgePublicationDbo(origin, 1, source, 1).eligible(store)).isTrue();
+    assertThat(new KnowledgePublicationDbo(superseded, 1, source, 1).eligible(store)).isFalse();
+    assertThat(new KnowledgePublicationDbo(other, 1, source, 1).eligible(store)).isFalse();
+    assertThat(receipt.eligible(store)).isFalse();
   }
 }

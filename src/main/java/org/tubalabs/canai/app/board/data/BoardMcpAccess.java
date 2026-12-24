@@ -80,7 +80,7 @@ public class BoardMcpAccess {
     final Optional<TestTimingSession> timings = request.type().reportsTestTimings()
         ? Optional.of(new TestTimingSession(request.id(), workspace)) : Optional.empty();
     return connect(board, request.contextRevision(), Optional.of(new ManagedWrite(
-        request.id(), timeout, request.type().integratesTesting(), timings)),
+        request.id(), timeout, request.usesTestingTools(), timings)),
         Optional.empty(), Optional.empty());
   }
 

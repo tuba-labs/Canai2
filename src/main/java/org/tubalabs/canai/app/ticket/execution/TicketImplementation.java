@@ -113,7 +113,13 @@ class TicketImplementation {
           conflict.getMessage());
       return;
     }
-    if (work.source().isPresent()) {
+    if (work.outcome().equals("no_changes")
+        || work.source().isPresent() && work.testingCommit().isPresent()) {
+      handoff.recorded(execution, checkout, result, work.source(), work.target(),
+          work.testingCommit(), staged, images);
+      return;
+    }
+    if (work.source().isPresent() && result.request().usesTestingTools()) {
       handoff.review(execution, board, checkout, result, work, staged, images);
       return;
     }

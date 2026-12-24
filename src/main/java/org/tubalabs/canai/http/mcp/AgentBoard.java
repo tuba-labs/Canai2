@@ -54,9 +54,10 @@ public class AgentBoard implements AgentBoardMBean {
     try (final RestartAdmission.Permit ignored = permit.orElseThrow()) {
       final Discovery scope = AgentJson.decode(request, Discovery.class);
       if (boards.find(scope.board().id()).filter(scope.board()::equals).isPresent()) {
+        final boolean legacy = scope.implementation() && testing.legacyRun(scope.board());
         return AgentJson.encode(new ListToolsResult(catalog.tools(scope.board())
             .filter(tool -> tool.access() == BoardTool.Access.AUTHENTICATED
-                || scope.implementation() && tool.access() == BoardTool.Access.IMPLEMENTATION)
+                || legacy && tool.access() == BoardTool.Access.IMPLEMENTATION)
             .map(BoardTool::definition).toList(), null));
       }
       return "NOT_AUTHORIZED";

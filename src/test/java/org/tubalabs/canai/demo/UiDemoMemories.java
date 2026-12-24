@@ -23,6 +23,7 @@ final class UiDemoMemories {
   static final String IMPLEMENTATION = """
       {"source":"cccccccccccccccccccccccccccccccccccccccc",
        "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "testingCommit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
        "outcome":"implemented","summary":"Saved filter preferences. One goal needs a larger board.",
        "goalResults":[
          {"goalId":"%%s","verdict":"PASSED","comment":"Reloaded the board.",

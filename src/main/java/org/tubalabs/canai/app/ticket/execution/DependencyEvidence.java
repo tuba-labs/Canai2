@@ -20,15 +20,18 @@ record DependencyEvidence(TicketGitRepoStorage store) {
     store.readConsistently(id, () -> {
       final TicketMetadata ticket = store.metadata(id);
       final boolean feature = ticket.type() == TicketType.TEST_FEATURE;
+      final boolean review = store.reviewOnly(id, ticket.responseVersion());
       if (ticket.status() != TicketStatus.DONE) {
         final boolean attention = store.blocker(id).isPresent()
             || ManualTestResults.read(store, ticket).failed();
-        throw new Waiting(id, feature ? "waiting for feature report acceptance."
+        throw new Waiting(id, review ? "waiting for review acceptance."
+            : feature ? "waiting for feature report acceptance."
             : "waiting for maintenance verification and acceptance.", attention);
       }
       final Closure closure = TicketLifecycle.read(store, ticket).closure();
       if (closure != Closure.COMPLETED) {
-        throw new Waiting(id, feature ? "feature report acceptance missing."
+        throw new Waiting(id, review ? "review acceptance missing."
+            : feature ? "feature report acceptance missing."
             : "maintenance canceled or acceptance evidence missing.");
       }
       return true;

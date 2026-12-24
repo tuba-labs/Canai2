@@ -58,6 +58,27 @@ final class GitTicketCli implements GitTicketWorkspace {
   }
 
   @Override
+  public void configureOrigin(Path directory, String url, Optional<Path> key, String testing) {
+    if (!GitRefNames.validBranch(testing) || url.isBlank() || url.startsWith("-")
+        || url.matches("(?i)https?://[^/]*@.*")) {
+      throw new GitCheckoutException("Expected a credential-free board origin and testing branch.");
+    }
+    final String ref = "refs/heads/" + testing;
+    config(directory, "remote.origin.url", url);
+    config(directory, "remote.origin.pushurl", url);
+    config(directory, "remote.origin.fetch", "+" + ref + ":refs/remotes/origin/" + testing);
+    config(directory, "remote.origin.push", "HEAD:" + ref);
+    if (key.isPresent()) {
+      config(directory, "core.sshCommand", GitCli.sshCommand(key));
+    }
+  }
+
+  private static void config(Path directory, String field, String value) {
+    LocalGitCommand.run(directory, "config", "--local", "--replace-all", field, value)
+        .require("Configure the ticket checkout origin");
+  }
+
+  @Override
   public Checkout rework(Path board, Checkout checkout, MergeRefs previous, String testingCommit) {
     return new GitTicketRework(board, checkout, previous).prepare(testingCommit);
   }

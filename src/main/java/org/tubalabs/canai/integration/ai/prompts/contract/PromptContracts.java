@@ -28,16 +28,29 @@ public final class PromptContracts {
   private final ResponseContract discovery;
   private final ResponseContract sequential;
   private final ResponseContract sequentialV1;
+  private final ResponseContract sequentialV2;
+  private final ReplySchema implementationV12;
+  private final ResponseContract microV3;
   private final ReplySchema categoryChange;
+  private final ReplySchema knowledgeRequest;
 
   public PromptContracts() throws IOException {
+    knowledgeRequest = ReplySchema.read("knowledge-request-v1");
     categoryChange = ReplySchema.read("category-change-v1");
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
     final ReplySchema typed = questions.withQuestionItems(ReplySchema.read("question-v2"));
     final ReplySchema items = ReplySchema.read("question-v3");
     final ReplySchema recommended = questions.withQuestionItems(items);
-    sequential = new ResponseContract(ReplyKind.IMPLEMENTATION, "sequential-v2",
+    implementationV12 = ReplySchema.read("implementation-v12")
+        .withWorkflowOutcomes(recommended, failure).withUsage();
+    microV3 = new ResponseContract(ReplyKind.MICRO_IMPLEMENTATION, "micro-implementation-v3",
+        ReplySchema.read("micro-implementation-v3").withWorkflowOutcomes(recommended, failure)
+            .withUsage().json());
+    sequential = new ResponseContract(ReplyKind.IMPLEMENTATION, "sequential-v3",
+        ReplySchema.read("sequential-v3").withWorkflowOutcomes(recommended, failure)
+            .withUsage().json());
+    sequentialV2 = new ResponseContract(ReplyKind.IMPLEMENTATION, "sequential-v2",
         ReplySchema.read("sequential-v2").withWorkflowOutcomes(recommended, failure)
             .withUsage().json());
     sequentialV1 = new ResponseContract(ReplyKind.IMPLEMENTATION, "sequential-v1",
@@ -109,13 +122,12 @@ public final class PromptContracts {
 
   public ResponseContract priorPublication(Map<UUID, String> goals) {
     return GoalContract.build(ReplyKind.IMPLEMENTATION,
-        schemas.get(ReplyKind.IMPLEMENTATION).json().deepCopy(), goals);
+        implementationV12.json().deepCopy(), goals);
   }
 
   public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
     final ObjectNode schema = schemas.get(kind).json().deepCopy();
-    return kind == ReplyKind.IMPLEMENTATION ? GoalContract.review(schema, goals)
-        : GoalContract.build(kind, schema, goals);
+    return GoalContract.build(kind, schema, goals);
   }
 
   public ResponseContract categoryDiscussion(boolean knowledge) {
@@ -162,9 +174,12 @@ public final class PromptContracts {
   }
 
   public ResponseContract withProposals(ResponseContract chat,
-      List<PromptEngineChoice> engines) {
+      List<PromptEngineChoice> engines, boolean knowledge) {
     final ObjectNode drafts = TicketDraftSchema.input(engines);
     final ObjectNode schema = chat.definition();
+    if (knowledge) {
+      schema.withObject("/properties").set("saveRequest", knowledgeRequest.json());
+    }
     schema.set("$defs", drafts.required("$defs"));
     schema.withObject("/properties").set("tickets", drafts.at("/properties/tickets"));
     final ObjectNode plan = schemas.get(ReplyKind.BACKLOG_PLAN).json();
@@ -172,7 +187,7 @@ public final class PromptContracts {
     schema.withObject("/properties").set("plan", plan.at("/properties/plan"));
     schema.putObject("not").putArray("required").add("tickets").add("plan");
     final String version = schema.at("/properties").has("categoryChange")
-        ? "category-discussion-v6" : "investigation-chat-v5";
+        ? "category-discussion-v7" : "investigation-chat-v7";
     return new ResponseContract(ReplyKind.INVESTIGATION_CHAT, version, schema);
   }
 
@@ -225,6 +240,16 @@ public final class PromptContracts {
     if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, sequential)) {
       return sequential;
     }
+    if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, sequentialV2)) {
+      return sequentialV2;
+    }
+    if (kind == ReplyKind.MICRO_IMPLEMENTATION && matches(prompt, microV3)) {
+      return microV3;
+    }
+    if (kind == ReplyKind.IMPLEMENTATION
+        && matches(prompt, "implementation-v12", implementationV12.json().toString())) {
+      return new ResponseContract(kind, "implementation-v12", implementationV12.json());
+    }
     if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, sequentialV1)) {
       return sequentialV1;
     }
@@ -266,6 +291,11 @@ public final class PromptContracts {
         return contract;
       }
       if (kind == ReplyKind.IMPLEMENTATION && !legacy) {
+        final ResponseContract reviewed = GoalContract.review(implementationV12.json().deepCopy(),
+            goals);
+        if (matches(prompt, reviewed)) {
+          return reviewed;
+        }
         final ResponseContract published = priorPublication(goals);
         if (matches(prompt, published)) {
           return published;
@@ -350,9 +380,10 @@ public final class PromptContracts {
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
       case REWRITE, MERGE -> "-v2";
-      case INVESTIGATION_CHAT, MICRO_IMPLEMENTATION -> "-v3";
+      case INVESTIGATION_CHAT -> "-v6";
+      case MICRO_IMPLEMENTATION -> "-v4";
       case DREAMING -> "-v4";
-      case IMPLEMENTATION -> "-v12";
+      case IMPLEMENTATION -> "-v15";
       default -> "-v1";
     };
     return kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + suffix;

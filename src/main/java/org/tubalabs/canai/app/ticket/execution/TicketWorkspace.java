@@ -51,7 +51,7 @@ class TicketWorkspace {
   boolean checkpoint(TicketExecution execution, Path board, Checkout checkout, Result result,
       PromptReply.Sequential batch) {
     return execution.owned(() -> new SubtaskCheckpoints(execution, board, checkout.directory(),
-        result.diagnostics(), git, false, media).finish(batch));
+        result.diagnostics(), git, false, media).finish(batch, result.request().usesTestingTools()));
   }
 
   Optional<Result> implement(TicketExecution execution, TicketDbo ticket, Path board,
@@ -96,6 +96,11 @@ class TicketWorkspace {
       try (final Span ignored = execution.timer().measure(Phase.WORKSPACE)) {
         checkout = git.open(board, directory, branch, source.commit(), starting,
             starting ? Optional.of(pools.forBoard(execution.board(), board)) : Optional.empty());
+      }
+      if (!design) {
+        git.configureOrigin(directory, execution.board().gitPath(),
+            Optional.ofNullable(execution.board().sshKey()).map(Path::of),
+            TicketMergePlan.testingBranch(source.branches(), ticket));
       }
       if (design && !checkout.head().equals(checkout.base())) {
         throw GitFailure.DESIGN_HEAD_CHANGED.mismatch(checkout.base(), checkout.head());

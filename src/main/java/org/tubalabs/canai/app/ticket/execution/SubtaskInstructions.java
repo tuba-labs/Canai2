@@ -31,12 +31,10 @@ final class SubtaskInstructions {
       return Optional.of(summary + "\nVerify the combined result. Report "
           + "completed, skipped and unattempted items separately.");
     }
-    return Optional.of(summary + "\nCurrent sequence " + state.sequence()
-        + (state.pending().isPresent() ? ". Before editing, reconcile an interrupted checkpoint "
-            + "with refresh_testing subtask status (sequence 0, item 0, empty evidence). "
-            + "Include the recovered action for item " + state.affected() : "")
-        + ". Intermediate checkpoints "
-        + run.store().subtasks().checkpoints(state).stream()
-            .map(event -> event.item() + " " + event.outcome()).toList());
+    final String focus = state.pending().isPresent()
+        ? "Finish the interrupted " + (state.affected() == state.item() ? "complete" : "correct")
+            + " action for item " + state.affected() + " using the saved evidence " + state.checks()
+        : "Current item " + state.item() + " — " + state.current();
+    return Optional.of(summary + "\nCurrent sequence " + state.sequence() + ". " + focus);
   }
 }

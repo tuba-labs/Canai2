@@ -16,7 +16,8 @@ final class KnowledgeSuggestions {
     switch (version) {
       case "product-discovery-v1" -> discard(reply.path("findings"),
           item -> !supported(Kind.PRODUCT, item));
-      case "implementation-v12", "implementation-v13", "implementation-v14" -> {
+      case "implementation-v12", "implementation-v13", "implementation-v14",
+          "implementation-v15", "implementation-v16" -> {
         discard(reply.path("proposedProductKnowledge"), item -> !supported(Kind.PRODUCT, item));
         discard(reply.path("lessons"), item -> !supported(Kind.LESSON, item));
       }

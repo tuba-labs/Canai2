@@ -53,6 +53,19 @@ public enum TestResolution {
         }
         throw new TicketOptimisticLockingException("Review the current feature checks.");
       }
+      if (ticket.type().implementation() && store.reviewOnly(id, iteration)) {
+        final ManualTestReadiness state = ManualTestReadiness.check(store, ticket.metadata());
+        if (this == ACCEPT && (store.testing().aiOnly(ticket.metadata())
+            || state == ManualTestReadiness.PASSED || state == ManualTestReadiness.NO_GOALS)) {
+          return store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.DONE).build());
+        }
+        if (this == FIX && state == ManualTestReadiness.FAILED) {
+          return store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.RUNNING)
+              .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING))
+              .ready(true).build());
+        }
+        throw new TicketOptimisticLockingException("Review the current implementation results.");
+      }
       final boolean acceptReview = this == ACCEPT
           && ticket.health().filter(state -> state.noChanges()).isPresent();
       final boolean aiOnly = store.testing().aiOnly(ticket.metadata());

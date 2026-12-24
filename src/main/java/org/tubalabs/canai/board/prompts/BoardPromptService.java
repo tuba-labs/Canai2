@@ -130,13 +130,11 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   private static final String DOWNLOADS = """
-      For requested downloads use generate_attachment with compact parameters for binary
-      byte sequences or a visible discussion transcript. After generating requested images
-      or video with available tools, use list_media to get verified references for this turn
-      (PNG, JPEG, GIF or VP8 WebM). Select only requested outputs.
-      In files after answer return only
-      {"name":"sample.bin","fileId":"<returned UUID>"} with the exact name and ID returned
-      this turn. Use up to 10 unique portable names of at most 120 characters. Canai adds
+      For requested downloads, return files with name and format. DISCUSSION exports the
+      visible chat as UTF-8. SEQUENCE uses byteCount with optional start (0) and step (1)
+      modulo 256. Canai generates these files after your reply. For media produced this turn,
+      use list_media and return the exact name and fileId instead. Select only requested files.
+      Use up to 10 unique portable names of at most 120 characters. Canai adds
       download links in that order. Never reuse earlier IDs or include paths, credentials,
       private information or file bodies. If the requested format is unsupported or generation
       fails, explain the limitation and continue without that download.
@@ -162,7 +160,7 @@ public final class BoardPromptService implements PromptGeneratorService {
       """;
 
   private static final String KNOWLEDGE_SUGGESTIONS = """
-      Optionally call stage_knowledge once for human review.
+      Optionally include one saveRequest for human review.
       %s
 
       Lessons (LESSON) are advisory.
@@ -175,13 +173,13 @@ public final class BoardPromptService implements PromptGeneratorService {
       Exclude API descriptions, data structures, existing workflows, readily discoverable
       code behaviour, routine troubleshooting and generic advice, even in combination.
       Propose Product knowledge only if it independently qualifies.
-      Keep useful explanations in answer. Skip stage_knowledge for API details and routine checks.
+      Keep useful explanations in answer. Omit saveRequest for API details and routine checks.
       A test that falsely matched a substring in ordinary text can qualify if distinctive
       fixture values demonstrably prevent the failure and the Lesson is new to the catalog.
       Skip incidental implementation choices and ticket summaries.
       Never infer a broader requirement from a specific decision without supporting evidence.
       Removing a redundant Title field alone cannot justify a rule for all persisted fields.
-      Skip stage_knowledge when neither kind qualifies. Each request needs a short summary,
+      Omit saveRequest when neither kind qualifies. Each request needs a short summary,
       one category and complete standalone content.
       Avoid duplicates and private data. Never write or claim it was saved. The user decides.
       """;
@@ -206,7 +204,8 @@ public final class BoardPromptService implements PromptGeneratorService {
     final ResponseContract chat = contracts.discussion(tools != ChatTools.NONE,
         category.isPresent(), !disabled);
     final ResponseContract contract = tools == ChatTools.BOARD
-        ? contracts.withProposals(chat, RewriteEngines.choices(harnesses, List.of())) : chat;
+        ? contracts.withProposals(chat, RewriteEngines.choices(harnesses, List.of()), !disabled)
+        : chat;
     final String review = category.isEmpty() ? "" : new CategoryContext(category.get(),
         CategoryDiscussion.read(tickets.get(), memories.get(), !disabled)).guidance();
     final String instruction = LIVE + switch (tools) {
@@ -394,16 +393,9 @@ public final class BoardPromptService implements PromptGeneratorService {
       rendered = new RenderedPrompt(type, text, contract);
     } else if (values.tests().isPresent()) {
       final GoalVerification tests = values.tests().orElseThrow();
-      final ResponseContract contract = tests.reconciling()
-          ? contracts.priorPublication(tests.goals()) : contracts.forGoals(kind, tests.goals());
-      final String instructions = kind == ReplyKind.IMPLEMENTATION && !tests.reconciling()
-          ? catalog.reviewInstructions(type, board.showWhip())
-          : catalog.instructions(type, board.showWhip());
-      final String goals = tests.reconciling()
-          ? "Reconcile the previous publication before editing. Verify each goal. If another "
-              + "push is needed, include goalResults for the legacy publication check. "
-              + "Withhold publication on failure and return the failed results for review."
-          : catalog.goalInstructions(kind);
+      final ResponseContract contract = contracts.forGoals(kind, tests.goals());
+      final String instructions = catalog.instructions(type, board.showWhip());
+      final String goals = catalog.goalInstructions(kind);
       final String text = instructions + "\n\n" + goals
           + "\n\n" + template.render(values.fields(), findings + replyFormat(contract))
           + tests.revision();

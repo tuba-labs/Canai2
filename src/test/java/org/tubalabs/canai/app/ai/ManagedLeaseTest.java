@@ -138,9 +138,7 @@ class ManagedLeaseTest {
         assertThat(scope.run().isPresent()).isEqualTo(eligible);
         assertThat(scope.timings().isPresent())
             .isEqualTo(eligible && type != PromptType.MICRO_IMPLEMENTATION);
-        assertThat(scope.implementation()).isEqualTo(eligible && (type == PromptType.IMPLEMENTATION
-            || type == PromptType.IMPLEMENTATION_RESUME || type == PromptType.MICRO_IMPLEMENTATION)
-            ? Optional.of(exchange.id()) : Optional.empty());
+        assertThat(scope.implementation()).as(type.name()).isEmpty();
         assertThat(connection.leaseTimeout()).isEqualTo(eligible
             ? Optional.of(TIMEOUT) : Optional.empty());
         completion.complete(null);
@@ -165,15 +163,16 @@ class ManagedLeaseTest {
       final PermissionGuide guide = permissions.describe(type, board);
       start(type, type.access());
       assertThat(guide.leases()).as(type.name()).isEqualTo(scope.run().isPresent());
-      assertThat(guide.summary().contains("Testing publication")).as(type.name())
-          .isEqualTo(scope.implementation().isPresent());
+      assertThat(guide.summary().contains("Git push to testing")).as(type.name())
+          .isEqualTo(type.integratesTesting());
+      assertThat(scope.implementation()).as(type.name()).isEmpty();
       completion.complete(null);
       assertThat(authorized()).isEmpty();
     }
     when(harness.supportsBoardMcp()).thenReturn(false);
     final PermissionGuide offline = permissions.describe(PromptType.IMPLEMENTATION_RESUME, board);
     assertThat(offline.leases()).isFalse();
-    assertThat(offline.summary()).doesNotContain("Testing publication");
+    assertThat(offline.summary()).contains("Git push to testing");
   }
 
   @Test

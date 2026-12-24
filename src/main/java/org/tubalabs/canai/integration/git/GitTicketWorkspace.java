@@ -17,6 +17,9 @@ public interface GitTicketWorkspace {
     return open(board, directory, branch, testingCommit, starting, Optional.empty());
   }
 
+  /** Configure the registered origin for direct agent fetch and push. */
+  void configureOrigin(Path directory, String url, Optional<Path> key, String testing);
+
   /** Bring testing into an unpublished ticket without discarding the prior implementation. */
   Checkout rework(Path board, Checkout checkout, MergeRefs previous, String testingCommit);
 

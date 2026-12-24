@@ -120,6 +120,26 @@ class TicketPublication {
           .diagnostic(attempt, e, Optional.of(head)));
       return;
     }
+    notifyTesting(execution, saved, workspace, refs, head);
+  }
+
+  void recorded(TicketExecution execution, Path workspace, TicketMergeDbo result)
+      throws IOException {
+    final Optional<KnowledgeBatch> staged = knowledge.staged(execution, result);
+    final TicketDbo saved = execution.owned(() -> finish(execution, true, staged));
+    if (result.verified().isPresent()) {
+      notifyTesting(execution, saved, workspace, result.inputs().orElseThrow(),
+          result.verified().orElseThrow());
+    }
+  }
+
+  String testingBranch(TicketExecution execution) throws IOException {
+    return TicketMergePlan.testingBranch(settings.loadBranches(execution.board()),
+        execution.ticket());
+  }
+
+  private void notifyTesting(TicketExecution execution, TicketDbo saved, Path workspace,
+      MergeRefs refs, String head) throws IOException {
     final TicketStageHooks.Outcome outcome = hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST,
         saved.version(), workspace,
         PromptWork.builder().sourceRef(Optional.of(refs.source()))

@@ -245,11 +245,11 @@ public class InvestigationRunner {
     if (thread.isPresent() && thread.get().id().equals(id) == fork) {
       throw new AgentException("Unexpected session returned by the investigation engine.");
     }
-    if (reply instanceof PromptReply.Answer answer && !answer.files().isEmpty()) {
-      store.answerFiles(latest, answer.files(), outputs);
-    }
     if (session.isPresent()) {
       session.get().accept(reply);
+    }
+    if (reply instanceof PromptReply.Answer answer && !answer.files().isEmpty()) {
+      store.answerFiles(latest, session.orElseThrow().files(answer.files()), outputs);
     }
     return id;
   }

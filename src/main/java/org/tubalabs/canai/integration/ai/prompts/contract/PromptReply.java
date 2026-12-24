@@ -1,5 +1,6 @@
 package org.tubalabs.canai.integration.ai.prompts.contract;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -28,9 +29,12 @@ import org.tubalabs.canai.board.ticket.subtask.SubtaskImage;
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
   record Sequential(String outcome, List<Checkpoint> checkpoints, long sequence, int item,
-                    String action, String evidence, List<SubtaskImage> images)
-      implements PromptReply {
+                    String action, String evidence, List<SubtaskImage> images,
+                    List<ImplementationReport.Image> screenshots) implements PromptReply {
     public Sequential {
+      checkpoints = checkpoints == null ? List.of() : List.copyOf(checkpoints);
+      screenshots = screenshots == null ? List.of()
+          : ImplementationReport.validatedImages(screenshots);
       images = SubtaskImage.validated(images);
     }
 
@@ -142,7 +146,9 @@ public sealed interface PromptReply {
   record Replacement(String path, String before, String after) {
   }
 
-  record Answer(String answer, KnowledgeRequest saveRequest,
+  record Answer(String answer,
+                @JsonIgnoreProperties({"quote", "source", "justification", "evidence",
+                    "repositoryRelevance"}) KnowledgeRequest saveRequest,
                 CategoryChange categoryChange, List<AnswerFile> files,
                 List<Proposal> tickets, Plan plan) implements PromptReply {
     public Answer(String answer) {
@@ -274,10 +280,10 @@ public sealed interface PromptReply {
 
   record MicroImplementation(String outcome, String summary, List<String> reviewedFiles,
                              String browserVerification, Optional<String> testingCommit,
-                             List<ImplementationReport.Image> images)
-      implements PromptReply {
+                             List<ImplementationReport.Image> images, Optional<String> source,
+                             Optional<String> target) implements PromptReply {
     public MicroImplementation {
-      reviewedFiles = List.copyOf(reviewedFiles);
+      reviewedFiles = reviewedFiles == null ? List.of() : List.copyOf(reviewedFiles);
       images = images == null ? List.of() : ImplementationReport.validatedImages(images);
     }
 

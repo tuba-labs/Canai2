@@ -20,7 +20,6 @@ import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.PlanOperationDbo;
 import org.tubalabs.canai.board.investigation.PlanTargetDbo;
-import org.tubalabs.canai.board.ticket.BacklogChange;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
@@ -33,12 +32,9 @@ public final class CreationSession implements AutoCloseable {
   private final CreationLedger ledger;
   private final BooleanSupplier active;
   private boolean closed;
-  private boolean submitted;
   private boolean edit;
-  private boolean structured;
 
   void prepareStructuredReply(boolean enabled) {
-    structured = true;
     edit = enabled;
   }
 
@@ -95,25 +91,7 @@ public final class CreationSession implements AutoCloseable {
   }
 
   public synchronized boolean permits(BoardBaseDbo target, String tool) {
-    if (!available(target)) {
-      return false;
-    }
-    return switch (tool) {
-      case "inspect_creation" -> true;
-      case "submit_ticket_batch" -> !structured && ledger.plan()
-          .map(plan -> !plan.scope().create().isEmpty()).orElse(true);
-      case "edit_backlog_ticket" -> !structured && ledger.plan()
-          .map(plan -> plan.scope().edits()).orElse(false);
-      default -> false;
-    };
-  }
-
-  public synchronized PlanOperationDbo edit(BoardBaseDbo target, BacklogChange change)
-      throws IOException {
-    if (submitted || !permits(target, "edit_backlog_ticket")) {
-      throw new InvestigationConflict("No active authorization for backlog edits.");
-    }
-    return ledger.edit(state, change);
+    return "inspect_creation".equals(tool) && available(target);
   }
 
   public record Coverage(int registered, int maximum, String remaining, boolean submitted,
@@ -124,20 +102,11 @@ public final class CreationSession implements AutoCloseable {
   public synchronized Coverage inspect(BoardBaseDbo target, int first) throws IOException {
     check(target);
     final List<PlanOperationDbo> edits = ledger.edits();
-    return new Coverage(state.registered(), maximum, state.remaining(), submitted,
+    return new Coverage(state.registered(), maximum, state.remaining(), false,
         ledger.page(first), ledger.plan().stream().flatMap(plan -> plan.candidates().stream())
             .skip(first - 1L).limit(CreationBatch.SIZE).toList(),
         edits.stream().skip(first - 1L).limit(CreationBatch.SIZE).toList(),
         maximum - state.registered() - edits.size());
-  }
-
-  public synchronized void submit(BoardBaseDbo target, CreationBatch batch) throws IOException {
-    check(target);
-    if (structured || submitted) {
-      throw new InvestigationConflict("Batch already accepted. End this turn.");
-    }
-    ledger.stage(state, batch, edit);
-    submitted = true;
   }
 
   private void check(BoardBaseDbo target) {

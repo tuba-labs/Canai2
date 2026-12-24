@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
+import org.tubalabs.canai.board.ticket.report.ImplementationReport.Image;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskAttemptDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskImageDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskImages.Verified;
@@ -50,7 +51,7 @@ final class SubtaskCheckpoints {
     workflow = new SubtaskWorkflow(names);
   }
 
-  boolean finish(Sequential reply) {
+  boolean finish(Sequential reply, boolean legacy) {
     final SubtaskProgressDbo state = items.progress(run.id());
     if (state.sequence() > reply.sequence()) {
       // Recovery after recording the final action but before requeueing.
@@ -63,7 +64,7 @@ final class SubtaskCheckpoints {
       return false;
     }
     if (state.sequence() != reply.sequence() || state.failure().isPresent()
-        || !items.checkpoints(state).stream().map(event -> new Sequential.Checkpoint(
+        || legacy && !items.checkpoints(state).stream().map(event -> new Sequential.Checkpoint(
             event.item(), switch (event.outcome()) {
               case "Completed" -> "complete";
               case "Corrected" -> "correct";
@@ -72,12 +73,20 @@ final class SubtaskCheckpoints {
             })).toList().equals(reply.checkpoints())) {
       return false;
     }
-    apply(new SubtaskCommand(reply.action(), reply.sequence(), reply.item(), reply.evidence(),
-        List.of(), reply.images()));
+    if (!legacy && state.pending().isPresent()) {
+      commit(state);
+    } else {
+      apply(new SubtaskCommand(reply.action(), reply.sequence(), reply.item(), reply.evidence(),
+          List.of(), reply.images()), reply.screenshots());
+    }
     return items.progress(run.id()).sequence() > state.sequence();
   }
 
   String apply(SubtaskCommand command) {
+    return apply(command, List.of());
+  }
+
+  private String apply(SubtaskCommand command, List<Image> screenshots) {
     final SubtaskProgressDbo state = items.progress(run.id());
     if (command.action().equals("inspect") && command.item() > 0
         && command.item() <= state.total()) {
@@ -122,7 +131,8 @@ final class SubtaskCheckpoints {
     }
     final List<Verified> images;
     try {
-      images = media.select(run, attempt.exchange(), command);
+      images = screenshots.isEmpty() ? media.select(run, attempt.exchange(), command)
+          : media.collect(run, attempt.exchange(), screenshots);
     } catch (final IOException | IllegalArgumentException invalid) {
       return "BLOCKED Use verified image references from this attempt.";
     }

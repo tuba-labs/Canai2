@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "implemented",
+      "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "testingCommit": "cccccccccccccccccccccccccccccccccccccccc",
+      "summary": "Restored board filters on refresh. Refresh and navigation tests passed.",
+      "report": {
+        "excitement": "AVERAGE",
+        "paragraphs": [
+          "The board remembers which categories you selected.",
+          "Select a category, open a ticket and return to the board to see the same filtered list."
+        ],
+        "video": "Watch filters persist across navigation",
+        "images": [{"file": "filters.png", "alt": "Board with the Interface category selected"}]
+      },
+      "proposedProductKnowledge": [
+        {
+          "operation": "create",
+          "summary": "Preserve each board's filters across refreshes",
+          "content": "Keep each board's filters on refresh so operators can monitor one queue unattended.",
+          "category": "Interface",
+          "quote": "Keep my board filters on refresh so I can monitor the queue.",
+          "source": "Ticket description",
+          "justification": "Resetting filters on refresh would show the whole board and interrupt monitoring of the selected queue."
+        }
+      ],
+      "lessons": [
+        {
+          "operation": "update",
+          "entryId": "118d7f9e-7759-4b06-88ec-445568db0877",
+          "summary": "Reproduce refresh races with a controllable clock",
+          "content": "Pause the refresh clock, change the filter, then complete the earlier request. Assert that its stale response cannot reset the selection.",
+          "category": "Testing",
+          "evidence": "Equal clock readings let an older response overwrite a newer filter. Sequence checks stopped it.",
+          "repositoryRelevance": "Board polls share a clock. Force tied timestamps in refresh tests."
+        }
+      ]
+    },
+    {
+      "outcome": "implemented",
+      "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "testingCommit": "cccccccccccccccccccccccccccccccccccccccc",
+      "summary": "Updated fixtures. Unit tests passed.",
+      "report": {
+        "excitement": "AVERAGE",
+        "paragraphs": [
+          "Saved filters now survive a page refresh.",
+          "Choose a category and refresh the board to keep watching that queue."
+        ],
+        "images": []
+      },
+      "proposedProductKnowledge": [],
+      "lessons": []
+    },
+    {
+      "outcome": "no_changes",
+      "summary": "Checked the requested behaviour. The existing filters already preserve the selection. No repository edits.",
+      "proposedProductKnowledge": [],
+      "lessons": []
+    }
+  ],
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["paragraphs", "images", "excitement"],
+      "properties": {
+        "excitement": {
+          "type": "string",
+          "enum": ["UNEXCITING", "AVERAGE", "EXCITING"],
+          "description": "How exciting the change is to product users. Used for notification filtering."
+        },
+        "paragraphs": {
+          "type": "array", "minItems": 2, "maxItems": 4,
+          "items": {"$ref": "#/$defs/text"}
+        },
+        "video": {"type": "string", "description": "Optional public link text for demo.webm"},
+        "images": {
+          "type": "array", "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file", "alt"],
+            "properties": {
+              "file": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}\\.(png|jpg|jpeg)$"},
+              "alt": {"$ref": "#/$defs/text"}
+            }
+          }
+        }
+      }
+    },
+    "category": {
+      "type": "string",
+      "description": "Choose exactly one category. Prefer an existing board category.",
+      "pattern": "^[^,\\s](?:[^,\\r\\n]*[^,\\s])?$",
+      "maxLength": 256
+    },
+    "productCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "summary", "content", "category", "quote", "source", "justification"],
+      "properties": {
+        "operation": {"const": "create"},
+        "summary": {"$ref": "#/$defs/text"},
+        "content": {"$ref": "#/$defs/text"},
+        "category": {"$ref": "#/$defs/category"},
+        "quote": {"$ref": "#/$defs/text"},
+        "source": {"$ref": "#/$defs/text"},
+        "justification": {"$ref": "#/$defs/text"}
+      }
+    },
+    "productUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "entryId", "summary", "content", "category", "quote", "source", "justification"],
+      "properties": {
+        "operation": {"const": "update"},
+        "entryId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "summary": {"$ref": "#/$defs/text"},
+        "content": {"$ref": "#/$defs/text", "description": "Complete replacement text."},
+        "category": {"$ref": "#/$defs/category"},
+        "quote": {"$ref": "#/$defs/text"},
+        "source": {"$ref": "#/$defs/text"},
+        "justification": {"$ref": "#/$defs/text"}
+      }
+    },
+    "productChanges": {
+      "type": "array",
+      "items": {"oneOf": [{"$ref": "#/$defs/productCreate"}, {"$ref": "#/$defs/productUpdate"}]},
+      "uniqueItems": true
+    },
+    "lessonCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "summary", "content", "category", "evidence", "repositoryRelevance"],
+      "properties": {
+        "operation": {"const": "create"},
+        "summary": {"$ref": "#/$defs/text"},
+        "content": {"$ref": "#/$defs/text"},
+        "category": {"$ref": "#/$defs/category"},
+        "evidence": {"$ref": "#/$defs/text"},
+        "repositoryRelevance": {"$ref": "#/$defs/text"}
+      }
+    },
+    "lessonUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "entryId", "summary", "content", "category", "evidence", "repositoryRelevance"],
+      "properties": {
+        "operation": {"const": "update"},
+        "entryId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "summary": {"$ref": "#/$defs/text"},
+        "content": {"$ref": "#/$defs/text", "description": "Complete replacement text."},
+        "category": {"$ref": "#/$defs/category"},
+        "evidence": {"$ref": "#/$defs/text"},
+        "repositoryRelevance": {"$ref": "#/$defs/text"}
+      }
+    },
+    "lessonChanges": {
+      "type": "array",
+      "items": {"oneOf": [{"$ref": "#/$defs/lessonCreate"}, {"$ref": "#/$defs/lessonUpdate"}]},
+      "uniqueItems": true
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "source", "target", "testingCommit", "summary", "report", "proposedProductKnowledge", "lessons"],
+      "properties": {
+        "outcome": {"const": "implemented"},
+        "source": {"type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$", "description": "Ticket tip before the merge."},
+        "target": {"type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$", "description": "Testing tip merged into."},
+        "testingCommit": {
+          "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+          "description": "Full merge commit successfully pushed to testing."
+        },
+        "summary": {"$ref": "#/$defs/text"},
+        "report": {"$ref": "#/$defs/report"},
+        "proposedProductKnowledge": {"$ref": "#/$defs/productChanges"},
+        "lessons": {"$ref": "#/$defs/lessonChanges"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "summary", "proposedProductKnowledge", "lessons"],
+      "properties": {
+        "outcome": {"const": "no_changes", "description": "The request is satisfied without a repository change, including knowledge-only work."},
+        "summary": {"$ref": "#/$defs/text"},
+        "proposedProductKnowledge": {"$ref": "#/$defs/productChanges"},
+        "lessons": {"$ref": "#/$defs/lessonChanges"}
+      }
+    }
+  ]
+}

@@ -35,25 +35,24 @@ class PromptContractsTest {
   }
 
   @Test
-  void sequentialVerificationRequiresTextAndOnlyAcceptsReferences() throws IOException {
+  void sequentialVerificationUsesFilesWithoutAnIntermediateToolCall() throws IOException {
     final String text = """
-        {"outcome":"continue","sequence":0,"item":1,"action":"fail","evidence":"Checked",
-         "checkpoints":[]}""";
+        {"outcome":"continue","sequence":0,"item":1,"action":"fail","evidence":"Checked"}""";
     final String reply = text.substring(0, text.length() - 1) + """
-        ,"images":[{"name":"media-1.png","fileId":"%s","alt":"Label"}]}""".formatted(
-        UUID.randomUUID());
+        ,"screenshots":[{"file":"media-1.png","alt":"Label"}]}""";
     final ResponseContract contract = contracts.sequential();
     assertThat(contract.validate(reply)).isInstanceOf(PromptReply.Sequential.class);
     assertThat(contract.validate(text)).isInstanceOf(PromptReply.Sequential.class);
     rejects(contract, reply.replace("Checked", " "), reply.replace("media-", "../media-"),
-        reply.replace("fileId", "base64"), reply.replace("alt", "data"),
+        reply.replace("file", "base64"), reply.replace("alt", "data"),
         reply.replace("Label", " "));
     final ReplySchema old = ReplySchema.read("sequential-v1").withWorkflowOutcomes(
         ReplySchema.read("questions-v1").withQuestionItems(ReplySchema.read("question-v3")),
         ReplySchema.read("failure-v1")).withUsage();
     final ResponseContract restored = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
         "## Final reply (sequential-v1)\n" + old.json());
-    assertThat(restored.validate(text)).isInstanceOf(PromptReply.Sequential.class);
+    assertThat(restored.validate(text.replace("}", ",\"checkpoints\":[]}")))
+        .isInstanceOf(PromptReply.Sequential.class);
     rejects(restored, reply);
   }
 
@@ -241,11 +240,13 @@ class PromptContractsTest {
   }
 
   @Test
-  void microRequiresBrowserEvidenceAndReviewedFiles() throws IOException {
+  void microRequiresBrowserEvidenceAndPublishedRevisions() throws IOException {
     final ResponseContract micro = contract(ReplyKind.MICRO_IMPLEMENTATION);
     final String valid = """
         {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
-         "outcome":"cosmetic","summary":"New icon.","reviewedFiles":["icon.svg"],
+         "source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+         "outcome":"cosmetic","summary":"New icon.",
          "browserVerification":"Chrome showed the star. Keyboard activation worked."}
         """;
     assertThat(((PromptReply.MicroImplementation) micro.validate(valid)).images()).isEmpty();
@@ -264,9 +265,10 @@ class PromptContractsTest {
     final ResponseContract previous = SavedImplementation.prompt("micro-implementation-v2")
         .contract();
     assertThat(previous.version()).isEqualTo("micro-implementation-v2");
-    assertThat(((PromptReply.MicroImplementation) previous.validate(valid)).images()).isEmpty();
+    assertThat(((PromptReply.MicroImplementation) previous.validate(
+        SavedImplementation.example("micro-implementation-v2"))).images()).isEmpty();
     rejects(previous, template.formatted(image));
-    rejects(micro, valid.replace("[\"icon.svg\"]", "[]"),
+    rejects(micro, valid.replace("a".repeat(40), "invalid"),
         valid.replace("Chrome showed the star. Keyboard activation worked.", " "),
         valid.replace("cosmetic", "implemented"), valid.replace("}", ",\"lessons\":[]}"));
     rejects(contract(ReplyKind.IMPLEMENTATION), valid);
@@ -552,7 +554,7 @@ class PromptContractsTest {
     final Map<UUID, String> goals = Map.of(first, "Open settings", second, "Inspect filter");
     final ResponseContract contract = contracts.forGoals(ReplyKind.IMPLEMENTATION, goals);
     final String prompt = "## Final reply (" + contract.version() + ")\n" + contract.schema();
-    final String reply = """
+    final String reviewed = """
         {"outcome":"implemented","source":"cccccccccccccccccccccccccccccccccccccccc",
          "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
          "summary":"Verified layout",
@@ -563,12 +565,14 @@ class PromptContractsTest {
          {"goalId":"%s","verdict":"UNABLE_TO_TEST","comment":"Missing phone",
           "manualCheck":"Verify filter on phone"}]}""".formatted(first, second);
     final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
-    assertThat(saved.version()).isEqualTo("implementation-v14");
-    final String unpublished = reply.replace("\"source\":\"" + "c".repeat(40) + "\",", "")
+    assertThat(saved.version()).isEqualTo("implementation-v16");
+    rejects(saved, reviewed);
+    final String reply = reviewed.replace("{\"outcome\":", "{\"testingCommit\":\""
+        + "a".repeat(40) + "\",\"outcome\":");
+    final String unpublished = reviewed.replace("\"source\":\"" + "c".repeat(40) + "\",", "")
         .replace("\"target\":\"" + "b".repeat(40) + "\",", "");
     rejects(saved, unpublished);
-    final ResponseContract v13 = GoalContract.build(ReplyKind.IMPLEMENTATION,
-        contract(ReplyKind.IMPLEMENTATION).definition(), goals);
+    final ResponseContract v13 = contracts.priorPublication(goals);
     final String published = unpublished.replace("{\"outcome\":", "{\"testingCommit\":\""
         + "c".repeat(40) + "\",\"outcome\":");
     final ResponseContract restored = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
@@ -599,8 +603,7 @@ class PromptContractsTest {
     assertThat(empty.validate(none)).isInstanceOf(PromptReply.Implementation.class);
     rejects(empty, reply);
     final String oldReply = published.substring(0, published.indexOf(",\"goalResults\"")) + "}";
-    final ResponseContract old = contracts.forRequest(ReplyKind.IMPLEMENTATION, List.of(),
-        List.of());
+    final ResponseContract old = SavedImplementation.prior("implementation-v12");
     final String original = "## Final reply (" + old.version() + ")\n" + old.schema();
     assertThat(contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, original).validate(oldReply))
         .isInstanceOfSatisfying(PromptReply.Implementation.class,
@@ -636,6 +639,8 @@ class PromptContractsTest {
     final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
     final String implementation = """
         {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
          "outcome":"implemented","summary":"Verified layout",
          "report":{"excitement":"AVERAGE",
            "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
@@ -643,7 +648,7 @@ class PromptContractsTest {
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v12");
+    assertThat(current.version()).isEqualTo("implementation-v15");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
@@ -690,6 +695,8 @@ class PromptContractsTest {
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
     final String template = """
         {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
          "outcome":"implemented","summary":"Checked","proposedProductKnowledge":[],"lessons":[],
          "report":{"excitement":"EXCITING","paragraphs":[%s],"images":[%s]}}""";
     final String image = """
@@ -722,7 +729,7 @@ class PromptContractsTest {
   void dropsOnlyTheSuggestionMissingItsEvidence() throws IOException {
     final ResponseContract contract = contract(ReplyKind.IMPLEMENTATION);
     final ObjectNode example = ResponseContract.JSON.readValue(
-        ReplySchema.read("implementation-v12").examples().getFirst(), ObjectNode.class);
+        ReplySchema.read("implementation-v15").examples().getFirst(), ObjectNode.class);
     for (final String field : List.of("evidence", "repositoryRelevance", "quote", "source",
         "justification")) {
       final boolean lesson = field.equals("evidence") || field.equals("repositoryRelevance");
@@ -773,6 +780,8 @@ class PromptContractsTest {
          "repositoryRelevance":"Our board replaces rows on refresh.","category":"Testing"}""";
     final String reply = """
         {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
          "outcome":"implemented","summary":"Verified",
          "report":{"excitement":"UNEXCITING",
            "paragraphs":["Filters persist.","Refresh the board."],"images":[]},

@@ -135,6 +135,21 @@ class TicketFeedbackController {
         });
   }
 
+  @PostMapping("/review/accept")
+  String acceptReview(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam int responseVersion,
+      @RequestParam(defaultValue = "") String ticketToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, ticketToken, "Review the current implementation.");
+    return change(id, ticketId, "", "Review accepted and archived.", redirect,
+        (store, key) -> {
+          if (!store.reviewOnly(key, responseVersion)) {
+            throw new IllegalArgumentException("Expected a review without source changes.");
+          }
+          TestResolution.ACCEPT.queue(store, key, version, responseVersion);
+        });
+  }
+
   @PostMapping("/health/accept")
   String acceptHealth(@PathVariable String id, @PathVariable String ticketId,
       @RequestParam long version, @RequestParam int responseVersion,

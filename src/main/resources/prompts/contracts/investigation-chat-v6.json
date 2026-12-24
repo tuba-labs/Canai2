@@ -1,0 +1,34 @@
+{
+  "examples": [
+    {"answer": "The testing branch contains the **new layout**."},
+    {"answer": "I attached the discussion.", "files": [{"name": "discussion.txt", "format": "DISCUSSION"}]}
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer"],
+  "properties": {
+    "answer": {"type": "string", "pattern": "\\S"},
+    "files": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "oneOf": [
+          {"required": ["fileId"], "maxProperties": 2},
+          {"required": ["format"], "properties": {"format": {"const": "DISCUSSION"}}, "maxProperties": 2},
+          {"required": ["format", "byteCount"], "properties": {"format": {"const": "SEQUENCE"}}, "not": {"required": ["fileId"]}}
+        ],
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[^/\\\\:]+$"},
+          "format": {"enum": ["DISCUSSION", "SEQUENCE"]},
+          "byteCount": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+          "start": {"type": "integer", "minimum": 0, "maximum": 255},
+          "step": {"type": "integer", "minimum": 0, "maximum": 255},
+          "fileId": {"type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+        }
+      }
+    }
+  }
+}

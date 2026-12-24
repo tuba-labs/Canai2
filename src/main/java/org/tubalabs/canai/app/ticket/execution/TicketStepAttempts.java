@@ -180,7 +180,7 @@ class TicketStepAttempts {
       throws IOException {
     try {
       final PromptReply reply = run.get();
-      final boolean unavailable = request.type().integratesTesting()
+      final boolean unavailable = request.usesTestingTools()
           && reply instanceof PromptReply.Failure failure && failure.outcome().equals("failed")
           && runner.testingUnavailable(execution.board(), request);
       return Optional.of(new Result(request, reply, attempt, unavailable));

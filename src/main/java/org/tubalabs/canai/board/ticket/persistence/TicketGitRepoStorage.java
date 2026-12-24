@@ -804,15 +804,24 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return saved;
   }
 
+  public boolean reviewOnly(TicketId id, int iteration) {
+    return reviewEvidence(id, iteration).filter(TicketMergeDbo::reviewOnly).isPresent();
+  }
+
   public Optional<TicketMergeDbo> tested(TicketId id, int iteration) {
+    return reviewEvidence(id, iteration).filter(merge -> merge.verified().isPresent());
+  }
+
+  public Optional<TicketMergeDbo> reviewEvidence(TicketId id, int iteration) {
     if (iteration < 1) {
       return Optional.empty();
     }
     return merges.find(id, TicketMergeDbo.testedKey(id, iteration))
         .or(() -> metadata(id).status() == TicketStatus.TEST
             && metadata(id).responseVersion() == iteration
-            ? merges.find(id, TicketMergeDbo.key(id)) : Optional.empty())
-        .filter(merge -> merge.verified().isPresent());
+            ? merges.find(id, TicketMergeDbo.key(id)).filter(merge -> merge.verified().isPresent())
+            : Optional.empty())
+        .filter(merge -> merge.verified().isPresent() || merge.reviewOnly());
   }
 
   public TicketDbo decideMaintenance(TicketDbo next, UUID round, MaintenanceEventDbo.Phase phase,
@@ -906,7 +915,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   public TicketDbo beginManualTest(TicketDbo current) {
     final TicketId id = current.id();
     final TicketMergeDbo verified = merges.find(id, TicketMergeDbo.key(id))
-        .filter(merge -> merge.verified().isPresent()).orElseThrow();
+        .filter(merge -> merge.verified().isPresent() || merge.reviewOnly()).orElseThrow();
     final TicketDbo testing = current.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).ready(false).build();
     return core.saveWithChildren(testing, (ticket, write) ->

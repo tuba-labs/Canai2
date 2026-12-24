@@ -40,7 +40,7 @@ public final class ResponseContract {
   }
 
   public boolean sequential() {
-    return version.equals("sequential-v1") || version.equals("sequential-v2");
+    return version.startsWith("sequential-");
   }
 
   ObjectNode definition() {

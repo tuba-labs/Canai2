@@ -33,6 +33,9 @@ class TicketCleanupPolicy {
         .find(ticket.id(), TicketMergeDbo.key(ticket.id()));
     Optional<String> tested = Optional.empty();
     for (int i = 1; i <= ticket.responseVersion(); i++) {
+      if (execution.store().reviewOnly(ticket.id(), i)) {
+        continue;
+      }
       final TicketMergeDbo merge = execution.store().tested(ticket.id(), i)
           .orElseThrow(GitFailure.TESTED_MERGE_MISSING::failure);
       TicketMergePlan.checkBranches(branches, ticket, merge.inputs()

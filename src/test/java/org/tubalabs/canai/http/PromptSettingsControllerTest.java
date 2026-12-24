@@ -84,7 +84,7 @@ class PromptSettingsControllerTest {
       mvc.perform(get(path).param("type", "MICRO_IMPLEMENTATION"))
           .andExpect(status().isOk())
           .andExpect(content().string(containsString("Placeholder help")))
-          .andExpect(content().string(containsString("micro-implementation-v3")))
+          .andExpect(content().string(containsString("micro-implementation-v4")))
           .andExpect(content().string(containsString("browserVerification")));
     }
     final MvcResult appPage = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();
@@ -168,8 +168,8 @@ class PromptSettingsControllerTest {
           .isEqualTo(type.usesResourceLeases());
       assertThat(page.contains("Request a lease first")).as(type.name())
           .isEqualTo(catalog.instructions(type).contains("acquire_resource_lease"));
-      assertThat(page.contains("refresh_testing and publish_testing")).as(type.name())
-          .isEqualTo(catalog.instructions(type).contains("publish_testing"));
+      assertThat(page.contains("Agent pushes to testing")).as(type.name())
+          .isEqualTo(catalog.instructions(type).contains("git push origin"));
     }
   }
 
