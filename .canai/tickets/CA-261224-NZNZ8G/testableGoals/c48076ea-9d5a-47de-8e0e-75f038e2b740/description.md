@@ -1,0 +1,1 @@
+Media remains accessible after reopening an investigation, including after archiving it.

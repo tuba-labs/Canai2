@@ -1,0 +1,1 @@
+Images from completed native Codex image-generation events and images produced by harness tools appear inline when referenced in a completed investigation reply.

@@ -1,0 +1,13 @@
+ticketId: "CA-261224-NZNZ8G"
+id: "81d158b4-6b04-465f-bd01-77290dc2d1b5"
+timing:
+  started: "2026-12-24T15:26:49.612456200Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 8141
+    LAUNCH: 13
+    FIRST_INVOCATION: 6669
+    STARTUP: 1472
+    INVOCATION: 6669
+    PROMPT: 112

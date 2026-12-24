@@ -1,0 +1,1 @@
+The textual answer is delivered even if media collection or validation fails.

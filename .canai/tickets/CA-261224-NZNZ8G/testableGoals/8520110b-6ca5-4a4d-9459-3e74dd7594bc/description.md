@@ -1,0 +1,1 @@
+Increasing the size of a generated media file does not require a proportionally larger model-generated reply.

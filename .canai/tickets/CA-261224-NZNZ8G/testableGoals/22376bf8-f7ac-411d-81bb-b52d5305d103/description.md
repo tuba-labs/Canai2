@@ -1,0 +1,1 @@
+Temporary media is released on completion, failure or cancellation.

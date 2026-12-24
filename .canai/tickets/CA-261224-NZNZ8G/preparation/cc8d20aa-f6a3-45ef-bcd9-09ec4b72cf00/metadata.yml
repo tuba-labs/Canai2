@@ -1,0 +1,16 @@
+ticketId: "CA-261224-NZNZ8G"
+id: "cc8d20aa-f6a3-45ef-bcd9-09ec4b72cf00"
+timing:
+  started: "2026-12-24T15:26:49.612456200Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CLASSIFICATION: 2738
+    CHECKOUT: 1261
+    LAUNCH: 12
+    PROMPT: 337
+    INVOCATION: 10985
+    FIRST_INVOCATION: 6669
+    FETCH: 2370
+    WORKSPACE: 3873
+    SCHEDULING: 0

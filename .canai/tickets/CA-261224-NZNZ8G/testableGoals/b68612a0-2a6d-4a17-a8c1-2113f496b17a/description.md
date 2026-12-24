@@ -1,0 +1,1 @@
+A video produced by the harness or its tools plays inline with playback controls.

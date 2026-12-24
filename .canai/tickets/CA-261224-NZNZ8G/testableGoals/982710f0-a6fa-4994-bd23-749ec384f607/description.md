@@ -1,0 +1,1 @@
+The harness imports only the files referenced in the reply without relaxing read-only investigation permissions.
