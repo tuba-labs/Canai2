@@ -14,8 +14,9 @@ import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -37,9 +38,10 @@ import org.tubalabs.canai.integration.ai.TokenUsage;
 
 @Tag("automated-integration")
 class CodexAccountingTest {
-  @Test
-  void savedAttemptDashboardAndEstimatesAgreeAfterPartialStreaming(@TempDir Path home)
-      throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void savedAttemptDashboardAndEstimatesAgreeAfterPartialStreaming(boolean cacheReset,
+      @TempDir Path home) throws Exception {
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final BoardBaseDbo board = new BoardBaseDbo("board", "Board", "git", null);
     final Attempt attempt = Attempt.interactive(board.id(), UUID.randomUUID(), engine,
@@ -56,8 +58,8 @@ class CodexAccountingTest {
         """));
     turn.observe(ignored -> {});
     turn.update(json.readTree("""
-        {"total":{"inputTokens":5150,"cachedInputTokens":4080,"outputTokens":820}}
-        """));
+        {"total":{"inputTokens":5150,"cachedInputTokens":%d,"outputTokens":820}}
+        """.formatted(cacheReset ? 4020 : 4080)));
     final HarnessResult result = new HarnessResult("{\"answer\":\"Done\"}", Optional.of(engine),
         turn.usage(), Optional.of(UUID.randomUUID()));
     final HarnessRun run = mock(HarnessRun.class);
@@ -79,15 +81,18 @@ class CodexAccountingTest {
     store.exchanges().finish(message, ExchangeDbo.Status.COMPLETED, result.threadId(),
         Optional.empty());
     final ExchangeDbo saved = new InvestigationStore(home).read(id).lastAnswer().orElseThrow();
-    assertThat(saved.usage()).contains(new TokenUsage(150, OptionalLong.of(80), 20));
+    final OptionalLong cache = cacheReset ? OptionalLong.empty() : OptionalLong.of(80);
+    assertThat(saved.usage()).contains(new TokenUsage(150, cache, 20));
     final long end = System.currentTimeMillis() + 1;
     final UsageHistory reopened = new UsageHistory(runtime);
     final UsageTotals totals = reopened.report(board.id(), attempt.start(), end, Map.of()).totals;
     assertThat(totals.samples).isEqualTo(2);
+    assertThat(totals.completionOnly).isZero();
     assertThat(totals.input).isEqualTo(150);
-    assertThat(totals.cached).isEqualTo(80);
+    assertThat(totals.knownCache).isEqualTo(cacheReset ? 0 : 2);
+    assertThat(totals.cached).isEqualTo(cache.orElse(0));
     assertThat(totals.output).isEqualTo(20);
-    assertThat(totals.usd).isEqualByComparingTo("0.000420");
+    assertThat(totals.usd).isEqualByComparingTo(cacheReset ? "0.000500" : "0.000420");
     final TicketCostEstimator estimator = new TicketCostEstimator(pricing);
     assertThat(estimator.charges(saved.engine(), saved.usage()).orElseThrow().total())
         .isEqualByComparingTo(totals.usd);

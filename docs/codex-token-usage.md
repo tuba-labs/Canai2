@@ -17,7 +17,8 @@ The cache split affects the estimated cost. Context window occupancy is separate
 - An investigation-to-ticket fork and each independent draft review inherit
   the immediate parent's total. Before command-line execution Canai reads the
   explicitly requested session's latest completed turn and byte length. It checks
-  the returned child's identity, parent and history boundary. For a resume it
+  for counter resets in the last 4 MiB of that history and verifies the returned
+  child's identity, parent and history boundary. For a resume it
   reads the new portion of the same session. One completed turn must reconcile
   with the command's completion, whether that reports the cumulative total or
   the already measured turn delta. Nested reviews use their direct parent's
@@ -29,8 +30,10 @@ telemetry can leave usage unknown without losing the answer. An input or output
 reset stops counting. Already confirmed live samples can remain in dashboard
 history. A missing cache count can be filled in by a matching repeat or final
 report. If the cached or uncached count falls, even across a gap, the split
-remains unknown. Existing cost estimates treat input with an unknown cache
-split as uncached.
+remains unknown. When a completed execution has an unknown cache split,
+the dashboard preserves input and output timestamps and applies the same
+uncached rate as the execution and investigation estimates. A missing split
+does not imply that the provider recorded zero cache hits.
 
 Live samples are differences between successive totals for one execution.
 Only the unsampled remainder belongs at completion. If the cache split first

@@ -106,6 +106,23 @@ class CodexUsageTest {
   }
 
   @Test
+  void aResetInTheParentCannotInflateAnOtherwisePlausibleFork() throws Exception {
+    session(parent, null, tokens(200, 160, 30));
+    Files.writeString(file(parent), turn(tokens(150, 100, 25)), APPEND);
+    final String end = tokens(250, 180, 38);
+    assertThat(run(parent, child, end, end).usage()).isEmpty();
+  }
+
+  @Test
+  void aParentCacheResetLeavesOnlyTheForksCacheSplitUncertain() throws Exception {
+    session(parent, null, tokens(200, 160, 30));
+    Files.writeString(file(parent), turn(tokens(230, 150, 33)), APPEND);
+    final String end = tokens(250, 170, 38);
+    assertThat(run(parent, child, end, end).usage())
+        .contains(new TokenUsage(20, OptionalLong.empty(), 5));
+  }
+
+  @Test
   void invalidCacheDoesNotDestroyKnownCountersOrInventACacheHit() throws Exception {
     session(parent, null, tokens(200, 160, 30));
     final String end = tokens(250, 158, 38);

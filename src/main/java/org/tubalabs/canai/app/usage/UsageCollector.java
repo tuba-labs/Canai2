@@ -1,10 +1,8 @@
 package org.tubalabs.canai.app.usage;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalLong;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -25,7 +23,6 @@ import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunCounters;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.RunUsage;
-import org.tubalabs.canai.integration.ai.RunUsage.Sample;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 
@@ -88,7 +85,8 @@ public final class UsageCollector {
       final Optional<RunTiming> timing = Optional.ofNullable(run).flatMap(RunMeasurement::read)
           .map(RunMeasurement::timing);
       final EngineChoice engine = engine(attempt.engine(), actual.orElse(attempt.engine()));
-      final RunUsage usage = finish(live, end, reply.flatMap(HarnessResult::usage));
+      final AttemptUsage usage = AttemptUsage.finish(live, end,
+          reply.flatMap(HarnessResult::usage));
       final boolean restricted = "Private work".equals(attempt.work());
       final UsageDbo item = UsageDbo.builder().id(attempt.id()).start(attempt.start()).end(end)
           .kind(UsageDbo.Kind.ATTEMPT).ticket(attempt.ticket().map(TicketId::value).orElse(null))
@@ -100,9 +98,7 @@ public final class UsageCollector {
           .rates(new TicketCostEstimator(pricing)
               .estimate(attempt.engine(), actual, TokenUsage.ZERO)
               .map(PromptPricing::rates).orElse(null))
-          .incremental(!live.samples().isEmpty() && !usage.samples().isEmpty()
-              && usage.samples().getFirst().equals(live.samples().getFirst()))
-          .usage(usage).build();
+          .incremental(usage.incremental()).usage(usage.measured()).build();
       history.record(attempt.board(), item);
     } catch (final RuntimeException unavailable) {
       history.missed(attempt.board());
@@ -117,44 +113,5 @@ public final class UsageCollector {
     return new EngineChoice(actual.harness() == null ? requested.harness() : actual.harness(),
         actual.mode() == null ? requested.mode() : actual.mode(),
         actual.effort() == null ? requested.effort() : actual.effort());
-  }
-
-  static RunUsage finish(RunUsage live, long end, Optional<TokenUsage> completion) {
-    if (completion.isEmpty()) {
-      return live;
-    }
-    final List<Sample> samples = new ArrayList<>(live.samples());
-    Optional<TokenUsage> remaining = completion;
-    for (final Sample sample : samples) {
-      remaining = remaining.flatMap(total -> total.since(sample.tokens()));
-    }
-    if (remaining.isEmpty()) {
-      // Conflicting run totals. Neither the samples nor the completion establish the count.
-      samples.clear();
-    } else if (completion.get().cachedInputTokens().isPresent()
-        && remaining.get().cachedInputTokens().isEmpty()) {
-      // The final cache split cannot be distributed reliably over the earlier timestamps.
-      remaining = completion.map(total -> reconcileCache(total, samples));
-      samples.clear();
-    }
-    remaining.filter(delta -> samples.isEmpty()
-            || delta.inputTokens() > 0 || delta.outputTokens() > 0)
-        .ifPresent(delta -> samples.add(new Sample(end, delta)));
-    return new RunUsage(samples, live.tools(), live.internal(), live.skills(), live.toolFailures());
-  }
-
-  private static TokenUsage reconcileCache(TokenUsage total, List<Sample> samples) {
-    long cached = total.cachedInputTokens().orElseThrow();
-    long uncached = total.uncachedInputTokens();
-    for (final Sample sample : samples) {
-      final TokenUsage tokens = sample.tokens();
-      if (tokens.cachedInputTokens().isPresent()) {
-        cached -= tokens.cachedInputTokens().getAsLong();
-        uncached -= tokens.uncachedInputTokens();
-      }
-    }
-    // Both parts of a valid completion must cover every known part of the live samples.
-    return cached >= 0 && uncached >= 0 ? total
-        : new TokenUsage(total.inputTokens(), OptionalLong.empty(), total.outputTokens());
   }
 }

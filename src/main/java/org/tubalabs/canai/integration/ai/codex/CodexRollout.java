@@ -19,7 +19,7 @@ record CodexRollout(CodexSessions sessions, UUID parent, long offset, TokenUsage
       final CodexSessions sessions = new CodexSessions(home, json);
       final Path path = sessions.find(id);
       final long offset = Files.size(path);
-      // Long investigations can have very large transcripts. Only the last count is relevant.
+      // Bound the read while checking the last count against earlier visible measurements.
       final long start = Math.max(0, offset - TAIL_BYTES);
       if (start > 0) {
         try (final BufferedReader header = sessions.open(path, 0)) {
@@ -44,6 +44,8 @@ record CodexRollout(CodexSessions sessions, UUID parent, long offset, TokenUsage
 
   private static Optional<TokenUsage> latest(CodexSessions sessions, BufferedReader lines,
       boolean partial) throws IOException {
+    // Validate cumulative history against zero so the result stays in the parent's units.
+    final CodexTurnUsage history = new CodexTurnUsage(false);
     Optional<TokenUsage> latest = Optional.empty();
     String started = null;
     boolean complete = false;
@@ -61,6 +63,9 @@ record CodexRollout(CodexSessions sessions, UUID parent, long offset, TokenUsage
           if (complete && !latest.equals(count)) {
             return Optional.empty();
           }
+          if (count.isPresent()) {
+            history.update(count, Optional.empty());
+          }
           latest = count;
         }
         // A long turn can start before the tail. Never ignore a visible turn mismatch.
@@ -69,7 +74,7 @@ record CodexRollout(CodexSessions sessions, UUID parent, long offset, TokenUsage
         default -> { }
       }
     }
-    return complete ? latest : Optional.empty();
+    return complete && latest.isPresent() ? history.usage() : Optional.empty();
   }
 
   Optional<TokenUsage> delta(UUID thread, TokenUsage completion) {

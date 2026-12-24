@@ -54,18 +54,19 @@ class BoardUsageTest {
     counters.sample(10, new TokenUsage(100, OptionalLong.empty(), 10));
     final TokenUsage total = new TokenUsage(150, OptionalLong.of(80), 20);
     counters.sample(20, total);
-    final RunUsage measured = UsageCollector.finish(counters.snapshot(), 30, Optional.of(total));
-    assertThat(measured.samples()).containsExactly(new Sample(30, total));
+    final AttemptUsage settled = AttemptUsage.finish(counters.snapshot(), 30, Optional.of(total));
+    assertThat(settled.incremental()).isFalse();
+    assertThat(settled.measured().samples()).containsExactly(new Sample(30, total));
     final BoardUsage usage = new BoardUsage(root);
-    usage.record(attempt(30).toBuilder().usage(measured)
+    usage.record(attempt(30).toBuilder().usage(settled.measured())
         .rates(TokenCost.perMillion(BigDecimal.TWO, BigDecimal.ONE, BigDecimal.TEN)).build());
     final UsageTotals report = new BoardUsage(root).report(0, HOUR, Map.of()).totals;
     assertThat(report.input).isEqualTo(150);
     assertThat(report.cached).isEqualTo(80);
     assertThat(report.output).isEqualTo(20);
     assertThat(report.usd).isEqualByComparingTo("0.000420");
-    assertThat(UsageCollector.finish(counters.snapshot(), 30, Optional.of(tokens(9))).samples())
-        .isEmpty();
+    assertThat(AttemptUsage.finish(counters.snapshot(), 30, Optional.of(tokens(9)))
+        .measured().samples()).isEmpty();
   }
 
   @Test
@@ -76,8 +77,8 @@ class BoardUsageTest {
     final Sample unknown = new Sample(30, new TokenUsage(150, OptionalLong.empty(), 20));
     for (final long cached : List.of(60L, 140L)) {
       final TokenUsage total = new TokenUsage(150, OptionalLong.of(cached), 20);
-      assertThat(UsageCollector.finish(counters.snapshot(), 30, Optional.of(total)).samples())
-          .containsExactly(unknown);
+      assertThat(AttemptUsage.finish(counters.snapshot(), 30, Optional.of(total))
+          .measured().samples()).containsExactly(unknown);
     }
   }
 
@@ -88,10 +89,11 @@ class BoardUsageTest {
     counters.sample(DAY - 100, tokens(4));
     counters.sample(DAY - 1, tokens(4));
     counters.sample(DAY + 100, tokens(8));
-    final RunUsage live = UsageCollector.finish(counters.snapshot(), DAY + 200,
+    final AttemptUsage live = AttemptUsage.finish(counters.snapshot(), DAY + 200,
         Optional.of(tokens(10)));
-    usage.record(attempt(DAY - 200).toBuilder().usage(live).incremental(true)
-        .end(DAY + 200).build());
+    assertThat(live.incremental()).isTrue();
+    usage.record(attempt(DAY - 200).toBuilder().usage(live.measured())
+        .incremental(live.incremental()).end(DAY + 200).build());
     usage.record(attempt(DAY + HOUR));
     final BoardUsage restart = new BoardUsage(root);
     final UsageReport report = restart.report(0, DAY * 2, Map.of());
