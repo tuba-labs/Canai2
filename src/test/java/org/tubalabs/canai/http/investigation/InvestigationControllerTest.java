@@ -1002,8 +1002,9 @@ class InvestigationControllerTest {
     verify(harness, times(2)).start(any());
   }
 
-  @Test
-  void savesOnlyOnFirstAcceptedMessage(@Autowired MockMvc mvc,
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void savesOnlyOnFirstAcceptedMessage(boolean fromNavigation, @Autowired MockMvc mvc,
       @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings,
       @Autowired BoardMemoryManager memories)
       throws Exception {
@@ -1016,10 +1017,18 @@ class InvestigationControllerTest {
     settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
         .suggestedInvestigationEngine(Optional.of(engine)).build());
     final String home = "/r/" + board.id() + "/";
-    final String draft = mvc.perform(post(home + "investigations").session(session)
-        .param("ticketToken", token)).andExpect(status().is3xxRedirection()).andReturn()
+    final String draft = mvc.perform((fromNavigation ? get(home + "investigations/new")
+        : post(home + "investigations").param("ticketToken", token)).session(session))
+        .andExpect(status().is3xxRedirection()).andReturn()
         .getResponse().getRedirectedUrl();
     assertThat(draft).endsWith("?draft=true");
+    if (fromNavigation) {
+      final String another = mvc.perform(get(home + "investigations/new").session(session))
+          .andExpect(status().is3xxRedirection())
+          .andExpect(header().string("Cache-Control", "no-store"))
+          .andReturn().getResponse().getRedirectedUrl();
+      assertThat(another).startsWith(home + "investigations/").isNotEqualTo(draft);
+    }
     final String url = draft.substring(0, draft.indexOf('?'));
     final UUID key = UUID.fromString(url.substring(url.lastIndexOf('/') + 1));
     final String page = body(mvc.perform(get(draft).session(session))
