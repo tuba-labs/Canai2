@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Replace ticket storage with one event-sourced JSONL file per ticket and migrate existing tickets</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-24T21:19:52.013452200Z">24 Dec 2026 · 21:19 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Replace ticket storage with one event-sourced JSONL file per ticket and migrate existing tickets</h1>
+    <div class="meta">
+      <span>CA-261224-HCN7C5</span>
+      <a href="CA-261224-HCN7C5-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Canai now keeps each ticket’s text and recorded history in one append-only file. Earlier comment versions remain available in history, and attachments and images stay separate.</p>
+      <p>Ticket histories can grow beyond 50 MiB without being split. Existing attachment limits still apply, and private tickets remain outside shared board history.</p>
+      <p>Operators upgrading an existing installation should stop Canai and follow the ticket migration guide. The new offline converter validates the converted records and retains the original layout for rollback.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-24T21:19:49.636630600Z">24 Dec 2026 · 21:19 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A newly created ticket stores all non-binary ticket records in one `ticket.jsonl` file.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Editing a ticket appends ordered, versioned events without altering previously committed events.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Editing or deleting a comment updates its current state without removing earlier comment text from the event history.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Replay reconstructs complete prompt exchanges with exact prompt and response text, metadata and request-response relationships.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A ticket remains readable and writable as its event file grows beyond 50 MiB, without creating continuation files.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Canai’s local and incoming Git validation accept ticket event files larger than 50 MiB.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Git-backed attachments exceeding 50 MiB remain rejected, and existing size limits for other files remain unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Attachment and image bytes are stored outside the event file and can be retrieved byte-for-byte through their event references.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Concurrent writes preserve transaction boundaries without losing committed changes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An interrupted write exposes no partial ticket mutation, and recovery preserves previously committed changes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Archiving and reopening a ticket preserves its event history and attachment references.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Restarting with an empty cache reconstructs the exact committed ticket state without persistent snapshots.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Replaying ticket history performs no agent invocations, publications or other external actions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A committed ticket change updates the in-memory cache and displayed state without replaying the entire ticket history.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The offline script converts active and archived tickets, including locally stored records, preserving their current state and recorded history without inventing past actions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Migration preserves binary files byte-for-byte and verifies that their references resolve to the correct files.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An interrupted migration can be resumed without losing or duplicating tickets or events.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Rerunning a completed migration neither loses nor duplicates tickets or events.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Migration does not retire the old layout if validation of converted records or binary references fails.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The documented rollback procedure restores the original ticket layout from the retained backup.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The upgraded server starts successfully using only migrated ticket records and referenced binaries.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing ticket-facing APIs return the same ticket state and recorded history before and after migration.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Private ticket records remain outside shared board history after migration and subsequent Git synchronization.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
