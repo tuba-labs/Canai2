@@ -1,0 +1,9 @@
+ticketId: "CA-261224-BPU225"
+id: "636959b9-d1cb-3933-b2ea-82439d253a7c"
+source: "b3bcda6b25821422b8c21c79901634e71ef8b356"
+inputs:
+  sourceBranch: "canai/CA-261224-BPU225"
+  source: "b3bcda6b25821422b8c21c79901634e71ef8b356"
+  targetBranch: "test"
+  target: "a8d9c287e503c03521a9b90b00de351d39f4425e"
+publicationIteration: 1
