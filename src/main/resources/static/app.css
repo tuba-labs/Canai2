@@ -42,7 +42,8 @@
   --shadow: #0005;
 }
 
-/* Home Base uses the app colors above. Samples share the board's light and dark pairs. */
+/* Home Base uses the app colors above. Samples share the board's light and dark pairs.
+   Keep red, pink and orange out of palettes so errors and warnings stand out. */
 .theme-sample[data-palette="HOME_BASE"] {
   --paper: light-dark(#f6f8f4, #101716);
   --lane: light-dark(#eef2ed, #17211f);
@@ -50,11 +51,11 @@
   --ink: light-dark(#1c302c, #e5eeea);
 }
 :root:has(> head[data-palette="HAPPY"]), .theme-sample[data-palette="HAPPY"] {
-  --paper: light-dark(#ffe395, #251c0c);
-  --lane: light-dark(#fff2ca, #342910);
-  --surface: light-dark(#fffcf1, #423519);
-  --green: light-dark(#764000, #ffd162);
-  --ink: light-dark(#39260c, #fff2cf);
+  --paper: light-dark(#fcf58e, #20200c);
+  --lane: light-dark(#fffbc9, #2d2d12);
+  --surface: light-dark(#fffef1, #39391b);
+  --green: light-dark(#515200, #fff36b);
+  --ink: light-dark(#30300b, #fffdd4);
 }
 :root:has(> head[data-palette="MYSTERIOUS"]), .theme-sample[data-palette="MYSTERIOUS"] {
   --paper: light-dark(#d9c7f7, #1e152c);
@@ -64,17 +65,17 @@
   --ink: light-dark(#302040, #f6eaff);
 }
 :root:has(> head[data-palette="DOUBLE_HORSE"]), .theme-sample[data-palette="DOUBLE_HORSE"] {
-  --paper: light-dark(#e5c5a1, #291913);
-  --lane: light-dark(#f4e6d4, #38251b);
-  --surface: light-dark(#fff9f1, #483026);
-  --green: light-dark(#742039, #ffb9a0);
-  --ink: light-dark(#3c251e, #ffeadc);
+  --paper: light-dark(#b2e2bb, #0d2115);
+  --lane: light-dark(#dcf3df, #16311e);
+  --surface: light-dark(#f7fff8, #214028);
+  --green: light-dark(#18522a, #8bef9f);
+  --ink: light-dark(#183520, #e5ffea);
 }
 :root:has(> head[data-palette="MONKEYWRENCH"]), .theme-sample[data-palette="MONKEYWRENCH"] {
   --paper: light-dark(#bfcbd6, #151d26);
   --lane: light-dark(#e2e9ef, #212e3a);
   --surface: light-dark(#f7fafc, #2b3a49);
-  --green: light-dark(#893600, #ffc183);
+  --green: light-dark(#004e68, #87e2ff);
   --ink: light-dark(#192c3f, #e6f2ff);
 }
 :root:has(> head[data-palette="INCOGNITO"]), .theme-sample[data-palette="INCOGNITO"] {
@@ -92,11 +93,11 @@
   --ink: light-dark(#103634, #e1fffa);
 }
 :root:has(> head[data-palette="BUBBLEGUM"]), .theme-sample[data-palette="BUBBLEGUM"] {
-  --paper: light-dark(#f8c3da, #2c1323);
-  --lane: light-dark(#fce4ef, #3b1e30);
-  --surface: light-dark(#fff9fc, #4b293d);
-  --green: light-dark(#81134c, #ffaed6);
-  --ink: light-dark(#42192e, #ffe8f4);
+  --paper: light-dark(#c7caff, #171734);
+  --lane: light-dark(#e6e7ff, #24244a);
+  --surface: light-dark(#fafaff, #32325d);
+  --green: light-dark(#3734a4, #b8baff);
+  --ink: light-dark(#222248, #efefff);
 }
 :root:has(> head[data-palette="PAPER_PLANE"]), .theme-sample[data-palette="PAPER_PLANE"] {
   --paper: light-dark(#b6d9ff, #0d1c36);
