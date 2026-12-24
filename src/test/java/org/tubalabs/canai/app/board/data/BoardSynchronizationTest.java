@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.board.data;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -14,9 +15,13 @@ import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture
 import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture.registrations;
 
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.FutureTask;
@@ -47,6 +52,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.git.BoardHistory;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.OfflineBoardHistory;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.IdGenerator;
 
@@ -85,7 +91,7 @@ class BoardSynchronizationTest {
     });
     final FutureTask<Void> checkpoint;
     synchronized (catalog) {
-      checkpoint = waitingSync(sync, board);
+      checkpoint = waitingSync(sync, board, catalog);
       queue.approve(proposal.proposal().id(), "prompt", "Resolved");
     }
     checkpoint.get(5, TimeUnit.SECONDS);
@@ -116,7 +122,7 @@ class BoardSynchronizationTest {
     final Path categories = data.resolve(CanaiDirectory.NAME).resolve("memories/.categories.yml");
     final FutureTask<Void> failed;
     synchronized (catalog) {
-      failed = waitingSync(sync, board);
+      failed = waitingSync(sync, board, catalog);
       Files.writeString(categories, "[");
       assertThatThrownBy(() -> removal.remove("UI", revision, Optional.of("New")))
           .isInstanceOf(IOException.class);
@@ -136,7 +142,7 @@ class BoardSynchronizationTest {
     });
     final FutureTask<Void> retry;
     synchronized (catalog) {
-      retry = waitingSync(sync, board);
+      retry = waitingSync(sync, board, catalog);
       removal.remove("UI", revision, Optional.of("New"));
     }
     retry.get(5, TimeUnit.SECONDS);
@@ -144,10 +150,18 @@ class BoardSynchronizationTest {
     assertThat(sync.problem(board)).isEmpty();
   }
 
-  private FutureTask<Void> waitingSync(BoardSynchronization sync, BoardBaseDbo board) {
+  private FutureTask<Void> waitingSync(BoardSynchronization sync, BoardBaseDbo board,
+      MemoryService catalog) {
     final FutureTask<Void> task = new FutureTask<>(() -> sync.synchronize(board), null);
     final Thread worker = Thread.ofPlatform().daemon().start(task);
-    await().until(() -> worker.getState() == Thread.State.BLOCKED);
+    final ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+    final long owner = Thread.currentThread().threadId();
+    await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(1)).until(() -> {
+      final ThreadInfo info = threads.getThreadInfo(worker.threadId());
+      return info != null && info.getThreadState() == Thread.State.BLOCKED
+          && info.getLockOwnerId() == owner
+          && info.getLockInfo().getIdentityHashCode() == System.identityHashCode(catalog);
+    });
     return task;
   }
 
@@ -159,7 +173,8 @@ class BoardSynchronizationTest {
     final BoardTicketManager tickets = new BoardTicketManager(boards, knowledge, new IdGenerator(),
         mock(BoardSettingsManager.class), new TicketDocuments(), mock(ModelPricingService.class),
         mock(OperationalAlerts.class), ignored -> {});
-    final BoardHistory history = mock(BoardHistory.class);
+    final OfflineBoardHistory remote = new OfflineBoardHistory();
+    final BoardHistory history = mock(BoardHistory.class, delegatesTo(remote.history));
     final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
         new RestartAdmission());
     final TicketGitRepoStorage store = tickets.forBoard(board);
@@ -171,9 +186,10 @@ class BoardSynchronizationTest {
     final TicketDbo move = store.tickets().createTicket(draft);
     final TicketDbo remove = store.tickets().createTicket(draft);
     final TicketGitRepoStorage previous = store.display();
-    when(history.checkpoint(data, board.gitPath())).thenReturn("local");
-    when(history.synchronize(eq(data), any(), eq("local"))).thenReturn(Optional.of("incoming"));
+    final String local = remote.history.checkpoint(data, board.gitPath());
+    final String head = remote.remoteChange();
     doAnswer(call -> {
+      remote.history.advance(data, local, head);
       final TicketGitRepoStorage incoming = new TicketGitRepoStorage(data, new IdGenerator(),
           Clock.systemUTC(), () -> null);
       incoming.tickets().saveTicket(move.toBuilder().status(TicketStatus.DONE).build());
@@ -181,8 +197,10 @@ class BoardSynchronizationTest {
       incoming.tickets().createTicket(draft.toBuilder().title("Incoming").build());
       assertThat(store.display().tickets().listActive()).hasSize(2);
       return null;
-    }).when(history).advance(data, "local", "incoming");
+    }).when(history).advance(data, local, head);
     sync.synchronize(board);
+    verify(history).checkpoint(data, board.gitPath());
+    verify(history).synchronize(eq(data), any(), eq(local));
     assertThat(sync.problem(board)).isEmpty();
     assertThat(store.display().tickets().listActive()).singleElement()
         .satisfies(ticket -> assertThat(ticket.title()).isEqualTo("Incoming"));
@@ -200,17 +218,18 @@ class BoardSynchronizationTest {
     final BoardTicketManager tickets = new BoardTicketManager(boards, knowledge, new IdGenerator(),
         mock(BoardSettingsManager.class), new TicketDocuments(), mock(ModelPricingService.class),
         mock(OperationalAlerts.class), ignored -> {});
-    final BoardHistory history = mock(BoardHistory.class);
+    final OfflineBoardHistory remote = new OfflineBoardHistory();
+    final BoardHistory history = mock(BoardHistory.class, delegatesTo(remote.history));
     final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
         new RestartAdmission());
     final Path data = tickets.forBoard(board).checkout();
     Files.writeString(data.resolveSibling("share-board-history.txt"), board.gitPath());
     final MemoryService catalog = knowledge.forBoard(board);
     final Path broken = data.resolve(CanaiDirectory.NAME).resolve("memories/.categories.yml");
-    when(history.checkpoint(data, board.gitPath())).thenReturn("local", "incoming");
-    when(history.synchronize(eq(data), any(), eq("local"))).thenReturn(Optional.of("incoming"));
-    when(history.synchronize(eq(data), any(), eq("incoming"))).thenReturn(Optional.empty());
+    final String local = remote.history.checkpoint(data, board.gitPath());
+    final String head = remote.remoteChange();
     doAnswer(call -> {
+      remote.history.advance(data, local, head);
       final BoardMemoryManager incoming = new BoardMemoryManager(boards);
       incoming.forBoard(board).createProduct("Policy", List.of("UI"), "Rule");
       incoming.lessonsForBoard(board).create("Advice", "Test", List.of("QA"), Optional.empty());
@@ -218,7 +237,7 @@ class BoardSynchronizationTest {
           List.of("Other"), "Proposal"), Optional.empty());
       Files.writeString(broken, "[");
       return null;
-    }).when(history).advance(data, "local", "incoming");
+    }).when(history).advance(data, local, head);
     sync.synchronize(board);
     assertThat(sync.problem(board)).isPresent();
     assertThat(catalog.listCategories()).isEmpty();
@@ -229,8 +248,8 @@ class BoardSynchronizationTest {
     verify(history).checkpoint(data, board.gitPath());
     Files.writeString(broken, "categories: [Empty]\n");
     sync.synchronize(board);
-    verify(history).advance(data, "local", "incoming");
-    verify(history).synchronize(eq(data), any(), eq("incoming"));
+    verify(history).advance(data, local, head);
+    verify(history).synchronize(eq(data), any(), eq(head));
     assertThat(sync.problem(board)).isEmpty();
     assertThat(catalog.listCategories()).containsExactly("Empty", "QA", "UI");
     assertThat(knowledge.lessonsForBoard(board).list()).hasSize(1);
