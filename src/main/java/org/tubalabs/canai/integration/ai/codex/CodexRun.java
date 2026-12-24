@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.ai.codex;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -10,13 +11,11 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.AgentExitException;
-import org.tubalabs.canai.integration.ai.HarnessProgress;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
-import org.tubalabs.canai.integration.ai.RunCounters;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.activity.LiveActivity;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
@@ -32,12 +31,11 @@ final class CodexRun implements HarnessRun {
   private CompletableFuture<Void> stopping;
 
   CodexRun(Process process, CodexRunFiles files, ObjectMapper json, CodexTiming timing,
-      Optional<CodexTelemetry> telemetry, Consumer<HarnessProgress> updates,
-      RunCounters counters) {
+      Optional<CodexTelemetry> telemetry, HarnessRequest request, CodexUsage usage) {
     this.timing = timing;
     child = process.toHandle();
-    progress = new CodexProgress(updates);
-    final CodexOutput output = new CodexOutput(json, timing, progress, counters);
+    progress = new CodexProgress(request.progress());
+    final CodexOutput output = new CodexOutput(json, timing, progress, request.counters(), usage);
     final CompletableFuture<Void> log = CompletableFuture.runAsync(
         () -> output.capture(process.getInputStream(), files.stdout()), Thread::startVirtualThread);
     completion = process.onExit()
@@ -49,7 +47,7 @@ final class CodexRun implements HarnessRun {
           } finally {
             measured = timing.measure(elapsed, exited.exitValue() != 0);
           }
-          return finish(exited.exitValue(), files, json);
+          return finish(exited.exitValue(), files, usage);
         }, Thread::startVirtualThread)
         .minimalCompletionStage();
   }
@@ -98,7 +96,7 @@ final class CodexRun implements HarnessRun {
     }
   }
 
-  private HarnessResult finish(int exitCode, CodexRunFiles files, ObjectMapper json) {
+  private HarnessResult finish(int exitCode, CodexRunFiles files, CodexUsage usage) {
     final CompletableFuture<Void> stop;
     synchronized (this) {
       stop = stopping;
@@ -112,9 +110,8 @@ final class CodexRun implements HarnessRun {
           "Codex exited with code " + exitCode + ". See " + files.stderr());
     }
     try {
-      final HarnessResult answer = files.readResult(json);
-      return new HarnessResult(answer.response(), answer.usedEngine(), answer.usage(),
-          progress.thread());
+      return new HarnessResult(Files.readString(files.response()), Optional.empty(),
+          usage.result(progress.thread()), progress.thread());
     } catch (final IOException e) {
       throw new AgentException("Could not read the final Codex response at " + files.response(), e);
     }

@@ -46,5 +46,8 @@ local token measurements across all persisted board histories. Each hourly or
 daily total counts input (including cached input) plus output. Missing reports
 leave gaps, and partial cache counts include only reported values.
 
+See [Codex token accounting](codex-token-usage.md) for how saved conversations
+affect new measurements and what can be recovered from older records.
+
 Both pages load on open, period change or Refresh. The snapshot time is in UTC.
 Collection continues when the pages are closed and history survives restarts.

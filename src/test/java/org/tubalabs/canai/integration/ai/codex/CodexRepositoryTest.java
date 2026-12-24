@@ -4,6 +4,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -16,7 +17,9 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -24,9 +27,12 @@ import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessThread;
 import org.tubalabs.canai.integration.ai.RepositoryBaseline;
 import org.tubalabs.canai.integration.ai.RepositoryFork;
+import org.tubalabs.canai.integration.ai.TokenUsage;
 
 class CodexRepositoryTest {
   private final ObjectMapper json = new ObjectMapper();
@@ -35,6 +41,31 @@ class CodexRepositoryTest {
   private final StringWriter requests = new StringWriter();
   @TempDir
   Path home;
+
+  @Test
+  void injectedMapHasNoPreviousModelUsageEvenThoughExecResumesItsChild() throws Exception {
+    final UUID root = UUID.randomUUID();
+    final UUID child = UUID.randomUUID();
+    final ProcessBuilder warm = session(root, null, "map");
+    final ProcessBuilder fork = session(child, root, "changes");
+    when(cli.appServer(any(), anyList())).thenReturn(warm, fork);
+    final RepositoryBaseline baseline = new CodexRepository(cli, json, home)
+        .create(home, choice, Optional.empty(), "map");
+    final Path logs = Files.createDirectory(home.resolve("logs"));
+    final HarnessRequest request = new HarnessRequest(choice, "task", home, logs).toBuilder()
+        .repositoryFork(Optional.of(new RepositoryFork(baseline, "changes"))).build();
+    final HarnessRequest prepared = request.toBuilder().repositoryFork(Optional.empty())
+        .thread(Optional.of(new HarnessThread(child, false))).build();
+    final Path response = logs.resolve("response.txt");
+    when(cli.process(eq(prepared), eq(response), anyList()))
+        .thenReturn(FixtureCodex.command("complete", response));
+    Files.createFile(logs.resolve("release"));
+    final CodexModelCatalog models = new CodexModelCatalog(json, home.toString(), "");
+    final HarnessResult answer = HarnessRun.await(new CodexHarness(cli, json, models)
+        .start(request), Duration.ofSeconds(5));
+    assertThat(answer.usage()).contains(new TokenUsage(9, OptionalLong.of(4), 2));
+    assertThat(requests.toString()).doesNotContain("turn/start", "task");
+  }
 
   @Test
   void separateChildrenReceiveOnlyUpdatesBeforeTaskSubmission() throws Exception {

@@ -1,7 +1,6 @@
 package org.tubalabs.canai.app.usage;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -25,7 +24,6 @@ import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunCounters;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.RunUsage;
-import org.tubalabs.canai.integration.ai.RunUsage.Sample;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 
@@ -88,7 +86,8 @@ public final class UsageCollector {
       final Optional<RunTiming> timing = Optional.ofNullable(run).flatMap(RunMeasurement::read)
           .map(RunMeasurement::timing);
       final EngineChoice engine = engine(attempt.engine(), actual.orElse(attempt.engine()));
-      final RunUsage usage = finish(live, end, reply.flatMap(HarnessResult::usage));
+      final AttemptUsage usage = AttemptUsage.finish(live, end,
+          reply.flatMap(HarnessResult::usage));
       final boolean restricted = "Private work".equals(attempt.work());
       final UsageDbo item = UsageDbo.builder().id(attempt.id()).start(attempt.start()).end(end)
           .kind(UsageDbo.Kind.ATTEMPT).ticket(attempt.ticket().map(TicketId::value).orElse(null))
@@ -100,7 +99,7 @@ public final class UsageCollector {
           .rates(new TicketCostEstimator(pricing)
               .estimate(attempt.engine(), actual, TokenUsage.ZERO)
               .map(PromptPricing::rates).orElse(null))
-          .incremental(!live.samples().isEmpty()).usage(usage).build();
+          .incremental(usage.incremental()).usage(usage.measured()).build();
       attempt.validation().ifPresentOrElse(
           validation -> validation.thenAccept(outcome -> record(attempt.board(), item, outcome)),
           () -> history.record(attempt.board(), item));
@@ -130,16 +129,5 @@ public final class UsageCollector {
     return new EngineChoice(actual.harness() == null ? requested.harness() : actual.harness(),
         actual.mode() == null ? requested.mode() : actual.mode(),
         actual.effort() == null ? requested.effort() : actual.effort());
-  }
-
-  static RunUsage finish(RunUsage live, long end, Optional<TokenUsage> completion) {
-    final List<Sample> samples = new ArrayList<>(live.samples());
-    Optional<TokenUsage> remaining = completion;
-    for (final Sample sample : samples) {
-      remaining = remaining.flatMap(total -> total.since(sample.tokens()));
-    }
-    remaining.filter(delta -> samples.isEmpty() || delta.inputTokens() + delta.outputTokens() > 0)
-        .ifPresent(delta -> samples.add(new Sample(end, delta)));
-    return new RunUsage(samples, live.tools(), live.internal(), live.skills(), live.toolFailures());
   }
 }

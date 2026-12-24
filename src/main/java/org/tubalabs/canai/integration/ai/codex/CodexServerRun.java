@@ -42,10 +42,10 @@ final class CodexServerRun implements HarnessRun {
 
   CodexServerRun(Process process, CodexRunFiles files, ObjectMapper json, HarnessRequest request,
       CodexTiming timing, Optional<CodexTelemetry> telemetry, Optional<CodexMedia> media,
-      Exec exec) {
+      CodexTurnUsage usage, Exec exec) {
     this.timing = timing;
     this.process = process;
-    usage = new CodexTurnUsage(request.thread().isPresent());
+    this.usage = usage;
     server = new CodexServer(process, json, request, usage, media);
     completion = CompletableFuture.supplyAsync(() -> execute(files, exec),
         Thread::startVirtualThread)
