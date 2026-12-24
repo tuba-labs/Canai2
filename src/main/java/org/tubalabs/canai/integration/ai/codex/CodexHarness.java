@@ -172,7 +172,7 @@ public class CodexHarness implements Harness {
       final Process process = server.directory(request.workspace().toFile())
           .redirectError(files.stderr().toFile()).start();
       final Optional<CodexMedia> media = request.media()
-          .map(sink -> new CodexMedia(models.home(), sink));
+          .map(sink -> new CodexMedia(models.home(), sink, files.prompt()));
       return new CodexServerRun(process, files, json, request, timing, telemetry, media, () -> {
         withoutCompaction = binary;
         if (request.operation() == Operation.COMPACT) {

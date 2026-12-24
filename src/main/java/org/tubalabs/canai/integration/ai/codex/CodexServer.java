@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.ForkUnavailableException;
+import org.tubalabs.canai.integration.ai.HarnessMedia;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessResult;
@@ -35,7 +36,7 @@ final class CodexServer {
       CodexTurnUsage usage, Optional<CodexMedia> media) {
     this.media = media;
     this.json = json;
-    rpc = new CodexStdio(process, json);
+    rpc = new CodexStdio(process, json, request.media().map(HarnessMedia::maxBytes).orElse(0));
     this.request = request;
     this.usage = usage;
   }

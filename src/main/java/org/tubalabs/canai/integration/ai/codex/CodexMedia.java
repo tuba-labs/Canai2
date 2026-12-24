@@ -9,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.time.Instant;
 import java.util.Base64;
 import java.util.HashSet;
 import java.util.Set;
@@ -23,10 +22,11 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 final class CodexMedia {
   private final Path home;
   private final HarnessMedia sink;
-  private final Instant started = Instant.now();
+  private final Path prompt;
   private final Set<String> seen = new HashSet<>();
 
-  CodexMedia(Path home, HarnessMedia sink) {
+  CodexMedia(Path home, HarnessMedia sink, Path prompt) {
+    this.prompt = prompt;
     this.home = home;
     this.sink = sink;
   }
@@ -64,7 +64,9 @@ final class CodexMedia {
       }
       final RepositoryFiles files = new RepositoryFiles(home);
       final BasicFileAttributes attrs = files.fileAttributes(file);
-      if (attrs.creationTime().toInstant().isBefore(started) || attrs.size() > sink.maxBytes()
+      // Compare filesystem times to avoid sub-millisecond skew against the JVM clock.
+      if (attrs.creationTime().compareTo(Files.getLastModifiedTime(prompt)) < 0
+          || attrs.size() > sink.maxBytes()
           || file.getFileSystem().supportedFileAttributeViews().contains("unix")
           && !Files.getAttribute(file, "unix:nlink", LinkOption.NOFOLLOW_LINKS).equals(1)) {
         return;

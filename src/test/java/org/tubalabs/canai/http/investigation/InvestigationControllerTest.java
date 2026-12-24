@@ -1252,8 +1252,6 @@ class InvestigationControllerTest {
     MediaEvents.produce(run.request(), registration, png, video);
     run.request().media().orElseThrow().accept("image/png", new ByteArrayInputStream(png));
     final JsonNode media = media(run);
-    assertThat(media).hasSize(4);
-    assertThat(media.toString()).hasSizeLessThan(480).doesNotContain("savedPath", "blob");
     final String reply = """
         {"answer":"Here are the results.","files":[{"name":"media-1.png","fileId":"%s"},
         {"name":"media-2.png","fileId":"%s"},{"name":"media-3.webm","fileId":"%s"}]}
@@ -1261,6 +1259,8 @@ class InvestigationControllerTest {
             media.at("/2/fileId").asText());
     run.complete(reply, thread);
     final Conversation saved = finished();
+    assertThat(media).hasSize(4);
+    assertThat(media.toString()).hasSizeLessThan(480).doesNotContain("savedPath", "blob");
     room.archive(saved.revision());
     final InvestigationStore reopened = new InvestigationStore(
         boards.sourceCheckoutDirectory(board));

@@ -814,6 +814,7 @@ h1 {
   background: light-dark(#e8ede8, #202e2a);
 }
 #history img, #history svg, #history video { display: block; max-width: 100%; max-height: 26rem; object-fit: contain; margin-block: .4rem; }
+#history video { width: min(32rem, 100%); }
 /* Mermaid exports transparent diagrams with dark labels and connectors. */
 #history img[src^="data:image/svg+xml"] { background: #f6f8f4; border-radius: 6px; }
 #history .file-link { display: block; margin-block: .5rem; }

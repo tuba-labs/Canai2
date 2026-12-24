@@ -27,12 +27,12 @@ import org.tubalabs.canai.integration.ai.prompts.contract.AnswerFile;
 final class InvestigationAttachments {
   private final InvestigationFiles files;
 
-  void stageAnswer(Conversation.Turn turn, List<AnswerFile> answer, AttemptExports outputs)
-      throws IOException {
+  void stageAnswer(Conversation.Turn turn, List<AnswerFile> answer, AttemptExports outputs) {
     final Path attempt = files.attempt(turn.message(), turn.attempt());
     long total = 0;
     for (final AnswerFile file : answer) {
-      final Path staging = attempt.resolve(".export-" + UUID.randomUUID());
+      final Path attachments = attempt.resolve("attachments");
+      final Path staging = attachments.resolve(".export-" + UUID.randomUUID());
       try {
         final int size = outputs.size(file.fileId(), file.name());
         total += size;
@@ -40,8 +40,6 @@ final class InvestigationAttachments {
         final TicketAttachmentUpload upload = new TicketAttachmentUpload(file.name(),
             outputs.mimeType(file.fileId(), file.name()),
             () -> outputs.collect(file.fileId(), file.name()));
-        final Path attachments = attempt.resolve("attachments");
-        files.createDirectories(attachments);
         write(staging, turn.message().id(), upload, true);
         Files.move(staging, attachments.resolve(upload.id().toString()));
       } catch (final ExportException | IOException failure) {

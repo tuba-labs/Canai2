@@ -20,7 +20,8 @@ public final class MediaEvents {
       throws IOException {
     final UUID thread = UUID.randomUUID();
     final JsonMapper json = new JsonMapper();
-    final CodexMedia media = new CodexMedia(home, request.media().orElseThrow());
+    final Path prompt = Files.writeString(home.resolve("prompt.md"), "Generate media");
+    final CodexMedia media = new CodexMedia(home, request.media().orElseThrow(), prompt);
     final CodexServerTurn turn = new CodexServerTurn(thread, "current", request, json.reader(),
         new CodexTurnUsage(false), Optional.of(media));
     final Path directory = Files.createDirectories(home.resolve("generated_images")
