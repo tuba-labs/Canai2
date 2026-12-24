@@ -38,7 +38,8 @@ public final class DreamAgent {
         boards.boardCheckoutDirectory(board), plan.testing(),
         memories.revision(board, plan.knowledge()), plan.at(), Optional.of(plan));
     return Optional.of(new Review(board, journal, scope, plan.autoApprove(),
-        scope.discovery().isPresent() ? Optional.of(new DreamPages(scope, journal))
+        scope.discovery().isPresent() ? Optional.of(new DreamPages(scope, journal,
+            plan.alternateNames()))
             : Optional.empty()));
   }
 
@@ -59,6 +60,9 @@ public final class DreamAgent {
       memories.requireEnabled(board);
       final Path workspace = journal.workspace(scope.id());
       planner.export(batch(), workspace);
+      if (pages.isPresent()) {
+        pages.orElseThrow().overview(planner, workspace);
+      }
       return workspace;
     }
 
@@ -71,7 +75,6 @@ public final class DreamAgent {
         return false;
       }
       memories.requireEnabled(board);
-      pages.get().combined(reply);
       pages.get().save(exchange, reply);
       journal.clearSnapshots(scope.id());
       return true;
