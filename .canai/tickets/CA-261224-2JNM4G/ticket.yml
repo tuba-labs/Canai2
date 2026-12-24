@@ -1,5 +1,5 @@
 id: "CA-261224-2JNM4G"
-version: 3
+version: 5
 title: "Require schema-validated AI results and make knowledge lookups optional"
 priority: "MEDIUM"
 status: "RUNNING"

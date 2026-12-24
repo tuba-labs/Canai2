@@ -1,0 +1,16 @@
+ticketId: "CA-261224-2JNM4G"
+id: "738a423b-725a-4ffb-aeec-21e42578af0e"
+timing:
+  started: "2026-12-24T12:19:38.994188900Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    INVOCATION: 4031
+    WORKSPACE: 155
+    CLASSIFICATION: 190
+    FIRST_INVOCATION: 4031
+    FETCH: 1949
+    SCHEDULING: 0
+    LAUNCH: 18
+    PROMPT: 557
+    CHECKOUT: 423
