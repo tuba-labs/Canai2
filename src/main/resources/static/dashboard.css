@@ -174,6 +174,24 @@
 }
 .dashboard #heatmap [role]:hover, .dashboard #trend span:hover { outline: 1px solid var(--ink); }
 .dashboard #rankings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dashboard #slowest-tests .board-heading { justify-content: start; flex-wrap: wrap; gap: .4rem 1rem; }
+.dashboard #test-coverage { color: var(--muted); font-size: .95rem; }
+.dashboard #test-pages { margin-left: auto; display: flex; align-items: center; gap: .6rem; }
+.dashboard #test-pages button { padding: .2rem .55rem; }
+.dashboard #test-scroll { max-height: 19rem; }
+.dashboard #test-table :is(td, th):first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 10rem;
+  max-width: 40rem;
+}
+.dashboard #test-table [aria-sort="descending"] button::after { content: " ↓"; }
+.dashboard #test-table [aria-sort="ascending"] button::after { content: " ↑"; }
+.dashboard #test-table [aria-sort] { background: var(--selected); }
+@media (max-width: 45rem) {
+  .dashboard #test-table :is(td, th):first-child { left: auto; }
+  .dashboard #test-pages { margin-left: 0; }
+}
 .dashboard ol { list-style: none; margin: .4rem 0 0; padding: 0; max-height: 8.4rem; overflow: auto; }
 .dashboard li {
   padding: .2rem .55rem;

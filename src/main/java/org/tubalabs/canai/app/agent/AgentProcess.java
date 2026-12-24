@@ -52,7 +52,7 @@ public final class AgentProcess {
         StandardOpenOption.CREATE, StandardOpenOption.WRITE);
         final FileLock held = lock.tryLock();
         final AgentBoardRoute route = new AgentBoardRoute();
-        final AgentMcpListener listener = new AgentMcpListener(access, route)) {
+        final AgentMcpListener listener = new AgentMcpListener(access, route, runtime)) {
       if (held == null) {
         throw new IllegalStateException("Another agent service owns this runtime.");
       }

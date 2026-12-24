@@ -25,6 +25,7 @@ public final class PromptCatalog {
   private final String progress;
   private final String whip;
   private final String resourceLease;
+  private final String testTimings;
   private final String mediaCapture;
   private final String implementationReport;
   private final String testing;
@@ -42,6 +43,7 @@ public final class PromptCatalog {
     progress = shared("progress");
     whip = shared("whip");
     resourceLease = shared("resource-lease");
+    testTimings = shared("test-timings");
     mediaCapture = shared("media-capture");
     implementationReport = shared("implementation-report");
     testing = shared("testing");
@@ -98,8 +100,10 @@ public final class PromptCatalog {
     final String common = instructions + "\n\n" + progress + (showWhip ? "\n" + whip : "");
     final String instructionsForRun = type.usesResourceLeases()
         ? common + "\n\n" + resourceLease : common;
+    final String verification = type.reportsTestTimings()
+        ? instructionsForRun + "\n\n" + testTimings : instructionsForRun;
     final String workflow = type.integratesTesting()
-        ? instructionsForRun + "\n\n" + testing : instructionsForRun;
+        ? verification + "\n\n" + testing : verification;
     final String guidance = switch (definition(type).reply()) {
       case IMPLEMENTATION -> workflow + "\n\n" + mediaCapture + "\n\n" + implementationReport;
       case MICRO_IMPLEMENTATION -> workflow + "\n\n" + mediaCapture + """

@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.file.Path;
 import java.util.stream.Stream;
 import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee10.servlet.ServletHolder;
@@ -13,6 +14,7 @@ import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.tubalabs.canai.app.agent.RunSubmission;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.McpEndpoint;
 
@@ -21,11 +23,14 @@ public final class AgentMcpListener extends HttpServlet implements AutoCloseable
   private final BoardMcpAccess access;
   private final BoardMcpController controller;
 
-  public AgentMcpListener(BoardMcpAccess access, AgentBoardRoute route) throws Exception {
+  public AgentMcpListener(BoardMcpAccess access, AgentBoardRoute route,
+      CanaiRuntimeDirectory runtime) throws Exception {
     this.access = access;
-    final ResourceLeaseTools leases = new ResourceLeaseTools();
+    final BoardToolSet leases = new ResourceLeaseTools();
+    final BoardToolSet timings = new TestTimingTools(runtime);
     controller = new BoardMcpController(access, (transport, board) -> BoardTools.server(transport,
-        Stream.concat(route.tools(board).stream(), leases.tools(board).stream()).toList(), route));
+        Stream.of(route, leases, timings).flatMap(set -> set.tools(board).stream()).toList(),
+        route));
     final ServletContextHandler context = new ServletContextHandler();
     context.addServlet(new ServletHolder(this), "/*");
     server.setHandler(context);
@@ -35,8 +40,8 @@ public final class AgentMcpListener extends HttpServlet implements AutoCloseable
 
   public McpConnection connect(RunSubmission submission) {
     final boolean write = submission.request().type().allowsResourceLeases(submission.access());
-    return (write ? access.connectWrite(submission.board(), submission.request().contextRevision(),
-        submission.id(), submission.timeout(), submission.request().type().integratesTesting())
+    return (write ? access.connectWorkspace(submission.board(), submission.request(),
+        Path.of(submission.workspace()), submission.timeout())
         : access.connect(submission.board(), submission.request().contextRevision())).orElseThrow();
   }
 

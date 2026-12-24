@@ -84,6 +84,7 @@ class TicketAdviceServiceTest extends AdviceFixture {
     assertThat(request.prompt()).doesNotContain(connection.token(), "acquire_resource_lease");
     assertThat(revoked).isTrue();
     verify(access, never()).connectWrite(any(), any(), any(), any());
+    verify(access, never()).connectWorkspace(any(), any(), any(), any());
   }
 
   @Test

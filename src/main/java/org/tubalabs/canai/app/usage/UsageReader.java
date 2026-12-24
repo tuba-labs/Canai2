@@ -25,8 +25,7 @@ final class UsageReader {
     void accept(long hour, Dimensions dimensions, UsageTotals totals, Map<UUID, DreamUsage> dreams);
   }
 
-  boolean read(UsageLog source, Sink report) throws IOException {
-    final UsageSummaryDbo summary = source.load();
+  boolean read(UsageLog source, UsageSummaryDbo summary, Sink report) throws IOException {
     for (final Map.Entry<Long, Hour> entry : summary.hours().entrySet()) {
       final long time = entry.getKey();
       if (time >= to || time + HOUR <= from) {

@@ -107,6 +107,8 @@ import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup;
 import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup.Origin;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Tier;
+import org.tubalabs.canai.app.usage.tests.TestRanking;
+import org.tubalabs.canai.app.usage.tests.TestTimingSession;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -690,6 +692,36 @@ class BoardTicketEngineTest {
     run(next(""));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
     verify(harness).start(any());
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+  }
+
+  @Test
+  void suiteOnlyTimingsDoNotGateVerificationOrPublication() throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.prompt()).contains("report_test_timings").doesNotContain("goalResults");
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      final TestTimingSession times = new TestTimingSession(exchange, request.workspace());
+      assertThat(refresh(exchange)).startsWith("READY");
+      times.report(home, 1, "begin", null);
+      final Path reports = Files.createDirectories(
+          request.workspace().resolve("target/surefire-reports"));
+      Files.writeString(reports.resolve("TEST-suite.xml"), """
+          <testsuite name="Demo" time="20"><testcase name="caseOne"/></testsuite>
+          """);
+      assertThat(times.report(home, 1, "surefire", null)).isEqualTo("MEASURED 0 PARTIAL");
+      final TestRanking ranking = new TestRanking();
+      ranking.read(home, exchange, 0, Long.MAX_VALUE);
+      assertThat(ranking.rows()).isEmpty();
+      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(SUPPORTED, HEAD));
+    });
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(reopened().tested(id, 1).orElseThrow().verified()).contains(HEAD);
     verify(merges).publish(any(), any(), any(), eq(HEAD));
   }
 
@@ -1347,7 +1379,7 @@ class BoardTicketEngineTest {
         budget, Set.of(HealthCheck.SQL, HealthCheck.PRODUCT, HealthCheck.AUTH)));
     when(harness.supportsBoardMcp()).thenReturn(true);
     when(access.connect(eq(board), any())).thenReturn(Optional.of(mock(McpConnection.class)));
-    when(access.connectWrite(eq(board), any(), any(), any(), anyBoolean()))
+    when(access.connectWorkspace(eq(board), any(), any(), any()))
         .thenReturn(Optional.of(mock(McpConnection.class)));
     final GitInvestigation reviewGit = mock(GitInvestigation.class);
     when(reviewGit.refresh(any(), any(), eq("test"))).thenReturn(BASE, HEAD);

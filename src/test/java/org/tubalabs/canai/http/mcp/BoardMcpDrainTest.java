@@ -20,7 +20,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,7 +56,13 @@ import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.app.ticket.execution.SubtaskCommand;
 import org.tubalabs.canai.app.ticket.execution.TestingOperations;
 import org.tubalabs.canai.app.ticket.execution.WorkDrain;
+import org.tubalabs.canai.app.usage.tests.TestRanking;
+import org.tubalabs.canai.app.usage.tests.TestRanking.Row;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.git.GitCheckout;
 
 @Tag("automated-integration")
@@ -157,6 +165,55 @@ class BoardMcpDrainTest {
   }
 
   @Test
+  void importsFreshCaseTimesOnTheManagedConnectionWithoutGoalEvidence(@Autowired MockMvc mvc,
+      @Autowired BoardMcpAccess access, @TempDir Path workspace) throws Exception {
+    final String tool = "report_test_timings";
+    final TicketPromptRequestDbo attempt = new TicketPromptRequestDbo(
+        new TicketId("CA-261222-ABC234"), UUID.randomUUID(), PromptType.IMPLEMENTATION,
+        "implementation-v12", new EngineChoice("fixture", null, null), OffsetDateTime.now(),
+        Optional.empty());
+    final Path folder = Files.createDirectories(workspace.resolve("target/surefire-reports"));
+    final String xml = """
+        <testsuite name="demo.Cache" time="45">
+          <testcase classname="demo.Cache" name="fast" time="0.001"/>
+          <testcase classname="demo.Cache" name="slow(secret)[1]" time="2.25">
+            <failure>private output</failure>
+          </testcase>
+          <testcase name="ignored" time="7"><skipped/></testcase>
+          <testcase name="unknown"/>
+        </testsuite>
+        """;
+    final Path stale = Files.writeString(folder.resolve("TEST-old.xml"), xml);
+    Files.setLastModifiedTime(stale, FileTime.fromMillis(0));
+    final Map<String, Object> begin = Map.of("action", "begin", "run", 1);
+    final Map<String, Object> finish = Map.of("action", "surefire", "run", 1);
+    try (final McpConnection connection = access.connectWorkspace(board, attempt, workspace,
+        Duration.ofMinutes(1)).orElseThrow()) {
+      final String token = connection.token();
+      assertThat(call(mvc, access.issue(board.id()), tool, begin).toString())
+          .contains("NOT_AUTHORIZED");
+      assertThat(call(mvc, token, tool, begin).toString()).contains("STARTED");
+      final Path fresh = Files.writeString(folder.resolve("TEST-new.xml"), xml);
+      assertThat(call(mvc, token, tool, finish).toString()).contains("MEASURED 2 PARTIAL");
+      assertThat(call(mvc, token, tool, finish).toString()).contains("MEASURED 2 PARTIAL");
+      final Path usage = runtime.resolve("board-usage").resolve(board.id());
+      final TestRanking first = new TestRanking();
+      first.read(usage, attempt.id(), 0, Long.MAX_VALUE);
+      assertThat(first.rows()).containsExactly(new Row("demo.Cache#slow", 1, 2250, 2250, 2250),
+          new Row("demo.Cache#fast", 1, 1, 1, 1));
+      assertThat(Files.readString(usage.resolve("tests").resolve(attempt.id().toString())
+          .resolve("1-cases.json"))).doesNotContain("secret", "private", "ignored", "unknown");
+      call(mvc, token, tool, Map.of("action", "begin", "run", 2));
+      Files.writeString(fresh, xml);
+      call(mvc, token, tool, Map.of("action", "surefire", "run", 2));
+      final TestRanking both = new TestRanking();
+      both.read(usage, attempt.id(), 0, Long.MAX_VALUE);
+      assertThat(both.rows()).containsExactly(new Row("demo.Cache#slow", 2, 2250, 2250, 4500),
+          new Row("demo.Cache#fast", 2, 1, 1, 2));
+    }
+  }
+
+  @Test
   void testingRequiresALiveImplementation(@Autowired MockMvc mvc, @Autowired BoardMcpAccess access)
       throws Exception {
     try (final McpConnection writer = access.connectWrite(board, Optional.empty(),
@@ -186,9 +243,9 @@ class BoardMcpDrainTest {
   void measuresOnlyAuthenticatedInvocationsAndShowsTheSameDefinitionsInSettings(
       @Autowired MockMvc mvc, @Autowired BoardMcpAccess access) throws Exception {
     final JsonNode before = catalog(mvc);
-    assertThat(before.path("totalTools").asInt()).isEqualTo(25);
+    assertThat(before.path("totalTools").asInt()).isEqualTo(26);
     assertThat(before.path("trackingStarted").asText()).isNotBlank();
-    assertThat(before.path("tools")).hasSize(25);
+    assertThat(before.path("tools")).hasSize(26);
     final String external = access.issue(board.id());
     try (final McpConnection reader = access.connect(board, Optional.empty()).orElseThrow()) {
       mvc.perform(request("initialize", """
@@ -211,7 +268,7 @@ class BoardMcpDrainTest {
           .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
       assertThat(page).contains("id=\"codex-mcp\"", "Install MCP configuration", "Tool catalog",
           "href=\"" + SETTINGS + "/mcp/tools\"",
-          "25 registered tools", "Approved investigation plans only", "Tracking started",
+          "26 registered tools", "Approved investigation plans only", "Tracking started",
           "Investigation chats only, including private ticket chats",
           "Investigation proposals for human review", "Eligible managed runs only", "Unused",
           "Implementation runs only",
@@ -226,7 +283,8 @@ class BoardMcpDrainTest {
         final String name = tool.path("name").asText();
         assertThat(page).contains(name, tool.path("description").asText());
         assertThat(tool.path("eligibleManagedOnly").asBoolean())
-            .isEqualTo(List.of(ACQUIRE, RELEASE, "refresh_testing", "publish_testing",
+            .isEqualTo(List.of(ACQUIRE, RELEASE, "report_test_timings", "refresh_testing",
+                "publish_testing",
                 "inspect_creation", "submit_ticket_batch", "edit_backlog_ticket",
                 "stage_ticket_drafts", "stage_knowledge", "propose_backlog_plan",
                 "read_investigation", "generate_attachment").contains(name));

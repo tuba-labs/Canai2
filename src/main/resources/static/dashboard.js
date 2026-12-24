@@ -4,6 +4,7 @@ import { dimensions, filters, pretty } from "./dashboard-filters.js";
 import { exportCsv } from "./dashboard-csv.js";
 import { resources } from "./dashboard-resources.js";
 import { recommendations } from "./dashboard-recommendations.js";
+import { slowestTests } from "./dashboard-tests.js";
 import { beginRequest } from "./request-progress.js";
 
 const byId = id => document.getElementById(id);
@@ -210,19 +211,20 @@ function display() {
   if (t.samples > t.knownCache) notes.push("Unknown cache split estimated at input rates");
   byId("snapshot").textContent = "Snapshot " + stamp(snapshot.at) + " UTC";
   byId("coverage").textContent = notes.join(" · ");
-  const empty = !Object.keys(snapshot.groups).length;
+  const empty = !Object.keys(snapshot.groups).length && !snapshot.slowestTests?.length;
   dreaming();
   recommendations(snapshot.recommendations);
   resources(snapshot);
   byId("totals").hidden = empty;
   byId("results").hidden = empty;
   byId("status").textContent = !empty ? "" : snapshot.incomplete ? "Usage data unavailable."
-      : "No AI usage recorded for this selection. Skill measurements unavailable.";
+      : "No AI usage recorded for this selection. Skill measurements and test timings unavailable.";
   if (empty) return;
   byId("export").disabled = false;
   totals(t);
   charts(snapshot);
   for (const id of ["tools", "internal", "skills"]) ranking(byId(id), snapshot[id]);
+  slowestTests(snapshot);
   breakdown();
   byId("inspect").hidden = !snapshot.executions.length;
 }

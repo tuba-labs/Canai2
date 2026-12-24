@@ -12,6 +12,7 @@ import org.tubalabs.canai.app.usage.DreamUsage;
 import org.tubalabs.canai.app.usage.UsageDbo;
 import org.tubalabs.canai.app.usage.UsageReport;
 import org.tubalabs.canai.app.usage.UsageTotals;
+import org.tubalabs.canai.app.usage.tests.TestRanking;
 
 /** Distinct identities stay on the server. Only the requested hour exposes execution links. */
 record DashboardSnapshot(long from, long to, long at, Long started, boolean incomplete,
@@ -19,7 +20,8 @@ record DashboardSnapshot(long from, long to, long at, Long started, boolean inco
                          Set<Long> executions, Map<String, Map<String, Metrics>> groups,
                          Map<String, Long> tools, Map<String, Long> internal,
                          Map<String, Long> skills, long toolFailures, List<DreamUsage> dreaming,
-                         ResourceReport resources, InterviewReport recommendations) {
+                         ResourceReport resources, InterviewReport recommendations,
+                         List<TestRanking.Row> slowestTests, boolean partialTestTimings) {
   static DashboardSnapshot of(long from, long to, long at, Long started, UsageReport report,
       ResourceReport resources, InterviewReport recommendations) {
     final Map<String, Map<String, Metrics>> groups = new LinkedHashMap<>();
@@ -31,7 +33,8 @@ record DashboardSnapshot(long from, long to, long at, Long started, boolean inco
     final UsageTotals total = report.totals;
     return new DashboardSnapshot(from, to, at, started, report.incomplete, report.choices,
         Metrics.of(total), report.trend, report.executions, groups, total.tools, total.internal,
-        total.skills, total.toolFailures, report.dreaming(), resources, recommendations);
+        total.skills, total.toolFailures, report.dreaming(), resources, recommendations,
+        report.tests.rows(), report.tests.partial || report.incomplete);
   }
 
   record Metrics(long attempts, long failed, long input, long cached, long output, long samples,
