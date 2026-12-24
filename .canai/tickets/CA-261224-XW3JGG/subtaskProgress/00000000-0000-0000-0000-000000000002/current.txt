@@ -1,1 +1,1 @@
-integration/ai/codex/CodexQuotaTest.java — Script quota responses in memory. Keep a focused fixture for the standard I/O protocol.
+integration/ai/codex/CodexServerRunTest.java — Replay server messages in process for protocol variants. Keep process shutdown and cancellation coverage.
