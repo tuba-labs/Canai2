@@ -1,12 +1,18 @@
 package org.tubalabs.canai.http.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.modelcontextprotocol.json.McpJsonDefaults;
+import io.modelcontextprotocol.json.schema.JsonSchemaValidator;
+import io.modelcontextprotocol.json.schema.JsonSchemaValidator.ValidationResponse;
 import io.modelcontextprotocol.server.McpStatelessServerHandler;
 import io.modelcontextprotocol.server.McpStatelessSyncServer;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
@@ -20,6 +26,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.ServiceConfigurationError;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -33,6 +40,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 import org.tubalabs.canai.app.agent.LocalJmx;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
@@ -78,6 +86,34 @@ class AgentMcpRelayTest {
     server.close();
     route.close();
     run.close();
+  }
+
+  @Test
+  void firstCallAfterHandoverNeedsNoValidatorLookupOnTheJmxThread() throws Exception {
+    bind(application("id", "get_lesson"));
+    // A JMX callback can lack the application class loader that sees the packaged provider.
+    try (final MockedStatic<McpJsonDefaults> sdk = mockStatic(McpJsonDefaults.class,
+        CALLS_REAL_METHODS)) {
+      sdk.when(McpJsonDefaults::getSchemaValidator)
+          .thenThrow(new ServiceConfigurationError("No JsonSchemaValidatorSupplier"));
+      assertThat(call(read, "get_lesson", Map.of("id", "lesson")).content().toString())
+          .contains("lesson");
+      assertThat(call(read, "get_lesson", Map.of("id", 42)).isError()).isTrue();
+    }
+  }
+
+  @Test
+  void unusableValidatorStopsTheReplacementBeforeItCanTakeOver() throws Exception {
+    bind(application("previous"));
+    final JsonSchemaValidator broken = mock(JsonSchemaValidator.class);
+    when(broken.validate(Map.of("type", "object"), Map.of()))
+        .thenReturn(ValidationResponse.asInvalid("Schema unavailable"));
+    try (final MockedStatic<McpJsonDefaults> sdk = mockStatic(McpJsonDefaults.class)) {
+      sdk.when(McpJsonDefaults::getSchemaValidator).thenReturn(broken);
+      assertThatThrownBy(() -> bind(application("next"))).isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Schema unavailable");
+    }
+    assertThat(names(read)).containsExactly("previous");
   }
 
   @Test
