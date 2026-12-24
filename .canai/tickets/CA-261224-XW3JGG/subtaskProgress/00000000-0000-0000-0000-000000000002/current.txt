@@ -1,1 +1,1 @@
-app/ai/HarnessRunManagerTest.java — Use queue admission and release signals instead of timed negative assertions.
+app/restart/RestartAdmissionTest.java — Signal admission and drain directly to prove that permits delay handover.
