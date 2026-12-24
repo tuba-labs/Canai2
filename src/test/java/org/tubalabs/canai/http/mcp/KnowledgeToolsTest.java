@@ -28,11 +28,30 @@ import org.tubalabs.canai.app.board.registration.BoardRegistrationFixture;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.integration.ai.McpConnection;
 
 class KnowledgeToolsTest {
+  @Test
+  void pagesKnowledgeAtTheReturnedRevisionAfterTheCatalogChanges() throws IOException {
+    final BoardBaseDbo board = new BoardBaseDbo("demo", "Demo", "fixture", null);
+    final BoardMemoryManager catalogs = mock(BoardMemoryManager.class);
+    final KnowledgeVersion pinned = KnowledgeSearchContract.version();
+    when(catalogs.current(board)).thenReturn(pinned, KnowledgeVersion.disabled());
+    when(catalogs.revision(board, pinned.revision())).thenReturn(pinned);
+    final InMemoryMcp transport = new InMemoryMcp();
+    final McpStatelessSyncServer server = transport.start(new KnowledgeTools(catalogs), board);
+    try (final McpSyncClient client = transport.client()) {
+      final KnowledgeSearchContract contract = new KnowledgeSearchContract(args ->
+          client.callTool(new CallToolRequest("search_knowledge", args, Map.of())));
+      contract.check(client.listTools().tools());
+    } finally {
+      server.close();
+    }
+  }
+
   @Test
   void readsOnlyApprovedContentAndHonorsTheBoundVersion(@TempDir Path home) throws IOException {
     final BoardBaseService boards = BoardRegistrationFixture.registrations(
