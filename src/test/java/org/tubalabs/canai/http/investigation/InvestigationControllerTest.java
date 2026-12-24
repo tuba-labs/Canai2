@@ -1577,7 +1577,8 @@ class InvestigationControllerTest {
         .andExpect(status().isBadRequest());
     final String renewed = preview(mvc, exchange);
     mvc.perform(local("category", "").param("exchange", exchange).param("expected", renewed)
-        .param("survivor", "Interface")).andExpect(status().isBadRequest());
+        .param("survivor", "Interface")).andExpect(status().isBadRequest())
+        .andExpect(header().string("X-Canai-Field", "resolution"));
     final MockHttpServletRequestBuilder approval = local("category", "")
         .param("exchange", exchange).param("expected", renewed).param("survivor", "Interface")
         .param("resolution", "Check spacing and navigation.");

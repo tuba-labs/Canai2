@@ -69,7 +69,8 @@ class LessonController {
         view.addObject("draft", form).addObject("stale", true);
       }
       return KnowledgePage.error(view, HttpStatus.CONFLICT,
-          "This lesson changed or was deleted. Review the latest version.");
+          "This lesson changed or was deleted. Review the latest version.")
+          .addObject("errorForm", deleting ? "lesson-delete" : "knowledge-editor");
     } catch (final IOException | UncheckedIOException e) {
       log.error("Could not change lesson on board {}", id, e);
       final ModelAndView view = lessons.view(board, session, filter, lesson.toString());
@@ -77,7 +78,8 @@ class LessonController {
         view.addObject("draft", form);
       }
       return KnowledgePage.error(view, HttpStatus.INTERNAL_SERVER_ERROR,
-          "Could not save changes to the lesson.");
+          "Could not confirm the change. Check the saved lesson before retrying.")
+          .addObject("errorForm", deleting ? "lesson-delete" : "knowledge-editor");
     }
     if (deleting) {
       filter.redirect(redirect);

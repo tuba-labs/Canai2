@@ -21,30 +21,18 @@
     <span th:unless="${advice}" class="settings-note" role="status"
           th:text="${entries.size() == 1 ? '1 entry' : entries.size() + ' entries'}"></span>
   </div>
-  <th:block th:unless="${advice}">
-    <span class="settings-label" id="entry-category-label">Category</span>
-    <div class="entry-categories" role="radiogroup" aria-labelledby="entry-category-label">
-      <label><input type="radio" name="category" value="" th:checked="${category.isEmpty()}"> All</label>
-      <label th:if="${!category.isEmpty() and !catalog.contains(category)}">
-        <input type="radio" name="category" th:value="${category}" checked> [[${category}]]
-      </label>
-      <label th:each="name : ${catalog}">
-        <input type="radio" name="category" th:value="${name}" th:checked="${name == category}">
-        [[${name}]]
-      </label>
-    </div>
-  </th:block>
+  <label class="settings-label" for="knowledge-filter-category" id="entry-category-label">Category</label>
+  <div class="settings-control">
+    <select id="knowledge-filter-category" name="category" data-knowledge-choice
+            aria-labelledby="entry-category-label">
+      <option value="" th:selected="${category.isEmpty()}">All</option>
+      <option th:if="${!category.isEmpty() and !catalog.contains(category)}"
+              th:value="${category}" th:text="${category}" selected></option>
+      <option th:each="name : ${catalog}" th:value="${name}" th:selected="${name == category}"
+              th:text="${name}"></option>
+    </select>
+  </div>
   <th:block th:if="${advice}">
-    <label class="settings-label" for="knowledge-filter-category">Category</label>
-    <div class="settings-control">
-      <select id="knowledge-filter-category" name="category">
-        <option value="">All categories</option>
-        <option th:if="${!category.isEmpty() and !catalog.contains(category)}"
-                th:value="${category}" th:text="${category}" selected></option>
-        <option th:each="name : ${catalog}" th:value="${name}" th:selected="${name == category}"
-                th:text="${name}"></option>
-      </select>
-    </div>
     <div class="settings-actions">
       <button class="secondary-action" type="submit">Filter</button>
       <a th:if="${!text.isEmpty() or !category.isEmpty()}" th:href="${url}">Clear filters</a>
@@ -57,7 +45,7 @@
   <input type="hidden" name="text" th:value="${text}">
 </th:block>
 
-<form th:fragment="editor" method="post" class="settings-editor knowledge-editor"
+<form th:fragment="editor" id="knowledge-editor" method="post" class="settings-editor knowledge-editor"
       th:action="${advice} ? @{/r/{id}/knowledge/lessons/{key}/save(id=${board.id},key=${selected.entryId()})}
                  : (${creating} ? @{/r/{id}/knowledge/new(id=${board.id})} : @{/r/{id}/knowledge(id=${board.id})})">
   <input type="hidden" name="token" th:value="${token}">
@@ -76,7 +64,7 @@
     <label class="settings-label" for="knowledge-summary">Summary</label>
     <div class="settings-control">
       <textarea id="knowledge-summary" name="summary" rows="2" th:required="${advice}"
-                th:attr="aria-invalid=${field == 'summary'},aria-describedby=${field == 'summary' ? 'knowledge-error' : 'summary-help'}">
+                th:attr="aria-invalid=${field == 'summary'},aria-describedby=${field == 'summary' ? 'summary-help knowledge-error' : 'summary-help'}">
 [[${draft.summary()}]]</textarea>
       <p class="settings-note" id="summary-help" th:text="${advice ? 'Helps agents decide when to use this advice.'
           : 'Leave blank to use the first nonempty line of the entry.'}"></p>
@@ -87,7 +75,7 @@
     <div class="settings-control">
       <input id="knowledge-category" name="categories" type="text" th:value="${draft.categories()}"
              list="knowledge-catalog" required maxlength="256" pattern="[^,]*[^,\s][^,]*"
-             th:attr="aria-invalid=${field == 'categories'},aria-describedby=${field == 'categories' ? 'knowledge-error' : 'categories-help'}">
+             th:attr="aria-invalid=${field == 'categories'},aria-describedby=${field == 'categories' ? 'categories-help knowledge-error' : 'categories-help'}">
       <datalist id="knowledge-catalog">
         <option th:each="name : ${catalog}" th:value="${name}"></option>
       </datalist>
@@ -133,7 +121,7 @@
   <label class="settings-label" th:for="|knowledge-body${suffix}|" th:text="${label}"></label>
   <div class="settings-control">
     <textarea th:id="|knowledge-body${suffix}|" name="body" rows="8" required data-knowledge-body
-              th:attr="aria-invalid=${invalid},aria-describedby=${invalid ? 'knowledge-error' : 'knowledge-metrics' + suffix}">
+              th:attr="aria-invalid=${invalid},aria-describedby=${'knowledge-metrics' + suffix + (invalid ? ' knowledge-error' : '')}">
 [[${body}]]</textarea>
     <div class="knowledge-metrics" th:id="|knowledge-metrics${suffix}|" th:attr="data-fact-limit=${factLimit}">
       <span data-knowledge-count
@@ -158,23 +146,24 @@
       <div class="settings-control">
         <input id="category-name" type="text" name="name" required autofocus
                pattern="[^,]*[^,\s][^,]*" th:value="${categoryName}"
-               aria-describedby="category-name-error" th:attr="aria-invalid=${categoryNameError != null}">
+               title="Enter one category name without commas."
+               th:attr="aria-invalid=${categoryNameError != null},aria-describedby=${categoryNameError != null ? 'category-name-error' : null}">
         <p id="category-name-error" class="settings-note field-error" role="alert"
-           data-submit-error th:hidden="${categoryNameError == null}"
+           th:if="${categoryNameError != null}"
            th:text="${categoryNameError}"></p>
       </div>
       <div class="settings-actions">
         <button type="button" class="secondary-action">Cancel</button>
-        <button type="submit" class="primary-action">Create</button>
+        <button type="submit" class="primary-action">Create category</button>
       </div>
     </form>
   </dialog>
   <div th:class="${categories.isEmpty() ? null : 'knowledge-library'}">
     <div>
       <button class="primary-action" type="button" id="create-category"
-              aria-haspopup="dialog" hidden>Create</button>
+              aria-haspopup="dialog" hidden>Create category</button>
       <p class="settings-note" role="status" th:if="${categories.isEmpty()}">
-        No categories yet. Choose Create to add your first category.
+        No categories yet. Choose Create category to add your first category.
       </p>
       <nav class="knowledge-list" aria-label="Categories" th:unless="${categories.isEmpty()}">
         <a th:each="item : ${categories}"
@@ -202,8 +191,7 @@
           <div class="settings-control">
             <input id="rename-name" type="text" name="name" required autofocus
                    pattern="[^,]*[^,\s][^,]*" th:value="${selected.category()}"
-                   aria-describedby="rename-error">
-            <p id="rename-error" class="settings-note field-error" role="alert" hidden></p>
+                   title="Enter one category name without commas.">
           </div>
           <div class="settings-actions">
             <button type="button" class="secondary-action">Cancel</button>
@@ -254,7 +242,7 @@
           </div>
         </div>
         <div class="settings-actions">
-          <button class="primary-action" type="submit">Save</button>
+          <button class="primary-action" type="submit">Save category</button>
           <button class="secondary-action" id="category-write" type="submit"
                   formtarget="_blank" hidden>Write with AI</button>
         </div>
@@ -267,7 +255,8 @@
       </div>
       <dialog id="category-merge" aria-labelledby="merge-title"
               th:if="${knowledgeDisabled != true and categories.size() > 1}">
-        <form method="post" th:action="@{/r/{id}/knowledge/merges/manual(id=${board.id})}">
+        <form id="manual-merge" method="post" th:action="@{/r/{id}/knowledge/merges/manual(id=${board.id})}">
+          <button th:replace="~{layout :: explicitDecision}"></button>
           <input type="hidden" name="token" th:value="${token}">
           <input type="hidden" name="category" th:value="${selected.category()}">
           <input type="hidden" name="revision" th:value="${selected.revision()}">
@@ -278,9 +267,9 @@
           <div class="settings-row">
             <label class="settings-label" for="merge-target">Merge into</label>
             <div class="settings-control">
-              <select id="merge-target" name="destination" required autofocus
+              <select id="merge-target" name="destination" required data-knowledge-choice
                       aria-describedby="merge-help">
-                <option value="">Choose a category</option>
+                <option value="" data-prompt>Choose a category</option>
                 <option th:each="item : ${categories}" th:unless="${item == selected}"
                         th:value="${item.category()}" th:text="${item.category()}"
                         th:attr="data-id=${identities.reference(item.category())}"></option>
@@ -290,8 +279,8 @@
           <p id="merge-help">The chosen category keeps its settings. Existing UUID references stay
             in place and resolve to it. The current category and its name aliases are permanently deleted.</p>
           <div class="settings-actions">
-            <button type="button" class="secondary-action">Cancel</button>
-            <button type="submit" class="primary-action">Merge and delete</button>
+            <button type="button" class="secondary-action" autofocus>Cancel</button>
+            <button type="submit" class="primary-action ticket-delete-submit">Merge and delete…</button>
           </div>
         </form>
       </dialog>

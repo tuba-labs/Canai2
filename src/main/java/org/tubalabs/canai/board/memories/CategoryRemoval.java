@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.memories;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
 /** Board synchronization shares the catalog monitor. Removal leaves ticket links untouched. */
@@ -40,9 +41,14 @@ public final class CategoryRemoval {
   }
 
   private String target(CategoryContents reviewed, String input) {
-    final String target = resolve(input);
+    final String target;
+    try {
+      target = resolve(input);
+    } catch (final IllegalArgumentException invalid) {
+      throw new InvalidSetting("destination", invalid.getMessage(), invalid);
+    }
     if (target.equals(reviewed.name())) {
-      throw new IllegalArgumentException("Choose a different category.");
+      throw new InvalidSetting("destination", "Choose a different category.");
     }
     if (reviewed.empty()) {
       throw new IllegalArgumentException("This category has no entries to move.");

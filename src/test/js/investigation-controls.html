@@ -19,7 +19,7 @@
   import { setupOrder } from "/investigation-creation.js";
   import { setupEngines } from "/engine-choices.js";
   import { categoryRequest } from "/investigation-category.js";
-  import { knowledgeRequest } from "/investigation-knowledge.js";
+  import { knowledgeRequest, syncKnowledgeReview } from "/investigation-knowledge.js";
   import { confirmInvestigationDeletion } from "/investigation-review.js";
   import { watchFields } from "/field-errors.js";
 
@@ -55,6 +55,12 @@
   const original = window.fetch;
   window.fetch = url => {
     if (url.endsWith("/context-index")) return index.promise;
+    if (url.endsWith("/category/uncertain")) return Promise.resolve(Response.json({
+      selected: category("A")
+    }));
+    if (url.endsWith("/category/remove")) return Promise.resolve(Response.json({
+      selected: { ...category("A"), products: entries }, destinations: ["B", long]
+    }));
     if (url.includes("/category/")) return Promise.resolve(Response.json({
       selected: category("A"), other: category(long), conflict: true
     }));
@@ -141,7 +147,14 @@
     && q("#order-error").hidden, "Reset");
   await close(order);
 
-  const review = categoryRequest({ exchange: "one", categoryChange: { action: "MERGE", survivor: "A" } });
+  let attempt = 0;
+  const review = categoryRequest({ exchange: "one", categoryChange: { action: "MERGE", survivor: "A" } },
+    async (action, data, report) => {
+      check(data.survivor === long && data.resolution === "Reviewed", "Merge values");
+      if (++attempt === 1) report("Check the resolution.", "resolution");
+      if (attempt === 2) report("Board busy.");
+      return attempt === 3;
+    });
   const decisions = [];
   const knowledge = knowledgeRequest({ exchange: "two", saveRequest: { kind: "PRODUCT",
     category: "UI", summary: "Summary", content: "Proposal" } }, async (action, data) => {
@@ -157,6 +170,59 @@
   modal().querySelector(".segments").elements[1].click();
   check(modal().textContent.includes("Result · " + long) && modal().querySelector(".primary-action").disabled,
     "Updated preview still needs conflict resolution");
+  const apply = modal().querySelector(".primary-action");
+  const resolution = modal().querySelector("textarea");
+  resolution.value = "Reviewed";
+  resolution.dispatchEvent(new Event("input", { bubbles: true }));
+  await apply.onclick();
+  check(!apply.disabled && document.activeElement === resolution && resolution.ariaInvalid === "true"
+    && resolution.ariaDescribedByElements[0].textContent === "Check the resolution.", "Field rejection");
+  resolution.value = " ";
+  resolution.dispatchEvent(new Event("input", { bubbles: true }));
+  check(apply.disabled && !resolution.ariaInvalid, "Recalculate after rejection");
+  resolution.value = "Reviewed";
+  resolution.dispatchEvent(new Event("input", { bubbles: true }));
+  await apply.onclick();
+  check(!apply.disabled && document.activeElement === apply, "Confirmed rejection allows retry");
+  await apply.onclick();
+  review.remove();
+  syncKnowledgeReview(page);
+  check(modal().ariaLabelledByElements[0] === document.activeElement
+    && document.activeElement.textContent === "Categories merged"
+    && modal().querySelector("button").textContent === "Close", "Named completion survives refresh");
+  await close(modal());
+  let editAttempts = 0;
+  const uncertain = categoryRequest({ exchange: "uncertain", categoryChange: { action: "EDIT" } },
+    async (action, fields, report) => {
+      if (++editAttempts === 1) report("Board busy.");
+      return false;
+    });
+  page.append(uncertain);
+  uncertain.click();
+  await until(() => q(".category-review .primary-action"));
+  await modal().querySelector(".primary-action").onclick();
+  check(document.activeElement === modal().querySelector(".primary-action")
+    && !document.activeElement.disabled, "Edit can be resubmitted after a confirmed rejection");
+  await modal().querySelector(".primary-action").onclick();
+  check(document.activeElement.textContent.includes("Check the latest conversation")
+    && modal().querySelector(".primary-action").hidden, "Unconfirmed write requires review");
+  await close(modal());
+  const deletion = categoryRequest({ exchange: "remove", categoryChange: { action: "DELETE" } },
+    async (action, fields, report) => {
+      check(!fields.confirm && fields.destination === "B", "Keep the move destination");
+      report("Board busy.");
+      return false;
+    });
+  page.append(deletion);
+  deletion.click();
+  await until(() => q(".category-review .segments"));
+  const move = modal().querySelector(".primary-action");
+  const permanent = modal().querySelector("[type=checkbox]");
+  check(move.disabled && !permanent.disabled, "Deletion needs a decision");
+  modal().querySelector(".segments input").click();
+  await move.onclick();
+  check(!move.disabled && permanent.disabled && document.activeElement === move,
+    "Keep the valid move selected after rejection");
   await close(modal());
   knowledge.click();
   check(modal().ariaLabelledByElements[0] === document.activeElement, "Knowledge heading");

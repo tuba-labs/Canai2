@@ -1171,7 +1171,12 @@ details .context-filters { margin-top: .65rem; }
 .category-review section { min-width: 0; }
 .category-review summary { cursor: pointer; }
 .category-review details > * + * { margin-block-start: .4rem; }
-.category-review input[type=text] { display: block; width: 100%; margin-top: .4rem; padding: .5rem; }
+.category-review input[type=text]:not([hidden]) {
+  display: block;
+  width: 100%;
+  margin-top: .4rem;
+  padding: .5rem;
+}
 .category-color > span {
   width: 1.6rem;
   height: 1.2rem;
@@ -2131,25 +2136,16 @@ form :is(input, textarea, select)[aria-invalid="true"] { border-color: var(--err
   padding: 0;
 }
 .entry-filter { grid-template-columns: auto minmax(0, 1fr); }
-.entry-filter .settings-control, .entry-categories {
+.entry-filter .settings-control {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .25rem 1rem;
   width: 100%;
 }
-.entry-filter .settings-control input { flex: 0 1 24rem; min-width: 0; }
+.entry-filter .settings-control > input { flex: 0 1 24rem; min-width: 0; }
 .entry-filter .settings-note { margin: 0; }
 .entry-filter #entry-category-label { align-self: start; }
-.entry-categories label {
-  display: inline-flex;
-  align-items: center;
-  gap: .35rem;
-  padding-block: .37rem;
-  cursor: pointer;
-}
-.entry-categories input { flex: none; margin: 0; accent-color: var(--green); }
-.entry-categories label:has(:checked) { color: var(--green); }
 @media (max-width: 54rem) {
   .knowledge-filter { grid-template-columns: auto minmax(0, 1fr); }
   .knowledge-filter .settings-control { width: 100%; }
@@ -2267,7 +2263,7 @@ form :is(input, textarea, select)[aria-invalid="true"] { border-color: var(--err
 .dream-run { scroll-margin: 5rem; }
 .dream-run .settings-control { width: 100%; min-width: 0; }
 .dream-run .settings-control > select { max-width: 100%; }
-.dream-run .settings-control > :is(input, select) + button { margin-block: .4rem; }
+.dream-run .settings-control > :is(input, select, .segments) + button { margin-block: .4rem; }
 .dream-run [data-rewrite] { margin-block: .6rem; }
 .dream-run [data-rewrite] input { width: 100%; margin-block: .4rem; }
 .dream-run [data-rewrite] button { margin-top: .4rem; }
@@ -2296,6 +2292,7 @@ form :is(input, textarea, select)[aria-invalid="true"] { border-color: var(--err
 .knowledge-page details summary { cursor: pointer; font-weight: 600; }
 .lesson-delete summary, .lesson-delete button, .knowledge-page .category-delete { color: var(--error); }
 .knowledge-review .settings-control > button { margin-top: .55rem; }
+#category-move input[hidden] { display: none; }
 .lesson-delete form { margin-top: .6rem; }
 .lesson-delete button { margin-top: .5rem; }
 .knowledge-editor + .settings-group { border-top: 1px solid var(--line); }
@@ -2327,12 +2324,9 @@ form :is(input, textarea, select)[aria-invalid="true"] { border-color: var(--err
   border-radius: .3rem;
   cursor: pointer;
 }
-.category-color:has([name=noColor]:checked) input::-webkit-color-swatch {
-  opacity: 0;
-}
-.category-color:has([name=noColor]:checked) input::-moz-color-swatch {
-  opacity: 0;
-}
+.category-color:has([name=noColor]:checked) input::-webkit-color-swatch { opacity: 0; }
+.category-color:has([name=noColor]:checked) input::-moz-color-swatch { opacity: 0; }
+.category-color:has([name=noColor]:checked) output { visibility: hidden; }
 .category-current { display: none; }
 [data-submit-error] ~ .category-current { display: inline-block; }
 .category-removal {
@@ -2355,7 +2349,8 @@ form :is(input, textarea, select)[aria-invalid="true"] { border-color: var(--err
 :is(#category-create, #category-rename) .settings-control { width: 100%; }
 #category-merge { width: min(36rem, 94vw); padding: 1.3rem; overflow-wrap: anywhere; }
 :is(#category-create, #category-rename, #category-merge) h2 { font-size: 1.2rem; }
-#category-merge .settings-row { grid-template-columns: auto minmax(0, 1fr); }
+#category-merge .settings-row { grid-template-columns: minmax(0, 1fr); }
+#category-merge .settings-control { width: 100%; }
 :is(#category-create, #category-rename, #category-merge) .settings-actions { margin-top: 1rem; padding-bottom: 0; }
 .knowledge-editor textarea[readonly] { background: var(--paper); }
 .knowledge-metrics {

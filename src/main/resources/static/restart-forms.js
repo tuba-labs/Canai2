@@ -5,6 +5,13 @@ import { beginModal } from "./modal-progress.js";
 // Run after validation, attachment handling and editor-specific submit handlers.
 export function guardForms(mutate, refresh) {
   watchFields();
+  // A radio can trigger implicit submission even with a disabled default button.
+  // Leave Enter on the decision buttons and newlines in textareas untouched.
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || !event.target.matches('input[type="radio"]')) return;
+    const first = event.target.form?.querySelector('button[type="submit"]');
+    if (first?.hidden && first.disabled) event.preventDefault();
+  });
   if (document.readyState === "complete") initialErrors();
   else document.addEventListener("DOMContentLoaded", initialErrors);
   let submitting = false;
@@ -49,6 +56,7 @@ export function guardForms(mutate, refresh) {
         }
         const url = new URL(next, location.href);
         if (url.origin !== location.origin) throw new Error();
+        form.dispatchEvent(new CustomEvent("canai-saved", { detail: data }));
         finish();
         if (url.pathname === location.pathname && url.search === location.search) {
           history.replaceState(null, "", url);

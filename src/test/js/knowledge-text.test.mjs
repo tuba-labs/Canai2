@@ -2,6 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bindKnowledgeText } from "../../main/resources/static/knowledge-text.js";
 
+const NativeFormData = globalThis.FormData;
+test.before(() => {
+  globalThis.FormData = class extends NativeFormData {
+    constructor(form) {
+      super();
+      if (form.elements.mode) this.set("mode", form.elements.mode.value);
+    }
+  };
+});
+test.after(() => { globalThis.FormData = NativeFormData; });
+
 function review(mutate, initialMode = "REPLACE") {
   const fields = new Map();
   function field(selector) {
@@ -13,11 +24,12 @@ function review(mutate, initialMode = "REPLACE") {
     }
     return fields.get(selector);
   }
-  const mode = initialMode ? field("select[name=mode]") : null;
+  const mode = initialMode ? field("[data-knowledge-choice]") : null;
   if (mode) mode.value = initialMode;
-  fields.set("select[name=mode]", mode);
   fields.set("textarea[name=summary]", null);
   const editor = field("body");
+  editor.form = field("form");
+  editor.form.elements = { mode };
   editor.closest = () => field("scope");
   editor.focus = () => {};
   editor.value = initialMode === "APPEND" ? "First\n\nSecond" : "Second";

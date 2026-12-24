@@ -21,6 +21,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.prompts.CategoryDiscovery;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.memories.CategoryConsolidation;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
@@ -93,9 +94,12 @@ class CategoryMergeController {
       return saved(redirect, "Existing links now resolve to " + survivor
           + ". Permanently deleted the other category and its name aliases.");
     } catch (final MemoryReviewConflict e) {
-      return KnowledgePage.error(reviews(id, session), HttpStatus.CONFLICT, e.getMessage());
+      return KnowledgePage.error(reviews(id, session), HttpStatus.CONFLICT, e.getMessage())
+          .addObject("errorForm", "merge-" + proposal);
     } catch (final IllegalArgumentException e) {
-      return KnowledgePage.error(reviews(id, session), HttpStatus.BAD_REQUEST, e.getMessage());
+      return KnowledgePage.error(reviews(id, session), HttpStatus.BAD_REQUEST, e.getMessage())
+          .addObject("errorForm", "merge-" + proposal)
+          .addObject("field", InvalidSetting.fieldOf(e).orElse(null));
     } catch (final IOException | UncheckedIOException | TicketStorageException
         | NoSuchElementException e) {
       return KnowledgePage.unavailable(page.view(board, session, "merges"), e);

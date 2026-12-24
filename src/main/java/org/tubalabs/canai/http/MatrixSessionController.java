@@ -90,12 +90,12 @@ final class MatrixSessionController {
       }
     } catch (final IllegalArgumentException invalid) {
       if ("1".equals(guarded)) {
-        return IntegrationError.invalid(invalid);
+        return FormError.invalid(invalid);
       }
       redirect.addFlashAttribute("matrixError", invalid.getMessage());
     } catch (final IOException failure) {
       if ("1".equals(guarded)) {
-        return IntegrationError.storage(DeliveryFeedback.MATRIX_STORAGE.getMessage());
+        return FormError.storage(DeliveryFeedback.MATRIX_STORAGE.getMessage());
       }
       redirect.addFlashAttribute("matrixError", DeliveryFeedback.MATRIX_STORAGE.getMessage());
     }

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
@@ -23,6 +24,7 @@ import org.tubalabs.canai.board.memories.MemoryReview.Mode;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.http.FormError;
 import org.tubalabs.canai.http.FormToken;
 
 @Controller
@@ -47,6 +49,7 @@ class ReviewController {
   @PostMapping("/proposals/{proposal}/{action:accept|reject}")
   ModelAndView review(@PathVariable("id") String id, @PathVariable("proposal") UUID proposal,
       @PathVariable("action") String action, HttpSession session, RedirectAttributes redirect,
+      @RequestHeader(name = "X-Canai-Form", defaultValue = "") String guarded,
       @RequestParam("token") String token, @RequestParam("ticket") Optional<TicketId> ticket,
       @RequestParam(name = "revision", defaultValue = "") String revision,
       @RequestParam(name = "mode", defaultValue = "NEW") Mode mode,
@@ -74,12 +77,18 @@ class ReviewController {
       status = HttpStatus.CONFLICT;
       message = e.getMessage();
     } catch (final IllegalArgumentException e) {
+      if ("1".equals(guarded)) {
+        return FormError.invalid(e);
+      }
       status = HttpStatus.BAD_REQUEST;
       message = e.getMessage();
     } catch (final IOException | UncheckedIOException e) {
       log.error("Could not record Product knowledge review on board {}", id, e);
       status = HttpStatus.INTERNAL_SERVER_ERROR;
-      message = "Could not save this review.";
+      message = "Could not confirm this review. Check the latest history before retrying.";
+    }
+    if ("1".equals(guarded)) {
+      return FormError.fragment(status, message);
     }
     if (ticket.isPresent()) {
       redirect.addFlashAttribute("knowledgeError", message);

@@ -7,6 +7,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 
 public record CategoryReview(CategoryProposalDbo proposal, CategoryEvidence recommended,
@@ -42,7 +43,8 @@ public record CategoryReview(CategoryProposalDbo proposal, CategoryEvidence reco
   public String result(String resolution) {
     if (conflict()) {
       if (resolution.isBlank()) {
-        throw new IllegalArgumentException("Resolve the different instructions before approval.");
+        throw new InvalidSetting("resolution",
+            "Resolve the different instructions before approval.");
       }
       return resolution;
     }
@@ -56,7 +58,7 @@ public record CategoryReview(CategoryProposalDbo proposal, CategoryEvidence reco
     if (other.name().equals(name)) {
       return other.document();
     }
-    throw new IllegalArgumentException("Choose one of the reviewed categories.");
+    throw new InvalidSetting("survivor", "Choose one of the reviewed categories.");
   }
 
   private static String digest(Object value) throws IOException {

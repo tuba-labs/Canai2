@@ -43,14 +43,19 @@ function liveControl(field, form) {
   if (byId) return byId;
   if (!field.name) return;
   const named = controls.filter(item => item.name === field.name);
-  if (named.length === 1 || named[0]?.type === "radio"
-      || named[0]?.closest("[data-checkbox-group]")) return named[0];
+  if (named[0]?.type === "radio") return named.find(item => item.checked) ?? named[0];
+  if (named.length === 1 || named[0]?.closest("[data-checkbox-group]")) return named[0];
 }
 
 function collect(source, form) {
   const issues = new Map();
   const messages = new Set(source.querySelectorAll(
     ".field-error:not([role=status]), [data-error-for]"));
+  if (source.id) {
+    for (const error of source.ownerDocument.querySelectorAll("[data-form-error-for][data-error-for]")) {
+      if (error.dataset.formErrorFor === source.id) messages.add(error);
+    }
+  }
   for (const field of source.querySelectorAll('[aria-invalid="true"][aria-describedby]')) {
     for (const id of field.getAttribute("aria-describedby").split(/\s+/)) {
       const error = field.ownerDocument.getElementById(id);
@@ -75,7 +80,8 @@ function display(form, issues) {
     const issue = issues.get(field);
     if (!issue) continue;
     const existing = issue.error.ownerDocument === document;
-    if (existing && issue.error.parentElement === form && issue.error.hasAttribute("data-error-for")) {
+    if (existing && (issue.error.parentElement === form || !form.contains(issue.error))
+        && issue.error.hasAttribute("data-error-for")) {
       issue.error.remove();
       showFieldError(field, issue.text);
       first ??= field;

@@ -20,7 +20,8 @@ export function openReview(dialog, line) {
 // The transcript is rebuilt when another reply arrives. Keep an open review with its exchange.
 export function syncKnowledgeReview(page) {
   const dialog = page.querySelector(".save-review[open]");
-  if (!dialog) return;
+  if (!dialog || dialog.hasAttribute("data-complete")
+      || (dialog.inert && dialog.matches(".category-review"))) return;
   const request = document.getElementById(dialog.dataset.request);
   if (request) request.setAttribute("aria-expanded", "true");
   else dialog.close();

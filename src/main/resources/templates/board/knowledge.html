@@ -49,6 +49,8 @@
         </p>
       </th:block>
       <p class="board-form-error" id="knowledge-error" role="alert"
+         th:data-form-error-for="${errorForm != null ? errorForm : (tab == 'entries' ? 'knowledge-editor' : (tab == 'merges' ? 'category-discovery' : null))}"
+         th:data-error-for="${errorForm == null ? null : field}"
          th:if="${knowledgeError != null}" th:text="${knowledgeError}"></p>
       <p class="settings-saved" role="status" th:if="${knowledgeNotice != null}"
          th:text="${knowledgeNotice}"></p>

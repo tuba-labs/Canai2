@@ -12,7 +12,7 @@
   </form>
   <p class="settings-note" th:if="${merges.isEmpty()}">No category merges awaiting review.</p>
   <form class="settings-group knowledge-review knowledge-editor" method="post"
-        th:each="review : ${merges}" th:with="item=${review.proposal()}"
+        th:each="review : ${merges}" th:with="item=${review.proposal()}" th:id="|merge-${item.id()}|"
         th:action="@{/r/{id}/knowledge/merges/{key}/approve(id=${board.id},key=${item.id()})}">
     <input type="hidden" name="token" th:value="${token}">
     <h2 th:text="${item.recommended() + ' and ' + item.other()}"></h2>
@@ -25,19 +25,21 @@
     <div class="settings-row">
       <label class="settings-label" th:for="${'keep-' + item.id()}">Keep category</label>
       <div class="settings-control">
-        <select name="survivor" th:id="${'keep-' + item.id()}">
+        <select name="survivor" th:id="${'keep-' + item.id()}" data-knowledge-choice
+                th:attr="aria-describedby=|keep-help-${item.id()}|">
           <option th:value="${item.recommended()}" th:text="${item.recommended()}"></option>
           <option th:value="${item.other()}" th:text="${item.other()}"></option>
         </select>
-        <p class="settings-note">Existing UUID references stay in place and resolve to the category you keep.
+        <p class="settings-note" th:id="|keep-help-${item.id()}|">Existing UUID references stay in place and resolve to the category you keep.
           The other category and its name aliases are permanently deleted.</p>
       </div>
     </div>
     <div class="settings-row" th:if="${review.conflict()}">
       <label class="settings-label" th:for="${'resolve-' + item.id()}">Final instructions</label>
       <div class="settings-control">
-        <textarea rows="4" required name="resolution" th:id="${'resolve-' + item.id()}"></textarea>
-        <p class="settings-note">Instructions differ. Enter the Markdown for the category you keep.</p>
+        <textarea rows="4" required name="resolution" th:id="${'resolve-' + item.id()}"
+                  th:attr="aria-describedby=|resolve-help-${item.id()}|"></textarea>
+        <p class="settings-note" th:id="|resolve-help-${item.id()}|">Instructions differ. Enter the Markdown for the category you keep.</p>
       </div>
     </div>
     <div class="settings-actions">

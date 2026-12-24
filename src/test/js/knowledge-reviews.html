@@ -1,0 +1,207 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<script src="/theme.js"></script>
+<button id="theme-toggle">Theme</button>
+<div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
+     data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
+<main class="settings-page knowledge-page dream-history">
+  <form class="knowledge-filter entry-filter" action="/entries">
+    <label for="search">Search</label>
+    <div class="settings-control">
+      <input type="search" id="search" name="text">
+      <a href="/entries">Clear filters</a><span role="status"></span>
+    </div>
+    <label id="category-label" for="knowledge-filter-category">Category</label>
+    <div class="settings-control">
+      <select id="knowledge-filter-category" name="category" data-knowledge-choice
+              aria-labelledby="category-label">
+        <option value="">All</option><option>Build</option>
+      </select>
+    </div>
+  </form>
+  <nav class="knowledge-sections"></nav>
+  <fieldset class="read-only-knowledge"></fieldset>
+  <section class="knowledge-review">
+    <span hidden data-knowledge-appended>Both</span><span hidden data-knowledge-proposed>New</span>
+    <form id="proposal">
+      <label for="mode">Apply text</label>
+      <select id="mode" name="mode" data-knowledge-choice>
+        <option value="APPEND">Append</option><option value="REPLACE" selected>Replace</option>
+        <option value="MERGE">Merge manually</option>
+      </select>
+      <textarea name="body" data-knowledge-body>New</textarea>
+    </form>
+  </section>
+  <section id="run-one" class="dream-run">
+    <h2>First run</h2>
+    <label for="categories">Category</label>
+    <select data-category id="categories">
+      <option value="">Other</option><option value="UI">UI</option>
+    </select>
+    <button data-prev>Previous</button><span data-position></span><button data-next>Next</button>
+    <div data-group data-name="">
+      <article id="review-one">
+        <form action="/decide" method="post" data-save-in-place>
+          <button type="submit" hidden disabled></button>
+          <input name="summary" value="Draft">
+          <textarea name="content" aria-describedby="help">Retain me</textarea>
+          <p id="help">Text to save</p>
+          <label for="move">Move to</label>
+          <select id="move" name="destination">
+            <option data-prompt value="">Choose</option>
+            <option>First</option><option>Second</option>
+          </select>
+          <button name="choice" value="ACCEPT">Accept</button>
+        </form>
+      </article>
+      <article id="review-two">Next</article>
+      <form class="dream-reject" data-count="2" method="post">
+        <button name="choice" value="REJECT_ALL" disabled>Reject all (2)</button>
+        <span class="settings-note">Regression decisions stay open.</span>
+      </form>
+    </div>
+    <div data-group data-name="UI"><article id="review-three">
+      <form>
+        <label for="reason">Dismissal reason</label>
+        <select id="reason" name="reason" required>
+          <option data-prompt value="">Choose</option>
+          <option value="INVALID_FINDING">Invalid finding</option>
+          <option value="ALREADY_FIXED">Already fixed</option>
+        </select>
+      </form>
+    </article></div>
+  </section>
+  <form id="category-move">
+    <label for="destination">Move entries to</label>
+    <input id="destination" name="destination" required list="destinations">
+    <datalist id="destinations"><option value="UI"><option value="Build"></datalist>
+  </form>
+  <output></output>
+</main>
+<script type="module">
+  import "/knowledge-editor.js";
+  import "/dreams.js";
+  import { showFailure, submissionFailure } from "/form-errors.js";
+  const q = selector => document.querySelector(selector);
+  function check(condition, message) {
+    if (!condition) throw Error(message);
+  }
+  async function until(test) {
+    for (let i = 0; i < 100; i++) {
+      if (test()) return;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    throw Error(String(test));
+  }
+  const original = window.fetch;
+  const pending = Promise.withResolvers();
+  const writes = [];
+  let reads = 0;
+  window.fetch = (url, options) => {
+    if (url.pathname === "/entries") {
+      const build = url.searchParams.get("category") === "Build";
+      reads++;
+      return Promise.resolve(new Response(`
+        <form class="entry-filter"><a href="/entries"></a><span role="status">Updated</span>
+          <select id="knowledge-filter-category" name="category" aria-labelledby="category-label">
+            <option value="">All</option><option ${build ? "selected" : ""}>Build</option>
+            ${build ? "<option>X</option>".repeat(5) : ""}
+          </select>
+        </form><nav class="knowledge-sections"></nav><fieldset class="read-only-knowledge"></fieldset>`));
+    }
+    if (options?.method !== "POST") return original(url, options);
+    writes.push(options.body);
+    if (writes.length === 1) return pending.promise;
+    return Promise.resolve(new Response(null, { status: 204, headers: { "X-Canai-Location": "/" } }));
+  };
+  const key = location.pathname + "/run-one";
+  const current = () => localStorage.getItem(key);
+  const categories = q("#categories");
+  check(categories.elements[0].checked && current() === "review-one", "Other counts");
+  categories.elements[1].click();
+  const reasons = q("#reason");
+  check(current() === "review-three" && !reasons.querySelector(":checked"), "Unanswered reason");
+  reasons.elements[1].click();
+  const reasonForm = reasons.elements[0].form;
+  check(new FormData(reasonForm).getAll("reason").join() === "ALREADY_FIXED", "One reason");
+  reasonForm.reset();
+  check(!reasons.querySelector(":checked"), "Reset dismissal");
+  categories.elements[0].click();
+  const form = q("#review-one form");
+  const draft = form.elements.content;
+  const button = q("[value=ACCEPT]");
+  q("#move").elements[1].click();
+  const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  check(!q("#move").elements[1].dispatchEvent(enter), "Enter on a radio cannot decide the review");
+  button.click();
+  await until(() => writes.length);
+  check(form.inert && current() === "review-one", "Wait for the server");
+  pending.resolve(new Response('<p role="alert" data-error-for="content">Check wording</p>',
+    { status: 400 }));
+  await until(() => !form.inert);
+  check(current() === "review-one" && document.activeElement === draft
+    && draft.value === "Retain me" && draft.ariaDescribedByElements.length === 2
+    && writes[0].getAll("destination").join() === "Second", "Keep finding and edits");
+  draft.value = "Corrected";
+  draft.dispatchEvent(new Event("input", { bubbles: true }));
+  check(!draft.ariaInvalid && draft.ariaDescribedByElements.length === 1, "Retain help");
+  q("[value=REJECT_ALL]").click();
+  const dialog = q("dialog:modal");
+  check(dialog.ariaLabelledByElements[0].textContent.includes("2 pending suggestions")
+    && dialog.textContent.includes("Other") && dialog.textContent.includes("First run")
+    && document.activeElement.textContent === "Keep suggestions", "Named safe rejection");
+  document.activeElement.click();
+  await until(() => !q("dialog"));
+  check(writes.length === 1, "Cancelled");
+  button.click();
+  await until(() => current() === "review-two");
+  check(writes.length === 2 && writes[1].get("content") === "Corrected", "Advance after success");
+  const move = q("#category-move");
+  const group = move.querySelector(".segments");
+  group.elements[2].click();
+  const name = q("#destination");
+  name.value = "New";
+  name.dispatchEvent(new Event("input", { bubbles: true }));
+  check(new FormData(move).getAll("destination").join() === "New", "New destination");
+  const rejectedMove = await submissionFailure(new Response(`
+    <p class="board-form-error" data-form-error-for="other" data-error-for="destination">Unrelated</p>
+    <p class="board-form-error" data-form-error-for="category-move"
+       data-error-for="destination">Invalid category</p>
+    <form id="category-move"><input id="destination" name="destination"></form>`, { status: 400 }), move);
+  showFailure(move, rejectedMove);
+  check(document.activeElement === name && name.ariaDescribedByElements.length === 1
+    && name.ariaDescribedByElements[0].textContent === "Invalid category"
+    && !move.querySelector("[data-submit-error]"), "Move error targets the new name only");
+  group.elements[1].click();
+  check(name.hidden && !name.ariaInvalid && new FormData(move).getAll("destination").join() === "Build",
+    "Existing destination clears a stale error");
+  move.reset();
+  await Promise.resolve();
+  check(!group.querySelector(":checked") && name.hidden, "Reset destination");
+  const proposal = q("#proposal");
+  const mode = q("#mode");
+  const body = proposal.elements.body;
+  check(body.readOnly && mode.elements[1].checked, "Default Replace");
+  mode.elements[2].click();
+  check(!body.readOnly && body.value === "Both", "Manual draft starts with both texts");
+  body.value = "My draft";
+  mode.elements[0].click();
+  mode.elements[2].click();
+  check(body.value === "My draft" && new FormData(proposal).getAll("mode").join() === "MERGE",
+    "One mode and retained draft");
+  proposal.reset();
+  await Promise.resolve();
+  check(body.readOnly && body.value === "New" && mode.elements[1].checked, "Reset Replace");
+  const filter = () => q("#knowledge-filter-category");
+  filter().elements[1].focus();
+  filter().elements[1].click();
+  await until(() => filter().matches("select"));
+  check(document.activeElement === filter() && filter().value === "Build"
+    && filter().options.length === 7, "Refresh to a long list keeps focus and value");
+  q(".entry-filter a").click();
+  await until(() => filter().matches(".segments"));
+  check(filter().elements[0].checked && document.activeElement === q("#search")
+    && reads === 2 && writes.length === 2, "Clear returns to All without writing");
+  q("output").textContent = "Passed";
+</script>

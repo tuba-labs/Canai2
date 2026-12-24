@@ -58,7 +58,7 @@
       <div class="settings-row" th:if="${saved != null}">
         <label class="settings-label" th:for="|knowledge-mode-${suggestion.id()}|">Apply text</label>
         <div class="settings-control">
-          <select th:id="|knowledge-mode-${suggestion.id()}|" name="mode">
+          <select th:id="|knowledge-mode-${suggestion.id()}|" name="mode" data-knowledge-choice>
             <option value="APPEND" th:selected="${selected == 'APPEND'}">Append</option>
             <option value="REPLACE" th:selected="${selected == 'REPLACE'}">Replace</option>
             <option value="MERGE" th:selected="${selected == 'MERGE'}">Merge manually</option>
@@ -82,7 +82,7 @@
       <div class="settings-row" th:if="${suggestion.lesson()}">
         <label class="settings-label" for="lesson-result">Advice</label>
         <div class="settings-control">
-          <textarea id="lesson-result" name="body" required rows="8" th:text="${body}"></textarea>
+          <textarea id="lesson-result" name="body" required rows="8" data-knowledge-body th:text="${body}"></textarea>
         </div>
       </div>
       <th:block th:unless="${suggestion.lesson()}">

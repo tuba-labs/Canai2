@@ -102,6 +102,13 @@ async function runBrowser(t, file, posts) {
 
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
 
+test("Dreaming advances only after acceptance and keeps category destinations distinct", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "knowledge-reviews.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts, []);
+});
+
 test("Investigation dialogs preserve context and ticket drafts", options, async t => {
   const stdout = await runBrowser(t, "investigation-controls.html", []);
   assert.match(stdout, /<output>Passed<\/output>/);

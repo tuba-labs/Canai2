@@ -34,8 +34,9 @@
       </section>
       <details class="settings-group lesson-delete" th:open="${field == 'confirm'}">
         <summary>Delete lesson</summary>
-        <form method="post"
+        <form id="lesson-delete" method="post"
               th:action="@{/r/{id}/knowledge/lessons/{key}/delete(id=${board.id},key=${selected.entryId()})}">
+          <button th:replace="~{layout :: explicitDecision}"></button>
           <input type="hidden" name="token" th:value="${token}">
           <th:block th:replace="~{fragments/knowledge :: currentFilter}"></th:block>
           <input type="hidden" name="revision" th:value="${selected.revision()}">

@@ -79,12 +79,12 @@ final class BotConnectionController {
       }
     } catch (final IllegalArgumentException invalid) {
       if ("1".equals(guarded)) {
-        return IntegrationError.invalid(invalid);
+        return FormError.invalid(invalid);
       }
       redirect.addFlashAttribute("botError", invalid.getMessage());
     } catch (final IOException failure) {
       if ("1".equals(guarded)) {
-        return IntegrationError.storage(STORAGE);
+        return FormError.storage(STORAGE);
       }
       redirect.addFlashAttribute("botError", STORAGE);
     }

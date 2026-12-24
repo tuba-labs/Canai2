@@ -1,7 +1,9 @@
 import { button, element } from "./investigation-review.js";
 import { beginRequest } from "./request-progress.js";
 import { openReview } from "./investigation-knowledge.js";
-import { choiceValue, renderChoice } from "./single-choice.js";
+import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+import { moveDestination } from "./category-destination.js";
+import { clearFieldError, revealError, showFieldError } from "./field-errors.js";
 
 export function bindCategory(label) {
   if (!label) return;
@@ -29,36 +31,49 @@ export function categoryRequest(turn, post) {
     const fields = { exchange: turn.exchange, expected: data.expected };
     const error = element("p", "", "board-form-error");
     error.setAttribute("role", "alert");
+    error.tabIndex = -1;
     const apply = button("Apply changes", async () => {
+      if (dialog.inert || apply.disabled || apply.hidden) return;
+      let invalid;
+      let accepted = false;
+      error.textContent = "";
+      for (const field of dialog.querySelectorAll('[aria-invalid="true"]')) clearFieldError(field);
       apply.disabled = true;
       dialog.inert = true;
       dialog.closedBy = "none";
       try {
-        if (await post("category", fields, message => error.textContent = message)) {
-          if (change.action === "MERGE") {
-            const retired = fields.survivor === data.selected.name ? data.other.name : data.selected.name;
-            const message = element("p", "Existing links now resolve to " + fields.survivor +
-              ". Permanently deleted " + retired + " and its name aliases.", "chat-info");
-            message.setAttribute("role", "status");
-            dialog.replaceChildren(message, button("Close", () => dialog.close()));
-          } else {
-            dialog.close();
-          }
-        } else if (!error.textContent) {
-          error.textContent = "Check the conversation and reopen this review before trying again.";
-        }
+        accepted = await post("category", fields, (message, key) => {
+          invalid = key && review.field?.(key);
+          if (invalid) showFieldError(invalid, message);
+          else error.textContent = message;
+        });
+      } catch {
+        // A lost response cannot establish whether the change was saved.
       } finally {
         dialog.inert = false;
         dialog.closedBy = "closerequest";
-        if (error.textContent) error.scrollIntoView({ block: "nearest" });
+      }
+      if (accepted) {
+        if (change.action === "MERGE") completed(dialog, data, fields.survivor);
+        else dialog.close();
+      } else if (invalid || error.textContent) {
+        review.update();
+        if (invalid) revealError(invalid);
+        else (apply.disabled ? error : apply).focus();
+      } else {
+        apply.hidden = true;
+        error.textContent = "Change unconfirmed. Check the latest conversation and category list " +
+          "before reopening this review to retry.";
+        error.focus();
       }
     });
     apply.className = "primary-action";
     dialog.append(element("p", change.reason));
-    if (change.action === "DELETE") removal(dialog, data, apply, fields);
-    else compare(dialog, data, change, apply, fields);
+    const review = change.action === "DELETE" ? removal(dialog, data, apply, fields)
+      : compare(dialog, data, change, apply, fields);
+    review.update();
     const actions = element("div", "", "chat-actions");
-    actions.append(button("Dismiss", () => dialog.close()), apply);
+    actions.append(button("Dismiss", () => dialog.close(), "secondary-action"), apply);
     dialog.append(error, actions);
   }));
   line.id = "category-request-" + turn.exchange;
@@ -66,6 +81,17 @@ export function categoryRequest(turn, post) {
   line.setAttribute("aria-haspopup", "dialog");
   line.setAttribute("aria-expanded", "false");
   return line;
+}
+
+function completed(dialog, data, survivor) {
+  const retired = survivor === data.selected.name ? data.other.name : data.selected.name;
+  const heading = dialog.querySelector("h2");
+  heading.textContent = "Categories merged";
+  const message = element("p", "Existing links now resolve to " + survivor +
+    ". Permanently deleted " + retired + " and its name aliases.", "chat-info");
+  dialog.dataset.complete = "";
+  dialog.replaceChildren(heading, message, button("Close", () => dialog.close(), "primary-action"));
+  heading.focus();
 }
 
 async function open(line, title, suffix, render) {
@@ -131,7 +157,7 @@ function compare(dialog, data, change, apply, fields) {
   dialog.append(columns);
   if (!other) {
     columns.append(values("Proposed", change.instructions ?? selected.instructions, change.color ?? color));
-    return;
+    return { update: () => { apply.disabled = false; } };
   }
   columns.append(values("Saved · " + other.name, other.instructions, otherColor));
   dialog.append(contents(selected), contents(other),
@@ -165,9 +191,10 @@ function compare(dialog, data, change, apply, fields) {
       change.color ?? (fields.survivor === selected.name ? color : otherColor)));
   }
   survivor.onchange = resolution.oninput = update;
-  update();
   dialog.append(result);
   apply.textContent = "Merge categories";
+  return { update, field: key => key === "survivor" ? choiceInput(survivor)
+    : key === "resolution" && data.conflict ? resolution : null };
 }
 
 function removal(dialog, data, apply, fields) {
@@ -178,19 +205,22 @@ function removal(dialog, data, apply, fields) {
   apply.textContent = "Delete category";
   if (data.ambiguous) {
     dialog.append(element("p", "Assign each entry to one category before deleting."));
-    return;
+    return { update: () => { apply.disabled = true; } };
   }
   const entries = item.products.length + item.lessons.length;
   const destination = element("input");
+  let target = destination;
   if (entries) {
     const label = element("label", "Move all entries to an existing or new category");
+    label.htmlFor = destination.id = "move-destination";
+    destination.name = "destination";
     destination.type = "text";
     destination.setAttribute("list", "move-categories");
     const list = element("datalist");
     list.id = "move-categories";
     for (const name of data.destinations) list.append(new Option(name, name));
-    label.append(destination, list);
-    dialog.append(label);
+    dialog.append(label, destination, list);
+    target = moveDestination(destination);
   }
   const permanent = element("input");
   permanent.type = "checkbox";
@@ -198,12 +228,16 @@ function removal(dialog, data, apply, fields) {
     ? " Permanently delete this category and all its entries." : " Permanently delete this category.");
   label.prepend(permanent);
   dialog.append(label);
-  permanent.onchange = destination.oninput = () => {
-    fields.destination = destination.value.trim();
+  function update() {
+    fields.destination = (target === destination ? destination.value : choiceValue(target) ?? "").trim();
     fields.confirm = permanent.checked;
-    destination.disabled = permanent.checked;
+    target.disabled = permanent.checked;
+    destination.disabled = permanent.checked || destination.hidden;
     permanent.disabled = Boolean(fields.destination);
     apply.disabled = !fields.confirm && !fields.destination;
     apply.textContent = fields.destination ? "Move entries and delete category" : "Delete category";
-  };
+  }
+  permanent.onchange = target.onchange = destination.oninput = update;
+  return { update, field: key => key === "destination" && entries
+    ? destination.hidden ? choiceInput(target) : destination : null };
 }

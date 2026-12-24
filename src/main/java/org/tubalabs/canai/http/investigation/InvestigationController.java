@@ -52,6 +52,7 @@ import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.settings.YoloSettingsDbo;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.categories.CategoryEvidence;
 import org.tubalabs.canai.board.investigation.CategoryDraft;
 import org.tubalabs.canai.board.investigation.Conversation;
@@ -607,7 +608,9 @@ class InvestigationController {
   ResponseEntity<String> invalid(RuntimeException failure) {
     final HttpStatus status = failure instanceof InvestigationConflict
         ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
-    return ResponseEntity.status(status).contentType(MediaType.TEXT_PLAIN)
-        .body(failure.getMessage());
+    final ResponseEntity.BodyBuilder response = ResponseEntity.status(status)
+        .contentType(MediaType.TEXT_PLAIN);
+    InvalidSetting.fieldOf(failure).ifPresent(field -> response.header("X-Canai-Field", field));
+    return response.body(failure.getMessage());
   }
 }

@@ -196,12 +196,12 @@ class YouTubeController {
 
   private static ModelAndView rejected(String guarded, RedirectAttributes redirect,
       IllegalArgumentException invalid) {
-    return "1".equals(guarded) ? IntegrationError.invalid(invalid)
+    return "1".equals(guarded) ? FormError.invalid(invalid)
         : new ModelAndView(error(redirect, invalid.getMessage()));
   }
 
   private static ModelAndView failure(String guarded, RedirectAttributes redirect, String message) {
-    return "1".equals(guarded) ? IntegrationError.storage(message)
+    return "1".equals(guarded) ? FormError.storage(message)
         : new ModelAndView(error(redirect, message));
   }
 

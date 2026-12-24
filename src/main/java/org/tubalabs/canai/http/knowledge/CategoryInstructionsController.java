@@ -133,10 +133,10 @@ class CategoryInstructionsController {
       }
     } catch (final MemoryReviewConflict e) {
       return KnowledgePage.error(editor(id, session, category), HttpStatus.CONFLICT,
-          e.getMessage());
+          e.getMessage()).addObject("errorForm", "manual-merge");
     } catch (final IllegalArgumentException e) {
       return KnowledgePage.error(editor(id, session, category), HttpStatus.BAD_REQUEST,
-          e.getMessage());
+          e.getMessage()).addObject("errorForm", "manual-merge").addObject("field", "destination");
     } catch (final IOException | UncheckedIOException e) {
       return KnowledgePage.unavailable(page.view(board, session, "categories"), e);
     }
@@ -171,15 +171,18 @@ class CategoryInstructionsController {
       }
     } catch (final MemoryReviewConflict e) {
       return KnowledgePage.error(editor(id, session, category), HttpStatus.CONFLICT, e.getMessage())
+          .addObject("errorForm", "category-editor")
           .addObject("instructions", instructions).addObject("selectedColor", rgb)
           .addObject("stale", true);
     } catch (final IllegalArgumentException e) {
       return KnowledgePage.error(editor(id, session, category), HttpStatus.BAD_REQUEST,
-          e.getMessage()).addObject("instructions", instructions);
+          e.getMessage()).addObject("instructions", instructions)
+          .addObject("errorForm", "category-editor").addObject("field", "color");
     } catch (final IOException | UncheckedIOException e) {
       log.error("Could not save category on board {}", id, e);
       return KnowledgePage.error(editor(id, session, category), HttpStatus.INTERNAL_SERVER_ERROR,
-          "Could not save category.").addObject("instructions", instructions);
+          "Could not confirm the save. Compare saved values before retrying.")
+          .addObject("instructions", instructions).addObject("errorForm", "category-editor");
     }
     redirect.addFlashAttribute("knowledgeNotice", "Category saved.");
     return new ModelAndView("redirect:/r/{id}/knowledge/categories");

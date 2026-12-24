@@ -277,6 +277,15 @@ class BoardSetupControllerTest {
     final String reviewPage = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
     assertThat(reviewPage).containsSubsequence("hidden disabled", "Public summary",
         "Accept and publish", "Create privately");
+    final DreamReviewDbo proposal = report.reviews().stream().filter(DreamReviewDbo::proposal)
+        .findFirst().orElseThrow();
+    mvc.perform(post(path + "/" + proposal.run() + "/" + proposal.id()).session(session)
+        .header("X-Canai-Form", "1").param("settingsToken", FormToken.forSession(session))
+        .param("choice", "RENAME").param("newName", "Filters").param("advance", "true")
+        .param("revision", report.groups().getFirst().revision()))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"newName\"")));
+    assertThat(catalog.listCategories()).isEmpty();
     for (final DreamReviewDbo row : report.reviews()) {
       final String action = path + "/" + row.run() + "/" + row.id();
       mvc.perform(post(action).session(session)

@@ -264,7 +264,9 @@ class MemoryControllerTest {
     final CategoryReview review = new CategoryConsolidation(store, catalog).pending().getFirst();
     final String approval = path + "/" + review.proposal().id() + "/approve";
     mvc.perform(post(approval).session(session).param("token", token).param("survivor", "prompt"))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isBadRequest())
+        .andExpect(model().attribute("errorForm", "merge-" + review.proposal().id()))
+        .andExpect(content().string(containsString("data-error-for=\"resolution\"")));
     mvc.perform(post(approval).session(session).param("token", token).param("survivor", "prompt")
         .param("resolution", "Check examples and rendered text.")).andExpect(redirectedUrl(path))
         .andExpect(flash().attribute("knowledgeNotice", containsString("Permanently deleted")));
@@ -385,6 +387,12 @@ class MemoryControllerTest {
     assertThat(request.getValue().prompt()).contains("Existing text.\n\nProposed <filter> rule.")
         .doesNotContain("Ignored for append");
     assertThat(suggestions.pending(test.id())).hasSize(2);
+    mvc.perform(post(actions + accept + "/accept").session(session).header("X-Canai-Form", "1")
+        .param("token", token).param("ticket", test.id().value()).param("mode", "MERGE")
+        .param("revision", saved.revision()).param("body", "   "))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"body\"")));
+    assertThat(suggestions.pending(test.id())).hasSize(2);
     mvc.perform(post(actions + accept + "/accept").session(session)
         .param("token", token).param("ticket", test.id().value()).param("mode", "MERGE")
         .param("revision", saved.revision()).param("body", "Edited rule."))
@@ -437,6 +445,7 @@ class MemoryControllerTest {
           .param("categories", invalid)
           .param("body", "Draft text.")).andExpect(status().isBadRequest())
           .andExpect(content().string(containsString("aria-invalid=\"true\"")))
+          .andExpect(content().string(containsString("categories-help knowledge-error")))
           .andExpect(content().string(containsString("Draft text.")));
     }
     assertThat(catalog.getMemories()).isEmpty();
@@ -754,7 +763,9 @@ class MemoryControllerTest {
         .param("categoryId", catalog.aliases().reference("UI"))
         .param("destinationId", catalog.aliases().reference("UI"))
         .param("revision", "").param("expectedColor", "").param("destination", "UI"))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-form-error-for=\"manual-merge\"")))
+        .andExpect(content().string(containsString("data-error-for=\"destination\"")));
     mvc.perform(post(merge).session(session).param("token", token).param("category", "UI")
         .param("categoryId", catalog.aliases().reference("UI"))
         .param("destinationId", catalog.aliases().reference("Design"))
@@ -957,7 +968,7 @@ class MemoryControllerTest {
     final String html = mvc.perform(get(path).param("category", "UI")).andReturn()
         .getResponse().getContentAsString();
     assertThat(html).contains("name=\"expectedColor\" value=\"#123abc\"", "type=\"color\"",
-        "Test menus.", "No color", "Write with AI").containsOnlyOnce(">Save</button>")
+        "Test menus.", "No color", "Write with AI").containsOnlyOnce(">Save category</button>")
         .doesNotContain("Save instructions", "Save color", "Clear field", "Ask AI");
     final String saved = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
     mvc.perform(post(path).session(session).param("categoryId", categoryId)
@@ -1085,7 +1096,7 @@ class MemoryControllerTest {
   }
 
   @Test
-  void showsAllAndTheCurrentCategoryAsRadioChoices(@Autowired MockMvc mvc,
+  void offersAllAndTheCurrentCategoryForLiveFiltering(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {
     final BoardBaseDbo board = register(boards, "choices");
@@ -1093,16 +1104,15 @@ class MemoryControllerTest {
     catalog.createProduct("Dialogs", List.of("UI"), "Restore focus.");
     catalog.createCategory("Testing");
     final String path = "/r/choices/knowledge/entries";
-    final String radio = "type=\"radio\" name=\"category\" value=\"";
     final String all = mvc.perform(get(path)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(all).contains("role=\"radiogroup\"", radio + "\" checked=\"checked\"> All",
-        radio + "Testing\"", radio + "UI\"").doesNotContain("knowledge-filter-category",
-        ">Filter</button>");
+    assertThat(all).contains("data-knowledge-choice", "aria-labelledby=\"entry-category-label\"",
+        "value=\"\" selected=\"selected\">All", "value=\"Testing\"", "value=\"UI\"")
+        .doesNotContain(">Filter</button>");
     final String missing = mvc.perform(get(path).param("category", "Former"))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertThat(missing).contains(radio + "Former\" checked", "No entries match")
-        .doesNotContain(radio + "\" checked");
+    assertThat(missing).contains("value=\"Former\" selected", "No entries match")
+        .doesNotContain("value=\"\" selected");
   }
 
   @Test
@@ -1120,7 +1130,7 @@ class MemoryControllerTest {
         .andExpect(status().isOk()).andExpect(model().attribute("selected", entry))
         .andReturn().getResponse().getContentAsString();
     assertThat(html).contains(selected + "&amp;category=UI&amp;text=FOCUS", "Clear filters",
-        "name=\"text\" value=\"FOCUS\"", "type=\"radio\" name=\"category\" value=\"UI\" checked")
+        "name=\"text\" value=\"FOCUS\"", "value=\"UI\" selected=\"selected\"")
         .doesNotContain(">Menus<", ">Tests<");
     mvc.perform(get(path).param("text", "unknown")).andExpect(status().isOk())
         .andExpect(model().attributeDoesNotExist("selected"))

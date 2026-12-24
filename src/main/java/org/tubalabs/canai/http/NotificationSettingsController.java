@@ -203,7 +203,7 @@ class NotificationSettingsController {
     } catch (final IllegalArgumentException invalid) {
       // The restart-aware form handler keeps the editor open on validation errors.
       if ("1".equals(guarded)) {
-        return IntegrationError.invalid(invalid);
+        return FormError.invalid(invalid);
       }
       if ("Discord".equals(fields.get("provider"))) {
         final ModelAndView page = open(id, Optional.empty(), session);
@@ -216,7 +216,7 @@ class NotificationSettingsController {
           fields.get("provider")) && !fields.getOrDefault("matrixSession", "").isEmpty()
           ? DeliveryFeedback.MATRIX_STORAGE.getMessage() : "Could not update notification storage.";
       if ("1".equals(guarded)) {
-        return IntegrationError.storage(message);
+        return FormError.storage(message);
       }
       redirect.addFlashAttribute("notificationError", message);
     }

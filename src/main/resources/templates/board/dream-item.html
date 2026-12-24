@@ -138,7 +138,7 @@
           <label class="settings-label" th:for="|move-${item.id}|" th:text="${item.proposal() ? 'Merge into' : 'Move to'}"></label>
           <div class="settings-control">
             <select name="destination" th:id="|move-${item.id}|">
-              <option value="">Choose a category</option>
+              <option value="" data-prompt>Choose a category</option>
               <option th:each="name : ${names}" th:unless="${name == f.category}" th:value="${name}" th:text="${name}"></option>
             </select>
             <button class="secondary-action" type="submit" name="choice" formnovalidate
@@ -186,7 +186,7 @@
         <button th:replace="~{layout :: explicitDecision}"></button>
         <label th:for="|reason-${item.id}|">Dismissal reason</label>
         <select name="reason" required th:id="|reason-${item.id}|">
-          <option value="">Select a reason</option>
+          <option value="" data-prompt>Select a reason</option>
           <option th:each="reason : ${reasons}" th:value="${reason.name()}"
                   th:text="${reason.label()}"></option>
         </select>

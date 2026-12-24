@@ -168,9 +168,13 @@ class RegressionDecisionsTest {
       throws Exception {
     final String html = page();
     assertThat(html).contains("Update knowledge", "Fix regression", "Start investigation",
-        "Dismiss finding", "Invalid finding", "Already fixed").doesNotContain("Acknowledge");
+        "Dismiss finding", "Invalid finding", "Already fixed", "data-prompt")
+        .doesNotContain("Acknowledge");
     mvc.perform(choose("REJECT")).andExpect(status().isConflict());
-    mvc.perform(choose("DISMISS")).andExpect(status().isBadRequest());
+    mvc.perform(choose("DISMISS").header("X-Canai-Form", "1"))
+        .andExpect(status().isBadRequest())
+        .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+            .contains("data-error-for=\"reason\""));
     mvc.perform(choose("DISMISS").param("reason", "OTHER")).andExpect(status().isBadRequest());
     mvc.perform(choose("DISMISS").param("reason", "INVALID_FINDING").param("text", "Other"))
         .andExpect(status().isBadRequest());
