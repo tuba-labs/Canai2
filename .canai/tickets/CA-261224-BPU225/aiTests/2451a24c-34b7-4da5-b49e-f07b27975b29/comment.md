@@ -1,0 +1,2 @@
+Exercised discovery and search calls through the MCP SDK and managed relay using KnowledgeSearchContract.
+Observed: Both paths accepted limits of 75 and 100 and returned at most 50 entries per page. Larger integer limits also succeeded.

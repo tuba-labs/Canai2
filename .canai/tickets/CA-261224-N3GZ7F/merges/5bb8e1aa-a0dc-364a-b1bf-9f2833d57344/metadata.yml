@@ -1,0 +1,9 @@
+ticketId: "CA-261224-N3GZ7F"
+id: "5bb8e1aa-a0dc-364a-b1bf-9f2833d57344"
+source: "572361a9b66d192c97a9fdceaf200b7807f0511c"
+inputs:
+  sourceBranch: "canai/CA-261224-N3GZ7F"
+  source: "572361a9b66d192c97a9fdceaf200b7807f0511c"
+  targetBranch: "test"
+  target: "a8d9c287e503c03521a9b90b00de351d39f4425e"
+publicationIteration: 1

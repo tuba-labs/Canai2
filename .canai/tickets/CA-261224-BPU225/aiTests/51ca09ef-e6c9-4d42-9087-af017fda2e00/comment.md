@@ -1,0 +1,2 @@
+Followed nextOffset at a pinned revision and compared every returned ID with the expected ordered sequence through both clients.
+Observed: All 105 unfiltered entries and 102 entries matching the combined kind, category and text filters appeared exactly once in deterministic order. The pinned revision remained stable after the current catalog changed.

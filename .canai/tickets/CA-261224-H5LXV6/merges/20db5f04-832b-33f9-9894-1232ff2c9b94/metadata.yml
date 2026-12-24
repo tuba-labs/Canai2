@@ -1,0 +1,9 @@
+ticketId: "CA-261224-H5LXV6"
+id: "20db5f04-832b-33f9-9894-1232ff2c9b94"
+source: "729afc33746874f41dd4b8d2e9b73b7c4d90ad0f"
+inputs:
+  sourceBranch: "canai/CA-261224-H5LXV6"
+  source: "729afc33746874f41dd4b8d2e9b73b7c4d90ad0f"
+  targetBranch: "test"
+  target: "a8d9c287e503c03521a9b90b00de351d39f4425e"
+publicationIteration: 1

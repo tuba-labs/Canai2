@@ -1,0 +1,1 @@
+Existing valid page sizes and omitted limits retain their current behavior, including the default page size and response fields.

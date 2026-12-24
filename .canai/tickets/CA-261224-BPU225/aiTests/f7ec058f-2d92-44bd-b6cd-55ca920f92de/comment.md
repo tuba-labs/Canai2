@@ -1,0 +1,2 @@
+Checked continuation offsets across oversized requests, valid smaller limits and nonzero starting offsets on both client paths.
+Observed: Oversized requests advanced through offsets 50 and 100. Smaller requests advanced by their returned counts. Final pages omitted nextOffset.

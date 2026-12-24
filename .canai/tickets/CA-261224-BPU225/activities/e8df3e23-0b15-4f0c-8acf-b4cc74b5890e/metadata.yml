@@ -1,0 +1,10 @@
+ticketId: "CA-261224-BPU225"
+id: "e8df3e23-0b15-4f0c-8acf-b4cc74b5890e"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "c369aff0-72b9-47b5-8a92-333c824ffc0a"
+interval:
+  startMs: 310976
+  endMs: 318501
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

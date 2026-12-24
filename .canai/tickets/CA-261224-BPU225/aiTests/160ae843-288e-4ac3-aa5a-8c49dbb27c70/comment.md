@@ -1,0 +1,2 @@
+Checked omitted limits, explicit limits of 1, 17 and 50, response fields and agreement between text and structured responses.
+Observed: The default remained 20 entries. Explicit valid sizes were honored. Revision, entry metadata, optional provenance and continuation fields retained their existing behavior.

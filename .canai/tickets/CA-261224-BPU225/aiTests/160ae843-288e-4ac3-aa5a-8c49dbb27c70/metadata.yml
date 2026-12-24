@@ -1,0 +1,8 @@
+ticketId: "CA-261224-BPU225"
+id: "160ae843-288e-4ac3-aa5a-8c49dbb27c70"
+goalId: "b68ed5f1-58a8-4f72-96ce-d097258eb632"
+implementation:
+  exchange: "c369aff0-72b9-47b5-8a92-333c824ffc0a"
+  source: "b3bcda6b25821422b8c21c79901634e71ef8b356"
+created: "2026-12-24T18:48:57.9469255Z"
+verdict: "PASSED"
