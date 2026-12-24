@@ -1,0 +1,2 @@
+ObservationMigrationTest exercised archived exchanges across category rename, merge, removal and name reuse. Workflow and MCP tests checked pinned revisions and subsequent category edits.
+Observed: Historical observations retained their snapshot-era owners. Reused names did not redirect earlier observations. Missing snapshots left the original records available until restoration.

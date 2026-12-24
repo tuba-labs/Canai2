@@ -1,0 +1,10 @@
+ticketId: "CA-261224-N3GZ7F"
+id: "7c3ccc0f-755d-4dc9-8dee-df692c34d039"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "2ecddb01-1b22-4232-b49d-b626c7eb932e"
+interval:
+  startMs: 0
+  endMs: 7369
+  activity: "OTHER"
+  source: "UNREPORTED"

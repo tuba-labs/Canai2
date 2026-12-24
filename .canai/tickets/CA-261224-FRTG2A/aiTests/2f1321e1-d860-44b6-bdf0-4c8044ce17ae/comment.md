@@ -1,0 +1,2 @@
+CategoryHistoryTest wrote Product knowledge and Lesson observations across multiple exchanges and inspected the resulting files.
+Observed: Entries sharing a category UUID used the same JSON Lines file. New observations created no legacy per-observation files.

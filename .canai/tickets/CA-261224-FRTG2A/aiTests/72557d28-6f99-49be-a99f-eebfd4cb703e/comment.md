@@ -1,0 +1,2 @@
+CategoryHistoryTest raced twelve writer tasks across six exchanges and simulated an interrupted multi-category update before a board checkpoint. BoardSynchronizationTest checked synchronization and recovery interactions.
+Observed: All six exchanges retained unique completed observations. Recovery finished the missing category write, kept the previously written row exactly once and cleared the journal before checkpointing.

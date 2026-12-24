@@ -1,0 +1,10 @@
+ticketId: "CA-261224-FRTG2A"
+id: "0a04d1d5-1934-42db-8c44-0fea12c12b07"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "78142bcf-206d-4e60-9926-749ed1eb4860"
+interval:
+  startMs: 194884
+  endMs: 205426
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

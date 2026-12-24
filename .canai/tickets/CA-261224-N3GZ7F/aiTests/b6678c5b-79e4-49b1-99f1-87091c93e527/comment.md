@@ -1,0 +1,2 @@
+Ran the mixed-findings controller fixture and alternate-name tests against the combined revision.
+Observed: The read-only request included Enemy-OrcDrummer, the Percussion alias, War Drummer alternate name, saved guidance and approved knowledge. Only the relevant new rule entered review. Unrelated, duplicate, technical and unsupported findings were excluded.

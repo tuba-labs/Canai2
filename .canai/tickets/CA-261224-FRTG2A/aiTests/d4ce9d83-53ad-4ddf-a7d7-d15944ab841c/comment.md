@@ -1,0 +1,2 @@
+ObservationMigrationTest compared complete version statistics before migration and after reopening and repeated migration. KnowledgeStatisticsTest and MemoryControllerTest checked usage calculations, ratings and displayed comparisons.
+Observed: Observation identities, timestamps, engines, workflow and version associations were preserved. Used, omitted, unknown and discovered results remained distinct, and the earlier version retained its 50% usage rate and review rating.

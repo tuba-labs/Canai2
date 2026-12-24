@@ -1,0 +1,57 @@
+{
+  "outcome": "implemented",
+  "summary": "Added category-specific Product knowledge discovery with read-only investigation, duplicate filtering, evidence-backed proposals and individual human review. Integrated the latest testing changes and included alternate names from saved category guidance. Unsaved editor changes remain intact.\n\nFinal verification passed. The focused Maven test and Checkstyle run covered 130 tests with zero failures, skips or style violations, including discovery, review persistence, alternate names, classification, Dream workflows, prompt contracts and architecture. Two earlier Maven startup attempts failed before executing tests. Retrying the project wrapper with access to its local cache succeeded.\n\nThe isolated Chrome fixture passed at 320 and 1120 pixels in light and dark themes, covering repeated clicks, progress, successful and empty results, failures, preserved drafts and the review link. Both dark-theme screenshots were inspected. Git diff checks passed and the checkout is clean. No source edits followed verification.\n\nEarlier verification was superseded by the combined checks. AI responses were simulated offline. Live model quality, the full verification suite and manual integrations were not tested. No known implementation issues remain.",
+  "report": {
+    "excitement": "AVERAGE",
+    "paragraphs": [
+      "Open Knowledge → Categories, select a category and choose “Discover domain knowledge about this category”. You can start even when the category has no entries.",
+      "Discovery uses the category’s name, alternate names and saved instructions to look for missing product rules. Your unsaved edits stay intact.",
+      "Follow the results link to Product knowledge → Proposed. Each finding includes supporting evidence and explains the decision it clarifies. Accept or reject findings individually."
+    ],
+    "images": [
+      {
+        "file": "category-discovery.png",
+        "alt": "Category editor showing the discovery button and a link to one new proposal."
+      },
+      {
+        "file": "proposal-evidence.png",
+        "alt": "Product knowledge proposal showing evidence, the decision it clarifies and individual review controls."
+      }
+    ]
+  },
+  "proposedProductKnowledge": [],
+  "lessons": [],
+  "usedKnowledge": [
+    "94fcee0c-503e-34d9-bcaf-145368c82915",
+    "cbfe5144-e235-3762-a0c4-2c28ab31663c",
+    "22ec2745-648a-3ea4-b037-cbf5b607f68d"
+  ],
+  "source": "3f5e8e839d33172b117d3ca3589a66fff11ae6d1",
+  "target": "81c37ab63e4a2e27ffb5e1066f41c30d90331ba0",
+  "goalResults": [
+    {
+      "goalId": "1b68a177-b040-4cc5-a295-b81e368448c2",
+      "verdict": "PASSED",
+      "comment": "Ran the empty-category controller scenario and isolated Chrome checks at 320 and 1120 pixels in both themes.",
+      "observed": "The button appeared for an empty category and fitted the narrow viewport. Discovery submitted only the category identity and session token. Unsaved instructions and color remained unchanged."
+    },
+    {
+      "goalId": "a4d1bee8-a081-434e-907b-5d12e7b68b57",
+      "verdict": "PASSED",
+      "comment": "Ran the mixed-findings controller fixture and alternate-name tests against the combined revision.",
+      "observed": "The read-only request included Enemy-OrcDrummer, the Percussion alias, War Drummer alternate name, saved guidance and approved knowledge. Only the relevant new rule entered review. Unrelated, duplicate, technical and unsupported findings were excluded."
+    },
+    {
+      "goalId": "fd41e609-a6c9-4f4e-86cb-978fea9ef1a5",
+      "verdict": "PASSED",
+      "comment": "Ran proposal persistence, reload, rejection, acceptance, review history and category identity checks. Inspected the rendered review in Chrome.",
+      "observed": "Evidence, source and decision explanation remained available for review. Rejection preserved the catalog. Approval added the reviewed rule to the existing category. No Lessons, categories or instruction changes were created."
+    },
+    {
+      "goalId": "c64561d1-450f-4cf9-a9cc-c3808b442e57",
+      "verdict": "PASSED",
+      "comment": "Ran delayed-response and repeated-click browser checks plus empty-result, invalid-reply and disabled-Knowledge controller scenarios.",
+      "observed": "Progress appeared and repeated clicks produced one request. Successful results linked to Proposed in a new tab. Empty results and failures displayed distinct messages. Controls and focus recovered. Disabling Knowledge removed the action and rejected direct requests."
+    }
+  ]
+}
