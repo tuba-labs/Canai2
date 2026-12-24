@@ -1,9 +1,8 @@
 id: "CA-261224-CXXK5K"
-version: 4
+version: 5
 title: "Add a hamburger menu to each board in the top navigation"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T19:59:47.9688917Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
