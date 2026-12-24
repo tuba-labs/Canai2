@@ -1,0 +1,1 @@
+Before existing local overrides are first published, users are told that repository readers can access published settings, custom prompts and earlier revisions, even if board sharing is already enabled.
