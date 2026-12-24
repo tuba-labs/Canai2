@@ -1,1 +1,1 @@
-http/ticket/TicketAdviceControllerTest.java — Script advice completions and intervening edits. Keep HTTP progress and late reply isolation.
+CanaiApplicationTest.java — Use focused fixtures for setup and tooltip variants. Keep real startup, wiring and storage repair.
