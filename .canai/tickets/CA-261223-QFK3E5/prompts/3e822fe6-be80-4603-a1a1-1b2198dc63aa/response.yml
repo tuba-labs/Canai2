@@ -1,0 +1,18 @@
+ticketId: "CA-261223-QFK3E5"
+id: "3e822fe6-be80-4603-a1a1-1b2198dc63aa"
+successfullyCalled: true
+timestamp: "2026-12-24T00:40:03.6888019Z"
+tokenUse:
+  inputTokens: 7936
+  cachedInputTokens: 0
+  outputTokens: 21
+timing:
+  elapsedMs: 2775
+  testMs: 0
+  commandMs: 0
+  modelMs: 1090
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00080410"

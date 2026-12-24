@@ -1,0 +1,1 @@
+The engine still verifies resume and correction across more than 100 sequential items in one batch.

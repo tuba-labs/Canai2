@@ -1,0 +1,1 @@
+The inventory accounts for every test in the automated Java, manual integration and JavaScript suites, including devlog, and explains which tests need changes and which remain unchanged.

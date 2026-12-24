@@ -1,1 +1,0 @@
-Send, live steering and approvals show one modal from session checks through response completion. Inline progress begins only after a confirmed recoverable handoff. Duplicate submissions and unsafe dismissal are prevented.

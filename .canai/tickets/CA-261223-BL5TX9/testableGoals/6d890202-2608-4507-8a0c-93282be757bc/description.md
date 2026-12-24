@@ -1,1 +1,0 @@
-A wide editable suggestion card shows Mark ready, Skip design and AI tests on the left and Reject suggestion, Edit ticket and Register ticket on the right in one row. There is extra space after Reject suggestion. Edit ticket is secondary and only Register ticket is primary. Narrow cards wrap options first, in keyboard order.

@@ -1,0 +1,22 @@
+id: "CA-261224-4ZGXG8"
+version: 2
+title: "Create a Canai testing skill for writing fast tests with the shared fakes"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+aiTests: true
+created: "2026-12-24T00:41:10.5021612Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

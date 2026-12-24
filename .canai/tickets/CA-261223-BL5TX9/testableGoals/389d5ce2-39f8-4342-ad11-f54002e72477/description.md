@@ -1,1 +1,0 @@
-Each single-choice submission sends the expected name/value once. Filter and save timing remain unchanged. Arrow keys never commit a write, including a priority change or test verdict.

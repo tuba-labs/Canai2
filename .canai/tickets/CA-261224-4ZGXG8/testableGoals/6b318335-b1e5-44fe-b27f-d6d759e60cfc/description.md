@@ -1,0 +1,1 @@
+A worked storage example explains when a real reopen check is necessary and how to verify recovery after an interrupted write.

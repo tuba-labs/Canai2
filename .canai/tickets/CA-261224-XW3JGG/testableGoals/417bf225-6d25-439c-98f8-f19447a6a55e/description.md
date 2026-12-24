@@ -1,0 +1,1 @@
+A small automated on-disk order crossing the 25-item boundary verifies cross-batch persistence and references.

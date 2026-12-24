@@ -1,0 +1,1 @@
+The small on-disk scenario verifies restart recovery and retry safety after a lost acknowledgement.

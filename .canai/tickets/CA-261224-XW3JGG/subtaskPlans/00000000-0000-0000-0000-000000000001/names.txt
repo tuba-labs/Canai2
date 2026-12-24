@@ -1,0 +1,55 @@
+app/ticket/execution/BoardTicketEngineTest.java — Drive workflow variants with scripted Git, tickets and agents. Keep 101-step resume, competing writers, merge evidence and timing safeguards.
+http/investigation/InvestigationControllerTest.java — Replace repeated polling and full chat setup with controlled completions. Keep HTTP access, streaming and review checks.
+board/investigation/CreationLedgerTest.java — Run 1,000 registrations in 40 batches in memory. Keep real cross-batch persistence, lost acknowledgement and restart checks.
+http/ticket/TicketRegistrationControllerTest.java — Test registration rules with seeded boards. Keep request binding, access controls and persisted registration.
+app/ticket/advice/TicketAdviceServiceTest.java — Seed advice scenarios directly. Keep read-only decisions and thread continuity on reopen.
+board/prompts/BoardPromptServiceTest.java — Render prompt variants from in-memory facts. Keep real template inheritance and upgrade checks.
+board/ticket/recovery/TicketRecoveriesTest.java — Exercise recovery eligibility with seeded states. Keep concurrent publication and restart checks.
+board/ticket/persistence/input/FileTicketInputTest.java — Separate typed answer validation from file round trips. Keep version, legacy and reopen coverage.
+board/memories/CategoryConsolidationTest.java — Use seeded links for merge rules. Keep concurrent approval, interrupted writes and durable links.
+app/report/ReportDeliveryTest.java — Control publication and receipt events. Keep handover, lost acknowledgement and persisted retry coverage.
+http/BoardSettingsControllerTest.java — Move settings combinations out of full MVC setup. Keep session, rendering and reload checks.
+http/knowledge/MemoryControllerTest.java — Exercise proposal conflicts and filters on fixtures. Keep HTTP review and archive history.
+http/ticket/TicketAdviceControllerTest.java — Script advice completions and intervening edits. Keep HTTP progress and late reply isolation.
+CanaiApplicationTest.java — Use focused fixtures for setup and tooltip variants. Keep real startup, wiring and storage repair.
+demo/UiDemoApplicationTest.java — Seed dashboard period and board data directly. Keep rendered demo and timing checks.
+integration/notification/matrix/MatrixRoomTest.java — Isolate plain message formatting from device setup. Keep encrypted delivery and restart checks.
+app/dream/DreamWorkflowTest.java — Exercise 31 distinct findings in each of three modes without repeated disk setup. Keep journal recovery.
+app/notification/delivery/OperationalDeliveryTest.java — Seed ticket transitions for alert rules. Keep delivery order and deduplication after restart.
+app/ticket/advice/AdviceOwnershipTest.java — Build conflicting session histories in memory and check that advice stays with its owner.
+board/prompts/InvestigationPromptTest.java — Use isolated chat facts for prompt variants. Keep category reload and retry checks.
+http/ticket/TicketRewriteControllerTest.java — Control timeout and late replies explicitly. Keep registration during a pending rewrite.
+app/usage/UsageYearTest.java — Seed daily summaries for the year view. Keep 365,000 attempts, real catch-up, restart and partial reads.
+app/board/data/BoardSynchronizationTest.java — Script incoming Git changes and retries. Coordinate checkpoints explicitly and keep real index refresh.
+app/board/data/ManualTestHookCoverageTest.java — Use fake ancestry and merge records for coverage, retry and invalidation.
+app/board/data/BoardTicketMaintenanceTest.java — Advance the clock across expiry boundaries and signal scan completion. Keep real index expiry.
+app/dream/RegressionDecisionsTest.java — Script decision outcomes outside repeated web setup. Keep simultaneous fixes and HTTP validation.
+app/notification/delivery/MatrixDeliveryTest.java — Signal receipt and handover phases directly. Preserve delivery ownership across restart.
+app/ticket/cleanup/TicketWorkspaceCleanupTest.java — Control rename and disposal separately to prove when a fix can start.
+board/investigation/InvestigationPromotionTest.java — Use fake allocations for link and chain validation. Keep real interrupted receipt recovery.
+board/memories/CategoryRemovalTest.java — Use seeded entries for removal rules. Keep interrupted moves and deletion recovery on disk.
+app/ticket/advice/FailureAdviceTest.java — Seed failure evidence and cleanup attempts directly to test advice and retry eligibility.
+app/ticket/conversation/TicketConversationLookupTest.java — Test ownership conflicts with in-memory exchanges. Preserve stale round rejection.
+board/prompts/TicketPromptContextTest.java — Use fixed-time ticket snapshots for context variants. Keep attachment ownership and stored history.
+board/ticket/diagnostic/TicketDiagnosticsTest.java — Seed diagnostic inputs directly. Keep unreadable evidence and redaction coverage.
+board/ticket/evidence/TicketHistoryTest.java — Derive history from seeded attempts and events. Keep archive and restart checks.
+board/ticket/persistence/TicketDependenciesTest.java — Exercise cycle and traversal rules on in-memory graphs. Keep real concurrent edits and persistence.
+board/ticket/persistence/TicketTimeLogTest.java — Drive interval calculations with a controlled clock. Keep journal reload at the same instant.
+board/ticket/persistence/testablegoal/FileGoalsTest.java — Use seeded goals for approval choices. Keep persisted iteration history.
+http/CategoryCardTest.java — Use seeded category timestamps for color selection. Keep real merge invalidation.
+http/knowledge/InstructionControllerTest.java — Use a controlled harness timeout for cancellation. Keep the HTTP error contract.
+http/mcp/BoardMcpDrainTest.java — Control lease expiry without waiting on wall time. Keep authenticated timing import and shutdown checks.
+http/ticket/TicketDeletionControllerTest.java — Use in-memory selection and blocker cases. Keep real record deletion and version checks.
+app/agent/AgentRunsTest.java — Trigger agent expiry and shutdown explicitly. Preserve the drain across handover.
+app/ai/HarnessRunManagerTest.java — Use queue admission and release signals instead of timed negative assertions.
+app/restart/RestartAdmissionTest.java — Signal admission and drain directly to prove that permits delay handover.
+app/ticket/execution/WorkDrainTest.java — Coordinate the admitted scan and shutdown without polling JVM thread state.
+board/ticket/persistence/TicketSnapshotTest.java — Signal writer admission and lock release to prove snapshot exclusion with real locking.
+board/ticket/persistence/files/TicketPublicationsTest.java — Coordinate publication and membership changes without sampling JVM thread state.
+http/mcp/AgentBoardTest.java — Use explicit publication and handover signals to prove ordering.
+integration/ai/codex/CodexHarnessTest.java — Use controlled process output for result cases. Keep real fixture child cancellation and log checks.
+integration/ai/codex/CodexQuotaTest.java — Script quota responses in memory. Keep a focused fixture for the standard I/O protocol.
+integration/ai/codex/CodexServerRunTest.java — Replay server messages in process for protocol variants. Keep process shutdown and cancellation coverage.
+src/test/js/investigation-post.test.mjs — Isolate fetch history and session state per scenario. Verify no automatic resubmission after a lost reply.
+src/test/js/restart-forms.test.mjs — Replace incidental fixed delays in progress fixtures with observable events. Keep real browser navigation and streaming.
+scripts/devlog/prepare.test.mjs — Exercise catalog validation without rebuilding Git trees per invalid input. Keep real history and conflict checks.

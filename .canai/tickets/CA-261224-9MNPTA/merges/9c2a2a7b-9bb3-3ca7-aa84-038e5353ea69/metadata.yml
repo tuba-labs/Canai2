@@ -1,0 +1,9 @@
+ticketId: "CA-261224-9MNPTA"
+id: "9c2a2a7b-9bb3-3ca7-aa84-038e5353ea69"
+source: "1cea5dc5f7e3037ea06465ec5c87f764880a78e9"
+inputs:
+  sourceBranch: "canai/CA-261224-9MNPTA"
+  source: "1cea5dc5f7e3037ea06465ec5c87f764880a78e9"
+  targetBranch: "test"
+  target: "4ad986601f966114f29ffcea511d7ad14b809365"
+publicationIteration: 1

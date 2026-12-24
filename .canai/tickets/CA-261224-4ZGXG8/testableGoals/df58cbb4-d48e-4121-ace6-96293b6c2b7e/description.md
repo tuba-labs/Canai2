@@ -1,0 +1,1 @@
+Each fixture example uses an API that exists in this checkout.

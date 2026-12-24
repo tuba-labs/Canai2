@@ -1,1 +1,0 @@
-Release drafts emphasise Save changes when editing and Start release when creating. Reject RC is separated from Approve RC. Template deletion, notification removal or restoration and YouTube disconnection are visually separated from their non-destructive alternatives.

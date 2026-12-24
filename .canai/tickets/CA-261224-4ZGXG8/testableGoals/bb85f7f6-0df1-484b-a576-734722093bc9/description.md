@@ -1,0 +1,1 @@
+AGENTS.md links test authors and reviewers to the testing skill without changing verification rules.
