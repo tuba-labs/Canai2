@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Edit and track ordered subtasks as expandable rows on the parent ticket</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-24T01:26:53.670799800Z">24 Dec 2026 · 01:26 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Edit and track ordered subtasks as expandable rows on the parent ticket</h1>
+    <div class="meta">
+      <span>CA-261224-GPDETG</span>
+      <a href="CA-261224-GPDETG-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Sequential tickets now use numbered, expandable rows. Add a subtask, enter its title or paste multiple titles on separate lines. Keep shared instructions in Description.</p>
+      <p>Before execution, expand a row to rename, move or remove it using the mouse or keyboard. Large lists have page controls and a shortcut to the last row.</p>
+      <p>During execution and after completion, expand any row to inspect its attempts, checks, failures and commits. Repeated titles retain separate histories, and items needing no changes show their verification results without a commit.</p>
+      
+      <figure>
+        <a href="CA-261224-GPDETG-1-0.png">
+          <img src="CA-261224-GPDETG-1-0.png" alt="Ordered subtask editor with the second row expanded to rename, move or remove it.">
+        </a>
+        <figcaption>Ordered subtask editor with the second row expanded to rename, move or remove it.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261224-GPDETG-1-1.png">
+          <img src="CA-261224-GPDETG-1-1.png" alt="Running sequence showing separate histories for duplicate titles, a successful retry, a no-change result and the current row.">
+        </a>
+        <figcaption>Running sequence showing separate histories for duplicate titles, a successful retry, a no-change result and the current row.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-24T01:26:51.272620100Z">24 Dec 2026 · 01:26 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A new Sequential ticket in Git view uses numbered, expandable rows as the primary subtask editor, with the title as the only editable subtask field.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The parent Description is the sole place to enter instructions for the subtasks.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Pasting Delta, Alpha and Delta on separate lines with surrounding whitespace and an intervening blank line yields exactly those three trimmed titles in order.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>After adding, renaming, moving and removing rows using pointer controls in To do, reopening the saved ticket shows the resulting ordered titles.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A keyboard user can add, rename, remove and reorder rows without using a pointer or dragging.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A failed form validation preserves the ordered titles entered so far.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Opening an AI-generated Sequential draft in the editor shows its proposed titles in order.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An existing Sequential ticket shows its saved titles in order with each row’s prior execution history intact.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Users can paste, save and reopen a 30,000-item list and navigate to its last row.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The board shows one parent card with progress for the sequence and no separate subtask cards.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Subtask rows remain read-only but expandable in Running, Test and Done.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A running ticket identifies the current row and shows each row’s status and attempt count.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Expanding a retried row shows each attempt’s outcome, verification evidence, any failure details and any associated Git commits.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Two identically titled rows show only their own attempt histories.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A “No change required” item counts as completed and shows its check results without a commit.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Subtasks execute in order on one branch.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing recovery actions remain available under the same conditions as before.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Testing verifies the sequence as a whole.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A sequence eligible under the existing rules has one final testing merge; an ineligible sequence has none.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>No testing merge is required when every item finishes with “No change required”.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
