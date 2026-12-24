@@ -1,0 +1,16 @@
+ticketId: "CA-261224-GPDETG"
+id: "1798234f-28d7-46ba-b78a-eb26afef5ee1"
+timing:
+  started: "2026-12-24T00:57:44.070375500Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CLASSIFICATION: 3229
+    FIRST_INVOCATION: 6838
+    LAUNCH: 14
+    FETCH: 2006
+    WORKSPACE: 4315
+    CHECKOUT: 346
+    SCHEDULING: 0
+    PROMPT: 347
+    INVOCATION: 10639

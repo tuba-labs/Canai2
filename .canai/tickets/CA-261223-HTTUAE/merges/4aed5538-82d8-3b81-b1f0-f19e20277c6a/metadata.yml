@@ -1,0 +1,9 @@
+ticketId: "CA-261223-HTTUAE"
+id: "4aed5538-82d8-3b81-b1f0-f19e20277c6a"
+source: "af747c29ea11565dd4795fac0ae519a23e9efb3a"
+inputs:
+  sourceBranch: "canai/CA-261223-HTTUAE"
+  source: "af747c29ea11565dd4795fac0ae519a23e9efb3a"
+  targetBranch: "test"
+  target: "ed510b3db9b5dc870f9536120f2534f1fa5a2e9d"
+publicationIteration: 1

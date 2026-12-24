@@ -1,8 +1,9 @@
 id: "CA-261224-GPDETG"
-version: 2
+version: 3
 title: "Edit and track ordered subtasks as expandable rows on the parent ticket"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T00:57:32.6352001Z"

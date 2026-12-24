@@ -1,0 +1,13 @@
+ticketId: "CA-261224-GPDETG"
+id: "add31e48-0e97-4863-be1b-1e771d67f582"
+timing:
+  started: "2026-12-24T00:57:44.070375500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 6838
+    LAUNCH: 12
+    PROMPT: 217
+    INVOCATION: 6838
+    MODEL_REQUEST: 8626
+    STARTUP: 1788
