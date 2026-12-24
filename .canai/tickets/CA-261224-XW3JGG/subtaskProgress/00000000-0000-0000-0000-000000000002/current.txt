@@ -1,1 +1,1 @@
-board/ticket/persistence/input/FileTicketInputTest.java — Separate typed answer validation from file round trips. Keep version, legacy and reopen coverage.
+board/memories/CategoryConsolidationTest.java — Use seeded links for merge rules. Keep concurrent approval, interrupted writes and durable links.
