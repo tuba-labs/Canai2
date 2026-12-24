@@ -116,7 +116,9 @@
       <input type="hidden" name="version" th:value="${editorVersion}">
       <input type="hidden" name="childrenRevision" th:value="${childrenRevision}">
     </th:block>
-    <template th:replace="~{fragments/engine-choice :: models}"></template>
+    <th:block th:unless="${writeProtected}">
+      <template th:replace="~{fragments/engine-choice :: models}"></template>
+    </th:block>
     <p class="board-form-error" role="alert" th:if="${ticketError != null}"
        th:text="${ticketError}"></p>
     <div class="ticket-editor-layout">
@@ -189,10 +191,23 @@
       </fieldset>
       <aside class="ticket-editor-sidebar" aria-label="Ticket details">
         <div class="settings-group">
-          <div class="settings-row" th:with="invalid=${#fields.hasErrors('priority')}">
+          <th:block th:if="${writeProtected}">
+            <dl class="settings-row">
+              <dt class="settings-label">Priority</dt>
+              <dd class="settings-control" th:text="${#strings.capitalize(#strings.toLowerCase(form.priority))}"></dd>
+            </dl>
+            <dl class="settings-row">
+              <dt class="settings-label">Card color</dt>
+              <dd class="settings-control">
+                <span th:text="${form.color.isEmpty() ? 'Automatic' : #strings.capitalize(#strings.toLowerCase(form.color))}"></span>
+                <p th:replace="~{:: colorHelp}"></p>
+              </dd>
+            </dl>
+          </th:block>
+          <div class="settings-row" th:unless="${writeProtected}" th:with="invalid=${#fields.hasErrors('priority')}">
             <label class="settings-label" for="ticket-priority">Priority</label>
             <div class="settings-control">
-              <select id="ticket-priority" name="priority" required th:disabled="${writeProtected == true}"
+              <select id="ticket-priority" name="priority" required
                       th:attr="aria-invalid=${invalid ? 'true' : null},
                                aria-describedby=${invalid ? 'ticket-priority-error' : null}">
                 <button type="button"><selectedcontent></selectedcontent></button>
@@ -207,12 +222,12 @@
                  th:if="${invalid}">Choose one of the available priorities.</p>
             </div>
           </div>
-          <div class="settings-row">
+          <div class="settings-row" th:unless="${writeProtected}">
             <label class="settings-label" for="card-color">Card color</label>
             <div class="settings-control">
-              <select th:replace="~{fragments/card-color :: picker(${form.color}, 'Automatic', ${writeProtected == true})}"></select>
+              <select th:replace="~{fragments/card-color :: picker(${form.color}, 'Automatic', false)}"></select>
               <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('color')}">Choose an available color.</p>
-              <p id="ticket-color-help" class="settings-note">Automatic uses the first linked category with a color.</p>
+              <p th:fragment="colorHelp" id="ticket-color-help" class="settings-note">Automatic uses the first linked category with a color.</p>
             </div>
           </div>
         </div>
@@ -438,17 +453,12 @@
       <p class="settings-note field-error" role="status" th:if="${engineDefaultsUnavailable}">
         Could not load the board's engine defaults.
       </p>
-      <th:block th:if="${form.ticketType != 'DREAMING'}">
-      <div th:replace="~{fragments/engine-choice :: engine(
-           ${form.ticketType == 'CODE_HEALTH' ? 'Investigation' : 'Design'},
-           'Design', 'designEngine', null, false, 'board', null)}"></div>
-      <div th:replace="~{fragments/engine-choice :: engine(
-           'Implementation', 'Implementation', 'implementationEngine', null, false, 'board', null)}"></div>
+      <th:block th:if="${form.ticketType != 'DREAMING' && (writeProtected != true || form.ticketType != 'MICRO_IMPLEMENTATION')}">
+        <div th:replace="~{fragments/ticket-engine :: engine('Design', 'designEngine', ${form.designEngine})}"></div>
       </th:block>
-      <th:block th:if="${form.ticketType == 'DREAMING'}">
-        <div th:replace="~{fragments/engine-choice :: engine(
-           'Investigation', 'Investigation', 'implementationEngine', null, false, 'board', null)}"></div>
-      </th:block>
+      <div th:replace="~{fragments/ticket-engine :: engine(
+           ${form.ticketType == 'DREAMING' ? 'Investigation' : 'Implementation'},
+           'implementationEngine', ${form.implementationEngine})}"></div>
       </fieldset>
     </details>
     <div class="settings-actions ticket-registration-actions" th:unless="${writeProtected}">
@@ -520,7 +530,7 @@
 <script type="module" th:src="@{/board-settings.js}"></script>
 <script type="module" th:src="@{/knowledge-editor.js}" th:if="${productReviews != null}"></script>
 <script type="module" th:src="@{/ticket-dependencies.js}" th:unless="${writeProtected}"></script>
-<script type="module" th:src="@{/ticket-maintenance.js}"></script>
+<script type="module" th:src="@{/ticket-maintenance.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-branch.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-categories.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-goals.js}" th:if="${writeProtected != true || (feedback != null && feedback.aiFailure())}"></script>
