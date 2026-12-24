@@ -1,0 +1,10 @@
+ticketId: "CA-261224-METQ28"
+id: "75c30c1c-d68a-4094-ad5d-928368126fef"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-24T19:11:50.3375565Z"
+contextRevision: "fefe151b9a0b6d68d0aa3cd68b3a49ebd64ef60a"

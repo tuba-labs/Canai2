@@ -1,0 +1,1 @@
+Read-only choice values remain legible without overlapping controls in light and dark themes, including at narrow widths.

@@ -1,0 +1,13 @@
+ticketId: "CA-261224-6PUKH5"
+id: "a251afb4-1fbc-4fd5-9e25-26cfaa6d1cf0"
+timing:
+  started: "2026-12-24T19:10:34.176572600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 7433
+    STARTUP: 2019
+    MODEL_REQUEST: 9452
+    INVOCATION: 7433
+    LAUNCH: 29
+    PROMPT: 206

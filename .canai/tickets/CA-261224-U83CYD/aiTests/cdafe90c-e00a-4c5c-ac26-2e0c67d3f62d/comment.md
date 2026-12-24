@@ -1,0 +1,2 @@
+The Windows integration scenario exercised ordinary, overlapping, repeated same-revision and scheduled deployments and asserted the retained JAR paths.
+Observed: Successful deployments removed superseded builds and retained only the activated application and any distinct live agent release. No rollback-only JAR remained.

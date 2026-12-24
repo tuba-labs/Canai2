@@ -1,0 +1,2 @@
+Exercised failed builds, readiness and activation failures, interrupted publication, failed upgrades and an unfinished upgrade receipt.
+Observed: Failures preserved the required artifacts and serving owner. An unverified upgrade deferred cleanup. Successful recovery subsequently removed obsolete releases.

@@ -1,0 +1,24 @@
+id: "CA-261224-METQ28"
+version: 2
+title: "Scroll in board settings should only scroll the viewport leaving the top menu\
+  \ were canai and the boards are frozen at the top"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-24T19:11:09.3124036Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

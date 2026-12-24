@@ -1,0 +1,2 @@
+Exercised overlapping launcher requests, a competing check during upgrade, a stale owner request and an invalid agent JAR location.
+Observed: Competing and stale requests could not perform cleanup. An uncertain agent location produced a deferral diagnostic and preserved the release files.
