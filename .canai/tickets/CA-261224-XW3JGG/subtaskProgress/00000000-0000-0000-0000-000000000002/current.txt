@@ -1,1 +1,1 @@
-http/ticket/TicketDeletionControllerTest.java — Use in-memory selection and blocker cases. Keep real record deletion and version checks.
+app/agent/AgentRunsTest.java — Trigger agent expiry and shutdown explicitly. Preserve the drain across handover.
