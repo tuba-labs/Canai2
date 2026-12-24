@@ -1,0 +1,2 @@
+Chrome checked default order, clicked Maximum and Total, then sorted a selection spanning multiple pages.
+Observed: The 5 s test ranked above the 4 s average by default. Both Maximum and Total put the 2 s and 6 s pair first. A later-page test moved to first by total.

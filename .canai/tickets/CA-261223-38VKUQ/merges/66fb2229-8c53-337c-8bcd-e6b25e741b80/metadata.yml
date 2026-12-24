@@ -1,0 +1,14 @@
+ticketId: "CA-261223-38VKUQ"
+id: "66fb2229-8c53-337c-8bcd-e6b25e741b80"
+source: "8aa63b9d2ff69ba2ff319e5069963436a8bcff58"
+inputs:
+  sourceBranch: "canai/CA-261223-38VKUQ"
+  source: "8aa63b9d2ff69ba2ff319e5069963436a8bcff58"
+  targetBranch: "test"
+  target: "cd379ef1f00754565f1c203621b364771bc97ea0"
+verified: "718f10252ade43dad9995eb757893dd39aa814a1"
+reportExchange: "342ae810-ddc6-4347-a70b-e5ee6c21f506"
+implementation:
+  exchange: "342ae810-ddc6-4347-a70b-e5ee6c21f506"
+  source: "8aa63b9d2ff69ba2ff319e5069963436a8bcff58"
+publicationIteration: 1

@@ -1,0 +1,2 @@
+BoardMcpDrainTest delivered the same import twice, then rewrote the XML for a new run. TestTimingSessionTest also reopened a delivered run.
+Observed: Replay kept each case at one run. A fresh run with identical durations raised each count to two.

@@ -1,0 +1,15 @@
+ticketId: "CA-261223-38VKUQ"
+id: "342ae810-ddc6-4347-a70b-e5ee6c21f506"
+successfullyCalled: true
+timestamp: "2026-12-24T00:20:12.5358895Z"
+tokenUse:
+  inputTokens: 26106206
+  cachedInputTokens: 25871686
+  outputTokens: 46833
+sessionId: "01a2a547-389b-7000-b3b1-ec5185af76e9"
+timing:
+  elapsedMs: 2378078
+  testMs: 877924
+  commandMs: 162757
+  modelMs: 889247
+  resourceWaitMs: 0

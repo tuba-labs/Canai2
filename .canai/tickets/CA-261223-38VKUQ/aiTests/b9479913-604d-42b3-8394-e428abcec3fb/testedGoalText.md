@@ -1,0 +1,1 @@
+Replaying a report leaves the count unchanged, while a fresh rerun with the same duration increases it by one.

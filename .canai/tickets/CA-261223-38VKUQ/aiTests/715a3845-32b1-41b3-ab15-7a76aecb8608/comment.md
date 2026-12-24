@@ -1,0 +1,2 @@
+TestTimingHistoryTest reopened local usage history after reporting 2 s and 6 s. Chrome checked the same values in a demo Dashboard.
+Observed: The test showed 2 runs, 4 s average, 6 s maximum and 8 s total.

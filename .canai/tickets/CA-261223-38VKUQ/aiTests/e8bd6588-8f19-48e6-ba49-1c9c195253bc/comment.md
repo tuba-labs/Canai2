@@ -1,0 +1,2 @@
+TestTimingHistoryTest checked two boards, a UTC boundary and all five usage filters. Chrome changed period and category and refreshed the demo Dashboard.
+Observed: The 15-minute selection kept just the 6 s run. Category selection removed unrelated rows. The other board’s 99 s measurement stayed separate.

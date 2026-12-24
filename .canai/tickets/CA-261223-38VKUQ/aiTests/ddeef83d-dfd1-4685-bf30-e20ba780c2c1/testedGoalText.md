@@ -1,0 +1,1 @@
+With AI goal verification off, an agent running a fast passing test and a timed failure in one Surefire suite reports both cases’ measured durations.

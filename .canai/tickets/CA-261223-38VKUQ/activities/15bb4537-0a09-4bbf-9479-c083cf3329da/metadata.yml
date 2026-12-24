@@ -1,0 +1,10 @@
+ticketId: "CA-261223-38VKUQ"
+id: "15bb4537-0a09-4bbf-9479-c083cf3329da"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "342ae810-ddc6-4347-a70b-e5ee6c21f506"
+interval:
+  startMs: 704285
+  endMs: 714905
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

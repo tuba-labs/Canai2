@@ -1,0 +1,1 @@
+By default, a test with one 5 s run ranks above a test averaging 4 s across runs of 2 s and 6 s. Sorting by maximum or total reverses their order.
