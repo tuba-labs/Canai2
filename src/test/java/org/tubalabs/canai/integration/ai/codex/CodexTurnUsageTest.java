@@ -36,6 +36,44 @@ class CodexTurnUsageTest {
   }
 
   @Test
+  void replayCanAddTheMissingSplitWithoutRepeatingTheLastCall() throws IOException {
+    final JsonNode partial = json.readTree("""
+        {"total":{"inputTokens":150,"outputTokens":10},
+         "last":{"inputTokens":10,"cachedInputTokens":5,"outputTokens":1}}
+        """);
+    turn.resume(update(100, 50, 5));
+    turn.update(partial);
+    turn.update(update(150, 80, 10));
+    turn.update(partial);
+    assertThat(turn.usage()).contains(new TokenUsage(50, OptionalLong.of(30), 5));
+  }
+
+  @Test
+  void missingIntermediateSplitCannotHideACacheReset() throws IOException {
+    turn.resume(update(100, 50, 5));
+    turn.update(update(150, 80, 10));
+    turn.update(json.readTree("""
+        {"total":{"inputTokens":170,"outputTokens":12}}
+        """));
+    turn.update(update(190, 75, 14));
+    assertThat(turn.usage()).contains(new TokenUsage(90, OptionalLong.empty(), 9));
+    assertThat(turn.reconcile(new TokenUsage(90, OptionalLong.of(25), 9)))
+        .contains(new TokenUsage(90, OptionalLong.empty(), 9));
+  }
+
+  @Test
+  void completionCannotOverrideAnEarlierConfirmedCacheCount() throws IOException {
+    turn.resume(update(100, 50, 5));
+    turn.update(update(150, 80, 10));
+    turn.update(json.readTree("""
+        {"total":{"inputTokens":170,"outputTokens":12}}
+        """));
+    final TokenUsage unknown = new TokenUsage(70, OptionalLong.empty(), 7);
+    assertThat(turn.reconcile(new TokenUsage(170, OptionalLong.of(75), 12))).contains(unknown);
+    assertThat(turn.reconcile(new TokenUsage(70, OptionalLong.of(25), 7))).contains(unknown);
+  }
+
+  @Test
   void resetAfterAValidSampleCannotBeHiddenByALaterIncrease() throws IOException {
     final List<TokenUsage> observed = new ArrayList<>();
     turn.observe(observed::add);

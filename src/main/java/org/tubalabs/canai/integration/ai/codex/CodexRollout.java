@@ -32,27 +32,44 @@ record CodexRollout(CodexSessions sessions, UUID parent, long offset, TokenUsage
         } else {
           lines.readLine(); // Skip the partial record at the start of the tail.
         }
-        Optional<TokenUsage> latest = Optional.empty();
-        boolean complete = false;
-        for (JsonNode event; (event = sessions.next(lines)) != null; ) {
-          switch (event.path("type").asText()) {
-            case "task_started" -> {
-              complete = false;
-              latest = Optional.empty();
-            }
-            case "token_count" -> latest = CodexUsage.read(event.path("info")
-                .path("total_token_usage"));
-            case "task_complete" -> complete = true;
-            default -> { }
-          }
-        }
-        return complete && Files.size(path) == offset
+        final Optional<TokenUsage> latest = latest(sessions, lines, start > 0);
+        return Files.size(path) == offset
             ? latest.map(value -> new CodexRollout(sessions, id, offset, value)) : Optional.empty();
       }
     } catch (final IOException | RuntimeException unavailable) {
       // Optional measurements must never block a launch or expose session contents in logs.
       return Optional.empty();
     }
+  }
+
+  private static Optional<TokenUsage> latest(CodexSessions sessions, BufferedReader lines,
+      boolean partial) throws IOException {
+    Optional<TokenUsage> latest = Optional.empty();
+    String started = null;
+    boolean complete = false;
+    for (JsonNode event; (event = sessions.next(lines)) != null; ) {
+      final String id = event.path("turn_id").asText("");
+      switch (event.path("type").asText()) {
+        case "task_started" -> {
+          started = id;
+          complete = false;
+          latest = Optional.empty();
+        }
+        case "token_count" -> {
+          final Optional<TokenUsage> count = CodexUsage.read(event.path("info")
+              .path("total_token_usage"));
+          if (complete && !latest.equals(count)) {
+            return Optional.empty();
+          }
+          latest = count;
+        }
+        // A long turn can start before the tail. Never ignore a visible turn mismatch.
+        case "task_complete" -> complete = !id.isBlank()
+            && (started == null ? partial : id.equals(started));
+        default -> { }
+      }
+    }
+    return complete ? latest : Optional.empty();
   }
 
   Optional<TokenUsage> delta(UUID thread, TokenUsage completion) {

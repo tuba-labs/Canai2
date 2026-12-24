@@ -69,6 +69,19 @@ class BoardUsageTest {
   }
 
   @Test
+  void contradictoryCompletionKeepsOnlyConfirmedInputAndOutput() {
+    final RunCounters counters = new RunCounters();
+    counters.sample(10, new TokenUsage(100, OptionalLong.of(80), 10));
+    counters.sample(20, new TokenUsage(120, OptionalLong.empty(), 15));
+    final Sample unknown = new Sample(30, new TokenUsage(150, OptionalLong.empty(), 20));
+    for (final long cached : List.of(60L, 140L)) {
+      final TokenUsage total = new TokenUsage(150, OptionalLong.of(cached), 20);
+      assertThat(UsageCollector.finish(counters.snapshot(), 30, Optional.of(total)).samples())
+          .containsExactly(unknown);
+    }
+  }
+
+  @Test
   void incrementalUsageAndCompletionReconcileAcrossMidnightAndPartialHours() throws IOException {
     final BoardUsage usage = new BoardUsage(root);
     final RunCounters counters = new RunCounters();

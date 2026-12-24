@@ -114,6 +114,25 @@ class CodexUsageTest {
   }
 
   @Test
+  void completionCanSupplyTheMissingCacheSplitInEitherCounterDomain() throws Exception {
+    session(parent, null, tokens(200, 160, 30));
+    final String end = "{\"input_tokens\":250,\"output_tokens\":38}";
+    final TokenUsage expected = new TokenUsage(50, OptionalLong.of(20), 8);
+    assertThat(run(parent, child, end, tokens(250, 180, 38)).usage()).contains(expected);
+    assertThat(run(parent, UUID.randomUUID(), end, tokens(50, 20, 8)).usage()).contains(expected);
+  }
+
+  @Test
+  void parentCompletionMustCloseTheMeasuredTurn() throws Exception {
+    session(parent, null, tokens(200, 160, 30));
+    Files.writeString(file(parent), Files.readString(file(parent))
+        .replace("\"task_complete\",\"turn_id\":\"task\"",
+            "\"task_complete\",\"turn_id\":\"other\""));
+    final String end = tokens(250, 180, 38);
+    assertThat(run(parent, child, end, end).usage()).isEmpty();
+  }
+
+  @Test
   void noBorrowingFromAnotherSessionOrFromBeforeAMissingLastTurn() throws Exception {
     session(parent, null, tokens(20, 10, 4));
     final String end = tokens(30, 15, 8);

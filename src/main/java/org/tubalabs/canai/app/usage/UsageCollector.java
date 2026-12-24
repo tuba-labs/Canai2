@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -133,12 +134,27 @@ public final class UsageCollector {
     } else if (completion.get().cachedInputTokens().isPresent()
         && remaining.get().cachedInputTokens().isEmpty()) {
       // The final cache split cannot be distributed reliably over the earlier timestamps.
+      remaining = completion.map(total -> reconcileCache(total, samples));
       samples.clear();
-      remaining = completion;
     }
     remaining.filter(delta -> samples.isEmpty()
             || delta.inputTokens() > 0 || delta.outputTokens() > 0)
         .ifPresent(delta -> samples.add(new Sample(end, delta)));
     return new RunUsage(samples, live.tools(), live.internal(), live.skills(), live.toolFailures());
+  }
+
+  private static TokenUsage reconcileCache(TokenUsage total, List<Sample> samples) {
+    long cached = total.cachedInputTokens().orElseThrow();
+    long uncached = total.uncachedInputTokens();
+    for (final Sample sample : samples) {
+      final TokenUsage tokens = sample.tokens();
+      if (tokens.cachedInputTokens().isPresent()) {
+        cached -= tokens.cachedInputTokens().getAsLong();
+        uncached -= tokens.uncachedInputTokens();
+      }
+    }
+    // Both parts of a valid completion must cover every known part of the live samples.
+    return cached >= 0 && uncached >= 0 ? total
+        : new TokenUsage(total.inputTokens(), OptionalLong.empty(), total.outputTokens());
   }
 }

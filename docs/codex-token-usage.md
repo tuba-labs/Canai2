@@ -7,8 +7,8 @@ The cache split affects the estimated cost. Context window occupancy is separate
 ## Where counting starts
 
 - A new conversation starts at zero. A warmed repository map also starts at zero.
-  Setup injects text without submitting a model turn. The first task pays for
-  processing that text, even though Codex resumes the prepared child.
+  Setup injects text without submitting a model turn. The first task includes
+  the cost of processing that text, even though Codex resumes the prepared child.
 - An investigation follow-up resumes a saved conversation. The streaming app
   server reports cumulative totals and a last model call. Canai subtracts the
   historical total once. If the server omits that notification, the first
@@ -16,7 +16,7 @@ The cache split affects the estimated cost. Context window occupancy is separate
   calls cannot replace a missing first measurement.
 - An investigation-to-ticket fork and each independent draft review inherit
   the immediate parent's total. Before command-line execution Canai reads the
-  explicitly requested session's latest token count and byte length. It checks
+  explicitly requested session's latest completed turn and byte length. It checks
   the returned child's identity, parent and history boundary. For a resume it
   reads the new portion of the same session. One completed turn must reconcile
   with the command's completion, whether that reports the cumulative total or
@@ -25,10 +25,12 @@ The cache split affects the estimated cost. Context window occupancy is separate
 
 Only measurements leave the adapter. The session files are read locally and
 remain unchanged by accounting. Missing, ambiguous or incompatible session
-telemetry can leave usage unknown without losing the answer. A reset stops
-counting. Already confirmed live samples can remain in dashboard history.
-Unknown cache usage stays unknown. Existing cost estimates treat input with
-an unknown cache split as uncached.
+telemetry can leave usage unknown without losing the answer. An input or output
+reset stops counting. Already confirmed live samples can remain in dashboard
+history. A missing cache count can be filled in by a matching repeat or final
+report. If the cached or uncached count falls, even across a gap, the split
+remains unknown. Existing cost estimates treat input with an unknown cache
+split as uncached.
 
 Live samples are differences between successive totals for one execution.
 Only the unsampled remainder belongs at completion. If the cache split first

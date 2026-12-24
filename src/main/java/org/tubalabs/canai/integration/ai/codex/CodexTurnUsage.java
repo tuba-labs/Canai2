@@ -10,6 +10,7 @@ import org.tubalabs.canai.integration.ai.TokenUsage;
 final class CodexTurnUsage {
   private TokenUsage baseline;
   private TokenUsage previous;
+  private TokenUsage lastWithCache;
   private boolean uncertain;
   private boolean cacheReset;
   private Consumer<TokenUsage> observer = ignored -> {};
@@ -41,7 +42,7 @@ final class CodexTurnUsage {
   }
 
   synchronized void update(Optional<TokenUsage> total, Optional<TokenUsage> last) {
-    if (uncertain || total.isPresent() && total.get().equals(previous)) {
+    if (uncertain) {
       return;
     }
     if (total.isEmpty()) {
@@ -49,7 +50,11 @@ final class CodexTurnUsage {
       return;
     }
     final TokenUsage current = total.orElseThrow();
-    if (previous == null && current.equals(baseline) && last.isPresent()
+    if (previous != null && matches(current, previous)
+        && (previous.cachedInputTokens().isPresent() || current.cachedInputTokens().isEmpty())) {
+      return;
+    }
+    if (previous == null && baseline != null && matches(current, baseline) && last.isPresent()
         && (last.get().inputTokens() > 0 || last.get().outputTokens() > 0)) {
       // A replay of the last historical call has not advanced any counters.
       return;
@@ -69,20 +74,27 @@ final class CodexTurnUsage {
 
   private boolean consistent(TokenUsage current, Optional<TokenUsage> last) {
     final TokenUsage earlier = previous == null ? baseline : previous;
-    final Optional<TokenUsage> advance = difference(current, earlier);
-    return advance.isPresent()
-        && (last.isEmpty() || difference(advance.get(), last.get()).isPresent());
+    final Optional<TokenUsage> advance = current.since(earlier);
+    if (current.cachedInputTokens().isPresent()) {
+      cacheReset |= contradictsCache(current, lastWithCache == null ? baseline : lastWithCache);
+      lastWithCache = current;
+    }
+    if (advance.isEmpty()) {
+      return false;
+    }
+    final TokenUsage delta = advance.get();
+    // A repeated report can fill in a split without a second model call.
+    if (last.isEmpty() || delta.inputTokens() == 0 && delta.outputTokens() == 0) {
+      return true;
+    }
+    cacheReset |= contradictsCache(delta, last.get());
+    return delta.since(last.get()).isPresent();
   }
 
-  private Optional<TokenUsage> difference(TokenUsage total, TokenUsage part) {
-    final Optional<TokenUsage> delta = total.since(part);
-    // A cache regression can still be above the original baseline. Do not recover a split
-    // from later totals after a contradiction. A merely omitted intermediate split is harmless.
-    if (total.cachedInputTokens().isPresent() && part.cachedInputTokens().isPresent()
-        && delta.isPresent() && delta.get().cachedInputTokens().isEmpty()) {
-      cacheReset = true;
-    }
-    return delta;
+  // An omitted split is harmless. Compare against the last known count across any gaps.
+  private static boolean contradictsCache(TokenUsage total, TokenUsage part) {
+    return total.cachedInputTokens().isPresent() && part.cachedInputTokens().isPresent()
+        && total.since(part).filter(delta -> delta.cachedInputTokens().isEmpty()).isPresent();
   }
 
   Optional<TokenUsage> usage() {
@@ -95,7 +107,26 @@ final class CodexTurnUsage {
 
   // An exec completion may echo the session total or already be scoped to this turn.
   Optional<TokenUsage> reconcile(TokenUsage completion) {
-    return usage().filter(delta -> matches(completion, previous) || matches(completion, delta));
+    final Optional<TokenUsage> measured = usage();
+    if (measured.isEmpty()) {
+      return measured;
+    }
+    final boolean cumulative = matches(completion, previous);
+    if (!cumulative && !matches(completion, measured.get())) {
+      return Optional.empty();
+    }
+    if (cacheReset || measured.get().cachedInputTokens().isPresent()
+        || completion.cachedInputTokens().isEmpty()) {
+      return measured;
+    }
+    if (lastWithCache != null) {
+      final TokenUsage earlier = cumulative ? lastWithCache
+          : lastWithCache.since(baseline).orElseThrow();
+      if (contradictsCache(completion, earlier)) {
+        return measured;
+      }
+    }
+    return cumulative ? completion.since(baseline) : Optional.of(completion);
   }
 
   private static boolean matches(TokenUsage reported, TokenUsage expected) {
