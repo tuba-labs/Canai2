@@ -157,16 +157,18 @@
     </th:block>
     <h3 th:text="|Estimated cost · ${cost.amount}|"></h3>
     <p class="settings-note" th:text="${cost.basis}"></p>
-    <table th:unless="${#lists.isEmpty(cost.charges)}">
-      <thead><tr><th>Usage</th><th>Tokens</th><th>USD per million</th><th>Cost</th></tr></thead>
-      <tbody>
-      <tr th:each="charge : ${cost.charges}">
-        <th scope="row" th:text="${charge.label}"></th>
-        <td th:text="${charge.tokens}"></td><td th:text="${charge.rate}"></td>
-        <td th:text="${charge.cost}"></td>
-      </tr>
-      </tbody>
-    </table>
+    <div class="stat-scroll" th:unless="${#lists.isEmpty(cost.charges)}">
+      <table>
+        <thead><tr><th>Usage</th><th>Tokens</th><th>USD per million</th><th>Cost</th></tr></thead>
+        <tbody>
+        <tr th:each="charge : ${cost.charges}">
+          <th scope="row" th:text="${charge.label}"></th>
+          <td th:text="${charge.tokens}"></td><td th:text="${charge.rate}"></td>
+          <td th:text="${charge.cost}"></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
     <p class="settings-note" th:unless="${#lists.isEmpty(cost.charges)}">
       Input includes cached tokens. The input charge covers only uncached tokens.
       <span th:if="${cost.assumedUncached}">Cached input unknown. All input treated as uncached.</span>

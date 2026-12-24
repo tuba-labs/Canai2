@@ -1,4 +1,4 @@
-import { bindPeriod, selectionParams } from "./dashboard-period.js";
+import { bindPeriod, rejectedPeriod, selectionParams } from "./dashboard-period.js";
 import { resources } from "./dashboard-resources.js";
 import { coverage, intervals, readings, stamp } from "./metrics-data.js";
 import { beginRequest } from "./request-progress.js";
@@ -53,11 +53,14 @@ async function refresh() {
   const time = byId("snapshot");
   history.hidden = true;
   time.textContent = "";
+  status.textContent = "";
+  if (!params) return;
   status.textContent = "Loading metrics…";
   const finish = beginRequest();
   try {
     const response = await fetch(endpoint + "?" + params, {signal: controller.signal, cache: "no-store"});
-    if (response.status === 400) throw new RangeError();
+    if (controller.signal.aborted) return;
+    if (response.status === 400) return rejectedPeriod(params);
     if (!response.ok) throw Error();
     const snapshot = await response.json();
     if (controller.signal.aborted) return;
@@ -66,10 +69,9 @@ async function refresh() {
     time.textContent = "Snapshot " + stamp(snapshot.at) + " UTC";
     history.hidden = false;
     status.textContent = "";
-  } catch (error) {
+  } catch {
     if (controller.signal.aborted) return;
-    status.textContent = error instanceof RangeError
-        ? "Select a valid UTC range of up to one year." : "Metrics unavailable. Press Refresh to retry.";
+    status.textContent = "Metrics unavailable. Press Refresh to retry.";
   } finally {
     finish();
   }

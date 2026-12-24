@@ -19,6 +19,11 @@ const endpoint = "/r/fixture/tickets/todo-actions";
 
 function fixture(posts, file) {
   let html = readFileSync(new URL(file, import.meta.url), "utf8");
+  if (file === "dashboard.html") {
+    const template = new URL("../../main/resources/templates/board/dashboard.html", import.meta.url);
+    const view = readFileSync(template, "utf8");
+    html = html.replace("<!-- dashboard -->", view.slice(view.indexOf("<main"), view.indexOf("</main>") + 7));
+  }
   if (file === "suggestions.html") {
     const template = new URL("../../main/resources/templates/board/investigation.html", import.meta.url);
     const card = readFileSync(template, "utf8").match(/<template id="ticket-proposal"[\s\S]*?<\/template>/);
@@ -74,7 +79,7 @@ function fixture(posts, file) {
       response.writeHead(200, { "X-Canai-Token": "renewed" }).end(JSON.stringify({
         status: { phase: "NORMAL", instance: "fixture" }, heading: "", detail: ""
       }));
-    } else if (url === "/app.css" || /^\/[a-z-]+\.js$/.test(url)) {
+    } else if (url === "/app.css" || url === "/dashboard.css" || /^\/[a-z-]+\.js$/.test(url)) {
       const file = new URL("../../main/resources/static" + url, import.meta.url);
       const type = url.endsWith(".css") ? "text/css" : "text/javascript";
       response.writeHead(200, { "Content-Type": type }).end(readFileSync(file));
@@ -101,6 +106,11 @@ async function runBrowser(t, file, posts) {
 }
 
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
+
+test("Dashboard groups locally, inspects selected hours and identifies invalid UTC dates", options, async t => {
+  const stdout = await runBrowser(t, "dashboard.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
 
 test("Dreaming advances only after acceptance and keeps category destinations distinct", options, async t => {
   const posts = [];

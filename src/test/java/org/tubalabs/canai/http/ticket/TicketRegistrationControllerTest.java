@@ -2951,6 +2951,7 @@ class TicketRegistrationControllerTest {
     assertThat(rows).contains("4 exchanges", "$5.93", "(incomplete)", "1,104,950 tokens",
         "Saved pricing", "$5.92", "Reasoning effort HIGH", "gpt-6.2-sol", "gpt-6.3-astra",
         "All input treated as uncached", "Pricing unknown.", "Failed", "unlisted")
+        .containsSubsequence("class=\"stat-scroll\"", "<table>", "USD per million", "</table>")
         .doesNotContain("Private draft", "Retrospective", "$0.004");
   }
 

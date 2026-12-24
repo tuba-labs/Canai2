@@ -1,4 +1,5 @@
-import { bindPeriod, selectionParams } from "./dashboard-period.js";
+import { bindPeriod, rejectedPeriod, selectionParams } from "./dashboard-period.js";
+import { choiceValue, renderChoice, renderSegments } from "./single-choice.js";
 import { charts, ranking } from "./dashboard-charts.js";
 import { dimensions, filters, pretty } from "./dashboard-filters.js";
 import { exportCsv } from "./dashboard-csv.js";
@@ -25,7 +26,8 @@ function element(tag, text) {
   return node;
 }
 
-for (const name of dimensions) byId("group").add(new Option(name, name));
+renderSegments(byId("group"), "group", dimensions.map((name, index) =>
+  new Option(name, name, index === 0, index === 0)));
 
 function metric(value, known, partial = false, format = number) {
   return { value: known ? value : -1, text: known ? format(value) : "Unavailable",
@@ -100,7 +102,7 @@ function dreaming() {
 }
 
 function breakdown() {
-  const group = byId("group").value;
+  const group = choiceValue(byId("group"));
   const rows = Object.entries(snapshot.groups[group] || {}).map(([name, t]) => ({
     Name: { value: name, text: ["Work type", "Effort"].includes(group) ? pretty(name) : name },
     ...readings(t)
@@ -143,7 +145,7 @@ async function inspect() {
   const table = byId("details");
   table.replaceChildren();
   const status = byId("detail-status");
-  const selected = byId("hour").value;
+  const selected = choiceValue(byId("hour"));
   status.textContent = "Loading…";
   const params = new URLSearchParams(selection);
   params.set("from", Math.max(+selected, snapshot.from));
@@ -188,13 +190,16 @@ async function inspect() {
 }
 
 function showExecutions() {
-  const hours = byId("hour");
-  hours.replaceChildren();
+  const hours = document.createElement("select");
+  hours.id = "hour";
+  hours.name = "hour";
+  hours.setAttribute("aria-labelledby", "hour-label");
   for (const time of snapshot.executions.toReversed()) {
     const start = stamp(Math.max(time, snapshot.from));
     const end = stamp(Math.min(time + hour, snapshot.to)).slice(11);
     hours.add(new Option(start + " – " + end, time));
   }
+  renderChoice(hours, byId("hour"));
   byId("executions").showModal();
   inspect();
 }
@@ -243,21 +248,23 @@ async function refresh() {
   byId("totals").hidden = true;
   byId("snapshot").textContent = "";
   byId("coverage").textContent = "";
+  byId("status").textContent = "";
+  if (!params) return;
   byId("status").textContent = "Loading usage…";
   const finish = beginRequest();
   try {
     const response = await fetch(url + "/snapshot?" + params, {signal: controller.signal, cache: "no-store"});
-    if (response.status === 400) throw new RangeError();
+    if (controller.signal.aborted) return;
+    if (response.status === 400) return rejectedPeriod(params);
     if (!response.ok) throw Error();
     const next = await response.json();
     if (request !== controller) return;
     snapshot = next;
     selection = params;
     display();
-  } catch (error) {
+  } catch {
     if (controller.signal.aborted) return;
-    byId("status").textContent = error instanceof RangeError
-        ? "Select a valid UTC range of up to one year." : "Usage unavailable. Press Refresh to retry.";
+    byId("status").textContent = "Usage unavailable. Press Refresh to retry.";
   } finally {
     finish();
   }
@@ -266,7 +273,9 @@ async function refresh() {
 byId("export").onclick = () => exportCsv(snapshot, selection, readings);
 byId("inspect").onclick = showExecutions;
 byId("close").onclick = () => byId("executions").close();
-byId("executions").onclose = () => inspection?.abort();
+byId("executions").onclose = event => {
+  if (!event.target.open) inspection?.abort();
+};
 byId("group").onchange = breakdown;
-byId("hour").onchange = inspect;
+byId("execution-hours").onchange = inspect;
 bindPeriod(refresh);

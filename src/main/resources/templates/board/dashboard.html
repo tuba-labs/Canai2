@@ -36,8 +36,14 @@
       <div class="segments" id="harness" role="radiogroup" aria-labelledby="harness-label"></div>
     </div>
     <div id="custom" th:fragment="custom" hidden>
-      <label class="field">From (UTC)<input type="datetime-local" name="from" required disabled></label>
-      <label class="field">Until (UTC)<input type="datetime-local" name="to" required disabled></label>
+      <div class="field">
+        <label for="from">From (UTC)</label>
+        <input type="datetime-local" id="from" name="from" required disabled>
+      </div>
+      <div class="field">
+        <label for="to">Until (UTC)</label>
+        <input type="datetime-local" id="to" name="to" required disabled>
+      </div>
     </div>
     <div class="field">
       <span id="category-label">Category</span>
@@ -90,19 +96,21 @@
       <span>Final answers on this board · Only the period applies</span>
     </div>
     <p id="recommendation-empty"></p>
-    <table aria-labelledby="recommendation-title">
-      <thead>
-      <tr>
-        <th scope="col">Interview</th>
-        <th scope="col">Approvals</th>
-        <th scope="col">Disagreements</th>
-        <th scope="col">Comparable decisions</th>
-        <th scope="col">Skipped questions</th>
-        <th scope="col">Other answers</th>
-      </tr>
-      </thead>
-      <tbody id="recommendation-rows"></tbody>
-    </table>
+    <div class="scroll">
+      <table aria-labelledby="recommendation-title">
+        <thead>
+        <tr>
+          <th scope="col">Interview</th>
+          <th scope="col">Approvals</th>
+          <th scope="col">Disagreements</th>
+          <th scope="col">Comparable decisions</th>
+          <th scope="col">Skipped questions</th>
+          <th scope="col">Other answers</th>
+        </tr>
+        </thead>
+        <tbody id="recommendation-rows"></tbody>
+      </table>
+    </div>
   </section>
   <section th:fragment="resources(scope)" id="resources" aria-labelledby="resource-title" hidden>
     <div class="board-heading">
@@ -159,7 +167,8 @@
     <section>
       <div class="board-heading">
         <h2>Breakdown</h2>
-        <label>Group by <select id="group"></select></label>
+        <span id="group-label">Group by</span>
+        <div id="group" class="segments" role="radiogroup" aria-labelledby="group-label"></div>
         <button type="button" class="secondary-action" id="inspect" aria-haspopup="dialog">
           Inspect executions
         </button>
@@ -170,10 +179,13 @@
   </div>
   <dialog id="executions" aria-labelledby="execution-title">
     <div class="board-heading">
-      <h2 id="execution-title">Contributing executions</h2>
+      <h2 id="execution-title" tabindex="-1" autofocus>Contributing executions</h2>
       <button class="secondary-action" id="close" type="button">Close</button>
     </div>
-    <label>Activity within the selected period (UTC) <select id="hour"></select></label>
+    <div id="execution-hours">
+      <span id="hour-label">Activity within the selected period (UTC)</span>
+      <select id="hour" aria-labelledby="hour-label"></select>
+    </div>
     <p id="detail-status" role="status"></p>
     <div class="scroll"><table id="details"></table></div>
   </dialog>

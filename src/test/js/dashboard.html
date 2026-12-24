@@ -1,0 +1,88 @@
+<!doctype html>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/dashboard.css">
+<!-- dashboard -->
+<output></output>
+<script type="module">
+  const $ = selector => document.querySelector(selector);
+  const check = (ok, step) => {
+    $("output").textContent = step;
+    if (!ok) throw Error(step);
+  };
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  const hour = 3600000;
+  const totals = {attempts: 1, failed: 0};
+  const snapshot = {
+    from: 0, to: 7 * hour, at: 7 * hour, executions: [0, hour], choices: {},
+    groups: {Category: {First: totals}, Model: {Second: totals}}, totals,
+    dreaming: [], resources: {}, trend: {}, tools: {}, internal: {}, skills: {}
+  };
+  const calls = [];
+  let rejectPeriod = false;
+  let inspection;
+  $(".dashboard").dataset.url = "/dashboard";
+  window.fetch = async (url, {signal}) => {
+    calls.push(new URL(url, location.href));
+    const inspecting = url.includes("executions?");
+    if (inspecting) inspection = signal;
+    else if (rejectPeriod) return {status: 400, ok: false};
+    const data = structuredClone(inspecting ? [] : snapshot);
+    return {ok: true, json: async () => data};
+  };
+  await import("/dashboard.js");
+  await tick();
+  check($("#group input:checked").value === "Category"
+      && $("#group").querySelectorAll("label > input[name=group]").length === 5, "Group defaults");
+  $('#group [value="Model"]').click();
+  check(calls.length === 1 && $("#breakdown").textContent.includes("Second"), "Local grouping");
+  $("#inspect").focus();
+  $("#inspect").click();
+  check(document.activeElement === $("#execution-title")
+      && $("#hour input:checked").value === String(hour), "Inspection focus and latest hour");
+  $('#hour [value="0"]').click();
+  check(calls.at(-1).searchParams.getAll("from").join() === "0"
+      && calls.at(-1).searchParams.get("to") === String(hour), "Hour boundaries");
+  $("#close").click();
+  check(document.activeElement === $("#inspect"), "Return focus");
+  $("#inspect").click();
+  $("#executions").dispatchEvent(new Event("close"));
+  check(!inspection.aborted && $("#hour input:checked").value === "0", "Reopen before close event");
+  $("#close").click();
+  for (const count of [6, 7, 1, 0]) {
+    snapshot.executions = Array.from({length: count}, (_, i) => i * hour);
+    $("#refresh").click();
+    await tick();
+    check(!$("#results").hidden && !$("#status").textContent, "Loaded " + count);
+    if (count) {
+      $("#inspect").click();
+      check($("#hour").matches(count === 6 ? ".segments" : "select")
+          && $("#hour").querySelectorAll("input, option").length === count
+          && $("#hour").getAttribute("aria-labelledby") === "hour-label", "Hour control " + count);
+      $("#close").click();
+    } else check($("#inspect").hidden, "No hours");
+  }
+  $('[value="custom"]').click();
+  const before = calls.length;
+  $("#to").value = $("#from").value;
+  $("#refresh").click();
+  check(document.activeElement === $("#to") && $("#to").ariaInvalid === "true"
+      && $("#to").ariaDescribedByElements[0].matches(".field-error"), "Reversed range");
+  $("#from").value = "";
+  $("#refresh").click();
+  await tick();
+  check(document.activeElement === $("#from") && !$("#to").ariaInvalid
+      && calls.length === before, "Required start and stale end error");
+  rejectPeriod = true;
+  $("#from").value = $("#from").defaultValue;
+  $("#to").value = $("#to").defaultValue;
+  $("#refresh").click();
+  await tick();
+  check(document.activeElement === $("#to") && $("#to").ariaInvalid === "true"
+      && !$("#from").ariaInvalid, "Server range error");
+  rejectPeriod = false;
+  $("#selection").reset();
+  await tick();
+  check($("#from").disabled && !$("#to").ariaInvalid
+      && !calls.at(-1).searchParams.has("from"), "Reset");
+  $("output").textContent = "Passed";
+</script>
