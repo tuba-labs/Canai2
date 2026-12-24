@@ -68,7 +68,7 @@ class CodexCliTest {
         "fixture", directory, directory, HarnessRequest.Access.WORKSPACE_WRITE).withMcp(connection);
     final ProcessBuilder process = cli.process(request, directory.resolve("reply"), List.of());
     assertThat(process.command().stream().filter(arg -> arg.startsWith("mcp_servers.canai=")))
-        .singleElement().asString().contains("tool_timeout_sec=725",
+        .singleElement().asString().contains("startup_timeout_sec=60", "tool_timeout_sec=725",
             "omit_tools_from=['code_mode','deferred']", "required=true")
         .doesNotContain(connection.token());
     assertThat(process.environment()).containsEntry(McpConnection.TOKEN_ENV, connection.token());

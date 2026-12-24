@@ -36,7 +36,7 @@ class AgentBoardTest {
     final RestartAdmission admission = new RestartAdmission();
     final TestingOperations testing = mock(TestingOperations.class);
     final AgentBoard listener = new AgentBoard(admission, id -> Optional.of(board),
-        null, null, null, testing, null, null);
+        null, null, testing);
     final TestingTools.Call call = new TestingTools.Call(board, exchange,
         Optional.of("a".repeat(40)), Optional.of("b".repeat(40)), List.of(), List.of());
     final CountDownLatch publishing = new CountDownLatch(1);
@@ -74,8 +74,7 @@ class AgentBoardTest {
     final RestartAdmission admission = new RestartAdmission();
     final TestingOperations testing = mock(TestingOperations.class);
     final AgentBoard listener = new AgentBoard(admission, id -> Optional.of(board),
-        mock(BoardTicketTools.class), mock(KnowledgeTools.class), mock(McpUsage.class), testing,
-        mock(CodebaseTools.class), mock(BoardStatusTools.class));
+        mock(BoardTools.class), mock(McpUsage.class), testing);
     final Optional<String> source = Optional.of("a".repeat(40));
     final Optional<String> target = Optional.of("b".repeat(40));
     final List<String> files = micro ? List.of("style.css") : List.of();

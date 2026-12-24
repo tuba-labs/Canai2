@@ -11,6 +11,16 @@ import org.tubalabs.canai.app.agent.LocalJmx;
 record BoardCallback(BoardCallbackLink link, LocalJmx<AgentBoardMBean> board)
     implements AgentBoardMBean {
   @Override
+  public String tools(String request) {
+    try {
+      return board.api().tools(request);
+    } catch (final UndeclaredThrowableException failure) {
+      disconnect(failure);
+      return "";
+    }
+  }
+
+  @Override
   public String read(String request) {
     try {
       return board.api().read(request);
@@ -34,14 +44,19 @@ record BoardCallback(BoardCallbackLink link, LocalJmx<AgentBoardMBean> board)
   }
 
   @Override
-  public String integrate(String request) {
+  public String execute(String request) {
     try {
-      return board.api().integrate(request);
+      return board.api().execute(request);
     } catch (final UndeclaredThrowableException failure) {
       disconnect(failure);
       // The board may already have changed Git. Reconnect for reconciliation, never redispatch.
       return "UNAVAILABLE";
     }
+  }
+
+  @Override
+  public String integrate(String request) {
+    throw new UnsupportedOperationException("Only previous agents use the typed callback.");
   }
 
   @Override
