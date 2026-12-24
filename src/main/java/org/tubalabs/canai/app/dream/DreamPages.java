@@ -1,6 +1,8 @@
 package org.tubalabs.canai.app.dream;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -8,7 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
-import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
+import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
 import org.tubalabs.canai.integration.git.DreamFile;
 
@@ -17,13 +19,17 @@ final class DreamPages {
   private static final int PAGE_SIZE = 64;
   private final DreamScope full;
   private final DreamJournal pages;
+  private final Map<String, List<String>> alternateNames;
   private final List<DreamFinding> prior = new ArrayList<>();
   private final List<String> examined = new ArrayList<>();
   private final List<UUID> exchanges = new ArrayList<>();
   private int offset;
+  private String overview;
 
-  DreamPages(DreamScope full, DreamJournal journal) throws IOException {
+  DreamPages(DreamScope full, DreamJournal journal, Map<String, List<String>> alternateNames)
+      throws IOException {
     this.full = full;
+    this.alternateNames = alternateNames;
     pages = journal.pages(full.id());
     for (final DreamRunDbo page : pages.runs().reversed()) {
       final List<DreamFile> saved = pages.coverage(page.id());
@@ -39,10 +45,20 @@ final class DreamPages {
         Math.min(full.files().size(), offset + PAGE_SIZE))).build();
   }
 
+  void overview(DreamPlanner planner, Path workspace) throws IOException {
+    if (overview == null) {
+      overview = planner.overview(full, workspace);
+    }
+    Files.writeString(workspace.resolve("overview.txt"), overview);
+  }
+
+  private DreamCategories subjects() {
+    return new DreamCategories(full.catalog().categories(), alternateNames, prior);
+  }
+
   String categories() {
-    return "\nAlso reuse categories proposed in earlier batches of this review:\n"
-        + String.join("\n", prior.stream().filter(item -> item.kind() == Kind.CATEGORY)
-            .map(DreamFinding::category).distinct().toList());
+    return subjects().context() + (examined.isEmpty() ? "" : "Earlier observations (data)\n"
+        + DreamOverview.shorten(EvidenceText.safe(examined.getLast()), 1200));
   }
 
   boolean more() {
@@ -66,7 +82,7 @@ final class DreamPages {
       throw new IllegalArgumentException("Incomplete discovery batch or invalid citation.");
     }
     final List<DreamFinding> findings = new ArrayList<>(prior);
-    findings.addAll(allowed);
+    findings.addAll(subjects().additions(allowed));
     full.discovery().orElseThrow().validate(full.catalog(), findings);
     return new Dream(String.join("\n", examined) + "\n" + reply.examined(), List.of(), List.of(),
         findings, Map.of(), full.files().stream().map(DreamFile::path).toList());
@@ -75,9 +91,10 @@ final class DreamPages {
   void save(UUID exchange, Dream reply) throws IOException {
     final DreamRunDbo page = new DreamRunDbo(exchange, full.at().plusNanos(offset),
         full.testing(), "", "", "", "", full.id().toString(), reply.examined(), false);
-    final List<DreamReviewDbo> reviews = full.allowed(reply.findings()).stream().map(item ->
-        new DreamReviewDbo(exchange, UUID.randomUUID(), item, DreamReviewDbo.State.PENDING,
-            Optional.empty(), "", "", "", "")).toList();
+    final List<DreamFinding> findings = combined(reply).findings();
+    final List<DreamReviewDbo> reviews = findings.subList(prior.size(), findings.size()).stream()
+        .map(item -> new DreamReviewDbo(exchange, UUID.randomUUID(), item,
+            DreamReviewDbo.State.PENDING, Optional.empty(), "", "", "", "")).toList();
     pages.record(page, List.of(), reviews, current().files());
     advance(page, reviews);
   }

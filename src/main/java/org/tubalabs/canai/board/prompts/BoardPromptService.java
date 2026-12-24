@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.CategoryDiscussion;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
+import org.tubalabs.canai.board.memories.CategoryNames;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.prompts.context.CategoryContext;
 import org.tubalabs.canai.board.prompts.context.ClassificationContext;
@@ -235,8 +236,11 @@ public final class BoardPromptService implements PromptGeneratorService {
     final PromptTemplate original = templates.get(type);
     if (kind == ReplyKind.CLASSIFICATION && input instanceof PromptInput.Classification scope) {
       final TicketGitRepoStorage store = tickets.get();
+      final Map<String, List<String>> names = CategoryNames.alternate(
+          memories.get().categoryInstructions(scope.categories()));
+      names.keySet().retainAll(Set.copyOf(scope.categories()));
       return assemble(original, store.readSnapshot(scope.id(),
-          () -> ClassificationContext.fields(store, scope)),
+          () -> ClassificationContext.fields(store, scope, names)),
           contracts.forRequest(kind, List.of(), scope.categories()));
     }
     if (kind == ReplyKind.CLASSIFICATION || input instanceof PromptInput.Classification) {
@@ -332,6 +336,15 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     if (kind == ReplyKind.INSTRUCTION_DRAFT || input instanceof PromptInput.Instructions) {
       throw new IllegalArgumentException("Invalid input for " + type);
+    }
+    if (kind == ReplyKind.PRODUCT_DISCOVERY) {
+      if (!(input instanceof PromptInput.Discovery scan) || settings.get().knowledgeDisabled()) {
+        throw new IllegalArgumentException("Product discovery requires an enabled category.");
+      }
+      return assemble(original, Map.of("productScope", scan.evidence(),
+          "maxFactCharacters", Integer.toString(settings.get().factLimit())),
+          contracts.forRequest(kind, List.of(), List.of()), false,
+          catalog.productProposalCriteria() + "\n\n");
     }
     if (kind == ReplyKind.CATEGORY_DISCOVERY && input instanceof PromptInput.Discovery scan) {
       return assemble(original, Map.of("categoryEvidence", scan.evidence()),

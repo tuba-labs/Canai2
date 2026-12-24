@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
@@ -39,6 +40,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -192,6 +194,108 @@ class MemoryControllerTest {
     reviews.reject(id);
     mvc.perform(post(url).session(session).param("token", token).param("body", "Draft"))
         .andExpect(status().isConflict());
+  }
+
+  @Test
+  void discoversOnlyMissingRulesForOneCategory(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings, @Autowired BoardMcpAccess access) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "drummers");
+    final Path aliases = Files.createDirectories(boards.boardCheckoutDirectory(board)
+        .resolve(CanaiDirectory.NAME).resolve("memories/.categories"));
+    final UUID alias = UUID.nameUUIDFromBytes("PERCUSSION".getBytes(StandardCharsets.UTF_8));
+    Files.writeString(aliases.resolve(alias + ".alias"),
+        "{\"retired\":\"Percussion\",\"survivor\":\"Enemy-OrcDrummer\"}");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .suggestedInvestigationEngine(Optional.of(new EngineChoice("codex", null, null))).build());
+    final String name = "Enemy-OrcDrummer";
+    final MemoryService catalog = knowledge.forBoard(board);
+    final String guidance = "Also known as: War Drummer\nCheck nearby allies.";
+    catalog.saveCategoryInstructions(name, guidance, "");
+    final String id = catalog.aliases().reference(name);
+    final String path = "/r/drummers/knowledge";
+    final String url = path + "/categories/discover";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String html = mvc.perform(get(path + "/categories").param("category", name))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Discover domain knowledge about this category", url);
+    assertThat(catalog.getMemories()).isEmpty();
+    final MemoryDbo saved = catalog.createProduct("Range", List.of(name), "Range is six tiles.");
+    final MemorySuggestionService queue = knowledge.suggestionsForBoard(board);
+    final String rule = "Drums speed up allied orcs.";
+    final String mixed = """
+        {"findings":[
+          %s, %s, %s, %s, %s
+        ]}
+        """.formatted(finding(name, "PRODUCT", rule), finding("Archer", "PRODUCT", "Bow range."),
+        finding(name, "PRODUCT", "range  is six tiles."), finding(name, "TECHNICAL", "Use a map."),
+        finding(name, "PRODUCT", "Missing evidence").replace("Battle guide", ""));
+    final String second = "Drum effects stop on silence.";
+    access.listening(8123);
+    doReturn(true).when(harness).enabled();
+    doReturn(answer(mixed), answer(mixed), answer("{}"),
+        answer("{\"findings\":[" + finding(name, "PRODUCT", second) + "]}"))
+        .when(harness).start(any());
+    mvc.perform(post(url).session(session).param("token", "wrong").param("category", name)
+        .param("categoryId", id)).andExpect(status().isForbidden());
+    mvc.perform(post(url).session(session).param("token", token).param("category", "Changed")
+        .param("categoryId", id)).andExpect(status().isConflict());
+    mvc.perform(post(url).session(session).param("token", token).param("category", name)
+        .param("categoryId", id)).andExpect(status().isOk())
+        .andExpect(content().json("{\"count\":1}"));
+    final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(request.capture());
+    assertThat(request.getValue().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(request.getValue().workspace()).isEqualTo(boards.sourceCheckoutDirectory(board));
+    assertThat(request.getValue().mcp()).isPresent();
+    assertThat(request.getValue().prompt()).contains(name, "\"aliases\":[\"PERCUSSION\"]",
+        "\"alternateNames\":[\"War Drummer\"]", "Check nearby allies.",
+        "Range is six tiles.", "verbatim", "plausible alternative");
+    mvc.perform(post(url).session(session).param("token", token).param("category", name)
+        .param("categoryId", id)).andExpect(content().json("{\"count\":0}"));
+    mvc.perform(post(url).session(session).param("token", token).param("category", name)
+        .param("categoryId", id)).andExpect(status().isBadGateway());
+    catalog.refresh();
+    assertThat(queue.queue().size()).isOne();
+    final String review = mvc.perform(get(path + "/proposals")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(review).contains(rule, name, "Battle guide", "Affects allied orcs",
+        "Applying the effect to enemies would contradict the guide.");
+    final UUID first = queue.queue().next().orElseThrow().suggestion().id();
+    mvc.perform(post(path + "/proposals/" + first + "/reject").session(session)
+        .param("token", token)).andExpect(status().is3xxRedirection());
+    assertThat(catalog.getMemories()).containsExactly(saved);
+    mvc.perform(post(url).session(session).param("token", token).param("category", name)
+        .param("categoryId", id)).andExpect(content().json("{\"count\":1}"));
+    assertThat(catalog.getMemories()).containsExactly(saved);
+    final UUID next = queue.queue().next().orElseThrow().suggestion().id();
+    mvc.perform(post(path + "/proposals/" + next + "/accept").session(session)
+        .param("body", second).param("token", token)).andExpect(status().is3xxRedirection());
+    assertThat(catalog.getMemoriesByCategory(List.of(name))).extracting(MemoryDbo::memory)
+        .containsExactlyInAnyOrder(saved.memory(), second);
+    final String history = mvc.perform(get(path + "/history")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(history).contains("Battle guide", "Create · " + name);
+    assertThat(catalog.listCategories()).containsExactly(name);
+    assertThat(catalog.categoryInstructions(List.of(name)).getFirst().markdown())
+        .isEqualTo(guidance);
+    assertThat(knowledge.lessonsForBoard(board).list()).isEmpty();
+    settings.knowledgeEnabled(board, false);
+    assertThat(mvc.perform(get(path + "/categories")).andReturn().getResponse()
+        .getContentAsString())
+        .doesNotContain("discover-products");
+    mvc.perform(post(url).session(session).param("token", token).param("category", name)
+        .param("categoryId", id)).andExpect(status().isConflict());
+  }
+
+  private static String finding(String category, String kind, String content) {
+    return """
+        {"category":"%s","kind":"%s","summary":"Drum effects","content":"%s",
+         "quote":"Affects allied orcs","source":"Battle guide",
+         "justification":"Applying the effect to enemies would contradict the guide."}
+        """.formatted(category, kind, content);
   }
 
   @Test
