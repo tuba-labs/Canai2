@@ -32,6 +32,7 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager.Occupancy;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.metrics.MachineUsage;
 import org.tubalabs.canai.app.metrics.MetricSample;
 import org.tubalabs.canai.app.metrics.history.ResourceHistory;
@@ -47,7 +48,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @Tag("automated-integration")
-@SpringBootTest(classes = {CanaiApplication.class, UiDemoConfiguration.class},
+@SpringBootTest(classes = {CanaiApplication.class, UiDemoConfiguration.class, InMemoryBoards.class},
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 class UiDemoApplicationTest {
@@ -218,7 +219,7 @@ class UiDemoApplicationTest {
   @Test
   void startsWithAnAnsweredInterviewAndItsPendingFollowUp(@Autowired BoardBaseService boards,
       @Autowired BoardTicketManager tickets) throws IOException {
-    final TicketGitRepoStorage store = tickets.forBoard(boards.list().getFirst());
+    final TicketGitRepoStorage store = tickets.forBoard(boards.find("ui-demo").orElseThrow());
     final TicketMetadata ticket = store.tickets().listActive().stream()
         .filter(item -> item.title().equals("Interview · Follow-up question"))
         .findFirst().orElseThrow();
