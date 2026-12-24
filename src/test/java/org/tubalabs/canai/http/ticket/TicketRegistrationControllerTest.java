@@ -672,8 +672,9 @@ class TicketRegistrationControllerTest {
         work.id()), 1, SubtaskAttemptDbo.NO_CHANGE, evidence, "");
     final String progress = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
-    assertThat(progress).containsSubsequence("1 completed", "1. Delta", "Completed",
-        "No change required", evidence, "2. Alpha", "Current");
+    assertThat(progress).containsSubsequence("1 completed", "data-status=\"Completed\"",
+        "1. Delta", "Completed", "No change required", evidence, "data-status=\"Current\"",
+        "2. Alpha", "Current", "data-status=\"Unattempted\"", "3. Delta");
     assertThat(progress).contains("aria-current=\"step\"", "Attempts 0", "Attempts 1");
     mvc.perform(get(detail).param("item", "30000")).andExpect(status().isOk())
         .andExpect(content().string(containsString("30000. Beta")));
@@ -685,7 +686,7 @@ class TicketRegistrationControllerTest {
     final MvcResult failure = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
     final String html = failure.getResponse().getContentAsString();
     assertThat(html).contains("id=\"subtasks-report\"", "Items 1 to 50 of 30000",
-        "Attempt 1", "Missing label", "Ask AI", ">Retry<",
+        "data-status=\"Failed\"", "Attempt 1", "Missing label", "Ask AI", ">Retry<",
         "Skip subtask", "Skip all failing subtasks after N retries", "Cancel all",
         "Stop here and merge").doesNotContain(">Cancel ticket<", "name=\"subtasks\"");
     if (card) {
@@ -695,7 +696,8 @@ class TicketRegistrationControllerTest {
       assertThat(store.currentRetry(id).orElseThrow().id()).isEqualTo(work.id());
       assertThat(store.subtasks().progress(id)).isEqualTo(before.toBuilder()
           .failure(Optional.empty()).sequence(before.sequence() + 1).build());
-      mvc.perform(get(detail)).andExpect(content().string(containsString(evidence)));
+      mvc.perform(get(detail)).andExpect(content().string(containsString(evidence)))
+          .andExpect(content().string(containsString("data-status=\"Retrying\"")));
       return;
     }
     mvc.perform(withToken(post(detail + "/subtasks"), failure)
