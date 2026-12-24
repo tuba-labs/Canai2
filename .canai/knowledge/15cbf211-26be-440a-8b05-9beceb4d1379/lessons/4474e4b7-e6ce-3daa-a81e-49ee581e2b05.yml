@@ -1,0 +1,13 @@
+entryId: "4474e4b7-e6ce-3daa-a81e-49ee581e2b05"
+summary: "Close Spring test contexts before deleting their temporary Canai runtime."
+content: "When a Spring integration test owns a static @TempDir runtime, use class-level\
+  \ @DirtiesContext to stop MetricsSampler before JUnit removes the runtime. If cleanup\
+  \ reports DirectoryNotEmptyException, inspect the remaining resource history files\
+  \ and their modification times before attributing the failure to the tested workflow."
+categories:
+- "252351cd-2a82-473f-8bd3-3a1b05b93616"
+origin:
+  ticketId: "CA-261224-XW3JGG"
+  exchange: "15cbf211-26be-440a-8b05-9beceb4d1379"
+  source: "41621df6a009500e08c012f62f7895c7b5ae396a"
+revision: "15cbf211-26be-440a-8b05-9beceb4d1379"

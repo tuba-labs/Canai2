@@ -1,0 +1,1 @@
+Existing hang safeguards remain in place. Exceeding an advisory duration alone never fails a test.

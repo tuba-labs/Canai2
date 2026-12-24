@@ -1,0 +1,2 @@
+Compared timeout and suite configuration and ran the bounded concurrency, browser and slow scenarios.
+Observed: Existing hang guards remain. The 12.666 s disk recovery, 19.995 s architecture check and five Git cases above five seconds passed. The unit class sum exceeded ten seconds without triggering a gate.

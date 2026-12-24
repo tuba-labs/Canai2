@@ -1,0 +1,1 @@
+The full 1,000-ticket on-disk check remains explicitly runnable.

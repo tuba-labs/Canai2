@@ -1,0 +1,2 @@
+Ran both controller classes with MockMvc and reran InvestigationControllerTest after fixing Spring teardown.
+Observed: All 85 registration and 108 investigation cases passed, including session checks, submissions, rendering, redirects, interview and streaming behavior. The rerun also closed cleanly.
