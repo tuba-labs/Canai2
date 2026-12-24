@@ -1,0 +1,1 @@
+Should investigations and implementation tickets have independent detail settings? Independent controls allow either workflow to use less context or turn warming off while retaining Maximum for the other. A shared control simplifies settings.

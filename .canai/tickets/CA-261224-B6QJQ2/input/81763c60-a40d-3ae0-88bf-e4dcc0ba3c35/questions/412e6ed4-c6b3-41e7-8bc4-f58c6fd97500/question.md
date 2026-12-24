@@ -1,0 +1,1 @@
+What default maximum token budget should apply to inherited repository context and updates combined on boards without a saved limit? Larger budgets accommodate richer maps but consume more context and may increase costs. Canai will still reserve space for prompts and work.

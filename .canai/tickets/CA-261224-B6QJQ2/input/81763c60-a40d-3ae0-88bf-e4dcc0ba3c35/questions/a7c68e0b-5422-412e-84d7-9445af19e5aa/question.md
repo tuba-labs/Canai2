@@ -1,0 +1,1 @@
+Should Micro implementation runs inherit the implementation context setting? Micro already uses the implementation workspace and engine. Inheriting keeps behavior consistent, while excluding Micro avoids additional context consumption for small cosmetic changes.

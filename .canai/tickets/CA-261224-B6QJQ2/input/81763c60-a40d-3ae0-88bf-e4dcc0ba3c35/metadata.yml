@@ -1,0 +1,10 @@
+ticketId: "CA-261224-B6QJQ2"
+id: "81763c60-a40d-3ae0-88bf-e4dcc0ba3c35"
+sequence: 1
+ticketVersion: 3
+step: "IMPLEMENTING"
+questionCount: 3
+state: "AWAITING_ANSWERS"
+requestedAt: "2026-12-24T13:04:04.0136976Z"
+originatingExchange: "d779312c-bab3-4d68-975b-5b8c744e33ae"
+sourceRevision: "b6b48479a7cb2fb8971f5e063025ee2be5832d02"

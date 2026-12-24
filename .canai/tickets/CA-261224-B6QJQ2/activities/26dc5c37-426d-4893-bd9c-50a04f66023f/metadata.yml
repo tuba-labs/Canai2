@@ -1,0 +1,10 @@
+ticketId: "CA-261224-B6QJQ2"
+id: "26dc5c37-426d-4893-bd9c-50a04f66023f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "d779312c-bab3-4d68-975b-5b8c744e33ae"
+interval:
+  startMs: 153941
+  endMs: 175061
+  activity: "PLANNING"
+  source: "REPORTED"
