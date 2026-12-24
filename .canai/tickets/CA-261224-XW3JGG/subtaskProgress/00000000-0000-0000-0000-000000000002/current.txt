@@ -1,1 +1,1 @@
-app/dream/DreamWorkflowTest.java — Exercise 31 distinct findings in each of three modes without repeated disk setup. Keep journal recovery.
+app/notification/delivery/OperationalDeliveryTest.java — Seed ticket transitions for alert rules. Keep delivery order and deduplication after restart.
