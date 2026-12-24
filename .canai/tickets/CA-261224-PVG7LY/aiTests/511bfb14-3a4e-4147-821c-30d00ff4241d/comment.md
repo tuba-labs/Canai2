@@ -1,0 +1,2 @@
+The browser transport test interrupted the accepted POST response body and drove production restart logic through two failed reads and recovery.
+Observed: The page went offline and reconnected once. The fixture counted one POST fetch and one simulated acceptance.

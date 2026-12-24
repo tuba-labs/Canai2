@@ -1,0 +1,1 @@
+Tests can inspect calls made to the fakes.

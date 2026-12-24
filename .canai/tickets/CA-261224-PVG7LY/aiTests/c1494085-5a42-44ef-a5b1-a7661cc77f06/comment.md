@@ -1,0 +1,2 @@
+ControlledHarnessTest used a zero-duration wait, cancellation and a queued reply.
+Observed: Activity stayed at one until explicit dispatch delivered the late reply, then dropped to zero without sleeping.

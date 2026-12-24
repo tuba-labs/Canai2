@@ -1,0 +1,1 @@
+Reconnecting after an unconfirmed browser submission sends no second POST.

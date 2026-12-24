@@ -1,0 +1,8 @@
+ticketId: "CA-261224-PVG7LY"
+id: "90a428ef-c58e-44be-8dd3-cd2480cbc6e9"
+goalId: "c8fb322a-6c3b-40ab-a8cb-eefaa8e96bc4"
+implementation:
+  exchange: "b3e6ecb3-d4f5-4665-9fb0-58f6c0aaa672"
+  source: "93b1da41c84e02d6f7817700e1af23831a87820a"
+created: "2026-12-24T00:41:38.236825Z"
+verdict: "PASSED"

@@ -1,0 +1,10 @@
+ticketId: "CA-261224-PVG7LY"
+id: "bb8c445d-4fc0-4b4e-a092-2591f0173a02"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "b3e6ecb3-d4f5-4665-9fb0-58f6c0aaa672"
+interval:
+  startMs: 975746
+  endMs: 1042828
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

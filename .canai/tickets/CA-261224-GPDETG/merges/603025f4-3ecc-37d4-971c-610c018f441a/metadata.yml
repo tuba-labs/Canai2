@@ -1,0 +1,9 @@
+ticketId: "CA-261224-GPDETG"
+id: "603025f4-3ecc-37d4-971c-610c018f441a"
+source: "c4714b1465b4e3ce762a37fd70260f8ab4d8c9c7"
+inputs:
+  sourceBranch: "canai/CA-261224-GPDETG"
+  source: "c4714b1465b4e3ce762a37fd70260f8ab4d8c9c7"
+  targetBranch: "test"
+  target: "5d8e3e77a0d03b245d1883830863016c198f5172"
+publicationIteration: 1

@@ -1,9 +1,8 @@
 id: "CA-261224-PVG7LY"
-version: 3
+version: 5
 title: "Build reusable fakes for Git, ticket storage and asynchronous work"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T00:41:10.2700431Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

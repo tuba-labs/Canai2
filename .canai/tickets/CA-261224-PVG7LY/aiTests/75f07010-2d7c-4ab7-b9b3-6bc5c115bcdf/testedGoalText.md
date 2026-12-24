@@ -1,0 +1,1 @@
+Retrying after a lost acknowledgement produces exactly one registration.

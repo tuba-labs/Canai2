@@ -1,0 +1,2 @@
+OfflineTestingSessionTest moved testing between refresh and publication, then resolved a conflict and lost the push acknowledgement.
+Observed: The production session returned ADVANCED with zero pushes. After integration, refresh confirmed the published result with one push total.

@@ -1,0 +1,2 @@
+MemoryTicketsTest saved an updated ticket and retried the original version.
+Observed: The stale write raised TicketOptimisticLockingException. Version two, the updated title and edited goals remained intact.

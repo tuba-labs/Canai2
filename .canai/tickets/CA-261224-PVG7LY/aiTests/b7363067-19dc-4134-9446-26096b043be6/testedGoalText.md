@@ -1,0 +1,1 @@
+Independent fixture instances start and remain isolated.

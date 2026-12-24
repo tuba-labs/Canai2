@@ -1,0 +1,2 @@
+Verified Git refresh and registration arguments, harness requests, notification keys and browser calls.
+Observed: Tests could distinguish publication attempts from pushes and match the single notification send to its reconciliation key.
