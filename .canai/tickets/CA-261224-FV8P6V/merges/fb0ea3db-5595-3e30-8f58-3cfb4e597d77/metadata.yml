@@ -1,0 +1,9 @@
+ticketId: "CA-261224-FV8P6V"
+id: "fb0ea3db-5595-3e30-8f58-3cfb4e597d77"
+source: "0474f1187070fa6fa471fe75935356a04da842c8"
+inputs:
+  sourceBranch: "canai/CA-261224-FV8P6V"
+  source: "0474f1187070fa6fa471fe75935356a04da842c8"
+  targetBranch: "test"
+  target: "5cb8aa98821555ff866ae3a490a2f05599fe5e11"
+publicationIteration: 1

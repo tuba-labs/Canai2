@@ -1,0 +1,2 @@
+Exercised the rendered empty-category editor through MockMvc and isolated Chrome at 320 and 1120 pixels.
+Observed: The discovery button was visible, wrapped within the narrow viewport and remained outside the editor form. Discovery submitted only the category identity and session token. Unsaved instructions and color remained unchanged.

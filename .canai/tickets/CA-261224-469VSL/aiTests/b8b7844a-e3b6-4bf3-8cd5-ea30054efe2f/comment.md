@@ -1,0 +1,2 @@
+Ran resumesWithPinnedNamesAndEarlierPurposes, the discovery resume workflow and board approval scenarios using offline fixtures.
+Observed: The established naming pattern and proposed Enemy-Drummer purpose survived reopening. A repeated proposal with different capitalization was suppressed. The original proposal remained pending and the existing catalog stayed unchanged.

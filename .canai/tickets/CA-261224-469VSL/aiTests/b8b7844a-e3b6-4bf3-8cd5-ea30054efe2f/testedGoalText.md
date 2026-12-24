@@ -1,0 +1,1 @@
+With an established catalog, a missing subject follows the board's naming pattern. Later batches and resumed runs reuse existing and proposed categories without duplicates. New categories still require approval.

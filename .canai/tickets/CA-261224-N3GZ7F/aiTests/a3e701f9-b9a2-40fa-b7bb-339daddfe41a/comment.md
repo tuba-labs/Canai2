@@ -1,0 +1,2 @@
+Exercised delayed discovery responses and repeated clicks in Chrome, plus empty results, invalid agent replies and disabled Knowledge through MockMvc.
+Observed: Modal progress appeared and duplicate clicks produced one request. Successful results linked to Proposed in a new tab. Empty results and failures had distinct messages. Controls recovered afterward. Disabling Knowledge removed the action and rejected direct requests.

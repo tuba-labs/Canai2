@@ -1,0 +1,20 @@
+ticketId: "CA-261224-H5LXV6"
+id: "06469bbd-c92d-45b4-a2f8-49ca4739d5ff"
+successfullyCalled: true
+timestamp: "2026-12-24T19:02:29.8142695Z"
+tokenUse:
+  inputTokens: 1319633
+  cachedInputTokens: 1269817
+  outputTokens: 5901
+sessionId: "01a2a969-d5ce-7de1-9138-69724361157b"
+timing:
+  elapsedMs: 335266
+  testMs: 0
+  commandMs: 39144
+  modelMs: 260555
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.14249480"

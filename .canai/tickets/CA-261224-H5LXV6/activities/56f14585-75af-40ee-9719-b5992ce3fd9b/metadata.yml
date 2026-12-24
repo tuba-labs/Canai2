@@ -1,0 +1,10 @@
+ticketId: "CA-261224-H5LXV6"
+id: "56f14585-75af-40ee-9719-b5992ce3fd9b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "06469bbd-c92d-45b4-a2f8-49ca4739d5ff"
+interval:
+  startMs: 91695
+  endMs: 102826
+  activity: "CODING"
+  source: "REPORTED"
