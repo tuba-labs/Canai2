@@ -1,0 +1,2 @@
+Reran the sibling review fixture and investigatorResolvesThreeDisagreementsWithoutChangingChat.
+Observed: Each review used the unchanged parent baseline. The second sibling contributed 300 input, 80 cached input and 20 output tokens. The original conversation remained unchanged.

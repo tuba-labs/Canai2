@@ -1,0 +1,2 @@
+Reran CodexUsageTest and CodexServerRunTest with cumulative parent and child counters.
+Observed: Forks deducted the verified parent baseline once and retained newly incurred input, cached input and output.

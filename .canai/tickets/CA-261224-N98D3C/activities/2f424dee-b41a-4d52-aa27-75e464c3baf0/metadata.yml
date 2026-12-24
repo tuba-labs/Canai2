@@ -1,0 +1,10 @@
+ticketId: "CA-261224-N98D3C"
+id: "2f424dee-b41a-4d52-aa27-75e464c3baf0"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "10491fbd-759a-463a-b430-9ec357f03196"
+interval:
+  startMs: 146565
+  endMs: 167851
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

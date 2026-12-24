@@ -1,0 +1,2 @@
+Verified the accounting documentation and resource-history link, recalculated the historical example and reran readsUnpricedLegacyUsageWithoutRewritingIt.
+Observed: The documentation explains the 37-review estimate, its billing limitation and the evidence required for reliable reconciliation. Legacy measurements remained readable without rewriting stored records.

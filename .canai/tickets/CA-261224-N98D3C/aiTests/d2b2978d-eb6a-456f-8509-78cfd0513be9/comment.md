@@ -1,0 +1,2 @@
+Reran CodexTurnUsageTest, BoardUsageTest and CodexAccountingTest, including all three deferred validation outcomes.
+Observed: Repeated notifications contributed no duplicate usage. Partial streaming reconciled to 150 input, 80 cached input and 20 output tokens exactly once. Deferred validation retained one measurement per attempt.
