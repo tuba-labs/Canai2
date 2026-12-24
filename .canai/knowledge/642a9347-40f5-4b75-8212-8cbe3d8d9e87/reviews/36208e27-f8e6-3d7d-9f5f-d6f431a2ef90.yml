@@ -8,6 +8,21 @@ proposal: !<create>
   content: "Investigation chat displays original user messages as plain text because\
     \ Markdown can discard whitespace. Keep Markdown preview explicit and assistant\
     \ replies formatted."
+publication:
+  revision: ""
+  result:
+    memoryId: "cf1f2a25-0660-34d0-8c0c-35fd2f20ee79.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Preserve original user text in investigation chat by default."
+    memory: "Investigation chat displays original user messages as plain text because\
+      \ Markdown can discard whitespace. Keep Markdown preview explicit and assistant\
+      \ replies formatted."
+    entryId: "61f965ce-4123-3356-ac65-16d907805ca1"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-24T16:19:03.822183700Z"
 origin:
   ticketId: "CA-261223-YBETB9"
   exchange: "642a9347-40f5-4b75-8212-8cbe3d8d9e87"
