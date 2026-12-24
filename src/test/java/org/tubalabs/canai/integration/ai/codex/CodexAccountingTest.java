@@ -67,7 +67,8 @@ class CodexAccountingTest {
         TokenCost.perMillion(BigDecimal.TWO, BigDecimal.ONE, BigDecimal.TEN)));
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", home.toString());
     final UsageHistory history = new UsageHistory(runtime);
-    final UsageCollector collector = new UsageCollector(history, pricing, new ObjectProvider<>() {});
+    final UsageCollector collector = new UsageCollector(history, pricing,
+        new ObjectProvider<>() {});
     collector.observe(board, attempt, counters, () -> run);
 
     final InvestigationStore store = new InvestigationStore(home);
