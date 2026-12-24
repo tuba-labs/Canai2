@@ -1,0 +1,2 @@
+Reran suggestion layout and keyboard checks in Chrome at 320 and 1440 pixels in both themes. Verified additional dark-theme previews at 430 and 1040 pixels.
+Observed: Wide cards displayed options and actions in one row with extra space after rejection. Narrow cards wrapped options first. Edit ticket was secondary, Register ticket was the sole primary action and Tab followed the displayed order.

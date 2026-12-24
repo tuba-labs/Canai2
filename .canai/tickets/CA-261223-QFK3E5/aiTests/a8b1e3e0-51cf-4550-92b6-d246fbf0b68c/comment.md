@@ -1,0 +1,2 @@
+Reassessed the unchanged review actions using the earlier two-theme keyboard scenarios and reran the Investigation controller and merged decision-control checks.
+Observed: Reject came first with separation from Request changes and approval last. Category reviews placed Reject before Approve merge. Enter in editable fields did not inadvertently authorize a decision.

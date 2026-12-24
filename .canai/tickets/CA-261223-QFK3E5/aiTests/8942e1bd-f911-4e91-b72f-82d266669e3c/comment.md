@@ -1,0 +1,2 @@
+Reran navigation geometry, back-link ordering and category colour toggling in Chrome at both widths in both themes.
+Observed: Navigation remained full-width, constrained content was centered and Back to board preceded and aligned with the heading. No color blanked the swatch and value. Unchecking restored the selected colour.

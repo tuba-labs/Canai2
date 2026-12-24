@@ -1,9 +1,9 @@
 ticketId: "CA-261223-QFK3E5"
 id: "f1ca9838-3c3b-3c8f-8a73-511df4c65d75"
 source: "78a5c0992cea5dad1ae679d91502c75b1385bf0c"
-inputs:
-  sourceBranch: "canai/CA-261223-QFK3E5"
+knowledgeExchange: "923f92e1-dfca-4e8f-bb67-7c72b89b1812"
+reportExchange: "923f92e1-dfca-4e8f-bb67-7c72b89b1812"
+implementation:
+  exchange: "923f92e1-dfca-4e8f-bb67-7c72b89b1812"
   source: "78a5c0992cea5dad1ae679d91502c75b1385bf0c"
-  targetBranch: "test"
-  target: "7c10c89fa6e86f6a5383aa760ea28882cf9c08e9"
 publicationIteration: 1

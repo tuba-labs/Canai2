@@ -1,0 +1,8 @@
+ticketId: "CA-261223-QFK3E5"
+id: "c05f603d-37ba-4bb4-9f75-7095482e2740"
+goalId: "0dc337ae-ca50-4f1f-ad94-4beed03dc8a5"
+implementation:
+  exchange: "923f92e1-dfca-4e8f-bb67-7c72b89b1812"
+  source: "78a5c0992cea5dad1ae679d91502c75b1385bf0c"
+created: "2026-12-24T16:25:08.3441163Z"
+verdict: "PASSED"

@@ -1,0 +1,2 @@
+Reran server rejection mapping against the merged subtask editor, grouped settings validation and ticket editor recovery. Reused native validation, streamed connection and unrelated-alert checks.
+Observed: Affected sections opened and focus reached the first invalid control after unlocking. Errors were linked alongside help. Correcting the field removed stale invalid state. Unrelated alerts and form-level errors remained separate.

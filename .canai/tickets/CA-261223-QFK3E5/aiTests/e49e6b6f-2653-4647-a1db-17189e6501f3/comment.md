@@ -1,0 +1,2 @@
+Reran action-spacing measurements for RC decisions, templates, notifications and YouTube at both widths in both themes. Reused release draft creation and editing scenarios.
+Observed: Editing emphasized Save changes and creation emphasized Start release. Reject RC was separated from Approve RC. Template deletion, destination removal or restoration and YouTube disconnection were separated from their alternatives.

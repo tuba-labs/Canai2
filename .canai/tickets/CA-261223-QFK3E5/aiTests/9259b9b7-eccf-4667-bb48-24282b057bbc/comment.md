@@ -1,0 +1,2 @@
+Reran suggestion browser scenarios and all 115 Investigation controller tests. Reused the proposal-order JavaScript checks.
+Observed: Editing retained reviewed options and prerequisites. Single and bulk registration included shared prerequisites once in order. Rejection and undo waited for confirmation. Historical cards remained read-only.

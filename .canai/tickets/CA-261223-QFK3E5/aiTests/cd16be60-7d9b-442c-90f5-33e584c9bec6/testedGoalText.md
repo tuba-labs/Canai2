@@ -1,0 +1,1 @@
+After a confirmed category submission rejection, Apply reflects the current form’s validity and focus returns. A successful merge offers an accessible completion heading and Close action. An uncertain result directs the user to check the latest state before retrying.

@@ -1,0 +1,2 @@
+Reused the native-choice, interview, setup, engine, integration and Knowledge browser scenarios. Reran the ticket editor and merged controls in both themes.
+Observed: Two through six meaningful options appeared as labelled native radios. Five choices plus Other produced six radios, while six plus Other retained a larger selector. Meaningful empty defaults counted, prompts were excluded and independent flags stayed checkboxes.

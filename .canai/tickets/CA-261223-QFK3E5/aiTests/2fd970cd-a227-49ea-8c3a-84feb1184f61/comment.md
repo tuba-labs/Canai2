@@ -1,0 +1,2 @@
+Reran suggestion and template dialog keyboard checks. Reassessed the earlier dialog, refreshed-card and context picker browser scenarios.
+Observed: Dialogs referenced visible headings and selected appropriate initial focus. Escape returned focus to the opener or its replacement. The context picker restored Add context or the composer according to its entry point.

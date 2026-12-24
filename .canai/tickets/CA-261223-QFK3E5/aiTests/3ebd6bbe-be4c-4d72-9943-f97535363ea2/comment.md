@@ -1,0 +1,2 @@
+Reassessed the unchanged delayed-read, statistics cancellation, stream, download, offline transport and interrupted-write tests. Reran rejection recovery and guarded progress checks.
+Observed: Slow disposable reads showed delayed progress and polling stayed quiet. Streams and downloads remained protected through completion. Cancellation and failure restored safe controls and focus without automatic write replay.

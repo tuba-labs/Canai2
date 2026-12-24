@@ -1,0 +1,2 @@
+Reused browser FormData checks and explicit priority and verdict command scenarios using all four arrow keys. Reran merged control submissions and subtask form serialization.
+Observed: Choices submitted one expected name and value. Arrow navigation changed local selections without writing. Priority and verdict commands required explicit activation, and filter and save timing remained intact.
