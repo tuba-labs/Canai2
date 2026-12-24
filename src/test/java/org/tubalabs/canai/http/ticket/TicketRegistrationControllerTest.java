@@ -2693,8 +2693,8 @@ class TicketRegistrationControllerTest {
   @Test
   void countsQueuedWorkAndReviewOnlyTicketsOutsideTheCandidate(@Autowired LiveViews views,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
-    registerBoard("delivery", "Delivery", true);
-    final TicketGitRepoStorage store = all.forBoard(boards.find("delivery").orElseThrow());
+    registerBoard("rc-counts", "Delivery", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("rc-counts").orElseThrow());
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final String commit = "ab".repeat(20);
     final TicketDbo member = manualTicket(store, "Export rows");
@@ -2705,7 +2705,7 @@ class TicketRegistrationControllerTest {
         Instant.now(), engine, engine));
     final LiveView nav = views.subscribe("nav:all", "");
     assertThat(nav.read().orElseThrow().toString())
-        .contains("delivery=BoardCounts[ready=0, unready=1, running=0, input=0, outside=2, "
+        .contains("rc-counts=BoardCounts[ready=0, unready=1, running=0, input=0, outside=2, "
             + "included=0]");
     store.releases().start(release.id(), release.version(), new MergeRefs("test", commit, "main",
         "b".repeat(40), Optional.of("v1")), commit::equals);
@@ -2721,7 +2721,7 @@ class TicketRegistrationControllerTest {
         busy.add(ticket.id());
       }
     }
-    when(workers.activeTickets("delivery")).thenReturn(busy);
+    when(workers.activeTickets("rc-counts")).thenReturn(busy);
     implementationFailure(store, "BASE_MISSING");
     implementationFailure(store, "BASE_MISSING");
     for (int index = 0; index < 4; index++) {
@@ -2735,7 +2735,7 @@ class TicketRegistrationControllerTest {
     assertThat(store.reviewOnly(id, 1)).isTrue();
     assertThat(nav.read().orElseThrow().toString())
         .contains("running=5, input=2, outside=5, included=2");
-    assertThat(views.subscribe("board:delivery", "").read().orElseThrow().toString())
+    assertThat(views.subscribe("board:rc-counts", "").read().orElseThrow().toString())
         .contains("Running: 3 · Queued: 2", "Needs input (2)", "Ready for RC (7)");
   }
 
