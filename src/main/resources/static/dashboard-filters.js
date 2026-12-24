@@ -1,3 +1,5 @@
+import { renderSegments } from "./single-choice.js";
+
 const segments = {
   Category: document.getElementById("category"),
   Harness: document.getElementById("harness"),
@@ -12,23 +14,15 @@ export const pretty = value => /^[A-Z_]+$/.test(value)
 
 function buttons(group, name, values, chosen) {
   const current = [...group.querySelectorAll("input")];
-  if (current.length === values.length && current.every((input, i) => input.value === values[i])) {
+  if (current.length === values.length && current.every((input, i) =>
+      input.value === values[i] && input.checked === (chosen === input.value))) {
     return;
   }
-  const focused = group.contains(document.activeElement);
-  group.replaceChildren();
-  for (const value of values) {
-    const label = document.createElement("label");
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = name;
-    radio.value = value;
-    radio.checked = chosen === value;
+  const options = values.map(value => {
     const text = ["Effort", "Work type"].includes(name) ? pretty(value) : value;
-    label.append(radio, text || "All");
-    group.append(label);
-  }
-  if (focused) group.querySelector(":checked").focus();
+    return new Option(text || "All", value, value === "", chosen === value);
+  });
+  renderSegments(group, name, options);
 }
 
 export function filters(choices, selection) {

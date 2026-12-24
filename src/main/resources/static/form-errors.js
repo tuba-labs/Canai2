@@ -26,6 +26,9 @@ function fieldFor(error, source) {
   if (!row.matches(".settings-control")) return;
   const local = candidates.filter(item => row.contains(item));
   if (local.length === 1) return local[0];
+  if (local.length && local.every(item => item.type === "radio" && item.name === local[0].name)) {
+    return local[0];
+  }
 }
 
 // IDs disambiguate repeated names. Never guess between two rows of the same editor.

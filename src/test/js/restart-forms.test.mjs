@@ -78,6 +78,13 @@ async function runBrowser(t, file, posts) {
 
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
 
+test("single choices keep native form semantics when the options change", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "single-choice.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts, []);
+});
+
 test("validation restores field focus and retains help and draft values", options, async t => {
   const posts = [];
   const stdout = await runBrowser(t, "form-validation.html", posts);
