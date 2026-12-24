@@ -119,6 +119,7 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
 import org.tubalabs.canai.board.ticket.history.TicketPreparationDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
@@ -4114,6 +4115,89 @@ class TicketRegistrationControllerTest {
     assertThat(store.metadata(running.id()).ready()).isFalse();
     mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
         .andExpect(content().string(matchesPattern(hidden)));
+  }
+
+  @Test
+  void restoresOnlyTheCurrentQuestionAndSafeFeedbackText(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("draft-input", "Drafts", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("draft-input").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo initial = store.tickets().createTicket(new TicketDraft("Export", "",
+        TicketPriority.MEDIUM, true, engine, engine));
+    final TicketDbo running = store.tickets().saveTicket(initial.toBuilder()
+        .status(TicketStatus.RUNNING).build());
+    final TicketInputDbo round = store.input().requestQuestions(running.id(), running.version(),
+        List.of(new InputQuestion("Include totals?", InputQuestion.Type.BOOLEAN, List.of()),
+            new InputQuestion("Which columns?")), Optional.empty(), Optional.empty(),
+        Optional.empty());
+    final String path = "/r/draft-input/tickets/" + running.id();
+    final String question = path + "/input/" + round.id() + "/questions/"
+        + store.inputQuestions().list(running.id(), round.id()).getFirst().id();
+    final String version = Long.toString(round.ticketVersion());
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    final MvcResult missing = mvc.perform(withToken(post(question), page).param("version", version)
+        .param("answer", "Other").param("comment", "  "))
+        .andExpect(flash().attribute("feedbackField", "comment")).andReturn();
+    assertThat(mvc.perform(get(path).flashAttrs(missing.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).containsOnlyOnce("Other</textarea>")
+        .contains("data-feedback-field=\"comment\"", "Add a comment to explain");
+    final MvcResult invalid = mvc.perform(withToken(post(question), page).param("version", version)
+        .param("comment", "Keep <draft>").param("answer", "Maybe"))
+        .andExpect(flash().attribute("feedbackField", "answer")).andReturn();
+    assertThat(mvc.perform(get(path).flashAttrs(invalid.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).containsOnlyOnce("Keep &lt;draft&gt;</textarea>")
+        .contains("data-feedback-field=\"answer\"");
+    final MvcResult upload = mvc.perform(withToken(multipart(path + "/comments")
+            .file(new MockMultipartFile("attachments", "private.txt", "text/plain", new byte[]{1})),
+        page).param("version", version).param("attachmentIds", "invalid")
+        .param("comment", "Unsaved comment").param("password", "private-value")).andReturn();
+    assertThat(upload.getFlashMap().toString()).doesNotContain("private.txt", "private-value",
+        (String) page.getModelAndView().getModel().get("ticketToken"));
+    assertThat(mvc.perform(get(path).flashAttrs(upload.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).containsOnlyOnce("Unsaved comment</textarea>")
+        .contains("Choose your files again").doesNotContain("data-feedback-field=", "private.txt");
+    mvc.perform(withToken(post(question), page).param("version", version).param("answer", "No"))
+        .andExpect(flash().attributeExists("ticketFeedbackSaved"))
+        .andExpect(flash().attributeCount(1));
+    final MvcResult stale = mvc.perform(withToken(post(question), page).param("version", "0")
+        .param("answer", "Yes").param("comment", "Stale draft")).andReturn();
+    assertThat(mvc.perform(get(path).flashAttrs(stale.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).contains("No</textarea>", "The ticket changed")
+        .doesNotContain("Stale draft", "data-feedback-draft");
+  }
+
+  @Test
+  void restoresVerdictAndCommentOnlyForTheOpenIteration(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("draft-goal", "Test drafts", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("draft-goal").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Test this", "",
+        TicketPriority.MEDIUM, true, engine, engine));
+    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.TEST).build());
+    final String path = "/r/draft-goal/tickets/" + ticket.id();
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    final MvcResult blank = mvc.perform(withToken(post(path + "/goals/first"), page)
+        .param("responseVersion", "1").param("goal", " ")).andReturn();
+    mvc.perform(get(path).flashAttrs(blank.getFlashMap()))
+        .andExpect(content().string(containsString("data-feedback-field=\"goal\"")));
+    store.goals().addFirstTestGoal(ticket.id(), 1, "Tester", "Check export");
+    final UUID goal = store.goals().list(ticket.id(), false).getFirst().id();
+    final String verdict = path + "/goals/" + goal + "/verdict";
+    final MvcResult rejected = mvc.perform(withToken(post(verdict), page)
+        .param("responseVersion", "1").param("result", "FAILED")
+        .param("comment", "Review ${attachment:" + UUID.randomUUID() + "}")).andReturn();
+    assertThat(mvc.perform(get(path).flashAttrs(rejected.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).contains("Review ${attachment:", "Result · Not tested")
+        .containsPattern("value=\"FAILED\"[^>]*aria-pressed=\"true\">No");
+    assertThat(store.testResponses().find(ticket.id(), goal, 1)).isEmpty();
+    final MvcResult stale = mvc.perform(withToken(post(verdict), page)
+        .param("responseVersion", "2").param("result", "FAILED")
+        .param("comment", "Wrong iteration")).andReturn();
+    assertThat(mvc.perform(get(path).flashAttrs(stale.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).doesNotContain("Wrong iteration", "data-feedback-draft")
+        .containsPattern("value=\"FAILED\"[^>]*aria-pressed=\"false\">No");
   }
 
   @Test

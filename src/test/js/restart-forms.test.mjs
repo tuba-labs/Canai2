@@ -108,6 +108,11 @@ test("deletion confirmations retain interview warnings and focus across polls", 
   assert.deepEqual(posts, []);
 });
 
+test("ticket and Investigation interviews restore answers without duplicating fields", options, async t => {
+  const stdout = await runBrowser(t, "interview-answers.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
 test("ticket editors preserve conditional fields and safe template deletion", options, async t => {
   const stdout = await runBrowser(t, "ticket-editors.html", []);
   assert.match(stdout, /<output>Passed<\/output>/);

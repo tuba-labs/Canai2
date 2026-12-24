@@ -1,3 +1,6 @@
+import { clearFieldError } from "./field-errors.js";
+import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+
 // Keep the original textarea for free text, including attachment insertion and shortcuts.
 export function answerField(source, { type, options, other }, value, comment, changed) {
   const group = document.createElement("div");
@@ -13,11 +16,15 @@ export function answerField(source, { type, options, other }, value, comment, ch
   field.autocomplete = "off";
   let toggle;
   if (select) {
-    field.add(new Option("Choose an answer", ""));
+    const supplied = type === "BOOLEAN" ? ["Yes", "No"] : options;
+    const choices = other ? [...supplied, other] : supplied;
+    const unanswered = !choices.includes(value);
+    field.add(new Option("Choose an answer", "", unanswered, unanswered));
+    field.options[0].dataset.prompt = "";
     field.options[0].disabled = true;
-    const choices = type === "BOOLEAN" ? ["Yes", "No"] : options;
-    for (const choice of choices) field.add(new Option(choice, choice));
-    if (other) field.add(new Option(other, other));
+    for (const choice of choices) {
+      field.add(new Option(choice, choice, value === choice, value === choice));
+    }
   } else if (type === "INTEGER") {
     field.pattern = "-?[0-9]+";
     field.placeholder = field.title = "Whole number";
@@ -31,7 +38,7 @@ export function answerField(source, { type, options, other }, value, comment, ch
     const picker = document.createElement("input");
     picker.type = "color";
     picker.setAttribute("aria-label", "Pick an RGB color");
-    if (value && value !== other) picker.value = value;
+    if (value && value !== other) picker.defaultValue = value;
     picker.oninput = () => fill(picker.value);
     field.addEventListener("input", () => {
       if (field.validity.valid) picker.value = field.value;
@@ -44,11 +51,15 @@ export function answerField(source, { type, options, other }, value, comment, ch
     toggle.type = "checkbox";
     toggle.name = field.name;
     toggle.value = other;
-    toggle.checked = value === other;
+    toggle.defaultChecked = value === other;
     label.append(toggle, " " + other);
     group.append(label);
   }
-  field.value = toggle?.checked ? "" : value;
+  const control = select ? renderChoice(field) : field;
+  if (!select) {
+    if (field !== source) field.defaultValue = toggle?.checked ? "" : value;
+    field.value = toggle?.checked ? "" : value;
+  }
   if (!select && options.length) {
     const suggestions = document.createElement("div");
     suggestions.className = "answer-suggestions settings-note";
@@ -67,27 +78,34 @@ export function answerField(source, { type, options, other }, value, comment, ch
     field.value = text;
     field.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  const read = () => toggle?.checked ? other : field.value;
+  const read = () => select ? choiceValue(control) ?? "" : toggle?.checked ? other : field.value;
+  const input = () => select ? choiceInput(control) : field;
   function disable(skipped) {
     group.inert = skipped;
-    field.disabled = skipped || Boolean(toggle?.checked);
-    for (const control of group.querySelectorAll("button, input[type=color]")) {
-      control.disabled = field.disabled;
+    control.disabled = skipped || Boolean(toggle?.checked);
+    if (toggle) toggle.disabled = skipped;
+    for (const auxiliary of group.querySelectorAll("button, input[type=color]")) {
+      auxiliary.disabled = control.disabled;
     }
-    requireComment(comment, !skipped && (select ? field.value === other : Boolean(toggle?.checked)));
+    if (control.disabled) group.querySelectorAll("input, textarea, select").forEach(clearFieldError);
+    requireComment(comment, !skipped && (select ? read() === other : Boolean(toggle?.checked)));
   }
   group.oninput = () => {
     disable(false);
     changed(read());
   };
   disable(false);
-  return { group, field, disable, focus: () => (toggle?.checked ? toggle : field).focus() };
+  return {
+    group, disable, get field() { return input(); },
+    focus: () => (toggle?.checked ? toggle : input()).focus()
+  };
 }
 
 export function requireComment(comment, required) {
   const details = comment.closest("details");
   details.querySelector("summary").textContent = required
     ? "Comment (required)" : "Comment (optional)";
+  if (comment.required && !required) clearFieldError(comment);
   comment.required = required;
   if (required) details.open = true;
   comment.oninvalid = () => { details.open = true; };
@@ -97,12 +115,16 @@ export function requireComment(comment, required) {
 for (const source of document.querySelectorAll("textarea[data-answer-type]")) {
   const options = [...source.parentElement.querySelectorAll("[data-option]")];
   const comment = source.form.elements.comment;
-  const { field } = answerField(source, {
+  const answer = answerField(source, {
     type: source.dataset.answerType, options: options.map(item => item.textContent),
     other: source.dataset.other
   }, source.value, comment, value => {
-    field.setCustomValidity(value.trim() ? "" : "Enter an answer.");
+    answer.field.setCustomValidity(value.trim() ? "" : "Enter an answer.");
   });
+  comment.form.addEventListener("reset", () => queueMicrotask(() => {
+    answer.field.setCustomValidity("");
+    answer.disable(false);
+  }));
   comment.oninput = () => requireComment(comment, comment.required);
   options.forEach(item => item.remove());
 }

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.security.Principal;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,6 +31,7 @@ import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval.Decision;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval.Review;
 import org.tubalabs.canai.app.ticket.execution.YoloApproval;
+import org.tubalabs.canai.board.ticket.InvalidFeedbackField;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -91,7 +93,7 @@ class TicketFeedbackController {
             throw new IllegalArgumentException("Expected a YOLO ticket.");
           }
           TestResolution.ACCEPT.queue(store, key, version, responseVersion);
-        }, true);
+        }, true, Optional.empty());
   }
 
   private BoardBaseDbo requireYolo(String id, HttpSession session, String token)
@@ -176,10 +178,13 @@ class TicketFeedbackController {
       Principal user, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before answering.");
     final String text = skip ? InputQuestion.SKIPPED : answer;
-    return change(id, ticketId, "#ticket-input", "Answer saved.",
-        redirect, (store, key) -> store.input().saveAnswer(key, version, TicketFields.uuid(roundId),
+    final FeedbackDraft draft = new FeedbackDraft("answer-" + roundId + "-" + questionId,
+        version, Map.of("answer", answer, "comment", comment), files);
+    return change(id, ticketId, "#ticket-input", "Answer saved.", redirect,
+        (store, key) -> store.input().saveAnswer(key, version, TicketFields.uuid(roundId),
             new Answer(TicketFields.uuid(questionId), text, comment, userId(user),
-                TicketRegistrationChildren.uploads(files, attachmentIds), skip)));
+                TicketRegistrationChildren.uploads(files, attachmentIds), skip)),
+        false, Optional.of(draft));
   }
 
   @PostMapping("/goals/first")
@@ -189,7 +194,9 @@ class TicketFeedbackController {
       Principal user, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before adding a testable goal.");
     return change(id, ticketId, "#testable-goals", "Testable goal added.", redirect,
-        (store, key) -> store.goals().addFirstTestGoal(key, responseVersion, userId(user), goal));
+        (store, key) -> store.goals().addFirstTestGoal(key, responseVersion, userId(user), goal),
+        false, Optional.of(new FeedbackDraft("first-goal", responseVersion,
+            Map.of("goal", goal), false)));
   }
 
   @PostMapping("/goals/{goalId}/verdict")
@@ -202,10 +209,12 @@ class TicketFeedbackController {
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       Principal user, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before recording a result.");
+    final FeedbackDraft draft = new FeedbackDraft("goal-" + goalId, responseVersion,
+        Map.of("comment", comment, "result", result), files);
     return change(id, ticketId, "#testable-goals", "Test result saved.",
         redirect, (store, key) -> store.testResponses().record(key, TicketFields.uuid(goalId),
             responseVersion, userId(user), verdict(result), comment,
-            TicketRegistrationChildren.uploads(files, attachmentIds)));
+            TicketRegistrationChildren.uploads(files, attachmentIds)), false, Optional.of(draft));
   }
 
   @PostMapping("/failed-test/{decision:fix|revert}")
@@ -233,7 +242,8 @@ class TicketFeedbackController {
     FormToken.require(session, token, "Reload the ticket before commenting.");
     return change(id, ticketId, "#ticket-comments", "Comment saved.", redirect,
         (store, key) -> store.addHumanComment(key, version, userId(user), comment,
-            TicketRegistrationChildren.uploads(files, attachmentIds)));
+            TicketRegistrationChildren.uploads(files, attachmentIds)), false,
+        Optional.of(new FeedbackDraft("comment", version, Map.of("comment", comment), files)));
   }
 
   @PostMapping("/invalid-reply/{exchangeId}/{decision:retry|archive}")
@@ -357,12 +367,12 @@ class TicketFeedbackController {
   private String change(String id, String ticketId, String anchor, String message,
       RedirectAttributes redirect, BiConsumer<TicketGitRepoStorage, TicketId> operation)
       throws IOException {
-    return change(id, ticketId, anchor, message, redirect, operation, false);
+    return change(id, ticketId, anchor, message, redirect, operation, false, Optional.empty());
   }
 
   private String change(String id, String ticketId, String anchor, String message,
       RedirectAttributes redirect, BiConsumer<TicketGitRepoStorage, TicketId> operation,
-      boolean deleted) throws IOException {
+      boolean deleted, Optional<FeedbackDraft> draft) throws IOException {
     if (!startup.ready()) {
       return "redirect:/setup";
     }
@@ -376,12 +386,16 @@ class TicketFeedbackController {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket or item", e);
     } catch (final TicketOptimisticLockingException e) {
       redirect.addFlashAttribute("ticketActionError", "The ticket changed. Review its current state.");
+    } catch (final InvalidFeedbackField e) {
+      redirect.addFlashAttribute("feedbackField", e.getField());
+      redirect.addFlashAttribute("ticketActionError", e.getMessage());
     } catch (final IllegalArgumentException e) {
       redirect.addFlashAttribute("ticketActionError", e.getMessage());
     } catch (final IOException | TicketStorageException e) {
       log.error("Could not save feedback for ticket {} on board {}", key, id, e);
       redirect.addFlashAttribute("ticketActionError", "Could not save your change. See Problems.");
     }
+    draft.ifPresent(value -> redirect.addFlashAttribute("feedbackDraft", value));
     return "redirect:/r/{id}/tickets/{ticketId}";
   }
 
