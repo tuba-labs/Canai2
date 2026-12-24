@@ -8,6 +8,9 @@ proposal: !<create>
   content: "For 2–6 single-choice options, use native same-name radios styled with\
     \ .segments. Count All, exclude prompts and use the full set before temporary\
     \ filtering. Keep checkboxes for multiple selections."
+decision:
+  outcome: "REJECTED"
+  timestamp: "2026-12-24T16:19:28.992100700Z"
 origin:
   ticketId: "CA-261223-Y7X3FU"
   exchange: "ea540262-d1b5-4b2f-9c05-7c9bd92c56d6"

@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Release candidate attachments remain downloadable with their captured\
     \ bytes after source changes. A failed transfer must leave no partially published\
     \ candidate attachment."
+publication:
+  revision: ""
+  result:
+    memoryId: "70e2309c-5ac2-36f9-94f8-c25e7281d4a2.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Keep release candidate attachments independent of their source\
+      \ tickets."
+    memory: "Release candidate attachments remain downloadable with their captured\
+      \ bytes after source changes. A failed transfer must leave no partially published\
+      \ candidate attachment."
+    entryId: "2adc6557-a155-319e-847b-8b3d1c270a8b"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-24T16:19:15.953419400Z"
 origin:
   ticketId: "CA-261223-62HZJ4"
   exchange: "28b77be1-e7ec-4ec7-a74d-06fcabead7b1"
