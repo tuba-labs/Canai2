@@ -1,0 +1,2 @@
+Reused ObservationMigrationTest cases with conflicting destination data, interrupted cleanup and a missing snapshot followed by restoration.
+Observed: Verification failure preserved source files. Overlapping layouts counted each identity once. Reopening and retrying removed verified originals without duplication.

@@ -1,0 +1,2 @@
+Reused CategoryHistoryTest checks with reversed category order, uncategorized Lessons and replayed exchanges.
+Observed: Both category orders selected the same lowest UUID. Uncategorized entries shared a deterministic owner. Each entry retained exactly three supplied observations across three exchanges.

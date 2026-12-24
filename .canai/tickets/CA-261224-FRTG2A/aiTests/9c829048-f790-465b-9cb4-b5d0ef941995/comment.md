@@ -1,0 +1,2 @@
+Reused full before-and-after version comparisons from ObservationMigrationTest, usage calculations from KnowledgeStatisticsTest and rendered comparisons from MemoryControllerTest. Reran dashboard and knowledge review browser tests on the combined revision.
+Observed: Version statistics, observation identities, timestamps, engines, workflows and associations remained equal after migration and reopening. Used, omitted, unknown and discovered results stayed distinct. The earlier version retained its 50% rate and rating of 4. Dashboard and review checks passed.

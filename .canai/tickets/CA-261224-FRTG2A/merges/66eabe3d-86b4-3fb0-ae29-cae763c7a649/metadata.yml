@@ -1,9 +1,9 @@
 ticketId: "CA-261224-FRTG2A"
 id: "66eabe3d-86b4-3fb0-ae29-cae763c7a649"
-source: "fa22f0523802dc7bf77ff1543c455b2e7644a886"
+source: "5bdfb2a4e4ab11f68fee72cd51084266211b3665"
 inputs:
   sourceBranch: "canai/CA-261224-FRTG2A"
-  source: "fa22f0523802dc7bf77ff1543c455b2e7644a886"
+  source: "5bdfb2a4e4ab11f68fee72cd51084266211b3665"
   targetBranch: "test"
-  target: "7718c1abbe7b985942836ebd0092f7282a417fd7"
+  target: "14523c86694d6d8cbba6dd3ccf2ddf26d4583556"
 publicationIteration: 1

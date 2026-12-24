@@ -1,0 +1,2 @@
+Reused ObservationMigrationTest scenarios for archived exchanges, rename, merge, removal, name reuse and unavailable snapshots, alongside workflow and MCP revision tests.
+Observed: Each historical observation retained the owner from its exchange snapshot. Reusing a category name left earlier records intact. Missing snapshots preserved readable originals until restoration.

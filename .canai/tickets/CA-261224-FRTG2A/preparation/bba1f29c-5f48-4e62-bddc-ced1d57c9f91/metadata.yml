@@ -1,0 +1,16 @@
+ticketId: "CA-261224-FRTG2A"
+id: "bba1f29c-5f48-4e62-bddc-ced1d57c9f91"
+timing:
+  started: "2026-12-24T19:34:44.663907900Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    SCHEDULING: 0
+    WORKSPACE: 395
+    FETCH: 2661
+    INVOCATION: 11259
+    CLASSIFICATION: 507
+    PROMPT: 2267
+    LAUNCH: 38
+    FIRST_INVOCATION: 11259
+    CHECKOUT: 745
