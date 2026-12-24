@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { validateCatalog } from './catalog.mjs';
+import { logSections } from './latest.mjs';
 
 const flat = 'CA-261020-ABC234.html';
 const monthly = '2026/11/CA-261101-ABC235.html';
@@ -149,9 +151,11 @@ test('keeps accepted pages separate from automatic anchors and owner content', t
   assert.throws(() => prepare(old, commit(mixed, { 'index.html': index.replace(page, flat) })), /disagree/);
 });
 
-test('requires a unique catalog path per article file and per Dreaming anchor', t => {
-  const { old, blog, commit, prepare, read } = fixture(t);
-  const posts = read(blog, 'index.html');
+test('requires a unique catalog path per article file and per Dreaming anchor', () => {
+  const posts = list(entry(monthly, '2026-11-01'));
+  const generated = new Set([flat, monthly, image, details, 'blog.css', 'articles.json', 'index.html']);
+  const validate = (section, json) => validateCatalog(logSections(section + posts), generated, json);
+  assert.deepEqual(validate(dreams(dream), catalog(dream)), [flat, monthly]);
   for (const [section, json] of [
     ['', catalog(dream)],
     [dreams(dream), catalog()],
@@ -162,8 +166,7 @@ test('requires a unique catalog path per article file and per Dreaming anchor', 
     [dreams(dream), catalog(dream).replace(monthly, flat)],
     [dreams(dream), catalog(dream).replace(monthly, 'index.html#' + another)]
   ]) {
-    const invalid = commit(blog, { 'index.html': section + posts, 'articles.json': json });
-    assert.throws(() => prepare(old, invalid), /disagree/);
+    assert.throws(() => validate(section, json), /disagree/);
   }
 });
 
