@@ -53,6 +53,7 @@ function readings(t) {
     "Tool calls": metric(t.tools, t.tools, t.attempts > 0),
     "Skill activations": metric(t.skills, t.skills, true),
     "Failed attempts": metric(t.failed, t.attempts),
+    "Restart interruptions": metric(t.interrupted ?? 0, t.attempts),
     "Agent runtime": metric(t.elapsed, t.timed, t.timed < t.attempts, duration),
     "Worker queue / ticket": metric(t.queue / t.tickets, t.tickets, false, duration),
     "Merge queue": metric(t.merge, t.merges, false, duration),
@@ -178,7 +179,8 @@ async function inspect() {
       for (const value of [stamp(item.start), stamp(item.end), pretty(item.dimensions.work),
           item.dimensions.model, item.tokens == null ? "—" : number(item.tokens),
           item.tokens == null ? "Unavailable" : item.incremental ? "Incremental" : "Completion",
-          item.elapsed == null ? "—" : duration(item.elapsed), item.failed ? "Failed" : "Completed"]) {
+          item.elapsed == null ? "—" : duration(item.elapsed),
+          item.interrupted ? "Interrupted by restart" : item.failed ? "Failed" : "Completed"]) {
         row.insertCell().textContent = value;
       }
     }

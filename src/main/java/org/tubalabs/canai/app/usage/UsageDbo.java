@@ -11,7 +11,8 @@ import org.tubalabs.canai.integration.ai.TokenCost;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record UsageDbo(UUID id, long start, long end, Kind kind, Dimensions dimensions,
                        String ticket, UUID session, boolean failed, Long elapsed, Long resource,
-                       TokenCost rates, RunUsage usage, boolean incremental) {
+                       TokenCost rates, RunUsage usage, boolean incremental,
+                       @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean interrupted) {
   public enum Kind {
     ATTEMPT, MCP, WORKER, MERGE
   }
