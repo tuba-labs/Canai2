@@ -1,1 +1,1 @@
-board/ticket/persistence/files/TicketPublicationsTest.java — Coordinate publication and membership changes without sampling JVM thread state.
+integration/ai/codex/CodexHarnessTest.java — Use controlled process output for result cases. Keep real fixture child cancellation and log checks.
