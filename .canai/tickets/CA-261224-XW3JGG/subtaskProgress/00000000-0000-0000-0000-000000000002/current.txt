@@ -1,1 +1,1 @@
-board/investigation/InvestigationPromotionTest.java — Use fake allocations for link and chain validation. Keep real interrupted receipt recovery.
+board/memories/CategoryRemovalTest.java — Use seeded entries for removal rules. Keep interrupted moves and deletion recovery on disk.
