@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 
@@ -108,7 +109,8 @@ final class BoardUsage {
       throws IOException {
     final UsageReport result = new UsageReport(filters);
     final Queues active = queues();
-    result.incomplete = !read(from, to, result::accept);
+    result.incomplete = !read(from, to, result::accept,
+        summary -> result.tests(directory, from, to, summary));
     for (final UsageDbo open : active.tickets().values()) {
       if (open.start() >= to) {
         continue;
@@ -120,13 +122,20 @@ final class BoardUsage {
   }
 
   synchronized boolean read(long from, long to, UsageReader.Sink sink) throws IOException {
+    return read(from, to, sink, ignored -> {});
+  }
+
+  private boolean read(long from, long to, UsageReader.Sink sink,
+      Consumer<UsageSummaryDbo> tests) throws IOException {
     boolean complete = !incomplete && Files.notExists(directory.resolve("incomplete"));
     final UsageReader reader = new UsageReader(from, to);
     for (final LocalDate date : sources(from, to)) {
       final UsageLog source = day(date);
       if (Files.exists(source.log)) {
         try {
-          complete &= reader.read(source, sink);
+          final UsageSummaryDbo summary = source.load();
+          complete &= reader.read(source, summary, sink);
+          tests.accept(summary);
         } catch (final IOException | RuntimeException unavailable) {
           complete = false;
         }

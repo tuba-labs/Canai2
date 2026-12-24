@@ -251,7 +251,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.IMPLEMENTATION_RESUME);
     for (final PromptType type : types) {
       assertThat(prompts.render(type, input).text()).contains("implementation-v12", "testingCommit",
-          "acquire_resource_lease", "verification").doesNotContain("goalResults", "## AI tests");
+          "acquire_resource_lease", "verification", "report_test_timings", "timed failures",
+          "surefire").doesNotContain("goalResults", "## AI tests");
     }
     store.tickets().saveTicket(ticket.toBuilder().aiTests(true).build());
     for (final PromptType type : types) {
@@ -268,7 +269,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(List.of(app, board)).allSatisfy(text -> assertThat(text)
           .containsOnlyOnce("## AI tests").contains("implementation-v13", "goalResults",
               "stop before publish_testing", "testingCommit", "full goalResults array",
-              goal.toString(), "Open ${ticket}", "UNABLE_TO_TEST", "acquire_resource_lease"));
+              goal.toString(), "Open ${ticket}", "UNABLE_TO_TEST", "acquire_resource_lease",
+              "report_test_timings"));
     }
     assertThat(prompts.render(PromptType.DESIGN, input).text()).doesNotContain("## AI tests");
   }
