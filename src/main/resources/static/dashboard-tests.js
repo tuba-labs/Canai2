@@ -5,6 +5,14 @@ const pageSize = 10;
 const numeric = new Intl.NumberFormat("en-US", {maximumFractionDigits: 3});
 let rows = [], column = "averageMs", ascending = false, start = 0;
 
+const help = byId("test-help");
+const showTip = () => help.classList.remove("dismissed");
+help.addEventListener("focus", showTip);
+help.addEventListener("mouseenter", showTip);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") help.classList.add("dismissed");
+});
+
 function duration(ms) {
   if (ms > 0 && ms < 0.001) return "<0.001 ms";
   return ms < 1000 ? numeric.format(ms) + " ms" : numeric.format(ms / 1000) + " s";

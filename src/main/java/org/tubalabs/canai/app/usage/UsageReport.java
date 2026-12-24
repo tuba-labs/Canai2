@@ -1,6 +1,5 @@
 package org.tubalabs.canai.app.usage;
 
-import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -38,14 +37,11 @@ public final class UsageReport {
         .toList();
   }
 
-  void tests(Path directory, long from, long to, UsageSummaryDbo summary) {
+  void collectTests(UsageSummaryDbo summary, Set<UUID> attempts) {
     summary.verification().forEach((id, attempt) -> {
-      if (attempt.start() < to && attempt.end() >= from) {
-        // A test run can fall inside the period even when the attempt finishes later.
-        choices(attempt.dimensions().values());
-        if (matches(attempt.dimensions())) {
-          tests.read(directory, id, from, to);
-        }
+      choices(attempt.dimensions().values());
+      if (matches(attempt.dimensions())) {
+        attempts.add(id);
       }
     });
   }

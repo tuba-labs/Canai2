@@ -35,7 +35,7 @@ record TestTimingRepository(Path board) {
     files.writeText(folder.resolve(sequence + ".json"), JSON.writeValueAsString(run));
   }
 
-  void read(UUID attempt, long from, long to, TestRanking ranking) throws IOException {
+  void read(UUID attempt, TestRanking ranking) throws IOException {
     final RepositoryFiles files = new RepositoryFiles(board);
     final Path folder = directory(attempt);
     boolean reported = false;
@@ -52,20 +52,19 @@ record TestTimingRepository(Path board) {
           continue;
         }
         reported = true;
-        if (run.at() >= from && run.at() < to) {
-          if (run.measurements() == null || run.measurements() <= 0) {
+        if (run.measurements() == null || run.measurements() <= 0) {
+          ranking.partial = true;
+          continue;
+        }
+        final Path data = folder.resolve(run.id().sequence() + "-cases.json");
+        final MeasurementDbo[] rows = JSON.readValue(files.text(data), MeasurementDbo[].class);
+        ranking.partial |= run.partial() || rows.length != run.measurements();
+        for (int index = 0; index < rows.length; index++) {
+          final MeasurementDbo row = rows[index];
+          if (row != null && run.id().equals(row.run())) {
+            ranking.include(run.at(), index, row);
+          } else {
             ranking.partial = true;
-            continue;
-          }
-          final Path data = folder.resolve(run.id().sequence() + "-cases.json");
-          final MeasurementDbo[] rows = JSON.readValue(files.text(data), MeasurementDbo[].class);
-          ranking.partial |= run.partial() || rows.length != run.measurements();
-          for (final MeasurementDbo row : rows) {
-            if (row != null && run.id().equals(row.run())) {
-              ranking.include(row);
-            } else {
-              ranking.partial = true;
-            }
           }
         }
       } catch (final IOException | RuntimeException invalid) {
