@@ -129,6 +129,15 @@ Recover divergent board history manually, preserving both histories. Never force
 
 ## Board MCP
 
+- Require every mandatory AI decision and deliverable in the final response schema.
+  Canai must validate each reply against that schema and enforce workflow invariants in code.
+- An MCP input schema validates arguments only if the agent calls the tool. It cannot
+  require the call. Never rely on a tool call or parse free-form prose to obtain a
+  required final result.
+- Canai supplies mandatory context directly. Use read-only MCP lookups for optional information.
+- Explicitly justify each operational MCP call by explaining which intermediate result
+  the agent needs to continue and why. For example, the agent must receive a resource
+  lease grant before starting expensive work.
 - The running application supplies managed board tool definitions and validates calls.
   The agent forwards tool names and arguments and owns resource leases and test timing.
   Keep existing tool names, accepted arguments and meanings compatible across handovers.
