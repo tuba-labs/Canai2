@@ -65,13 +65,13 @@
       <div class="settings-row">
         <label class="settings-label" for="clientSecret">Client secret</label>
         <div class="settings-control">
-          <input type="password" id="clientSecret" name="clientSecret" th:required="${client == null}"
+          <input type="password" data-private id="clientSecret" name="clientSecret" th:required="${client == null}"
                  autocomplete="new-password" aria-describedby="secret-help">
           <p class="settings-note" id="secret-help">
             <span th:if="${client != null}">Leave blank to keep the secret for this client ID.</span>
             Canai stores it privately on this board’s server outside Git.
           </p>
-          <button class="secondary-action" type="submit">Save Google client</button>
+          <button class="primary-action" type="submit">Save Google client</button>
         </div>
       </div>
     </form>
@@ -127,48 +127,52 @@
         <div class="settings-control">
           <strong th:text="${youtube.channel.get().title}"></strong>
           <p class="settings-note" th:text="${youtube.channel.get().id}"></p>
-          <button class="secondary-action" th:if="${youtube.enabled}" type="submit">Disable uploads</button>
-          <button class="secondary-action" type="submit" name="disconnect" value="true">Disconnect and clear data</button>
+          <div class="ticket-feedback-actions">
+            <button class="secondary-action" th:if="${youtube.enabled}" type="submit">Disable uploads</button>
+            <button class="secondary-action separate-removal" type="submit" name="disconnect" value="true"
+                    th:data-removal="${youtube.channel.get().title}" data-keep="Keep channel" disabled
+                    data-effect="This revokes access and clears channel data and queued clips. Other clients of the same Google project may lose access. Existing videos, the Google client and Git history remain.">Disconnect and clear data</button>
+          </div>
           <p class="settings-note">Disabling pauses the queue. Disconnect before changing channels.
             Revoking access can also affect other clients of the same Google project.</p>
         </div>
       </form>
     </section>
     <form class="settings-group settings-editor" th:if="${youtube.channel.present}" method="post"
-          th:action="|${base}/enable|">
+          data-explicit-submit th:action="|${base}/enable|">
       <input type="hidden" name="settingsToken" th:value="${settingsToken}">
       <input type="hidden" name="authorization" th:value="${youtube.authorization.get()}">
       <h2>Upload settings</h2>
       <div class="settings-row">
         <label class="settings-label" for="title">Video title</label>
         <div class="settings-control">
-          <input type="text" name="title" id="title" required maxlength="100" th:value="${options.title}">
-          <p class="settings-note">Use {caption}, {ticket} and {iteration} in either field. Keep the
+          <input type="text" name="title" aria-describedby="title-help" id="title" required maxlength="100" th:value="${options.title}">
+          <p id="title-help" class="settings-note">Use {caption}, {ticket} and {iteration} in either field. Keep the
             expanded title within 100 characters. Avoid angle brackets.</p>
         </div>
       </div>
       <div class="settings-row">
         <label class="settings-label" for="description">Description</label>
         <div class="settings-control">
-          <textarea id="description" name="description" rows="3" required maxlength="4000" th:text="${options.description}"></textarea>
-          <p class="settings-note">Canai appends the article URL. The final description must fit in 5,000 bytes.</p>
+          <textarea aria-describedby="description-help" id="description" name="description" rows="3" required maxlength="4000" th:text="${options.description}"></textarea>
+          <p id="description-help" class="settings-note">Canai appends the article URL. The final description must fit in 5,000 bytes.</p>
         </div>
       </div>
       <div class="settings-row">
         <label class="settings-label" for="visibility">Visibility</label>
         <div class="settings-control">
-          <select name="visibility" id="visibility">
+          <select name="visibility" id="visibility" data-choice aria-describedby="visibility-help">
             <option th:each="choice : ${ {'private','unlisted','public'} }" th:value="${choice}"
                     th:selected="${choice == options.visibility}" th:text="${#strings.capitalize(choice)}"></option>
           </select>
-          <p class="settings-note">Every link appears on the public blog. Anyone with an unlisted link
+          <p class="settings-note" id="visibility-help">Every link appears on the public blog. Anyone with an unlisted link
             can watch. Private videos require access. Subscribers are not notified.</p>
         </div>
       </div>
       <div class="settings-row">
         <label class="settings-label" for="kids">Made for kids</label>
         <div class="settings-control">
-          <select id="kids" name="kids">
+          <select data-choice id="kids" name="kids">
             <option value="false" th:selected="${!options.kids}">No</option>
             <option value="true" th:selected="${options.kids}">Yes</option>
           </select>
@@ -177,7 +181,7 @@
       <div class="settings-row">
         <label class="settings-label" for="synthetic">Realistic altered or synthetic content</label>
         <div class="settings-control">
-          <select id="synthetic" name="synthetic">
+          <select data-choice id="synthetic" name="synthetic">
             <option value="false" th:selected="${!options.synthetic}">No</option>
             <option value="true" th:selected="${options.synthetic}">Yes</option>
           </select>
@@ -186,11 +190,11 @@
       <div class="settings-row">
         <label class="settings-label" for="consent">Automatic publication</label>
         <div class="settings-control">
-          <label><input type="checkbox" required id="consent" name="consent">
+          <label><input type="checkbox" required aria-describedby="consent-help" id="consent" name="consent">
             I authorize automatic uploads of agent recordings to
             <strong th:text="${youtube.channel.get().title}"></strong> when tickets reach Ready for RC, including
             corrections, using these settings and article links without further review.</label>
-          <p class="settings-note">Use only for work you have permission to share. Resuming also
+          <p id="consent-help" class="settings-note">Use only for work you have permission to share. Resuming also
             sends queued recordings with their original settings.</p>
           <p><button class="primary-action" type="submit" th:disabled="${!youtube.blog}">Save and enable uploads</button></p>
         </div>
@@ -202,5 +206,6 @@
     </section>
   </div>
 </main>
+<script type="module" th:src="@{/integration-forms.js}"></script>
 </body>
 </html>

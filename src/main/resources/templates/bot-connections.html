@@ -71,7 +71,7 @@
           <div class="settings-row">
             <label class="settings-label" for="token">Bot token</label>
             <div class="settings-control">
-              <input id="token" name="botToken" type="password" autocomplete="new-password"
+              <input id="token" name="botToken" type="password" data-private autocomplete="new-password"
                      th:required="${selected == null}" aria-describedby="token-help">
               <div id="token-help">
                 <p class="settings-note" th:if="${selected != null}">Leave blank to keep the saved token.
@@ -108,7 +108,9 @@
           <div class="settings-control">
             <label class="settings-toggle"><input type="checkbox" name="confirm" required>
               Delete this board’s saved token</label>
-            <button type="submit" name="choice" value="REMOVE" class="secondary-action">Remove connection</button>
+            <button type="submit" name="choice" value="REMOVE" class="secondary-action" disabled
+                    th:data-removal="${selected.name}" data-keep="Keep connection"
+                    data-effect="This deletes the saved bot token from this board.">Remove connection</button>
           </div>
         </div>
       </form>
@@ -116,5 +118,6 @@
     </th:block>
   </div>
 </main>
+<script type="module" th:src="@{/integration-forms.js}"></script>
 </body>
 </html>

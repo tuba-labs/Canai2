@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixConnection;
@@ -36,7 +37,7 @@ final class MatrixDestinationForm {
   private String connect(String board, Destination item, Optional<UUID> revision,
       Map<String, String> fields, String session) throws IOException {
     if (board.isEmpty() || !item.provider().equals(MatrixAddress.PROVIDER) || session.isEmpty()) {
-      throw new IllegalArgumentException("Choose a Matrix sender in Board settings.");
+      throw new InvalidSetting("matrixSession", "Choose a Matrix sender in Board settings.");
     }
     final String room = fields.getOrDefault("room", "").strip();
     settings.validateDestination(board, item, revision);
@@ -46,7 +47,9 @@ final class MatrixDestinationForm {
       final boolean password = session.equals("password");
       final String secret = fields.getOrDefault(password ? "matrixPassword" : "accessToken", "");
       if (secret.isEmpty() || item.name().contains(secret) || item.canaiUrl().contains(secret)) {
-        throw new IllegalArgumentException("Enter credentials only in the private sign-in field.");
+        final String field = secret.isEmpty() ? (password ? "matrixPassword" : "accessToken")
+            : item.name().contains(secret) ? "name" : "canaiUrl";
+        throw new InvalidSetting(field, "Enter credentials only in the private sign-in field.");
       }
       connection = connections.signIn(board, item.name(), fields.getOrDefault("homeserver", ""),
           fields.getOrDefault("sender", ""), password ? secret : "",
@@ -72,7 +75,8 @@ final class MatrixDestinationForm {
       if (manual.address().isEmpty() && fields.containsKey("matrixSession")
           && settings.list(board).stream().anyMatch(view ->
               view.destination().id().equals(destination) && view.matrixSession().isPresent())) {
-        throw new IllegalArgumentException("Enter the full route to switch to a manual device.");
+        throw new InvalidSetting("homeserver",
+            "Enter the full route to switch to a manual device.");
       }
       return manual;
     }
@@ -82,7 +86,7 @@ final class MatrixDestinationForm {
             && view.matrixSession().filter(id::equals).isPresent())) {
       return new Access("", "");
     }
-    throw new IllegalArgumentException("Enter the Matrix room ID for this sender.");
+    throw new InvalidSetting("room", "Enter the Matrix room ID for this sender.");
   }
 
 }

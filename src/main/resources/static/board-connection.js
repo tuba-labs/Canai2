@@ -1,3 +1,5 @@
+import { revealError, showFieldError } from "./field-errors.js";
+import { clearSubmission } from "./form-errors.js";
 import { beginModal } from "./modal-progress.js";
 import { mutate, MutationBlocked } from "./restart.js";
 import { OperationFailure, readOperation } from "./operation-stream.js";
@@ -38,6 +40,7 @@ async function connect(event) {
   if (event.defaultPrevented) return;
   event.preventDefault();
   if (busy) return;
+  clearSubmission(form);
   const body = new URLSearchParams(new FormData(form));
   body.set("progress", "true");
   lock(true);
@@ -73,6 +76,7 @@ async function connect(event) {
     });
     if (response.headers.has("X-Canai-Restart")) throw new OperationFailure(await response.text());
     if (response.status === 403) {
+      await response.text();
       throw new OperationFailure(response.headers.get("X-Canai-Forbidden")
         || "Your session changed. Submit again.");
     }
@@ -94,6 +98,12 @@ async function connect(event) {
     const last = stage.textContent;
     feedback.hidden = true;
     lock(false);
+    if (failure instanceof OperationFailure && ["name", "gitPath"].includes(failure.field)) {
+      const field = form.elements.namedItem(failure.field);
+      showFieldError(field, failure.message, document.getElementById(field.id + "-error"));
+      revealError(field);
+      return;
+    }
     boards.hidden = failure instanceof OperationFailure || failure instanceof MutationBlocked;
     detail.textContent = last + " — " + explain(failure);
     error.hidden = false;

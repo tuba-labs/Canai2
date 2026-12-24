@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/app.css">
+<main class="settings-page">
+  <form id="editor">
+    <button type="button" id="before">Before</button>
+    <label for="answer">Answer</label>
+    <select id="answer" name="answer" required aria-describedby="help">
+      <option data-prompt disabled selected value="">Choose an answer</option>
+      <option value="one">One</option>
+      <option value="two" disabled>Two</option>
+      <option value="three" data-note="third">Three</option>
+      <option value="four">Four</option>
+      <option value="five">Five</option>
+      <option value="other">Other</option>
+    </select>
+    <p id="help">Select one answer.</p>
+    <div class="settings-control">
+      <select id="origin" name="origin" aria-label="Origin">
+        <option value="">Use the board default</option>
+        <option value="custom">Override</option>
+      </select>
+    </div>
+    <label><input name="flag" type="checkbox">Independent flag</label>
+    <select name="large" aria-label="Large list">
+      <option value="">All</option>
+      <option>A</option><option>B</option><option>C</option><option>D</option>
+      <option disabled>E</option><option hidden>F</option>
+    </select>
+    <select name="locked" aria-label="Locked" disabled>
+      <option>A</option><option selected>B</option>
+    </select>
+    <select aria-label="Local filter"><option>A</option><option>B</option></select>
+  </form>
+  <form id="selection">
+    <div class="segments" role="radiogroup" id="category" aria-label="Category"></div>
+    <div class="segments" role="radiogroup" id="model" aria-label="Model"></div>
+    <div class="segments" role="radiogroup" id="harness" aria-label="Harness"></div>
+    <div class="segments" role="radiogroup" id="work" aria-label="Work type"></div>
+    <div class="segments" role="radiogroup" id="effort" aria-label="Effort"></div>
+  </form>
+  <output></output>
+</main>
+<script type="module">
+  import { choiceInput, choiceValue, renderChoice } from "/single-choice.js";
+  import { filters } from "/dashboard-filters.js";
+
+  const editor = document.getElementById("editor");
+  const result = document.querySelector("output");
+  function check(condition, message) {
+    result.textContent = message;
+    if (!condition) throw new Error(message);
+  }
+  const [source, origin, large, locked, local] = editor.querySelectorAll("select");
+  let changes = 0;
+  editor.onchange = () => changes++;
+  source.options[4].textContent = "Long label " + "x".repeat(130);
+  let answer = renderChoice(source);
+  const defaults = renderChoice(origin);
+  const lock = renderChoice(locked);
+  renderChoice(local);
+  check(answer.querySelectorAll("label > input[type=radio][name=answer]").length === 6
+    && answer.matches(".segments[role=radiogroup]")
+    && document.getElementById(answer.getAttribute("aria-labelledby")).textContent === "Answer",
+    "Five choices plus Other");
+  check(!editor.checkValidity() && choiceValue(answer) === null && !new FormData(editor).has("answer"),
+    "Unanswered prompt");
+  check(choiceValue(defaults) === "" && defaults.querySelectorAll("input").length === 2,
+    "Count inherited empty value");
+  check(renderChoice(large) === large, "Count hidden and disabled choices before filtering");
+  const filtered = large.cloneNode(true);
+  filtered.length = 2;
+  check(renderChoice(filtered, large, 7).matches("select"), "Keep larger list");
+  check(lock.querySelectorAll("input:disabled").length === 2 && choiceValue(lock) === "B",
+    "Locked group");
+  check([...new FormData(editor).keys()].join() === "origin,large", "Only submitted fields");
+  check(editor.elements.flag.type === "checkbox", "Keep independent flags");
+  const third = answer.querySelector('[value="three"]');
+  third.focus();
+  third.click();
+  check(third.dataset.note === "third" && third.getAttribute("aria-describedby") === "help",
+    "Choice metadata and help");
+  answer = renderChoice(source, answer);
+  check(choiceInput(answer) === document.activeElement && choiceValue(answer) === "three",
+    "Keep selection and keyboard focus on refresh");
+  source.add(new Option("Six", "six"), source.options[6]);
+  answer = renderChoice(source, answer);
+  check(answer.matches("select") && answer.value === "three" && answer === document.activeElement,
+    "Six choices plus Other");
+  source.remove(6);
+  answer = renderChoice(source);
+  check(editor.checkValidity() && changes === 1 && choiceInput(answer) === document.activeElement
+    && new FormData(editor).getAll("answer").join() === "three", "One value and one change");
+  defaults.querySelector('[value="custom"]').click();
+  editor.reset();
+  check(choiceValue(answer) === null && new FormData(editor).getAll("origin").length === 1
+    && choiceValue(defaults) === "", "Reset prompt and default");
+  answer = renderChoice(source, answer);
+  check(choiceValue(answer) === null, "Refresh must not resurrect a previous answer");
+  const selected = new Map([["Category", "Second"]]);
+  filters({Category: ["First", "Second"]}, selected);
+  const category = document.getElementById("category");
+  choiceInput(category).focus();
+  filters({Category: ["Second", "Third"]}, selected);
+  check(choiceInput(category) === document.activeElement
+    && new FormData(category.closest("form")).getAll("Category").join() === "Second",
+    "Preserve Dashboard selection");
+  check(answer.scrollHeight <= answer.clientHeight && answer.scrollWidth <= answer.clientWidth,
+    "Long choices must wrap without scrolling");
+  result.textContent = "Passed";
+</script>

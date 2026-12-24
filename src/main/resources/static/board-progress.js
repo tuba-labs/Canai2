@@ -22,6 +22,34 @@ function elapsedSince(timestamp, now) {
   return start > 0 && start <= now ? duration(now - start) : "";
 }
 
+// The poll replaces entire lanes. Announce only meaningful changes in a stable
+// live region outside those lanes, excluding timers, tooltips and percentages.
+function activities(root) {
+  const messages = new Map();
+  for (const panel of root.querySelectorAll(".ticket-card-progress")) {
+    const ticket = panel.closest("[data-board-card]");
+    const chat = panel.closest(".investigation-card");
+    const key = ticket?.dataset.boardCard ?? chat.querySelector("[data-chat]").dataset.chat;
+    const label = ticket ? key : chat.querySelector("strong").textContent;
+    const stage = ticket?.querySelector(".ticket-card-meta code + span")?.textContent;
+    const work = [...panel.querySelectorAll(".resource-wait, .live-activity strong, .activity-status")]
+      .map(item => item.textContent);
+    messages.set(key, [label, stage || "Working", ...work].join(" · "));
+  }
+  const phase = root.querySelector("#release-phase");
+  if (phase) messages.set("release", "Release · " + phase.textContent.trim());
+  return messages;
+}
+
+export function announceActivity(board, next) {
+  const previous = activities(board);
+  const changes = [];
+  for (const [key, message] of activities(next)) {
+    if (message !== previous.get(key)) changes.push(message);
+  }
+  if (changes.length) board.querySelector("#board-activity").textContent = changes.join(". ");
+}
+
 function progressTitle(bar, now, totalTime, activityTime) {
   const percent = bar.hasAttribute("value") ? bar.value : null;
   const lines = percent === null ? [] : [`Estimated ${percent}%`];

@@ -32,6 +32,7 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.report.BlogPublishing;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HomepageLink;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
@@ -137,12 +138,13 @@ class NotificationSettingsController {
       final Optional<String> separate = switch (blogDestination) {
         case "SOURCE" -> Optional.empty();
         case "SEPARATE" -> Optional.of(repositoryUrl);
-        default -> throw new IllegalArgumentException("Choose a publishing destination.");
+        default -> throw new InvalidSetting("blogDestination", "Choose a publishing destination.");
       };
       publishing.save(scope.board(), publishBlog, includeBlogDetails, integrate, publicUrl,
           separate, homepageLink, otherUrl);
     } catch (final IllegalArgumentException | GitHubAppException invalid) {
-      return publishingError(id, session, HttpStatus.BAD_REQUEST, invalid.getMessage());
+      return publishingError(id, session, HttpStatus.BAD_REQUEST, invalid.getMessage())
+          .addObject("publishingField", InvalidSetting.fieldOf(invalid).orElse(null));
     } catch (final IOException failure) {
       return publishingError(id, session, HttpStatus.INTERNAL_SERVER_ERROR,
           "Could not save publishing preferences. Check the board’s local settings.");
@@ -173,7 +175,7 @@ class NotificationSettingsController {
           final String bot = fields.getOrDefault("botConnection", "");
           if (choice == Action.CONNECT || item.provider().equals(MatrixAddress.PROVIDER)) {
             if (!bot.isEmpty()) {
-              throw new IllegalArgumentException("Choose a Matrix sender.");
+              throw new InvalidSetting("matrixSession", "Choose a Matrix sender.");
             }
             yield matrix.save(scope.id(), item, revision, fields, choice == Action.CONNECT);
           }
@@ -201,8 +203,7 @@ class NotificationSettingsController {
     } catch (final IllegalArgumentException invalid) {
       // The restart-aware form handler keeps the editor open on validation errors.
       if ("1".equals(guarded)) {
-        return new ModelAndView("notification-settings :: error",
-            Map.of("notificationError", invalid.getMessage()), HttpStatus.BAD_REQUEST);
+        return FormError.invalid(invalid);
       }
       if ("Discord".equals(fields.get("provider"))) {
         final ModelAndView page = open(id, Optional.empty(), session);
@@ -211,9 +212,13 @@ class NotificationSettingsController {
       }
       redirect.addFlashAttribute("notificationError", invalid.getMessage());
     } catch (final IOException failure) {
-      redirect.addFlashAttribute("notificationError", MatrixAddress.PROVIDER.equals(
+      final String message = MatrixAddress.PROVIDER.equals(
           fields.get("provider")) && !fields.getOrDefault("matrixSession", "").isEmpty()
-          ? DeliveryFeedback.MATRIX_STORAGE.getMessage() : "Could not update notification storage.");
+          ? DeliveryFeedback.MATRIX_STORAGE.getMessage() : "Could not update notification storage.";
+      if ("1".equals(guarded)) {
+        return FormError.storage(message);
+      }
+      redirect.addFlashAttribute("notificationError", message);
     }
     return new ModelAndView("redirect:" + scope.path() + "/notifications");
   }
@@ -222,7 +227,7 @@ class NotificationSettingsController {
     try {
       return UUID.fromString(value);
     } catch (final IllegalArgumentException invalid) {
-      throw new IllegalArgumentException("Choose a saved bot on this board.");
+      throw new InvalidSetting("botConnection", "Choose a saved bot on this board.");
     }
   }
 

@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.app.dream.DreamReports.Report;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.CategoryRequiredException;
@@ -43,11 +44,16 @@ record DreamEditor(DreamJournal journal, DreamDecisions decisions, MemoryService
         decisions.decide(draft(item, edit, group), true, edit.publication());
       }
       case RENAME -> {
-        final String name = MemoryCategoryName.normalize(edit.destination());
+        final String name;
+        try {
+          name = MemoryCategoryName.normalize(edit.destination());
+        } catch (final IllegalArgumentException invalid) {
+          throw new InvalidSetting("newName", invalid.getMessage(), invalid);
+        }
         if (!item.proposal()
             || MemoryCategoryName.keys(names).contains(MemoryCategoryName.key(name))
             || !catalog.aliases().canonical(name).equals(name)) {
-          throw new IllegalArgumentException("Choose a new name or use Merge into.");
+          throw new InvalidSetting("newName", "Choose a new name or use Merge into.");
         }
         decisions.decide(move(item, name), true);
       }
@@ -55,7 +61,7 @@ record DreamEditor(DreamJournal journal, DreamDecisions decisions, MemoryService
         final boolean merge = edit.action() == DreamEdit.Action.MERGE;
         if (merge != item.proposal() || !merge && !item.editable()
             || !names.contains(edit.destination()) || item.category().equals(edit.destination())) {
-          throw new IllegalArgumentException("Choose another category.");
+          throw new InvalidSetting("destination", "Choose another category.");
         }
         final DreamReviewDbo moved = move(merge ? item : text(item, edit), edit.destination());
         journal.save(merge ? moved.toBuilder().state(State.MERGED)
@@ -84,7 +90,7 @@ record DreamEditor(DreamJournal journal, DreamDecisions decisions, MemoryService
     final String confirmation = before.revision().isEmpty() && group.multipleInstructions()
         ? group.revision() : before.revision();
     if (!confirmation.equals(edit.instructions())) {
-      throw new IllegalArgumentException("Confirm the conflicting instructions.");
+      throw new InvalidSetting("instructions", "Confirm the conflicting instructions.");
     }
     return draft.toBuilder().expected(before.revision()).previous(before.markdown()).build();
   }
@@ -93,9 +99,11 @@ record DreamEditor(DreamJournal journal, DreamDecisions decisions, MemoryService
     if (edit.content() == null) {
       return item;
     }
-    if (edit.summary() == null || edit.summary().isBlank() || edit.summary().length() > 256
-        || edit.content().isBlank()) {
-      throw new IllegalArgumentException("Enter a short summary and the text to save.");
+    if (edit.summary() == null || edit.summary().isBlank() || edit.summary().length() > 256) {
+      throw new InvalidSetting("summary", "Enter a summary of 1–256 characters.");
+    }
+    if (edit.content().isBlank()) {
+      throw new InvalidSetting("content", "Enter the text to save.");
     }
     return item.edit(item.category(), edit.summary(), edit.content());
   }

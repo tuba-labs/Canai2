@@ -1,8 +1,70 @@
 import { mutate } from "./restart.js";
+import { confirmRemoval } from "./dialogs.js";
+import { revealError, showFieldError } from "./field-errors.js";
+import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+
+function bindRejection(form, group, run) {
+  const button = form.querySelector('[value="REJECT_ALL"]');
+  button.disabled = false;
+  let confirmed = false;
+  form.addEventListener("submit", async event => {
+    if (confirmed) return;
+    event.preventDefault();
+    if (event.submitter !== button) return;
+    const count = form.dataset.count;
+    const name = group.dataset.name || "Other";
+    if (!await confirmRemoval({
+      title: "Reject " + count + " pending " + (count === "1" ? "suggestion" : "suggestions") +
+        " in “" + name + "”?",
+      message: "This records rejection for the " + run.querySelector("h2").textContent +
+        " run. " + form.querySelector(".settings-note").textContent.trim(),
+      keep: "Keep suggestions", action: "Reject all (" + count + ")", opener: button
+    })) return;
+    confirmed = true;
+    try {
+      form.requestSubmit(button);
+    } finally {
+      confirmed = false;
+    }
+  });
+}
+
+function validateReview(event) {
+  const choice = event.submitter?.value;
+  const fields = event.target.elements;
+  let first;
+  function invalid(field, message) {
+    showFieldError(field, message);
+    first ??= field;
+  }
+  if (choice === "RENAME" && !fields.newName.value.trim()) {
+    invalid(fields.newName, "Enter a new category name.");
+  }
+  if (choice === "ACCEPT" || choice === "PUBLISH") {
+    if (fields.instructions && !fields.instructions.checked) {
+      invalid(fields.instructions, "Confirm the replacement or reject this suggestion.");
+    }
+  }
+  if (["ACCEPT", "PUBLISH", "MOVE"].includes(choice) && fields.content) {
+    if (fields.summary.type !== "hidden" && !fields.summary.value.trim()) {
+      invalid(fields.summary, "Enter a summary.");
+    }
+    if (!fields.content.value.trim()) invalid(fields.content, "Enter the text to save.");
+  }
+  if (["MOVE", "MERGE"].includes(choice) && !fields.destination.value) {
+    const control = event.target.querySelector("select[name=destination], .segments");
+    invalid(choiceInput(control), "Choose another category.");
+  }
+  if (first) {
+    event.preventDefault();
+    revealError(first);
+  }
+}
 
 function navigate(run) {
-  const select = run.querySelector("[data-category]");
-  if (!select) return;
+  const list = run.querySelector("[data-category]");
+  if (!list) return;
+  const select = renderChoice(list);
   const groups = [...run.querySelectorAll("[data-group]")];
   const previous = run.querySelector("[data-prev]");
   const next = run.querySelector("[data-next]");
@@ -21,7 +83,9 @@ function navigate(run) {
     const group = article.closest("[data-group]");
     const items = [...group.querySelectorAll("article")];
     const index = items.indexOf(article);
-    select.value = group.dataset.name || "";
+    const name = group.dataset.name || "";
+    if (select.matches("select")) select.value = name;
+    else for (const input of select.elements) input.checked = input.value === name;
     groups.forEach(row => row.hidden = row !== group);
     items.forEach(row => row.hidden = row !== article);
     previous.disabled = index === 0;
@@ -43,33 +107,23 @@ function navigate(run) {
     show(pending(target) ? target : pending(saved) ? saved : groups[0].querySelector("article"));
   }
 
-  run.addEventListener("submit", event => {
-    const form = event.target;
+  run.addEventListener("submit", validateReview);
+  for (const form of run.querySelectorAll("[data-group] form")) {
     const group = form.closest("[data-group]");
-    if (!group) return;
-    const choice = event.submitter?.value;
-    if (choice === "REJECT_ALL" && !confirm("Reject all " + form.dataset.count
-        + " pending suggestions in " + (select.value || "Other") + " for this run?")) {
-      event.preventDefault();
-      return;
-    }
-    if (choice === "ACCEPT" || choice === "PUBLISH") {
-      const conflict = form.elements.instructions;
-      if (conflict && !conflict.checked) {
-        event.preventDefault();
-        conflict.setCustomValidity("Confirm the replacement or reject this suggestion.");
-        conflict.reportValidity();
-        conflict.onchange = () => conflict.setCustomValidity("");
-        return;
-      }
-    }
-    if (choice === "INVESTIGATE" || choice === "MOVE") return;
-    const items = [...group.querySelectorAll("article")];
-    const nextItem = items[items.indexOf(current) + 1] || items.find(row => row !== current);
-    if (nextItem) remember(nextItem.id);
-  });
+    if (form.matches(".dream-reject")) bindRejection(form, group, run);
+    form.addEventListener("canai-saved", event => {
+      const choice = event.detail.get("choice");
+      if (choice === "INVESTIGATE" || choice === "MOVE") return;
+      const items = [...group.querySelectorAll("article")];
+      const nextItem = items[items.indexOf(current) + 1] || items.find(row => row !== current);
+      if (nextItem) remember(nextItem.id);
+    });
+  }
 
-  select.onchange = () => show(groups[select.selectedIndex].querySelector("article"), true);
+  select.onchange = () => {
+    const group = groups.find(row => row.dataset.name === choiceValue(select));
+    show(group.querySelector("article"), true);
+  };
   previous.onclick = () => show(current.previousElementSibling, true);
   next.onclick = () => show(current.nextElementSibling, true);
   window.addEventListener("hashchange", restore);
@@ -132,12 +186,15 @@ function rewrite(panel) {
     if (!unchanged()) return;
     fields.summary.value = preview.querySelector("input").value;
     fields.content.value = preview.querySelector("textarea").value;
+    fields.summary.dispatchEvent(new Event("input", { bubbles: true }));
+    fields.content.dispatchEvent(new Event("input", { bubbles: true }));
     preview.hidden = true;
     panel.open = false;
     fields.content.focus();
   };
 }
 
+for (const select of document.querySelectorAll(".dream-run form select")) renderChoice(select);
 document.querySelectorAll(".dream-run").forEach(navigate);
 document.querySelectorAll("[data-rewrite]").forEach(rewrite);
 window.addEventListener("hashchange", reveal);

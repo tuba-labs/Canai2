@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<template id="views">
+  <header class="top"><nav class="top-inner"><a href="/">Board</a></nav></header>
+  <main class="settings-page board-settings-page">
+    <a class="board-back-link" href="/"><span>←</span><span data-long></span></a>
+    <h1>Settings</h1>
+    <!-- setup -->
+    <form>
+      <fieldset id="investigation-engine">
+        <div class="settings-row">
+          <label class="settings-label" for="model" data-long></label>
+          <div class="settings-control"><select id="model" name="model">
+            <option value="">Tool default</option><option value="local" data-long></option>
+            <option disabled>Unavailable</option>
+          </select></div>
+        </div>
+        <label class="settings-row">
+          <span class="settings-label">Effort</span>
+          <span class="settings-control"><select name="effort"><option>Tool default</option></select></span>
+        </label>
+        <label class="yolo-choice"><input type="checkbox">YOLO</label>
+      </fieldset>
+      <div class="settings-actions">
+        <button type="button" class="secondary-action">Cancel</button>
+        <button type="button" class="primary-action" data-long></button>
+      </div>
+    </form>
+    <details class="ticket-advice" open>
+      <summary>Ask AI</summary>
+      <div role="status"><progress aria-label="Advice progress"></progress><span data-long></span></div>
+    </details>
+    <section class="rc-summary"><progress aria-label="Goals approved" value="3" max="7"></progress></section>
+    <!-- rewrite -->
+  </main>
+</template>
+<output></output>
+<script type="module">
+  import { renderChoice } from "/single-choice.js";
+
+  const result = document.querySelector("output");
+  const frame = document.createElement("iframe");
+  frame.height = 800;
+  document.body.append(frame);
+  const loaded = new Promise(resolve => { frame.onload = resolve; });
+  frame.srcdoc = '<!doctype html><link rel="stylesheet" href="/app.css">'
+    + document.querySelector("#views").innerHTML;
+  await loaded;
+  const doc = frame.contentDocument;
+  const root = doc.documentElement;
+  const q = selector => doc.querySelector(selector);
+  const dialog = q("#ticket-rewrite-review");
+  q("[data-rewrite-changes]").append(q("[data-rewrite-change]").content.cloneNode(true));
+  for (const node of doc.querySelectorAll("[data-long], .rewrite-comparison dd")) {
+    node.textContent = "LongUnbrokenName".repeat(12);
+  }
+  const model = renderChoice(q("#model"));
+  const style = element => frame.contentWindow.getComputedStyle(element);
+  const probe = doc.createElement("span");
+  probe.style.color = "var(--green)";
+  doc.body.append(probe);
+  for (const theme of ["dark", "light"]) {
+    root.dataset.theme = theme;
+    for (const width of [320, 481, 676, 826, 1440]) {
+      frame.width = width;
+      function check(ok, message) {
+        result.textContent = theme + " " + width + " " + message;
+        if (!ok) throw Error(result.textContent);
+      }
+      check(style(root).colorScheme === theme && frame.contentWindow.innerWidth === width,
+        "Viewport and theme");
+      check(root.scrollWidth === root.clientWidth && q(".top").offsetWidth === root.clientWidth,
+        "Page width and full navigation");
+      const main = q("main").getBoundingClientRect();
+      check(Math.abs(main.left + main.right - root.clientWidth) < 2
+        && q(".board-back-link").getBoundingClientRect().bottom <= q("h1").getBoundingClientRect().top,
+        "Centered page and return link before heading");
+      check(q("dl.settings-row").textContent.includes("Board setup"), "Board setup row");
+      for (const row of doc.querySelectorAll(".settings-row, .settings-actions, .segments")) {
+        check(row.scrollWidth <= row.clientWidth + 1, "Clipped " + row.textContent.trim().slice(0, 20));
+      }
+      check(model.scrollHeight <= model.clientHeight + 1 && model.clientWidth > 40
+        && model.querySelector("input:disabled") && style(model).overflowY === "visible",
+        "Small groups stay visible");
+      for (const bar of doc.querySelectorAll("progress:not([hidden])")) {
+        const parent = bar.parentElement;
+        const available = parent.clientWidth - parseFloat(style(parent).paddingLeft)
+          - parseFloat(style(parent).paddingRight);
+        check(Math.abs(bar.offsetWidth - available) < 2 && bar.ariaLabel
+          && Math.abs(bar.offsetHeight - .8 * parseFloat(style(root).fontSize)) < 1
+          && style(bar).accentColor === style(probe).color, "Named full-width progress");
+      }
+      dialog.showModal();
+      check(dialog.scrollWidth === dialog.clientWidth
+        && q(".rewrite-comparison").scrollWidth === q(".rewrite-comparison").clientWidth,
+        "Rewrite comparison");
+      dialog.close();
+    }
+  }
+  result.textContent = "Passed";
+</script>
+</html>

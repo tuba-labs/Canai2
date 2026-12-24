@@ -20,6 +20,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -67,7 +68,8 @@ class BoardHookSettingsController {
       hooks.save(board, updated.toBuilder().deployment(form.settings()).build());
     } catch (final IllegalArgumentException e) {
       return page(board, session, updated, HttpStatus.BAD_REQUEST)
-          .addObject("schedule", form).addObject("hookError", e.getMessage());
+          .addObject("schedule", form).addObject("hookError", e.getMessage())
+          .addObject("hookField", InvalidSetting.fieldOf(e).orElse(null));
     } catch (final IOException e) {
       log.warn("Could not save stage hooks for board {}", id, e);
       return page(board, session, updated, HttpStatus.INTERNAL_SERVER_ERROR)

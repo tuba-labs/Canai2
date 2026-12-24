@@ -12,6 +12,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
@@ -64,6 +65,7 @@ final class MatrixSessionController {
   ModelAndView apply(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam Action choice, @RequestParam Optional<UUID> deviceSession,
       @RequestParam Optional<UUID> revision, @RequestParam Map<String, String> fields,
+      @RequestHeader(name = "X-Canai-Form", defaultValue = "") String guarded,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Matrix sessions.");
     board(id);
@@ -87,8 +89,14 @@ final class MatrixSessionController {
         throw new IllegalArgumentException("Select a saved session and confirm removal.");
       }
     } catch (final IllegalArgumentException invalid) {
+      if ("1".equals(guarded)) {
+        return FormError.invalid(invalid);
+      }
       redirect.addFlashAttribute("matrixError", invalid.getMessage());
     } catch (final IOException failure) {
+      if ("1".equals(guarded)) {
+        return FormError.storage(DeliveryFeedback.MATRIX_STORAGE.getMessage());
+      }
       redirect.addFlashAttribute("matrixError", DeliveryFeedback.MATRIX_STORAGE.getMessage());
     }
     return new ModelAndView("redirect:" + path(id));

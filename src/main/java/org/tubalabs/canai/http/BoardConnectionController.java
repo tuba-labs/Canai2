@@ -57,7 +57,7 @@ class BoardConnectionController {
         "Could not confirm the connection. Check the board list before trying again.");
     stream.writeProgress(response, progress -> switch (register(name, gitPath, progress)) {
       case Next next -> ResponseEntity.ok(new Next(context + next.path()));
-      case Failure failure -> ResponseEntity.status(failure.status()).body(failure.message());
+      case Failure failure -> ResponseEntity.status(failure.status()).body(failure.streamBody());
     });
   }
 
@@ -70,7 +70,7 @@ class BoardConnectionController {
     FormToken.require(session, token, "Reopen the Add board form.");
     return switch (register(name, gitPath, ProgressReporter.NONE)) {
       case Next next -> new ModelAndView("redirect:" + next.path());
-      case Failure failure -> form(session, new BoardForm(name, gitPath), failure.status())
+      case Failure failure -> form(session, BoardForm.restore(name, gitPath), failure.status())
           .addObject(failure.field(), failure.message());
     };
   }
@@ -83,7 +83,7 @@ class BoardConnectionController {
       final BoardBaseDbo board = boards.connect(name, gitPath, progress);
       return new Next("/r/" + board.id() + "/setup");
     } catch (final FileAlreadyExistsException | DirectoryNotEmptyException e) {
-      return new Failure(HttpStatus.CONFLICT, "error",
+      return new Failure(HttpStatus.CONFLICT, "nameError",
           "That name matches an existing board folder. Choose a different board name.");
     } catch (final BoardConnectionFieldException e) {
       final String fieldError = e.getField() == Field.NAME ? "nameError" : "gitPathError";
@@ -114,6 +114,10 @@ class BoardConnectionController {
   }
 
   private record BoardForm(String name, String gitPath) {
+    static BoardForm restore(String name, String gitPath) {
+      // A rejected clone URL may contain embedded credentials.
+      return new BoardForm(name, GitCloneUrl.isValid(gitPath) ? gitPath : "");
+    }
   }
 
   private sealed interface Outcome {
@@ -123,5 +127,12 @@ class BoardConnectionController {
   }
 
   private record Failure(HttpStatus status, String field, String message) implements Outcome {
+    Object streamBody() {
+      return switch (field) {
+        case "nameError" -> new OperationStream.FieldFailure(message, "name");
+        case "gitPathError" -> new OperationStream.FieldFailure(message, "gitPath");
+        default -> message;
+      };
+    }
   }
 }

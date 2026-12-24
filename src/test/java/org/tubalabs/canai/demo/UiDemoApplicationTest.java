@@ -128,6 +128,10 @@ class UiDemoApplicationTest {
         .andExpect(content().string(not(containsString("/restart.js"))))
         .andExpect(content().string(containsString("aria-label=\"Dreaming runs\"")))
         .andExpect(content().string(containsString("AI recommendations")))
+        .andExpect(content().string(containsString("aria-labelledby=\"group-label\"")))
+        .andExpect(content().string(containsString("aria-labelledby=\"hour-label\"")))
+        .andExpect(content().string(containsString("for=\"from\">From (UTC)")))
+        .andExpect(content().string(containsString("for=\"to\">Until (UTC)")))
         .andExpect(content().string(containsString("Slowest tests")))
         .andExpect(content().string(containsString("dashboard.js")));
     mvc.perform(get("/r/ui-demo/dashboard/snapshot")).andExpect(status().isOk())

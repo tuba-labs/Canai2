@@ -52,8 +52,12 @@
        th:remove="${stage == 'MANUAL_TEST' || stage == 'NEEDS_INPUT' ? 'none' : 'tag'}">
     <h2 th:id="${stage + '-title'}"
         th:text="|${label} (${tickets == null ? 0 : #lists.size(tickets)})|"></h2>
-    <button th:if="${stage == 'MANUAL_TEST'}" id="candidate-filter" type="button"
-            class="secondary-action" hidden>All</button>
+    <div th:if="${stage == 'MANUAL_TEST'}" id="candidate-filter" class="segments"
+         role="radiogroup" aria-label="Filter Ready for RC by release candidate" hidden>
+      <label><input type="radio" name="candidate" value="All" checked>All</label>
+      <label><input type="radio" name="candidate" value="RC">RC</label>
+      <label><input type="radio" name="candidate" value="Non-RC">Non-RC</label>
+    </div>
     <button th:if="${stage == 'NEEDS_INPUT'}" id="retry-failed" type="button"
             class="secondary-action" hidden th:disabled="${retryCount == 0}"
             th:attr="data-url=@{/r/{id}/tickets/retry-failed(id=${board.id})}"
@@ -74,16 +78,16 @@
           <form method="post" th:action="@{/r/{id}/tickets/quick(id=${board.id})}"
                 data-submit-progress="Registering ticket…">
             <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-            <label class="settings-control">
-              <span class="settings-label">Ticket type</span>
-              <select name="ticketType">
+            <div class="settings-control">
+              <label class="settings-label" for="quick-type">Ticket type</label>
+              <select id="quick-type" name="ticketType">
                 <option value="IMPLEMENTATION">Implementation</option>
                 <option value="MICRO_IMPLEMENTATION">Micro implementation</option>
                 <option value="TEST_FEATURE">Test feature</option>
                 <option th:if="${quickYolo}" value="YOLO">YOLO · unrestricted Codex access</option>
                 <option value="MAINTENANCE">Maintenance · read-only inspection</option>
               </select>
-            </label>
+            </div>
             <th:block th:if="${quickYolo}">
               <div th:replace="~{fragments/maintenance :: yoloWarning}"></div>
             </th:block>

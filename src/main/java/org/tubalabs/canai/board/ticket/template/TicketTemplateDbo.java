@@ -19,16 +19,25 @@ public record TicketTemplateDbo(UUID id, UUID revision, String name, TicketType 
                                 Boolean ready, Boolean skipDesign, Boolean aiTests,
                                 Maintenance.Scope scope, String resource) {
   public TicketTemplateDbo {
-    name = TicketFields.line(name.strip(), "template name", 100);
+    try {
+      name = TicketFields.line(name.strip(), "template name", 100);
+    } catch (final IllegalArgumentException invalid) {
+      throw new InvalidTemplateField("templateName", invalid.getMessage(), invalid);
+    }
     if (color != null && !color.isEmpty()) {
-      CardColor.valueOf(color);
+      try {
+        CardColor.valueOf(color);
+      } catch (final IllegalArgumentException invalid) {
+        throw new InvalidTemplateField("color", "Choose an available color.", invalid);
+      }
     }
     if (ticketType != null && !TicketWork.supported(ticketType)) {
-      throw new IllegalArgumentException("Choose an available ticket type.");
+      throw new InvalidTemplateField("ticketType", "Choose an available ticket type.");
     }
     if (ticketType == TicketType.YOLO && implementationEngine != null
         && !"codex".equals(implementationEngine.harness())) {
-      throw new IllegalArgumentException("Choose Codex for YOLO execution.");
+      throw new InvalidTemplateField("implementationEngine.harness",
+          "Choose Codex for YOLO execution.");
     }
   }
 }

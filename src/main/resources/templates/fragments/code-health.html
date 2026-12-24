@@ -4,7 +4,7 @@
 <section th:fragment="settings" class="settings-editor" aria-labelledby="health-title">
   <section class="settings-group">
     <h2 id="health-title">Code health</h2>
-    <p class="board-form-error" role="alert" th:if="${healthError}" th:text="${healthError}"></p>
+    <p class="board-form-error" role="alert" data-form-error-for="health-run" th:if="${healthRunFailed}" th:text="${healthError}"></p>
     <p class="settings-saved" role="status" th:if="${healthSaved}">Code health settings saved.</p>
     <div class="settings-row">
       <span class="settings-label">Repository review</span>
@@ -13,7 +13,7 @@
            th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${healthTicket.id.value})}">Open review</a>
         <p class="settings-note" th:if="${healthTicket != null}"
            th:text="${healthTicket.health.get().progress()}"></p>
-        <form method="post" th:if="${healthTicket == null or healthTicket.health.get().paused()}"
+        <form id="health-run" method="post" th:if="${healthTicket == null or healthTicket.health.get().paused()}"
               th:action="@{/r/{id}/settings/health/run(id=${board.id})}">
           <input type="hidden" name="settingsToken" th:value="${settingsToken}">
           <input type="hidden" name="resume" th:if="${healthTicket != null}" th:value="${healthTicket.version}">
@@ -28,6 +28,8 @@
   </section>
   <form method="post" class="settings-editor" th:action="@{/r/{id}/settings/health(id=${board.id})}">
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+    <p class="board-form-error" role="alert" th:if="${healthError != null and healthRunFailed != true}"
+       th:data-error-for="${healthField}" th:text="${healthError}"></p>
     <div class="settings-row">
       <label class="settings-label" for="health-enabled">Schedule Code health</label>
       <div class="settings-control">
@@ -39,29 +41,29 @@
     <div class="settings-row">
       <label class="settings-label" for="health-start">Daily start</label>
       <div class="settings-control">
-        <input id="health-start" type="time" name="start" th:value="${health.start}" required>
-        <p class="settings-note" th:text="|Server time · ${zone}|"></p>
+        <input id="health-start" aria-describedby="health-start-help" type="time" name="start" th:value="${health.start}" required>
+        <p class="settings-note" id="health-start-help" th:text="|Server time · ${zone}|"></p>
       </div>
     </div>
     <div class="settings-row">
       <label class="settings-label" for="health-end">End</label>
       <div class="settings-control">
-        <input id="health-end" type="time" name="end" th:value="${health.end}" required>
-        <p class="settings-note">An earlier end continues into the next day.</p>
+        <input id="health-end" aria-describedby="health-end-help" type="time" name="end" th:value="${health.end}" required>
+        <p class="settings-note" id="health-end-help">An earlier end continues into the next day.</p>
       </div>
     </div>
     <div class="settings-row">
       <label class="settings-label" for="health-budget">Investigation runs</label>
       <div class="settings-control">
-        <input id="health-budget" type="number" name="budget" min="1" required th:value="${health.budget}">
-        <p class="settings-note" data-search-description>Each AI invocation costs one run, including discovery
+        <input id="health-budget" aria-describedby="health-budget-help" type="number" name="budget" min="1" max="2147483647" required th:value="${health.budget}">
+        <p class="settings-note" id="health-budget-help" data-search-description>Each AI invocation costs one run, including discovery
           and retries. Allow 3 for one component with up to 6 checks, or 34 for two components with all checks.
           Each group of 6 checks needs one run per component plus a cross-component review.</p>
         <p class="settings-note">At the limit, use Continue review or wait for the next enabled window
           to add this budget. Completed batches stay saved. Fixes and verification have no investigation limit.</p>
       </div>
     </div>
-    <section class="settings-group" aria-labelledby="health-checks" data-health-checks>
+    <section class="settings-group" aria-labelledby="health-checks" data-health-checks data-field-group data-checkbox-group>
       <div class="settings-row">
         <h2 class="settings-label" id="health-checks">Checks for new reviews</h2>
         <div class="settings-control">

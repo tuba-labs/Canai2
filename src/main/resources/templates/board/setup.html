@@ -7,7 +7,8 @@
   <a th:replace="~{layout :: boardBackLink}"></a>
   <p class="settings-note">Board setup · Step 2 of 3</p>
   <h1>Configure Git branches</h1>
-  <p class="board-form-error" role="alert" th:if="${setupError}" th:text="${setupError}"></p>
+  <p class="board-form-error" role="alert" th:if="${setupError != null and (problem != null or setupField == null)}"
+     th:text="${setupError}"></p>
   <div th:if="${problem}">
     <p class="board-form-error" role="alert" th:text="${problem}"></p>
     <a class="secondary-action" th:href="@{/r/{id}/setup(id=${board.id})}">Retry</a>
@@ -25,8 +26,11 @@
             <option value="" th:selected="${!heads.containsKey(testing)}">Create a new branch…</option>
           </select>
           <input name="newTesting" aria-label="New testing branch name" spellcheck="false"
-                 autocapitalize="none" th:value="${heads.containsKey(testing) ? '' : testing}"
+                 autocapitalize="none" th:value="${newTesting}"
                  placeholder="New branch name" aria-describedby="testing-help">
+          <p class="settings-note field-error" role="alert"
+             th:if="${setupField == 'testing' or setupField == 'newTesting'}"
+             th:data-error-for="${setupField}" th:text="${setupError}"></p>
           <p class="settings-note" id="testing-help">New ticket work starts here. Verified changes go here for manual testing.</p>
         </div>
       </div>
@@ -40,6 +44,8 @@
             <option th:each="head : ${heads}" th:value="${head.key}" th:text="${head.key}"
                     th:data-commit="${head.value}" th:selected="${head.key == source}"></option>
           </select>
+          <p class="settings-note field-error" role="alert" data-error-for="source"
+             th:if="${setupField == 'source'}" th:text="${setupError}"></p>
           <p id="source-help" class="settings-note">Starting commit
             <code data-commit-display th:text="${heads.get(source)}"></code>
           </p>

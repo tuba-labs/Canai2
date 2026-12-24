@@ -35,6 +35,7 @@ import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.ticket.health.HealthCheck;
 import org.tubalabs.canai.http.mcp.BoardTools;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -139,7 +140,7 @@ class BoardSettingsController {
         ? InputStream.nullInputStream() : tabImage.getInputStream()) {
       if (tabImage != null && tabImage.isEmpty() && tabImage.getOriginalFilename() != null
           && !tabImage.getOriginalFilename().isEmpty()) {
-        throw new IllegalArgumentException("Choose a non-empty tab image.");
+        throw new InvalidSetting("tabImage", "Choose a non-empty tab image.");
       }
       final Optional<BoardSettingsDbo> layout = Optional.ofNullable(form.runningPlacement())
           .map(placement -> BoardSettingsDbo.builder().runningPlacement(Optional.of(placement))
@@ -150,7 +151,8 @@ class BoardSettingsController {
             removeImage, input, layout);
       }
     } catch (final IllegalArgumentException e) {
-      return appearanceError(id, session, HttpStatus.BAD_REQUEST, e.getMessage());
+      return appearanceError(id, session, HttpStatus.BAD_REQUEST, e.getMessage())
+          .addObject("appearanceField", InvalidSetting.fieldOf(e).orElse(null));
     } catch (final IOException e) {
       log.error("Could not save appearance for {}", id, e);
       return appearanceError(id, session, HttpStatus.INTERNAL_SERVER_ERROR,
@@ -182,7 +184,9 @@ class BoardSettingsController {
           Integer.parseInt(budget), checks.orElse(Set.of())));
     } catch (final IllegalArgumentException e) {
       return healthError(id, session, e instanceof NumberFormatException
-          ? "Enter a whole number of investigation runs." : e.getMessage());
+          ? "Enter a whole number of investigation runs." : e.getMessage())
+          .addObject("healthField", e instanceof NumberFormatException ? "budget"
+              : InvalidSetting.fieldOf(e).orElse(null));
     }
     redirect.addFlashAttribute("healthSaved", true);
     return new ModelAndView("redirect:/r/{id}/settings#dreaming");
@@ -197,7 +201,7 @@ class BoardSettingsController {
       return new ModelAndView("redirect:/r/{id}/tickets/"
           + health.start(findBoard(id), resume).value());
     } catch (final IllegalArgumentException | IllegalStateException e) {
-      return healthError(id, session, e.getMessage());
+      return healthError(id, session, e.getMessage()).addObject("healthRunFailed", true);
     }
   }
 
@@ -221,6 +225,10 @@ class BoardSettingsController {
       redirect.addFlashAttribute("yoloSaved", true);
     } catch (final IOException e) {
       log.error("Could not save YOLO settings for board {}", id, e);
+      redirect.addFlashAttribute("draftEnabled", yoloEnabled);
+      if (yoloEnabled) {
+        redirect.addFlashAttribute("draftPlanning", yoloPlanning);
+      }
       redirect.addFlashAttribute("yoloError", "Could not save YOLO settings.");
     }
     redirect.addAttribute("type", type);
@@ -240,7 +248,8 @@ class BoardSettingsController {
     } catch (final IllegalArgumentException e) {
       final ModelAndView page = settings(id, session);
       page.setStatus(HttpStatus.BAD_REQUEST);
-      return page.addObject("dreamError", e.getMessage());
+      return page.addObject("dreamError", e.getMessage())
+          .addObject("dreamField", InvalidSetting.fieldOf(e).orElse(null));
     }
     redirect.addFlashAttribute("dreamSaved", true);
     return new ModelAndView("redirect:/r/{id}/settings#dreaming");
@@ -277,7 +286,8 @@ class BoardSettingsController {
         settings.saveCacheLifetimes(board, form);
       }
     } catch (final IllegalArgumentException e) {
-      return cacheError(id, session, binding, HttpStatus.BAD_REQUEST, e.getMessage());
+      return cacheError(id, session, binding, HttpStatus.BAD_REQUEST, e.getMessage())
+          .addObject("cacheInvalid", true);
     } catch (final IOException e) {
       log.error("Could not save cache settings for board {}", id, e);
       return cacheError(id, session, binding, HttpStatus.INTERNAL_SERVER_ERROR,
@@ -326,7 +336,8 @@ class BoardSettingsController {
       }
     } catch (final IllegalArgumentException e) {
       return saveError(board, session, HttpStatus.BAD_REQUEST, section)
-          .addObject("settingsError", e.getMessage());
+          .addObject("settingsError", e.getMessage())
+          .addObject("settingsField", InvalidSetting.fieldOf(e).orElse(null));
     } catch (final IOException e) {
       log.error("Could not save settings for board {}", id, e);
       return saveError(board, session, HttpStatus.INTERNAL_SERVER_ERROR, section)

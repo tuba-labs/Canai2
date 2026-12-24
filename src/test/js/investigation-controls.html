@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/app.css">
+<button type="button" id="theme-toggle">Theme</button>
+<main class="investigation">
+  <img hidden src="/wait-for-dialogs" alt="">
+  <button id="add-context">Add context</button>
+  <ul id="context-labels"></ul>
+  <textarea id="chat-message"></textarea>
+  <button id="suggest">Create tickets</button>
+  <!-- dialogs -->
+  <template id="harness-model-options"><select data-harness="test"></select></template>
+  <output></output>
+</main>
+<script type="module">
+  import { contextPicker } from "/investigation-picker.js";
+  import { setupOrder } from "/investigation-creation.js";
+  import { setupEngines } from "/engine-choices.js";
+  import { categoryRequest } from "/investigation-category.js";
+  import { knowledgeRequest, syncKnowledgeReview } from "/investigation-knowledge.js";
+  import { confirmInvestigationDeletion } from "/investigation-review.js";
+  import { watchFields } from "/field-errors.js";
+
+  const q = selector => document.querySelector(selector);
+  function check(ok, message) {
+    if (!ok) throw Error(message);
+  }
+  async function until(test) {
+    for (let i = 0; i < 100; i++) {
+      if (test()) return;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    throw Error(String(test));
+  }
+  function close(dialog) {
+    const closed = new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
+    dialog.close();
+    return closed;
+  }
+  const long = "Documentation".repeat(9);
+  const page = q("main");
+  const message = q("#chat-message");
+  const add = q("#add-context");
+  const picker = q("#context-picker");
+  const rows = ["Layout", long].map(id => ({
+    id, kind: "category", title: id, keys: [id], body: [], categories: []
+  }));
+  const category = name => ({ name, instructions: "", products: [], lessons: [], aliases: [], tickets: [] });
+  const entries = rows.map(({ title }, i) => ({
+    summary: title, id: "id" + i, revision: "revision" + i, categories: ["UI"], content: "Details"
+  }));
+  const index = Promise.withResolvers();
+  const original = window.fetch;
+  window.fetch = url => {
+    if (url.endsWith("/context-index")) return index.promise;
+    if (url.endsWith("/category/uncertain")) return Promise.resolve(Response.json({
+      selected: category("A")
+    }));
+    if (url.endsWith("/category/remove")) return Promise.resolve(Response.json({
+      selected: { ...category("A"), products: entries }, destinations: ["B", long]
+    }));
+    if (url.includes("/category/")) return Promise.resolve(Response.json({
+      selected: category("A"), other: category(long), conflict: true
+    }));
+    if (url.includes("/knowledge/")) return Promise.resolve(Response.json(entries));
+    return original(url);
+  };
+  watchFields();
+  const context = contextPicker(page, message);
+  add.click();
+  const source = q("#context-source");
+  check(document.activeElement.name === "query" && source.querySelectorAll("input:disabled").length === 5,
+    "Loading");
+  index.resolve(Response.json({ rows }));
+  await until(() => q("#context-results input"));
+  check(source.elements.length === 6 && source.querySelectorAll("input:enabled").length === 2
+    && q("#context-status").elements.length === 5 && q("#context-archive").elements.length === 3
+    && q("#context-category").elements.length === 3 && q("select[name=field]").options.length === 7,
+    "Full counts and disabled sources");
+  const form = picker.querySelector("form");
+  const { from, through } = form.elements;
+  from.value = "2026-12-20";
+  through.value = "2026-12-19";
+  through.dispatchEvent(new Event("input", { bubbles: true }));
+  await until(() => document.activeElement === through);
+  check(through.ariaDescribedByElements.length === 2 && through.closest("details").open, "Dates");
+  form.reset();
+  await until(() => !through.ariaInvalid && q("#context-results input"));
+  q("#context-results input").click();
+  q("#context-category input[value=Layout]").click();
+  await until(() => q("#context-results").children.length === 1);
+  check(q("#context-results input").checked && new FormData(form).getAll("category").join() === "Layout",
+    "Keep result selection");
+  const done = new Promise(resolve => picker.addEventListener("close", resolve, { once: true }));
+  form.requestSubmit();
+  await done;
+  check(document.activeElement === add, "Return to Add context");
+  const payload = new FormData();
+  context.submit(payload);
+  check(payload.get("context") === '["category:Layout"]', "Selected context");
+  message.value = "Draft /addContext";
+  message.dispatchEvent(new Event("input"));
+  check(picker.open && message.value === "Draft ", "Slash opener");
+  await close(picker);
+  check(document.activeElement === message, "Return to composer");
+
+  const order = q("#ticket-options");
+  const template = q("#order-template");
+  const preset = new Option(long, "preset");
+  Object.assign(preset.dataset, { type: "YOLO", design: "test", aiTests: "true" });
+  template.replaceChildren(new Option("No template", ""), preset);
+  for (const name of ["designEngine", "implementationEngine"]) {
+    const group = document.createElement("div");
+    group.className = "engine-inputs";
+    group.innerHTML = '<select name="' + name + '.harness"><option>test</option></select>'
+      + '<input data-engine-model name="' + name + '.model"><select name="' + name + '.effort"></select>';
+    q("#order-engines").append(group);
+  }
+  setupEngines();
+  const sent = [];
+  setupOrder(order, q("#suggest"), async (data, report) => {
+    sent.push(data);
+    report("Request declined.");
+    return false;
+  });
+  q("#suggest").click();
+  check(document.activeElement.name === "template" && order.ariaLabelledByElements[0].id === "order-title",
+    "Order opening");
+  q("[value=preset]").click();
+  const fields = order.querySelector("form").elements;
+  check(fields.aiTests.checked && fields.aiTests.disabled && !q("#order-yolo-warning").hidden,
+    "Template locks and warning");
+  fields.automatic.click();
+  q("[value=BREAKDOWN]").click();
+  fields.maximum.value = "4";
+  fields.text.value = "Keep this";
+  q("[value=suggest]").click();
+  await until(() => !fields.text.form.inert);
+  check(order.open && document.activeElement === q("#order-error") && sent.length === 1
+    && sent[0].getAll("template").join() === "preset" && sent[0].getAll("interview").join() === "BREAKDOWN"
+    && fields.text.value === "Keep this" && fields.maximum.value === "4", "Recoverable order");
+  fields.text.form.reset();
+  await Promise.resolve();
+  const reset = new FormData(fields.text.form);
+  check(!fields.aiTests.disabled && fields.maximum.disabled && fields.interview.value === "SINGLE"
+    && reset.getAll("template").length === 1 && reset.get("template") === ""
+    && reset.get("designEngine.harness") === "test" && q("#order-yolo-warning").hidden
+    && q("#order-error").hidden, "Reset restores inherited engines and No template");
+  await close(order);
+
+  let attempt = 0;
+  const review = categoryRequest({ exchange: "one", categoryChange: { action: "MERGE", survivor: "A" } },
+    async (action, data, report) => {
+      check(data.survivor === long && data.resolution === "Reviewed", "Merge values");
+      if (++attempt === 1) report("Check the resolution.", "resolution");
+      if (attempt === 2) report("Board busy.");
+      return attempt === 3;
+    });
+  const decisions = [];
+  const knowledge = knowledgeRequest({ exchange: "two", saveRequest: { kind: "PRODUCT",
+    category: "UI", summary: "Summary", content: "Proposal" } }, async (action, data) => {
+    decisions.push(data);
+    return true;
+  });
+  page.append(review, knowledge);
+  const modal = () => q("dialog:modal");
+  review.click();
+  await until(() => q(".category-review .segments"));
+  check(modal().ariaLabelledByElements[0] === document.activeElement
+    && modal().querySelector(".segments input").checked, "Review heading and survivor");
+  modal().querySelector(".segments").elements[1].click();
+  check(modal().textContent.includes("Result · " + long) && modal().querySelector(".primary-action").disabled,
+    "Updated preview still needs conflict resolution");
+  const apply = modal().querySelector(".primary-action");
+  const resolution = modal().querySelector("textarea");
+  resolution.value = "Reviewed";
+  resolution.dispatchEvent(new Event("input", { bubbles: true }));
+  await apply.onclick();
+  check(!apply.disabled && document.activeElement === resolution && resolution.ariaInvalid === "true"
+    && resolution.ariaDescribedByElements[0].textContent === "Check the resolution.", "Field rejection");
+  resolution.value = " ";
+  resolution.dispatchEvent(new Event("input", { bubbles: true }));
+  check(apply.disabled && !resolution.ariaInvalid, "Recalculate after rejection");
+  resolution.value = "Reviewed";
+  resolution.dispatchEvent(new Event("input", { bubbles: true }));
+  await apply.onclick();
+  check(!apply.disabled && document.activeElement === apply, "Confirmed rejection allows retry");
+  await apply.onclick();
+  review.remove();
+  syncKnowledgeReview(page);
+  check(modal().ariaLabelledByElements[0] === document.activeElement
+    && document.activeElement.textContent === "Categories merged"
+    && modal().querySelector("button").textContent === "Close", "Named completion survives refresh");
+  await close(modal());
+  let editAttempts = 0;
+  const uncertain = categoryRequest({ exchange: "uncertain", categoryChange: { action: "EDIT" } },
+    async (action, fields, report) => {
+      if (++editAttempts === 1) report("Board busy.");
+      return false;
+    });
+  page.append(uncertain);
+  uncertain.click();
+  await until(() => q(".category-review .primary-action"));
+  await modal().querySelector(".primary-action").onclick();
+  check(document.activeElement === modal().querySelector(".primary-action")
+    && !document.activeElement.disabled, "Edit can be resubmitted after a confirmed rejection");
+  await modal().querySelector(".primary-action").onclick();
+  check(document.activeElement.textContent.includes("Check the latest conversation")
+    && modal().querySelector(".primary-action").hidden, "Unconfirmed write requires review");
+  await close(modal());
+  const deletion = categoryRequest({ exchange: "remove", categoryChange: { action: "DELETE" } },
+    async (action, fields, report) => {
+      check(!fields.confirm && fields.destination === "B", "Keep the move destination");
+      report("Board busy.");
+      return false;
+    });
+  page.append(deletion);
+  deletion.click();
+  await until(() => q(".category-review .segments"));
+  const move = modal().querySelector(".primary-action");
+  const permanent = modal().querySelector("[type=checkbox]");
+  check(move.disabled && !permanent.disabled, "Deletion needs a decision");
+  modal().querySelector(".segments input").click();
+  await move.onclick();
+  check(!move.disabled && permanent.disabled && document.activeElement === move,
+    "Keep the valid move selected after rejection");
+  await close(modal());
+  knowledge.click();
+  check(modal().ariaLabelledByElements[0] === document.activeElement, "Knowledge heading");
+  const overwrite = [...modal().querySelectorAll("button")].find(button => button.textContent === "Overwrite…");
+  await overwrite.onclick();
+  const targets = modal().querySelector(".segments");
+  check(targets.elements.length === 2 && targets.contains(document.activeElement)
+    && !targets.querySelector(":checked"), "Overwrite prompt");
+  targets.elements[1].click();
+  check(!decisions.length, "Selection never submits");
+  modal().querySelector("section:not([hidden]) .primary-action").click();
+  await until(() => !modal() && document.activeElement === knowledge);
+  check(decisions[0].target === "id1" && decisions[0].expected === "revision1", "Reviewed revision");
+  const remove = () => confirmInvestigationDeletion({ title: "Project plan", interview: true }, add);
+  const decision = remove();
+  check(document.activeElement.textContent === "Keep investigation" && modal().textContent.includes("Project plan")
+    && modal().textContent.includes("Created tickets will remain"), "Safe deletion");
+  modal().querySelector(".primary-action").click();
+  await until(() => modal()?.textContent.includes("resume"));
+  document.activeElement.click();
+  check(!await decision, "Keep interview");
+  Object.assign(window, { remove, sent, review, knowledge });
+  q("output").textContent = "Passed";
+  await original("/dialogs-finished");
+</script>

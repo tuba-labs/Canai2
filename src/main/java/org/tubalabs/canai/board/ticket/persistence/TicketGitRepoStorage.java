@@ -23,6 +23,7 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.BacklogChange;
+import org.tubalabs.canai.board.ticket.InvalidFeedbackField;
 import org.tubalabs.canai.board.ticket.PlanReceiptDbo;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
@@ -581,7 +582,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   public void addHumanComment(TicketId id, long version, String user, String text,
       List<TicketAttachmentUpload> uploads) {
     if (text.isBlank() && uploads.isEmpty()) {
-      throw new IllegalArgumentException("Enter a comment or choose an attachment.");
+      throw new InvalidFeedbackField("comment", "Enter a comment or choose an attachment.");
     }
     board.at(id, dir -> {
       if (board.metadata(dir).version() != version || !humanCommentsAllowed(id)) {

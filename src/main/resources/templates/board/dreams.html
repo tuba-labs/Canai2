@@ -85,7 +85,8 @@
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <input type="hidden" name="revision" th:value="${revision}">
         <input type="hidden" name="advance" value="true">
-        <button class="secondary-action" name="choice" value="REJECT_ALL"
+        <button th:replace="~{layout :: explicitDecision}"></button>
+        <button class="secondary-action" name="choice" value="REJECT_ALL" disabled
                 th:text="|Reject all (${pending.size()})|"></button>
         <span class="settings-note" th:text="${proposal.present ? 'Includes the proposed category and all its pending suggestions.' : 'Pending suggestions in this category and run only. Regression decisions stay open.'}"></span>
       </form>

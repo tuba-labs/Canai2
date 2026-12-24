@@ -1,3 +1,5 @@
+import { openDialog } from "./dialogs.js";
+import { engineChoices } from "./engine-choices.js";
 import { lockDialog } from "./modal-progress.js";
 import { mutate } from "./restart.js";
 import { readOperation } from "./operation-stream.js";
@@ -26,29 +28,13 @@ function rewriteFields(form) {
 }
 
 function engineChange(group, suggested, label) {
-  const harness = form.elements.namedItem(group + ".harness");
-  const model = form.elements.namedItem(group + ".model");
-  const effort = form.elements.namedItem(group + ".effort");
-  const describe = (harnessId, modelName, effortValue) => [
-    Array.from(harness.options).find(option => option.value === harnessId)?.textContent ?? harnessId,
-    modelName || "Tool default",
-    Array.from(effort.options).find(option => option.value === (effortValue || ""))?.textContent
-      ?? effortValue
+  const engine = engineChoices(form, group);
+  const describe = ({ harness, model, effort }) => [
+    engine.harnessName(harness), model || "Tool default", engine.effortName(effort)
   ].join(" · ");
   return {
-    label,
-    current: describe(harness.value, model.value, effort.value),
-    suggested: describe(suggested.harness, suggested.model, suggested.effort),
-    apply() {
-      harness.value = suggested.harness;
-      harness.dispatchEvent(new Event("change", { bubbles: true }));
-      if (model.options && suggested.model
-          && !Array.from(model.options).some(option => option.value === suggested.model)) {
-        model.add(new Option(suggested.model, suggested.model));
-      }
-      model.value = suggested.model ?? "";
-      effort.value = suggested.effort ?? "";
-    }
+    label, current: describe(engine.read()), suggested: describe(suggested),
+    apply: () => engine.apply(suggested)
   };
 }
 
@@ -142,7 +128,7 @@ if (button && dialog?.showModal) {
     list.replaceChildren();
     choices = [];
     apply.hidden = true;
-    dialog.showModal();
+    openDialog(dialog, { focus: "heading", opener: button });
     if (ticketCategories.busy()) {
       status.textContent = "Finish adding the category, then try rewriting again.";
       return;

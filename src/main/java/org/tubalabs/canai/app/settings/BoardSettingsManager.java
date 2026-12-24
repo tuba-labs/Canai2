@@ -17,6 +17,7 @@ import org.tubalabs.canai.app.settings.appearance.BoardAppearanceDbo;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 
 @Service
@@ -273,17 +274,18 @@ public class BoardSettingsManager {
       final BoardSettingsDbo branches = boardOverrides(board);
       if (proposed.publish() && proposed.separateRepository().isEmpty()) {
         if (board.gitPath() == null || GitHubRepository.fromCloneUrl(board.gitPath()).isEmpty()) {
-          throw new IllegalArgumentException("Publishing requires a registered GitHub repository.");
+          throw new InvalidSetting("blogDestination",
+              "Publishing requires a registered GitHub repository.");
         }
         validateBranches(branches, proposed);
       }
       if (proposed.homepageLink() == HomepageLink.TESTING && branches.testingBranch().isEmpty()) {
-        throw new IllegalArgumentException("Set a testing branch in Board settings first.");
+        throw new InvalidSetting("homepageLink", "Set a testing branch in Board settings first.");
       }
       final Optional<String> url = proposed.publicUrl().map(String::strip)
           .filter(value -> !value.isEmpty()).map(PublicBlogUrl::normalize);
       if (!proposed.integrated() && url.isPresent()) {
-        throw new IllegalArgumentException("Switch to integrated publishing for a custom URL.");
+        throw new InvalidSetting("integrate", "Switch to integrated publishing for a custom URL.");
       }
       blogs.save(board, proposed.toBuilder().publicUrl(url).build());
       if (proposed.publish()) {

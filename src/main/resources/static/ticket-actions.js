@@ -1,3 +1,6 @@
+import { openDialog } from "./dialogs.js";
+import { choiceValue, renderChoice } from "./single-choice.js";
+
 const openMenu = ".ticket-menu[open], .ticket-priority-menu[open], .selection-menu[open]";
 
 document.addEventListener("click", event => {
@@ -5,17 +8,21 @@ document.addEventListener("click", event => {
   // Keep the open form outside the lanes so a board refresh preserves the draft.
   const template = document.getElementById("quick-register-template");
   const dialog = template.content.querySelector("dialog").cloneNode(true);
+  document.body.append(dialog);
   const form = dialog.querySelector("form");
-  const type = form.elements.ticketType;
+  const type = renderChoice(form.elements.ticketType);
   const warning = dialog.querySelector("[data-yolo-only]");
   const ready = dialog.querySelector("[data-quick-ready]");
-  type.addEventListener("change", () => {
-    const yolo = type.value === "YOLO";
+  function showType() {
+    const yolo = choiceValue(type) === "YOLO";
     if (warning) warning.hidden = !yolo;
     if (ready) ready.hidden = yolo;
     if (yolo) type.setAttribute("aria-describedby", warning.id);
     else type.removeAttribute("aria-describedby");
-  });
+  }
+  type.addEventListener("change", showType);
+  form.addEventListener("reset", () => queueMicrotask(showType));
+  showType();
   dialog.querySelector("button[type=button]").addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", event => {
     if (form.inert) event.preventDefault();
@@ -24,7 +31,6 @@ document.addEventListener("click", event => {
     dialog.remove();
     document.getElementById("quick-register")?.focus({ preventScroll: true });
   });
-  document.body.append(dialog);
   dialog.showModal();
 });
 
@@ -46,11 +52,17 @@ if (deletion?.showModal) {
     confirmation.querySelector("[data-submit-error]")?.remove();
     confirmation.action = request.action;
     confirmation.elements.version.value = request.dataset.version;
-    deletion.showModal();
+    const id = CSS.escape(card.dataset.boardCard);
+    openDialog(deletion, {
+      opener: event.submitter,
+      fallback: () => document.querySelector(`[data-board-card="${id}"] .ticket-delete-request button`)
+        ?? document.querySelector('[data-stage="TODO"] [data-select-all]:enabled, #quick-register')
+    });
   });
 }
 
 document.addEventListener("click", event => {
+  if (event.target.closest("dialog")) return;
   for (const menu of document.querySelectorAll(openMenu)) {
     if (!menu.contains(event.target)) menu.open = false;
   }

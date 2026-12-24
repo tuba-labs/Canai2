@@ -5,6 +5,7 @@
 <div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
      data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
 <main data-board-id="fixture">
+  <img hidden src="/wait-for-dialogs" alt="">
   <div class="lanes">
     <section class="lane">
       <h2>To do (3)</h2>
@@ -63,19 +64,38 @@
   await save(board.querySelector("[value=UNREADY]"));
 
   const remove = board.querySelector("[value=DELETE]");
-  const prompts = [];
-  window.confirm = message => {
-    prompts.push(message);
-    return prompts.length === 2;
-  };
+  const closed = dialog => new Promise(resolve => {
+    dialog.addEventListener("close", resolve, { once: true });
+  });
+  remove.focus();
   remove.click();
-  if (remove.form.inert || prompts.length !== 1) throw new Error("Delete was not cancelled");
-  await save(remove);
-  const preview = prompts[0];
-  if (prompts.length !== 2 || preview !== prompts[1] || !preview.includes("2 selected To do tickets")
+  const first = document.querySelector(".removal-confirmation:modal");
+  const preview = first.textContent;
+  if (document.activeElement !== first.querySelector(".secondary-action")
+      || first.getAttribute("aria-labelledby") !== first.querySelector("h2").id
+      || !preview.includes("2 selected To do tickets") || !preview.includes("attachments and their history")
       || Array.from(boxes).some(box => preview.includes(box.dataset.selectionKey) !== box.checked)) {
     throw new Error("Unexpected deletion preview");
   }
+  const cancelled = closed(first);
+  document.activeElement.click();
+  await cancelled;
+  await new Promise(resolve => setTimeout(resolve));
+  if (remove.form.inert || document.activeElement !== remove) throw new Error("Delete was not cancelled");
+  remove.click();
+  const stale = document.querySelector(".removal-confirmation:modal");
+  const changed = closed(stale);
+  boxes[0].value = "CA-261221-AAAAAA:3";
+  stale.querySelector(".primary-action").click();
+  await changed;
+  await new Promise(resolve => setTimeout(resolve));
+  if (!board.querySelector('[role="alert"]') || remove.form.inert) throw new Error("Stale selection");
+  boxes[0].value = "CA-261221-AAAAAA:2";
+  const saved = save(remove);
+  const confirmed = document.querySelector(".removal-confirmation:modal");
+  if (confirmed.textContent !== preview) throw new Error("Selection changed");
+  confirmed.querySelector(".primary-action").click();
+  await saved;
 
   const other = document.querySelector("#other");
   await save(other.querySelector("[formaction]"));
@@ -90,4 +110,13 @@
   });
   other.setAttribute("action", "/conflict");
   submit.click();
+  await new Promise(resolve => {
+    const observer = new MutationObserver(() => {
+      if (other.inert) return;
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(other, { attributeFilter: ["inert"] });
+  });
+  await fetch("/dialogs-finished");
 </script>

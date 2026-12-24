@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<form id="hooks" action="/settings" method="post">
+  <fieldset id="deploymentMode" class="segments" aria-label="Schedule">
+    <label><input type="radio" name="deploymentMode" value="OFF" checked>Off</label>
+    <label><input type="radio" name="deploymentMode" value="INTERVAL">At an interval</label>
+    <label><input type="radio" name="deploymentMode" value="DAILY">Daily</label>
+  </fieldset>
+  <div data-deployment-mode="INTERVAL">
+    <input type="range" id="deploymentInterval" name="interval" value="75">
+    <output id="deploymentDuration"></output>
+  </div>
+  <div data-deployment-mode="DAILY"><input type="time" name="time"></div>
+  <div data-deployment-mode="enabled">
+    <input id="deploymentCommand" name="command" aria-describedby="hint">
+    <p id="hint">Command</p>
+  </div>
+  <p id="manual-hook-schedule">Paused</p>
+</form>
+<form id="health" action="/settings" method="post">
+  <div data-field-group data-checkbox-group>
+    <label><input type="checkbox" name="checks" value="a">A</label>
+    <label><input type="checkbox" name="checks" value="b">B</label>
+  </div>
+</form>
+<textarea data-placeholder-editor></textarea>
+<button id="placeholder-help">Help</button>
+<dialog id="placeholder-reference" aria-labelledby="title">
+  <h2 id="title">Placeholder help</h2>
+  <label for="reference-token">Placeholder</label>
+  <select id="reference-token" aria-describedby="reference-description">
+    <option data-description="First" data-example="Alpha">one</option>
+    <option data-description="Second" data-example="Beta">two</option>
+  </select>
+  <p id="reference-description"></p>
+  <pre id="reference-example"></pre>
+  <button id="reference-insert">Insert</button>
+</dialog>
+<div id="placeholder-menu" popover>
+  <input id="placeholder-filter"><div id="placeholder-options"></div><p id="placeholder-empty"></p>
+</div>
+<output></output>
+<script type="module">
+  import "/board-deployment.js";
+  import "/prompt-placeholders.js";
+  import { watchFields } from "/field-errors.js";
+  import { showFailure, submissionFailure } from "/form-errors.js";
+
+  watchFields();
+  const byId = id => document.getElementById(id);
+  const result = document.querySelector("body > output");
+  function check(condition, message) {
+    if (!condition) {
+      result.textContent = message;
+      throw new Error(message);
+    }
+  }
+  const hooks = byId("hooks");
+  const command = byId("deploymentCommand");
+  const keys = () => [...new FormData(hooks).keys()].join();
+  check(keys() === "deploymentMode", "Off sent extra values");
+  byId("deploymentMode").elements[1].click();
+  check(keys() === "deploymentMode,interval,command" && command.required
+    && byId("deploymentDuration").value === "1 hour 15 minutes", "Interval controls");
+  command.value = "draft";
+  byId("deploymentMode").elements[2].click();
+  check(keys() === "deploymentMode,time,command" && command.value === "draft", "Daily controls");
+  const response = () => new Response(`
+    <form id="hooks" action="/settings" method="post">
+      <p class="board-form-error" data-error-for="command">Check command</p><input name="command">
+    </form>
+    <form id="health" action="/settings" method="post">
+      <p class="board-form-error" data-error-for="checks">Select a check</p>
+      <input type="checkbox" name="checks"><input type="checkbox" name="checks">
+    </form>`, {status: 400});
+  showFailure(hooks, await submissionFailure(response(), hooks));
+  check(document.activeElement === command && command.value === "draft"
+    && command.getAttribute("aria-describedby").startsWith("hint "), "Command error");
+  hooks.reset();
+  await Promise.resolve();
+  check(keys() === "deploymentMode" && !command.hasAttribute("aria-invalid")
+    && command.getAttribute("aria-describedby") === "hint", "Reset");
+  const health = byId("health");
+  showFailure(health, await submissionFailure(response(), health));
+  const [first, last] = health.elements.checks;
+  check(document.activeElement === first && last.getAttribute("aria-invalid") === "true"
+    && health.querySelector(".field-error").textContent === "Select a check", "Check group");
+  last.click();
+  check(!first.hasAttribute("aria-invalid") && !last.hasAttribute("aria-invalid"), "Group recovery");
+  byId("placeholder-help").click();
+  const choices = byId("reference-token");
+  check(choices.matches(".segments") && choices.elements[0] === document.activeElement, "Help focus");
+  choices.elements[1].click();
+  check(byId("reference-example").textContent === "Beta", "Wrong example");
+  byId("reference-insert").click();
+  check(document.querySelector("textarea").value === "two", "Wrong placeholder");
+  result.textContent = "Passed";
+</script>

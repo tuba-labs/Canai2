@@ -16,6 +16,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -35,6 +36,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.CategoryRequiredException;
 import org.tubalabs.canai.board.memories.MemoryService;
@@ -102,7 +104,8 @@ class DreamController {
   }
 
   @PostMapping("/{run}/{review}")
-  String review(@PathVariable String id, @PathVariable UUID run, @PathVariable UUID review,
+  ModelAndView review(@PathVariable String id, @PathVariable UUID run, @PathVariable UUID review,
+      @RequestHeader(name = "X-Canai-Form", defaultValue = "") String guarded,
       @RequestParam(defaultValue = "") String settingsToken, @RequestParam Choice choice,
       @RequestParam(defaultValue = "") String publicSummary,
       @RequestParam MultiValueMap<String, String> fields,
@@ -113,8 +116,8 @@ class DreamController {
       switch (choice) {
         case INVESTIGATE -> {
           dreams.investigation(board, run, review);
-          return "redirect:/r/{id}/investigations/" + UUID.randomUUID()
-              + "?draft=true&dreamRun=" + run + "&dreamReview=" + review;
+          return new ModelAndView("redirect:/r/{id}/investigations/" + UUID.randomUUID()
+              + "?draft=true&dreamRun=" + run + "&dreamReview=" + review);
         }
         case UPDATE_KNOWLEDGE -> {
           try (final Permit permit = admission.interactive(Operation.DREAM_UPDATE, board)) {
@@ -134,17 +137,27 @@ class DreamController {
             value(fields, "instructions")));
       }
     } catch (final NoSuchElementException e) {
+      if ("1".equals(guarded)) {
+        return FormError.fragment(HttpStatus.NOT_FOUND, "Unknown finding. Refresh Dreaming.");
+      }
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown finding.", e);
     } catch (final CategoryRequiredException | IllegalArgumentException e) {
+      if ("1".equals(guarded) || choice == Choice.DISMISS) {
+        return e instanceof IllegalArgumentException invalid ? FormError.invalid(invalid)
+            : FormError.fragment(HttpStatus.BAD_REQUEST, e.getMessage());
+      }
       redirect.addFlashAttribute("runError", e.getMessage());
-      return "redirect:/r/{id}/dreams";
+      return new ModelAndView("redirect:/r/{id}/dreams");
     } catch (final IllegalStateException e) {
+      if ("1".equals(guarded)) {
+        return FormError.fragment(HttpStatus.CONFLICT, "Refresh Dreaming history.");
+      }
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Refresh Dreaming history.", e);
     }
     if (fields.containsKey("advance")) {
-      return "redirect:/r/{id}/dreams#run-" + run;
+      return new ModelAndView("redirect:/r/{id}/dreams#run-" + run);
     }
-    return "redirect:/r/{id}/dreams#review-" + review;
+    return new ModelAndView("redirect:/r/{id}/dreams#review-" + review);
   }
 
   private static String value(MultiValueMap<String, String> fields, String key) {
@@ -160,7 +173,7 @@ class DreamController {
         }
       }
     }
-    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select one dismissal reason.");
+    throw new InvalidSetting("reason", "Select one dismissal reason.");
   }
 
   private BoardBaseDbo board(String id) throws IOException {

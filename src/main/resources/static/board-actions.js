@@ -1,4 +1,5 @@
 import { lockDialog } from "./modal-progress.js";
+import { trackNavigation } from "./request-progress.js";
 import { checkedSelection, visibleFailures } from "./board-selection.js";
 import { forgetReplies } from "./investigation-visibility.js";
 import { readOperation } from "./operation-stream.js";
@@ -24,7 +25,8 @@ export function setupBoardActions(board, mutate) {
   const buttons = dialog.querySelectorAll("button");
   const confirmation = dialog.querySelector("[data-recovery-confirm]");
   let pending;
-  let loadingStatistics = false;
+  let opener;
+  let fallback;
   let reload = false;
 
   function actions(...values) {
@@ -51,6 +53,8 @@ export function setupBoardActions(board, mutate) {
     const body = new URLSearchParams({ ticketToken: "" });
     for (const card of cards) body.append("selected", card.dataset.retry);
     pending = { action: "RETRY", url: button.dataset.url, body, count: cards.length };
+    opener = button;
+    fallback = "#retry-failed";
     title.textContent = cards.length === 1 ? "Retry 1 failed ticket?"
       : `Retry ${cards.length} failed tickets?`;
     status.textContent = "Retries may consume agent tokens. Changed tickets will be skipped.";
@@ -87,25 +91,6 @@ export function setupBoardActions(board, mutate) {
     return progress;
   }
 
-  function showStatistics(count, noun) {
-    title.textContent = "Loading statistics";
-    status.textContent = `${count} selected ${noun}${count === 1 ? "" : "s"}`;
-    actions("cancel");
-    loadingStatistics = true;
-    dialog.closedBy = "none";
-    const loading = bar("Loading statistics");
-    dialog.showModal();
-    const view = dialog.ownerDocument.defaultView;
-    const leave = () => dialog.close();
-    view.addEventListener("pagehide", leave, { once: true });
-    dialog.addEventListener("close", () => {
-      loadingStatistics = false;
-      dialog.closedBy = "closerequest";
-      loading.remove();
-      view.removeEventListener("pagehide", leave);
-    }, { once: true });
-  }
-
   board.addEventListener("submit", event => {
     const form = event.target;
     if (event.defaultPrevented ||
@@ -120,9 +105,18 @@ export function setupBoardActions(board, mutate) {
     if (button?.value === "statistics") {
       // Keep native navigation for the HTML report, bypassing the redirect-only save handler.
       event.stopPropagation();
-      showStatistics(checked.length, form.id === "investigation-actions" ? "investigation" : "ticket");
+      const cancel = board.querySelector("#cancel-statistics");
+      const restore = () => {
+        const target = button.isConnected && button.getClientRects().length ? button
+          : board.querySelector(`.selection-menu:has(#${form.id}) summary`);
+        target?.focus({ preventScroll: true });
+      };
+      if (!trackNavigation(cancel, restore)) return event.preventDefault();
+      cancel.textContent = `Cancel loading statistics (${checked.length} selected)`;
       return;
     }
+    opener = button;
+    fallback = `.selection-menu:has(#${form.id}) summary`;
     event.preventDefault();
     const approval = form.id === "approve-tests";
     const action = approval ? "APPROVE" : button?.value || "ARCHIVE";
@@ -139,9 +133,6 @@ export function setupBoardActions(board, mutate) {
     dialog.showModal();
   });
 
-  dialog.addEventListener("cancel", event => {
-    if (loadingStatistics) event.preventDefault();
-  });
   dialog.addEventListener("close", () => {
     // A queued close event can arrive after the next card has reopened this dialog.
     if (dialog.open) return;
@@ -152,12 +143,15 @@ export function setupBoardActions(board, mutate) {
     pending = null;
     list([]);
     if (reload) location.reload();
+    else if (opener && (!opener.isConnected || !opener.getClientRects().length)) {
+      board.querySelector(fallback)?.focus({ preventScroll: true });
+    }
+    opener = null;
   });
   dialog.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button || button.hidden) return;
     if (button.value === "cancel" || button.value === "done") {
-      if (loadingStatistics) dialog.ownerDocument.defaultView.stop();
       dialog.close();
       return;
     }
@@ -220,7 +214,8 @@ export function setupBoardActions(board, mutate) {
       method: "POST", body, localProgress: true, headers: { Accept: "application/x-ndjson" }
     });
     return readOperation(response, (percent, message) => {
-      progress.value = percent;
+      if (percent === null) progress.removeAttribute("value");
+      else progress.value = percent;
       status.textContent = message;
     });
   }

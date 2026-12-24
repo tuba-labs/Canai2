@@ -155,14 +155,14 @@
           <input type="hidden" name="entry">
           <input type="hidden" name="action">
           <input type="hidden" name="targetRevision">
-          <h2 id="audit-heading"></h2>
+          <h2 id="audit-heading" tabindex="-1"></h2>
           <strong data-title></strong>
           <pre data-source></pre>
           <fieldset data-merge-fields>
             <div class="settings-row">
-              <label class="settings-label" for="audit-target">Merge into</label>
+              <label class="settings-label" for="audit-target" id="audit-target-label">Merge into</label>
               <div class="settings-control">
-                <select id="audit-target" name="target" required></select>
+                <select id="audit-target" name="target" aria-labelledby="audit-target-label" required></select>
                 <pre data-target-body></pre>
               </div>
             </div>
@@ -183,6 +183,7 @@
           <label data-confirm><input type="checkbox" name="confirmed" value="true" required>
             <span></span></label>
           <div class="audit-actions">
+            <button type="submit" hidden disabled></button>
             <button type="button" class="secondary-action" data-cancel>Cancel</button>
             <button type="submit" class="primary-action"></button>
           </div>

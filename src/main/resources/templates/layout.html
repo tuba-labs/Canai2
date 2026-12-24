@@ -95,6 +95,16 @@
   <script type="module" th:unless="${active == 'dashboard' or active == 'metrics'}" th:src="@{/restart.js}"></script>
   <script type="module" th:src="@{/harness-quotas.js}"></script>
 </header>
+<!-- The first submit button is the implicit Enter target. Require an explicit decision. -->
+<button th:fragment="explicitDecision" type="submit" hidden disabled></button>
+<div th:fragment="planActions(approval, enabled)" class="ticket-feedback-actions">
+  <button type="submit" class="secondary-action review-reject" name="decision"
+          value="REJECT" formnovalidate>Reject</button>
+  <button type="submit" class="secondary-action" name="decision" value="REQUEST_CHANGES"
+          formnovalidate th:disabled="${!enabled}">Request changes</button>
+  <button type="submit" class="primary-action" name="decision" value="APPROVE"
+          th:disabled="${!enabled}" th:text="${approval}"></button>
+</div>
 <a class="board-back-link" th:fragment="boardBackLink" th:href="@{/r/{id}/(id=${board.id})}"
    th:attr="aria-label=|Back to ${board.name}|">
   <span aria-hidden="true">←</span>

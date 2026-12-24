@@ -7,15 +7,16 @@ export function defaultKnowledgeSummary(body) {
 export function bindKnowledgeText(editor, mutate) {
   const scope = editor.closest(".knowledge-review") ?? editor.form;
   const metrics = scope.querySelector("[data-fact-limit]");
-  const factLimit = Number(metrics.dataset.factLimit);
-  const count = metrics.querySelector("[data-knowledge-count]");
-  const fact = metrics.querySelector("[data-knowledge-fact]");
-  const reference = metrics.querySelector("[data-knowledge-reference]");
+  const factLimit = Number(metrics?.dataset.factLimit);
+  const count = metrics?.querySelector("[data-knowledge-count]");
+  const fact = metrics?.querySelector("[data-knowledge-fact]");
+  const reference = metrics?.querySelector("[data-knowledge-reference]");
   const preview = scope.querySelector("[data-knowledge-preview]");
   const summaryInput = scope.querySelector("textarea[name=summary]");
-  const summary = preview.querySelector("[data-knowledge-summary]");
+  const summary = preview?.querySelector("[data-knowledge-summary]");
 
   function showPreview() {
+    if (!metrics) return;
     const body = editor.value;
     const characters = Array.from(body).length;
     const isFact = characters <= factLimit;
@@ -28,7 +29,7 @@ export function bindKnowledgeText(editor, mutate) {
         : scope.dataset.summary || fallback;
   }
 
-  const mode = scope.querySelector("select[name=mode]");
+  const mode = editor.form.elements.mode;
   if (mode) {
     const appended = scope.querySelector("[data-knowledge-appended]").textContent;
     const proposed = scope.querySelector("[data-knowledge-proposed]").textContent;
@@ -36,15 +37,19 @@ export function bindKnowledgeText(editor, mutate) {
     let draft = previous === "MERGE" ? editor.value : appended;
     editor.readOnly = previous !== "MERGE";
 
-    mode.addEventListener("change", () => {
-      if (previous === "MERGE") {
-        draft = editor.value;
-      }
+    function switchMode(reset) {
+      if (reset) draft = mode.value === "MERGE" ? editor.value : appended;
+      else if (previous === "MERGE") draft = editor.value;
       editor.value = {APPEND: appended, REPLACE: proposed, MERGE: draft}[mode.value];
       editor.readOnly = mode.value !== "MERGE";
       previous = mode.value;
-      showPreview();
-    });
+      editor.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    const group = scope.querySelector("[data-knowledge-choice]");
+    group.addEventListener("change", () => switchMode(false));
+    editor.form.addEventListener("reset", () => queueMicrotask(() => switchMode(true)));
+  } else {
+    editor.form.addEventListener("reset", () => queueMicrotask(showPreview));
   }
 
   summaryInput?.addEventListener("input", showPreview);
@@ -110,14 +115,14 @@ function enableFactRewrite(panel, editor, mode, factLimit, mutate) {
   panel.querySelector("[data-use-fact]").addEventListener("click", () => {
     if (mode && mode.value !== "MERGE") {
       mode.value = "MERGE";
-      mode.dispatchEvent(new Event("change"));
+      editor.form.querySelector("[data-knowledge-choice]").dispatchEvent(new Event("change"));
     }
     editor.value = text.textContent;
     editor.dispatchEvent(new Event("input", {bubbles: true}));
     editor.focus();
   });
   editor.addEventListener("input", invalidate);
-  mode?.addEventListener("change", invalidate);
+  editor.form.addEventListener("reset", () => queueMicrotask(invalidate));
   refresh();
   panel.hidden = false;
 }

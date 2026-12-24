@@ -91,6 +91,9 @@ class PromptSettingsController {
           ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST);
       if (choice == Choice.SAVE) {
         page.addObject("editorText", text);
+        if (e instanceof IllegalArgumentException) {
+          page.addObject("promptField", "text");
+        }
       }
       return page;
     }

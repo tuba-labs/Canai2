@@ -7,21 +7,26 @@
   <a th:replace="~{layout :: boardBackLink}"></a>
   <div th:replace="~{fragments/board-settings-nav :: navigation('hooks')}"></div>
   <div class="settings-shell settings-pane" data-settings-panel="hooks">
-    <p class="board-form-error" role="alert" th:if="${hookError}" th:text="${hookError}"></p>
+    <p class="board-form-error" role="alert" th:if="${hookReadFailed}" th:text="${hookError}"></p>
     <p class="settings-saved" role="status" th:if="${hooksSaved}">Deployments and hooks saved.</p>
     <form class="settings-editor" method="post" th:unless="${hookReadFailed}"
           th:action="@{/r/{id}/settings/hooks(id=${board.id})}">
+      <p class="board-form-error" role="alert" th:if="${hookError}"
+         th:data-error-for="${hookField}" th:text="${hookError}"></p>
       <input type="hidden" name="settingsToken" th:value="${settingsToken}">
       <section class="settings-group" aria-labelledby="project-deployment-title">
         <h2 id="project-deployment-title">Application test deployments</h2>
         <div class="settings-row">
-          <label class="settings-label" for="deploymentMode">Schedule</label>
+          <span class="settings-label" id="schedule-label">Schedule</span>
           <div class="settings-control">
-            <select id="deploymentMode" name="deploymentMode" aria-describedby="schedule-help">
-              <option value="OFF" th:selected="${schedule.mode == 'OFF'}">Off</option>
-              <option value="INTERVAL" th:selected="${schedule.mode == 'INTERVAL'}">At an interval</option>
-              <option value="DAILY" th:selected="${schedule.mode == 'DAILY'}">Daily</option>
-            </select>
+            <fieldset class="segments" id="deploymentMode" role="radiogroup" aria-labelledby="schedule-label">
+              <label><input type="radio" name="deploymentMode" value="OFF" aria-describedby="schedule-help"
+                            th:checked="${schedule.mode == 'OFF'}">Off</label>
+              <label><input type="radio" name="deploymentMode" value="INTERVAL" aria-describedby="schedule-help"
+                            th:checked="${schedule.mode == 'INTERVAL'}">At an interval</label>
+              <label><input type="radio" name="deploymentMode" value="DAILY" aria-describedby="schedule-help"
+                            th:checked="${schedule.mode == 'DAILY'}">Daily</label>
+            </fieldset>
             <p class="settings-note" data-search-description id="schedule-help">
               Deploy this board’s testing branch without restarting Canai.
               Scheduling pauses the Begin manual test hook and keeps its settings.
@@ -31,7 +36,7 @@
         <div class="settings-row" data-deployment-mode="INTERVAL">
           <label class="settings-label" for="deploymentInterval">Check every</label>
           <div class="settings-control">
-            <div class="deployment-slider">
+            <div class="deployment-slider" data-field-group>
               <input type="range" min="1" max="1440" step="1" id="deploymentInterval"
                      name="deploymentInterval" th:value="${schedule.interval}" aria-describedby="interval-help">
               <output for="deploymentInterval" id="deploymentDuration"
@@ -66,7 +71,7 @@
         <div class="settings-row" data-deployment-mode="enabled">
           <label class="settings-label" for="deploymentTimeout">Timeout (minutes)</label>
           <div class="settings-control">
-            <input type="number" min="1" step="1" id="deploymentTimeout" name="deploymentTimeout"
+            <input type="number" min="1" step="1" max="2147483647" id="deploymentTimeout" name="deploymentTimeout"
                    th:value="${schedule.timeout}" required aria-describedby="timeout-help">
             <p class="settings-note" data-search-description id="timeout-help">
               Failed deployments appear in <a th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>

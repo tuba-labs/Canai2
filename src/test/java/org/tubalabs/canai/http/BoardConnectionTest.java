@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,6 +32,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -48,6 +50,7 @@ import org.tubalabs.canai.tools.ProgressReporter;
 
 @Tag("automated-integration")
 @SpringBootTest
+@DirtiesContext
 @AutoConfigureMockMvc
 class BoardConnectionTest {
   @TempDir
@@ -248,12 +251,26 @@ class BoardConnectionTest {
     mvc.perform(post("/boards").session(session).param("connectionToken", token)
             .param("name", "Team/board").param("gitPath", "https://github.com/team/board.git"))
         .andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("aria-describedby=\"board-name-error\"")));
+        .andExpect(content().string(containsString("board-name-help board-name-error")));
     mvc.perform(post("/boards").session(session).param("connectionToken", token)
             .param("name", "Validation board").param("gitPath", "https://github.com/team"))
         .andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("aria-describedby=\"board-git-error\"")))
+        .andExpect(content().string(containsString("board-git-help board-git-error")))
         .andExpect(content().string(containsString("Enter a GitHub repository URL")));
+    final String unsafe = "https://user:private-value@example.invalid/team/board.git";
+    mvc.perform(post("/boards").session(session).param("connectionToken", token)
+            .param("name", "Validation board").param("gitPath", unsafe))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(not(containsString("private-value"))));
+    for (final String field : Set.of("name", "gitPath")) {
+      final String events = mvc.perform(post("/boards").session(session)
+              .param("connectionToken", token).param("progress", "true")
+              .param("name", field.equals("name") ? "Team/board" : "Validation board")
+              .param("gitPath", unsafe).accept(MediaType.APPLICATION_NDJSON))
+          .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+      assertThat(events).contains("\"type\":\"error\"", "\"field\":\"" + field + "\"")
+          .doesNotContain(token, "private-value");
+    }
     verifyNoInteractions(git);
     verify(githubApp, never()).authorize(any());
   }

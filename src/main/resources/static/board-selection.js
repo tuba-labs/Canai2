@@ -1,3 +1,5 @@
+import { reviewDeletion } from "./board-deletion.js";
+
 const selection = 'input[type="checkbox"][name="selected"]';
 const checkbox = selection + ":enabled:not(.ticket-list > [hidden] *)";
 
@@ -69,49 +71,26 @@ export function setupTicketSelection(board) {
     updateSelection(event.target.closest(".lane"));
     save(board);
   });
-  board.addEventListener("submit", event => {
-    if (!event.target.closest(".selection-menu")) return;
+  let reviewing = false;
+  let confirmed;
+  board.addEventListener("submit", async event => {
+    if (event.defaultPrevented || !event.target.closest(".selection-menu")) return;
     const checked = checkedSelection(event.target);
-    const action = event.submitter?.value;
-    if (!checked.length || (action === "DELETE" && !confirmDeletion(checked))
-        || (action === "TRASH" && !confirmTrash(checked))) {
-      event.preventDefault();
+    if (!checked.length) return event.preventDefault();
+    const button = event.submitter;
+    if (!["DELETE", "TRASH"].includes(button?.value) || confirmed === button) return;
+    event.preventDefault();
+    if (reviewing) return;
+    reviewing = true;
+    try {
+      confirmed = await reviewDeletion(event.target, button, checked, checkedSelection);
+      if (confirmed) confirmed.form.requestSubmit(confirmed);
+    } finally {
+      confirmed = null;
+      reviewing = false;
     }
   });
   return restore;
-}
-
-function selectionPreview(checked, describe) {
-  const preview = Array.from(checked).slice(0, 5).map(describe);
-  if (checked.length > preview.length) preview.push(`… and ${checked.length - preview.length} more`);
-  return preview.join("\n");
-}
-
-function confirmTrash(checked) {
-  const count = checked.length;
-  const noun = count === 1 ? "investigation" : "investigations";
-  const title = box => box.closest(".investigation-choice")?.querySelector("strong")?.textContent.trim()
-    || box.value.split(":")[0];
-  if (!confirm(`Delete ${count} selected ${noun}, including all messages and files? `
-      + "Created tickets will remain.\n\n" + selectionPreview(checked, title))) return false;
-  const ongoing = checked.filter(box =>
-    box.closest(".investigation-choice")?.querySelector(".ongoing-interview"));
-  if (!ongoing.length) return true;
-  const warning = ongoing.length === 1 ? "One interview is in progress."
-    : `${ongoing.length} interviews are in progress.`;
-  return confirm(warning + " You won't be able to resume after deletion. Delete anyway?\n\n"
-    + selectionPreview(ongoing, title));
-}
-
-function confirmDeletion(checked) {
-  const count = checked.length;
-  const tickets = count === 1 ? "ticket" : "tickets";
-  const preview = selectionPreview(checked, box => {
-    const title = box.closest(".ticket-card")?.querySelector("h3")?.textContent.trim();
-    return title ? `${selectionKey(box)} · ${title}` : selectionKey(box);
-  });
-  return confirm(`Delete ${count} selected To do ${tickets} from the board, `
-    + "including attachments and history?\n\n" + preview);
 }
 
 function updateSelection(lane) {

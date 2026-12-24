@@ -1,4 +1,5 @@
 import { beginRequest } from "./request-progress.js";
+import { choiceValue, renderChoice } from "./single-choice.js";
 
 export function bindEntryFilter(form, bindEditors) {
   const search = form.elements.text;
@@ -27,7 +28,7 @@ export function bindEntryFilter(form, bindEditors) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     search.value = "";
-    form.querySelector('[value=""][type=radio]').checked = true;
+    form.elements.category.value = "";
     search.focus();
     refresh();
   });
@@ -64,10 +65,9 @@ export function bindEntryFilter(form, bindEditors) {
 
   function showResults(page) {
     const filter = page.querySelector(".entry-filter");
-    const categories = form.querySelector(".entry-categories");
-    const focused = categories.contains(document.activeElement);
-    categories.replaceWith(filter.querySelector(".entry-categories"));
-    if (focused) form.querySelector(":checked").focus({ preventScroll: true });
+    const categories = filter.querySelector("#knowledge-filter-category");
+    renderChoice(categories, form.querySelector("#knowledge-filter-category"),
+      undefined, choiceValue(categories));
     search.defaultValue = search.value;
     clear.hidden = filter.querySelector("a").hidden;
     status.textContent = filter.querySelector("[role=status]").textContent;

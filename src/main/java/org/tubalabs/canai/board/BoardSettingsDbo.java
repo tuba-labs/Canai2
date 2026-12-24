@@ -50,7 +50,8 @@ public record BoardSettingsDbo(
     }
     deploymentMinutes = Objects.requireNonNullElse(deploymentMinutes, Optional.empty());
     if (deploymentMinutes.orElse(DEFAULT_DEPLOYMENT_MINUTES) < 1) {
-      throw new IllegalArgumentException("Deployment interval must be at least one whole minute.");
+      throw new InvalidSetting("deploymentMinutes",
+          "Deployment interval must be at least one whole minute.");
     }
     showWhip = Objects.requireNonNullElse(showWhip, true);
     aiTestsByDefault = Objects.requireNonNullElse(aiTestsByDefault, true);
@@ -59,7 +60,8 @@ public record BoardSettingsDbo(
     maxResourceLeases = Objects.requireNonNullElse(maxResourceLeases, Optional.empty());
     maxFactCharacters = Objects.requireNonNullElse(maxFactCharacters, Optional.empty());
     if (maxFactCharacters.orElse(1) < 1) {
-      throw new IllegalArgumentException("Maximum fact length must be at least one character.");
+      throw new InvalidSetting("maxFactCharacters",
+          "Maximum fact length must be at least one character.");
     }
     suggestedClassificationEngine =
         Objects.requireNonNullElse(suggestedClassificationEngine, Optional.empty());

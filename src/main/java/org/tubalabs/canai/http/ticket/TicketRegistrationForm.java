@@ -120,7 +120,10 @@ record TicketRegistrationForm(
     }
     final Optional<Maintenance> maintenance = maintenance(binding);
     final boolean sequential = "SEQUENTIAL".equals(ticketType);
-    if (sequential && (description.isBlank() || subtasks.isBlank())) {
+    if (sequential && description.isBlank()) {
+      binding.rejectValue("description", "required");
+    }
+    if (sequential && subtasks.isBlank()) {
       binding.rejectValue("subtasks", "required");
     }
     final boolean yolo = "YOLO".equals(ticketType);
@@ -148,7 +151,7 @@ record TicketRegistrationForm(
         ? implementation : withDefault(designEngine, defaultDesign)
             .choice("designEngine", harnesses, binding);
     if (yolo && implementation.filter(engine -> !"codex".equals(engine.harness())).isPresent()) {
-      binding.rejectValue("implementationEngine", "codex");
+      binding.rejectValue("implementationEngine.harness", "codex");
     }
     return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder()
         .type(TicketType.valueOf(ticketType))
@@ -167,14 +170,21 @@ record TicketRegistrationForm(
         || "TEST_FEATURE".equals(ticketType) || "YOLO".equals(ticketType)) {
       return Optional.empty();
     }
-    try {
-      if ("MAINTENANCE".equals(ticketType)) {
-        final Maintenance.Scope access = Maintenance.Scope.valueOf(Objects.toString(scope, ""));
-        return Optional.of(new Maintenance(access, resource));
+    if ("MAINTENANCE".equals(ticketType)) {
+      final Maintenance.Scope access;
+      try {
+        access = Maintenance.Scope.valueOf(Objects.toString(scope, ""));
+      } catch (final IllegalArgumentException invalid) {
+        binding.rejectValue("scope", "invalid");
+        return Optional.empty();
       }
-    } catch (final IllegalArgumentException invalid) {
-      binding.rejectValue("scope", "invalid");
-      return Optional.empty();
+      try {
+        return Optional.of(new Maintenance(access, resource));
+      } catch (final IllegalArgumentException invalid) {
+        binding.rejectValue(access == Maintenance.Scope.REPOSITORY
+            || access == Maintenance.Scope.LOCAL_FILESYSTEM ? "resource" : "scope", "invalid");
+        return Optional.empty();
+      }
     }
     binding.rejectValue("ticketType", "invalid");
     return Optional.empty();

@@ -1,3 +1,4 @@
+import { clearFieldError, revealError, showFieldError } from "./field-errors.js";
 import { mutate } from "./restart.js";
 const picker = document.querySelector("[data-ticket-category-picker]");
 export const ticketCategories = picker ? setupPicker(picker) : null;
@@ -20,13 +21,11 @@ function setupPicker(picker) {
   let saving = false;
 
   function showError(message) {
-    error.textContent = message;
+    clearFieldError(input);
     if (message) {
-      input.setAttribute("aria-invalid", "true");
-      input.setAttribute("aria-describedby", error.id);
+      showFieldError(input, message, error);
     } else {
-      input.removeAttribute("aria-invalid");
-      input.removeAttribute("aria-describedby");
+      error.textContent = "";
     }
   }
 
@@ -75,6 +74,7 @@ function setupPicker(picker) {
   }
 
   function removeChip(row) {
+    if (input) showError("");
     const name = row.querySelector("input").value;
     selected.delete(name);
     pending.delete(name);
@@ -118,6 +118,7 @@ function setupPicker(picker) {
       saving = false;
       input.readOnly = false;
       add.disabled = !input.value.trim();
+      if (input.hasAttribute("aria-invalid")) revealError(input);
     }
   }
 
@@ -191,6 +192,7 @@ function setupPicker(picker) {
       } finally {
         saving = false;
         form.inert = false;
+        if (input.hasAttribute("aria-invalid")) revealError(input);
       }
       form.requestSubmit(event.submitter ?? undefined);
     });

@@ -1,6 +1,7 @@
 package org.tubalabs.canai.http;
 
 import java.util.Map;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo.Mode;
 
@@ -24,13 +25,17 @@ record DeploymentForm(String mode, String interval, String time, String timeout,
     try {
       selected = Mode.valueOf(mode);
     } catch (final IllegalArgumentException e) {
-      throw new IllegalArgumentException("Choose a deployment schedule.", e);
+      throw new InvalidSetting("deploymentMode", "Choose a deployment schedule.", e);
     }
+    return new DeploymentSettingsDbo(selected, minutes("deploymentInterval", interval), time,
+        minutes("deploymentTimeout", timeout), command);
+  }
+
+  private static int minutes(String field, String value) {
     try {
-      return new DeploymentSettingsDbo(selected, Integer.parseInt(interval), time,
-          Integer.parseInt(timeout), command);
+      return Integer.parseInt(value);
     } catch (final NumberFormatException e) {
-      throw new IllegalArgumentException("Use whole minutes for the interval and timeout.", e);
+      throw new InvalidSetting(field, "Use whole minutes for the interval and timeout.", e);
     }
   }
 }

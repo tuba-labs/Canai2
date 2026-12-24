@@ -2,13 +2,17 @@ package org.tubalabs.canai.app.settings;
 
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
+import org.tubalabs.canai.board.InvalidSetting;
 
 /** Local opt-in. A checkout must never enable unattended agent runs or approvals. */
 public record DreamSettingsDbo(String repository, boolean enabled, String start, String end,
                                boolean autoApprove) {
   public DreamSettingsDbo {
-    if (!valid(start) || !valid(end) || start.equals(end)) {
-      throw new IllegalArgumentException("Choose two different times in HH:mm format.");
+    if (!valid(start)) {
+      throw new InvalidSetting("start", "Choose two different times in HH:mm format.");
+    }
+    if (!valid(end) || start.equals(end)) {
+      throw new InvalidSetting("end", "Choose two different times in HH:mm format.");
     }
   }
 

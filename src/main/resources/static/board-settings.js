@@ -1,44 +1,7 @@
+import { setupEngines } from "./engine-choices.js";
+import { clearFieldError, showFieldError } from "./field-errors.js";
 import { mutate } from "./restart.js";
 import { withProgress } from "./request-progress.js";
-
-function enhanceModelPickers() {
-  const catalog = document.getElementById("harness-model-options");
-  if (!catalog) {
-    return;
-  }
-
-  const models = new Map(Array.from(catalog.content.querySelectorAll("select"), group => [
-    group.dataset.harness,
-    Array.from(group.options, option => option.value)
-  ]));
-
-  for (const field of document.querySelectorAll("[data-engine-model]")) {
-    const harness = field.closest(".engine-settings").querySelector("select[name$='.harness']");
-    const picker = document.createElement("select");
-    picker.id = field.id;
-    picker.name = field.name;
-    for (const attribute of ["aria-describedby", "aria-invalid"]) {
-      if (field.hasAttribute(attribute)) {
-        picker.setAttribute(attribute, field.getAttribute(attribute));
-      }
-    }
-
-    function showModels(selected, keepSaved) {
-      const available = models.get(harness.value || harness.dataset.defaultHarness) ?? [];
-      picker.replaceChildren(new Option("Tool default", ""),
-          ...available.map(model => new Option(model, model)));
-      if (selected && keepSaved && !available.includes(selected)) {
-        picker.add(new Option(selected, selected));
-      }
-      picker.value = Array.from(picker.options).some(option => option.value === selected)
-        ? selected : "";
-    }
-
-    showModels(field.value, true);
-    field.replaceWith(picker);
-    harness.addEventListener("change", () => showModels(picker.value, false));
-  }
-}
 
 function enhanceParallelism(group) {
   const slider = group.querySelector("input[type=range]");
@@ -51,7 +14,7 @@ function enhanceParallelism(group) {
   });
 }
 
-enhanceModelPickers();
+setupEngines();
 document.querySelectorAll("[data-parallelism-slider]").forEach(enhanceParallelism);
 
 function enhanceHealthChecks(group) {
@@ -62,10 +25,9 @@ function enhanceHealthChecks(group) {
 
   function validate() {
     const selected = checks.some(check => check.checked);
-    error.hidden = selected;
     checks[0].setCustomValidity(selected ? "" : error.textContent.trim());
-    if (selected) checks[0].removeAttribute("aria-describedby");
-    else checks[0].setAttribute("aria-describedby", error.id);
+    if (selected) clearFieldError(checks[0]);
+    else showFieldError(checks[0], error.textContent.trim(), error);
   }
 
   for (const button of actions.querySelectorAll("[data-select-checks]")) {
@@ -75,6 +37,7 @@ function enhanceHealthChecks(group) {
     });
   }
   group.addEventListener("change", validate);
+  checks[0].form.addEventListener("reset", () => queueMicrotask(validate));
   actions.hidden = false;
   validate();
 }

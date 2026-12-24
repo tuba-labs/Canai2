@@ -2,10 +2,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { clearFieldError } from "../../main/resources/static/field-errors.js";
 
 function openEditor(provider) {
   const script = new URL("../../main/resources/static/notification-settings.js", import.meta.url);
-  runInNewContext(readFileSync(script, "utf8"), { document: { querySelector: () => provider } });
+  // Exercise the list path here. The browser fixture exercises the segmented controls.
+  provider.matches = selector => selector === "select";
+  runInNewContext(readFileSync(script, "utf8").replace(/^import .*;$/gm, ""), {
+    document: { querySelector: () => provider }, renderChoice: list => list, clearFieldError
+  });
 }
 
 function group(providers, savedOnly = false) {
@@ -17,7 +22,7 @@ function group(providers, savedOnly = false) {
 
 function field(...groups) {
   return Object.assign(new EventTarget(), {
-    value: "", removeAttribute() {},
+    value: "", matches: selector => selector === "select",
     closest: () => groups.find(item => item.hidden)
   });
 }

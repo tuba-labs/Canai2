@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.notification.matrix.session;
 
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
 
@@ -44,7 +45,7 @@ public record MatrixRoute(String board, UUID session, String room) {
     } catch (final IllegalArgumentException invalid) {
       // Never echo submitted access fields.
     }
-    throw new IllegalArgumentException("Choose a saved Matrix session.");
+    throw new InvalidSetting("matrixSession", "Choose a saved Matrix session.");
   }
 
   @Override

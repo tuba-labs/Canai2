@@ -2,6 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div th:fragment="feedback" class="settings-shell settings-pane ticket-feedback">
+  <script type="module" th:if="${feedbackDraft != null}" th:src="@{/feedback-draft.js}"></script>
   <p class="ticket-notice" role="status" th:if="${ticketFeedbackSaved != null}"
      th:text="${ticketFeedbackSaved}"></p>
   <th:block th:if="${feedback.invalidReply != null && feedback.invalidReply.archived}">
@@ -53,6 +54,13 @@
   <section th:replace="~{fragments/ticket-feedback :: previousQuestions}"></section>
   <section th:replace="~{fragments/ticket-feedback :: comments}"></section>
 </div>
+
+<p th:fragment="draftNotice" th:if="${restoring}" class="settings-note" role="status"
+   data-feedback-draft th:attr="data-feedback-field=${feedbackField}">
+  Draft restored. Check the saved state before submitting again.
+  <span th:if="${feedbackDraft.reselect}">Choose your files again and replace any unsaved
+    attachment references by dropping the files into the text.</span>
+</p>
 
 <dl th:fragment="diagnostic" class="ticket-diagnostic" th:if="${feedback.diagnostic != null}">
   <div class="settings-row">
@@ -188,16 +196,19 @@
     </div>
     <details th:replace="~{fragments/ticket-feedback :: advice(${round.header.id}, ${question.id})}"></details>
     <form method="post" data-attachment-form="answer" enctype="multipart/form-data"
+          th:with="restoring=${feedbackDraft != null && feedbackDraft.matches('answer-' + round.header.id + '-' + question.id, round.header.ticketVersion)},
+                   note=${restoring ? feedbackDraft.fields.comment : question.comment.orElse('')}"
           th:action="@{/r/{id}/tickets/{key}/input/{roundId}/questions/{questionId}(id=${board.id},
             key=${editorTicket.id.value},roundId=${round.header.id},questionId=${question.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="version" th:value="${round.header.ticketVersion}">
-      <details class="interview-comment" th:open="${question.comment.isPresent()}">
+      <p th:replace="~{fragments/ticket-feedback :: draftNotice}"></p>
+      <details class="interview-comment" th:open="${!#strings.isEmpty(note)}">
         <summary>Comment (optional)</summary>
         <textarea name="comment" rows="2" aria-label="Comment"
                   th:attr="aria-describedby=|question-text-${question.id}|"
                   placeholder="Add context for this question">
-[[${question.comment.orElse('')}]]</textarea>
+[[${note}]]</textarea>
       </details>
       <div class="ticket-feedback-form-field"
            th:with="skipped=${question.skipped},
@@ -216,7 +227,7 @@
         <textarea name="answer" th:id="|answer-${question.id}|"
                   th:attr="aria-describedby=|question-text-${question.id}|,data-answer-type=${question.type},data-other=${other}"
                   rows="3" required>
-[[${skipped ? '' : question.answer.orElse(question.type.name() == 'TEXT' ? question.recommendation.orElse('') : '')}]]</textarea>
+[[${restoring ? feedbackDraft.fields.answer : (skipped ? '' : question.answer.orElse(question.type.name() == 'TEXT' ? question.recommendation.orElse('') : ''))}]]</textarea>
       </div>
       <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.answerFiles(question.id)})}"></ul>
       <div class="ticket-feedback-actions">
@@ -261,9 +272,9 @@
       <button class="secondary-action" name="decision" value="SKIP">Skip subtask</button>
       <label>Retries per item <input type="number" name="retries" min="0" value="2" required></label>
       <button class="secondary-action" name="decision" value="AUTOMATIC">Skip all failing subtasks after N retries</button>
-      <button class="secondary-action" formnovalidate
-              th:formaction="@{/r/{id}/tickets/{key}/cancel(id=${board.id},key=${editorTicket.id.value})}">Cancel all</button>
       <button class="secondary-action" name="decision" value="STOP">Stop here and merge</button>
+      <button class="secondary-action separate-removal" formnovalidate
+              th:formaction="@{/r/{id}/tickets/{key}/cancel(id=${board.id},key=${editorTicket.id.value})}">Cancel all</button>
     </form>
   </th:block>
   <th:block th:unless="${itemFailure == true}">
@@ -357,14 +368,17 @@
     AI-only testing. Goals and results are read-only.
   </p>
   <form method="post" th:if="${testing && !feedback.aiOnly && #lists.isEmpty(feedback.goals)}"
+        th:with="restoring=${feedbackDraft != null && feedbackDraft.matches('first-goal', iteration)}"
         th:action="@{/r/{id}/tickets/{key}/goals/first(id=${board.id},key=${editorTicket.id.value})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="responseVersion" th:value="${iteration}">
+    <p th:replace="~{fragments/ticket-feedback :: draftNotice}"></p>
     <label for="first-goal" th:text="${!editorTicket.type.implementation()
         ? 'Add a goal to verify before acceptance' : 'Add a goal to verify before release'}"></label>
     <div class="ticket-goal-input">
       <textarea name="goal" id="first-goal" rows="2" required
-                placeholder="Describe an outcome a tester can verify"></textarea>
+                placeholder="Describe an outcome a tester can verify">
+[[${restoring ? feedbackDraft.fields.goal : ''}]]</textarea>
       <button type="submit" class="secondary-action">Add goal</button>
     </div>
   </form>
@@ -436,22 +450,24 @@
       <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.testFiles(item.goal.id, iteration)})}"></ul>
     </th:block>
     <form th:if="${testing && !feedback.aiOnly}" method="post" enctype="multipart/form-data" data-attachment-form="test result"
+          th:with="restoring=${feedbackDraft != null && feedbackDraft.matches('goal-' + item.goal.id, iteration)}"
           th:action="@{/r/{id}/tickets/{key}/goals/{goalId}/verdict(id=${board.id},
             key=${editorTicket.id.value},goalId=${item.goal.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="responseVersion" th:value="${iteration}">
+      <p th:replace="~{fragments/ticket-feedback :: draftNotice}"></p>
       <div class="ticket-feedback-form-field">
         <label th:for="|test-comment-${item.goal.id}|">Comment</label>
         <textarea th:id="|test-comment-${item.goal.id}|" name="comment" rows="2">
-[[${item.result?.comment}]]</textarea>
+[[${restoring ? feedbackDraft.fields.comment : item.result?.comment}]]</textarea>
       </div>
       <div class="ticket-feedback-actions">
         <div class="ticket-feedback-actions" role="group"
              th:attr="aria-labelledby=|goal-text-${item.goal.id}|">
           <button type="submit" name="result" value="PASSED" class="secondary-action"
-                  th:attr="aria-pressed=${item.verdict() == 'Yes'}">Yes</button>
+                  th:attr="aria-pressed=${restoring ? feedbackDraft.fields.result == 'PASSED' : item.verdict() == 'Yes'}">Yes</button>
           <button type="submit" name="result" value="FAILED" class="secondary-action"
-                  th:attr="aria-pressed=${item.verdict() == 'No'}">No</button>
+                  th:attr="aria-pressed=${restoring ? feedbackDraft.fields.result == 'FAILED' : item.verdict() == 'No'}">No</button>
         </div>
       </div>
     </form>
@@ -496,13 +512,16 @@
     <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.commentFiles(comment.id)})}"></ul>
   </article>
   <form th:if="${feedback.canComment}" class="ticket-feedback-item" method="post"
+        th:with="restoring=${feedbackDraft != null && feedbackDraft.matches('comment', editorVersion)}"
         enctype="multipart/form-data" data-attachment-form="comment"
         th:action="@{/r/{id}/tickets/{key}/comments(id=${board.id},key=${editorTicket.id.value})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="version" th:value="${editorVersion}">
+    <p th:replace="~{fragments/ticket-feedback :: draftNotice}"></p>
     <div class="ticket-feedback-form-field">
       <label for="ticket-comment">Add a comment</label>
-      <textarea id="ticket-comment" name="comment" rows="3"></textarea>
+      <textarea id="ticket-comment" name="comment" rows="3">
+[[${restoring ? feedbackDraft.fields.comment : ''}]]</textarea>
     </div>
     <div class="ticket-feedback-actions">
       <button type="submit" class="primary-action">Add comment</button>

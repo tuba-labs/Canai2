@@ -24,6 +24,7 @@ import org.tubalabs.canai.app.board.data.TicketTemplates;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.template.InvalidTemplateField;
 import org.tubalabs.canai.board.ticket.template.StarterTemplate;
 import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
@@ -105,7 +106,7 @@ class TicketTemplateController {
         throw new IllegalArgumentException("Check your template fields.");
       }
       if (saved.fields().ticketType() == TicketType.YOLO && !page.yoloEnabled(board)) {
-        throw new IllegalArgumentException("YOLO is disabled on this board.");
+        throw new InvalidTemplateField("ticketType", "YOLO is disabled on this board.");
       }
       templates.save(board, saved, revision);
       return new ModelAndView("redirect:/r/{id}/ticket-templates?template=" + saved.fields().id());
@@ -113,6 +114,9 @@ class TicketTemplateController {
       final ModelAndView view = editor(board, session, choices, form, templateName,
           template.orElse(null), revision.orElse(null), included, goals);
       view.setStatus(HttpStatus.BAD_REQUEST);
+      if (invalid instanceof InvalidTemplateField error) {
+        view.addObject("templateField", error.getField());
+      }
       return view.addObject("templateError", invalid.getMessage());
     }
   }

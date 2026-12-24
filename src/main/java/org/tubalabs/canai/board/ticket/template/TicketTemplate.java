@@ -11,14 +11,17 @@ public record TicketTemplate(TicketTemplateDbo fields, List<String> goals, List<
         || categories.size() != Math.max(0, fields.categories())) {
       throw new IllegalArgumentException("Incomplete ticket template.");
     }
-    if (references(fields.description()) || references(fields.title())
-        || goals.stream().anyMatch(TicketTemplate::references)) {
-      throw new IllegalArgumentException("Remove attachment references from the template.");
+    checkReferences("title", fields.title());
+    checkReferences("description", fields.description());
+    for (int index = 0; index < goals.size(); index++) {
+      checkReferences("goals-" + index, goals.get(index));
     }
   }
 
-  private static boolean references(String text) {
-    return text != null && (!TicketAttachmentReferences.in(text).isEmpty()
-        || text.contains("${attachment:"));
+  private static void checkReferences(String field, String text) {
+    if (text != null && (!TicketAttachmentReferences.in(text).isEmpty()
+        || text.contains("${attachment:"))) {
+      throw new InvalidTemplateField(field, "Remove attachment references from the template.");
+    }
   }
 }

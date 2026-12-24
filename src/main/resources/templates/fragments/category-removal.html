@@ -6,7 +6,8 @@
   <th:block th:if="${contents != null}">
     <div class="board-heading">
       <h2 th:text="|Delete “${contents.name()}”?|"></h2>
-      <a th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${contents.name()})}">Cancel</a>
+      <a class="secondary-action"
+         th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${contents.name()})}">Cancel</a>
     </div>
     <p>Deleting this category removes its color and instructions. Tickets keep their links.
       Problems lists any links that no longer resolve.</p>
@@ -29,8 +30,9 @@
       Some entries have an invalid or multiple categories. Assign each one a single category before deleting.
     </p>
     <th:block th:unless="${contents.ambiguous()}">
-      <form th:unless="${contents.empty()}" class="settings-group settings-editor" method="post"
+      <form id="category-move" th:unless="${contents.empty()}" class="settings-group settings-editor" method="post"
             th:action="@{/r/{id}/knowledge/category-removal/move(id=${board.id})}">
+        <button th:replace="~{layout :: explicitDecision}"></button>
         <th:block th:replace="~{fragments/category-removal :: fields}"></th:block>
         <div class="settings-row">
           <label for="destination" class="settings-label">Move all entries to</label>
@@ -45,8 +47,9 @@
           </div>
         </div>
       </form>
-      <form class="settings-group" method="post"
+      <form id="category-delete" class="settings-group" method="post"
             th:action="@{/r/{id}/knowledge/category-removal/delete(id=${board.id})}">
+        <button th:replace="~{layout :: explicitDecision}"></button>
         <th:block th:replace="~{fragments/category-removal :: fields}"></th:block>
         <div class="settings-row">
           <span class="settings-label" th:text="${contents.empty() ? 'Delete category' : 'Delete all entries'}"></span>

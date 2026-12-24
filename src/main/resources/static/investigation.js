@@ -10,7 +10,7 @@ import { watchInvestigation } from "./investigation-events.js";
 import { investigationExpertise } from "./investigation-expertise.js";
 import { contextPicker } from "./investigation-picker.js";
 import { contextFooter, latestContext } from "./investigation-context.js";
-import { element, button, review, diagrams } from "./investigation-review.js";
+import { element, button, review, diagrams, confirmInvestigationDeletion } from "./investigation-review.js";
 import { forgetReplies, watchReplies } from "./investigation-visibility.js";
 import { attachmentId } from "./ticket-attachments.js";
 import { onFilePaste } from "./attachment-paste.js";
@@ -36,7 +36,7 @@ const observeReplies = watchReplies(page.dataset.board, chatId, transcript);
 const notifyChanges = conversationNotifications(page.dataset.board, chatId, setupSounds(),
   Number(page.dataset.answerCount));
 const options = byId("ticket-options");
-if (options) setupOrder(options, byId("suggest"));
+if (options) setupOrder(options, byId("suggest"), submitOrder);
 const interview = options && interviewComposer(composer, updateActions, post);
 const jump = byId("jump-bottom");
 let chat;
@@ -119,6 +119,9 @@ function updateActions() {
     request.disabled = locked || resuming;
   }
   if (latestReview) latestReview.area.inert = locked || busy;
+  for (const panel of history.querySelectorAll(".creation-progress")) {
+    panel.inert = !warning.hidden || refreshing;
+  }
   if (!warning.hidden) warning.querySelector("button").disabled = refreshing;
   if (rejected) {
     const state = refreshing ? "Refreshing the conversation…"
@@ -140,6 +143,8 @@ function reconcile(action, conflict) {
       button("I’ve checked", () => {
         warning.hidden = true;
         updateActions();
+        if (message && !composer.hidden) text.focus();
+        else transcript.focus({ preventScroll: true });
       }));
     warning.hidden = false;
   } else {
@@ -157,13 +162,14 @@ async function post(action, data, report, progressOptions) {
     return false;
   }
   const before = chat.revision;
+  const trigger = document.activeElement;
   const live = action === "steer";
-  if (!live) posting = true;
+  posting = true;
   rejected = null;
   error();
   updateActions();
   try {
-    const accepted = await submit(action, data, report, progressOptions);
+    const accepted = await submit(action, data, report, { trigger, ...progressOptions });
     // Until a receipt or a new turn arrives, the displayed actions are still the old ones.
     if (accepted && live) {
       if (!chat.history.at(-1)?.live?.some(item => item.id === data.get("submission"))) {
@@ -175,7 +181,7 @@ async function post(action, data, report, progressOptions) {
     }
     return accepted;
   } finally {
-    if (!live) posting = false;
+    posting = false;
     updateActions();
   }
 }
@@ -269,11 +275,8 @@ composer.onsubmit = async event => {
   byId("files").inert = true;
   const engine = byId("investigation-engine");
   if (engine) engine.disabled = true;
-  // Ticket requests also post to messages. Only the ordinary Send button uses the chat bar.
-  const localProgress = !replying && !form.has("yolo");
-  if (localProgress) renderProgress({ message: "Sending message…", submitting: true });
   try {
-    if (!await post(live ? "steer" : "messages", form, error, { localProgress })) return;
+    if (!await post(live ? "steer" : "messages", form)) return;
     if (!events) {
       window.history.replaceState(null, "", base);
       showProgress({ message: "Connecting…" });
@@ -317,24 +320,17 @@ if (options) byId("draft-now").onclick = async () => {
     follow();
   }
 };
-if (options) options.querySelector("form").onsubmit = async event => {
-  if (event.submitter.value === "cancel") return;
-  event.preventDefault();
-  options.close();
-  if (byId("suggest").disabled || chat.interview) return;
-  const form = new FormData(event.target);
-  if (byId("skip-interview").checked) {
-    form.set("kind", form.get("interview"));
-    form.delete("interview");
-  }
+async function submitOrder(form, report) {
+  if (chat.interview) return false;
   const selection = new FormData(composer).getAll("categories");
   for (const name of selection.length ? selection : [""]) form.append("categories", name);
-  if (await post("messages", form)) {
-    if (event.target.elements.automatic.checked) event.target.elements.automatic.click();
+  const accepted = await post("messages", form, report);
+  if (accepted) {
     pinned = true;
     follow();
   }
-};
+  return accepted;
+}
 byId("rename").onclick = () => {
   const title = prompt("Investigation title", chat.title);
   if (title?.trim()) post("update", { title, archived: chat.archived });
@@ -344,11 +340,12 @@ byId("archive").onclick = async () => {
   if (await post("update", { title: chat.title, archived }) && archived) back();
 };
 byId("trash").onclick = async () => {
-  if (!confirm("Delete this investigation, its messages and files? Created tickets will remain.")) {
+  const revision = chat.revision;
+  if (!await confirmInvestigationDeletion(chat, byId("chat-menu").querySelector("summary"))) return;
+  if (revision !== chat.revision || byId("trash").disabled) {
+    error("The investigation changed. Review the conversation before deleting.");
     return;
   }
-  if (chat.interview && !confirm("An interview is in progress. "
-      + "You won't be able to resume it. Delete anyway?")) return;
   if (await post("trash")) {
     forgetReplies(page.dataset.board, chatId);
     back();
@@ -523,10 +520,10 @@ function showProgress(update) {
   if (!sending) renderProgress(update);
 }
 
-function renderProgress({ message, percent, attempt, submitting }) {
+function renderProgress({ message, percent, attempt }) {
   const bar = byId("chat-progress");
   const estimated = attempt && Number.isInteger(percent) && percent >= 0 && percent < 100;
-  bar.hidden = !attempt && !submitting;
+  bar.hidden = !attempt;
   if (estimated) {
     bar.value = percent;
     bar.title = "Estimated " + percent + "%";
@@ -535,7 +532,9 @@ function renderProgress({ message, percent, attempt, submitting }) {
     bar.removeAttribute("title");
   }
   byId("typing").hidden = !message && bar.hidden;
-  byId("chat-status").textContent = message + (estimated ? " · ~" + percent + "%" : "");
+  const status = byId("chat-status");
+  const label = message + (estimated ? " · ~" + percent + "%" : "");
+  if (status.textContent !== label) status.textContent = label;
 }
 
 function show(next) {
@@ -557,6 +556,8 @@ function show(next) {
     showPreview(chat.preview);
     return;
   }
+  const planFeedback = next.planDigest && chat?.planDigest === next.planDigest
+    ? history.querySelector(".yolo-review textarea")?.value : "";
   chat = next;
   const latest = chat.history.at(-1);
   if (latest) {
@@ -627,7 +628,7 @@ function show(next) {
           answer.append(knowledgeRequest(turn, post));
         }
       } else if (turn === latest && chat.planDigest && !chat.archived) {
-        answer.append(planReview(page, chat, post));
+        answer.append(planReview(page, chat, post, planFeedback));
       }
     } else if (!chat.yolo) {
       preparation(user, turn);

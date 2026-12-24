@@ -46,7 +46,7 @@ export function investigationPost(page, revision, error, reconcile) {
     }
   });
 
-  return async function post(action, data = {}, report = error, { progress, localProgress } = {}) {
+  return async function post(action, data = {}, report = error, { progress, trigger } = {}) {
     const headers = { "X-Canai-Token": page.dataset.token };
     const submitted = revision();
     const ai = ["messages", "steer", "draft", "retry", "compact", "review"].includes(action);
@@ -64,7 +64,7 @@ export function investigationPost(page, revision, error, reconcile) {
     let response;
     try {
       response = await mutate(location.pathname + "/" + action, {
-        method: "POST", body, headers, localProgress, progress: progress ?? submissionMessage(action, body)
+        method: "POST", body, headers, trigger, progress: progress ?? submissionMessage(action, body)
       }, ai);
     } catch (failure) {
       if (failure instanceof MutationBlocked) {
@@ -81,13 +81,16 @@ export function investigationPost(page, revision, error, reconcile) {
     if (restart || (response?.status >= 400 && response.status < 500)) {
       console.warn("Investigation submission rejected", response.status, Date.now() - start, "ms");
       if (response.status === 409 && !restart) {
-        reconcile(action, { revision: submitted, reason: await rejection(response) });
+        const reason = await rejection(response);
+        if (action === "category") report(reason);
+        reconcile(action, { revision: submitted, reason });
         return false;
       }
       const message = await rejection(response);
       if (restart) temporary.set(report, ai);
       const notDelivered = restart && (action === "messages" || action === "steer");
-      report(notDelivered ? "Message not sent. " + message : message);
+      report(notDelivered ? "Message not sent. " + message : message,
+        response.headers.get("X-Canai-Field"));
     } else {
       // A gateway error can also follow a successfully accepted write.
       console.warn("Investigation submission unconfirmed", response?.status ?? "no response",

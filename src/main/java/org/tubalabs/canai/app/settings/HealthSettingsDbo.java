@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.settings;
 
 import java.util.Set;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.ticket.health.HealthCheck;
 
 public record HealthSettingsDbo(String repository, boolean enabled, String start, String end,
@@ -9,10 +10,10 @@ public record HealthSettingsDbo(String repository, boolean enabled, String start
     new DreamSettingsDbo(repository, enabled, start, end, false);
     checks = Set.copyOf(checks);
     if (checks.isEmpty()) {
-      throw new IllegalArgumentException("Select at least one Code health check.");
+      throw new InvalidSetting("checks", "Select at least one Code health check.");
     }
     if (budget < 1) {
-      throw new IllegalArgumentException("Allow at least one investigation run.");
+      throw new InvalidSetting("budget", "Allow at least one investigation run.");
     }
   }
 

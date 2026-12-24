@@ -11,6 +11,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
@@ -53,12 +54,13 @@ final class BotConnectionController {
   }
 
   @PostMapping
-  String apply(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
+  ModelAndView apply(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam Optional<UUID> connection, @RequestParam Optional<UUID> revision,
       @RequestParam Action choice, @RequestParam(defaultValue = "") String provider,
       @RequestParam(defaultValue = "") String name,
       @RequestParam(defaultValue = "") String botToken,
       @RequestParam(defaultValue = "false") boolean confirm, HttpSession session,
+      @RequestHeader(name = "X-Canai-Form", defaultValue = "") String guarded,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen bot connections.");
     board(id);
@@ -71,17 +73,23 @@ final class BotConnectionController {
       } else if (confirm && connection.isPresent() && revision.isPresent()) {
         settings.removeBot(id, connection.get(), revision.get());
         redirect.addFlashAttribute("botNotice", "Connection removed from this board.");
-        return "redirect:/r/{id}/settings/notifications/bots";
+        return new ModelAndView("redirect:/r/{id}/settings/notifications/bots");
       } else {
         throw new IllegalArgumentException("Select a saved connection and confirm removal.");
       }
     } catch (final IllegalArgumentException invalid) {
+      if ("1".equals(guarded)) {
+        return FormError.invalid(invalid);
+      }
       redirect.addFlashAttribute("botError", invalid.getMessage());
     } catch (final IOException failure) {
+      if ("1".equals(guarded)) {
+        return FormError.storage(STORAGE);
+      }
       redirect.addFlashAttribute("botError", STORAGE);
     }
     connection.ifPresent(key -> redirect.addAttribute("edit", key));
-    return "redirect:/r/{id}/settings/notifications/bots";
+    return new ModelAndView("redirect:/r/{id}/settings/notifications/bots");
   }
 
   private BoardBaseDbo board(String id) throws IOException {

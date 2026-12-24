@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 
@@ -58,10 +59,10 @@ final class SlackProvider implements NotificationProvider {
   @Override
   public void validate(Access access) {
     if (!access.address().matches("[CG][A-Z0-9]+")) {
-      throw new IllegalArgumentException("Enter the Slack channel ID from channel details.");
+      throw new InvalidSetting("address", "Enter the Slack channel ID from channel details.");
     }
     if (!access.credential().matches("(?:xoxe\\.)?xoxb-[A-Za-z0-9_-]+")) {
-      throw new IllegalArgumentException("Enter the Slack workspace’s bot token.");
+      throw new InvalidSetting("credential", "Enter the Slack workspace’s bot token.");
     }
   }
 

@@ -1,3 +1,4 @@
+import { confirmRemoval, openDialog } from "./dialogs.js";
 import { proposalOrder } from "./proposal-order.js";
 
 export function element(tag, text = "", style = "") {
@@ -7,11 +8,25 @@ export function element(tag, text = "", style = "") {
   return node;
 }
 
-export function button(label, action) {
-  const control = element("button", label, "chat-text-button");
+export function button(label, action, style = "chat-text-button") {
+  const control = element("button", label, style);
   control.type = "button";
   control.onclick = action;
   return control;
+}
+
+export async function confirmInvestigationDeletion(chat, opener) {
+  const review = {
+    opener, keep: "Keep investigation",
+    title: "Delete investigation “" + chat.title + "”?",
+    message: "All messages and files will be deleted. Created tickets will remain.",
+    action: chat.interview ? "Review ongoing interview" : "Delete investigation"
+  };
+  if (!await confirmRemoval(review)) return false;
+  return !chat.interview || confirmRemoval({ ...review,
+    message: "An interview is in progress. You won't be able to resume it after deletion.",
+    action: "Delete investigation"
+  });
 }
 
 function historyDetails(card, draft, files) {
@@ -94,7 +109,11 @@ function suggestion(card, draft, files, url, register, reject, number, titles, b
     let dialog;
     open.onclick = () => {
       dialog ??= historyDetails(card, draft, files);
-      dialog.showModal();
+      // Keep an open proposal alive when a conversation refresh rebuilds its card.
+      card.closest(".investigation").append(dialog);
+      dialog.onclose = () => { if (!dialog.open) dialog.remove(); };
+      openDialog(dialog, { focus: "heading", opener: open,
+        fallback: () => document.getElementById(open.id) ?? document.getElementById("transcript") });
     };
     const targets = draft.dependsOn.map(n => titles[n - 1]).concat(draft.dependsOnTicketIds || []);
     if (targets.length) {
@@ -147,8 +166,8 @@ function suggestion(card, draft, files, url, register, reject, number, titles, b
   };
   submit.onclick = () => register([number], report);
   const decline = actions.querySelector(".reject-suggestion");
-  decline.onclick = () => reject(number, report);
-  decline.setAttribute("aria-label", "Reject " + title.textContent);
+  decline.onclick = () => reject(number, report, decline);
+  decline.setAttribute("aria-label", "Reject suggestion " + title.textContent);
   function checkEditor(event) {
     if (!existing.validate()) event.preventDefault();
   }
@@ -244,11 +263,22 @@ export function review(turn, files, board, post, source) {
     area.inert = true;
     if (!await post("promote", { turn: turn.id, selected }, report)) area.inert = false;
   }
-  async function reject(number, report) {
+  async function reject(number, report, opener) {
+    const reviewed = revision;
     const linked = [...rows.values()].some(row =>
       row.edges.some(edge => edge.target === number && edge.input.checked));
     const effect = linked ? " This will remove it as a prerequisite from other suggestions." : "";
-    if (!confirm("Reject “" + titles[number - 1] + "”?" + effect)) return;
+    if (!await confirmRemoval({
+      title: "Reject “" + titles[number - 1] + "”?",
+      message: "This suggestion will be excluded from registration." + effect
+        + " You can undo the rejection.",
+      keep: "Keep suggestion", action: "Reject suggestion", opener
+    })) return;
+    if (!rows.has(number) || !area.isConnected) return;
+    if (revision !== reviewed) {
+      report("Suggestions changed. Review the current prerequisites before rejecting.");
+      return;
+    }
     area.inert = true;
     if (!await post("reject-suggestion", { turn: turn.id, number }, report)) area.inert = false;
   }
@@ -291,6 +321,7 @@ export function review(turn, files, board, post, source) {
     }
     list.append(card);
     const url = source ? new URL("/r/" + board + "/tickets/new", location.origin) : null;
+    if (!source) card.querySelector("h3 button").id = "proposal-" + turn.id + "-" + number;
     if (url) url.search = new URLSearchParams({ ...source, proposal: number });
     pending.set(number, suggestion(card, draft, files, url, register, reject, number, titles, board));
   });

@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.app.report.DreamLog;
 import org.tubalabs.canai.app.report.DreamPostDbo;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.memories.DreamCatalog;
 
@@ -22,7 +23,7 @@ record DreamDecisions(DreamJournal journal, DreamCatalog catalog, DreamLog log) 
       final Optional<String> wording = summary.map(String::strip);
       if (wording.isPresent() && (!log.enabled() || wording.get().isBlank()
           || wording.get().length() > 240 || wording.get().lines().count() != 1)) {
-        throw new IllegalArgumentException(
+        throw new InvalidSetting("publicSummary",
             "Enable blog publishing and enter a public summary of 1–240 characters on one line.");
       }
       apply(decide(review, State.APPROVING).toBuilder().publicSummary(wording).build(), false);

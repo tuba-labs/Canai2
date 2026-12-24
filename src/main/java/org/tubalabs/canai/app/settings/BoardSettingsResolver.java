@@ -5,6 +5,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.InvalidSetting;
 
 @Component
 @RequiredArgsConstructor
@@ -37,7 +38,7 @@ class BoardSettingsResolver {
   static Duration recoveryTimeout(BoardSettingsDbo appSettings) {
     final int seconds = appSettings.recoveryTimeoutSeconds()
         .orElse(DEFAULT_RECOVERY_TIMEOUT_SECONDS);
-    requirePositive(seconds, "Recovery timeout");
+    requirePositive(seconds, "recoveryTimeoutSeconds", "Recovery timeout");
     return Duration.ofSeconds(seconds);
   }
 
@@ -49,32 +50,34 @@ class BoardSettingsResolver {
 
   static void validateBlogBranches(BoardSettingsDbo settings, String branch) {
     if (settings.testingBranch().filter(branch::equalsIgnoreCase).isPresent()) {
-      throw new IllegalArgumentException("Reserve " + branch + " for the development blog. "
+      throw new InvalidSetting("testingBranch", "Reserve " + branch + " for the development blog. "
           + "Choose another testing branch in Board settings.");
     }
   }
 
   private static void validateScheduling(BoardSettingsDbo settings) {
     settings.writeParallelism().ifPresent(value ->
-        requireLimit(value, "Write parallelism", MAX_PARALLELISM));
+        requireLimit(value, "writeParallelism", "Write parallelism", MAX_PARALLELISM));
     settings.readOnlyParallelism().ifPresent(value ->
-        requireLimit(value, "Read-only parallelism", MAX_PARALLELISM));
+        requireLimit(value, "readOnlyParallelism", "Read-only parallelism", MAX_PARALLELISM));
     settings.maxResourceLeases().ifPresent(value ->
-        requireLimit(value, "Maximum resource leases", MAX_RESOURCE_LEASES));
-    settings.recoveryTimeoutSeconds().ifPresent(value -> requirePositive(value, "Recovery timeout"));
-    settings.hookTimeoutSeconds().ifPresent(value -> requirePositive(value, "Hook timeout"));
+        requireLimit(value, "maxResourceLeases", "Maximum resource leases", MAX_RESOURCE_LEASES));
+    settings.recoveryTimeoutSeconds().ifPresent(value ->
+        requirePositive(value, "recoveryTimeoutSeconds", "Recovery timeout"));
+    settings.hookTimeoutSeconds().ifPresent(value ->
+        requirePositive(value, "hookTimeoutSeconds", "Hook timeout"));
   }
 
-  private static void requireLimit(int value, String label, int maximum) {
+  private static void requireLimit(int value, String field, String label, int maximum) {
     if (value < MIN_PARALLELISM || value > maximum) {
-      throw new IllegalArgumentException(
+      throw new InvalidSetting(field,
           label + " must be between " + MIN_PARALLELISM + " and " + maximum + ".");
     }
   }
 
-  private static void requirePositive(int seconds, String label) {
+  private static void requirePositive(int seconds, String field, String label) {
     if (seconds < 1) {
-      throw new IllegalArgumentException(label + " must be at least one second.");
+      throw new InvalidSetting(field, label + " must be at least one second.");
     }
   }
 

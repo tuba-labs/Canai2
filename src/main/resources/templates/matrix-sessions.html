@@ -40,9 +40,9 @@
           <div class="settings-row">
             <label class="settings-label" for="name">Session name</label>
             <div class="settings-control">
-              <input id="name" name="name" type="text" maxlength="80" required
+              <input aria-describedby="name-help" id="name" name="name" type="text" maxlength="80" required
                      th:value="${selected?.name}" placeholder="Release announcements">
-              <p class="settings-note">Choose a label without private details.</p>
+              <p id="name-help" class="settings-note">Choose a label without private details.</p>
             </div>
           </div>
           <th:block th:if="${selected == null}">
@@ -61,8 +61,8 @@
             <div class="settings-row">
               <label class="settings-label" for="device">Device ID</label>
               <div class="settings-control">
-                <input id="device" name="device" type="text" required maxlength="128" spellcheck="false">
-                <p class="settings-note">Use a fresh device dedicated to this board.</p>
+                <input aria-describedby="device-help" id="device" name="device" type="text" required maxlength="128" spellcheck="false">
+                <p id="device-help" class="settings-note">Use a fresh device dedicated to this board.</p>
               </div>
             </div>
           </th:block>
@@ -80,9 +80,9 @@
           <div class="settings-row">
             <label class="settings-label" for="accessToken" th:text="${selected == null ? 'Access token' : 'Replacement token'}"></label>
             <div class="settings-control">
-              <input id="accessToken" type="password" name="accessToken" autocomplete="new-password"
+              <input aria-describedby="accessToken-help" id="accessToken" type="password" data-private name="accessToken" autocomplete="new-password"
                      th:required="${selected == null}">
-              <p class="settings-note">Use the token for this device. Canai stores it in the private runtime directory.</p>
+              <p id="accessToken-help" class="settings-note">Use the token for this device. Canai stores it in the private runtime directory.</p>
             </div>
           </div>
         </section>
@@ -93,9 +93,9 @@
             <div class="settings-row">
               <label class="settings-label" for="fingerprints">Trusted fingerprints</label>
               <div class="settings-control">
-                <textarea id="fingerprints" rows="3" name="fingerprints" spellcheck="false"
+                <textarea aria-describedby="fingerprints-help" id="fingerprints" rows="3" name="fingerprints" spellcheck="false"
                           placeholder="@reader:example.org DEVICE fingerprint"></textarea>
-                <p class="settings-note">Prefer Review devices for linked rooms. Import replaces all trusted keys.
+                <p id="fingerprints-help" class="settings-note">Prefer Review devices for linked rooms. Import replaces all trusted keys.
                   Verify each device with its owner over an independent trusted channel. Enter one device per line.
                   Separate user ID, device ID and unpadded Ed25519 fingerprint with spaces.</p>
                 <label class="settings-toggle" th:if="${selected != null}">
@@ -107,8 +107,8 @@
           <div class="settings-row">
             <label class="settings-label" for="plainRooms">Plain rooms</label>
             <div class="settings-control">
-              <textarea id="plainRooms" rows="2" name="plainRooms" spellcheck="false" placeholder="!room:example.org"></textarea>
-              <p class="settings-note">Delivery requires encryption by default. List all rooms allowed to receive
+              <textarea aria-describedby="plainRooms-help" id="plainRooms" rows="2" name="plainRooms" spellcheck="false" placeholder="!room:example.org"></textarea>
+              <p id="plainRooms-help" class="settings-note">Delivery requires encryption by default. List all rooms allowed to receive
                 unencrypted messages, one room ID per line.</p>
               <label class="settings-toggle" th:if="${selected != null}">
                 <input type="checkbox" name="clearRooms"> Require encryption in every room
@@ -131,11 +131,14 @@
             <input type="checkbox" name="confirm" required> Permanently delete local credentials and encryption state
           </label>
           <p class="settings-note">Retire the device on the homeserver. Use a fresh device for any new session.</p>
-          <button class="secondary-action" type="submit" name="choice" value="REMOVE">Remove session</button>
+          <button class="secondary-action" type="submit" name="choice" value="REMOVE" disabled
+                  th:data-removal="${selected.name}" data-keep="Keep session"
+                  data-effect="This permanently deletes local credentials and encryption state. Retire the device on the homeserver.">Remove session</button>
         </div>
       </form>
     </th:block>
   </div>
 </main>
+<script type="module" th:src="@{/integration-forms.js}"></script>
 </body>
 </html>

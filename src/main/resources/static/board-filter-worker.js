@@ -6,8 +6,10 @@ self.onmessage = ({ data: { pattern, cards } }) => {
     const matches = cards.map(({ id, fields }) =>
       ids.has(id) || fields.some(field => regex.test(field)));
     self.postMessage({ matches });
-  } catch {
-    self.postMessage({ error: "Invalid regular expression." });
+  } catch (failure) {
+    self.postMessage(failure instanceof SyntaxError
+      ? { error: "Invalid regular expression.", invalidPattern: true }
+      : { error: "Search unavailable." });
   }
 };
 

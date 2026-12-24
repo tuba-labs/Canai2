@@ -18,10 +18,16 @@ public record BranchPlan(UUID confirmation, BoardBranches previous, String testi
     final Set<String> missing = List.of(testing).stream()
         .filter(name -> !heads.containsKey(name)).collect(Collectors.toUnmodifiableSet());
     if (!missing.isEmpty() && !heads.containsKey(source)) {
-      throw new IllegalArgumentException("Choose an available source branch.");
+      throw new UnavailableSource();
     }
     return new BranchPlan(UUID.randomUUID(), previous, pair.testingBranch().orElseThrow(),
         source, heads.getOrDefault(source, ""), missing);
+  }
+
+  public static final class UnavailableSource extends IllegalArgumentException {
+    private UnavailableSource() {
+      super("Choose an available source branch.");
+    }
   }
 
   void verify(Map<String, String> heads) {

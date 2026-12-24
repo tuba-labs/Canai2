@@ -16,6 +16,7 @@ import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HomepageLink;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 
@@ -52,7 +53,8 @@ public class BlogPublishing {
           .separateRepository(destination).homepageLink(link)
           .otherUrl(link.validate(other)).build();
       if (switching && integrate && !saved.integrated()) {
-        throw new IllegalArgumentException("Change the repository and save before integrating.");
+        throw new InvalidSetting("blogDestination",
+            "Change the repository and save before integrating.");
       }
       if (destination.isPresent() && (switching || publish)) {
         boards.blogRemote(GitHubRepository.fromCloneUrl(next.destination()).orElseThrow());
@@ -68,10 +70,11 @@ public class BlogPublishing {
 
   private static String destination(BoardBaseDbo board, String value) {
     final GitHubRepository target = GitHubRepository.fromCloneUrl(value.strip()).orElseThrow(
-        () -> new IllegalArgumentException("Enter an existing GitHub repository URL."));
+        () -> new InvalidSetting("repositoryUrl", "Enter an existing GitHub repository URL."));
     if (GitHubRepository.fromCloneUrl(board.gitPath())
         .filter(repo -> repo.cloneUrl().equalsIgnoreCase(target.cloneUrl())).isPresent()) {
-      throw new IllegalArgumentException("Choose Source repository for this GitHub project.");
+      throw new InvalidSetting("blogDestination",
+          "Choose Source repository for this GitHub project.");
     }
     return target.cloneUrl();
   }

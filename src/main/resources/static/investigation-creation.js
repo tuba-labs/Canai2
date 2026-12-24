@@ -1,16 +1,22 @@
+import { engineChoices } from "./engine-choices.js";
+import { openDialog } from "./dialogs.js";
+import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+import { clearFieldError } from "./field-errors.js";
 import { element, button } from "./investigation-review.js";
 
-export function setupOrder(dialog, suggest) {
-  const { automatic, maximum, ready, interview } = dialog.querySelector("form").elements;
+export function setupOrder(dialog, suggest, submit) {
+  const form = dialog.querySelector("form");
+  const { automatic, maximum, ready, interview } = form.elements;
   const engines = dialog.querySelector("details");
   const skip = dialog.querySelector("#skip-interview");
   skip.onchange = update;
-  if (engines.querySelector("select:invalid")) engines.open = true;
+  if (engines.querySelector("select:invalid, input:invalid")) engines.open = true;
   engines.addEventListener("invalid", () => { engines.open = true; }, true);
   function update() {
     const auto = automatic.checked;
     const single = interview.value === "SINGLE";
     maximum.disabled = !auto || single;
+    if (maximum.disabled) clearFieldError(maximum);
     document.getElementById("ticket-maximum").hidden = maximum.disabled;
     document.getElementById("registration-hint").textContent = auto
       ? "Approve one plan, then create tickets in the background. You can pause or stop between batches."
@@ -19,9 +25,9 @@ export function setupOrder(dialog, suggest) {
       skip.checked ? (auto ? "Plan now" : "Draft now")
         : auto ? "Prepare plan" : single ? "Prepare draft" : "Prepare drafts";
   }
-  const form = dialog.querySelector("form");
-  const selector = form.elements.template;
-  const selectedTemplate = () => selector?.selectedOptions[0]?.dataset || {};
+  const selector = form.elements.template && renderChoice(form.elements.template);
+  const selectedTemplate = () => selector?.selectedOptions?.[0]?.dataset
+    ?? selector?.querySelector("input:checked")?.dataset ?? {};
   const warning = dialog.querySelector("#order-yolo-warning");
   function updateWarning() {
     if (!warning || !selector) return;
@@ -31,54 +37,95 @@ export function setupOrder(dialog, suggest) {
   }
   suggest.onclick = () => {
     updateWarning();
-    dialog.showModal();
+    openDialog(dialog, { opener: suggest, focus: selector ? choiceInput(selector) : skip,
+      fallback: () => document.getElementById("transcript") });
   };
   const previous = new Map();
   function applyTemplate() {
     updateWarning();
     const preset = selectedTemplate();
     const note = document.getElementById("order-template-note");
-    note.hidden = !selector?.value;
+    note.hidden = !choiceValue(selector);
     note.textContent = (preset.type?.replaceAll("_", " ") || "Type suggested per ticket")
       + " · Template fields apply to every draft. Expertise stays unchanged.";
-    function set(input, value) {
+    function setFlag(input, value) {
       if (value != null) {
-        if (!previous.has(input)) previous.set(input, input.type === "checkbox" ? input.checked : input.value);
+        if (!previous.has(input)) previous.set(input, input.checked);
       } else {
         if (!previous.has(input)) return;
         value = previous.get(input);
         previous.delete(input);
       }
-      if (input.type === "checkbox") input.checked = String(value) === "true";
-      else {
-        if (value && !Array.from(input.options).some(o => o.value === value)) {
-          input.add(new Option(value, value));
-        }
-        input.value = value;
-        input.dispatchEvent(new Event("change"));
-      }
+      input.checked = String(value) === "true";
       input.disabled = previous.has(input);
     }
     for (const key of ["ready", "skipDesign", "aiTests"]) {
-      set(form.elements[key], key === "ready" && preset.type === "YOLO" ? "false" : preset[key]);
+      setFlag(form.elements[key], key === "ready" && preset.type === "YOLO" ? "false" : preset[key]);
     }
     for (const key of ["design", "implementation"]) {
-      const engine = part => form.elements[key + "Engine." + part];
-      const harness = engine("harness");
-      const model = engine("model");
-      if (preset[key] && !previous.has(model)) previous.set(model, model.value);
-      set(harness, preset[key]);
-      set(model, preset[key] ? preset[key + "Model"] || "" : null);
-      set(engine("effort"), preset[key] ? preset[key + "Effort"] || "" : null);
+      const engine = engineChoices(form, key + "Engine");
+      if (preset[key]) {
+        if (!previous.has(engine)) previous.set(engine, engine.read());
+        engine.apply({ harness: preset[key], model: preset[key + "Model"],
+          effort: preset[key + "Effort"] });
+        engine.disabled = true;
+      } else if (previous.has(engine)) {
+        engine.apply(previous.get(engine));
+        engine.disabled = false;
+        previous.delete(engine);
+      }
     }
   }
-  if (selector) selector.onchange = applyTemplate;
+  if (selector) {
+    selector.onchange = applyTemplate;
+    if (choiceValue(selector)) applyTemplate();
+  }
+  form.addEventListener("reset", event => queueMicrotask(() => {
+    if (event.defaultPrevented) return;
+    report("");
+    for (const field of previous.keys()) field.disabled = false;
+    previous.clear();
+    if (selector) applyTemplate();
+    update();
+  }));
   automatic.onchange = () => {
     if (previous.has(ready)) previous.set(ready, !automatic.checked && ready.defaultChecked);
     else ready.checked = !automatic.checked && ready.defaultChecked;
     update();
   };
   for (const radio of interview) radio.onchange = update;
+  const error = dialog.querySelector("#order-error");
+  function report(message) {
+    error.hidden = !message;
+    error.textContent = message;
+  }
+  form.addEventListener("input", () => {
+    if (!error.hidden) report("");
+  });
+  form.onsubmit = async event => {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    if (form.inert || suggest.disabled) return;
+    const data = new FormData(form);
+    if (skip.checked) {
+      data.set("kind", data.get("interview"));
+      data.delete("interview");
+    }
+    report("");
+    form.inert = true;
+    try {
+      if (await submit(data, report)) {
+        dialog.close();
+        if (automatic.checked) automatic.click();
+      } else if (!error.textContent) {
+        // Conflicts and uncertain outcomes need the conversation's recovery controls.
+        dialog.close();
+      }
+    } finally {
+      form.inert = false;
+      if (dialog.open && !error.hidden) error.focus();
+    }
+  };
   update();
 }
 
@@ -160,6 +207,7 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
   const hasEdits = Boolean(plan?.candidates.length);
   const title = element("strong", "Checking plan…");
   title.setAttribute("role", "status");
+  title.tabIndex = -1;
   const bar = element("progress");
   bar.setAttribute("aria-label", hasEdits ? "Operations against approved limit" : "Tickets registered");
   bar.hidden = true;
@@ -232,13 +280,15 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
         if (command === "REQUEST_CHANGES") data.feedback = feedback.value.trim();
         const starting = command === "APPROVE" || command === "RESUME";
         const progress = hasEdits && starting ? "Starting backlog plan…" : undefined;
-        const accepted = await submit(path, data, text => error.textContent = text, { progress });
+        const accepted = await submit(path, data, text => error.textContent = text,
+          { progress, trigger: control });
         if (accepted) {
           feedbackDrafts.delete(turn.id);
           version = null;
           bar.hidden = !starting;
           title.textContent = command === "PAUSE" || command === "STOP"
             ? "Finishing the current batch…" : "Refreshing plan…";
+          title.focus({ preventScroll: true });
         }
       } finally {
         sending = false;
@@ -247,6 +297,7 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
       }
     });
     control.className = primary ? "primary-action" : "secondary-action";
+    if (command === "REJECT") control.classList.add("review-reject");
     controls.append(control);
   }
 
@@ -258,8 +309,9 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
     const done = count("COMPLETED") + state.registered;
     const total = state.registered + edits.length;
     const summary = done + " completed · " + count("SKIPPED") + " skipped · " + count("FAILED") + " failed";
-    title.textContent = labels[state.status] + (state.status === "PLAN"
+    const message = labels[state.status] + (state.status === "PLAN"
       ? state.estimate ? " · About " + state.estimate + " tickets" : "" : " · " + summary);
+    if (title.textContent !== message) title.textContent = message;
     bar.hidden = state.status !== "RUNNING" && state.status !== "PAUSED";
     if (hasEdits || state.estimate) {
       bar.max = hasEdits ? order.maximum : Math.max(total, state.estimate);
@@ -288,9 +340,9 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
     controls.replaceChildren();
     if (!archived) {
       if (state.status === "PLAN") {
-        action("Approve", "APPROVE", true);
         action("Reject", "REJECT");
         action(feedback.hidden ? "Request changes" : "Send changes", "REQUEST_CHANGES");
+        action(hasEdits ? "Approve backlog plan" : "Approve ticket creation", "APPROVE", true);
       }
       if (state.status === "RUNNING") action("Pause", "PAUSE");
       if (state.status === "PAUSED") action("Resume", "RESUME", true);

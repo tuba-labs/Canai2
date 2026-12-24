@@ -16,8 +16,8 @@
                  th:pattern="${boardNamePattern}" th:value="${form.name}"
                  title="Use only letters, numbers, spaces, hyphens, and underscores. Include a letter or number."
                  th:attr="aria-invalid=${invalid ? 'true' : null},
-                          aria-describedby=${invalid ? 'board-name-error' : 'board-name-help'}">
-          <p id="board-name-help" class="settings-note" th:hidden="${invalid}">
+                          aria-describedby=${invalid ? 'board-name-help board-name-error' : 'board-name-help'}">
+          <p id="board-name-help" class="settings-note">
             Use letters, numbers, spaces, hyphens, or underscores.
           </p>
           <p id="board-name-error" class="settings-note field-error" role="alert"
@@ -32,10 +32,11 @@
                  title="Enter a repository clone URL, such as https://github.com/owner/board.git."
                  spellcheck="false" autocapitalize="none" th:value="${form.gitPath}"
                  th:attr="aria-invalid=${invalid ? 'true' : null},
-                          aria-describedby=${invalid ? 'board-git-error' : 'board-git-help'}">
+                          aria-describedby=${invalid ? 'board-git-help board-git-error' : 'board-git-help'}">
           <p id="board-git-error" class="settings-note field-error" role="alert"
              th:hidden="${!invalid}" th:text="${gitPathError}"></p>
-          <p id="board-git-help" class="settings-note" th:hidden="${invalid}">
+          <p id="board-git-help" class="settings-note">
+            Enter the repository URL without credentials. Invalid URLs are cleared on reload.
             Canai uses a GitHub App installation token for GitHub clone URLs.
             To publish ticket merges and releases, grant the app read and write access to Contents.
           </p>

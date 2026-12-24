@@ -63,7 +63,7 @@ public final class TicketDependencies {
 
   private void validate(List<TicketId> path, List<TicketId> targets, Optional<UUID> batch) {
     if (new HashSet<>(targets).size() != targets.size()) {
-      throw new IllegalArgumentException("Remove duplicate prerequisites.");
+      throw new InvalidPrerequisite("Remove duplicate prerequisites.");
     }
     final Set<TicketId> visited = new HashSet<>();
     for (final TicketId target : targets) {
@@ -75,9 +75,9 @@ public final class TicketDependencies {
       Optional<UUID> batch) {
     if (path.contains(target)) {
       if (path.size() == 1) {
-        throw new IllegalArgumentException("A ticket cannot depend on itself (" + target + ").");
+        throw new InvalidPrerequisite("A ticket cannot depend on itself (" + target + ").");
       }
-      throw new IllegalArgumentException("Dependency cycle. Remove a link in "
+      throw new InvalidPrerequisite("Dependency cycle. Remove a link in "
           + String.join(" → ", path.stream().map(TicketId::value).toList()) + " → " + target);
     }
     if (!visited.add(target)) {
@@ -93,16 +93,17 @@ public final class TicketDependencies {
       return;
     }
     if (board.locations.find(target).isEmpty()) {
-      throw new IllegalArgumentException("Missing prerequisite on this board " + target);
+      throw new InvalidPrerequisite("Missing prerequisite on this board " + target);
     }
     final TicketMetadata ticket = board.at(target, board::metadata);
     if (ticket.type() == TicketType.RELEASE_CANDIDATE || ticket.type() == TicketType.DREAMING
         || ticket.health().filter(state -> state.investigating() || state.noChanges())
             .isPresent()) {
-      throw new IllegalArgumentException("Choose an implementation or maintenance ticket instead of " + target);
+      throw new InvalidPrerequisite(
+          "Choose an implementation or maintenance ticket instead of " + target);
     }
     if (batches.pendingBatch(target).filter(id -> !batch.equals(Optional.of(id))).isPresent()) {
-      throw new IllegalArgumentException("Finish promoting " + target + " first.");
+      throw new InvalidPrerequisite("Finish promoting " + target + " first.");
     }
     path.add(target);
     for (final TicketId next : list(target)) {

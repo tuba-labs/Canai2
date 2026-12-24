@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.Builder;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.Notification;
@@ -31,14 +32,14 @@ public record Destination(UUID id, String name, String provider, boolean enabled
     try {
       uri = URI.create(value);
     } catch (final IllegalArgumentException malformed) {
-      throw new IllegalArgumentException(error);
+      throw new InvalidSetting("canaiUrl", error);
     }
     if (value.length() > 512 || uri.getHost() == null || uri.getRawUserInfo() != null
         || uri.getRawQuery() != null || uri.getRawFragment() != null
         || uri.getPort() == 0 || uri.getPort() > 65535
         || !("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
         || !uri.getRawPath().matches("(/[A-Za-z0-9._~-]+)*/?") || !uri.normalize().equals(uri)) {
-      throw new IllegalArgumentException(error);
+      throw new InvalidSetting("canaiUrl", error);
     }
     return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
   }

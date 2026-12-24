@@ -1,3 +1,6 @@
+import { revealError, showFieldError } from "./field-errors.js";
+import { clearSubmission } from "./form-errors.js";
+import { openDialog } from "./dialogs.js";
 import { mutate } from "./restart.js";
 
 const form = document.querySelector("#skill-editor");
@@ -25,7 +28,9 @@ if (form) {
 async function review(event) {
   event.preventDefault();
   if (form.inert) return;
-  const error = form.querySelector("[role=alert]");
+  clearSubmission(form);
+  let invalid;
+  const error = form.querySelector(":scope > .board-form-error");
   error.hidden = true;
   const button = form.querySelector("button[type=submit]");
   const body = new URLSearchParams(new FormData(form));
@@ -37,9 +42,11 @@ async function review(event) {
     });
     if (!response.ok) {
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
-      error.textContent = page.querySelector(".board-form-error")?.textContent
+      const failure = page.querySelector(".board-form-error");
+      if (failure?.dataset.errorFor) invalid = form.elements.namedItem(failure.dataset.errorFor);
+      error.textContent = failure?.textContent
         || "Could not review this draft. Check your session and try again.";
-      error.hidden = false;
+      error.hidden = !!invalid;
       return;
     }
     const preview = await response.json();
@@ -50,13 +57,16 @@ async function review(event) {
     current.parentElement.hidden = !preview.before;
     current.textContent = preview.before;
     dialog.querySelector("[data-after]").textContent = preview.after;
-    dialog.showModal();
+    openDialog(dialog, { focus: "heading", opener: button });
   } catch {
     error.textContent = "Could not review this draft. Check the connection and try again.";
     error.hidden = false;
   } finally {
     form.inert = false;
     button.textContent = "Review changes";
-    if (!dialog.open) button.focus();
+    if (invalid) {
+      showFieldError(invalid, error.textContent);
+      revealError(invalid);
+    } else if (!dialog.open) button.focus();
   }
 }

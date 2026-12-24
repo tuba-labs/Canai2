@@ -405,6 +405,9 @@ class InvestigationControllerTest {
     references.forEach(id -> selection.add("investigation:" + id));
     final UUID key = UUID.randomUUID();
     path = "/r/" + board.id() + "/investigations/" + key;
+    assertThat(body(mvc.perform(get(path + "?draft=true")).andExpect(status().isOk()).andReturn()))
+        .contains("for=\"context-source\"", "for=\"context-category\"", "for=\"context-status\"",
+            "for=\"context-archive\"", "aria-describedby=\"context-days\"", "All text");
     final String index = body(mvc.perform(get(path + "/context-index"))
         .andExpect(status().isOk()).andReturn());
     assertThat(index).contains("Only in prior messages", "Specific passage.", "Check alignment.",
@@ -644,7 +647,8 @@ class InvestigationControllerTest {
     final String history = home + "dreams";
     final String action = history + "/" + run + "/" + review;
     assertThat(body(mvc.perform(get(history)).andReturn()))
-        .containsSubsequence(action, "Accept", "Reject", "Start investigation");
+        .containsSubsequence(action, "value=\"REJECT\"", ">Reject</button>", "Start investigation",
+            "value=\"ACCEPT\"", "class=\"primary-action\">Accept</button>");
     mvc.perform(post(action).param("choice", "INVESTIGATE")).andExpect(status().isForbidden());
     mvc.perform(post(history + "/" + run + "/" + UUID.randomUUID()).session(session)
         .param("settingsToken", token).param("choice", "INVESTIGATE"))
@@ -1703,7 +1707,8 @@ class InvestigationControllerTest {
         .andExpect(status().isBadRequest());
     final String renewed = preview(mvc, exchange);
     mvc.perform(local("category", "").param("exchange", exchange).param("expected", renewed)
-        .param("survivor", "Interface")).andExpect(status().isBadRequest());
+        .param("survivor", "Interface")).andExpect(status().isBadRequest())
+        .andExpect(header().string("X-Canai-Field", "resolution"));
     final MockHttpServletRequestBuilder approval = local("category", "")
         .param("exchange", exchange).param("expected", renewed).param("survivor", "Interface")
         .param("resolution", "Check spacing and navigation.");
@@ -2255,7 +2260,8 @@ class InvestigationControllerTest {
     final String html = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
     assertThat(html.replaceAll("\\s+", " ")).containsSubsequence(
         "id=\"composer\"", "name=\"text\"", "id=\"investigation-engine\"",
-        ">Model</span>", "<select name=\"model\">", "value=\"\">Tool default",
+        "for=\"investigation-model\"", ">Model</label>",
+        "<select name=\"model\" id=\"investigation-model\">", "value=\"\">Tool default",
         "value=\"fast\"", "value=\"saved\" selected", "</select>",
         ">Effort</span>", "<select name=\"effort\">", "value=\"\">Tool default",
         "value=\"HIGH\" selected", "</select>", "</fieldset>", "id=\"send\"")
@@ -2334,14 +2340,18 @@ class InvestigationControllerTest {
         .getResponse().getContentAsString(StandardCharsets.UTF_8);
     assertThat(html).contains("name=\"interview\" value=\"SINGLE\"",
         "name=\"interview\" value=\"BREAKDOWN\"", "value=\"suggest\"")
+        .contains("aria-labelledby=\"order-title\"", "id=\"order-title\">Create tickets",
+            "class=\"segments\" role=\"radiogroup\" aria-labelledby=\"ticket-mode\"",
+            "aria-describedby=\"maximum-help\"")
         .doesNotContain("value=\"draft\"", "name=\"kind\"", "id=\"order-yolo-warning\"");
     assertThat(html).contains("name=\"aiTests\" checked=\"checked\"");
     assertThat(html).containsSubsequence("id=\"ticket-proposal\"", "class=\"ticket-card\"",
         "aria-haspopup=\"dialog\"", "data-priority=\"MEDIUM\"", "<code></code>",
         "class=\"ticket-category-labels\"", "class=\"ticket-card-footer\"",
-        "Edit ticket", "Register ticket", "Reject",
         "name=\"ready\" checked=\"checked\"", "Mark ready", "name=\"skipDesign\"",
-        "Skip design", "name=\"aiTests\"", "AI tests", "<dialog class=\"proposal-details\"")
+        "Skip design", "name=\"aiTests\"", "AI tests", "secondary-action review-reject",
+        "Reject suggestion", "secondary-action", "Edit ticket", "primary-action",
+        "Register ticket", "<dialog class=\"proposal-details\"")
         .doesNotContain("name=\"skipDesign\" checked");
   }
 
@@ -3940,7 +3950,8 @@ class InvestigationControllerTest {
       for (final int percent : List.of(0, 99)) {
         run.request().progress().accept(new HarnessProgress(OptionalInt.of(percent), "Reading"));
         assertThat(body(mvc.perform(get(home)).andReturn())).contains(bar, "~" + percent + "%",
-            "title=\"Estimated " + percent + "%\"")
+            "title=\"Estimated " + percent + "%\"", "id=\"board-activity\" role=\"status\"",
+            "class=\"activity-status\">Reading</span>")
             .containsPattern("<progress[^>]*value=\"" + percent + "\"");
       }
       run.request().progress().accept(new HarnessProgress(OptionalInt.empty(), "Reading"));
@@ -4635,7 +4646,8 @@ class InvestigationControllerTest {
         .implementationEngine(new EngineChoice("codex", null, null)).ready(true).build();
     templates.save(board, new TicketTemplate(fields, List.of(), List.of()), Optional.empty());
     final String page = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
-    assertThat(page).contains("data-type=\"YOLO\"",
+    assertThat(page).contains("data-type=\"YOLO\"", "for=\"order-template\"",
+            "name=\"template\" id=\"order-template\"", "No template",
             "Each attempt requires separate human authorization.")
         .containsPattern("id=\"order-yolo-warning\"[^>]*\\bhidden\\b");
     final Conversation prior = completedChat("Server work");

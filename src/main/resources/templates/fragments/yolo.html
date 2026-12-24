@@ -40,13 +40,8 @@
     <label class="ticket-feedback-form-field">Feedback for changes or rejection
       <textarea name="feedback" rows="2"></textarea>
     </label>
-    <div class="ticket-feedback-actions">
-      <button type="submit" class="primary-action" name="decision" value="APPROVE"
-              th:disabled="${!enabled}">Approve unrestricted execution</button>
-      <button type="submit" class="secondary-action" name="decision" value="REQUEST_CHANGES"
-              th:disabled="${!enabled}">Request changes</button>
-      <button type="submit" class="secondary-action" name="decision" value="REJECT">Reject</button>
-    </div>
+    <button th:replace="~{layout :: explicitDecision}"></button>
+    <div th:replace="~{layout :: planActions('Approve unrestricted execution', ${enabled})}"></div>
   </form>
 </section>
 <div th:fragment="acceptance" class="ticket-feedback-item">

@@ -37,15 +37,17 @@
         <select th:field="*{__${field}__.harness}" th:required="${!inheritDefaults}"
                 th:attr="data-default-harness=${inherited?.harness},
                          aria-invalid=${invalid ? 'true' : null},
-                         aria-describedby=${invalid ? field + '-harness-error'
+                         aria-describedby=${invalid ? field + '-harness-error' + (help != null ? ' ' + field + '-help' : '')
                                             : (help != null ? field + '-help' : null)}">
           <option value=""
+                  th:attr="data-prompt=${inheritDefaults && inherited != null ? null : 'true'}"
                   th:text="${inheritDefaults && inherited != null ? 'Use ' + defaultScope + ' harness' : 'Choose a harness'}"></option>
           <option th:each="harness : ${harnesses}" th:value="${harness.id()}"
                   th:text="${harness.name()}"></option>
         </select>
         <p class="settings-note field-error" th:id="${field + '-harness-error'}" th:if="${invalid}">
-          Choose a registered harness.
+          <span th:text="${field == 'implementationEngine' && yoloExecution == true
+            ? 'Choose Codex for YOLO execution.' : 'Choose a registered harness.'}"></span>
         </p>
         <p data-search-description class="settings-note" th:id="${field + '-help'}" th:if="${help != null}" th:text="${help}"></p>
       </div>
@@ -56,7 +58,7 @@
         <input th:field="*{__${field}__.model}" placeholder="Tool default" data-engine-model
                spellcheck="false" autocapitalize="none"
                th:attr="aria-invalid=${invalid ? 'true' : null},
-                        aria-describedby=${invalid ? field + '-model-error'
+                        aria-describedby=${invalid ? field + '-model-error' + (help != null ? ' ' + field + '-help' : '')
                                            : (help != null ? field + '-help' : null)}">
         <p class="settings-note field-error" th:id="${field + '-model-error'}" th:if="${invalid}">
           Enter a single-line model name of up to 256 characters.

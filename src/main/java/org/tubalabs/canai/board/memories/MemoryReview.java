@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.tubalabs.canai.board.InvalidSetting;
 
 public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> saved,
                            CategoryAliases aliases) {
@@ -40,7 +41,7 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
 
   MemoryDbo result(Edit edit) {
     if (missingTarget() || (edit.mode() == Mode.NEW) != saved.isEmpty()) {
-      throw new IllegalArgumentException("Choose a review action for this entry.");
+      throw new InvalidSetting("mode", "Choose a review action for this entry.");
     }
     final MemoryProposal proposal = suggestion.proposal();
     final String body = switch (edit.mode()) {
@@ -49,7 +50,7 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
       case REPLACE -> proposal.content();
     };
     if (body.isBlank()) {
-      throw new IllegalArgumentException("Enter the resulting entry text.");
+      throw new InvalidSetting("body", "Enter the resulting entry text.");
     }
     final List<String> categories = categories(edit.applyCategories());
     final String filename = saved.map(MemoryDbo::memoryId).orElse(proposal.filename());

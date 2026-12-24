@@ -6,6 +6,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 import lombok.NonNull;
+import org.tubalabs.canai.board.ticket.InvalidFeedbackField;
 
 /** Options constrain a choice, but only suggest values for text and integer questions. */
 public record InputQuestion(@NonNull String question, @NonNull Type type,
@@ -78,7 +79,7 @@ public record InputQuestion(@NonNull String question, @NonNull Type type,
   public void validate(String answer, String comment) {
     if (otherAnswer().filter(answer::equals).isPresent()) {
       if (comment.isBlank()) {
-        throw new IllegalArgumentException("Add a comment to explain your other answer.");
+        throw new InvalidFeedbackField("comment", "Add a comment to explain your other answer.");
       }
       return;
     }
@@ -95,7 +96,7 @@ public record InputQuestion(@NonNull String question, @NonNull Type type,
       case DATE -> validDate(answer);
     };
     if (!valid) {
-      throw new IllegalArgumentException("Invalid interview answer for " + type + ".");
+      throw new InvalidFeedbackField("answer", "Invalid interview answer for " + type + ".");
     }
   }
 

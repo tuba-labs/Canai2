@@ -14,6 +14,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
@@ -29,6 +30,7 @@ import org.tubalabs.canai.app.report.video.YouTubeSettings.Authorization;
 import org.tubalabs.canai.app.report.video.YouTubeSettings.ClientView;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.board.InvalidSetting;
 
 @Controller
 @RequestMapping("/r/{id}/settings/youtube")
@@ -65,32 +67,37 @@ class YouTubeController {
   }
 
   @PostMapping("/client")
-  String configure(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
+  ModelAndView configure(@PathVariable String id,
+      @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam Optional<UUID> revision, @RequestParam(defaultValue = "") String clientId,
       @RequestParam(defaultValue = "") String clientSecret,
       @RequestParam(defaultValue = "") String redirectUri, HttpSession session,
+      @RequestHeader(name = "X-Canai-Form", defaultValue = "") String guarded,
       RedirectAttributes redirect) throws IOException {
     require(session, settingsToken);
     final BoardBaseDbo board = board(id);
     try {
       settings.configure(board, revision, clientId, clientSecret, redirectUri);
       redirect.addFlashAttribute("notice", "Google OAuth client saved.");
-      return PAGE;
+      return new ModelAndView(PAGE);
     } catch (final IllegalArgumentException invalid) {
-      return error(redirect, invalid.getMessage());
+      return rejected(guarded, redirect, invalid);
     } catch (final IOException failure) {
-      return error(redirect, "Could not save the Google client. Check local storage.");
+      final String message = "Could not save the Google client. Check local storage.";
+      return failure(guarded, redirect, message);
     }
   }
 
   @PostMapping("/authorize")
-  String authorize(@PathVariable String id, @RequestParam String settingsToken,
+  ModelAndView authorize(@PathVariable String id, @RequestParam String settingsToken,
       @RequestParam(defaultValue = "false") boolean agree, HttpSession session,
+      @RequestHeader(name = "X-Canai-Form", defaultValue = "") String guarded,
       RedirectAttributes redirect) throws IOException {
     require(session, settingsToken);
     final BoardBaseDbo board = board(id);
     if (!agree) {
-      return error(redirect, "Accept the terms and privacy policy before connecting.");
+      final String message = "Accept the terms and privacy policy before connecting.";
+      return rejected(guarded, redirect, new InvalidSetting("agree", message));
     }
     final String state = UUID.randomUUID().toString();
     final String verifier = UUID.randomUUID() + "-" + UUID.randomUUID();
@@ -98,9 +105,10 @@ class YouTubeController {
       final Authorization authorization = settings.authorize(board, state, verifier);
       session.setAttribute(FLOW, new Flow(board.id(), board.gitPath(), state, verifier,
           Instant.now().plusSeconds(600), authorization));
-      return PAGE + "/google";
+      return new ModelAndView(PAGE + "/google");
     } catch (final IOException | RuntimeException e) {
-      return error(redirect, "Save the Google OAuth client and disconnect any current channel.");
+      final String message = "Save the Google OAuth client and disconnect any current channel.";
+      return failure(guarded, redirect, message);
     }
   }
 
@@ -142,26 +150,29 @@ class YouTubeController {
   }
 
   @PostMapping("/enable")
-  String enable(@PathVariable String id, @RequestParam String settingsToken,
+  ModelAndView enable(@PathVariable String id, @RequestParam String settingsToken,
       @RequestParam UUID authorization, @RequestParam String title,
       @RequestParam String description,
       @RequestParam String visibility, @RequestParam boolean kids,
       @RequestParam boolean synthetic,
       @RequestParam(defaultValue = "false") boolean consent, HttpSession session,
+      @RequestHeader(name = "X-Canai-Form", defaultValue = "") String guarded,
       RedirectAttributes redirect) throws IOException {
     require(session, settingsToken);
     if (!consent) {
-      return error(redirect, "Confirm the automatic upload settings.");
+      final String message = "Confirm the automatic upload settings.";
+      return rejected(guarded, redirect, new InvalidSetting("consent", message));
     }
     final BoardBaseDbo board = board(id);
     try {
       settings.enable(board, authorization,
           new UploadOptions(title, description, visibility, kids, synthetic));
-      return PAGE;
+      return new ModelAndView(PAGE);
     } catch (final IllegalArgumentException e) {
-      return error(redirect, e.getMessage());
+      return rejected(guarded, redirect, e);
     } catch (final IOException e) {
-      return error(redirect, "Check the connected channel and saved blog settings.");
+      final String message = "Check the connected channel and saved blog settings.";
+      return failure(guarded, redirect, message);
     }
   }
 
@@ -181,6 +192,17 @@ class YouTubeController {
     } catch (final IOException | RuntimeException e) {
       return error(redirect, "Check channel settings. Retry or revoke access in Google.");
     }
+  }
+
+  private static ModelAndView rejected(String guarded, RedirectAttributes redirect,
+      IllegalArgumentException invalid) {
+    return "1".equals(guarded) ? FormError.invalid(invalid)
+        : new ModelAndView(error(redirect, invalid.getMessage()));
+  }
+
+  private static ModelAndView failure(String guarded, RedirectAttributes redirect, String message) {
+    return "1".equals(guarded) ? FormError.storage(message)
+        : new ModelAndView(error(redirect, message));
   }
 
   private static String error(RedirectAttributes redirect, String text) {

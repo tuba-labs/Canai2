@@ -30,10 +30,11 @@ export function investigationMode(page, text) {
   };
 }
 
-export function planReview(page, chat, post) {
+export function planReview(page, chat, post, draft = "") {
   const area = element("div", "", "chat-actions yolo-review");
   const feedback = element("textarea");
   feedback.rows = 2;
+  feedback.value = draft;
   feedback.maxLength = 100000;
   feedback.placeholder = "What should change in this plan?";
   feedback.setAttribute("aria-label", "Requested plan changes");
@@ -48,11 +49,12 @@ export function planReview(page, chat, post) {
     }
     post("review", { decision, digest: chat.planDigest, feedback: feedback.value });
   };
-  if (page.dataset.enabled === "true" && page.dataset.planning === "true") {
-    const approve = button("Approve", () => decide("APPROVE"));
-    approve.className = "primary-action";
-    area.append(feedback, approve, button("Request changes", () => decide("REQUEST_CHANGES")));
+  const enabled = page.dataset.enabled === "true" && page.dataset.planning === "true";
+  if (enabled) area.append(feedback);
+  area.append(button("Reject", () => decide("REJECT"), "secondary-action review-reject"));
+  if (enabled) {
+    area.append(button("Request changes", () => decide("REQUEST_CHANGES"), "secondary-action"),
+      button("Approve unrestricted execution", () => decide("APPROVE"), "primary-action"));
   }
-  area.append(button("Reject", () => decide("REJECT")));
   return area;
 }

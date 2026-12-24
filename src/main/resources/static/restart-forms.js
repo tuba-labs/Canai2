@@ -1,10 +1,30 @@
+import { watchFields } from "./field-errors.js";
+import { clearSubmission, initialErrors, showFailure, submissionFailure } from "./form-errors.js";
 import { beginModal } from "./modal-progress.js";
+import { trackNavigation } from "./request-progress.js";
 
 // Run after validation, attachment handling and editor-specific submit handlers.
 export function guardForms(mutate, refresh) {
+  watchFields();
+  // A radio can trigger implicit submission even with a disabled default button.
+  // Leave Enter on the decision buttons and newlines in textareas untouched.
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || !event.target.matches('input[type="radio"]')) return;
+    const first = event.target.form?.querySelector('button[type="submit"]');
+    if (first?.hidden && first.disabled) event.preventDefault();
+  });
+  if (document.readyState === "complete") initialErrors();
+  else document.addEventListener("DOMContentLoaded", initialErrors);
   let submitting = false;
+  window.addEventListener("click", event => {
+    if (!event.defaultPrevented && !event.button && !event.metaKey && !event.ctrlKey
+        && !event.shiftKey && !event.altKey && event.target.closest("a[data-refresh]")) {
+      trackNavigation();
+    }
+  });
   window.addEventListener("submit", async event => {
     const form = event.target;
+    if (!event.defaultPrevented && form.method === "get") return trackNavigation();
     if (event.defaultPrevented || form.method !== "post") return;
     const download = form.hasAttribute("data-download");
     // Preserve native submissions targeting another browsing context.
@@ -18,31 +38,35 @@ export function guardForms(mutate, refresh) {
       ? button.formAction : form.getAttribute("action") || location.href;
     const data = new FormData(form, button);
     const body = form.enctype === "multipart/form-data" ? data : new URLSearchParams(data);
-    const { finish } = beginModal(submissionMessage(form, button, download), button);
+    const trigger = button ?? document.activeElement;
+    const { finish } = beginModal(submissionMessage(form, button, download), trigger);
     form.inert = true;
+    let failure;
     try {
       const response = await mutate(action, {
         method: "POST", body, headers: { "X-Canai-Form": "1", Accept: "text/html" }
       }, form.id === "category-discovery");
       if (download && response.ok && response.headers.has("Content-Disposition")) {
         await saveAttachment(response);
-        form.querySelector("[data-submit-error]")?.remove();
+        clearSubmission(form);
         return;
       }
       const next = response.headers.get("X-Canai-Location");
       if (response.ok && next) {
+        await response.text();
         if (form.hasAttribute("data-save-in-place")) {
-          form.querySelector("[data-submit-error]")?.remove();
+          clearSubmission(form);
           form.dispatchEvent(new CustomEvent("canai-saved", { detail: data }));
           return;
         }
         if (form.hasAttribute("data-refresh-status")) {
-          form.querySelector("[data-submit-error]")?.remove();
+          clearSubmission(form);
           await refresh();
           return;
         }
         const url = new URL(next, location.href);
         if (url.origin !== location.origin) throw new Error();
+        form.dispatchEvent(new CustomEvent("canai-saved", { detail: data }));
         finish();
         if (url.pathname === location.pathname && url.search === location.search) {
           history.replaceState(null, "", url);
@@ -52,13 +76,14 @@ export function guardForms(mutate, refresh) {
         }
         return;
       }
-      showError(form, await failure(response));
+      failure = await submissionFailure(response, form);
     } catch {
-      showError(form, "Could not confirm the change. Check the saved result before retrying.");
+      failure = {};
     } finally {
       form.inert = false;
       submitting = false;
       finish();
+      if (failure) showFailure(form, failure);
     }
   });
 }
@@ -72,42 +97,14 @@ function submissionMessage(form, button, download) {
 
 // Native attachment submissions have no completion event. Track preparation until the
 // report arrives, then hand the original bytes and server filename to the browser.
-async function saveAttachment(response) {
+export async function saveAttachment(response) {
   const disposition = response.headers.get("Content-Disposition");
-  const match = /^attachment;\s*filename="([^"]+)"$/i.exec(disposition);
-  if (!match) throw new Error("Expected a report attachment");
+  const match = /^attachment;\s*filename=(?:"([^"]+)"|([\w.-]+))$/i.exec(disposition);
+  const blob = await response.blob();
+  if (!response.ok || !match) throw new Error("Expected a report attachment");
   const link = document.createElement("a");
-  link.download = match[1];
-  link.href = URL.createObjectURL(await response.blob());
+  link.download = match[1] ?? match[2];
+  link.href = URL.createObjectURL(blob);
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
-async function failure(response) {
-  if (response.headers.has("X-Canai-Restart")) return response.text();
-  if (response.status === 403) return response.headers.get("X-Canai-Forbidden")
-    || "Session changed. Check your entries and submit again.";
-  const page = new DOMParser().parseFromString(await response.text(), "text/html");
-  const messages = Array.from(page.querySelectorAll(".field-error, .board-form-error, [role=alert]"))
-    .filter(item => !item.hidden && !item.hasAttribute("data-yolo-only"))
-    .map(item => item.textContent.trim()).filter(Boolean);
-  const detail = [...new Set(messages)].join(" ");
-  if (response.ok || (response.status >= 500 && !detail)) {
-    return "Could not confirm the change. Check the saved result before retrying.";
-  }
-  return detail || "Check your entries and try again.";
-}
-
-function showError(form, message) {
-  let error = form.querySelector("[data-submit-error]");
-  if (!error) {
-    error = document.createElement("p");
-    error.className = "board-form-error";
-    error.dataset.submitError = "";
-    error.setAttribute("role", "alert");
-    form.prepend(error);
-  }
-  error.hidden = false;
-  error.textContent = message;
-  error.scrollIntoView({ block: "nearest" });
 }

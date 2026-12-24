@@ -48,6 +48,8 @@
     </form>
     <p class="settings-saved" role="status" th:if="${promptSaved}">Prompt settings saved.</p>
     <form class="settings-editor" method="post" th:action="@{|${settingsPath}/prompts|}">
+      <p class="board-form-error" role="alert" th:if="${promptError != null and promptField == null}"
+         th:text="${promptError}"></p>
       <input type="hidden" name="settingsToken" th:value="${settingsToken}">
       <input type="hidden" name="revision" th:value="${review.revision()}">
       <input type="hidden" name="type" th:value="${review.type}">
@@ -91,12 +93,11 @@
         <div class="settings-row">
           <label class="settings-label" for="override">Your override</label>
           <div>
-            <p class="board-form-error" role="alert" id="prompt-error" data-submit-error
-               th:hidden="${promptError == null}" th:text="${promptError}"></p>
+            <p class="settings-note field-error" role="alert" id="prompt-error" data-error-for="text"
+               th:if="${promptField == 'text'}" th:text="${promptError}"></p>
             <textarea id="override" name="text" rows="12" spellcheck="false" data-placeholder-editor
-                      th:autofocus="${promptError != null}"
-                      aria-describedby="prompt-error override-source"
-                      th:attr="aria-invalid=${promptError != null ? 'true' : null}"
+                      th:attr="aria-invalid=${promptField == 'text' ? 'true' : null},
+                               aria-describedby=${promptField == 'text' ? 'override-source prompt-error' : 'override-source'}"
                       th:text="${editorText}"></textarea>
             <p data-search-description class="settings-note" id="override-source">
               <span th:unless="${hasOverride}"

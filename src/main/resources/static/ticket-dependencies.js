@@ -1,3 +1,4 @@
+import { clearFieldError } from "./field-errors.js";
 import { proposalOrder } from "./proposal-order.js";
 
 function registrationPreview(field, preview) {
@@ -42,5 +43,6 @@ if (search) {
     if (event.key === "Enter") event.preventDefault();
   });
   field.addEventListener("change", filter);
+  field.addEventListener("change", () => clearFieldError(search));
   filter();
 }

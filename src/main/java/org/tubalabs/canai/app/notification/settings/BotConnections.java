@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.notification.DeliveryReady;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.notification.BotVerification;
 
 @Service
@@ -35,13 +36,13 @@ public final class BotConnections {
     final Optional<BotConnectionDbo> saved = checked(board, id, revision, provider, label, token);
     final BotConnectionDbo bot;
     if (token.isBlank()) {
-      bot = saved.orElseThrow(() -> new IllegalArgumentException("Enter a bot token."))
+      bot = saved.orElseThrow(() -> new InvalidSetting("botToken", "Enter a bot token."))
           .toBuilder().name(label).revision(UUID.randomUUID()).build();
     } else {
       // No settings lock across provider I/O. Recheck revision and uniqueness before publishing.
       final String identity = verification.identity(provider, token);
       if (saved.isPresent() && !saved.get().identity().equals(identity)) {
-        throw new IllegalArgumentException("This token belongs to a different bot. "
+        throw new InvalidSetting("botToken", "This token belongs to a different bot. "
             + "Create a new connection and switch destinations individually.");
       }
       bot = saved.map(previous -> previous.toBuilder().name(label).token(token)
@@ -66,11 +67,11 @@ public final class BotConnections {
     }
     if (name.isBlank() || name.length() > 80 || bots.values().stream().anyMatch(bot ->
         !id.equals(Optional.of(bot.id())) && name.equalsIgnoreCase(bot.name()))) {
-      throw new IllegalArgumentException("Use a unique connection name of 1 to 80 characters.");
+      throw new InvalidSetting("name", "Use a unique connection name of 1 to 80 characters.");
     }
     if (!token.isBlank() && name.contains(token)
         || bots.values().stream().anyMatch(bot -> name.contains(bot.token()))) {
-      throw new IllegalArgumentException("Keep tokens out of connection names.");
+      throw new InvalidSetting("name", "Keep tokens out of connection names.");
     }
     return saved;
   }

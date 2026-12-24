@@ -5,8 +5,7 @@
   <div class="settings-row">
     <label class="settings-label" for="ticket-type">Ticket type</label>
     <div class="settings-control ticket-wide-control">
-      <select id="ticket-type" name="ticketType" th:disabled="${editorTicket != null}"
-              th:attr="aria-describedby=${form.ticketType == 'YOLO' && editorTicket == null ? 'yolo-warning' : null}">
+      <select id="ticket-type" name="ticketType" th:disabled="${editorTicket != null}">
         <button type="button"><selectedcontent></selectedcontent></button>
         <option th:if="${form.ticketType == 'DREAMING'}" value="DREAMING" selected>
           <span>Dreaming</span>
@@ -66,7 +65,7 @@
   <div class="settings-row" data-maintenance-only th:hidden="${!maintenance}">
     <label class="settings-label" for="maintenance-scope">Permitted access</label>
     <div class="settings-control ticket-wide-control">
-      <select id="maintenance-scope" name="scope" th:field="*{scope}">
+      <select id="maintenance-scope" aria-describedby="access-help" name="scope" th:field="*{scope}">
         <th:block th:fragment="accessOptions">
           <option value="READ_ONLY">Read-only inspection</option>
           <option value="CODEBASE_MEMORY">Host · install Codebase Memory 0.13.0 for this user</option>
@@ -76,7 +75,7 @@
           <option value="ADMINISTRATOR">Administrator · install Maven 3.9.11 for all users</option>
         </th:block>
       </select>
-      <p class="settings-note">Design inspects and plans. Implementation checks execution and verifies
+      <p id="access-help" class="settings-note">Design inspects and plans. Implementation checks execution and verifies
         results. Review each plan before Canai acts. No branch or release required.</p>
       <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('scope')}">
         Choose a scope and supply the exact file when required.</p>
@@ -86,9 +85,11 @@
        th:hidden="${!maintenance || (form.scope != 'REPOSITORY' && form.scope != 'LOCAL_FILESYSTEM')}">
     <label class="settings-label" for="maintenance-file">File</label>
     <div class="settings-control ticket-wide-control">
-      <input id="maintenance-file" type="text" name="resource" th:value="${form.resource}"
-             maxlength="1024" spellcheck="false" autocomplete="off">
-      <p class="settings-note">Use a repository-relative path for checksums or an absolute local path
+      <input id="maintenance-file" type="text" name="resource"
+             th:value="${#fields.hasErrors('resource') ? '' : form.resource}"
+             maxlength="1024" aria-describedby="file-help" spellcheck="false" autocomplete="off">
+      <p class="settings-note field-error" th:if="${#fields.hasErrors('resource')}">Enter a valid file path without credentials.</p>
+      <p id="file-help" class="settings-note">Use a repository-relative path for checksums or an absolute local path
         outside Git and Canai for deletion. No links or directories. Use Implementation for Git changes.</p>
     </div>
   </div>
@@ -116,11 +117,8 @@
     <label class="ticket-feedback-form-field">Feedback for changes or rejection
       <textarea name="feedback" rows="2"></textarea>
     </label>
-    <div class="ticket-feedback-actions">
-      <button type="submit" class="primary-action" name="decision" value="APPROVE">Approve</button>
-      <button type="submit" class="secondary-action" name="decision" value="REQUEST_CHANGES" formnovalidate>Request changes</button>
-      <button type="submit" class="secondary-action" name="decision" value="REJECT" formnovalidate>Reject</button>
-    </div>
+    <button th:replace="~{layout :: explicitDecision}"></button>
+    <div th:replace="~{layout :: planActions('Approve maintenance plan', true)}"></div>
   </form>
 </section>
 

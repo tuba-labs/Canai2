@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/app.css">
+<button type="button" id="theme-toggle">Theme</button>
+<main class="settings-page ticket-registration">
+  <p id="ticket-action-error" class="board-form-error" role="alert">Explain the alternative.</p>
+  <section class="ticket-feedback-section">
+    <form id="ticket">
+      <p data-feedback-draft data-feedback-field="comment">Draft restored.</p>
+      <p id="question">Include the archived reports?</p>
+      <details class="interview-comment">
+        <summary>Comment</summary>
+        <textarea name="comment" aria-describedby="question"></textarea>
+      </details>
+      <div class="ticket-feedback-form-field">
+        <label for="answer">Answer</label>
+        <textarea name="answer" id="answer" data-answer-type="BOOLEAN"
+                  data-other="Other" aria-describedby="question">Other</textarea>
+      </div>
+      <button type="submit">Save answer</button>
+    </form>
+    <form id="empty">
+      <details class="interview-comment"><summary>Comment</summary><textarea name="comment"></textarea></details>
+      <div class="ticket-feedback-form-field">
+        <label for="format">Format</label>
+        <span data-option>CSV</span><span data-option>JSON</span><span data-option>XML</span>
+        <span data-option>Other</span><span data-option>LongFormatWithManyUnbrokenCharactersForExportToSpreadsheets</span>
+        <textarea name="answer" id="format" data-answer-type="CHOICE" data-other="Other (with comment)"></textarea>
+      </div>
+      <button type="submit">Save answer</button>
+      <button type="submit" name="skip" value="true" formnovalidate>Skip question</button>
+    </form>
+  </section>
+  <form id="composer">
+    <div class="markdown-workspace"></div>
+    <section id="interview" hidden>
+      <strong id="interview-title"></strong>
+      <div id="interview-usage"></div><div id="interview-help"></div>
+      <button type="button" id="end-interview"></button><button type="button" id="draft-now"></button>
+      <div id="interview-step">
+        <div id="interview-question"></div>
+        <div id="interview-recommendation"><span></span></div>
+        <details class="interview-comment"><summary>Comment</summary><textarea id="interview-comment"></textarea></details>
+        <textarea id="interview-answer" aria-labelledby="interview-question"></textarea>
+        <label><input type="checkbox" id="no-answer">No answer</label>
+      </div>
+    </section>
+    <button type="button" id="previous-question">Previous</button>
+    <button id="send"></button>
+  </form>
+  <output></output>
+</main>
+<script type="module">
+  import { interviewComposer } from "/investigation-interview.js";
+  import "/feedback-draft.js";
+  import { watchFields } from "/field-errors.js";
+  import { initialErrors } from "/form-errors.js";
+
+  const byId = id => document.getElementById(id);
+  const ticket = byId("ticket");
+  const empty = byId("empty");
+  const composer = byId("composer");
+  const values = form => new FormData(form).getAll("answer");
+  function check(ok, message) {
+    if (!ok) throw new Error(message);
+  }
+  watchFields();
+  initialErrors();
+  const comment = ticket.elements.comment;
+  check(document.activeElement === comment && comment.required && comment.closest("details").open
+    && comment.ariaDescribedByElements.length === 2, "Restored Other comment with error and help");
+  const radios = ticket.querySelectorAll(".segments label > input[type=radio][name=answer]");
+  check(radios.length === 3 && radios[2].checked && radios[2].getAttribute("aria-describedby") === "question"
+    && byId("answer").ariaLabelledByElements[0].textContent === "Answer", "Saved Boolean answer");
+  radios[1].click();
+  check(!comment.required && !comment.ariaInvalid && values(ticket).join() === "No", "Clear stale error");
+  ticket.reset();
+  await Promise.resolve();
+  check(comment.required && values(ticket).join() === "Other", "Reset restores required comment");
+  const options = empty.querySelectorAll(".segments label > input[type=radio][name=answer]");
+  check(options.length === 6 && !values(empty).length, "Initially unanswered, prompt excluded");
+  options[3].click();
+  check(empty.checkValidity() && values(empty).join() === "Other", "Supplied Other stays distinct");
+  options[5].click();
+  check(empty.elements.comment.required, "Built-in alternative");
+  empty.reset();
+  await Promise.resolve();
+  check(!values(empty).length && !empty.elements.comment.required, "Reset to unanswered");
+
+  const send = byId("send");
+  const skip = byId("no-answer");
+  const update = () => { send.disabled = false; interview.controls(false); };
+  const interview = interviewComposer(composer, update, () => {});
+  const data = {
+    round: "one", questionsHtml: ["Enabled?", "Which format?", "Any details?"],
+    usage: "", fields: [
+      { type: "BOOLEAN", options: [], other: "Other" },
+      { type: "CHOICE", options: ["CSV", "JSON", "XML", "PDF", "TSV", "HTML"], other: "Other" },
+      { type: "TEXT", options: ["Example"], recommendation: "Initial" }
+    ]
+  };
+  const show = () => { interview.show(data, false); update(); };
+  const next = () => interview.submit(new FormData(composer));
+  show();
+  const choices = composer.querySelectorAll(".segments input");
+  check(send.disabled && choices.length === 3 && !choices[0].checked, "No default");
+  choices[2].click();
+  check(send.disabled && interview.comment.required, "Explain Other");
+  interview.comment.value = "Alternative";
+  interview.comment.dispatchEvent(new Event("input", { bubbles: true }));
+  choices[2].focus();
+  show();
+  check(!send.disabled && choices[2] === document.activeElement && choices[2].checked, "Refresh");
+  check(!next(), "First step");
+  const large = byId("interview-answer");
+  check(large.matches("select") && large.options.length === 8 && !large.value, "Seven choices plus prompt");
+  skip.click();
+  check(large.disabled && !send.disabled, "Skip");
+  byId("previous-question").click();
+  check(document.activeElement.value === "Other" && interview.comment.value === "Alternative", "Revisit");
+  skip.click();
+  check(!interview.comment.required && composer.querySelector(".segments input:disabled"), "Disabled radios");
+  skip.click();
+  check(interview.comment.required && document.activeElement.value === "Other", "Undo skip");
+  next();
+  check(skip.checked, "Retained skip");
+  next();
+  check(interview.answer.value === "Initial", "Free text recommendation");
+  composer.querySelector(".answer-suggestions button").click();
+  const reply = new FormData(composer);
+  check(interview.submit(reply) && reply.getAll("answer").join() === "Other,No answer,Example"
+    && reply.getAll("comment").join() === "Alternative,,"
+    && reply.getAll("skipped").join() === "false,true,false"
+    && [...reply.keys()].every(key => !key.startsWith("choice-")), "One answer for each question");
+  interview.show({ ...data, round: "two" }, false);
+  update();
+  check(send.disabled && !interview.comment.value && composer.querySelector(".segments")
+    && !composer.querySelector("input:checked"), "New round starts unanswered");
+  document.querySelector("output").textContent = "Passed";
+</script>

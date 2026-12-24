@@ -1,4 +1,7 @@
+import { clearFieldError } from "./field-errors.js";
+import { openDialog } from "./dialogs.js";
 import { beginModal } from "./modal-progress.js";
+import { saveAttachment } from "./restart-forms.js";
 
 const form = document.querySelector("#publishing");
 const status = form.querySelector("#publishing-status");
@@ -28,6 +31,7 @@ form.dataset.saveInPlace = "";
 function showField(field, visible) {
   field.closest(".settings-row").hidden = !visible;
   field.disabled = !visible;
+  if (!visible) clearFieldError(field);
 }
 
 function values() {
@@ -53,11 +57,13 @@ let savedDestination = destination.value;
 let savedRepository = repository.value;
 updateFields();
 let baseline = values();
-form.addEventListener("input", () => {
+function edited() {
   updateFields();
   updateHomepage();
   status.textContent = values() !== baseline ? "Unsaved changes" : "";
-});
+}
+form.addEventListener("input", edited);
+form.addEventListener("reset", () => queueMicrotask(edited));
 form.addEventListener("canai-saved", ({ detail }) => {
   form.elements.publishBlog.defaultChecked = detail.has("publishBlog");
   savedDestination = destination.value;
@@ -110,7 +116,7 @@ function showReview(result) {
   }));
   notice.textContent = "";
   confirmation = result.key;
-  dialog.showModal();
+  openDialog(dialog, { focus: dialog.querySelector("#homepage-cancel"), opener: review });
 }
 
 async function setup(path, progress, key) {
@@ -151,6 +157,23 @@ async function setup(path, progress, key) {
     updateHomepage();
   }
 }
+
+download.addEventListener("click", async event => {
+  event.preventDefault();
+  if (busy || download.hidden) return;
+  busy = true;
+  const { finish } = beginModal("Preparing setup files…", download);
+  notice.textContent = "";
+  try {
+    await saveAttachment(await fetch(download.href, { cache: "no-store", redirect: "error" }));
+  } catch {
+    notice.classList.add("board-form-error");
+    notice.textContent = "Could not download setup files. Check your connection and try again.";
+  } finally {
+    busy = false;
+    finish();
+  }
+});
 
 create.addEventListener("click", () => setup("", "Creating homepage…"));
 review.addEventListener("click", () => setup("/review", "Checking the default branch…"));

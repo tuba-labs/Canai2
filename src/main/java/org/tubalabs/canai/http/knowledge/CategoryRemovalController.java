@@ -17,6 +17,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.memories.CategoryContents;
 import org.tubalabs.canai.board.memories.CategoryRemoval;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
@@ -62,7 +63,7 @@ class CategoryRemovalController {
     try {
       final boolean move = action.equals("move");
       if (!move && !confirm) {
-        throw new IllegalArgumentException("Confirm deletion before continuing.");
+        throw new InvalidSetting("confirm", "Confirm deletion before continuing.");
       }
       final CategoryRemoval removal = new CategoryRemoval(tickets.forBoard(board),
           knowledge.forBoard(board));
@@ -74,10 +75,12 @@ class CategoryRemovalController {
       return new ModelAndView("redirect:/r/{id}/knowledge/categories");
     } catch (final MemoryReviewConflict e) {
       return KnowledgePage.error(review(id, session, category), HttpStatus.CONFLICT,
-          e.getMessage());
+          e.getMessage()).addObject("errorForm", "category-" + action);
     } catch (final IllegalArgumentException e) {
       return KnowledgePage.error(review(id, session, category), HttpStatus.BAD_REQUEST,
-          e.getMessage()).addObject("destination", destination);
+          e.getMessage()).addObject("destination", destination)
+          .addObject("errorForm", "category-" + action)
+          .addObject("field", InvalidSetting.fieldOf(e).orElse(null));
     } catch (final IOException | UncheckedIOException | TicketStorageException e) {
       return KnowledgePage.unavailable(page.view(board, session, "removal"), e);
     }

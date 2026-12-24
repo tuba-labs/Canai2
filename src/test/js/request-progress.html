@@ -132,6 +132,54 @@
   second();
   check(!bar(), "Strip still present");
 
+  const { setupBoardActions } = await import("/board-actions.js");
+  const board = document.createElement("section");
+  board.innerHTML = `
+    <button id="cancel-statistics" hidden>Cancel</button>
+    <form id="approve-tests" method="post">
+      <input name="selected" type="checkbox" checked value="first">
+      <button type="submit" value="statistics">View statistics</button>
+    </form>
+    <dialog id="test-approval"><h2></h2><p role="status"></p><ul></ul></dialog>
+    <span id="board-activity" role="status"></span>
+    <article data-board-card="ticket">
+      <div class="ticket-card-progress"><span data-step-elapsed>1s</span>
+        <span class="activity-status">Testing</span></div>
+    </article>
+    <a class="investigation-card"><strong>Chat</strong><b data-chat="one"></b>
+      <div class="ticket-card-progress"><span class="activity-status">Reading</span></div>
+    </a>`;
+  document.body.append(board);
+  setupBoardActions(board, mutate);
+  const stats = board.querySelector("[value=statistics]");
+  const stop = board.querySelector("#cancel-statistics");
+  const view = new SubmitEvent("submit", {bubbles: true, cancelable: true, submitter: stats});
+  stats.form.dispatchEvent(view);
+  check(!view.defaultPrevented && !bar() && !modal(), "Keep native statistics navigation");
+  const duplicate = new SubmitEvent("submit", {bubbles: true, cancelable: true, submitter: stats});
+  stats.form.dispatchEvent(duplicate);
+  check(duplicate.defaultPrevented, "Repeated statistics request");
+  await rendered(() => bar() && !stop.hidden);
+  check(bar() && !stop.hidden && !document.querySelector(":modal"), "Statistics should be disposable");
+  let stopped = false;
+  window.stop = () => { stopped = true; };
+  stop.focus();
+  stop.click();
+  check(stopped && stop.hidden && !bar() && document.activeElement === stats, "Cancel statistics");
+  const { announceActivity } = await import("/board-progress.js");
+  const next = board.cloneNode(true);
+  next.querySelector("[data-step-elapsed]").textContent = "6s";
+  announceActivity(board, next);
+  const activity = board.querySelector("#board-activity");
+  check(!activity.textContent, "Do not announce timer changes");
+  const [ticketWork, chatWork] = next.querySelectorAll(".activity-status");
+  ticketWork.textContent = "Checking the board";
+  chatWork.textContent = "Reviewing suggestions";
+  announceActivity(board, next);
+  check(activity.textContent.includes(ticketWork.textContent)
+    && activity.textContent.includes(chatWork.textContent), "Announce changed work on both cards");
+  board.remove();
+
   session = Promise.withResolvers();
   const button = form.querySelector("button");
   button.focus();
@@ -153,6 +201,24 @@
   if (document.activeElement !== button) await new Promise(requestAnimationFrame);
   check(!form.inert && form.querySelector("[data-submit-error]") && !modal()
     && document.activeElement === button, "Form error cleanup failed");
+
+  const receipt = Promise.withResolvers();
+  const response = new Response("saved", {headers: {"X-Canai-Location": "/saved"}});
+  const readingReceipt = requested("save-body");
+  response.text = () => {
+    started.dispatchEvent(new Event("save-body"));
+    return receipt.promise;
+  };
+  form.action = "/saved";
+  const fetchRequest = window.fetch;
+  window.fetch = (url, options) => url === "/saved" ? response : fetchRequest(url, options);
+  form.requestSubmit();
+  await readingReceipt;
+  check(form.inert && modal(), "Save receipt body still pending");
+  receipt.resolve("saved");
+  await rendered(() => !form.inert);
+  window.fetch = fetchRequest;
+  check(!form.inert && !modal() && !form.querySelector("[data-submit-error]"), "Save did not finish");
 
   dialog.showModal();
   const editing = requested("/edit");
@@ -259,7 +325,13 @@
   }
   const firstVisit = reopen();
   await rendered(() => panel.querySelector("button"));
-  const approve = panel.querySelector("button");
+  const approve = panel.querySelector(".primary-action");
+  const [reject, changes, last] = panel.querySelectorAll("button");
+  check(reject.classList.contains("review-reject") && changes.textContent === "Request changes"
+    && last === approve && approve.textContent === "Approve ticket creation", "Review order");
+  changes.click();
+  check(changes.textContent === "Send changes" && document.activeElement === panel.querySelector("textarea"),
+    "Request changes opens feedback before sending");
   const approving = requested(location.pathname + "/creation/order");
   approve.click();
   approve.click();

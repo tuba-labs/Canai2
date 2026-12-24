@@ -10,6 +10,7 @@ import java.util.Base64;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.MemoryCacheImageInputStream;
+import org.tubalabs.canai.board.InvalidSetting;
 
 final class TabImage {
   static final int MAX_BYTES = 2 * 1024 * 1024;
@@ -20,7 +21,7 @@ final class TabImage {
 
   static String encode(byte[] bytes) {
     if (bytes.length > MAX_BYTES) {
-      throw new IllegalArgumentException("Choose a tab image up to 2 MiB.");
+      throw new InvalidSetting("tabImage", "Choose a tab image up to 2 MiB.");
     }
     try (final MemoryCacheImageInputStream input =
         new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
@@ -47,7 +48,8 @@ final class TabImage {
         reader.dispose();
       }
     } catch (final IOException | RuntimeException e) {
-      throw new IllegalArgumentException("Choose a valid PNG or JPEG up to 2048 × 2048 pixels.", e);
+      throw new InvalidSetting("tabImage",
+          "Choose a valid PNG or JPEG up to 2048 × 2048 pixels.", e);
     }
   }
 

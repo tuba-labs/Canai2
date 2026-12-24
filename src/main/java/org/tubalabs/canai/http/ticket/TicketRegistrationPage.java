@@ -89,6 +89,7 @@ class TicketRegistrationPage {
     return view
         .addObject("board", board)
         .addObject("form", form)
+        .addObject("yoloExecution", "YOLO".equals(form.ticketType()))
         .addObject("discoveryKey", java.util.UUID.randomUUID())
         .addObject("ticketToken", FormToken.forSession(session))
         .addObject("titleMaxLength", TicketFields.TITLE_MAX_LENGTH)

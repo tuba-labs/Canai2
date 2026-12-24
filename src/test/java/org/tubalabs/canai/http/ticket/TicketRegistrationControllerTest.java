@@ -122,6 +122,7 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
 import org.tubalabs.canai.board.ticket.history.TicketPreparationDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
@@ -190,6 +191,7 @@ import org.tubalabs.canai.integration.notification.Notification;
 
 @Tag("automated-integration")
 @SpringBootTest
+@DirtiesContext
 @AutoConfigureMockMvc
 @Import(InMemoryBoards.class)
 class TicketRegistrationControllerTest {
@@ -523,10 +525,10 @@ class TicketRegistrationControllerTest {
     store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true,
         "Plan", request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
     store.input().reviewYolo(id, running.version(), "Open spreadsheet", request.id());
-    mvc.perform(localRequest(get(detail))).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Approve unrestricted execution")))
-        .andExpect(content().string(containsString("Request changes")))
-        .andExpect(content().string(containsString("Reject</button>")));
+    final String plan = mvc.perform(localRequest(get(detail))).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(plan).containsSubsequence("Review plan", "hidden disabled", "Reject</button>",
+        "Request changes", "Approve unrestricted execution");
     final TicketDbo test = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
         .toBuilder().status(TicketStatus.TEST).ticketSubState(Optional.empty()).build());
     final UUID goal = store.goals().list(id, false).getFirst().id();
@@ -1005,10 +1007,11 @@ class TicketRegistrationControllerTest {
     final MvcResult review = mvc.perform(get(detail).header("Host", "board.test"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("survives restarts and expires one hour")))
-        .andExpect(content().string(containsString("Request changes")))
-        .andExpect(content().string(containsString("Reject</button>")))
         .andExpect(content().string(not(containsString("Draft recovery ticket"))))
         .andExpect(content().string(containsString("name=\"destructive\""))).andReturn();
+    assertThat(review.getResponse().getContentAsString()).containsSubsequence(
+        "Review maintenance plan", "hidden disabled", "Reject</button>", "Request changes",
+        "Approve maintenance plan");
     final String digest = (String) review.getModelAndView().getModel().get("planDigest");
     final String action = detail + "/maintenance/review";
     final MockHttpServletRequestBuilder submit = withToken(post(action), review)
@@ -2370,7 +2373,7 @@ class TicketRegistrationControllerTest {
       if (step == steps.PREPARATION_FAILED || step == steps.AWAITING_ACCEPTANCE) {
         assertThat(html).contains("Open release candidate").doesNotContain("<progress");
       } else {
-        assertThat(html).containsSubsequence("id=\"release-phase\"",
+        assertThat(html).containsSubsequence("id=\"release-phase\" role=\"status\"",
             "<progress aria-labelledby=\"release-phase\"></progress>", "Refresh status");
       }
     }
@@ -3197,6 +3200,7 @@ class TicketRegistrationControllerTest {
     assertThat(rows).contains("4 exchanges", "$5.93", "(incomplete)", "1,104,950 tokens",
         "Saved pricing", "$5.92", "Reasoning effort HIGH", "gpt-6.2-sol", "gpt-6.3-astra",
         "All input treated as uncached", "Pricing unknown.", "Failed", "unlisted")
+        .containsSubsequence("class=\"stat-scroll\"", "<table>", "USD per million", "</table>")
         .doesNotContain("Private draft", "Retrospective", "$0.004");
   }
 
@@ -3520,7 +3524,9 @@ class TicketRegistrationControllerTest {
     final MockHttpSession session = new MockHttpSession();
     final MvcResult initial = mvc.perform(get(path).session(session)).andExpect(status().isOk())
         .andReturn();
-    assertThat(initial.getResponse().getContentAsString()).contains("id=\"candidate-filter\"")
+    assertThat(initial.getResponse().getContentAsString()).containsSubsequence(
+            "id=\"candidate-filter\"", "class=\"segments\"", "role=\"radiogroup\"",
+            "value=\"All\" checked", "value=\"RC\"", "value=\"Non-RC\"")
         .doesNotContain("In release candidate");
 
     final TicketId id = release.id();
@@ -3579,6 +3585,9 @@ class TicketRegistrationControllerTest {
     final MvcResult page = mvc.perform(get(path + "/new")).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString())
         .contains("Ready for RC warnings", "Manual testing is incomplete", ticket.title())
+        .containsPattern("<button[^>]*class=\"secondary-action\"[^>]*>Save draft</button>")
+        .containsPattern("<button[^>]*class=\"primary-action\"[^>]*>Start release</button>")
+        .containsSubsequence(">Save draft</button>", ">Start release</button>")
         .doesNotContain("Resolve these tickets", "Ready for history")
         .doesNotContainPattern("<button[^>]*disabled[^>]*>Start release");
     final MvcResult saved = mvc.perform(releaseSubmit(page, path).param("commitId", head)
@@ -3616,7 +3625,13 @@ class TicketRegistrationControllerTest {
     final String after = mvc.perform(get(candidate)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(after).contains("Empty file", "1 failed goal", "1 incomplete goal",
-        "Approve RC", "Reject RC").doesNotContain("disabled>Approve RC");
+        "Rejection publishes the test report", "Approval publishes the test report")
+        .containsSubsequence("secondary-action review-reject", ">Reject RC</button>",
+            "primary-action", ">Approve RC</button>")
+        .doesNotContainPattern("<button[^>]*disabled[^>]*>Approve RC")
+        .containsSubsequence("role=\"radiogroup\" aria-labelledby=\"scope-label\"",
+            "name=\"scope\" value=\"ALL\" checked>All", "name=\"scope\" value=\"AI\">AI only",
+            "name=\"scope\" value=\"MANUAL\">Manual only");
     assertThatThrownBy(() -> store.tickets().saveTicket(ticket.toBuilder()
         .status(TicketStatus.RUNNING).ticketSubState(Optional.of(
             TicketStatus.RUNNING.substate().IMPLEMENTING)).build()))
@@ -3651,6 +3666,9 @@ class TicketRegistrationControllerTest {
     final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
     final String detail = "/r/release-edit/tickets/" + id;
     final MvcResult edit = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
+    assertThat(edit.getResponse().getContentAsString())
+        .containsPattern("<button[^>]*class=\"primary-action\"[^>]*>Save changes</button>")
+        .doesNotContain(">Start release</button>", ">Save draft</button>");
     mvc.perform(withToken(post(detail + "/release-candidate/edit"), edit).param("version", "1")
             .param("commitId", commit).param("targetBranch", "stable").param("tagName", "v1.3"))
         .andExpect(redirectedUrl(detail));
@@ -3742,6 +3760,7 @@ class TicketRegistrationControllerTest {
             .param("priority", "MEDIUM").param("goals", goal))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString(goal)))
+        .andExpect(content().string(containsString("data-error-for=\"ticket-attachments\"")))
         .andExpect(content().string(containsString("Attach the referenced files")));
   }
 
@@ -4366,6 +4385,89 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void restoresOnlyTheCurrentQuestionAndSafeFeedbackText(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("draft-input", "Drafts", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("draft-input").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo initial = store.tickets().createTicket(new TicketDraft("Export", "",
+        TicketPriority.MEDIUM, true, engine, engine));
+    final TicketDbo running = store.tickets().saveTicket(initial.toBuilder()
+        .status(TicketStatus.RUNNING).build());
+    final TicketInputDbo round = store.input().requestQuestions(running.id(), running.version(),
+        List.of(new InputQuestion("Include totals?", InputQuestion.Type.BOOLEAN, List.of()),
+            new InputQuestion("Which columns?")), Optional.empty(), Optional.empty(),
+        Optional.empty());
+    final String path = "/r/draft-input/tickets/" + running.id();
+    final String question = path + "/input/" + round.id() + "/questions/"
+        + store.inputQuestions().list(running.id(), round.id()).getFirst().id();
+    final String version = Long.toString(round.ticketVersion());
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    final MvcResult missing = mvc.perform(withToken(post(question), page).param("version", version)
+        .param("answer", "Other").param("comment", "  "))
+        .andExpect(flash().attribute("feedbackField", "comment")).andReturn();
+    assertThat(mvc.perform(get(path).flashAttrs(missing.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).containsOnlyOnce("Other</textarea>")
+        .contains("data-feedback-field=\"comment\"", "Add a comment to explain");
+    final MvcResult invalid = mvc.perform(withToken(post(question), page).param("version", version)
+        .param("comment", "Keep <draft>").param("answer", "Maybe"))
+        .andExpect(flash().attribute("feedbackField", "answer")).andReturn();
+    assertThat(mvc.perform(get(path).flashAttrs(invalid.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).containsOnlyOnce("Keep &lt;draft&gt;</textarea>")
+        .contains("data-feedback-field=\"answer\"");
+    final MvcResult upload = mvc.perform(withToken(multipart(path + "/comments")
+            .file(new MockMultipartFile("attachments", "private.txt", "text/plain", new byte[]{1})),
+        page).param("version", version).param("attachmentIds", "invalid")
+        .param("comment", "Unsaved comment").param("password", "private-value")).andReturn();
+    assertThat(upload.getFlashMap().toString()).doesNotContain("private.txt", "private-value",
+        (String) page.getModelAndView().getModel().get("ticketToken"));
+    assertThat(mvc.perform(get(path).flashAttrs(upload.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).containsOnlyOnce("Unsaved comment</textarea>")
+        .contains("Choose your files again").doesNotContain("data-feedback-field=", "private.txt");
+    mvc.perform(withToken(post(question), page).param("version", version).param("answer", "No"))
+        .andExpect(flash().attributeExists("ticketFeedbackSaved"))
+        .andExpect(flash().attributeCount(1));
+    final MvcResult stale = mvc.perform(withToken(post(question), page).param("version", "0")
+        .param("answer", "Yes").param("comment", "Stale draft")).andReturn();
+    assertThat(mvc.perform(get(path).flashAttrs(stale.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).contains("No</textarea>", "The ticket changed")
+        .doesNotContain("Stale draft", "data-feedback-draft");
+  }
+
+  @Test
+  void restoresVerdictAndCommentOnlyForTheOpenIteration(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("draft-goal", "Test drafts", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("draft-goal").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Test this", "",
+        TicketPriority.MEDIUM, true, engine, engine));
+    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.TEST).build());
+    final String path = "/r/draft-goal/tickets/" + ticket.id();
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    final MvcResult blank = mvc.perform(withToken(post(path + "/goals/first"), page)
+        .param("responseVersion", "1").param("goal", " ")).andReturn();
+    mvc.perform(get(path).flashAttrs(blank.getFlashMap()))
+        .andExpect(content().string(containsString("data-feedback-field=\"goal\"")));
+    store.goals().addFirstTestGoal(ticket.id(), 1, "Tester", "Check export");
+    final UUID goal = store.goals().list(ticket.id(), false).getFirst().id();
+    final String verdict = path + "/goals/" + goal + "/verdict";
+    final MvcResult rejected = mvc.perform(withToken(post(verdict), page)
+        .param("responseVersion", "1").param("result", "FAILED")
+        .param("comment", "Review ${attachment:" + UUID.randomUUID() + "}")).andReturn();
+    assertThat(mvc.perform(get(path).flashAttrs(rejected.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).contains("Review ${attachment:", "Result · Not tested")
+        .containsPattern("value=\"FAILED\"[^>]*aria-pressed=\"true\">No");
+    assertThat(store.testResponses().find(ticket.id(), goal, 1)).isEmpty();
+    final MvcResult stale = mvc.perform(withToken(post(verdict), page)
+        .param("responseVersion", "2").param("result", "FAILED")
+        .param("comment", "Wrong iteration")).andReturn();
+    assertThat(mvc.perform(get(path).flashAttrs(stale.getFlashMap())).andReturn().getResponse()
+        .getContentAsString()).doesNotContain("Wrong iteration", "data-feedback-draft")
+        .containsPattern("value=\"FAILED\"[^>]*aria-pressed=\"false\">No");
+  }
+
+  @Test
   void savesAndEditsIndividualAnswersUntilTheRoundResumes(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
       throws Exception {
@@ -4505,6 +4607,52 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("implementationEngine-effort-error")))
         .andExpect(content().string(containsString("Choose categories from this board")));
     assertThat(services(boards, all, "unknown").listActive()).isEmpty();
+  }
+
+  @Test
+  void linksTicketErrorsToEditableFields(@Autowired MockMvc mvc) throws Exception {
+    registerBoard("field-errors", "Field errors", true);
+    final String path = "/r/field-errors/";
+    final MvcResult page = mvc.perform(get(path + "tickets/new")).andReturn();
+    mvc.perform(submit(page, "field-errors").param("title", "Check source")
+            .param("ticketType", "MAINTENANCE").param("scope", "REPOSITORY")
+            .param("resource", "https://example.invalid/private-file").param("priority", "LOW"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Enter a valid file path")))
+        .andExpect(content().string(not(containsString("example.invalid/private-file"))));
+    mvc.perform(submit(page, "field-errors").param("title", "Check steps")
+            .param("ticketType", "SEQUENTIAL").param("ready", "bad").param("priority", "LOW"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"description\"")))
+        .andExpect(content().string(containsString("data-error-for=\"ready\"")))
+        .andExpect(content().string(containsString(
+            "data-error-for=\"subtasks\">Add at least one subtask.")));
+    mvc.perform(submit(page, "field-errors").param("title", "Check links").param("priority", "LOW")
+            .param("designEngine.harness", "codex").param("implementationEngine.harness", "codex")
+            .param("dependsOn", "CA-261219-ABC234"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"dependency-search\"")))
+        .andExpect(content().string(containsString("Missing prerequisite")));
+  }
+
+  @Test
+  void linksTemplateErrorsWithoutLosingIncludedFields(@Autowired MockMvc mvc) throws Exception {
+    registerBoard("template-errors", "Template errors", true);
+    final String path = "/r/template-errors/ticket-templates";
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    mvc.perform(withToken(post(path), page).param("templateName", "Example")
+            .param("included", "branchSuffix", "aiTests").param("branchSuffix", "INVALID!")
+            .param("aiTests", "true"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"branchSuffix\"")))
+        .andExpect(content().string(containsString("value=\"INVALID!\"")))
+        .andExpect(content().string(matchesPattern("(?s).*value=\"aiTests\"[^>]*checked.*")));
+    mvc.perform(withToken(post(path), page).param("templateName", "Example")
+            .param("included", "scope", "resource").param("scope", "REPOSITORY")
+            .param("resource", "https://example.invalid/private-file"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"resource\"")))
+        .andExpect(content().string(not(containsString("example.invalid/private-file"))));
   }
 
   @Test

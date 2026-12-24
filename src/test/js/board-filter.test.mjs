@@ -131,6 +131,16 @@ test("context uses cached fields only, even with an empty or incomplete index", 
   assert.equal(requests.mock.callCount(), 0);
 });
 
+test("context identifies the field that needs correcting", async () => {
+  const { signal } = new AbortController();
+  assert.equal((await filterContext([], { query: "[", regex: true }, signal)).field, "query");
+  const incomplete = { kind: "ticket", id: "id", categories: [], body: [] };
+  const unavailable = await filterContext([incomplete], { query: "id" }, signal);
+  assert.deepEqual(unavailable, { error: "Search unavailable." });
+  const reversed = { query: "", from: "2026-12-20", through: "2026-12-19" };
+  assert.equal((await filterContext([], reversed, signal)).field, "through");
+});
+
 test("context intersects archive, status and inclusive dates after expanding ID matches", async () => {
   const ticket = { kind: "ticket", title: "Work", body: [], categories: [], status: "DONE",
     created: "2026-12-20", archived: true };

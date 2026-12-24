@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.tubalabs.canai.board.ticket.InvalidFeedbackField;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -53,7 +54,7 @@ public final class FileGoals implements TicketGoalService {
   @Override
   public void addFirstTestGoal(TicketId ticket, int iteration, String userId, String text) {
     if (text.isBlank()) {
-      throw new IllegalArgumentException("Enter a testable goal.");
+      throw new InvalidFeedbackField("goal", "Enter a testable goal.");
     }
     board.at(ticket, directory -> {
       final TicketMetadata state = board.metadata(directory);

@@ -15,13 +15,19 @@ public record DeepDreamDbo(boolean categories, boolean product, boolean instruct
                            boolean lessons) {
   public static DeepDreamDbo selected(Set<Kind> kinds, boolean emptyCatalog) {
     if (kinds.isEmpty() || kinds.equals(Set.of(Kind.PRODUCT))) {
-      throw new IllegalArgumentException("Select Categories, Category instructions or Lessons.");
+      throw new InvalidSelection("Select Categories, Category instructions or Lessons.");
     }
     if (emptyCatalog && !kinds.contains(Kind.CATEGORY)) {
-      throw new IllegalArgumentException("Select Categories to organize the first findings.");
+      throw new InvalidSelection("Select Categories to organize the first findings.");
     }
     return new DeepDreamDbo(kinds.contains(Kind.CATEGORY), false,
         kinds.contains(Kind.INSTRUCTIONS), kinds.contains(Kind.LESSON));
+  }
+
+  public static final class InvalidSelection extends IllegalArgumentException {
+    private InvalidSelection(String message) {
+      super(message);
+    }
   }
 
   boolean includes(Kind kind) {

@@ -35,6 +35,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -75,6 +76,7 @@ import org.tubalabs.canai.integration.git.GitInvestigation;
 
 @Tag("automated-integration")
 @SpringBootTest
+@DirtiesContext
 @AutoConfigureMockMvc
 class BoardSetupControllerTest {
   private static final String HEAD = "a".repeat(40);
@@ -163,6 +165,33 @@ class BoardSetupControllerTest {
   }
 
   @Test
+  void restoresBranchAndDiscoveryEditsOnRecoverableRedirects() throws Exception {
+    heads.put("staging", "b".repeat(40));
+    mvc.perform(get(setup + "/review").session(session).param("testing", "")
+            .param("newTesting", "bad..name").param("source", "staging"))
+        .andExpect(redirectedUrl(setup)).andExpect(flash().attribute("setupField", "newTesting"));
+    final String retry = mvc.perform(get(setup).session(session)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(retry).contains("value=\"bad..name\"", "data-error-for=\"newTesting\"")
+        .containsSubsequence("id=\"source\"", "value=\"staging\"", "selected", "b".repeat(40));
+    mvc.perform(get(setup + "/review").session(session).param("testing", "")
+            .param("newTesting", "develop").param("source", "gone"))
+        .andExpect(redirectedUrl(setup)).andExpect(flash().attribute("setupField", "source"));
+    mvc.perform(get(setup).session(session))
+        .andExpect(content().string(containsString("value=\"develop\"")));
+
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("staging")).build());
+    mvc.perform(finish().param("choices", "LESSON", "INSTRUCTIONS"))
+        .andExpect(redirectedUrl(setup + "/discovery"))
+        .andExpect(flash().attribute("selectionError", true));
+    final String discovery = mvc.perform(get(setup + "/discovery").session(session))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(discovery).containsSubsequence("value=\"INSTRUCTIONS\"", "checked=\"checked\"",
+        "value=\"LESSON\"", "checked=\"checked\"");
+  }
+
+  @Test
   void preservesOtherSettingsAndKnowledgeWhenRerun() throws Exception {
     heads.put("qa", HEAD);
     final MemoryService catalog = knowledge.forBoard(board);
@@ -246,7 +275,17 @@ class BoardSetupControllerTest {
     Files.writeString(boards.sourceCheckoutDirectory(board).resolveSibling("blog-settings.yml"),
         "repository: " + board.gitPath() + "\npublish: true\ndetails: false\n");
     final String reviewPage = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
-    assertThat(reviewPage).contains("Create", "Accept and publish", "Public summary");
+    assertThat(reviewPage).containsSubsequence("hidden disabled", "Public summary",
+        "Accept and publish", "Create privately");
+    final DreamReviewDbo proposal = report.reviews().stream().filter(DreamReviewDbo::proposal)
+        .findFirst().orElseThrow();
+    mvc.perform(post(path + "/" + proposal.run() + "/" + proposal.id()).session(session)
+        .header("X-Canai-Form", "1").param("settingsToken", FormToken.forSession(session))
+        .param("choice", "RENAME").param("newName", "Filters").param("advance", "true")
+        .param("revision", report.groups().getFirst().revision()))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"newName\"")));
+    assertThat(catalog.listCategories()).isEmpty();
     for (final DreamReviewDbo row : report.reviews()) {
       final String action = path + "/" + row.run() + "/" + row.id();
       mvc.perform(post(action).session(session)

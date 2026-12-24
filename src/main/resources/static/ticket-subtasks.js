@@ -1,3 +1,5 @@
+import { clearFieldError, showFieldError } from "./field-errors.js";
+
 const pageSize = 50;
 
 function titles(text) {
@@ -18,22 +20,15 @@ export function setupSubtasks(group) {
   let invalid;
 
   function clearError() {
-    error.hidden = true;
-    if (invalid) {
-      invalid.removeAttribute("aria-invalid");
-      if (invalid === description) invalid.removeAttribute("aria-describedby");
-      else invalid.setAttribute("aria-describedby", "item-help");
-      invalid = null;
-    }
+    clearFieldError(add);
+    if (invalid) clearFieldError(invalid);
+    invalid = null;
   }
 
   function showError(field, message) {
     clearError();
     invalid = field;
-    field.setAttribute("aria-invalid", "true");
-    field.setAttribute("aria-describedby", error.id);
-    error.textContent = message;
-    error.hidden = false;
+    showFieldError(field, message, error);
     field.focus();
   }
 
@@ -122,6 +117,12 @@ export function setupSubtasks(group) {
   });
 
   // Submit a single field even when only one page of a large plan is mounted.
+  source.form.addEventListener("reset", event => queueMicrotask(() => {
+    if (event.defaultPrevented) return;
+    clearError();
+    names = titles(source.value);
+    render(0);
+  }));
   source.form.addEventListener("formdata", ({ formData }) => {
     if (!source.disabled) formData.set(source.name, names.join("\n"));
   });

@@ -142,6 +142,8 @@
               <th:block th:unless="${writeProtected}">
                 <div th:replace="~{fragments/markdown :: editor(
                   'ticket-description', 'description', ${form.description}, 'ticket-description-label')}"></div>
+                <p class="settings-note field-error" data-error-for="description"
+                   th:if="${#fields.hasErrors('description')}">Enter shared instructions.</p>
               </th:block>
               <th:block th:if="${writeProtected}">
                 <div th:replace="~{fragments/markdown :: viewer(${form.description})}"></div>
@@ -194,7 +196,7 @@
                       th:attr="aria-invalid=${invalid ? 'true' : null},
                                aria-describedby=${invalid ? 'ticket-priority-error' : null}">
                 <button type="button"><selectedcontent></selectedcontent></button>
-                <option value="" disabled selected th:if="${invalid}">Choose a priority</option>
+                <option value="" disabled selected data-prompt th:if="${invalid}">Choose a priority</option>
                 <option th:each="level : ${priorities}" th:value="${level.name()}"
                         th:selected="${!invalid && form.priority == level.name()}">
                   [[${#strings.capitalize(#strings.toLowerCase(level.name()))}]]
@@ -210,7 +212,7 @@
             <div class="settings-control">
               <select th:replace="~{fragments/card-color :: picker(${form.color}, 'Automatic', ${writeProtected == true})}"></select>
               <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('color')}">Choose an available color.</p>
-              <p class="settings-note">Automatic uses the first linked category with a color.</p>
+              <p id="ticket-color-help" class="settings-note">Automatic uses the first linked category with a color.</p>
             </div>
           </div>
         </div>
@@ -259,7 +261,7 @@
                 Could not load categories for this board.
               </p>
               <p class="settings-note field-error" role="alert"
-                 th:if="${#fields.hasErrors('categoryIds')}">Choose categories from this board's list.</p>
+                 data-error-for="ticket-category" th:if="${#fields.hasErrors('categoryIds')}">Choose categories from this board's list.</p>
               <p id="ticket-category-error" class="settings-note field-error" role="alert"></p>
               <p data-ticket-category-status class="settings-note" role="status"></p>
             </div>
@@ -321,7 +323,7 @@
               <p class="settings-note field-error" role="status" id="attachment-reselect"
                  th:if="${reselectAttachments}">Select your attachments again before retrying.</p>
               <p class="settings-note field-error" role="alert"
-                 th:if="${attachmentError != null}" th:text="${attachmentError}"></p>
+                 data-error-for="ticket-attachments" th:if="${attachmentError != null}" th:text="${attachmentError}"></p>
             </div>
           </div>
         </section>
@@ -374,11 +376,13 @@
               </label>
               <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${link.value})}" th:text="${link.value}"></a>
             </div>
-            <p class="settings-note field-error" th:if="${dependenciesUnavailable}">
+            <p class="board-form-error" th:if="${dependenciesUnavailable}">
               Could not load prerequisites. Check board storage.
             </p>
             <input type="search" id="dependency-search" autocomplete="off"
                    aria-label="Find a prerequisite" placeholder="Find by ticket ID or title">
+            <p class="settings-note field-error" role="alert" data-error-for="dependency-search"
+               th:if="${dependencyError != null}" th:text="${dependencyError}"></p>
             <div data-targets>
               <div th:each="target : ${dependencyTargets}"
                    th:unless="${(editorTicket != null && target.id == editorTicket.id) ||
@@ -418,7 +422,7 @@
                      title="Use lowercase letters (a–z), digits (0–9) or underscores."
                      autocapitalize="none" autocomplete="off" spellcheck="false"
                      th:attr="aria-invalid=${invalid ? 'true' : null},
-                              aria-describedby=${invalid ? 'ticket-branch-prefix ticket-branch-error'
+                              aria-describedby=${invalid ? 'ticket-branch-prefix ticket-branch-hint ticket-branch-error'
                                                          : 'ticket-branch-prefix ticket-branch-hint'}">
             </div>
             <p class="settings-note" id="ticket-branch-hint">
@@ -465,13 +469,13 @@
             AI tests
           </label>
         </div>
-        <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('ready')}">
+        <p class="settings-note field-error" role="alert" data-error-for="ready" th:if="${#fields.hasErrors('ready')}">
           Choose whether to mark the ticket ready.
         </p>
-        <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('skipDesign')}">
+        <p class="settings-note field-error" role="alert" data-error-for="skipDesign" th:if="${#fields.hasErrors('skipDesign')}">
           Choose whether to skip design.
         </p>
-        <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('aiTests')}">
+        <p class="settings-note field-error" role="alert" data-error-for="aiTests" th:if="${#fields.hasErrors('aiTests')}">
           Choose whether to verify goals with AI.
         </p>
       </div>
@@ -516,7 +520,7 @@
 <script type="module" th:src="@{/board-settings.js}"></script>
 <script type="module" th:src="@{/knowledge-editor.js}" th:if="${productReviews != null}"></script>
 <script type="module" th:src="@{/ticket-dependencies.js}" th:unless="${writeProtected}"></script>
-<script type="module" th:src="@{/ticket-maintenance.js}" th:unless="${writeProtected}"></script>
+<script type="module" th:src="@{/ticket-maintenance.js}"></script>
 <script type="module" th:src="@{/ticket-branch.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-categories.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-goals.js}" th:if="${writeProtected != true || (feedback != null && feedback.aiFailure())}"></script>

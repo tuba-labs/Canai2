@@ -17,11 +17,58 @@ const browser = process.env.CHROME_BIN || [
 const page = "/r/fixture/?filter=open";
 const endpoint = "/r/fixture/tickets/todo-actions";
 
+function boardTemplate(name) {
+  const template = new URL("../../main/resources/templates/board/" + name + ".html", import.meta.url);
+  return readFileSync(template, "utf8");
+}
+
 function fixture(posts, file) {
-  const html = readFileSync(new URL(file, import.meta.url));
-  return createServer(async (request, response) => {
+  let html = readFileSync(new URL(file, import.meta.url), "utf8");
+  if (file === "responsive.html") {
+    const setup = boardTemplate("settings").match(/<dl class="settings-row">[\s\S]*?<\/dl>/);
+    html = html.replace("<!-- setup -->", setup[0]);
+  }
+  if (file === "engine-choices.html" || file === "responsive.html") {
+    const rewrite = boardTemplate("ticket/register")
+      .match(/<dialog id="ticket-rewrite-review"[\s\S]*?<\/dialog>/);
+    html = html.replace("<!-- rewrite -->", rewrite[0]);
+  }
+  if (file === "investigation-progress.html") {
+    const view = boardTemplate("investigation");
+    html = html.replace("<!-- conversation -->", view.slice(view.indexOf('<header class="chat-heading">'),
+      view.indexOf('<dialog th:if="${canAddContext}"')));
+  }
+  if (file === "dashboard.html") {
+    const view = boardTemplate("dashboard");
+    html = html.replace("<!-- dashboard -->", view.slice(view.indexOf("<main"), view.indexOf("</main>") + 7));
+  }
+  if (file === "knowledge-reviews.html") {
+    const audit = boardTemplate("../fragments/knowledge-audit");
+    html = html.replace("<!-- decision -->", audit.match(/<dialog id="audit-decision"[\s\S]*?<\/dialog>/)[0]);
+  }
+  if (file === "suggestions.html") {
+    const card = boardTemplate("investigation").match(/<template id="ticket-proposal"[\s\S]*?<\/template>/);
+    html = html.replace("<!-- card -->", card[0]);
+  }
+  if (file === "investigation-controls.html") {
+    const view = boardTemplate("investigation");
+    html = html.replace("<!-- dialogs -->", view.slice(view.indexOf('<dialog th:if="${canAddContext}"'),
+      view.indexOf('<template id="ticket-proposal"')));
+  }
+  const finished = Promise.withResolvers();
+  const server = createServer(async (request, response) => {
     const url = request.url;
-    if (request.method === "POST") {
+    if (url === "/wait-for-dialogs") {
+      // Keep load pending through real animation frames. Virtual time can finish
+      // before Chrome delivers the close events of successive modal dialogs.
+      const timeout = setTimeout(finished.resolve, 5000);
+      await finished.promise;
+      clearTimeout(timeout);
+      response.writeHead(204).end();
+    } else if (url === "/dialogs-finished") {
+      finished.resolve();
+      response.writeHead(204).end();
+    } else if (request.method === "POST") {
       let body = "";
       for await (const chunk of request) body += chunk;
       posts.push({ url, data: new URLSearchParams(body), guard: request.headers["x-canai-form"] });
@@ -29,6 +76,20 @@ function fixture(posts, file) {
         response.writeHead(204).end();
       } else if (url === "/conflict") {
         response.writeHead(409).end('<p role="alert">The ticket changed.</p>');
+      } else if (url === "/validation") {
+        response.writeHead(400, { "Content-Type": "text/html" }).end(`
+          <p role="alert" class="board-form-error">Unrelated warning</p>
+          <form id="other"><p class="field-error" data-error-for="limit">Wrong form</p></form>
+          <form id="editor" method="post" action="/validation">
+            <p role="alert">Informational warning</p>
+            <input name="branch" aria-invalid="true" aria-describedby="branch-error">
+            <p class="field-error" id="branch-error">Choose another branch.</p>
+            <div class="settings-control">
+              <input name="limit" value="999">
+              <p class="field-error">Enter a smaller number.</p>
+            </div>
+            <p class="board-form-error">The changes were declined.</p>
+          </form>`);
       } else {
         response.writeHead(200, { "X-Canai-Location": page }).end();
       }
@@ -38,7 +99,7 @@ function fixture(posts, file) {
       response.writeHead(200, { "X-Canai-Token": "renewed" }).end(JSON.stringify({
         status: { phase: "NORMAL", instance: "fixture" }, heading: "", detail: ""
       }));
-    } else if (url === "/app.css" || /^\/[a-z-]+\.js$/.test(url)) {
+    } else if (url === "/app.css" || url === "/dashboard.css" || /^\/[a-z-]+\.js$/.test(url)) {
       const file = new URL("../../main/resources/static" + url, import.meta.url);
       const type = url.endsWith(".css") ? "text/css" : "text/javascript";
       response.writeHead(200, { "Content-Type": type }).end(readFileSync(file));
@@ -46,23 +107,110 @@ function fixture(posts, file) {
       response.writeHead(404).end();
     }
   });
+  return { server, waitForDialogs: html.includes('src="/wait-for-dialogs"') };
 }
 
 async function runBrowser(t, file, posts) {
-  const server = fixture(posts, file).listen(0, "127.0.0.1");
+  const { server, waitForDialogs } = fixture(posts, file);
+  server.listen(0, "127.0.0.1");
   t.after(() => server.close());
   await once(server, "listening");
   const profile = mkdtempSync(join(tmpdir(), "canai-forms-"));
   t.after(() => rmSync(profile, { recursive: true, force: true, maxRetries: 3 }));
   const { stdout } = await promisify(execFile)(browser, [
     "--headless=new", "--no-first-run", "--disable-background-networking", "--disable-extensions",
-    "--user-data-dir=" + profile, "--dump-dom", "--virtual-time-budget=5000",
+    "--user-data-dir=" + profile, "--dump-dom",
+    ...(waitForDialogs ? [] : ["--virtual-time-budget=5000"]),
     "http://127.0.0.1:" + server.address().port + page
   ], { windowsHide: true, timeout: 30000 });
   return stdout;
 }
 
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
+
+test("Dashboard groups locally, inspects selected hours and identifies invalid UTC dates", options, async t => {
+  const stdout = await runBrowser(t, "dashboard.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
+test("Dreaming advances only after acceptance and keeps category destinations distinct", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "knowledge-reviews.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts, []);
+});
+
+test("Investigation dialogs preserve context and ticket drafts", options, async t => {
+  const stdout = await runBrowser(t, "investigation-controls.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
+test("suggestion decisions preserve per-type flags and wait for confirmation", options, async t => {
+  const stdout = await runBrowser(t, "suggestions.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
+test("deletion confirmations retain interview warnings and focus across polls", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "dialogs.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts, []);
+});
+
+test("ticket and Investigation interviews restore answers without duplicating fields", options, async t => {
+  const stdout = await runBrowser(t, "interview-answers.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
+test("ticket editors preserve conditional fields and safe template deletion", options, async t => {
+  const stdout = await runBrowser(t, "ticket-editors.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
+test("settings restore deployment and placeholder choices and target grouped errors", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "settings-controls.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts, []);
+});
+
+test("integration settings keep active choices and drafts on rejection", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "integration-settings.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts, []);
+});
+
+test("long controls, actions, progress and rewrite previews fit both themes", options, async t => {
+  const stdout = await runBrowser(t, "responsive.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
+test("engine choices preserve rewrites and independent pricing", options, async t => {
+  const stdout = await runBrowser(t, "engine-choices.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
+test("single choices keep native form semantics when the options change", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "single-choice.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts, []);
+});
+
+test("validation restores field focus and retains help and draft values", options, async t => {
+  const posts = [];
+  const stdout = await runBrowser(t, "form-validation.html", posts);
+  assert.match(stdout, /<output>Passed<\/output>/);
+  assert.deepEqual(posts.map(post => post.url), ["/validation", "/conflict"]);
+  assert.equal(posts[0].data.get("limit"), "18");
+  assert.equal(posts[0].data.get("branch"), "draft");
+});
+
+test("Send and live steering guard delivery and preserve unconfirmed drafts", options, async t => {
+  const stdout = await runBrowser(t, "investigation-progress.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
 
 test("unsafe submissions lock navigation until completion or confirmed background execution", options, async t => {
   const posts = [];

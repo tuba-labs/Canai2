@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
+     data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
+<main class="investigation" data-draft="true" data-board="fixture" data-investigation="chat">
+  <!-- conversation -->
+  <dialog id="ticket-options">
+    <form method="dialog">
+      <details></details><input id="skip-interview" type="checkbox">
+      <input name="automatic" type="checkbox"><input id="ticket-maximum" name="maximum">
+      <input name="interview" type="radio" value="SINGLE" checked>
+      <input name="interview" type="radio" value="BREAKDOWN">
+      <p id="registration-hint"></p><button value="suggest">Suggest</button>
+    </form>
+  </dialog>
+  <output></output>
+</main>
+<script type="module">
+  const q = selector => document.querySelector(selector);
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  function check(ok, message) {
+    q("output").textContent = message;
+    if (!ok) throw Error(message);
+  }
+  window.SharedWorker = window.BroadcastChannel = undefined;
+  Object.defineProperty(navigator, "locks", {value: undefined});
+  const writes = [];
+  const running = {
+    title: "Long investigation title ".repeat(8), revision: "running",
+    preview: {attempt: "attempt"}, progress: {attempt: "attempt", message: "Reading", percent: 0},
+    history: [{id: "one", kind: "CHAT", status: "RUNNING", input: "First message", commit: "",
+      attachments: [], proposals: [], pending: [], live: []}]
+  };
+  let session, reply;
+  window.fetch = async (url, options) => {
+    if (options.method === "POST") {
+      writes.push({url, body: options.body});
+      return reply.promise;
+    }
+    if (url.pathname?.endsWith("/snapshot")) return Response.json(running);
+    if (url === "/session") await session.promise;
+    return Response.json({status: {phase: "NORMAL", instance: "fixture"}, heading: "", detail: ""},
+      {headers: {"X-Canai-Token": "renewed"}});
+  };
+  q("#source-category").remove();
+  q("#chat-message").parentElement.classList.add("markdown-workspace");
+  await import("/investigation.js");
+  const field = q("#chat-message");
+  const send = q("#send");
+  const bar = q("#chat-progress");
+  const modal = () => q(".modal-progress:modal");
+  async function start(text, action) {
+    session = Promise.withResolvers();
+    reply = Promise.withResolvers();
+    field.value = text;
+    field.dispatchEvent(new Event("input", {bubbles: true}));
+    field.focus();
+    const before = writes.length;
+    send.click();
+    await wait(200);
+    check(modal()?.ariaLabel === "Sending message…" && field.readOnly && send.disabled
+      && modal().querySelector("progress:indeterminate")?.ariaLabel
+      && modal().querySelector("[role=status]") && !q(".request-progress")
+      && (bar.hidden || getComputedStyle(bar).visibility === "hidden")
+      && writes.length === before, "Session should have one named modal");
+    modal().requestClose();
+    field.form.requestSubmit();
+    session.resolve();
+    await wait(40);
+    check(modal() && writes.length === before + 1 && writes.at(-1).url.endsWith("/" + action)
+      && writes.at(-1).body.get("text") === text, "Missing or repeated submission");
+  }
+  await start("First message", "messages");
+  reply.resolve(new Response("Review the draft", {status: 400}));
+  await wait(60);
+  check(!modal() && field.value === "First message" && document.activeElement === field
+    && !send.disabled && !field.readOnly && bar.hidden, "Recoverable rejection lost the draft");
+  await start("First message", "messages");
+  const body = Promise.withResolvers();
+  const accepted = new Response("acknowledged", {status: 202});
+  accepted.blob = () => body.promise;
+  reply.resolve(accepted);
+  await wait(100);
+  check(modal() && bar.hidden && field.value, "Headers are not acceptance");
+  body.resolve(new Blob(["acknowledged"]));
+  await wait(100);
+  check(!modal() && !bar.hidden && bar.position === 0 && !send.disabled && !field.value,
+    "Confirmed background work should show its estimate");
+  await start("More context", "steer");
+  check(writes.at(-1).body.get("submission"), "Missing steering receipt ID");
+  reply.reject(new TypeError("Dropped connection"));
+  await wait(100);
+  window.dispatchEvent(new Event("online"));
+  await wait(200);
+  check(!modal() && !q("#chat-unconfirmed").hidden && field.value === "More context"
+    && send.disabled && !bar.hidden && writes.length === 3 && !q(".request-progress"),
+    "Uncertain steering must wait for review without replay");
+  q("#chat-unconfirmed button").click();
+  check(!send.disabled && writes.length === 3 && document.activeElement === field,
+    "Review must return to the draft without sending");
+  q("output").textContent = "Passed";
+</script>
+</html>

@@ -3,8 +3,10 @@
 <body>
 <section class="settings-group" th:fragment="blog" aria-labelledby="blog-title">
   <h2 id="blog-title">Development blog</h2>
-  <p class="board-form-error" role="alert" th:if="${publishingError}" th:text="${publishingError}"></p>
+  <p class="board-form-error" role="alert" th:if="${publishing == null and publishingError != null}" th:text="${publishingError}"></p>
   <form id="publishing" method="post" th:if="${publishing != null}" th:action="|${path}/publishing|">
+    <p class="board-form-error" role="alert" th:if="${publishingError}"
+       th:data-error-for="${publishingField}" th:text="${publishingError}"></p>
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
     <div class="settings-row">
       <span class="settings-label">Public site</span>
@@ -27,16 +29,13 @@
     </div>
     <div class="settings-row">
       <span class="settings-label" id="destination-label">Publishing destination</span>
-      <div class="settings-control" role="radiogroup" aria-labelledby="destination-label"
-           aria-describedby="destination-help">
-        <label class="settings-toggle">
-          <input type="radio" name="blogDestination" value="SOURCE"
-                 th:checked="${blog.separateRepository.empty}"> Source repository
-        </label>
-        <label class="settings-toggle">
-          <input type="radio" name="blogDestination" value="SEPARATE"
-                 th:checked="${blog.separateRepository.present}"> Separate repository
-        </label>
+      <div class="settings-control">
+        <fieldset class="segments" role="radiogroup" aria-labelledby="destination-label">
+          <label><input type="radio" name="blogDestination" value="SOURCE" aria-describedby="destination-help"
+                        th:checked="${blog.separateRepository.empty}">Source repository</label>
+          <label><input type="radio" name="blogDestination" value="SEPARATE" aria-describedby="destination-help"
+                        th:checked="${blog.separateRepository.present}">Separate repository</label>
+        </fieldset>
         <p data-search-description class="settings-note" id="destination-help">
           Switching leaves the old site unchanged permanently. Previously published tickets
           stay there, even after corrections. Only unpublished tickets can join the new site.</p>
@@ -100,12 +99,14 @@
       </div>
     </div>
     <div class="settings-row">
-      <label class="settings-label" for="homepageLink">Homepage links</label>
+      <span class="settings-label" id="link-label">Homepage links</span>
       <div class="settings-control">
-        <select name="homepageLink" id="homepageLink" aria-describedby="link-help">
-          <option th:each="link : ${homepageLinks}" th:value="${link.name()}"
-                  th:selected="${link == blog.homepageLink}" th:text="${link.label}"></option>
-        </select>
+        <fieldset class="segments" id="homepage-links" role="radiogroup" aria-labelledby="link-label">
+          <label th:each="link : ${homepageLinks}">
+            <input type="radio" name="homepageLink" th:value="${link.name()}" aria-describedby="link-help"
+                   th:checked="${link == blog.homepageLink}"><span th:text="${link.label}"></span>
+          </label>
+        </fieldset>
         <p data-search-description class="settings-note" id="link-help">
           Choose where repository links point in new homepage setup files. The blog always
           stays linked. Save first, then create, replace or download the homepage.</p>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<main class="ticket-registration">
+  <form id="ticket-editor" class="settings-editor">
+    <label for="ticket-type">Ticket type</label>
+    <select id="ticket-type" name="ticketType">
+      <option value="IMPLEMENTATION">Implementation</option>
+      <option value="SEQUENTIAL">Sequential subtasks</option>
+      <option value="MICRO_IMPLEMENTATION">Micro implementation<svg class="ticket-type-icon"></svg></option>
+      <option value="YOLO">YOLO</option>
+      <option value="MAINTENANCE">Maintenance</option>
+      <option value="TEST_FEATURE">Test feature</option>
+    </select>
+    <p data-yolo-only id="yolo-warning">Unrestricted access</p>
+    <p data-feature-only>Read-only</p><p data-micro-only>Small changes</p>
+    <div data-maintenance-only>
+      <label for="maintenance-scope">Permitted access</label>
+      <select id="maintenance-scope" name="scope" aria-describedby="access-help">
+        <option value="READ_ONLY">Read only</option>
+        <option value="REPOSITORY">Repository</option>
+        <option value="LOCAL_FILESYSTEM">Local filesystem</option>
+        <option value="HOST">Host</option>
+        <option value="ADMINISTRATOR">Administrator</option>
+        <option value="CODEBASE_MEMORY">Install Codebase Memory</option>
+      </select>
+      <p id="access-help">Review required</p>
+      <label data-maintenance-file>File<input id="maintenance-file" name="resource"></label>
+    </div>
+    <textarea id="ticket-description" name="description">Instructions</textarea>
+    <div data-sequential>
+      <textarea id="subtasks" name="subtasks"></textarea>
+      <div data-subtask-editor hidden>
+        <button type="button" data-add-subtask aria-describedby="item-help">Add subtask</button>
+        <span id="item-help">One per line</span>
+        <p id="subtask-error" hidden></p>
+        <span data-range></span><div class="subtask-list"></div>
+        <template>
+          <details><summary class="subtask-heading"></summary>
+            <input aria-describedby="item-help">
+            <button type="button" data-up></button><button type="button" data-down></button>
+            <button type="button" data-remove></button>
+          </details>
+        </template>
+      </div>
+    </div>
+    <label for="ticket-priority">Priority</label>
+    <select id="ticket-priority" name="priority">
+      <option disabled selected data-prompt>Choose a priority</option>
+      <option value="LOW">Low<span class="ticket-priority-icon" aria-hidden="true">↓</span></option>
+      <option>Medium</option><option>High</option><option>Emergency</option>
+    </select>
+    <label data-implementation-only data-skip-design><input name="skipDesign" type="checkbox">Skip</label>
+    <label data-implementation-only><input name="aiTests" type="checkbox" checked>AI tests</label>
+    <label data-ticket-ready><input name="ready" type="checkbox">Ready</label>
+    <input name="designEngine.harness" value="codex">
+  </form>
+  <div class="template-page">
+    <nav class="template-list"><a aria-current="page">Saved example</a></nav>
+    <label for="starter">Install</label>
+    <select id="starter"><option>One</option><option>Two</option></select>
+    <form id="template-editor">
+      <input name="templateName" value="Edited draft">
+      <p data-yolo-note>YOLO starts unready</p>
+      <textarea name="goals"></textarea><button type="button" id="add-goal">Add</button>
+      <div class="settings-actions">
+        <button type="submit" class="primary-action">Save template</button>
+        <button type="submit" class="secondary-action separate-removal" data-delete-template
+                formnovalidate formaction="/delete" disabled>Delete template</button>
+      </div>
+    </form>
+  </div>
+  <output></output>
+</main>
+<script type="module">
+  const q = selector => document.querySelector(selector);
+  const form = q("#ticket-editor");
+  const editor = q("#template-editor");
+  const result = q("output");
+  function check(ok, message) {
+    result.textContent = message;
+    if (!ok) throw new Error(message);
+  }
+  for (const name of ["ticketType", "priority", "scope", "ready", "skipDesign", "aiTests"]) {
+    const row = document.createElement("div");
+    row.className = "settings-row";
+    row.innerHTML = `<label><input type="checkbox" name="included" value="${name}">${name}</label>
+      <fieldset class="settings-control" disabled>
+        <select name="${name}" aria-label="${name}">
+          <option value="true">On</option>
+          <option value="${name === "ticketType" ? "YOLO" : "false"}">Off</option>
+        </select>
+      </fieldset>`;
+    editor.insertBefore(row, q(".settings-actions"));
+  }
+  await import("/ticket-maintenance.js");
+  await import("/ticket-templates.js");
+  const data = () => new FormData(form);
+  const choose = value => q('#ticket-type input[value="' + value + '"]').click();
+  check(q("#ticket-type").elements.length === 6 && q("#ticket-priority").elements.length === 4
+    && !data().has("priority") && q("#ticket-priority .ticket-priority-icon")
+    && q("#ticket-type .ticket-type-icon"), "Missing options or icons");
+  choose("MICRO_IMPLEMENTATION");
+  check(!data().has("designEngine.harness") && !q("[data-micro-only]").hidden
+    && q("[name=skipDesign]").disabled, "Micro restrictions lost");
+  choose("YOLO");
+  check(q("[name=ready]").disabled && !q("[data-yolo-only]").hidden, "YOLO warning missing");
+  choose("SEQUENTIAL");
+  const add = q("[data-add-subtask]");
+  const submit = () => form.dispatchEvent(new SubmitEvent("submit", { cancelable: true }));
+  check(!submit() && document.activeElement === add
+    && add.getAttribute("aria-describedby") === "item-help subtask-error", "Require subtasks");
+  add.click();
+  check(!submit() && document.activeElement.matches(".subtask-list input")
+    && document.activeElement.ariaInvalid === "true", "Reject blank titles");
+  document.activeElement.value = "First";
+  document.activeElement.dispatchEvent(new Event("input", {bubbles: true}));
+  check(q("#subtask-error").hidden && submit()
+    && data().getAll("subtasks").join() === "First", "Subtasks lost");
+  choose("MAINTENANCE");
+  q('#maintenance-scope input[value="REPOSITORY"]').click();
+  check(form.elements.resource.required && !data().has("subtasks")
+    && data().getAll("scope").join() === "REPOSITORY", "Scope did not require a file");
+  form.reset();
+  await Promise.resolve();
+  check(!data().has("resource") && !data().has("scope") && data().has("aiTests")
+    && !q(".subtask-list input"), "Reset failed");
+  check(q("#starter").elements.length === 2 && editor.querySelectorAll(".segments").length === 6
+    && !new FormData(editor).has("ready"), "Template inclusion lost");
+  q('[name=included][value=ready]').click();
+  q('#template-editor [name=ready][value=false]').click();
+  check(new FormData(editor).getAll("ready").join() === "false", "Wrong template flag");
+  q('[name=included][value=ticketType]').click();
+  q('#template-editor [value=YOLO]').click();
+  check(!q("[data-yolo-note]").hidden, "No template warning");
+  editor.reset();
+  await Promise.resolve();
+  check(!new FormData(editor).has("ready") && q("[data-yolo-note]").hidden, "Reset left template unlocked");
+  const remove = q("[data-delete-template]");
+  window.posts = [];
+  editor.onsubmit = event => {
+    if (!event.defaultPrevented) posts.push(event.submitter.textContent);
+    event.preventDefault();
+  };
+  remove.click();
+  check(q("dialog:modal h2").textContent.includes("Saved example")
+    && document.activeElement.textContent === "Keep template", "Unsafe confirmation");
+  document.activeElement.click();
+  check(!posts.length, "Keep submitted");
+  result.textContent = "Passed";
+</script>
+</html>

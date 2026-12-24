@@ -5,6 +5,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -50,15 +51,20 @@ class BoardEngineSettings {
   }
 
   void validate(BoardSettingsDbo settings, boolean required) {
-    validate("design", settings.suggestedDesignEngine(), required);
-    validate("implementation", settings.suggestedImplementationEngine(), required);
-    validate("investigation", settings.suggestedInvestigationEngine(), required);
+    validate("designEngine", "design", settings.suggestedDesignEngine(), required);
+    validate("implementationEngine", "implementation", settings.suggestedImplementationEngine(),
+        required);
+    validate("investigationEngine", "investigation", settings.suggestedInvestigationEngine(),
+        required);
     final Optional<EngineChoice> interview = settings.suggestedInvestigationInterviewEngine();
-    validate("investigation interview", interview, interview.isPresent());
-    validate("revert", settings.suggestedMergeEngine(), false);
-    validate("ticket withdrawal", settings.suggestedWithdrawTicketEngine(), required);
+    validate("investigationInterviewEngine", "investigation interview", interview,
+        interview.isPresent());
+    validate("mergeEngine", "revert", settings.suggestedMergeEngine(), false);
+    validate("withdrawTicketEngine", "ticket withdrawal", settings.suggestedWithdrawTicketEngine(),
+        required);
     final Optional<EngineChoice> classifier = settings.suggestedClassificationEngine();
-    validate("ticket categorization", classifier, required && classifier.isPresent());
+    validate("classificationEngine", "ticket categorization", classifier,
+        required && classifier.isPresent());
   }
 
   static Optional<EngineChoice> overlay(Optional<EngineChoice> defaults,
@@ -67,10 +73,12 @@ class BoardEngineSettings {
         .orElse(null))).or(() -> defaults);
   }
 
-  private void validate(String stage, Optional<EngineChoice> choice, boolean required) {
+  private void validate(String field, String stage, Optional<EngineChoice> choice,
+      boolean required) {
     final Optional<String> selected = choice.map(EngineChoice::harness);
     if ((required || selected.isPresent()) && selected.flatMap(harnesses::find).isEmpty()) {
-      throw new IllegalArgumentException("Choose a registered harness for " + stage + ".");
+      throw new InvalidSetting(field + ".harness",
+          "Choose a registered harness for " + stage + ".");
     }
   }
 

@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.ModelPricingDbo;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.settings.pricing.RateSuggestionService;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 
@@ -40,6 +41,8 @@ class ModelPricingController {
     try {
       pricing.save(new ModelPricingDbo(harness, model, input, cached, output));
       return ResponseEntity.ok("Model pricing saved.");
+    } catch (final InvalidSetting e) {
+      return ResponseEntity.badRequest().header("X-Canai-Field", e.getField()).body(e.getMessage());
     } catch (final IllegalArgumentException e) {
       return ResponseEntity.badRequest().body(e.getMessage());
     } catch (final IOException e) {

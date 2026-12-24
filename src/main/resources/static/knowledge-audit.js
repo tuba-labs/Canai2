@@ -1,4 +1,6 @@
+import { clearSubmission } from "./form-errors.js";
 import { defaultKnowledgeSummary } from "./knowledge-text.js";
+import { choiceValue, renderChoice } from "./single-choice.js";
 
 const audit = document.querySelector(".knowledge-audit");
 const progress = audit?.querySelector("[data-progress]");
@@ -89,6 +91,8 @@ function bindDecisions() {
   const names = { KEEP: "Keep entry", DELETE: "Delete entry",
     MERGE: "Merge entries", REWRITE: "Save rewrite" };
   const mergeFields = form.querySelector("[data-merge-fields]");
+  const select = fields.target;
+  let destination = select;
   const editFields = form.querySelector("[data-edit-fields]");
   const confirm = form.querySelector("[data-confirm]");
   let row;
@@ -97,15 +101,15 @@ function bindDecisions() {
   function updatePreview() {
     if (automaticSummary) fields.summary.value = defaultKnowledgeSummary(fields.body.value);
     const length = [...fields.body.value].length;
-    const destination = targets.get(mergeFields.disabled ? fields.entry.value : fields.target.value);
-    const format = destination?.product ? (length <= Number(dialog.dataset.limit)
+    const item = targets.get(mergeFields.disabled ? fields.entry.value : choiceValue(destination));
+    const format = item?.product ? (length <= Number(dialog.dataset.limit)
       ? "Product fact" : "Product reference") : "Advisory Lesson";
     form.querySelector("output").textContent = length + " characters · " + format;
   }
 
   function edit() {
     const merging = !mergeFields.disabled;
-    const item = targets.get(merging ? fields.target.value : fields.entry.value);
+    const item = targets.get(merging ? choiceValue(destination) : fields.entry.value);
     fields.targetRevision.value = merging && item ? item.revision : "";
     form.querySelector("[data-target-body]").textContent = merging && item ? item.body : "";
     fields.confirmed.checked = false;
@@ -126,12 +130,12 @@ function bindDecisions() {
     const action = button.dataset.choice;
     const merging = action === "MERGE";
     const removing = merging || action === "DELETE";
-    form.querySelector("[data-submit-error]")?.remove();
+    clearSubmission(form);
     fields.entry.value = row.dataset.entry;
     fields.namedItem("action").value = action;
     const original = targets.get(row.dataset.entry);
     dialog.querySelector("h2").textContent = names[action];
-    form.querySelector("[type=submit]").textContent = names[action];
+    form.querySelector("[type=submit]:enabled").textContent = names[action];
     form.querySelector("[data-title]").textContent = original.summary;
     form.querySelector("[data-source]").textContent = original.body;
     mergeFields.hidden = mergeFields.disabled = !merging;
@@ -141,18 +145,22 @@ function bindDecisions() {
       ? "Save this text on the destination and remove the original entry."
       : "Remove this entry from the catalog.";
     dialog.dataset.action = action;
-    fields.target.replaceChildren(new Option("Choose a destination", ""));
+    const prompt = new Option("Choose a destination", "", true, true);
+    prompt.dataset.prompt = "";
+    select.replaceChildren(prompt);
     if (merging) {
       const candidates = [...targets.values()].filter(t => t.id !== row.dataset.entry);
       candidates.sort((a, b) => a.label.localeCompare(b.label));
-      for (const item of candidates) fields.target.add(new Option(item.label, item.id));
-      if (targets.has(row.dataset.merge)) fields.target.value = row.dataset.merge;
+      for (const item of candidates) select.add(new Option(item.label, item.id));
+      if (targets.has(row.dataset.merge)) select.value = row.dataset.merge;
+      destination = renderChoice(select, destination, candidates.length, select.value);
     }
     edit();
-    dialog.querySelector("[data-cancel]").autofocus = removing;
+    const focus = dialog.querySelector(removing ? "[data-cancel]" : "h2");
     dialog.showModal();
+    focus.focus();
   });
-  fields.target.addEventListener("change", edit);
+  mergeFields.addEventListener("change", edit);
   fields.summary.addEventListener("input", () => { automaticSummary = false; });
   fields.body.addEventListener("input", updatePreview);
   dialog.querySelector("[data-cancel]").addEventListener("click", () => dialog.close());

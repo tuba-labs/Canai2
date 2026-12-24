@@ -1,3 +1,4 @@
+import { clearFieldError, revealError, showFieldError } from "./field-errors.js";
 import { lessonPicker } from "./instruction-lessons.js";
 import { mutate, MutationBlocked } from "./restart.js";
 
@@ -52,8 +53,9 @@ function bind(panel) {
   async function suggest() {
     const input = context();
     if (!input.request.trim() && !input.markdown.trim() && !input.description?.trim()) {
-      message("Describe what to write or enter a draft first.", true);
-      request.focus();
+      clear("");
+      showFieldError(request, "Describe what to write or enter a draft first.");
+      revealError(request);
       return;
     }
     clear("Preparing a suggestion…");
@@ -91,6 +93,7 @@ function bind(panel) {
   }
 
   form.addEventListener("input", event => {
+    if ([request, draft, fields.description].includes(event.target)) clearFieldError(request);
     if (event.target.type !== "search") matches(current);
   });
   window.addEventListener("pagehide", () => clear(""));

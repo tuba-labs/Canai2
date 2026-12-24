@@ -2,7 +2,7 @@ import { restarting, observeRestart, mutate, MutationBlocked } from "./restart.j
 import { connectionDiagnostics } from "./connection-diagnostics.js";
 import { setupBoardActions } from "./board-actions.js";
 import { setupRunningToggle } from "./board-layout.js";
-import { updateProgressTitles } from "./board-progress.js";
+import { announceActivity, updateProgressTitles } from "./board-progress.js";
 import { setupWhip } from "./board-whip.js";
 import { setupTicketSelection } from "./board-selection.js";
 import { setupTicketFilter } from "./board-filter.js";
@@ -117,12 +117,14 @@ async function updateBoard(html, current) {
   if (!await applyTicketFilter(next, currentInstance) || !currentInstance()) return;
   applyRunningVisibility(next);
   const focused = document.activeElement.id;
+  const candidateFocused = document.activeElement.matches("#candidate-filter input");
   const ticketMenu = document.activeElement.closest(".ticket-menu");
   for (const details of board.querySelectorAll("details[open]")) {
     const replacement = page.getElementById(details.id);
     if (replacement) replacement.open = true;
   }
   column.render(next);
+  announceActivity(board, next);
   notifyChanges(next);
   board.querySelector("#ticket-load-error")?.remove();
   for (const selector of regions) {
@@ -132,8 +134,10 @@ async function updateBoard(html, current) {
     else if (!current.isEqualNode(replacement)) current.replaceWith(replacement);
   }
   refreshWhip();
-  if (ticketMenu || focused.startsWith("retry-") ||
-      ["running-toggle", "toggle-investigations", "whip-toggle", "deploy-now", "candidate-filter",
+  if (candidateFocused) {
+    board.querySelector("#candidate-filter input:checked")?.focus({ preventScroll: true });
+  } else if (ticketMenu || focused.startsWith("retry-") ||
+      ["running-toggle", "toggle-investigations", "whip-toggle", "deploy-now",
         "quick-register"]
         .includes(focused)) {
     document.getElementById(focused)?.focus({ preventScroll: true });

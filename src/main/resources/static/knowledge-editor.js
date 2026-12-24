@@ -2,6 +2,11 @@ import { bindKnowledgeText } from "./knowledge-text.js";
 import { bindEntryFilter } from "./entry-filter.js";
 import { attachmentId } from "./ticket-attachments.js";
 import { mutate } from "./restart.js";
+import { confirmRemoval, openDialog } from "./dialogs.js";
+import { choiceInput, renderChoice } from "./single-choice.js";
+import { clearSubmission, showFailure } from "./form-errors.js";
+import { showFieldError } from "./field-errors.js";
+import { moveDestination } from "./category-destination.js";
 
 function bindEditors() {
   for (const editor of document.querySelectorAll("[data-knowledge-body]")) {
@@ -9,6 +14,9 @@ function bindEditors() {
   }
 }
 
+for (const select of document.querySelectorAll("select[data-knowledge-choice]")) renderChoice(select);
+const destination = document.querySelector("#category-move #destination");
+if (destination) moveDestination(destination);
 bindEditors();
 const filter = document.querySelector(".entry-filter");
 if (filter) bindEntryFilter(filter, bindEditors);
@@ -17,16 +25,37 @@ const merge = document.getElementById("category-merge");
 if (merge) {
   const open = document.getElementById("merge-category");
   open.hidden = false;
+  const form = merge.querySelector("form");
+  const cancel = form.querySelector("button[type=button]");
   open.onclick = () => {
-    merge.querySelector("[data-submit-error]")?.remove();
-    merge.querySelector("form").reset();
-    merge.showModal();
+    clearSubmission(form);
+    form.reset();
+    openDialog(merge, { focus: cancel, opener: open });
   };
-  merge.querySelector("form").onsubmit = event => {
-    const { destination, destinationId } = event.target.elements;
-    destinationId.value = destination.selectedOptions[0].dataset.id;
+  let confirmed = false;
+  form.onsubmit = async event => {
+    if (confirmed) return;
+    event.preventDefault();
+    if (!event.submitter || event.submitter.hidden) return;
+    const { category, destinationId } = form.elements;
+    const control = choiceInput(form.querySelector("#merge-target"));
+    const target = control.selectedOptions?.[0] ?? control;
+    const source = category.value;
+    if (!await confirmRemoval({
+      title: "Merge “" + source + "” into “" + target.value + "”?",
+      message: "Existing UUID references will resolve to “" + target.value +
+        "”, which keeps its settings. “" + source + "” and its name aliases will be permanently deleted.",
+      keep: "Keep both categories", action: "Merge and delete", opener: event.submitter
+    })) return;
+    destinationId.value = target.dataset.id;
+    confirmed = true;
+    try {
+      form.requestSubmit(event.submitter);
+    } finally {
+      confirmed = false;
+    }
   };
-  merge.querySelector("button[type=button]").onclick = () => merge.close();
+  cancel.onclick = () => merge.close();
 }
 
 const editor = document.getElementById("category-editor");
@@ -38,31 +67,19 @@ if (rename) bindRename(rename);
 function bindRename(dialog) {
   const open = document.getElementById("rename-category");
   const input = dialog.querySelector("#rename-name");
-  const error = dialog.querySelector("#rename-error");
   const form = input.form;
-  function message(text) {
-    error.textContent = text;
-    error.hidden = !text;
-    input.setAttribute("aria-invalid", String(!!text));
-    if (text) input.focus();
-  }
   open.hidden = false;
   open.onclick = () => {
     input.value = form.elements.category.value;
-    message("");
-    dialog.showModal();
+    clearSubmission(form);
+    openDialog(dialog, { focus: input, opener: open });
     input.select();
   };
   dialog.querySelector("button[type=button]").onclick = () => dialog.close();
-  dialog.onclose = () => open.focus();
-  input.oninput = () => message("");
-  input.oninvalid = event => {
-    event.preventDefault();
-    message(input.value.includes(",") ? "Enter one name without commas." : "Enter a category name.");
-  };
   form.onsubmit = async event => {
     event.preventDefault();
     if (form.inert) return;
+    clearSubmission(form);
     form.inert = true;
     const uncertain = "Could not confirm the rename. Check the category list before trying again.";
     try {
@@ -71,14 +88,16 @@ function bindRename(dialog) {
         progress: "Renaming category...", trigger: input
       });
       const name = await response.text();
-      if (!response.ok || !response.headers.get("content-type")?.startsWith("text/plain")) {
-        message([400, 409].includes(response.status) && name ? name : uncertain);
+      const plain = response.headers.get("content-type")?.startsWith("text/plain");
+      if (!response.ok || !plain) {
+        if (plain && response.status === 400 && name) showFieldError(input, name);
+        else showFailure(form, { message: plain && response.status === 409 && name ? name : uncertain });
         return;
       }
       updateCategory(name);
       dialog.close();
     } catch {
-      message(uncertain);
+      showFailure(form, { message: uncertain });
     } finally {
       form.inert = false;
       if (dialog.open) input.focus();
@@ -119,7 +138,6 @@ function categoryChanged() {
 function bindCategoryCreation(dialog) {
   const open = document.getElementById("create-category");
   const input = dialog.querySelector("#category-name");
-  const error = dialog.querySelector("[data-submit-error]");
   open.hidden = false;
   if (document.querySelector(".settings-saved")) {
     document.querySelector(".knowledge-list [aria-current]")
@@ -127,31 +145,19 @@ function bindCategoryCreation(dialog) {
   }
   open.onclick = () => {
     input.value = "";
-    error.hidden = true;
-    dialog.showModal();
+    clearSubmission(input.form);
+    openDialog(dialog, { focus: input, opener: open });
   };
   dialog.querySelector("button[type=button]").onclick = () => dialog.close();
-  dialog.onclose = () => open.focus();
-  input.oninput = () => { error.hidden = true; };
-  input.oninvalid = event => {
-    event.preventDefault();
-    input.focus();
-    error.textContent = input.value.includes(",")
-      ? "Enter one category name without commas." : "Enter a category name.";
-    error.hidden = false;
-  };
-  // The guarded form also fills this error after a rejected submission.
-  new MutationObserver(() => {
-    input.setAttribute("aria-invalid", String(!error.hidden));
-    if (!error.hidden) input.focus();
-  }).observe(error, { childList: true, attributeFilter: ["hidden"] });
   input.form.onsubmit = event => {
     if (categoryChanged() && !confirm("Discard unsaved category changes and open this category?")) {
       event.preventDefault();
       input.focus();
     }
   };
-  if (!error.hidden) dialog.showModal();
+  if (input.getAttribute("aria-invalid") === "true") {
+    openDialog(dialog, { focus: input, opener: open });
+  }
 }
 
 if (editor) {
@@ -164,6 +170,7 @@ if (editor) {
     update();
   };
   noColor.onchange = update;
+  editor.addEventListener("reset", () => queueMicrotask(update));
   update();
   const write = document.getElementById("category-write");
   write.hidden = false;

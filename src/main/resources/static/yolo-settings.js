@@ -8,6 +8,10 @@ function update() {
       && (planning.disabled || planning.checked === planning.defaultChecked);
 }
 
+for (const field of [enabled, planning]) {
+  if (field.hasAttribute("data-draft")) field.checked = field.dataset.draft === "true";
+}
+enabled.form.addEventListener("reset", () => queueMicrotask(update));
 enabled.addEventListener("change", update);
 planning.addEventListener("change", update);
 update();

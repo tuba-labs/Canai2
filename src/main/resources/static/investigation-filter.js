@@ -26,7 +26,7 @@ function eligible(row, filters) {
 
 export async function filterContext(rows, filters, signal) {
   if (filters.from && filters.through && filters.from > filters.through) {
-    return { error: "Choose an end date on or after the start date." };
+    return { field: "through", error: "Choose an end date on or after the start date." };
   }
   const query = filters.query.trim();
   // Resolve dependencies across the whole graph before intersecting other filters.
@@ -35,6 +35,7 @@ export async function filterContext(rows, filters, signal) {
   if (query || filters.regex) {
     const pattern = filters.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const result = await searchCards(pattern, cards, signal);
+    if (result?.invalidPattern) return { field: "query", error: result.error };
     if (!result || result.error) return result;
     matches = result.matches;
   }
