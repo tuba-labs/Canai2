@@ -113,13 +113,12 @@ public class InstructionReview {
         settings.loadTicketDefaults(board).suggestedDesignEngine().orElseThrow(() ->
             new ReviewFailure("Choose a design engine in Board settings and run again.")),
         knowledge.snapshot().products());
-    final boolean same = previous != null && inputs.equals(previous.inputs());
+    final boolean reusable = previous != null && inputs.equals(previous.inputs())
+        && previous.watched().equals(ReviewScope.watched(tree, previous.assessment()));
     if (mode == Mode.MIGRATION
-        && (!same || !previous.source().revision().equals(tree.revision()))) {
+        && (!reusable || !previous.source().revision().equals(tree.revision()))) {
       throw stale();
     }
-    final boolean reusable = same && previous.watched().equals(
-        ReviewScope.watched(tree, previous.assessment()));
     if (mode != Mode.MIGRATION && previous != null && !reusable) {
       // Keep a prior completion on disk, but don't present known stale evidence as current.
       results.remove(board.id(), previous);
@@ -128,9 +127,11 @@ public class InstructionReview {
       if (reusable) {
         return reuse(previous, tree);
       }
-      final Optional<Result> saved = store.restore(inputs, target, tree);
-      if (saved.isPresent()) {
-        return saved.get();
+      if (previous == null) {
+        final Optional<Result> saved = store.restore(inputs, target, tree);
+        if (saved.isPresent()) {
+          return saved.get();
+        }
       }
       checkInterruption(inputs);
     }

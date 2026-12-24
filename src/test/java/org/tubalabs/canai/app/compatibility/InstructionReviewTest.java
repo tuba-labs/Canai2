@@ -11,10 +11,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -43,6 +45,7 @@ import org.tubalabs.canai.app.settings.BoardSkills;
 import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.app.usage.UsageTotals;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.integration.ai.AIModel;
@@ -262,6 +265,24 @@ class InstructionReviewTest {
     assertThat(totals.attempts).isEqualTo(2);
     assertThat(totals.failed).isOne();
     assertThat(totals.interrupted).isZero();
+  }
+
+  @Test
+  void scheduledDiscoveryResumesWhenTheOriginalIntervalExpires() throws IOException {
+    final ReviewStore store = new ReviewStore(runtime, git);
+    store.interrupted(new InstructionReview.Inputs(board, "test", DESIGN, Map.of()));
+    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.DEFAULTS);
+    assertThatThrownBy(() -> reopen().inspect(board, false)).isInstanceOf(ReviewDeferred.class);
+    assertThat(calls).isEmpty();
+    final Path file = runtime.path().resolve("instruction-reviews/shop/interrupted.json");
+    final ObjectNode receipt = (ObjectNode) ReviewEvidence.JSON.readTree(Files.readString(file));
+    Files.writeString(file, receipt.put("at", Instant.now().minusSeconds(3601).toEpochMilli())
+        .toString());
+    reply = json(false, List.of(), List.of());
+    assertThat(reopen().inspect(board, false).reused()).isFalse();
+    assertThat(file).doesNotExist();
+    assertThat(reopen().inspect(board, false).reused()).isTrue();
+    assertThat(calls).hasSize(1);
   }
 
   @Test

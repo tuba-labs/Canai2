@@ -59,7 +59,7 @@ public final class RepositoryDiscovery {
         HarnessRequest.Access.READ_ONLY);
     final CompletableFuture<Outcome> validation = new CompletableFuture<>();
     final Attempt attempt = Attempt.interactive(inputs.board().id(), id, inputs.engine(),
-        purpose, List.of()).toBuilder().validation(validation).build();
+        purpose, List.of()).toBuilder().validation(Optional.of(validation)).build();
     try {
       final String reply = execute(inputs, harness, request, knowledge, attempt, mode);
       final ReviewEvidence evidence = ReviewEvidence.verify(reply, git, target, tree,

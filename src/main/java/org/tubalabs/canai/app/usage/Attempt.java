@@ -3,7 +3,6 @@ package org.tubalabs.canai.app.usage;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import lombok.Builder;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -14,15 +13,14 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 @Builder(toBuilder = true)
 public record Attempt(String board, UUID id, long start, EngineChoice engine, String work,
                       Optional<TicketId> ticket, List<String> categories,
-                      CompletionStage<Outcome> validation) {
+                      Optional<CompletionStage<Outcome>> validation) {
   public enum Outcome {
     ACCEPTED, REJECTED, INTERRUPTED
   }
 
   public Attempt(String board, UUID id, long start, EngineChoice engine, String work,
       Optional<TicketId> ticket, List<String> categories) {
-    this(board, id, start, engine, work, ticket, categories,
-        CompletableFuture.completedStage(Outcome.ACCEPTED));
+    this(board, id, start, engine, work, ticket, categories, Optional.empty());
   }
 
   public static Attempt ticket(String board, TicketPromptRequestDbo request) {

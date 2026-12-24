@@ -106,7 +106,11 @@ class InstructionReviewRestartTest {
       assertThat(checks.due(Instant.now(), 3600)).isFalse();
       assertThat(review.latest(board)).isNull();
     } finally {
-      completion.cancel(false);
+      if (restart == Restart.SHUTDOWN) {
+        completion.completeExceptionally(new InterruptedException());
+      } else {
+        completion.cancel(false);
+      }
     }
     preparing.get(2, TimeUnit.SECONDS);
     final UsageTotals totals = totals();
