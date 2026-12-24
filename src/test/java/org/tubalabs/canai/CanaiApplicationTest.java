@@ -53,8 +53,8 @@ class CanaiApplicationTest {
   @TempDir
   static Path home;
 
-  @MockitoSpyBean(name = "gitPathTool")
-  PathTool git;
+  @MockitoSpyBean
+  PathToolManager tools;
 
   @MockitoSpyBean
   CodexHarness harness;
@@ -62,6 +62,7 @@ class CanaiApplicationTest {
   @DynamicPropertySource
   static void useTemporaryHome(DynamicPropertyRegistry properties) {
     properties.add("user.home", home::toString);
+    properties.add("CODEX_HOME", () -> home.resolve("codex").toString());
     properties.add("CANAI_RUNTIME_DIR", () -> "");
   }
 
@@ -107,7 +108,7 @@ class CanaiApplicationTest {
   }
 
   @Test
-  void discoversPathTools(@Autowired PathToolManager tools) {
+  void discoversPathTools() {
     assertThat(tools.getSupportedTools()).extracting(PathTool::name)
         .doesNotHaveDuplicates()
         .contains("git", "ssh", "ssh-keygen", "codex", "claude", "gemini", "copilot", "opencode",
@@ -118,10 +119,18 @@ class CanaiApplicationTest {
         .extracting(PathTool::name).containsExactly("git");
   }
 
+  private record Tool(String name, boolean isCritical, boolean isAvailable) implements PathTool {
+  }
+
+  private void installed(boolean git, boolean codex) {
+    doReturn(List.of(new Tool("git", true, git), new Tool("codex", false, codex),
+        new Tool("mvn", false, false))).when(tools).getSupportedTools();
+    doReturn(codex).when(harness).enabled();
+  }
+
   @Test
   void opensFirstBoardSetupWithDefaultRuntimeDirectory(@Autowired MockMvc mvc) throws Exception {
-    doReturn(true).when(git).isAvailable();
-    doReturn(true).when(harness).enabled();
+    installed(true, true);
     final Path runtimeDirectory = home.resolve(".canai");
     final String displayedPath = HtmlUtils.htmlEscape(runtimeDirectory.toString());
     assertThat(runtimeDirectory).isDirectory();
@@ -148,8 +157,7 @@ class CanaiApplicationTest {
 
   @Test
   void showsSetupUntilGitAndAHarnessAreAvailable(@Autowired MockMvc mvc) throws Exception {
-    doReturn(false).when(git).isAvailable();
-    doReturn(true).when(harness).enabled();
+    installed(false, true);
     mvc.perform(get("/")).andExpect(redirectedUrl("/setup"));
     mvc.perform(get("/boards/new")).andExpect(redirectedUrl("/setup"));
     mvc.perform(get("/setup"))
@@ -158,15 +166,14 @@ class CanaiApplicationTest {
         .andExpect(content().string(containsString("OpenAI Codex")))
         .andExpect(content().string(containsString("Check again")));
 
-    doReturn(true).when(git).isAvailable();
-    doReturn(false).when(harness).enabled();
+    installed(true, false);
     mvc.perform(get("/")).andExpect(redirectedUrl("/setup"));
     mvc.perform(get("/r/team/")).andExpect(redirectedUrl("/setup"));
     mvc.perform(get("/setup"))
         .andExpect(content().string(containsString("href=\"/settings#harnesses\"")));
     mvc.perform(get("/settings")).andExpect(status().isOk());
 
-    doReturn(true).when(harness).enabled();
+    installed(true, true);
     mvc.perform(get("/setup"))
         .andExpect(content().string(containsString("Open board")));
     mvc.perform(get("/")).andExpect(status().isOk());
@@ -174,8 +181,7 @@ class CanaiApplicationTest {
 
   @Test
   void reportsBlockedBoardStorageAndRecoversAfterRepair(@Autowired MockMvc mvc) throws Exception {
-    doReturn(true).when(git).isAvailable();
-    doReturn(true).when(harness).enabled();
+    installed(true, true);
     final Path boardStorage = home.resolve(".canai/boards");
     Files.delete(boardStorage);
     Files.createFile(boardStorage);
@@ -195,7 +201,7 @@ class CanaiApplicationTest {
 
   @Test
   void showsInstalledHarnessQuotaInUsageTooltip(@Autowired MockMvc mvc) throws Exception {
-    doReturn(true).when(harness).enabled();
+    installed(true, true);
     doReturn(List.of(new HarnessQuota.Percent("5h", new BigDecimal("42.5")),
         new HarnessQuota.Tokens("", 12345))).when(harness).remainingQuota();
     final String html = mvc.perform(get("/markdown")).andExpect(status().isOk())
@@ -211,7 +217,7 @@ class CanaiApplicationTest {
         .andExpect(jsonPath("$.label").value("42.5% left"))
         .andExpect(jsonPath("$.tooltip").value("OpenAI Codex\n5h 42.5% left\n12,345 tokens left"));
 
-    doReturn(false).when(harness).enabled();
+    installed(true, false);
     mvc.perform(get("/markdown")).andExpect(content().string(not(containsString(quota))));
     mvc.perform(get("/harnesses/codex/quota")).andExpect(status().isNotFound());
     mvc.perform(get("/harnesses/codex/quota?details=true")).andExpect(status().isNotFound());
@@ -219,6 +225,7 @@ class CanaiApplicationTest {
 
   @Test
   void opensTheMarkdownEditorAndRendersPreviewRequests(@Autowired MockMvc mvc) throws Exception {
+    installed(true, true);
     mvc.perform(get("/markdown"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Markdown source")))
