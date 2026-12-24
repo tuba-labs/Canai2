@@ -1,1 +1,1 @@
-src/test/js/investigation-post.test.mjs — Isolate fetch history and session state per scenario. Verify no automatic resubmission after a lost reply.
+src/test/js/restart-forms.test.mjs — Replace incidental fixed delays in progress fixtures with observable events. Keep real browser navigation and streaming.
