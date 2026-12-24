@@ -68,7 +68,7 @@ final class LocalGitCommand {
     return command.directory(directory.toFile());
   }
 
-  private static Result run(Path directory, ProcessBuilder command, Optional<Path> index,
+  static Result run(Path directory, ProcessBuilder command, Optional<Path> index,
       boolean exact) {
     try {
       final Path output = Files.createTempFile("canai-local-git-", ".log");

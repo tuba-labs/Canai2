@@ -87,6 +87,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.board.registration.InMemoryBoards;
+import org.tubalabs.canai.app.context.RepositoryContexts;
 import org.tubalabs.canai.app.dream.DreamAgent;
 import org.tubalabs.canai.app.dream.DreamWorker;
 import org.tubalabs.canai.app.health.HealthReviews;
@@ -426,7 +427,7 @@ class BoardTicketEngineTest {
     testing = new TestingOperations(boards, settings, runtime, dependencies, git, merges);
     runner = new TicketHarnessRunner(harnesses, files, boards, progress, runs,
         new TicketSessionStore(runtime, RepositoryYaml.builder().build()), testing,
-        new TicketKnowledgeUsage(memories));
+        new TicketKnowledgeUsage(memories), mock(RepositoryContexts.class));
     final TicketStepAttempts attempts = new TicketStepAttempts(prompts,
         new TicketClassification(memories, settings, prompts, runner), runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);

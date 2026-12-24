@@ -65,8 +65,12 @@ public final class AgentClient {
 
   /** Older services can advertise testing tools while still enforcing obsolete schemas. */
   public boolean testingTools() {
+    return supported(api::forwardsBoardTools);
+  }
+
+  private boolean supported(Supplier<Boolean> capability) {
     try {
-      return api.forwardsBoardTools();
+      return capability.get();
     } catch (final UndeclaredThrowableException failure) {
       if (failure.getCause() instanceof ReflectionException missing
           && missing.getCause() instanceof NoSuchMethodException) {
@@ -85,7 +89,13 @@ public final class AgentClient {
   }
 
   public AgentObservation submit(RunSubmission submission) {
-    return observe(submission.id(), () -> api.submit(owner, AgentJson.encode(submission)));
+    final RunSubmission compatible = submission.repositoryFork().isPresent()
+        && !supported(api::repositoryForks)
+        ? new RunSubmission(submission.board(), submission.request(), submission.workspace(),
+            submission.directory(), submission.access(), submission.operation(),
+            submission.timeout())
+        : submission;
+    return observe(submission.id(), () -> api.submit(owner, AgentJson.encode(compatible)));
   }
 
   public AgentObservation attach(UUID id) {

@@ -215,6 +215,17 @@ public class BoardSettingsManager {
     }
   }
 
+  public ContextSettingsDbo context(BoardBaseDbo board) throws IOException {
+    return store.context(board);
+  }
+
+  public void saveContext(BoardBaseDbo board, ContextSettingsDbo.Detail detail, int tokens)
+      throws IOException {
+    synchronized (branchLock(board)) {
+      store.context(board, new ContextSettingsDbo(board.gitPath(), detail, tokens));
+    }
+  }
+
   public boolean codebaseEnabled(BoardBaseDbo board) throws IOException {
     return store.codebase(board).enabled();
   }

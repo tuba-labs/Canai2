@@ -39,6 +39,19 @@ final class CodexModelCatalog {
     return cache.getParent();
   }
 
+  int window(String model) {
+    try (final InputStream input = Files.newInputStream(cache)) {
+      for (final JsonNode entry : json.readTree(input).path("models")) {
+        if (model.equals(entry.path("slug").asText())) {
+          return entry.path("context_window").asInt(0);
+        }
+      }
+    } catch (final IOException e) {
+      log.debug("No Codex window metadata.");
+    }
+    return DEFAULT_MODELS.contains(new AIModel(model)) ? 128000 : 0;
+  }
+
   List<AIModel> models() {
     try (final InputStream input = Files.newInputStream(cache)) {
       final JsonNode catalog = json.readTree(input);

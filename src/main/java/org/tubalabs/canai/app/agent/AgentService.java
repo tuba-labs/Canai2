@@ -29,6 +29,11 @@ final class AgentService implements AgentServiceMBean {
   }
 
   @Override
+  public boolean repositoryForks() {
+    return true;
+  }
+
+  @Override
   public String runtime() {
     return directory.toString();
   }
