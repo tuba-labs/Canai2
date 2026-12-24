@@ -1,0 +1,18 @@
+ticketId: "CA-261224-6EM76B"
+id: "14371917-6c00-413c-b982-1b8f70977076"
+successfullyCalled: true
+timestamp: "2026-12-24T13:09:11.935213Z"
+tokenUse:
+  inputTokens: 4497
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 3782
+  testMs: 0
+  commandMs: 0
+  modelMs: 1696
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00045370"

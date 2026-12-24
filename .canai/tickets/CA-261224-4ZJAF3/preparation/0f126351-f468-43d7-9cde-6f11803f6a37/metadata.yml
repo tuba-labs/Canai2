@@ -1,0 +1,13 @@
+ticketId: "CA-261224-4ZJAF3"
+id: "0f126351-f468-43d7-9cde-6f11803f6a37"
+timing:
+  started: "2026-12-24T13:08:58.061577500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 1631
+    MODEL_REQUEST: 24847
+    PROMPT: 148
+    LAUNCH: 18
+    INVOCATION: 23216
+    FIRST_INVOCATION: 23216

@@ -1,0 +1,16 @@
+ticketId: "CA-261224-VKDAFR"
+id: "ff689bc7-bf51-49d3-b6ce-dca44e151824"
+timing:
+  started: "2026-12-24T13:09:33.251185300Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    FETCH: 2746
+    LAUNCH: 30
+    WORKSPACE: 251
+    CLASSIFICATION: 371
+    FIRST_INVOCATION: 7345
+    SCHEDULING: 0
+    PROMPT: 981
+    INVOCATION: 7345
+    CHECKOUT: 1289

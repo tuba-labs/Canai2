@@ -1,1 +1,0 @@
-Collect AI goal results once per verified revision through the reply contract. Have Canai validate that evidence before publication and reuse it for handoff and recovery. Preserve human review for failures and reassessment when testing advances.

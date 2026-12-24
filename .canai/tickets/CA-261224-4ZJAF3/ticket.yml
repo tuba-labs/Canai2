@@ -1,0 +1,24 @@
+id: "CA-261224-4ZJAF3"
+version: 2
+title: "in ticketview mark Sequential subtasks that are done green, failed red, not\
+  \ started yet leave as is, running same color as running column"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-24T13:08:32.6695394Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
