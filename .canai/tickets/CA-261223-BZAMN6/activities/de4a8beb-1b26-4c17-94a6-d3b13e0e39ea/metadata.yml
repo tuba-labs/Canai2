@@ -1,0 +1,10 @@
+ticketId: "CA-261223-BZAMN6"
+id: "de4a8beb-1b26-4c17-94a6-d3b13e0e39ea"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "459302b6-92a8-4280-bbde-7570d614b9de"
+interval:
+  startMs: 50841
+  endMs: 72891
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

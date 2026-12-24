@@ -1,9 +1,8 @@
 id: "CA-261223-BZAMN6"
-version: 2
+version: 4
 title: "Background of investigation chat"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MICRO_IMPLEMENTATION"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-23T23:58:30.2239066Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "MICRO_IMPLEMENTATION"

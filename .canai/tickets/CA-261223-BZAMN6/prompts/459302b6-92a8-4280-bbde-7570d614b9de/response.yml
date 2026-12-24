@@ -1,0 +1,20 @@
+ticketId: "CA-261223-BZAMN6"
+id: "459302b6-92a8-4280-bbde-7570d614b9de"
+successfullyCalled: true
+timestamp: "2026-12-24T00:03:07.9187191Z"
+tokenUse:
+  inputTokens: 1100078
+  cachedInputTokens: 1056616
+  outputTokens: 6437
+sessionId: "01a2a557-ea8e-75f3-a974-6659e32ad006"
+timing:
+  elapsedMs: 256310
+  testMs: 0
+  commandMs: 25252
+  modelMs: 196028
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.02782240"
