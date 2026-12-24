@@ -1,1 +1,1 @@
-Guard submissions through confirmation and unify accessible progress
+Complete cross-view regression coverage and resolve remaining layout issues
