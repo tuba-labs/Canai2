@@ -2,10 +2,15 @@
 <html lang="en">
 <meta charset="utf-8">
 <template id="views">
-  <header class="top"><nav class="top-inner"><a href="/">Board</a></nav></header>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="/">Canai</a>
+      <nav class="board-tabs"><a href="/r/demo/">Demo board</a></nav>
+    </div>
+  </header>
   <main class="settings-page board-settings-page">
     <a class="board-back-link" href="/"><span>←</span><span data-long></span></a>
-    <h1>Settings</h1>
+    <div class="board-settings-nav"><h1>Settings</h1></div>
     <!-- setup -->
     <form>
       <fieldset id="investigation-engine">
@@ -96,6 +101,16 @@
         && q(".rewrite-comparison").scrollWidth === q(".rewrite-comparison").clientWidth,
         "Rewrite comparison");
       dialog.close();
+
+      frame.height = 240;
+      const heading = q("h1").getBoundingClientRect().top;
+      q("main").scrollTop = 120;
+      check(q("h1").getBoundingClientRect().top < heading
+        && q(".top").getBoundingClientRect().top === 0
+        && q("main").getBoundingClientRect().top === q(".top").getBoundingClientRect().bottom
+        && root.scrollHeight === root.clientHeight, "Only Board settings scroll");
+      q("main").scrollTop = 0;
+      frame.height = 800;
     }
   }
   result.textContent = "Passed";
