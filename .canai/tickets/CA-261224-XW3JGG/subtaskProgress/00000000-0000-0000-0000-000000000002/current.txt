@@ -1,1 +1,1 @@
-http/mcp/BoardMcpDrainTest.java — Control lease expiry without waiting on wall time. Keep authenticated timing import and shutdown checks.
+http/ticket/TicketDeletionControllerTest.java — Use in-memory selection and blocker cases. Keep real record deletion and version checks.
