@@ -8,6 +8,10 @@ public interface AgentServiceMBean {
 
   boolean testingTools();
 
+  boolean forwardsBoardTools();
+
+  boolean repositoryForks();
+
   void bind(String owner, long pid, int capacity);
 
   void unbind(String owner);

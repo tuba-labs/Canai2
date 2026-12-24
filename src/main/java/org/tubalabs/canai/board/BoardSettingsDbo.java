@@ -24,6 +24,7 @@ public record BoardSettingsDbo(
     Optional<EngineChoice> suggestedMergeEngine,
     Optional<EngineChoice> suggestedWithdrawTicketEngine,
     Optional<String> testingBranch,
+    Optional<Integer> workspacePoolSize,
     Optional<RunningPlacement> runningPlacement,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean knowledgeDisabled,
     Boolean showWhip,
@@ -43,6 +44,10 @@ public record BoardSettingsDbo(
   public static final int DEFAULT_DEPLOYMENT_MINUTES = 10;
 
   public BoardSettingsDbo {
+    workspacePoolSize = Objects.requireNonNullElse(workspacePoolSize, Optional.empty());
+    if (workspacePoolSize.orElse(1) < 0) {
+      throw new IllegalArgumentException("Workspace pool size must be zero or greater.");
+    }
     deploymentMinutes = Objects.requireNonNullElse(deploymentMinutes, Optional.empty());
     if (deploymentMinutes.orElse(DEFAULT_DEPLOYMENT_MINUTES) < 1) {
       throw new InvalidSetting("deploymentMinutes",
@@ -80,6 +85,10 @@ public record BoardSettingsDbo(
 
   public BoardBranches branches() {
     return new BoardBranches(testingBranch);
+  }
+
+  public int idleWorkspaceLimit() {
+    return workspacePoolSize.orElse(1);
   }
 
   public int factLimit() {

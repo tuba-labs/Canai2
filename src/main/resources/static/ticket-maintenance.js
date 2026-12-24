@@ -1,18 +1,19 @@
 import { choiceValue, renderChoice } from "./single-choice.js";
+import { setupSubtasks } from "./ticket-subtasks.js";
 
 const type = renderChoice(document.getElementById("ticket-type"));
 const scope = renderChoice(document.getElementById("maintenance-scope"));
 renderChoice(document.getElementById("ticket-priority"));
 document.getElementById("card-color")?.setAttribute("aria-describedby", "ticket-color-help");
 const file = document.getElementById("maintenance-file");
+const list = document.querySelector("[data-sequential]");
+if (list) setupSubtasks(list);
 
 function updateScope() {
   const selected = choiceValue(type);
-  const list = document.querySelector("[data-sequential]");
   if (list) {
     list.hidden = selected !== "SEQUENTIAL";
-    list.querySelector("textarea").disabled = list.hidden;
-    list.querySelector("textarea").required = !list.hidden;
+    list.querySelector("#subtasks").disabled = list.hidden;
   }
   const maintenance = selected === "MAINTENANCE";
   const micro = selected === "MICRO_IMPLEMENTATION";

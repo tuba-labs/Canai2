@@ -1,4 +1,5 @@
 import { setupEngines } from "./engine-choices.js";
+import { clearFieldError, showFieldError } from "./field-errors.js";
 import { mutate } from "./restart.js";
 import { withProgress } from "./request-progress.js";
 
@@ -15,6 +16,33 @@ function enhanceParallelism(group) {
 
 setupEngines();
 document.querySelectorAll("[data-parallelism-slider]").forEach(enhanceParallelism);
+
+function enhanceHealthChecks(group) {
+  const actions = group.querySelector("[data-check-actions]");
+  const error = group.querySelector("#health-checks-error");
+  const checks = [...group.querySelectorAll('input[name="checks"]:enabled')];
+  if (!checks.length) return;
+
+  function validate() {
+    const selected = checks.some(check => check.checked);
+    checks[0].setCustomValidity(selected ? "" : error.textContent.trim());
+    if (selected) clearFieldError(checks[0]);
+    else showFieldError(checks[0], error.textContent.trim(), error);
+  }
+
+  for (const button of actions.querySelectorAll("[data-select-checks]")) {
+    button.addEventListener("click", () => {
+      for (const check of checks) check.checked = button.dataset.selectChecks === "all";
+      validate();
+    });
+  }
+  group.addEventListener("change", validate);
+  checks[0].form.addEventListener("reset", () => queueMicrotask(validate));
+  actions.hidden = false;
+  validate();
+}
+
+document.querySelectorAll("[data-health-checks]").forEach(enhanceHealthChecks);
 
 function enhanceWorkSettings(form) {
   const toggle = document.getElementById("work-toggle");

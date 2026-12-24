@@ -1,5 +1,8 @@
 package org.tubalabs.canai.integration.ai.codex;
 
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.StreamReadConstraints;
+import com.fasterxml.jackson.core.exc.StreamConstraintsException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,11 +26,27 @@ final class CodexStdio {
   private final BufferedWriter output;
 
   CodexStdio(Process process, ObjectMapper json) {
+    this(process, json, 0);
+  }
+
+  CodexStdio(Process process, ObjectMapper json, int mediaBytes) {
     this.json = json;
-    reader = json.reader().with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+    reader = reader(json, mediaBytes).with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
         .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     input = process.inputReader(StandardCharsets.UTF_8);
     output = process.outputWriter(StandardCharsets.UTF_8);
+  }
+
+  private static ObjectReader reader(ObjectMapper json, int mediaBytes) {
+    final StreamReadConstraints limits = json.getFactory().streamReadConstraints();
+    final long encoded = (mediaBytes + 2L) / 3 * 4;
+    if (encoded <= limits.getMaxStringLength()) {
+      return json.reader();
+    }
+    final JsonFactory factory = json.getFactory().copy();
+    factory.setStreamReadConstraints(limits.rebuild()
+        .maxStringLength((int) Math.min(encoded, Integer.MAX_VALUE)).build());
+    return json.reader().with(factory);
   }
 
   JsonNode next() throws IOException {
@@ -36,7 +55,17 @@ final class CodexStdio {
       if (line == null) {
         throw new EOFException("Codex closed the app server connection.");
       }
-      final JsonNode message = reader.readTree(line);
+      final JsonNode message;
+      try {
+        message = reader.readTree(line);
+      } catch (final StreamConstraintsException tooLarge) {
+        // Skip oversized media blocks without dropping the following answer. Pointer
+        // filtering skips unrelated string values without materializing their contents.
+        if (mediaEvent(line)) {
+          continue;
+        }
+        throw tooLarge;
+      }
       if (message == null || !message.isObject()) {
         throw new IOException("Invalid Codex server message.");
       }
@@ -47,6 +76,17 @@ final class CodexStdio {
       write(Map.of("id", message.get("id"), "error",
           Map.of("code", -32601, "message", "Method not supported")));
     }
+  }
+
+  private boolean mediaEvent(String line) throws IOException {
+    final ObjectReader filter = reader.without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    final JsonNode method = filter.at("/method").readTree(line);
+    if (method == null || !"item/completed".equals(method.textValue())) {
+      return false;
+    }
+    final JsonNode type = filter.at("/params/item/type").readTree(line);
+    return type != null && ("imageGeneration".equals(type.textValue())
+        || "mcpToolCall".equals(type.textValue()));
   }
 
   synchronized void write(Object message) throws IOException {

@@ -136,9 +136,9 @@ async function updateBoard(html, current) {
   refreshWhip();
   if (candidateFocused) {
     board.querySelector("#candidate-filter input:checked")?.focus({ preventScroll: true });
-  } else if (ticketMenu ||
+  } else if (ticketMenu || focused.startsWith("retry-") ||
       ["running-toggle", "toggle-investigations", "whip-toggle", "deploy-now",
-        "retry-failed", "quick-register"]
+        "quick-register"]
         .includes(focused)) {
     document.getElementById(focused)?.focus({ preventScroll: true });
   }

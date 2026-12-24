@@ -37,6 +37,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition knowledgeAuditPrompt() {
+    return new PromptDefinition(PromptType.KNOWLEDGE_AUDIT, ReplyKind.KNOWLEDGE_AUDIT);
+  }
+
+  @Bean
   PromptDefinition factRewritePrompt() {
     return new PromptDefinition(PromptType.FACT_REWRITE, ReplyKind.FACT);
   }
@@ -60,7 +65,7 @@ class PromptDefinitions {
   @Bean
   PromptDefinition investigationTicketsPrompt() {
     return new PromptDefinition(PromptType.INVESTIGATION_TO_TICKETS,
-        ReplyKind.INVESTIGATION);
+        ReplyKind.TICKET_DRAFTS);
   }
 
   @Bean
@@ -111,6 +116,11 @@ class PromptDefinitions {
   @Bean
   PromptDefinition testFeaturePrompt() {
     return new PromptDefinition(PromptType.TEST_FEATURE, ReplyKind.TEST_FEATURE);
+  }
+
+  @Bean
+  PromptDefinition commonInstructionsPrompt() {
+    return PromptDefinition.fragment(PromptType.COMMON_INSTRUCTIONS);
   }
 
   @Bean

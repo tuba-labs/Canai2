@@ -2,6 +2,7 @@ package org.tubalabs.canai.http;
 
 import java.util.Objects;
 import java.util.Optional;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.RunningPlacement;
@@ -29,6 +30,7 @@ record BoardSettingsForm(
     Boolean editTicketDrafts,
     Boolean quickRegister,
     String testingBranch,
+    Integer workspacePoolSize,
     RunningPlacement runningPlacement,
     Boolean showWhip) {
   BoardSettingsForm {
@@ -68,6 +70,7 @@ record BoardSettingsForm(
         values.editTicketDrafts(),
         values.quickRegister(),
         values.testingBranch().orElse(""),
+        Math.min(values.idleWorkspaceLimit(), BoardSettingsManager.MAX_PARALLELISM),
         values.runningPlacement().orElse(RunningPlacement.SWIMLANE),
         values.showWhip());
   }
@@ -104,6 +107,8 @@ record BoardSettingsForm(
         .aiOnlyTesting(boardOverrides && Boolean.TRUE.equals(aiOnlyTesting))
         .editTicketDrafts(boardOverrides && Boolean.TRUE.equals(editTicketDrafts))
         .quickRegister(boardOverrides && Boolean.TRUE.equals(quickRegister))
+        .workspacePoolSize(boardOverrides ? Optional.ofNullable(workspacePoolSize)
+            : Optional.empty())
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
         .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())
         .showWhip(!boardOverrides || !Boolean.FALSE.equals(showWhip))

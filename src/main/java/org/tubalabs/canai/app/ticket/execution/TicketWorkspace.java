@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.ticket.cleanup.WorkspacePools;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -24,6 +25,7 @@ import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
@@ -38,10 +40,17 @@ class TicketWorkspace {
   private final GitTicketWorkspace git;
   private final TicketStepAttempts attempts;
   private final TicketStageHooks hooks;
+  private final WorkspacePools pools;
 
   static Path directory(CanaiRuntimeDirectory runtime, BoardBaseDbo board, TicketId id) {
     return runtime.path().resolve("runs").resolve(board.id()).resolve(id.value())
         .resolve("workspace");
+  }
+
+  boolean checkpoint(TicketExecution execution, Path board, Checkout checkout, Result result,
+      PromptReply.Sequential batch) {
+    return execution.owned(() -> new SubtaskCheckpoints(execution, board, checkout.directory(),
+        result.diagnostics(), git, false).finish(batch));
   }
 
   Optional<Result> implement(TicketExecution execution, TicketDbo ticket, Path board,
@@ -84,7 +93,8 @@ class TicketWorkspace {
       execution.timer().mode(Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
           ? Mode.RESUMED : Mode.FRESH);
       try (final Span ignored = execution.timer().measure(Phase.WORKSPACE)) {
-        checkout = git.open(board, directory, branch, source.commit(), starting);
+        checkout = git.open(board, directory, branch, source.commit(), starting,
+            starting ? Optional.of(pools.forBoard(execution.board(), board)) : Optional.empty());
       }
       if (design && !checkout.head().equals(checkout.base())) {
         throw GitFailure.DESIGN_HEAD_CHANGED.mismatch(checkout.base(), checkout.head());

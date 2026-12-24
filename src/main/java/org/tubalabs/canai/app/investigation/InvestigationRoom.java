@@ -132,7 +132,7 @@ public final class InvestigationRoom {
 
   public Delivery steer(String revision, UUID submission, String text,
       List<TicketAttachmentUpload> uploads) throws IOException {
-    try (final Permit ignored = admission.interactive(Operation.INVESTIGATION)) {
+    try (final Permit ignored = admission.interactive(Operation.INVESTIGATION, board)) {
       final CompletableFuture<Delivery> receipt;
       synchronized (this) {
         final Conversation chat = read();
@@ -266,7 +266,7 @@ public final class InvestigationRoom {
     if (store.local() && !text.equals(EvidenceText.withoutCredentials(text))) {
       throw new IllegalArgumentException("Remove credentials before sending.");
     }
-    final Permit permit = admission.interactive(operation);
+    final Permit permit = admission.interactive(operation, board);
     try {
       final PreparationTimer timer = new PreparationTimer();
       final Conversation current;
@@ -505,7 +505,10 @@ public final class InvestigationRoom {
   }
 
   private void save(InvestigationDbo item) throws IOException {
-    store.save(item.toBuilder().modified(Instant.now()).build());
+    // Header-only edits must invalidate a selection even within the same clock tick.
+    final Instant now = Instant.now();
+    final Instant modified = now.isAfter(item.modified()) ? now : item.modified().plusNanos(1);
+    store.save(item.toBuilder().modified(modified).build());
     publish(progress);
   }
 

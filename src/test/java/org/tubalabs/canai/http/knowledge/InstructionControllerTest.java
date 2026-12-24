@@ -5,8 +5,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -22,7 +22,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -50,9 +49,9 @@ import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.integration.ai.ControlledHarness;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
-import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 import org.tubalabs.canai.integration.git.GitCheckout;
@@ -169,15 +168,18 @@ class InstructionControllerTest {
 
   @Test
   void cancelsTimeoutAndRejectsMalformedReplies(@Autowired MockMvc mvc) throws Exception {
-    final HarnessRun slow = mock(HarnessRun.class);
-    final CompletableFuture<HarnessResult> future = new CompletableFuture<>();
-    when(slow.completion()).thenReturn(future);
-    doReturn(Duration.ofMillis(5)).when(harness).runTimeout();
+    final ControlledHarness.Run slow = spy(new ControlledHarness.Run());
+    doReturn(Duration.ZERO).when(harness).runTimeout();
     doReturn(slow, answer("secret diagnostic")).when(harness).start(any());
-    mvc.perform(ask(SKILL)).andExpect(status().isGatewayTimeout())
-        .andExpect(jsonPath("$.error", containsString("timed out")));
-    verify(slow).cancel();
-    future.cancel(false);
+    try {
+      mvc.perform(ask(SKILL)).andExpect(status().isGatewayTimeout())
+          .andExpect(jsonPath("$.error", containsString("timed out")));
+      verify(slow).cancel();
+      assertThat(slow.cancellationRequested()).isTrue();
+      assertThat(slow.completion()).isNotDone();
+    } finally {
+      slow.completion().cancel(false);
+    }
     mvc.perform(ask(SKILL)).andExpect(status().isBadGateway())
         .andExpect(jsonPath("$.error", containsString("invalid suggestion")))
         .andExpect(content().string(not(containsString("secret diagnostic"))));
@@ -203,9 +205,8 @@ class InstructionControllerTest {
   }
 
   private static HarnessRun answer(String json) {
-    final HarnessRun run = mock(HarnessRun.class);
-    when(run.completion()).thenReturn(CompletableFuture.completedFuture(
-        new HarnessResult(json, Optional.empty(), Optional.empty())));
+    final ControlledHarness.Run run = new ControlledHarness.Run();
+    run.reply(json);
     return run;
   }
 }

@@ -41,7 +41,7 @@ class PromptContractsTest {
         List.of(new PromptEngineChoice("codex", null, null)), List.of("Interface"), true);
     final PromptContracts.Preview preview = contracts.preview(kind);
     final ObjectNode schema = ResponseContract.JSON.readValue(contract.schema(), ObjectNode.class);
-    if (kind == ReplyKind.REWRITE) {
+    if (kind == ReplyKind.REWRITE || kind == ReplyKind.TICKET_DRAFTS) {
       assertThat(schema.withObject("/$defs/engine").remove("enum")).isNotNull();
     } else if (kind == ReplyKind.CLASSIFICATION) {
       assertThat(schema.withObject("/properties/categories/items").remove("enum")).isNotNull();
@@ -294,7 +294,56 @@ class PromptContractsTest {
   }
 
   @Test
-  void onlyHistoricalRepliesContainAssignments() throws IOException {
+  void editsMustBeExplicitAndMatchTheApprovedOperation() throws IOException {
+    final ResponseContract mixed = contracts.execution(true, true, 2);
+    final ResponseContract editing = contracts.execution(false, true, 1);
+    final String change = ReplySchema.read("backlog-edits-v1").examples().getFirst();
+    final String batch = ReplySchema.read("creation-batch-v1").examples().getFirst();
+    final String empty = "{\"edits\":[]}";
+    final String done = "{\"answer\":\"Done\"}";
+    rejects(editing, done, empty, batch, change.replace("HIGH", "UNKNOWN"));
+    rejects(mixed, done, empty, batch);
+    rejects(contracts.execution(true, false, 2), change);
+    assertThat(mixed.validate(change)).isInstanceOf(PromptReply.Batch.class);
+    assertThat(editing.validate(change)).isInstanceOf(PromptReply.Batch.class);
+    assertThat(mixed.validate("{\"edits\":[]," + batch.substring(1)))
+        .isInstanceOf(PromptReply.Batch.class);
+  }
+
+  @Test
+  void batchesRequireDraftsCoverageAndCompletion() throws IOException {
+    final ResponseContract contract = contract(ReplyKind.CREATION_BATCH);
+    final String example = ReplySchema.read("creation-batch-v1").examples().getFirst();
+    final ObjectNode reply = (ObjectNode) ResponseContract.JSON.readTree(example);
+    rejects(contract, "{\"answer\":\"Done\"}");
+    for (final String field : List.of("tickets", "remaining", "complete")) {
+      final ObjectNode missing = reply.deepCopy();
+      missing.withObject("/batch").remove(field);
+      rejects(contract, missing.toString());
+    }
+    reply.withObject("/batch").put("complete", false);
+    rejects(contract, reply.toString());
+  }
+
+  @Test
+  void automaticPlansRequireScopeAssignmentsAndANumericEstimate() throws IOException {
+    final ResponseContract contract = contract(ReplyKind.BACKLOG_PLAN);
+    final String example = ReplySchema.read("backlog-plan-v1").examples().getFirst();
+    final ObjectNode reply = (ObjectNode) ResponseContract.JSON.readTree(example);
+    rejects(contract, "{\"answer\":\"Done\"}");
+    for (final String field : List.of("estimate", "scope", "assignments")) {
+      final ObjectNode missing = reply.deepCopy();
+      missing.withObject("/plan").remove(field);
+      rejects(contract, missing.toString());
+    }
+    for (final String value : List.of("0", "-1", "1.5", "\"3\"")) {
+      reply.withObject("/plan").set("estimate", ResponseContract.JSON.readTree(value));
+      rejects(contract, reply.toString());
+    }
+  }
+
+  @Test
+  void readsHistoricalTopLevelAssignments() throws IOException {
     final String legacy = """
         {"answer":"Estimated tickets: 2"}
         """;
@@ -308,6 +357,16 @@ class PromptContractsTest {
         .assignments()).singleElement().satisfies(item -> assertThat(item.title())
             .isEqualTo("Storage"));
     rejects(contract(ReplyKind.INVESTIGATION), previous);
+  }
+
+  @Test
+  void draftRepliesRequireTicketsAndConstrainEngines() throws IOException {
+    final ResponseContract drafts = contracts.forRequest(ReplyKind.TICKET_DRAFTS,
+        List.of(new PromptEngineChoice("codex", null, null)), List.of());
+    final String valid = ReplySchema.read("ticket-drafts").examples().getFirst();
+    rejects(drafts, "{\"answer\":\"Done\"}", "{\"tickets\":[]}", valid.replace("codex", "other"));
+    assertThat(drafts.validate(valid)).isInstanceOfSatisfying(PromptReply.Answer.class,
+        answer -> assertThat(answer.tickets()).hasSize(1));
   }
 
   @Test
@@ -471,7 +530,8 @@ class PromptContractsTest {
     final ResponseContract contract = contracts.forGoals(ReplyKind.IMPLEMENTATION, goals);
     final String prompt = "## Final reply (" + contract.version() + ")\n" + contract.schema();
     final String reply = """
-        {"outcome":"implemented","testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+        {"outcome":"implemented","source":"cccccccccccccccccccccccccccccccccccccccc",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
          "summary":"Verified layout",
          "report":{"excitement":"AVERAGE",
            "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
@@ -480,9 +540,19 @@ class PromptContractsTest {
          {"goalId":"%s","verdict":"UNABLE_TO_TEST","comment":"Missing phone",
           "manualCheck":"Verify filter on phone"}]}""".formatted(first, second);
     final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
-    assertThat(saved.version()).isEqualTo("implementation-v13");
-    final String unpublished = reply.replace("\"testingCommit\":\"" + "c".repeat(40) + "\",", "");
+    assertThat(saved.version()).isEqualTo("implementation-v14");
+    final String unpublished = reply.replace("\"source\":\"" + "c".repeat(40) + "\",", "")
+        .replace("\"target\":\"" + "b".repeat(40) + "\",", "");
     rejects(saved, unpublished);
+    final ResponseContract v13 = GoalContract.build(ReplyKind.IMPLEMENTATION,
+        contract(ReplyKind.IMPLEMENTATION).definition(), goals);
+    final String published = unpublished.replace("{\"outcome\":", "{\"testingCommit\":\""
+        + "c".repeat(40) + "\",\"outcome\":");
+    final ResponseContract restored = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+        "## Final reply (implementation-v13)\n" + v13.schema());
+    assertThat(restored.validate(published)).isInstanceOf(PromptReply.Implementation.class);
+    rejects(restored, unpublished);
+    rejects(saved, published);
     final ResponseContract previous = SavedImplementation.withGoals(goals);
     final String historical = "## Final reply (implementation-v10)\n" + previous.schema();
     final ResponseContract recovered = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
@@ -505,7 +575,7 @@ class PromptContractsTest {
     final ResponseContract empty = contracts.forGoals(ReplyKind.IMPLEMENTATION, Map.of());
     assertThat(empty.validate(none)).isInstanceOf(PromptReply.Implementation.class);
     rejects(empty, reply);
-    final String oldReply = reply.substring(0, reply.indexOf(",\"goalResults\"")) + "}";
+    final String oldReply = published.substring(0, published.indexOf(",\"goalResults\"")) + "}";
     final ResponseContract old = contracts.forRequest(ReplyKind.IMPLEMENTATION, List.of(),
         List.of());
     final String original = "## Final reply (" + old.version() + ")\n" + old.schema();
@@ -525,6 +595,8 @@ class PromptContractsTest {
          "observed":"Timeout","repairs":"Retried after reconnecting"}""".formatted(goal);
     final String reply = """
         {"outcome":"implemented","summary":"Failed to save",
+         "source":"cccccccccccccccccccccccccccccccccccccccc",
+         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
          "report":{"excitement":"AVERAGE","paragraphs":["Saving settings.","Retry."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[],"goalResults":[%s]}""".formatted(result);
     assertThat(contract.validate(reply)).isInstanceOfSatisfying(PromptReply.Implementation.class,

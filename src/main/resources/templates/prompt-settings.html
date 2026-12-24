@@ -31,7 +31,14 @@
           <button class="secondary-action" type="submit">Open</button>
         </div>
       </div>
-      <div class="settings-row permission-preview">
+      <div class="settings-row" th:if="${permissions == null}">
+        <span class="settings-label">Shared fragment</span>
+        <p data-search-description class="settings-note">Canai inserts this text at
+          <code>${commonInstructions}</code> in design, feature test and implementation templates,
+          including resume and Micro.
+          It uses the containing prompt’s permissions and reply format.</p>
+      </div>
+      <div class="settings-row permission-preview" th:if="${permissions != null}">
         <span class="settings-label">Agent permissions</span>
         <div data-search-description>
           <span th:text="${permissions.summary}"></span>
@@ -41,7 +48,8 @@
     </form>
     <p class="settings-saved" role="status" th:if="${promptSaved}">Prompt settings saved.</p>
     <form class="settings-editor" method="post" th:action="@{|${settingsPath}/prompts|}">
-      <p class="board-form-error" role="alert" th:data-error-for="${promptField}" th:if="${promptError}" th:text="${promptError}"></p>
+      <p class="board-form-error" role="alert" th:if="${promptError != null and promptField == null}"
+         th:text="${promptError}"></p>
       <input type="hidden" name="settingsToken" th:value="${settingsToken}">
       <input type="hidden" name="revision" th:value="${review.revision()}">
       <input type="hidden" name="type" th:value="${review.type}">
@@ -52,8 +60,7 @@
             Include direct, earlier one-based proposal numbers in dependsOn. Use [] for a single
             ticket or independent work. Include dependsOnTicketIds even for single tickets.
             Use full board IDs only for dependencies explicitly requested by the user, otherwise [].
-            Use stage_ticket_drafts for review. The final reply describes the drafts without
-            repeating them.</p>
+            Return the editable drafts in the tickets array of the final reply.</p>
         </div>
         <h2 th:if="${review.hasUpdate()}">Bundled prompt updated</h2>
         <div class="settings-row" th:if="${review.hasUpdate()}">
@@ -76,7 +83,7 @@
           <span class="settings-label">Currently saved override</span>
           <pre th:text="${review.editorText()}"></pre>
         </div>
-        <div class="settings-row">
+        <div class="settings-row" th:if="${sharedInstructions != null}">
           <span class="settings-label">Shared instructions</span>
           <details>
             <summary>Show instructions sent before this template</summary>
@@ -86,14 +93,21 @@
         <div class="settings-row">
           <label class="settings-label" for="override">Your override</label>
           <div>
+            <p class="settings-note field-error" role="alert" id="prompt-error" data-error-for="text"
+               th:if="${promptField == 'text'}" th:text="${promptError}"></p>
             <textarea id="override" name="text" rows="12" spellcheck="false" data-placeholder-editor
-                      aria-describedby="override-source" th:text="${editorText}"></textarea>
+                      th:attr="aria-invalid=${promptField == 'text' ? 'true' : null},
+                               aria-describedby=${promptField == 'text' ? 'override-source prompt-error' : 'override-source'}"
+                      th:text="${editorText}"></textarea>
             <p data-search-description class="settings-note" id="override-source">
               <span th:unless="${hasOverride}"
                     th:text="${review.inherited.origin().name() == 'APP' ? 'Currently using the app prompt.' : 'Currently using the bundled prompt.'}"></span>
               <span th:if="${hasOverride}"
                     th:text="${board == null ? 'This override applies to boards that inherit the app prompt.' : 'This override applies to this board.'}"></span>
-              <span>Place placeholders last. Canai inserts the final reply schema before the first line with a placeholder.</span>
+              <span th:if="${activity.tracksKnowledge()}">
+                <a th:href="@{|${settingsPath}/prompts|(type='COMMON_INSTRUCTIONS')}">Edit common instructions</a>
+                to change the text inserted at <code>${commonInstructions}</code>.</span>
+              <span th:if="${answerPreview != null}">Canai inserts the reply schema before the first line with a data placeholder, after expanding fragments.</span>
               <span id="placeholder-hint" hidden>Right-click or press Shift+F10 to insert a placeholder.</span>
             </p>
             <p data-search-description class="settings-note" th:if="${review.hasCustomAppDefault()}">
@@ -113,7 +127,7 @@
                 th:text="${review.hasUpdate() ? 'Save revised override' : 'Save override'}"></button>
       </div>
     </form>
-    <section class="settings-group" aria-labelledby="expected-answer">
+    <section class="settings-group" aria-labelledby="expected-answer" th:if="${answerPreview != null}">
       <div class="settings-row">
         <h2 class="settings-label" id="expected-answer">Expected answer</h2>
         <div>

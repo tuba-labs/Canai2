@@ -63,8 +63,21 @@
           to add this budget. Completed batches stay saved. Fixes and verification have no investigation limit.</p>
       </div>
     </div>
-    <section class="settings-group" aria-labelledby="health-checks" data-field-group data-checkbox-group>
-      <h2 id="health-checks">Checks for new reviews</h2>
+    <section class="settings-group" aria-labelledby="health-checks" data-health-checks data-field-group data-checkbox-group>
+      <div class="settings-row">
+        <h2 class="settings-label" id="health-checks">Checks for new reviews</h2>
+        <div class="settings-control">
+          <div class="work-actions" data-check-actions hidden>
+            <button class="secondary-action" type="button" data-select-checks="all"
+                    aria-label="Select all Code health checks">All</button>
+            <button class="secondary-action" type="button" data-select-checks="none"
+                    aria-label="Select none of the Code health checks">None</button>
+          </div>
+          <p class="settings-note field-error" id="health-checks-error" role="alert" hidden>
+            Choose at least one check before saving.
+          </p>
+        </div>
+      </div>
       <div class="settings-row" role="group" th:each="group : ${healthGroups}" th:aria-label="${group.key}">
         <span class="settings-label" th:text="${group.key}"></span>
         <div class="settings-control health-checks">

@@ -56,7 +56,8 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
   private void requireFinished(TicketDbo ticket) {
     if (ticket.type() == TicketType.SEQUENTIAL) {
       final SubtaskProgressDbo state = execution().store().subtasks().progress(ticket.id());
-      if (!state.finished() || state.failure().isPresent() || state.pending().isPresent()) {
+      if (!state.finished() || state.failure().isPresent() || state.pending().isPresent()
+          || state.batchStart().isPresent() || contract.sequential()) {
         throw GitFailure.CHECKPOINT_MISSING.failure();
       }
     }
@@ -82,7 +83,7 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
     if (ticket.type() == TicketType.SEQUENTIAL && ticket.responseVersion() == 0
         && saved.isEmpty() && pending.isEmpty()) {
       final SubtaskProgressDbo state = execution().store().subtasks().progress(ticket.id());
-      if (state.completed() == 0) {
+      if (state.completed() == 0 || state.head().equals(checkout.base())) {
         return "BLOCKED No completed changes to merge. Leave testing unchanged.";
       }
       if (!checkout.head().equals(state.head())
@@ -136,7 +137,7 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
     final TicketDbo ticket = current();
     requireFinished(ticket);
     if (!contract.permitsPublication(goalResults)) {
-      return "REVIEW_REQUIRED Check goalResults against the reply schema. "
+      return "REVIEW_REQUIRED Follow the reply schema for goalResults and publication. "
           + "Return unresolved failures for human review without publishing.";
     }
     final TicketMergeDbo saved = active(execution())

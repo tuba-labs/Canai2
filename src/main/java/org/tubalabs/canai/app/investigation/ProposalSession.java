@@ -34,6 +34,7 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.export.AttemptExports;
 import org.tubalabs.canai.integration.ai.export.ExportRequest;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
@@ -43,7 +44,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 public final class ProposalSession implements AutoCloseable {
   public enum Tool {
     STAGE_TICKET_DRAFTS, STAGE_KNOWLEDGE, PROPOSE_BACKLOG_PLAN, READ_INVESTIGATION,
-    GENERATE_ATTACHMENT
+    GENERATE_ATTACHMENT, LIST_MEDIA
   }
 
   private final BoardBaseDbo board;
@@ -65,12 +66,15 @@ public final class ProposalSession implements AutoCloseable {
   }
 
   public synchronized boolean permits(BoardBaseDbo target, Tool tool) {
+    return !closed && board.equals(target) && allowed(tool);
+  }
+
+  private boolean allowed(Tool tool) {
     final Turn turn = chat.latest().orElseThrow();
-    if (closed || !board.equals(target) || chat.header().yolo()
-        || turn.message().interview().isPresent()) {
+    if (chat.header().yolo() || turn.message().interview().isPresent()) {
       return false;
     }
-    if (tool == Tool.GENERATE_ATTACHMENT) {
+    if (tool == Tool.GENERATE_ATTACHMENT || tool == Tool.LIST_MEDIA) {
       return turn.message().kind() == Kind.CHAT && !turn.message().automatic()
           && store.local() == chat.header().privateTicket();
     }
@@ -89,6 +93,11 @@ public final class ProposalSession implements AutoCloseable {
     }
     return turn.message().automatic() ? tool == Tool.PROPOSE_BACKLOG_PLAN
         : tool == Tool.STAGE_TICKET_DRAFTS;
+  }
+
+  public synchronized List<AttemptExports.Metadata> media(BoardBaseDbo target) {
+    check(target, Tool.LIST_MEDIA, true);
+    return outputs.media();
   }
 
   public synchronized AttemptExports.Metadata generate(BoardBaseDbo target, ExportRequest request)
@@ -113,20 +122,40 @@ public final class ProposalSession implements AutoCloseable {
     }
   }
 
-  private boolean discovering() {
-    return chat.turns().size() == 1 && chat.turns().getFirst().text()
-        .startsWith(SubtaskList.QUESTION + "\nUser reply: ");
+  // The harness closes tool access before returning the final reply.
+  synchronized void accept(PromptReply reply) throws IOException {
+    if (!(reply instanceof PromptReply.Answer answer)) {
+      return;
+    }
+    if (answer.plan() != null) {
+      if (!allowed(Tool.PROPOSE_BACKLOG_PLAN)) {
+        throw new InvestigationConflict("Backlog proposals unavailable.");
+      }
+      acceptPlan(answer.plan().scope(), answer.plan().assignments());
+    }
+    if (!answer.tickets().isEmpty()) {
+      if (!allowed(Tool.STAGE_TICKET_DRAFTS)) {
+        throw new InvestigationConflict("Ticket drafts unavailable.");
+      }
+      acceptDrafts(new Proposals(answer.tickets()));
+    }
   }
 
   public synchronized void stage(BoardBaseDbo target, Proposals value) throws IOException {
-    final boolean discovery = discovering();
+    check(target, Tool.STAGE_TICKET_DRAFTS, true);
+    acceptDrafts(value);
+  }
+
+  private void acceptDrafts(Proposals value) throws IOException {
+    final boolean discovery = chat.discovering();
     if (discovery && value.tickets().size() != 1) {
       throw new InvestigationConflict("Propose one sequential parent.");
     }
     final Proposals validated = new Proposals(value.tickets().stream()
         .map(input -> validateSubtasks(input, discovery)).toList());
-    check(target, Tool.STAGE_TICKET_DRAFTS,
-        plan.isEmpty() && drafts.orElse(validated).equals(validated));
+    if (plan.isPresent() || !drafts.orElse(validated).equals(validated)) {
+      throw new InvestigationConflict("Different proposal already staged.");
+    }
     final Turn turn = chat.latest().orElseThrow();
     final List<UUID> files = chat.files().map(InvestigationFileDbo::id).toList();
     if (value.tickets().isEmpty()
@@ -175,9 +204,15 @@ public final class ProposalSession implements AutoCloseable {
 
   public synchronized void stage(BoardBaseDbo target, PlanScope value, List<Assignment> assignments)
       throws IOException {
-    check(target, Tool.PROPOSE_BACKLOG_PLAN, drafts.isEmpty()
-        && plan.map(item -> item.scope().equals(value) && item.assignments().equals(assignments))
-            .orElse(true));
+    check(target, Tool.PROPOSE_BACKLOG_PLAN, true);
+    acceptPlan(value, assignments);
+  }
+
+  private void acceptPlan(PlanScope value, List<Assignment> assignments) throws IOException {
+    if (drafts.isPresent() || plan.filter(item -> !item.scope().equals(value)
+        || !item.assignments().equals(assignments)).isPresent()) {
+      throw new InvestigationConflict("Different proposal already staged.");
+    }
     if (plan.isEmpty()) {
       if (!assignments.isEmpty()) {
         new CreationAssignments(assignments, value.maximum())
@@ -192,7 +227,7 @@ public final class ProposalSession implements AutoCloseable {
 
   void save(DraftEditing editing, HarnessResult result) throws IOException {
     final Turn turn = chat.latest().orElseThrow();
-    if ((discovering() || turn.message().kind() != Kind.CHAT)
+    if ((chat.discovering() || turn.message().kind() != Kind.CHAT)
         && plan.isEmpty() && drafts.isEmpty()) {
       throw new InvestigationConflict("No proposal staged. Retry the ticket request.");
     }
@@ -201,7 +236,8 @@ public final class ProposalSession implements AutoCloseable {
     }
     final InvestigationExchanges exchanges = store.exchanges();
     exchanges.suggestions(turn, drafts, knowledge, plan);
-    if (drafts.isPresent() && !discovering() && settings.boardOverrides(board).editTicketDrafts()) {
+    if (drafts.isPresent() && !chat.discovering()
+        && settings.boardOverrides(board).editTicketDrafts()) {
       exchanges.beginReview(turn, result.threadId().orElseThrow());
       final List<Proposal> originals = drafts.get().tickets().stream()
           .map(input -> turn.message().order().map(order -> order.apply(input)).orElse(input))

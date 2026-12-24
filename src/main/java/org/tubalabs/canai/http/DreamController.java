@@ -97,8 +97,9 @@ class DreamController {
       @RequestParam String content, @RequestParam(defaultValue = "") String guidance,
       HttpSession session) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Dreaming.");
-    try (final Permit permit = admission.interactive(Operation.DREAM_UPDATE)) {
-      return regressions.preview(board(id), run, review, summary, content, guidance);
+    final BoardBaseDbo board = board(id);
+    try (final Permit permit = admission.interactive(Operation.DREAM_UPDATE, board)) {
+      return regressions.preview(board, run, review, summary, content, guidance);
     }
   }
 
@@ -119,7 +120,7 @@ class DreamController {
               + "?draft=true&dreamRun=" + run + "&dreamReview=" + review);
         }
         case UPDATE_KNOWLEDGE -> {
-          try (final Permit permit = admission.interactive(Operation.DREAM_UPDATE)) {
+          try (final Permit permit = admission.interactive(Operation.DREAM_UPDATE, board)) {
             regressions.resolve(board, run, review, State.UPDATE_KNOWLEDGE, Optional.empty());
           }
         }

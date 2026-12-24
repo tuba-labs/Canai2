@@ -16,6 +16,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -23,8 +24,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.awt.image.BufferedImage;
@@ -51,6 +54,8 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -226,6 +231,28 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void repositoryDetailSurvivesReloadWithoutChangingIndexing(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = registerBoard();
+    final String path = BOARD_SETTINGS + "/context";
+    final MvcResult initial = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(model().attribute("contextDetail", "MAXIMUM"))
+        .andExpect(model().attribute("contextTokens", 64000))
+        .andExpect(content().string(containsString("Only filenames are available."))).andReturn();
+    mvc.perform(submit(initial, path).param("detail", "FILES").param("tokens", "0"))
+        .andExpect(status().isBadRequest()).andExpect(model().attribute("contextError", true));
+    mvc.perform(submit(initial, path).param("detail", "FILES").param("tokens", "2000"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS + "#codebase"));
+    mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(model().attribute("contextDetail", "FILES"))
+        .andExpect(model().attribute("contextTokens", 2000));
+    assertThat(settings.codebaseEnabled(board)).isFalse();
+    assertThat(settings.context(board.toBuilder().gitPath("other").build()).tokens())
+        .isEqualTo(64000);
+  }
+
+  @Test
   void codebaseOptInIsLocalAndSurvivesReload(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings) throws Exception {
     when(startup.ready()).thenReturn(true);
@@ -267,24 +294,26 @@ class BoardSettingsControllerTest {
     }
   }
 
-  @Test
-  void autoHideNeedsInputUpdatesAnOpenBoardAndCanBeCleared(@Autowired MockMvc mvc)
-      throws Exception {
+  @ParameterizedTest
+  @CsvSource({"autoHideNeedsInput, NEEDS_INPUT, Needs input, RUNNING",
+      "autoHideRunning, RUNNING, Running, NEEDS_INPUT"})
+  void autoHideUpdatesAnOpenBoardAndCanBeCleared(String field, String stage, String label,
+      String other, @Autowired MockMvc mvc) throws Exception {
     when(startup.ready()).thenReturn(true);
     registerBoard();
     final String save = BOARD_SETTINGS + "/appearance";
-    final String checked = "name=\"autoHideNeedsInput\"[^>]*checked";
-    final String hidden = "<section(?=[^>]*data-stage=\"NEEDS_INPUT\")[^>]*\\bhidden\\b";
+    final String checked = "name=\"" + field + "\"[^>]*checked";
+    final String hidden = "<section(?=[^>]*data-stage=\"%s\")[^>]*\\bhidden\\b";
     final MvcResult page = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString())
-        .containsSubsequence("Board appearance", "name=\"autoHideNeedsInput\"", "Save appearance")
+        .containsSubsequence("Board appearance", "name=\"" + field + "\"", "Save appearance")
         .doesNotContainPattern(checked);
     final MockHttpSession session = new MockHttpSession();
     final MvcResult initial = mvc.perform(get("/r/team/").session(session))
         .andExpect(status().isOk()).andReturn();
-    assertThat(initial.getResponse().getContentAsString()).contains("Needs input (0)")
-        .doesNotContainPattern(hidden);
-    mvc.perform(submit(page, save).param("theme", "HAPPY").param("autoHideNeedsInput", "on"))
+    assertThat(initial.getResponse().getContentAsString()).contains(label + " (0)")
+        .doesNotContainPattern(hidden.formatted(stage));
+    mvc.perform(submit(page, save).param("theme", "HAPPY").param(field, "on"))
         .andExpect(redirectedUrl(BOARD_SETTINGS + "#appearance"));
     assertThat(mvc.perform(get(BOARD_SETTINGS)).andReturn().getResponse().getContentAsString())
         .containsPattern(checked);
@@ -292,7 +321,8 @@ class BoardSettingsControllerTest {
     final MvcResult updated = mvc.perform(get("/r/team/").session(session).header(header,
         initial.getModelAndView().getModel().get("boardRevision")))
         .andExpect(status().isOk()).andReturn();
-    assertThat(updated.getResponse().getContentAsString()).containsPattern(hidden);
+    assertThat(updated.getResponse().getContentAsString())
+        .containsPattern(hidden.formatted(stage)).doesNotContainPattern(hidden.formatted(other));
     final Object revision = updated.getModelAndView().getModel().get("boardRevision");
     mvc.perform(get("/r/team/").session(session).header(header, revision))
         .andExpect(status().isNoContent());
@@ -300,8 +330,48 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(BOARD_SETTINGS + "#appearance"));
     final MvcResult restored = mvc.perform(get("/r/team/").session(session).header(header, revision))
         .andExpect(status().isOk()).andReturn();
-    assertThat(restored.getResponse().getContentAsString()).contains("Needs input (0)")
-        .doesNotContainPattern(hidden);
+    assertThat(restored.getResponse().getContentAsString()).contains(label + " (0)")
+        .doesNotContainPattern(hidden.formatted(stage));
+  }
+
+  @Test
+  void reviewsIncomingConfigurationAndRejectsStaleSaves(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final Path root = Files.createDirectories(runtime.resolve("boards/studio"));
+    Files.createDirectories(root.resolve("checkout"));
+    Files.createDirectories(root.resolve("board/.canai"));
+    Files.writeString(root.resolve("settings.yml"), "id: studio\nname: Studio\ngitPath: git\n");
+    final BoardBaseDbo board = boards.find("studio").orElseThrow();
+    final String path = "/r/studio/settings";
+    final String confirm = path + "/configuration";
+    final Path file = root.resolve("board/.canai/board-settings.yml");
+    Files.writeString(file, "testingBranch: staging\nquickRegister: true\n");
+    final MvcResult review = mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Accept reviewed configuration")))
+        .andExpect(content().string(containsString("testingBranch: staging"))).andReturn();
+    final String revision = settings.configuration(board).review().revision();
+    assertThat(settings.loadBranches(board).testingBranch()).isEmpty();
+    mvc.perform(post(confirm).param("revision", revision).param("accept", "true"))
+        .andExpect(status().isForbidden());
+    mvc.perform(submit(review, confirm).param("revision", revision).param("accept", "true"))
+        .andExpect(redirectedUrl(path));
+    assertThat(settings.loadBranches(board).testingBranch()).contains("staging");
+    mvc.perform(submit(review, path).param("configurationRevision", revision)
+        .param("testingBranch", "stale")).andExpect(status().isConflict());
+    assertThat(settings.loadBranches(board).testingBranch()).contains("staging");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("qa"))
+        .build());
+    final MvcResult notice = mvc.perform(get(path))
+        .andExpect(content().string(containsString("Anyone with repository read access")))
+        .andExpect(content().string(containsString("earlier revisions")))
+        .andExpect(content().string(containsString("Acknowledge sharing notice"))).andReturn();
+    mvc.perform(submit(notice, confirm).param("accept", "false")
+        .param("revision", settings.configuration(board).review().revision()))
+        .andExpect(redirectedUrl(path));
+    assertThat(settings.configuration(board).disclosureRequired()).isFalse();
+    assertThat(root.resolve("share-board-history.txt")).doesNotExist();
   }
 
   @Test
@@ -334,7 +404,7 @@ class BoardSettingsControllerTest {
     mvc.perform(multipart(save).file("tabImage", bytes.toByteArray()).session(session)
             .param("settingsToken", token).param("theme", "HIGH_TIDE"))
         .andExpect(redirectedUrl(path + "#appearance"));
-    final Path file = root.resolve("appearance.yml");
+    final Path file = root.resolve("board/.canai/appearance.yml");
     final String original = Files.readString(file);
     mvc.perform(submit(page, save).param("theme", "UNSUPPORTED").param("removeImage", "on"))
         .andExpect(status().isBadRequest())
@@ -446,7 +516,8 @@ class BoardSettingsControllerTest {
     final String health = path + "/health";
     final String html = page.getResponse().getContentAsString();
     assertThat(html).contains("Run Code health now", "Power of Ten", "SQL and query quality",
-        "Change history", "Security", "Investigation runs", "Continue review");
+        "Change history", "Security", "Investigation runs", "Continue review",
+        "type=\"button\" data-select-checks=\"all\"", "type=\"button\" data-select-checks=\"none\"");
     assertThat(html.split("name=\"checks\"")).hasSize(62);
     mvc.perform(post(health + "/run")).andExpect(status().isForbidden());
     mvc.perform(submit(page, health).param("start", "22:00").param("end", "04:00")
@@ -517,11 +588,13 @@ class BoardSettingsControllerTest {
         html.indexOf("data-settings-panel=\"jobs\""));
     assertThat(html.split("name=\"runningPlacement\"", -1)).hasSize(5);
     assertThat(html).containsOnlyOnce("name=\"showWhip\"")
+        .containsOnlyOnce("name=\"autoHideRunning\"")
         .containsOnlyOnce("name=\"autoHideNeedsInput\"").doesNotContain("Save board layout");
     assertThat(panel).containsOnlyOnce("<form ").containsOnlyOnce("type=\"submit\"")
         .containsSubsequence("multipart/form-data", "Board appearance", "name=\"theme\"",
             "name=\"tabImage\"", "Board layout", "name=\"runningPlacement\"",
             "value=\"FIRST_COLUMN\"", "checked=\"checked\">First column</label>",
+            "name=\"autoHideRunning\"",
             "name=\"autoHideNeedsInput\"", "name=\"showWhip\"",
             "Save appearance", "</form>");
 
@@ -539,15 +612,17 @@ class BoardSettingsControllerTest {
             .param("settingsToken", token).param("theme", "HAPPY")
             .param("runningPlacement", "LAST_COLUMN").param("_showWhip", "on"))
         .andExpect(status().isBadRequest());
-    assertThat(root.resolve("appearance.yml")).doesNotExist();
+    assertThat(root.resolve("board/.canai/appearance.yml")).doesNotExist();
     assertThat(settings.boardOverrides(board)).isEqualTo(original);
     mvc.perform(multipart(save).session(session).param("settingsToken", token)
             .param("theme", "FIREFLY").param("autoHideNeedsInput", "on")
+            .param("autoHideRunning", "on")
             .param("runningPlacement", "LAST_COLUMN").param("_showWhip", "on"))
         .andExpect(redirectedUrl(path + "#appearance"));
     final String saved = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
     assertThat(saved).containsPattern("name=\"theme\"[^>]*value=\"FIREFLY\"[^>]*checked")
         .containsPattern("name=\"autoHideNeedsInput\"[^>]*checked")
+        .containsPattern("name=\"autoHideRunning\"[^>]*checked")
         .containsPattern("value=\"LAST_COLUMN\"[^>]*checked")
         .doesNotContainPattern("name=\"showWhip\"[^>]*checked");
     final BoardSettingsDbo updated = original.toBuilder().showWhip(false)
@@ -562,7 +637,56 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void workspacePreferenceIsBoardLocalAndIndependentOfWorkerLimits(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardSettingsDbo workers = settings.loadScheduling();
+    for (final String id : List.of("poolone", "pooltwo")) {
+      final Path root = runtime.resolve("boards").resolve(id);
+      Files.createDirectories(root.resolve("checkout"));
+      Files.createDirectories(root.resolve("board"));
+      Files.writeString(root.resolve("settings.yml"), "id: " + id + "\nname: Pool\ngitPath: git\n");
+    }
+    final BoardBaseDbo first = new BoardBaseDbo("poolone", "Pool", "git", null);
+    final BoardBaseDbo second = new BoardBaseDbo("pooltwo", "Pool", "git", null);
+    settings.saveBoardSettings(second, BoardSettingsDbo.builder().quickRegister(true).build());
+    final String path = "/r/poolone/settings";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    final int maximum = BoardSettingsManager.MAX_PARALLELISM;
+    final String html = page.getResponse().getContentAsString();
+    assertSlider(html, "workspacePoolSize", 0, maximum);
+    assertThat(html).containsSubsequence("Testing branch", "Workspace pool size",
+        "<output for=\"workspacePoolSize\">1</output>", "disk space", "Write parallelism");
+    assertThat(settings.boardOverrides(first).idleWorkspaceLimit()).isOne();
+    settings.saveBoardSettings(first, BoardSettingsDbo.builder()
+        .workspacePoolSize(Optional.of(Integer.MAX_VALUE)).build());
+    mvc.perform(get(path)).andExpect(content().string(containsString(
+        "<output for=\"workspacePoolSize\">" + maximum + "</output>")));
+    assertThat(settings.boardOverrides(first).idleWorkspaceLimit()).isEqualTo(Integer.MAX_VALUE);
+    mvc.perform(submit(page, path).param("section", "GENERAL")
+            .param("workspacePoolSize", Integer.toString(maximum)))
+        .andExpect(redirectedUrl(path));
+    for (final String invalid : List.of("-1", "1.5", "abc", "2147483648",
+        Integer.toString(maximum + 1))) {
+      mvc.perform(submit(page, path).param("section", "GENERAL")
+              .param("workspacePoolSize", invalid))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("Enter a whole number from 0 to " + maximum)));
+    }
+    mvc.perform(submit(page, path).param("section", "DEFAULTS").param("workspacePoolSize", "5"))
+        .andExpect(redirectedUrl(path + "#board-defaults"));
+    assertThat(settings.loadTicketDefaults(first).idleWorkspaceLimit()).isEqualTo(maximum);
+    assertThat(settings.loadTicketDefaults(second).idleWorkspaceLimit()).isOne();
+    mvc.perform(submit(page, path).param("section", "GENERAL").param("workspacePoolSize", "0"))
+        .andExpect(redirectedUrl(path));
+    assertThat(settings.boardOverrides(first).workspacePoolSize()).contains(0);
+    mvc.perform(get(path)).andExpect(content().string(containsString(
+        "<output for=\"workspacePoolSize\">0</output>")));
+    assertThat(settings.loadScheduling()).isEqualTo(workers);
+  }
+
+  @Test
   void savesCacheIntervalsIndependently(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsController controller,
       @Autowired BoardSettingsManager settings) throws Exception {
     final BoardBaseDbo board = new BoardBaseDbo("library", "Library", "git", null);
     final Path root = runtime.resolve("boards/library");
@@ -619,29 +743,35 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadTicketDefaults(board).aiOnlyTesting()).isTrue();
     assertThat(settings.loadTicketDefaults(board).editTicketDrafts()).isTrue();
     assertThat(settings.loadTicketDefaults(board).quickRegister()).isTrue();
-    mvc.perform(get(path)).andExpect(content().string(
-        containsString("name=\"quickRegister\" value=\"true\" checked")));
-    mvc.perform(get(path)).andExpect(content().string(
-        containsString("name=\"editTicketDrafts\" value=\"true\" checked")));
     assertThat(settings.loadTicketDefaults(board).aiTestsByDefault()).isFalse();
-    mvc.perform(get(path)).andExpect(content().string(
-        containsString("name=\"aiOnlyTesting\" value=\"true\" checked")));
+    assertThat(mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString()).contains(
+            "name=\"quickRegister\" value=\"true\" checked",
+            "name=\"editTicketDrafts\" value=\"true\" checked",
+            "name=\"aiOnlyTesting\" value=\"true\" checked");
     assertThat(settings.boardOverrides(board).markReadyByDefault()).isTrue();
     mvc.perform(submit(page, path).param("section", "DEFAULTS").param("runningPlacement", "invalid"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("data-active-tab=\"board-defaults\"")))
         .andExpect(content().string(containsString("value=\"next\"")));
-    for (final String invalid : List.of("0", "-1", "1.5", "9999999999")) {
-      mvc.perform(submit(page, caching).param("lessons", invalid))
-          .andExpect(status().isBadRequest())
-          .andExpect(content().string(containsString("lessons-help lessons-error")))
-          .andExpect(content().string(containsString("data-active-tab=\"caching\"")));
-      mvc.perform(submit(page, caching).param("skills", invalid))
-          .andExpect(status().isBadRequest())
-          .andExpect(content().string(containsString("data-active-tab=\"caching\"")));
-      mvc.perform(submit(page, caching).param("problems", invalid))
-          .andExpect(status().isBadRequest())
-          .andExpect(content().string(containsString("data-active-tab=\"caching\"")));
+    // Render both error paths once. The template selects the caching tab from cacheError.
+    final MockMvc binding = standaloneSetup(controller).build();
+    for (final String field : List.of("lessons", "skills", "problems")) {
+      for (final String invalid : List.of("0", "-1", "1.5", "9999999999")) {
+        final boolean range = invalid.equals("0") || invalid.equals("-1");
+        final boolean render = field.equals("lessons") && (invalid.equals("0")
+            || invalid.equals("1.5"));
+        final MockMvc client = render ? mvc : binding;
+        final MvcResult result = client.perform(submit(page, caching).param(field, invalid))
+            .andExpect(status().isBadRequest())
+            .andExpect(model().attribute("cacheError", range
+                ? "Cache intervals must be at least one second."
+                : "Enter whole seconds for each cache interval.")).andReturn();
+        if (render) {
+          assertThat(result.getResponse().getContentAsString())
+              .contains("lessons-help lessons-error", "data-active-tab=\"caching\"");
+        }
+      }
     }
     assertThat(settings.boardOverrides(board).cacheSeconds()).contains(expected);
     mvc.perform(get(path)).andExpect(content().string(containsString("value=\"120\"")));
@@ -1037,10 +1167,11 @@ class BoardSettingsControllerTest {
     mvc.perform(get(page)).andExpect(status().isOk())
         .andExpect(content().string(containsString(checkoutPath)));
 
-    final Path settingsDirectory = Files.createDirectories(checkout.resolve(CanaiDirectory.NAME));
+    final Path settingsDirectory = Files.createDirectories(checkout.resolveSibling("board")
+        .resolve(CanaiDirectory.NAME));
     Files.writeString(settingsDirectory.resolve("board-settings.yml"), "[]");
-    mvc.perform(get(page)).andExpect(status().isInternalServerError())
-        .andExpect(content().string(containsString("Could not load board settings.")))
+    mvc.perform(get(page)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Invalid board configuration.")))
         .andExpect(content().string(containsString(checkoutPath)));
   }
 
@@ -1057,9 +1188,9 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("<output for=\"maxResourceLeases\">1</output>")))
         .andReturn();
     final String html = page.getResponse().getContentAsString();
-    assertSlider(html, "writeParallelism", 50);
-    assertSlider(html, "readOnlyParallelism", 50);
-    assertSlider(html, "maxResourceLeases", 10);
+    assertSlider(html, "writeParallelism", 1, 50);
+    assertSlider(html, "readOnlyParallelism", 1, 50);
+    assertSlider(html, "maxResourceLeases", 1, 10);
 
     mvc.perform(submit(page, APP_SAVE).param("writeParallelism", "51"))
         .andExpect(status().isBadRequest())
@@ -1082,15 +1213,15 @@ class BoardSettingsControllerTest {
             .param("designEngine.model", "entered-model")
             .param("designEngine.effort", "invalid"))
         .andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("Enter a whole number.")))
+        .andExpect(content().string(containsString("Enter a whole number from 1 to 50.")))
         .andExpect(content().string(containsString("Choose an effort from the list.")))
         .andExpect(content().string(containsString("value=\"entered-model\"")));
     assertThat(settings.loadAppSettings()).contains(defaults);
   }
 
-  private static void assertSlider(String html, String name, int maximum) {
+  private static void assertSlider(String html, String name, int minimum, int maximum) {
     assertThat(html).containsPattern("<input(?=[^>]*name=\"" + name + "\")"
-        + "(?=[^>]*type=\"range\")(?=[^>]*step=\"1\")(?=[^>]*min=\"1\")"
+        + "(?=[^>]*type=\"range\")(?=[^>]*step=\"1\")(?=[^>]*min=\"" + minimum + "\")"
         + "[^>]*max=\"" + maximum + "\"");
   }
 
@@ -1396,8 +1527,9 @@ class BoardSettingsControllerTest {
       if (previous.isPresent()) {
         settings.saveBoardSettings(board, previous.orElseThrow());
       } else {
-        Files.deleteIfExists(runtime.resolve("boards/team/checkout").resolve(CanaiDirectory.NAME)
-            .resolve("board-settings.yml"));
+        Files.deleteIfExists(runtime.resolve("boards/team/board/.canai/board-settings.yml"));
+        settings.confirmConfiguration(board,
+            settings.configuration(board).review().revision(), true);
       }
     }
   }
@@ -1407,8 +1539,6 @@ class BoardSettingsControllerTest {
       @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
     final BoardBaseDbo board = registerBoard();
     final Optional<BoardSettingsDbo> previous = settings.loadActualSettings(board);
-    final Path file = runtime.resolve("boards/team/checkout").resolve(CanaiDirectory.NAME)
-        .resolve("board-settings.yml");
     try {
       settings.saveBoardSettings(board, BoardSettingsDbo.builder()
           .testingBranch(Optional.of("test")).build());
@@ -1443,7 +1573,9 @@ class BoardSettingsControllerTest {
       if (previous.isPresent()) {
         settings.saveBoardSettings(board, previous.orElseThrow());
       } else {
-        Files.deleteIfExists(file);
+        Files.deleteIfExists(runtime.resolve("boards/team/board/.canai/board-settings.yml"));
+        settings.confirmConfiguration(board,
+            settings.configuration(board).review().revision(), true);
       }
     }
   }
@@ -1597,7 +1729,8 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(page, save).param("homepageLink", "OTHER")
         .param("otherUrl", "javascript:alert(1)")).andExpect(status().isBadRequest());
     assertThat(Files.readString(file)).isEqualTo(saved);
-    verifyNoInteractions(git);
+    verify(git).verifyBoard(home.resolve("board"), board.gitPath());
+    verifyNoMoreInteractions(git);
   }
 
   @Test
@@ -2438,7 +2571,8 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(page, path + "/disable").param("authorization", connection))
         .andExpect(redirectedUrl(path));
     assertThat(videos.view(board).enabled()).isFalse();
-    final Path file = checkout.resolve(CanaiDirectory.NAME).resolve("board-settings.yml");
+    final Path file = checkout.resolveSibling("board").resolve(CanaiDirectory.NAME)
+        .resolve("board-settings.yml");
     assertThat(Files.readString(file))
         .doesNotContain("refresh-token", "youtube", "Demo Lab");
   }

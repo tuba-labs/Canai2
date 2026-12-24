@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { asset, finding, validateCatalog } from './catalog.mjs';
 import { latestPost, logSections, render } from './latest.mjs';
 
 const [site, blog] = process.argv.slice(2);
@@ -54,8 +55,6 @@ function stage(path, hash, owned = false) {
 }
 
 // The board advertises site-root article links. The homepage links into devblog/.
-const asset = /^(?:20\d\d\/(?:0[1-9]|1[0-2])\/)?CA-\d{6}-[A-Z2-9]{6}(?:-details\.html|\.html|-\d+-\d+\.png)$/;
-const finding = /^dream-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.html$/;
 for (const [path, file] of generated) {
   if (file.type === 'tree') continue;
   if (file.mode !== '100644' || !(asset.test(path) || finding.test(path)
@@ -68,30 +67,6 @@ for (const [path, file] of generated) {
 }
 if (!generated.has('blog.css') || !generated.has('articles.json')) {
   throw new Error('Incomplete generated site');
-}
-
-function samePaths(paths, expected) {
-  const remaining = new Set(expected);
-  return remaining.size === expected.length && paths.every(path => remaining.delete(path))
-    && remaining.size === 0;
-}
-
-// Automatic records remain anchors. Accepted findings and tickets have separate files.
-function validateCatalog({ articles, dreams, findings }, files) {
-  const pages = [...generated.keys()].filter(path => finding.test(path));
-  const accepted = [...findings.matchAll(/<h2>\s*<a href="([^"]+)">/g)].map(match => match[1]);
-  const paths = JSON.parse(read(blog, 'articles.json')).map(post => post.path);
-  const links = [...articles.matchAll(/<h2>\s*<a href="([^"]+)">/g)].map(match => match[1]);
-  const dreamId = /<li id="(dream-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})">/g;
-  const anchors = [...dreams.matchAll(dreamId)].map(match => 'index.html#' + match[1]);
-  if (!paths.length || (findings && !pages.length) || !samePaths(accepted, pages)
-      || accepted.length !== (findings.match(/<li\b/g)?.length ?? 0)
-      || (dreams && !anchors.length)
-      || anchors.length !== (dreams.match(/<li\b/g)?.length ?? 0)
-      || links.length !== (articles.match(/<li\b/g)?.length ?? 0)
-      || !samePaths(links, files) || !samePaths(paths, [...files, ...pages, ...anchors])) {
-    throw new Error('Generated articles, Dreaming anchors, catalog and index disagree');
-  }
 }
 
 // Preserve owner content before, between and after the generated regions.
@@ -117,9 +92,7 @@ function updateLog(incoming) {
 
 const index = read(blog, 'index.html');
 const incoming = logSections(index);
-const articles = [...generated.keys()].filter(path => asset.test(path) && !path.endsWith('.png')
-  && !path.endsWith('-details.html'));
-validateCatalog(incoming, articles);
+const articles = validateCatalog(incoming, generated, read(blog, 'articles.json'));
 stage('devblog/index.html', store(updateLog(incoming)));
 
 // Keep the independent gh-pages push workflow compatible with the same log format.

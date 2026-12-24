@@ -47,6 +47,17 @@ class CodebaseRuntime {
     }
   }
 
+  JsonNode calls(CodebaseProject project) throws IOException {
+    acquire(1);
+    try {
+      lens.stop();
+      return cli.graph(project, "MATCH (a)-[:CALLS]->(b) RETURN a.file_path AS file, "
+          + "a.name AS caller, b.name AS callee LIMIT 500");
+    } finally {
+      nativeWork.unlock();
+    }
+  }
+
   byte[] read(BoardBaseDbo board, CodebaseProject project, String route, byte[] body)
       throws IOException {
     acquire(20);

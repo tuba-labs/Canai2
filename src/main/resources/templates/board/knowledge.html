@@ -15,6 +15,8 @@
          th:attr="aria-current=${products ? 'page' : null}">Product knowledge</a>
       <a th:href="@{/r/{id}/knowledge/lessons(id=${board.id})}"
          th:attr="aria-current=${advice ? 'page' : null}">Lessons</a>
+      <a th:href="@{/r/{id}/knowledge/audit(id=${board.id})}"
+         th:attr="aria-current=${tab == 'audit' ? 'page' : null}">Audit</a>
       <a th:href="@{/r/{id}/knowledge/skills(id=${board.id})}"
          th:attr="aria-current=${tab == 'skills' ? 'page' : null}">Skills</a>
       <a th:href="@{/r/{id}/knowledge/categories(id=${board.id})}"
@@ -98,6 +100,9 @@
         </th:block>
         <th:block th:case="'lessons'">
           <section th:replace="~{fragments/lessons :: library}"></section>
+        </th:block>
+        <th:block th:case="'audit'">
+          <section th:replace="~{fragments/knowledge-audit :: audit}"></section>
         </th:block>
         <th:block th:case="'skills'">
           <section th:replace="~{fragments/skills :: library}"></section>

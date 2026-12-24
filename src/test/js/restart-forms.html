@@ -38,6 +38,10 @@
   <button name="download" value="true">Export</button>
 </form>
 <iframe hidden name="download"></iframe>
+<script>
+  // Single-tab fixture. Chrome can exhaust virtual time waiting for cross-tab locks.
+  Object.defineProperty(navigator, "locks", { value: undefined });
+</script>
 <script type="module">
   import "/restart.js";
   import { setupTicketSelection } from "/board-selection.js";

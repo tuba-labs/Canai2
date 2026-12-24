@@ -1,10 +1,13 @@
 package org.tubalabs.canai.integration.ai.codex;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -12,6 +15,12 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -54,8 +63,9 @@ class CodexServerRunTest {
   private Path response;
   private final CompletableFuture<HarnessSteering> input = new CompletableFuture<>();
   private final List<String> replies = new CopyOnWriteArrayList<>();
+  private final StringWriter sent = new StringWriter();
 
-  private HarnessRun start(String mode, Optional<UUID> thread) {
+  private HarnessRun start(String mode, Optional<UUID> thread) throws Exception {
     final EngineChoice choice = new EngineChoice("codex", new AIModel("fixture"),
         AIEffort.EXTRA_HIGH);
     request = new HarnessRequest(choice, "Follow up\né", root, root.resolve("logs"),
@@ -78,10 +88,42 @@ class CodexServerRunTest {
           }
         }));
     response = request.runDirectory().resolve("response.txt");
-    when(cli.appServer()).thenReturn(FixtureCodex.command(mode, request.runDirectory()));
+    final ProcessBuilder command = server(mode);
+    when(cli.appServer()).thenReturn(command);
     when(cli.process(eq(request), eq(response), anyList()))
         .thenReturn(FixtureCodex.command("complete", response));
     return harness.start(request);
+  }
+
+  private ProcessBuilder server(String mode) throws IOException, InterruptedException {
+    final String initialized = "{\"id\":1,\"result\":{}}\n";
+    final String opened = initialized + """
+        {"id":42,"result":{"thread":{"id":"other"}}}
+        {"id":2,"result":{"approvalPolicy":"never","sandbox":{"type":"readOnly"},\
+        "thread":{"id":"%s"}}}
+        """.formatted(THREAD);
+    final String transcript = switch (mode) {
+      case "server-fork-missing" -> initialized
+          + "{\"id\":2,\"error\":{\"code\":-32602,\"message\":\"thread not found\"}}\n";
+      case "server-unsupported" -> initialized + "{\"id\":2,\"error\":{\"code\":-32601}}\n";
+      case "server-reject" -> opened + "{\"id\":3,\"error\":{\"code\":-32601}}\n";
+      case "server-disconnect", "server-fork-disconnect", "server-mismatch" -> opened;
+      case "server-fork" -> request.thread().orElseThrow().id().equals(THREAD) ? opened : null;
+      default -> null;
+    };
+    if (transcript == null) {
+      return FixtureCodex.command(mode, request.runDirectory());
+    }
+    final Process child = mock(Process.class);
+    when(child.inputReader(UTF_8)).thenReturn(new BufferedReader(new StringReader(transcript)));
+    when(child.outputWriter(UTF_8)).thenReturn(new BufferedWriter(sent));
+    when(child.getOutputStream()).thenReturn(OutputStream.nullOutputStream());
+    when(child.waitFor(anyLong(), eq(TimeUnit.MILLISECONDS))).thenReturn(true);
+    when(child.onExit()).thenReturn(CompletableFuture.completedFuture(child));
+    final ProcessBuilder server = mock(ProcessBuilder.class, RETURNS_SELF);
+    when(server.command()).thenReturn(List.of("fixture"));
+    when(server.start()).thenReturn(child);
+    return server;
   }
 
   @Test
@@ -152,11 +194,12 @@ class CodexServerRunTest {
     assertThat(run.process().orElseThrow().isAlive()).isFalse();
   }
 
-  private HarnessRun compact(String mode) {
+  private HarnessRun compact(String mode) throws Exception {
     final EngineChoice choice = new EngineChoice("codex", new AIModel("fixture"), null);
     request = HarnessRequest.compact(choice, root, root.resolve("logs"),
         update -> progress.add(update.message()), THREAD);
-    when(cli.appServer()).thenReturn(FixtureCodex.command(mode, request.runDirectory()));
+    final ProcessBuilder command = server(mode);
+    when(cli.appServer()).thenReturn(command);
     assertThat(harness.supportsCompaction()).isTrue();
     return harness.start(request);
   }
@@ -181,7 +224,7 @@ class CodexServerRunTest {
   @ParameterizedTest
   @ValueSource(strings = {"server-old", "server-unsupported", "server-reject", "server-failed",
       "server-wrong-item"})
-  void neverFallsBackOrReportsUnconfirmedCompaction(String mode) {
+  void neverFallsBackOrReportsUnconfirmedCompaction(String mode) throws Exception {
     final HarnessRun run = compact(mode);
     assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofSeconds(5)))
         .isInstanceOf(AgentException.class);
@@ -195,7 +238,8 @@ class CodexServerRunTest {
   void acknowledgementDoesNotCompleteCompactionAndCancellationTargetsItsTurn() throws Exception {
     final HarnessRun run = compact("server-compact-cancel");
     try {
-      await().until(() -> !progress.isEmpty());
+      await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
+          .until(() -> !progress.isEmpty());
       assertThat(run.completion().toCompletableFuture()).isNotDone();
     } finally {
       run.cancel();
@@ -224,7 +268,7 @@ class CodexServerRunTest {
     final HarnessRun run = start("server-fork-missing", Optional.of(UUID.randomUUID()));
     assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofSeconds(5)))
         .isInstanceOf(ForkUnavailableException.class);
-    assertThat(Files.readString(root.resolve("logs/requests"))).doesNotContain("turn/start");
+    assertThat(sent.toString()).contains("thread/fork").doesNotContain("turn/start");
     verify(cli, never()).process(eq(request), eq(response), anyList());
   }
 
@@ -233,7 +277,7 @@ class CodexServerRunTest {
     final HarnessRun run = start("server-fork-disconnect", Optional.of(UUID.randomUUID()));
     assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofSeconds(5)))
         .isExactlyInstanceOf(AgentException.class);
-    assertThat(Files.readAllLines(root.resolve("logs/requests")))
+    assertThat(sent.toString().lines().toList())
         .filteredOn(line -> line.contains("turn/start")).hasSize(1);
     verify(cli, never()).process(eq(request), eq(response), anyList());
   }
@@ -243,18 +287,18 @@ class CodexServerRunTest {
     final HarnessRun run = start("server-fork", Optional.of(THREAD));
     assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofSeconds(5)))
         .isExactlyInstanceOf(AgentException.class);
-    assertThat(Files.readString(root.resolve("logs/requests"))).doesNotContain("turn/start");
+    assertThat(sent.toString()).contains("thread/fork").doesNotContain("turn/start");
   }
 
   @Test
-  void infersMissingResumedBaselineOnlyFromTheFirstModelCall() {
+  void infersMissingResumedBaselineOnlyFromTheFirstModelCall() throws Exception {
     final HarnessRun run = start("server-no-baseline", Optional.of(THREAD));
     assertThat(HarnessRun.await(run, Duration.ofSeconds(5)).usage())
         .contains(new TokenUsage(40, OptionalLong.of(12), 13));
   }
 
   @Test
-  void acceptsFinalTextWithoutDeltas() {
+  void acceptsFinalTextWithoutDeltas() throws Exception {
     final HarnessRun run = start("server-no-deltas", Optional.empty());
     assertThat(HarnessRun.await(run, Duration.ofSeconds(5)).response()).contains("final");
     assertThat(deltas).isEmpty();
@@ -269,7 +313,7 @@ class CodexServerRunTest {
     assertThat(HarnessRun.await(run, Duration.ofSeconds(8)).response())
         .isEqualTo("Reply to " + request.prompt());
     if (!mode.equals("server-old")) {
-      assertThat(Files.readString(root.resolve("logs/requests"))).doesNotContain("turn/start");
+      assertThat(sent.toString()).contains("thread/start").doesNotContain("turn/start");
     }
     verify(cli).process(eq(request), eq(response), anyList());
     assertThat(harness.supportsCompaction()).isFalse();
@@ -284,7 +328,9 @@ class CodexServerRunTest {
     assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofSeconds(5)))
         .isInstanceOf(AgentException.class);
     assertThat(response).doesNotExist();
-    assertThat(Files.readAllLines(root.resolve("logs/requests")))
+    final List<String> requests = mode.equals("server-failed")
+        ? Files.readAllLines(root.resolve("logs/requests")) : sent.toString().lines().toList();
+    assertThat(requests)
         .filteredOn(line -> line.contains("turn/start")).hasSize(mismatch ? 0 : 1);
     verify(cli, never()).process(eq(request), eq(response), anyList());
   }
@@ -294,7 +340,8 @@ class CodexServerRunTest {
   void timeoutInterruptsTheActiveTurnAndWaitsForShutdown(String mode) throws Exception {
     final HarnessRun run = start(mode, Optional.empty());
     try {
-      await().until(() -> deltas.size() == 2);
+      await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
+          .until(() -> deltas.size() == 2);
       assertThat(response).doesNotExist();
       assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofMillis(10)))
           .isInstanceOf(AgentException.class).hasMessageContaining("timed out");

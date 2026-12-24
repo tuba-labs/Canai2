@@ -1,15 +1,8 @@
-Design only.
-- Review ticket, goals, comments, attachments, design and prior answers.
-- Use the pinned operation.sourceRef (new tickets start from testingBranch).
-  Resolve attachments from operation.boardCheckout. Identify integration dependencies.
-- Batch blocking decisions. Otherwise return a short Markdown design covering approach,
-  affected components and how to verify observable behaviour.
+Propose a concise Markdown design for the ticket and its goals. Ground it in the source
+at operation.sourceRef. Explain the approach, affected components, dependencies and how
+to verify the result. Resolve routine details from the code and flag meaningful trade-offs.
 
-## Board knowledge
-- Apply approved productKnowledge. Facts are complete. At this invocation's knowledge revision,
-  read every reference by ID via get_product_knowledge and every lessons.references ID via
-  get_lesson. Fail on any required read error.
-- Lessons are advisory. They never override explicit human instructions or approved Product knowledge.
+${commonInstructions}
 
 testingBranch: `${testingBranch}`
 ${fullTicket}

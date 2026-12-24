@@ -26,7 +26,7 @@ import org.tubalabs.canai.integration.ai.McpEndpoint;
 
 @RestController
 final class BoardMcpController {
-  private static final String SCOPE = "boardMcpScope";
+  static final String SCOPE = "boardMcpScope";
   private final BoardMcpAccess access;
   private final Map<Client, Endpoint> endpoints = new ConcurrentHashMap<>();
   private final BiFunction<HttpServletStatelessServerTransport, Client,
@@ -36,7 +36,8 @@ final class BoardMcpController {
   BoardMcpController(BoardMcpAccess access, BoardTools tools, ProposalTools proposals) {
     this.access = access;
     this.tools = (transport, client) -> client.downloadsOnly()
-        ? BoardTools.server(transport, List.of(proposals.download(client.board())),
+        ? BoardTools.server(transport,
+            List.of(proposals.download(client.board()), proposals.media(client.board())),
             (board, name, origin, at, success) -> {})
         : tools.server(transport, client.board());
   }

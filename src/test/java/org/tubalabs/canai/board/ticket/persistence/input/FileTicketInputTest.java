@@ -3,7 +3,10 @@ package org.tubalabs.canai.board.ticket.persistence.input;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -15,8 +18,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -31,14 +37,30 @@ import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 
 class FileTicketInputTest extends TicketRepositoryFixture {
+  private static final List<InputQuestion> TYPED = List.of(
+      new InputQuestion("How many?", InputQuestion.Type.INTEGER, List.of("5", "10")),
+      new InputQuestion("Which?", InputQuestion.Type.CHOICE, List.of("A & B", "C")));
+  private FileSystem files;
   private TicketDbo running;
   private TicketId ticket;
 
   @BeforeEach
-  void startDesign() {
+  void startDesign(TestInfo test) throws IOException {
+    if (test.getTags().contains("validation")) {
+      files = Jimfs.newFileSystem(Configuration.unix());
+      checkout = Files.createDirectory(files.getPath("/board"));
+      open();
+    }
     running = store.tickets().saveTicket(create().toBuilder().status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     ticket = running.id();
+  }
+
+  @AfterEach
+  void closeBoard() throws IOException {
+    if (files != null) {
+      files.close();
+    }
   }
 
   @Test
@@ -68,16 +90,18 @@ class FileTicketInputTest extends TicketRepositoryFixture {
     assertThat(store.input().history(ticket)).containsExactly(resumed);
   }
 
-  @Test
-  void validatesTypedAnswersBeforeResumingAndReopensTheSameOptions() throws IOException {
-    final List<InputQuestion> definitions = List.of(
-        new InputQuestion("How many?", InputQuestion.Type.INTEGER, List.of("5", "10")),
-        new InputQuestion("Which?", InputQuestion.Type.CHOICE, List.of("A & B", "C")));
+  private TicketInputDbo typedRound() throws IOException {
     final TicketInputDbo round = store.input().requestQuestions(ticket, running.version(),
-        definitions, Optional.empty(), Optional.empty(), Optional.empty());
+        TYPED, Optional.empty(), Optional.empty(), Optional.empty());
     open();
+    return round;
+  }
+
+  @Test
+  @Tag("validation")
+  void rejectsInvalidTypedAnswersWithoutPartialWrites() throws IOException {
+    final TicketInputDbo round = typedRound();
     final List<TicketInputQuestionDbo> items = store.inputQuestions().list(ticket, round.id());
-    assertThat(items).extracting(TicketInputQuestionDbo::definition).isEqualTo(definitions);
     final UUID number = items.getFirst().id();
     final UUID choice = items.getLast().id();
     assertThatThrownBy(() -> store.input().answer(ticket, round.ticketVersion(), round.id(),
@@ -86,6 +110,19 @@ class FileTicketInputTest extends TicketRepositoryFixture {
     assertThatThrownBy(() -> store.input().saveAnswer(ticket, round.ticketVersion(), round.id(),
         new TicketInputService.Answer(number, "3.5", "Tester", List.of())))
         .isInstanceOf(IllegalArgumentException.class);
+    assertThat(store.inputQuestions().list(ticket, round.id())).isEqualTo(items);
+    assertThat(store.input().current(ticket)).contains(round);
+    assertThat(store.input().answer(ticket, round.ticketVersion(), round.id(),
+        Map.of(number, "-3", choice, "A & B")).readyToResume()).isTrue();
+  }
+
+  @Test
+  void validatesTypedAnswersBeforeResumingAndReopensTheSameOptions() throws IOException {
+    final TicketInputDbo round = typedRound();
+    final List<TicketInputQuestionDbo> items = store.inputQuestions().list(ticket, round.id());
+    assertThat(items).extracting(TicketInputQuestionDbo::definition).isEqualTo(TYPED);
+    final UUID number = items.getFirst().id();
+    final UUID choice = items.getLast().id();
     assertThat(store.input().answer(ticket, round.ticketVersion(), round.id(),
         Map.of(number, "-3", choice, "A & B")).readyToResume()).isTrue();
     open();
@@ -228,6 +265,7 @@ class FileTicketInputTest extends TicketRepositoryFixture {
   }
 
   @Test
+  @Tag("validation")
   void rejectsPartialUnknownBlankAndStaleSubmissionsWithoutChangingAnyAnswers() {
     assertThatThrownBy(() -> ask()).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> ask("Valid first", "  ")).isInstanceOf(IllegalArgumentException.class);

@@ -1,21 +1,14 @@
-Legacy merge or revision explicitly confirmed for manual testing after failed AI tests.
-Isolated checkout without implementation publication tools.
-
-1. Run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin` first.
-   Require testingRef = operation.targetRef. Fail on fetch error or inconsistent refs.
-   Canai refreshes read-only origin each attempt, verifies and publishes.
-   Never pull, switch branches, push or tag.
-2. Resume merging branchName into testing. Recheck progress against current refs.
-   Advanced testing may mean a fresh checkout.
-   If pending, verify
-   HEAD equals targetRef and MERGE_HEAD equals sourceRef.
-3. Resolve only conflicted files per design and answers. Preserve testing changes.
+Resume the prepared merge of branchName into testing. Recheck prior resolutions against
+the current revisions and use the latest feedback.
+Canai pins the revisions, verifies the result and publishes it. Keep the prepared branch
+and remote unchanged. For a pending merge, HEAD equals targetRef and MERGE_HEAD equals sourceRef.
+Resolve only conflicted files, preserving both the ticket and intervening testing changes.
 
 ## Verify each attempt
 Follow repository merge rules and explicit user requests.
 - Separate operation.implementationVerification from merge progress (operation.progress).
   Reassess previous check results against the current sourceRef, targetRef and conflict resolutions.
-  Account for edits after each check. Compare targetRef with both refs' merge base.
+  Account for edits after each check. Use the merge base to identify relevant changes.
 - Reuse passing checks only if revision and scope cover final content.
   For a clean merge with unchanged testing inputs,
   reuse successful implementation checks without rerunning them.
@@ -41,7 +34,6 @@ Follow repository merge rules and explicit user requests.
 - If build repair requires edits outside Git's conflicted files, return build_conflict.
   List conflicting changes and affected files in reason.
   Include checks and necessary implementation changes in progress.
-- Use failed for tool or environment errors, needs_input for blocking decisions.
 
 testingRef: `refs/remotes/origin/${testingBranch}`
 ${fullTicket}

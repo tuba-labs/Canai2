@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -18,10 +19,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.app.report.DreamLog;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
@@ -50,7 +54,9 @@ class DreamWorkflowTest {
   private final DreamPlanner planner = new DreamPlanner(git);
   private final DreamProposals proposals = new DreamProposals(git);
   @TempDir
-  Path root;
+  static Path disk;
+  private FileSystem boardFiles;
+  private Path root;
   private Path board;
   private Path log;
   private DreamJournal journal;
@@ -60,7 +66,24 @@ class DreamWorkflowTest {
   private DreamDecisions decisions;
 
   @BeforeEach
-  void open() throws IOException {
+  void setup(TestInfo test) throws IOException {
+    if (test.getTags().contains("native-filesystem")) {
+      root = Files.createTempDirectory(disk, "dream");
+    } else {
+      boardFiles = InMemoryBoards.boardFiles();
+      root = boardFiles.getPath("/dream");
+    }
+    open();
+  }
+
+  @AfterEach
+  void close() throws IOException {
+    if (boardFiles != null) {
+      boardFiles.close();
+    }
+  }
+
+  private void open() throws IOException {
     board = root.resolve("board");
     Files.createDirectories(board);
     log = root.resolve("history");
@@ -74,6 +97,7 @@ class DreamWorkflowTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void learnsAcrossTicketsWithoutIndividualProposalsAndRecoversAfterCatalogWrite()
       throws IOException {
     final DreamScope scope = plan();
@@ -107,6 +131,7 @@ class DreamWorkflowTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void keepsRemovalsAndRegressionsProtectedAndRejectsStaleDecisions() throws IOException {
     final MemoryDbo keep = product("Keep filters");
     final MemoryDbo remove = product("Old");
@@ -137,6 +162,7 @@ class DreamWorkflowTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void restoresOnlyApprovedWordingAcrossCatalogAndLogInterruptions() throws IOException {
     final MemoryDbo remove = product("Private entry");
     final DreamScope scope = plan();
@@ -238,6 +264,7 @@ class DreamWorkflowTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void automaticallyConsolidatesLessonsAndUpdatesAProductInPlace() throws IOException {
     final MemoryDbo product = product("Preserve filters");
     final LessonDbo original = lessons.create("Old", "Duplicate", CATEGORIES, Optional.empty());
@@ -335,6 +362,7 @@ class DreamWorkflowTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void coversNewAndChangedFilesOnceWithoutTickets() throws IOException {
     when(git.archives(board, "", HISTORY)).thenReturn(List.of());
     final List<DreamFile> files = IntStream.range(0, 35)
@@ -388,6 +416,7 @@ class DreamWorkflowTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void resumesDiscoveryWithCategoriesAndReportsAllFindingsTogether() throws IOException {
     final List<DreamFile> tree = IntStream.range(0, 70)
         .mapToObj(i -> new DreamFile("src/" + i, TESTING)).toList();
@@ -419,6 +448,7 @@ class DreamWorkflowTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void rejectsOnlyRemainingSuggestionsInTheSelectedRun() throws IOException {
     when(git.file(root, TESTING, "guide")).thenReturn(true);
     final DreamScope scope = DreamScope.discover(UUID.randomUUID(), NOW, root, board, TESTING,
@@ -448,6 +478,7 @@ class DreamWorkflowTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void mergesMovesAndResolvesInstructionConflictsExplicitly() throws IOException {
     products.createCategory("Board");
     products.saveCategoryInstructions("Board", "Original", "");
@@ -540,7 +571,12 @@ class DreamWorkflowTest {
               : Optional.empty()).files(List.of(file)).build();
       final DreamRunDbo run = record(scope, reply);
       decisions.finish(run, mode == 0);
-      assertThat(journal.reviews(run.id())).hasSize(31);
+      final List<DreamReviewDbo> reviews = journal.reviews(run.id());
+      assertThat(reviews).hasSize(31).extracting(review -> review.finding().content())
+          .containsExactlyInAnyOrderElementsOf(IntStream.range(start, start + 31)
+              .mapToObj(i -> "Filter " + i).toList());
+      assertThat(reviews).extracting(DreamReviewDbo::state)
+          .containsOnly(mode == 0 ? State.AUTOMATIC : State.PENDING);
       assertThat(proposals.validate(scope, reply, journal)).isEmpty();
     }
   }

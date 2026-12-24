@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -35,14 +36,16 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitSkills;
 import org.tubalabs.canai.integration.git.GitSkills.Change;
 import org.tubalabs.canai.integration.git.GitSkills.Publication;
 import org.tubalabs.canai.integration.git.GitSkills.Snapshot;
-import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Tag("automated-integration")
 @SpringBootTest
@@ -61,7 +64,15 @@ class SkillControllerTest {
   StartupChecks startup;
   private final MockHttpSession session = new MockHttpSession();
   private final String token = FormToken.forSession(session);
-  private Path settings;
+  @Autowired
+  BoardSettingsManager settings;
+  @Autowired
+  BoardBaseService boards;
+
+  private void branch(String name) throws IOException {
+    settings.saveBoardSettings(boards.find("team").orElseThrow(),
+        BoardSettingsDbo.builder().testingBranch(Optional.of(name)).build());
+  }
 
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry properties) {
@@ -74,9 +85,8 @@ class SkillControllerTest {
     final Path board = Files.createDirectories(runtime.resolve("boards/team"));
     Files.createDirectories(board.resolve("board"));
     Files.writeString(board.resolve("settings.yml"), "id: team\nname: Team\ngitPath: fixture\n");
-    settings = Files.createDirectories(board.resolve("checkout").resolve(CanaiDirectory.NAME))
-        .resolve("board-settings.yml");
-    Files.writeString(settings, "testingBranch: test\ndeploymentBranch: deploy\n");
+    Files.createDirectories(board.resolve("checkout"));
+    branch("test");
     when(git.read(any())).thenReturn(new Snapshot(BASE, Set.of("ui-design"),
         Map.of("ui-design", TEXT), List.of()));
   }
@@ -146,7 +156,7 @@ class SkillControllerTest {
   @Test
   void rejectsChangedBranchOrRevisionAndInvalidDrafts(@Autowired MockMvc mvc) throws Exception {
     final String key = preview(mvc);
-    Files.writeString(settings, "testingBranch: other\n");
+    branch("other");
     mvc.perform(confirm(key)).andExpect(status().isConflict())
         .andExpect(content().string(containsString("testing branch changed")));
     mvc.perform(review("other", "stale")).andExpect(status().isConflict());

@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -33,16 +34,19 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
@@ -64,6 +68,7 @@ import org.tubalabs.canai.integration.git.GitTicketRefs.Origin;
 
 @Tag("automated-integration")
 @SpringBootTest
+@Import(InMemoryBoards.class)
 @AutoConfigureMockMvc
 class TicketDeletionControllerTest {
   @MockitoBean
@@ -84,7 +89,7 @@ class TicketDeletionControllerTest {
   @Autowired
   MockMvc mvc;
 
-  @Autowired
+  @MockitoSpyBean
   BoardBaseService boards;
 
   @Autowired
@@ -104,7 +109,7 @@ class TicketDeletionControllerTest {
   @Test
   void changesReadinessOnlyForCheckedCurrentTodoTickets() throws Exception {
     final String board = "todo-ready";
-    final TicketGitRepoStorage store = store(board);
+    final TicketGitRepoStorage store = memoryStore(board);
     final TicketDbo first = draft(store, false, "");
     final TicketDbo second = draft(store, true, "");
     final TicketDbo unchecked = draft(store, false, "");
@@ -134,7 +139,7 @@ class TicketDeletionControllerTest {
   @Test
   void streamsProgressForEachDistinctTodoAndReportsSkippedTickets() throws Exception {
     final String board = "todo-progress";
-    final TicketGitRepoStorage store = store(board);
+    final TicketGitRepoStorage store = memoryStore(board);
     final TicketDbo current = draft(store, false, "");
     final TicketDbo stale = draft(store, false, "");
     final MvcResult page = mvc.perform(get(boardUrl(board))).andReturn();
@@ -159,7 +164,7 @@ class TicketDeletionControllerTest {
   @Test
   void validatesTheWholeSelectionBeforeDeletingAndReportsIndividualBlockers() throws Exception {
     final String board = "todo-delete";
-    final TicketGitRepoStorage store = store(board);
+    final TicketGitRepoStorage store = memoryStore(board);
     final TicketDbo blocked = draft(store, false, "");
     final TicketDbo stale = draft(store, false, "");
     final TicketDbo first = draft(store, true, "");
@@ -269,7 +274,7 @@ class TicketDeletionControllerTest {
   @Test
   void rechecksTheWorkerLeaseBeforeDeleting() throws Exception {
     final String board = "delete-worker";
-    final TicketGitRepoStorage store = store(board);
+    final TicketGitRepoStorage store = memoryStore(board);
     final TicketDbo ticket = draft(store, true, "");
     final String url = ticketUrl(board, ticket);
     final MvcResult confirmation = mvc.perform(get(url + "/delete"))
@@ -287,7 +292,7 @@ class TicketDeletionControllerTest {
   @Test
   void rechecksEveryTicketBranchAndKeepsTheTicketOnAnInconclusiveRead() throws Exception {
     final String board = "delete-refs";
-    final TicketGitRepoStorage store = store(board);
+    final TicketGitRepoStorage store = memoryStore(board);
     final TicketDbo ticket = draft(store, false, "renamed");
     final String url = ticketUrl(board, ticket);
     final String base = "canai/" + ticket.id();
@@ -356,7 +361,18 @@ class TicketDeletionControllerTest {
   }
 
   private TicketGitRepoStorage store(String id) throws IOException {
-    final Path board = Files.createDirectories(runtime.resolve("boards").resolve(id));
+    final BoardBaseDbo registered = register(id);
+    final Path checkout = Files.createDirectories(runtime.resolve(id).resolve("board"));
+    doReturn(checkout).when(boards).boardCheckoutDirectory(registered);
+    return all.forBoard(registered);
+  }
+
+  private TicketGitRepoStorage memoryStore(String id) throws IOException {
+    return all.forBoard(register(id));
+  }
+
+  private BoardBaseDbo register(String id) throws IOException {
+    final Path board = Files.createDirectories(boards.boardsDirectory().resolve(id));
     Files.writeString(board.resolve("settings.yml"), """
         id: %s
         name: Ticket deletion
@@ -364,8 +380,7 @@ class TicketDeletionControllerTest {
         """.formatted(id, id));
     Files.createDirectory(board.resolve("checkout"));
     Files.createDirectory(board.resolve("board"));
-    final BoardBaseDbo registered = boards.find(id).orElseThrow();
-    return all.forBoard(registered);
+    return boards.find(id).orElseThrow();
   }
 
   private static TicketDbo draft(TicketGitRepoStorage store, boolean ready, String suffix) {

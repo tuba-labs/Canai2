@@ -1,20 +1,24 @@
 package org.tubalabs.canai.integration.ai.codex;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.concurrent.CancellationException;
@@ -31,6 +35,7 @@ import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
 class CodexHarnessTest {
   @TempDir
@@ -55,11 +60,13 @@ class CodexHarnessTest {
       abandonedWait.cancel(false);
       assertThat(run.completion().toCompletableFuture()).isNotDone();
 
-      await().atMost(Duration.ofSeconds(3))
+      await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
+          .atMost(Duration.ofSeconds(3))
           .until(() -> run.timing().orElseThrow().testMs() > 0);
       Files.createFile(request.runDirectory().resolve("release"));
       final HarnessResult result = run.completion().toCompletableFuture().get(5, TimeUnit.SECONDS);
       assertThat(result.response()).isEqualTo("Reply to " + request.prompt());
+      assertThat(stderr).hasContent("fixture diagnostic");
       assertThat(run.progress()).isEmpty();
       assertThat(result.usage()).contains(new TokenUsage(9, OptionalLong.of(4), 2));
       assertThat(result.usedEngine()).isEmpty();
@@ -98,16 +105,30 @@ class CodexHarnessTest {
   }
 
   @Test
-  void reportsTheExitCodeAndPreservesDiagnostics() {
+  void reportsTheExitCodeAndPreservesDiagnostics() throws IOException {
     final HarnessRequest request = request();
-    final HarnessRun run = harness(request, "failure").start(request);
+    final CodexRunFiles files = CodexRunFiles.prepare(request);
+    final Process process = mock(Process.class);
+    final String output = "{\"type\":\"thread.started\"}\n";
+    when(process.toHandle()).thenReturn(mock(ProcessHandle.class));
+    when(process.getInputStream()).thenReturn(new ByteArrayInputStream(output.getBytes(UTF_8)));
+    when(process.exitValue()).thenReturn(23);
+    final CompletableFuture<Process> exit = new CompletableFuture<>();
+    when(process.onExit()).thenReturn(exit);
+    final CodexTiming timing = spy(new CodexTiming());
+    when(timing.elapsedMs()).thenReturn(17L);
+    final HarnessRun run = new CodexRun(process, files, new ObjectMapper(), timing,
+        Optional.empty(), request.progress(), request.counters());
+    Files.writeString(files.stderr(), "fixture diagnostic");
+    exit.complete(process);
 
     assertThatThrownBy(() -> run.completion().toCompletableFuture().get(5, TimeUnit.SECONDS))
         .hasRootCauseInstanceOf(AgentException.class)
         .hasRootCauseMessage("Codex exited with code 23. See "
             + request.runDirectory().resolve("stderr.log"));
     assertThat(request.runDirectory().resolve("stderr.log")).hasContent("fixture diagnostic");
-    assertThat(run.timing().orElseThrow().elapsedMs()).isPositive();
+    assertThat(files.stdout()).hasContent(output);
+    assertThat(run.timing().orElseThrow().elapsedMs()).isEqualTo(17);
   }
 
   @Test
@@ -165,16 +186,9 @@ class CodexHarnessTest {
   }
 
   private static String awaitOutput(Path path, String expected) throws Exception {
-    final long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-    while (System.nanoTime() < deadline) {
-      if (Files.exists(path)) {
-        final String content = Files.readString(path);
-        if (content.contains(expected)) {
-          return content;
-        }
-      }
-      Thread.sleep(10);
-    }
-    throw new AssertionError("Timed out waiting for output in " + path);
+    return await().alias("output in " + path).pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(10)).atMost(Duration.ofSeconds(5))
+        .until(() -> Files.exists(path) ? Files.readString(path) : "",
+            content -> content.contains(expected));
   }
 }

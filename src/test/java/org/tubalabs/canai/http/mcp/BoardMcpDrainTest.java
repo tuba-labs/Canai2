@@ -36,6 +36,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -132,16 +134,17 @@ class BoardMcpDrainTest {
     mvc.perform(put(PATH)).andExpect(status().isServiceUnavailable());
   }
 
-  @Test
-  void sequentialCheckpointUsesTheBoundExchange(@Autowired MockMvc mvc,
+  @ParameterizedTest
+  @ValueSource(strings = {"complete", "no_change"})
+  void sequentialCheckpointUsesTheBoundExchange(String action, @Autowired MockMvc mvc,
       @Autowired BoardMcpAccess access) throws Exception {
     final UUID exchange = UUID.randomUUID();
     doReturn(Optional.of("CONTINUE")).when(testing).subtask(board, exchange,
-        new SubtaskCommand("complete", 111, 112, "Unit checks passed"));
+        new SubtaskCommand(action, 111, 112, "Unit checks passed"));
     try (final McpConnection writer = access.connectWrite(board, Optional.empty(),
         exchange, Duration.ofMinutes(1), true).orElseThrow()) {
       final JsonNode result = call(mvc, writer.token(), "refresh_testing", Map.of("subtask",
-          Map.of("action", "complete", "sequence", 111, "item", 112,
+          Map.of("action", action, "sequence", 111, "item", 112,
               "evidence", "Unit checks passed")));
       assertThat(result.at("/content/0/text").asText()).isEqualTo("CONTINUE");
     }
@@ -198,7 +201,7 @@ class BoardMcpDrainTest {
       assertThat(call(mvc, token, tool, finish).toString()).contains("MEASURED 2 PARTIAL");
       final Path usage = runtime.resolve("board-usage").resolve(board.id());
       final TestRanking first = new TestRanking();
-      first.read(usage, attempt.id(), 0, Long.MAX_VALUE);
+      first.read(usage, attempt.id());
       assertThat(first.rows()).containsExactly(new Row("demo.Cache#slow", 1, 2250, 2250, 2250),
           new Row("demo.Cache#fast", 1, 1, 1, 1));
       assertThat(Files.readString(usage.resolve("tests").resolve(attempt.id().toString())
@@ -207,7 +210,7 @@ class BoardMcpDrainTest {
       Files.writeString(fresh, xml);
       call(mvc, token, tool, Map.of("action", "surefire", "run", 2));
       final TestRanking both = new TestRanking();
-      both.read(usage, attempt.id(), 0, Long.MAX_VALUE);
+      both.read(usage, attempt.id());
       assertThat(both.rows()).containsExactly(new Row("demo.Cache#slow", 2, 2250, 2250, 4500),
           new Row("demo.Cache#fast", 2, 1, 1, 2));
     }
@@ -243,9 +246,9 @@ class BoardMcpDrainTest {
   void measuresOnlyAuthenticatedInvocationsAndShowsTheSameDefinitionsInSettings(
       @Autowired MockMvc mvc, @Autowired BoardMcpAccess access) throws Exception {
     final JsonNode before = catalog(mvc);
-    assertThat(before.path("totalTools").asInt()).isEqualTo(26);
+    assertThat(before.path("totalTools").asInt()).isEqualTo(27);
     assertThat(before.path("trackingStarted").asText()).isNotBlank();
-    assertThat(before.path("tools")).hasSize(26);
+    assertThat(before.path("tools")).hasSize(27);
     final String external = access.issue(board.id());
     try (final McpConnection reader = access.connect(board, Optional.empty()).orElseThrow()) {
       mvc.perform(request("initialize", """
@@ -268,7 +271,7 @@ class BoardMcpDrainTest {
           .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
       assertThat(page).contains("id=\"codex-mcp\"", "Install MCP configuration", "Tool catalog",
           "href=\"" + SETTINGS + "/mcp/tools\"",
-          "26 registered tools", "Approved investigation plans only", "Tracking started",
+          "27 registered tools", "Approved investigation plans only", "Tracking started",
           "Investigation chats only, including private ticket chats",
           "Investigation proposals for human review", "Eligible managed runs only", "Unused",
           "Implementation runs only",
@@ -287,7 +290,7 @@ class BoardMcpDrainTest {
                 "publish_testing",
                 "inspect_creation", "submit_ticket_batch", "edit_backlog_ticket",
                 "stage_ticket_drafts", "stage_knowledge", "propose_backlog_plan",
-                "read_investigation", "generate_attachment").contains(name));
+                "read_investigation", "generate_attachment", "list_media").contains(name));
       }
       assertUsage(after);
       try (final Stream<Path> files = Files.walk(runtime.resolve("mcp-usage"))) {
@@ -355,10 +358,11 @@ class BoardMcpDrainTest {
           .at("/structuredContent/leaseId").asText();
       final Future<JsonNode> queued = calls.submit(() ->
           call(mvc, waiting.token(), ACQUIRE, reason));
-      await().atMost(Duration.ofSeconds(2)).untilAsserted(() ->
-          assertThat(leases.positions(board.id())).containsEntry(exchange, 1));
+      await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
+          .atMost(Duration.ofSeconds(2)).untilAsserted(() ->
+              assertThat(leases.observePositions(board.id())).containsEntry(exchange, 1));
       try (final McpConnection brief = access.connectWrite(board, Optional.empty(),
-          UUID.randomUUID(), Duration.ofMillis(150)).orElseThrow()) {
+          UUID.randomUUID(), Duration.ZERO).orElseThrow()) {
         assertThat(call(mvc, brief.token(), ACQUIRE, reason).toString())
             .contains("RESOURCE_LEASE_TIMEOUT").doesNotContain("leaseId");
       }
@@ -367,7 +371,7 @@ class BoardMcpDrainTest {
           .at("/structuredContent/released").asBoolean()).isTrue();
       assertThat(queued.get(2, TimeUnit.SECONDS).at("/structuredContent/granted").asBoolean())
           .isTrue();
-      assertThat(leases.positions(board.id())).isEmpty();
+      assertThat(leases.observePositions(board.id())).isEmpty();
     }
   }
 

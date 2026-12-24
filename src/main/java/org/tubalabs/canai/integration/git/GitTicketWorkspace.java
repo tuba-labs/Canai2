@@ -10,7 +10,12 @@ import lombok.Builder;
 public interface GitTicketWorkspace {
   /** New tickets start at the fetched testing commit. Resumes retain their original checkout. */
   Checkout open(Path board, Path directory, String branch, String testingCommit,
-      boolean starting);
+      boolean starting, Optional<WorkspacePool> pool);
+
+  default Checkout open(Path board, Path directory, String branch, String testingCommit,
+      boolean starting) {
+    return open(board, directory, branch, testingCommit, starting, Optional.empty());
+  }
 
   /** Bring testing into an unpublished ticket without discarding the prior implementation. */
   Checkout rework(Path board, Checkout checkout, MergeRefs previous, String testingCommit);

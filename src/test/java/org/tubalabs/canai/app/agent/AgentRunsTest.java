@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -23,6 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,6 +44,8 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.RepositoryBaseline;
+import org.tubalabs.canai.integration.ai.RepositoryFork;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
@@ -91,6 +95,36 @@ class AgentRunsTest {
   }
 
   @Test
+  void implementationForkKeepsWorkspaceAndReservationAcrossHandover() throws Exception {
+    when(harness.id()).thenReturn("codex");
+    final AgentRuns managed = open();
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketPromptRequestDbo exchange = new TicketPromptRequestDbo(
+        new TicketId("CA-261220-ABC234"), id, PromptType.MICRO_IMPLEMENTATION, "ticket only",
+        engine, OffsetDateTime.now(), Optional.empty());
+    final RepositoryFork fork = new RepositoryFork(
+        new RepositoryBaseline(UUID.randomUUID(), "local", "receipt", "model"), "changes");
+    final HarnessRequest work = new HarnessRequest(engine, exchange.message(), root.resolve("work"),
+        root.resolve("output"), Access.WORKSPACE_WRITE).toBuilder()
+        .operation(Operation.IMPLEMENTATION).repositoryFork(Optional.of(fork)).build();
+    final String payload = AgentJson.encode(RunSubmission.of(board, exchange, work,
+        Duration.ofMinutes(1)));
+    final RunSubmission input = AgentJson.decode(payload, RunSubmission.class);
+    managed.submit(input);
+    managed.submit(input);
+    final ArgumentCaptor<HarnessRequest> started = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(started.capture());
+    assertThat(started.getValue().workspace()).isEqualTo(work.workspace());
+    assertThat(started.getValue().repositoryFork()).contains(fork);
+    assertThat(started.getValue().access()).isEqualTo(Access.WORKSPACE_WRITE);
+    assertThat(started.getValue().prompt()).isEqualTo(exchange.message());
+    completion.complete(new HarnessResult("result", Optional.empty(), Optional.empty()));
+    await().until(() -> managed.inspect(id).result().isPresent());
+    assertThat(open().submit(input).result()).isPresent();
+    verify(harness).start(any());
+  }
+
+  @Test
   void readsSingleReactionsFromAnOlderRunningAgent() {
     final String legacy = """
         {"run":"%s","sequence":2,"text":"More ink!"}
@@ -128,7 +162,7 @@ class AgentRunsTest {
     final HarnessResult reply = new HarnessResult("done", Optional.of(choice),
         Optional.of(new TokenUsage(10, OptionalLong.of(2), 5)));
     completion.complete(reply);
-    await().until(() -> runs.inspect(id).state() == State.SUCCEEDED);
+    await().pollDelay(Duration.ZERO).until(() -> runs.inspect(id).state() == State.SUCCEEDED);
     final AgentRuns restored = open();
     assertThat(restored.submit(input)).isEqualTo(runs.inspect(id));
     assertThat(restored.inspect(id).result()).contains(reply);
@@ -179,19 +213,48 @@ class AgentRunsTest {
     assertThatThrownBy(() -> runs.confirmStopped(id, board.id(), new TicketId("CA-261220-ABC234")))
         .isInstanceOf(IllegalStateException.class);
     completion.cancel(false);
-    await().until(() -> runs.inspect(id).state() == State.CANCELLED);
+    await().pollDelay(Duration.ZERO).until(() -> runs.inspect(id).state() == State.CANCELLED);
     assertThat(open().inspect(id).activity()).isEmpty();
   }
 
   @Test
   void timeoutAndDrainWaitForShutdownAcrossHandover() throws Exception {
-    final RunSnapshot initial = runs.submit(request(id, Duration.ofMillis(350)));
+    final CountDownLatch expire = new CountDownLatch(1);
+    final CountDownLatch cancelled = new CountDownLatch(1);
+    final CompletableFuture<Duration> budget = new CompletableFuture<>();
+    final CompletableFuture<HarnessResult> exit = new CompletableFuture<>() {
+      @Override
+      public HarnessResult get(long timeout, TimeUnit unit)
+          throws InterruptedException, TimeoutException {
+        budget.complete(Duration.ofNanos(unit.toNanos(timeout)));
+        if (!expire.await(15, TimeUnit.SECONDS)) {
+          throw new IllegalStateException("Expiry was never triggered");
+        }
+        throw new TimeoutException();
+      }
+    };
+    when(running.completion()).thenReturn(exit);
+    doAnswer(call -> {
+      cancelled.countDown();
+      return null;
+    }).when(running).cancel();
+    final RunSnapshot initial = runs.submit(request(id, Duration.ofMinutes(1)));
     service.bind("second", 2, 1);
-    Thread.startVirtualThread(service::drain);
-    await().untilAsserted(() -> verify(running).cancel());
-    assertThat(drained.await(100, TimeUnit.MILLISECONDS)).isFalse();
-    assertThat(runs.inspect(id).deadline()).isEqualTo(initial.deadline());
-    completion.cancel(false);
+    final Thread shutdown = Thread.startVirtualThread(service::drain);
+    try {
+      await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
+          .until(() -> shutdown.getState() == Thread.State.WAITING);
+      assertThat(budget.get(5, TimeUnit.SECONDS)).isPositive().isLessThanOrEqualTo(
+          Duration.ofMinutes(1));
+      expire.countDown();
+      assertThat(cancelled.await(5, TimeUnit.SECONDS)).isTrue();
+      verify(running).cancel();
+      assertThat(drained.getCount()).isOne();
+      assertThat(runs.inspect(id).deadline()).isEqualTo(initial.deadline());
+    } finally {
+      expire.countDown();
+      exit.cancel(false);
+    }
     assertThat(drained.await(5, TimeUnit.SECONDS)).isTrue();
     assertThat(runs.inspect(id).state()).isEqualTo(State.TIMEOUT);
   }
@@ -205,10 +268,10 @@ class AgentRunsTest {
         final Run third = leases.open("c", UUID.randomUUID(), budget, end)) {
       final UUID holder = first.acquire().orElseThrow();
       final CompletableFuture<UUID> waiting = acquire(second);
-      await().until(() -> leases.occupancy().waiting() == 1);
+      await().pollDelay(Duration.ZERO).until(() -> leases.occupancy().waiting() == 1);
       service.bind("second", 2, 1);
       final CompletableFuture<UUID> last = acquire(third);
-      await().until(() -> leases.occupancy().waiting() == 2);
+      await().pollDelay(Duration.ZERO).until(() -> leases.occupancy().waiting() == 2);
       assertThat(leases.positions("b")).containsValue(1);
       assertThat(leases.positions("c")).containsValue(2);
       assertThat(first.release(holder)).isTrue();

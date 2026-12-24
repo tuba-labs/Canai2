@@ -213,6 +213,8 @@ test("unsafe submissions lock navigation until completion or confirmed backgroun
   const stdout = await runBrowser(t, "request-progress.html", posts);
   assert.match(stdout, /<output>Passed<\/output>/);
   assert.deepEqual(posts.map(post => post.data.get("command")), ["APPROVE"]);
+  assert.ok(posts[0].url.endsWith("/creation/order"));
+  assert.equal(posts[0].data.get("revision"), "revision");
   assert.equal(posts[0].data.get("version"), "one");
 });
 

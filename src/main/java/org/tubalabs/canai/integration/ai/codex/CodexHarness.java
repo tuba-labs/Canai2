@@ -19,6 +19,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.RepositoryBaseline;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
@@ -119,7 +120,20 @@ public class CodexHarness implements Harness {
   }
 
   @Override
-  public HarnessRun start(HarnessRequest request) throws AgentException {
+  public int contextWindow(EngineChoice choice) {
+    return choice.mode() == null ? 128000 : models.window(choice.mode().modelName());
+  }
+
+  @Override
+  public Optional<RepositoryBaseline> warm(EngineChoice choice, String map) {
+    return new CodexRepository(cli, json, models.home()).warm(choice, map)
+        .filter(parent -> models.window(parent.model()) >= contextWindow(choice));
+  }
+
+  @Override
+  public HarnessRun start(HarnessRequest original) throws AgentException {
+    final HarnessRequest request = original.repositoryFork().isEmpty() ? original
+        : new CodexRepository(cli, json, models.home()).prepare(original);
     if (request.access() == Access.REPOSITORY_CLEANUP) {
       throw new AgentException("The Codex adapter does not support repository cleanup.");
     }
@@ -157,7 +171,9 @@ public class CodexHarness implements Harness {
       final Binary binary = Binary.of(server);
       final Process process = server.directory(request.workspace().toFile())
           .redirectError(files.stderr().toFile()).start();
-      return new CodexServerRun(process, files, json, request, timing, telemetry, () -> {
+      final Optional<CodexMedia> media = request.media()
+          .map(sink -> new CodexMedia(models.home(), sink, files.prompt()));
+      return new CodexServerRun(process, files, json, request, timing, telemetry, media, () -> {
         withoutCompaction = binary;
         if (request.operation() == Operation.COMPACT) {
           throw new AgentException("This Codex version does not support native compaction.");

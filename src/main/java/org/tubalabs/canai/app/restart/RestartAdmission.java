@@ -1,5 +1,7 @@
 package org.tubalabs.canai.app.restart;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.annotation.PostConstruct;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -10,12 +12,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 
 /** The last release and the next admission always observe the same cutoff. */
 @Component
 public final class RestartAdmission {
   private final UUID instance = UUID.randomUUID();
-  private final Map<Operation, Integer> operations = new EnumMap<>(Operation.class);
+  private final Map<PendingOperation, Integer> operations = new HashMap<>();
   private final Set<Permit> writes = new HashSet<>();
   private final Map<Permit, Thread> interruptible = new HashMap<>();
   private Gate gate = Gate.OPEN;
@@ -176,7 +179,15 @@ public final class RestartAdmission {
     return Optional.of(new Permit(() -> workers--));
   }
 
-  public synchronized Permit interactive(Operation operation) {
+  public Permit interactive(Operation operation) {
+    return interactive(new PendingOperation(operation, "", ""));
+  }
+
+  public Permit interactive(Operation operation, BoardBaseDbo board) {
+    return interactive(new PendingOperation(operation, board.id(), board.name()));
+  }
+
+  private synchronized Permit interactive(PendingOperation operation) {
     if (aiPaused(phase())) {
       throw new RestartPendingException();
     }
@@ -266,16 +277,26 @@ public final class RestartAdmission {
 
   public enum Operation {
     INVESTIGATION, RETRY, SUGGESTION, REWRITE, FACT_REWRITE, PRICING, ADVICE, CATEGORY_DISCOVERY,
-    INSTRUCTION_DRAFT, DREAM_UPDATE
+    INSTRUCTION_DRAFT, DREAM_UPDATE, KNOWLEDGE_AUDIT
   }
 
   public enum Phase {
     NORMAL, TICKETS, AI, RESTARTING
   }
 
+  public record PendingOperation(Operation operation, String boardId, String boardName) {
+  }
+
   public record Status(UUID instance, Phase phase, int workers,
-                       Map<Operation, Integer> operations, boolean acceptingWork,
+                       @JsonIgnore Map<PendingOperation, Integer> pendingOperations,
+                       boolean acceptingWork,
                        boolean aiPaused, boolean paused, String reason, boolean resumesOnStart,
                        boolean handover, boolean upgrading) {
+    @JsonProperty("operations")
+    public Map<Operation, Integer> operations() {
+      final Map<Operation, Integer> totals = new EnumMap<>(Operation.class);
+      pendingOperations.forEach((key, count) -> totals.merge(key.operation(), count, Integer::sum));
+      return Map.copyOf(totals);
+    }
   }
 }

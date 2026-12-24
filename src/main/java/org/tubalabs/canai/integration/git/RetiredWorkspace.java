@@ -8,18 +8,57 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 /** An atomic rename separates disposable files from any later checkout at the same path. */
 record RetiredWorkspace(Path root, RepositoryFiles files) {
   private static final String PREFIX = ".canai-retired-";
 
+  // Active staging is protected from overlapping sweeps. A restart drops only this reservation.
+  private static final Set<Path> ACTIVE = ConcurrentHashMap.newKeySet();
+
+  private Path reserve() throws IOException {
+    final Path bin = Files.createDirectory(root.resolve(PREFIX + UUID.randomUUID()));
+    ACTIVE.add(bin);
+    try {
+      Files.writeString(bin.resolve("owner"), owner(bin), StandardOpenOption.CREATE_NEW);
+      return bin;
+    } catch (final IOException | RuntimeException failure) {
+      ACTIVE.remove(bin);
+      throw failure;
+    }
+  }
+
   void move(Path path) throws IOException {
     files.requireDirectory(path);
-    final Path bin = Files.createDirectory(root.resolve(PREFIX + UUID.randomUUID()));
-    Files.writeString(bin.resolve("owner"), owner(bin), StandardOpenOption.CREATE_NEW);
-    Files.move(path, bin.resolve("tree"), StandardCopyOption.ATOMIC_MOVE);
+    final Path bin = reserve();
+    try {
+      Files.move(path, bin.resolve("tree"), StandardCopyOption.ATOMIC_MOVE);
+    } finally {
+      ACTIVE.remove(bin);
+    }
+  }
+
+  Stage stage() throws IOException {
+    return new Stage(reserve());
+  }
+
+  record Stage(Path bin) implements AutoCloseable {
+    Path tree() {
+      return bin.resolve("tree");
+    }
+
+    @Override
+    public void close() throws IOException {
+      try {
+        dispose(bin);
+      } finally {
+        ACTIVE.remove(bin);
+      }
+    }
   }
 
   private String owner(Path bin) {
@@ -33,17 +72,23 @@ record RetiredWorkspace(Path root, RepositoryFiles files) {
           .matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")) {
         continue;
       }
-      final Path receipt = bin.resolve("owner");
-      if (!files.regular(receipt) || !files.text(receipt).equals(owner(bin))) {
-        continue;
+      if (ACTIVE.add(bin)) {
+        try {
+          final Path receipt = bin.resolve("owner");
+          if (files.regular(receipt) && files.text(receipt).equals(owner(bin))) {
+            dispose(bin);
+          }
+        } finally {
+          ACTIVE.remove(bin);
+        }
       }
-      final Path tree = bin.resolve("tree");
-      if (files.directory(tree)) {
-        TemporaryGitDirectory.remove(tree);
-      }
-      Files.delete(receipt);
-      Files.delete(bin);
     }
+  }
+
+  private static void dispose(Path bin) throws IOException {
+    TemporaryGitDirectory.remove(bin.resolve("tree"));
+    Files.delete(bin.resolve("owner"));
+    Files.delete(bin);
   }
 
   // Reject junctions before descending, including inside ignored build output and Git metadata.

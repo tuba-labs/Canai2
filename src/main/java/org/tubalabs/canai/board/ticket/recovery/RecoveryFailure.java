@@ -43,17 +43,6 @@ public record RecoveryFailure(UUID attempt, Kind kind, Optional<TicketExplanatio
             diagnostics.explain(ticket, item)));
   }
 
-  /** Cards need the same parked exchange without loading the full diagnostic. */
-  public static Optional<UUID> executionAttempt(TicketGitRepoStorage store, TicketMetadata ticket) {
-    if (releaseDecision(ticket) || ticket.ticketSubState().filter(STEPS.CANCELING::equals)
-        .isPresent()) {
-      return Optional.empty();
-    }
-    return parkedBlocker(store, ticket)
-        .filter(item -> item.kind() == TicketBlocker.Kind.EXECUTION_ERROR)
-        .map(TicketBlocker::reference);
-  }
-
   private static boolean releaseDecision(TicketMetadata ticket) {
     return ticket.releaseCandidate().isPresent() && ticket.ticketSubState()
         .filter(step -> step == STEPS.PREPARATION_FAILED || step == STEPS.AWAITING_ACCEPTANCE)

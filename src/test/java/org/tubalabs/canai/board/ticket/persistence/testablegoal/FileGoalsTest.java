@@ -3,14 +3,20 @@ package org.tubalabs.canai.board.ticket.persistence.testablegoal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
@@ -22,12 +28,26 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.Te
 class FileGoalsTest extends TicketRepositoryFixture {
   @Test
   void bothChoicesRequireTheDisplayedGoalsAndKeepExistingPasses() throws IOException {
-    final TicketDbo initial = create();
+    try (final FileSystem files = Jimfs.newFileSystem(Configuration.unix())) {
+      checkout = Files.createDirectory(files.getPath("/board"));
+      open();
+      final TicketDraft draft = new TicketDraft("Review", "", TicketPriority.HIGH, false,
+          ENGINE, ENGINE);
+      final TicketDbo initial = store.register(draft, List.of(), List.of("Original", "Unchanged"),
+          List.of(), "Tester");
+      checkApprovalChoices(initial);
+    }
+  }
+
+  private void checkApprovalChoices(TicketDbo initial) throws IOException {
     final TicketId id = initial.id();
     final TicketDbo test = store.tickets()
         .saveTicket(initial.toBuilder().status(TicketStatus.TEST).build());
-    final UUID first = store.goals().add(id, 0, "Tester", "Original").id();
-    final UUID second = store.goals().add(id, 1, "Tester", "Unchanged").id();
+    final List<TicketTestableGoalDbo> goals = store.goals().list(id, false);
+    assertThat(goals).extracting(TicketTestableGoalDbo::text)
+        .containsExactly("Original", "Unchanged");
+    final UUID first = goals.getFirst().id();
+    final UUID second = goals.getLast().id();
     final TicketTestableGoalTestDbo original = store.testResponses().record(id, first, 1,
         "Tester", TestResult.PASSED, "Notes");
     final TicketTestableGoalTestDbo saved = store.testResponses().record(id, second, 1,

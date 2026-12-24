@@ -4,13 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
-import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -26,6 +24,15 @@ final class RetryFailedBatch {
   private final Optional<TicketWorkerActivity> activity;
 
   Result run(List<RetrySelection> checks, ProgressReporter updates) {
+    return run(checks, Optional.empty(), updates);
+  }
+
+  Result single(RetrySelection check, String confirmation, ProgressReporter updates) {
+    return run(List.of(check), Optional.of(confirmation), updates);
+  }
+
+  private Result run(List<RetrySelection> checks, Optional<String> singleConfirmation,
+      ProgressReporter updates) {
     final List<String> queued = new ArrayList<>();
     final List<String> issues = new ArrayList<>();
     int skipped = 0;
@@ -36,7 +43,7 @@ final class RetryFailedBatch {
       BoardBatchResponse.checking(updates, done, checks.size(), id.value());
       try {
         synchronized (store.dependencies()) {
-          store.readConsistently(id, () -> queue(check));
+          store.readConsistently(id, () -> queue(check, singleConfirmation));
         }
         queued.add(id.value());
       } catch (final TicketOptimisticLockingException e) {
@@ -54,25 +61,22 @@ final class RetryFailedBatch {
     return new Result(checks.size(), queued, skipped, failed, issues);
   }
 
-  private Void queue(RetrySelection check) {
+  private Void queue(RetrySelection check, Optional<String> singleConfirmation) {
     final TicketId id = check.id();
     final TicketMetadata ticket = store.metadata(id);
     if (ticket.ready() || store.leases().current(id).isPresent()
         || activity.filter(workers -> workers.activeTickets(board.id()).contains(id)).isPresent()) {
       throw new TicketOptimisticLockingException("Work is already queued or active.");
     }
-    if (RetrySelection.current(store, ticket).filter(check::equals).isEmpty()) {
+    if (RetrySelection.current(store, ticket).filter(check::equals).isEmpty()
+        || singleConfirmation.isEmpty() && (!check.batchEligible(store, ticket)
+            || store.recoveries().linked(id, check.attempt()))) {
       throw new TicketOptimisticLockingException("The ticket changed or needs individual review.");
     }
     if (!dependencies.snapshot(board, store).check(ticket).allowed()) {
       throw new TicketOptimisticLockingException("Check the ticket's prerequisites.");
     }
-    final UUID attempt = check.failure().reference();
-    if (check.failure().kind() == Kind.INVALID_REPLY) {
-      store.retryInvalidReply(id, check.version(), attempt);
-    } else {
-      store.retryExecution(id, check.version(), attempt);
-    }
+    check.queue(store, singleConfirmation.orElse(""));
     return null;
   }
 

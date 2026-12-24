@@ -29,6 +29,7 @@ import org.tubalabs.canai.app.codebase.CodebaseMemory;
 import org.tubalabs.canai.app.health.HealthReviews;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
+import org.tubalabs.canai.app.settings.ContextSettingsDbo;
 import org.tubalabs.canai.app.settings.HealthSettingsDbo;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.app.settings.appearance.BoardTheme;
@@ -55,6 +56,24 @@ class BoardSettingsController {
   private final CodebaseMemory codebase;
   private final HealthReviews health;
 
+  @PostMapping("/context")
+  ModelAndView context(@PathVariable String id,
+      @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam ContextSettingsDbo.Detail detail, @RequestParam String tokens,
+      HttpSession session) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    final BoardBaseDbo board = findBoard(id);
+    try {
+      settings.saveContext(board, detail, Integer.parseInt(tokens));
+      return new ModelAndView("redirect:/r/{id}/settings#codebase");
+    } catch (final IllegalArgumentException invalid) {
+      final ModelAndView page = settings(id, session);
+      page.setStatus(HttpStatus.BAD_REQUEST);
+      return page.addObject("savedTab", "codebase").addObject("contextDetail", detail.name())
+          .addObject("contextTokens", tokens).addObject("contextError", true);
+    }
+  }
+
   @PostMapping("/codebase")
   String codebase(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam boolean enabled, HttpSession session) throws IOException {
@@ -80,12 +99,31 @@ class BoardSettingsController {
     return page;
   }
 
+  @PostMapping("/configuration")
+  String confirm(@PathVariable String id, @RequestParam String revision,
+      @RequestParam boolean accept, @RequestParam(defaultValue = "") String settingsToken,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    final BoardBaseDbo board = findBoard(id);
+    try {
+      settings.confirmConfiguration(board, revision, accept);
+    } catch (final IOException | IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Configuration changed or is invalid. Review Board settings again.", e);
+    }
+    redirect.addFlashAttribute("configurationSaved", accept
+        ? "Reviewed configuration applied." : "Sharing notice acknowledged.");
+    return "redirect:/r/{id}/settings";
+  }
+
   @PostMapping("/appearance")
   ModelAndView saveAppearance(@PathVariable String id,
       @ModelAttribute("settingsForm") BoardSettingsForm form, BindingResult binding,
       @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam Optional<String> configurationRevision,
       @RequestParam(defaultValue = "") String theme,
       @RequestParam(defaultValue = "false") boolean autoHideNeedsInput,
+      @RequestParam(defaultValue = "false") boolean autoHideRunning,
       @RequestParam(defaultValue = "false") boolean removeImage,
       @RequestParam(required = false) MultipartFile tabImage,
       HttpSession session, RedirectAttributes redirect) throws IOException {
@@ -107,8 +145,11 @@ class BoardSettingsController {
       final Optional<BoardSettingsDbo> layout = Optional.ofNullable(form.runningPlacement())
           .map(placement -> BoardSettingsDbo.builder().runningPlacement(Optional.of(placement))
               .showWhip(Boolean.TRUE.equals(form.showWhip())).build());
-      appearance.save(board, BoardTheme.parse(theme), autoHideNeedsInput, removeImage, input,
-          layout);
+      synchronized (settings.branchLock(board)) {
+        checkRevision(board, configurationRevision);
+        appearance.save(board, BoardTheme.parse(theme), autoHideNeedsInput, autoHideRunning,
+            removeImage, input, layout);
+      }
     } catch (final IllegalArgumentException e) {
       return appearanceError(id, session, HttpStatus.BAD_REQUEST, e.getMessage())
           .addObject("appearanceField", InvalidSetting.fieldOf(e).orElse(null));
@@ -230,6 +271,7 @@ class BoardSettingsController {
 
   @PostMapping("/caching")
   ModelAndView saveCaching(@PathVariable String id,
+      @RequestParam Optional<String> configurationRevision,
       @ModelAttribute("cacheForm") CacheLifetimesDbo form, BindingResult binding,
       @RequestParam(defaultValue = "") String settingsToken, HttpSession session,
       RedirectAttributes redirect) throws IOException {
@@ -239,7 +281,10 @@ class BoardSettingsController {
       if (binding.hasErrors()) {
         throw new IllegalArgumentException("Enter whole seconds for each cache interval.");
       }
-      settings.saveCacheLifetimes(board, form);
+      synchronized (settings.branchLock(board)) {
+        checkRevision(board, configurationRevision);
+        settings.saveCacheLifetimes(board, form);
+      }
     } catch (final IllegalArgumentException e) {
       return cacheError(id, session, binding, HttpStatus.BAD_REQUEST, e.getMessage())
           .addObject("cacheInvalid", true);
@@ -265,11 +310,16 @@ class BoardSettingsController {
       @ModelAttribute("settingsForm") BoardSettingsForm form,
       BindingResult binding,
       @RequestParam(name = "settingsToken", defaultValue = "") String token,
+      @RequestParam Optional<String> configurationRevision,
       @RequestParam(defaultValue = "ALL") Section section,
       HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reopen Board settings.");
     final BoardBaseDbo board = findBoard(id);
+    final Integer poolSize = form.workspacePoolSize();
+    if (poolSize != null && (poolSize < 0 || poolSize > BoardSettingsManager.MAX_PARALLELISM)) {
+      binding.rejectValue("workspacePoolSize", "outOfRange");
+    }
     if (section == Section.LAYOUT && !binding.hasErrors() && form.runningPlacement() == null) {
       binding.rejectValue("runningPlacement", "required");
     }
@@ -280,7 +330,10 @@ class BoardSettingsController {
       return saveError(board, session, HttpStatus.BAD_REQUEST, invalid);
     }
     try {
-      settings.saveBoardSettings(board, form.toSettings(true), section);
+      synchronized (settings.branchLock(board)) {
+        checkRevision(board, configurationRevision);
+        settings.saveBoardSettings(board, form.toSettings(true), section);
+      }
     } catch (final IllegalArgumentException e) {
       return saveError(board, session, HttpStatus.BAD_REQUEST, section)
           .addObject("settingsError", e.getMessage())
@@ -294,6 +347,14 @@ class BoardSettingsController {
     final String tab = settingsTab(section);
     redirect.addFlashAttribute("savedTab", tab);
     return new ModelAndView("redirect:/r/{id}/settings" + (tab.equals("general") ? "" : "#" + tab));
+  }
+
+  private void checkRevision(BoardBaseDbo board, Optional<String> revision) throws IOException {
+    if (revision.isPresent()
+        && !settings.configuration(board).review().revision().equals(revision.get())) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Board settings changed. Keep your edits and compare with the latest values.");
+    }
   }
 
   private static String settingsTab(Section section) {
@@ -324,7 +385,10 @@ class BoardSettingsController {
 
   private ModelAndView settingsPage(BoardBaseDbo board, HttpSession session, HttpStatus status)
       throws IOException {
+    final ContextSettingsDbo context = settings.context(board);
     final ModelAndView page = new ModelAndView("board/settings", status)
+        .addObject("contextDetail", context.detail().name())
+        .addObject("contextTokens", context.tokens())
         .addObject("board", board)
         .addObject("boardThemes", BoardTheme.values())
         .addObject("codebase", codebase.status(board))
@@ -342,6 +406,7 @@ class BoardSettingsController {
         .addObject("harnesses", harnesses.all())
         .addObject("modelsByHarness", harnesses.modelsByHarness());
     try {
+      page.addObject("configuration", settings.configuration(board).review());
       final boolean disabled = settings.knowledgeDisabled(board);
       page.addObject("knowledgeDisabled", disabled)
           .addObject("jobs", jobRows.list(board, disabled));

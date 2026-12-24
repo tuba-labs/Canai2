@@ -29,6 +29,7 @@ import javax.management.MBeanServerConnection;
 import javax.management.ObjectName;
 import javax.management.remote.JMXConnector;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.tubalabs.canai.app.agent.AgentJson;
@@ -53,6 +54,12 @@ class AgentBoardRouteTest {
   private final JMXConnector stale = mock(JMXConnector.class);
   private final JMXConnector fresh = mock(JMXConnector.class);
 
+  @BeforeEach
+  void usageDelivered() {
+    when(first.report(anyString())).thenReturn(true);
+    when(next.report(anyString())).thenReturn(true);
+  }
+
   @AfterEach
   void close() {
     route.close();
@@ -64,7 +71,7 @@ class AgentBoardRouteTest {
     final AtomicInteger opens = new AtomicInteger();
     final Map<String, Object> args = Map.of("id", UUID.randomUUID().toString());
     final String request = AgentJson.encode(new AgentBoardMBean.Request(board, scope.revision(),
-        "get_product_knowledge", args));
+        "get_product_knowledge", args, Map.of()));
     when(first.read(request)).thenThrow(disconnected());
     when(next.read(request)).thenReturn(AgentJson.encode(
         CallToolResult.builder().addTextContent("Pinned knowledge").isError(false).build()));
@@ -90,28 +97,29 @@ class AgentBoardRouteTest {
   void reconnectsBeforeDispatchingGitWorkOnABrokenLink() throws Exception {
     when(stale.getMBeanServerConnection()).thenThrow(new IOException("Lost connection"));
     ready(fresh);
-    when(next.integrate(anyString())).thenReturn("READY");
+    when(next.execute(anyString())).thenReturn(reply("READY"));
     bindBoth();
     assertThat(call("refresh_testing", Map.of()).content().toString()).contains("READY");
-    verify(first, never()).integrate(anyString());
-    verify(next).integrate(anyString());
+    verify(first, never()).execute(anyString());
+    verify(next).execute(anyString());
   }
 
   @Test
   void lostPublishReplyIsNeverReplayedAndTheNextRefreshCanReconcile() throws Exception {
     ready(stale);
     ready(fresh);
-    when(first.integrate(anyString())).thenThrow(disconnected());
-    when(next.integrate(anyString())).thenReturn("PUBLISHED");
+    when(first.execute(anyString())).thenThrow(disconnected());
+    when(next.execute(anyString())).thenReturn(reply("PUBLISHED"));
     bindBoth();
     assertThat(call("publish_testing", Map.of("source", "a".repeat(40),
         "target", "b".repeat(40), "reviewedFiles", List.of())).content().toString())
         .contains("UNAVAILABLE");
-    verify(first).integrate(anyString());
-    verify(next, never()).integrate(anyString());
+    verify(first).execute(anyString());
+    verify(next, never()).execute(anyString());
     assertThat(call("refresh_testing", Map.of()).content().toString()).contains("PUBLISHED");
-    verify(next).integrate(AgentJson.encode(new TestingTools.Call(board, exchange,
-        Optional.empty(), Optional.empty(), List.of(), List.of())));
+    verify(next).execute(AgentJson.encode(new AgentBoardMBean.Execution(
+        new AgentBoardMBean.Request(board, scope.revision(), "refresh_testing", Map.of(), Map.of()),
+        exchange)));
   }
 
   @Test
@@ -160,10 +168,12 @@ class AgentBoardRouteTest {
     });
     bindBoth();
     assertThat(call("refresh_testing", Map.of()).content().toString()).contains("RUN_CLOSED");
-    verify(first, never()).integrate(anyString());
+    verify(first, never()).execute(anyString());
   }
 
   private void bindBoth() throws IOException {
+    when(first.read(anyString())).thenReturn(AgentBoardMBean.IMPLEMENTATION);
+    when(next.read(anyString())).thenReturn(AgentBoardMBean.IMPLEMENTATION);
     final AtomicInteger opens = new AtomicInteger();
     route.bind(new BoardCallbackLink(() -> opens.incrementAndGet() == 1
         ? new LocalJmx<>(stale, first) : new LocalJmx<>(fresh, next)));
@@ -180,8 +190,10 @@ class AgentBoardRouteTest {
   }
 
   private CallToolResult call(String name, Map<String, Object> args) {
-    final BoardTool tool = route.tools(board).stream()
-        .filter(item -> item.definition().name().equals(name)).findFirst().orElseThrow();
-    return tool.handler().apply(key -> scope, new CallToolRequest(name, args, Map.of()));
+    return route.call(scope, new CallToolRequest(name, args, Map.of()));
+  }
+
+  private static String reply(String text) {
+    return AgentJson.encode(CallToolResult.builder().addTextContent(text).isError(false).build());
   }
 }

@@ -1,6 +1,7 @@
 # Canai engineering guide
 
 For all UI changes, use the ui-design skill.
+When writing, reviewing or speeding up tests, use the [testing skill](.agents/skills/testing/SKILL.md).
 
 ## Design and packages
 
@@ -122,12 +123,30 @@ For all UI changes, use the ui-design skill.
 Board synchronization checkpoints completed ticket and knowledge writes in the data
 checkout. The registration's optional `share-board-history.txt` must contain the exact
 registered repository URL to opt into remote publication. Every repository reader can
-then read historical tickets, uploads, exact exchanges, review decisions and paths in
-the prompts. Deletion leaves earlier commits intact. Keep this setting outside Git.
+then read historical tickets, uploads, exact exchanges, settings, custom prompts,
+review decisions and paths in the prompts. Deletion leaves earlier commits intact.
+Keep this setting outside Git. Local overrides also require acknowledgement of the
+sharing notice before publication. See [Board configuration](docs/board-configuration.md)
+for one-time migration, local review and interrupted save recovery.
 Recover divergent board history manually, preserving both histories. Never force push.
 
 ## Board MCP
 
+- Require every mandatory AI decision and deliverable in the final response schema.
+  Canai must validate each reply against that schema and enforce workflow invariants in code.
+- An MCP input schema validates arguments only if the agent calls the tool. It cannot
+  require the call. Never rely on a tool call or parse free-form prose to obtain a
+  required final result.
+- Canai supplies mandatory context directly. Use read-only MCP lookups for optional information.
+- Explicitly justify each operational MCP call by explaining which intermediate result
+  the agent needs to continue and why. For example, the agent must receive a resource
+  lease grant before starting expensive work.
+- The running application supplies managed board tool definitions and validates calls.
+  The agent forwards tool names and arguments and owns resource leases and test timing.
+  Keep existing tool names, accepted arguments and meanings compatible across handovers.
+  Add optional fields for extensions. Give incompatible changes a new tool name and keep
+  the earlier tool available while runs using its instructions can still be active.
+  Discovery waits for the current owner. Never serve a cached or partial tool list.
 - Managed Codex runs receive a single `canai` server at launch. For a local
   repository-configured client, use the same server name, Streamable HTTP at
   `http://127.0.0.1:<port>/mcp/boards/<board-id>` and

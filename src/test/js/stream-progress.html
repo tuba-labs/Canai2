@@ -40,7 +40,7 @@
   <output></output>
 </main>
 <script type="module">
-  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let opened = Promise.withResolvers();
   const result = document.querySelector("output");
   function check(condition, message) {
     result.textContent = message;
@@ -58,7 +58,10 @@
     }
     calls.push(url);
     signal = options.signal;
-    return new Response(new ReadableStream({ start(controller) { stream = controller; } }),
+    return new Response(new ReadableStream({ start(controller) {
+      stream = controller;
+      opened.resolve();
+    } }),
       { headers: { "Content-Type": "application/x-ndjson" } });
   };
   await import("/board-form-validation.js");
@@ -67,10 +70,20 @@
   const connect = document.querySelector(".settings-actions button");
   const rewrite = document.querySelector("#ticket-rewrite");
   async function estimated(value) {
-    await wait(50);
-    send({type: "progress", progress: value, message: "Working"});
-    await wait(250);
+    await opened.promise;
+    opened = Promise.withResolvers();
     const dialog = document.querySelector("dialog:modal");
+    await new Promise(resolve => {
+      const observer = new MutationObserver(() => {
+        if (dialog.querySelector("progress").value !== value) return;
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe(dialog, { subtree: true, attributeFilter: ["value"] });
+      send({type: "progress", progress: value, message: "Working"});
+    });
+    // Check for duplicate delayed progress while the stream is still open.
+    await new Promise(resolve => setTimeout(resolve, 250));
     check(dialog?.closedBy === "none" && dialog.querySelector("progress").value === value
       && dialog.querySelector("[role=status]").textContent === "Working"
       && !document.querySelector(".request-progress"), "Stream estimate lost or duplicated");
@@ -79,12 +92,14 @@
   for (const field of ["name", "gitPath"]) {
     const input = connect.form.elements.namedItem(field);
     connect.click();
-    await wait(50);
+    await opened.promise;
+    opened = Promise.withResolvers();
     send({type: "error", field, message: "Correct this field."});
-    await wait(50);
+    await new Promise(requestAnimationFrame);
     check(connect.disabled && document.querySelector(":modal"), "Stream unlocked before EOF");
+    const focused = new Promise(resolve => input.addEventListener("focus", resolve, {once: true}));
     stream.close();
-    for (let i = 0; connect.disabled && i < 20; i++) await wait(10);
+    await focused;
     const error = document.getElementById(input.id + "-error");
     check(document.activeElement === input && input.ariaInvalid === "true"
       && !error.hidden && error.textContent === "Correct this field."
@@ -97,8 +112,9 @@
   }
   connect.click();
   await estimated(42);
+  const restored = new Promise(resolve => connect.addEventListener("focus", resolve, { once: true }));
   stream.close();
-  await wait(100);
+  await restored;
   check(!document.querySelector(":modal") && !connect.disabled && connect.matches(":focus")
     && document.querySelector("[data-connection-error]").textContent.includes("Check the board list"),
     "Interrupted connection did not restore the form");
@@ -106,9 +122,10 @@
   const review = await estimated(35);
   check(review.getAttribute("aria-labelledby") === "ticket-rewrite-title"
     && document.activeElement === review.querySelector("h2"), "Review heading lost focus");
+  const closed = new Promise(resolve => review.addEventListener("close", resolve, { once: true }));
   review.querySelector("[data-rewrite-dismiss]").click();
   stream.close();
-  await wait(50);
+  await closed;
   check(signal.aborted && !review.open && !rewrite.disabled && rewrite.matches(":focus")
     && calls.length === 4, "Cancellation did not abort once and restore focus");
   result.textContent = "Passed";

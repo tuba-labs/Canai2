@@ -1,4 +1,6 @@
 descriptions:
+  commonInstructions: Shared guidance from common-instructions.md for design, feature tests and implementation. Edit it separately in Prompt templates.
+  auditEntries: Pinned testing revision and the exact catalog entries assigned to this audit batch.
   dreamEvidence: Pinned testing and board revisions, changed tickets and entries due for review.
   blocker: The selected Needs input question or failure and Canai's recovery guidance.
   repository: Testing branch, latest fetched commit and previous conversation commit.
@@ -65,6 +67,8 @@ descriptions:
   operation.implementationVerification: The implementation exchange, saved source revision and verification summary for older merges or human-confirmed merges after failed AI tests, when available.
 
 example:
+  commonInstructions: Resolve attachments relative to operation.boardCheckout.
+  auditEntries: Review entry 712d756d-5f94-4180-86c8-fc6c6bae31da in catalog.json.
   dreamEvidence: Review the new testing commit and the listed completed tickets.
   blocker: The testing branch changed before publication. Resume implementation to reconcile publication.
   repository: {testingBranch: test, currentCommit: abc123, previousCommit: def456}

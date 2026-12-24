@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.dream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -61,12 +62,11 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.integration.ai.ControlledHarness;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
-import org.tubalabs.canai.integration.ai.HarnessResult;
-import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.git.DreamEvidence;
 import org.tubalabs.canai.integration.git.GitCheckout;
 
@@ -286,34 +286,50 @@ class RegressionDecisionsTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
-  void selectsOnceBeforeGenerationAndRechecksRevision(boolean concurrentEdit) throws Exception {
+  void selectsOnceBeforeGenerationAndRechecksRevision(boolean concurrentEdit,
+      @Autowired RegressionDecisions decisions) throws Exception {
     final Harness harness = harnesses.find("fixture").orElseThrow();
     final CompletableFuture<HarnessRequest> started = new CompletableFuture<>();
-    final CompletableFuture<HarnessResult> response = new CompletableFuture<>();
-    final HarnessRun turn = mock(HarnessRun.class);
-    when(turn.completion()).thenReturn(response);
+    final ControlledHarness.Run turn = new ControlledHarness.Run();
     when(harness.start(any())).thenAnswer(call -> {
       started.complete(call.getArgument(0));
       return turn;
     });
     final String replacement = "Refreshing clears the priority filter.";
     try (final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor()) {
-      final Future<?> post = workers.submit(() -> mvc.perform(choose("UPDATE_KNOWLEDGE"))
-          .andExpect(status().is3xxRedirection()));
-      final HarnessRequest request = started.get(10, TimeUnit.SECONDS);
-      assertThat(request.access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
-      assertThat(request.prompt())
-          .contains(EVIDENCE, REQUIREMENT, "src/Board.java", "a".repeat(40));
-      assertThat(saved().state()).isEqualTo(State.UPDATE_KNOWLEDGE);
-      mvc.perform(choose("UPDATE_KNOWLEDGE")).andExpect(status().isConflict());
-      assertThat(submitFix()).isEqualTo(409);
-      if (concurrentEdit) {
-        products.rename(product.entryId(), "New name");
+      final Future<Void> update = workers.submit(() -> {
+        if (concurrentEdit) {
+          decisions.resolve(board, run, review, State.UPDATE_KNOWLEDGE, Optional.empty());
+        } else {
+          mvc.perform(choose("UPDATE_KNOWLEDGE")).andExpect(status().is3xxRedirection());
+        }
+        return null;
+      });
+      try {
+        final HarnessRequest request = started.get(10, TimeUnit.SECONDS);
+        assertThat(request.access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+        assertThat(request.choice()).isEqualTo(ENGINE);
+        assertThat(request.prompt())
+            .contains(EVIDENCE, REQUIREMENT, "src/Board.java", "a".repeat(40));
+        assertThat(saved().state()).isEqualTo(State.UPDATE_KNOWLEDGE);
+        if (concurrentEdit) {
+          for (final State choice : List.of(State.UPDATE_KNOWLEDGE, State.FIX_REGRESSION)) {
+            assertThatThrownBy(() ->
+                decisions.resolve(board, run, review, choice, Optional.empty()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("not awaiting a regression decision");
+          }
+          products.rename(product.entryId(), "New name");
+        } else {
+          mvc.perform(choose("UPDATE_KNOWLEDGE")).andExpect(status().isConflict());
+          assertThat(submitFix()).isEqualTo(409);
+        }
+      } finally {
+        turn.reply("""
+            {"summary":"Refresh resets priority","content":"%s"}
+            """.formatted(replacement));
       }
-      response.complete(new HarnessResult("""
-          {"summary":"Refresh resets priority","content":"%s"}
-          """.formatted(replacement), Optional.of(ENGINE), Optional.empty()));
-      post.get();
+      update.get();
     }
     verify(harness).start(any());
     final MemoryDbo updated = products.find(product.entryId()).orElseThrow();

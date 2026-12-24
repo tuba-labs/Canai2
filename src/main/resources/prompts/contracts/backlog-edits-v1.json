@@ -1,0 +1,40 @@
+{
+  "examples": [{
+    "edits": [{
+      "ticket": "CA-261224-ABC234", "priority": "HIGH",
+      "addCategories": [], "removeCategories": [],
+      "addDependencies": [], "removeDependencies": []
+    }]
+  }],
+  "type": "object", "additionalProperties": false,
+  "required": ["edits"],
+  "properties": {
+    "edits": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["ticket", "priority", "addCategories", "removeCategories",
+          "addDependencies", "removeDependencies"],
+        "properties": {
+          "ticket": {"$ref": "#/$defs/id"},
+          "priority": {"enum": ["", "LOW", "MEDIUM", "HIGH", "EMERGENCY"]},
+          "addCategories": {"$ref": "#/$defs/categories"},
+          "removeCategories": {"$ref": "#/$defs/categories"},
+          "addDependencies": {"$ref": "#/$defs/dependencies"},
+          "removeDependencies": {"$ref": "#/$defs/dependencies"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^CA-[0-9]{6}-[A-HJ-NP-Z2-9]{6}$"},
+    "categories": {
+      "type": "array", "uniqueItems": true,
+      "items": {"type": "string", "pattern": "\\S", "maxLength": 256}
+    },
+    "dependencies": {
+      "type": "array", "uniqueItems": true,
+      "items": {"$ref": "#/$defs/id"}
+    }
+  }
+}

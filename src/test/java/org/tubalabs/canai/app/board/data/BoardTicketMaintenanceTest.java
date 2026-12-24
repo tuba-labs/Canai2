@@ -12,15 +12,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
-import java.time.Clock;
-import java.util.ArrayDeque;
-import java.util.Deque;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +40,8 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.tools.IdGenerator;
+import org.tubalabs.canai.tools.ManualClock;
+import org.tubalabs.canai.tools.ManualExecutor;
 
 @Tag("automated-integration")
 @Timeout(15)
@@ -54,20 +51,18 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
   private final DependencyGate dependencies = mock(DependencyGate.class);
   private final ManualTestHookCoverage hooks = mock(ManualTestHookCoverage.class);
   private final RestartAdmission admission = new RestartAdmission();
-  private final Clock clock = mock(Clock.class);
-  private final Deque<Runnable> jobs = new ArrayDeque<>();
+  private final ManualClock clock = new ManualClock(CLOCK.instant());
+  private final ManualExecutor jobs = new ManualExecutor();
   private final BoardMemoryManager memories = mock(BoardMemoryManager.class);
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
   private final TicketWorkspaceCleanup workspaces = mock(TicketWorkspaceCleanup.class);
   private final BoardTicketMaintenance maintenance =
       new BoardTicketMaintenance(tickets, dependencies, hooks, admission, memories, settings,
-          workspaces, clock, jobs::add);
+          workspaces, clock, jobs);
 
   @Override
   @BeforeEach
   protected void open() throws IOException {
-    when(clock.getZone()).thenReturn(CLOCK.getZone());
-    at(0);
     when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.DEFAULTS);
     store = new TicketGitRepoStorage(checkout, new IdGenerator(), clock, () -> DEFAULTS);
     when(tickets.opened()).thenReturn(Map.of(board, store));
@@ -148,42 +143,44 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     final TicketDbo ticket = create();
     final TicketDbo done = store.tickets().saveTicket(create().toBuilder()
         .status(TicketStatus.DONE).build());
-    try (final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-      final Future<?> preparing;
-      try (final Permit worker = admission.worker().orElseThrow()) {
-        preparing = executor.submit(() -> {
-          admission.prepare();
-          return null;
-        });
-        await().until(() -> admission.status().phase() == Phase.TICKETS);
-        assertThat(admission.worker()).isEmpty();
-        assertThat(admission.background()).isEmpty();
-        tick(0, 2);
-        Files.writeString(active(ticket.id()).resolve("description.md"), "External active edit");
-        Files.writeString(archived(done.id()).resolve("description.md"), "Archive edit");
-        tick(4, 0);
-        for (int second = 5; second <= 3599; second += 5) {
-          tick(second, 0);
-          assertThat(store.display().description(ticket.id())).isEqualTo(ticket.text());
-          assertThat(store.display().displayStale()).isFalse();
-        }
-        assertThat(store.display().description(done.id())).isEqualTo(done.text());
-        assertThat(preparing.isDone()).isFalse();
-        at(3600);
-        maintenance.dispatch();
+    final FutureTask<Void> preparing;
+    try (final Permit worker = admission.worker().orElseThrow()) {
+      admission.beginPreparation();
+      assertThat(admission.status().phase()).isEqualTo(Phase.TICKETS);
+      preparing = new FutureTask<>(() -> {
+        admission.awaitPrepared();
+        return null;
+      });
+      startWaiting(preparing);
+      assertThat(admission.worker()).isEmpty();
+      assertThat(admission.background()).isEmpty();
+      tick(0, 2);
+      Files.writeString(active(ticket.id()).resolve("description.md"), "External active edit");
+      Files.writeString(archived(done.id()).resolve("description.md"), "Archive edit");
+      tick(4, 0);
+      // Retry, dependency, stale warning and workspace intervals, then just before expiry.
+      for (final int second : List.of(5, 15, 30, 60, 3595, 3599)) {
+        tick(second, 0);
+        assertThat(store.display().description(ticket.id())).isEqualTo(ticket.text());
+        assertThat(store.display().displayStale()).isFalse();
       }
-      try {
-        // Neither outstanding scan should keep preparation waiting after the worker exits.
-        preparing.get(2, TimeUnit.SECONDS);
-        maintenance.dispatch();
-        assertThat(jobs).hasSize(2);
-      } finally {
-        finishJobs();
-      }
-      assertThat(store.display().description(done.id())).isEqualTo("Archive edit");
-      tick(3605, 0);
-      verifyNoInteractions(dependencies, hooks, workspaces);
+      assertThat(store.display().description(done.id())).isEqualTo(done.text());
+      assertThat(preparing.isDone()).isFalse();
+      at(3600);
+      maintenance.dispatch();
     }
+    try {
+      // Neither outstanding scan should keep preparation waiting after the worker exits.
+      preparing.get(2, TimeUnit.SECONDS);
+      maintenance.dispatch();
+      assertThat(jobs.pending()).isEqualTo(2);
+    } finally {
+      finishJobs();
+    }
+    assertThat(store.display().description(ticket.id())).isEqualTo("External active edit");
+    assertThat(store.display().description(done.id())).isEqualTo("Archive edit");
+    tick(3605, 0);
+    verifyNoInteractions(dependencies, hooks, workspaces);
   }
 
   @ParameterizedTest
@@ -191,22 +188,22 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
   void finalRequestWaitsForEitherOutstandingScan(boolean finishActiveFirst) throws Exception {
     admission.prepare();
     maintenance.dispatch();
-    assertThat(jobs).hasSize(2);
+    assertThat(jobs.pending()).isEqualTo(2);
     admission.request();
-    (finishActiveFirst ? jobs.removeFirst() : jobs.removeLast()).run();
+    final Runnable active = jobs.take();
+    final Runnable archive = jobs.take();
+    (finishActiveFirst ? active : archive).run();
     at(300);
     maintenance.dispatch();
-    assertThat(jobs).hasSize(1);
+    assertThat(jobs.pending()).isZero();
     final FutureTask<Void> idle = new FutureTask<>(() -> {
       admission.awaitIdle();
       return null;
     });
-    final Thread waiter = Thread.startVirtualThread(idle);
     try {
-      await().until(() -> idle.isDone() || waiter.getState() == Thread.State.WAITING);
-      assertThat(idle.isDone()).isFalse();
+      startWaiting(idle);
     } finally {
-      finishJobs();
+      (finishActiveFirst ? archive : active).run();
     }
     idle.get(2, TimeUnit.SECONDS);
     tick(600, 0);
@@ -244,7 +241,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     open();
     maintenance.dispatch();
     maintenance.dispatch();
-    assertThat(jobs).hasSize(5);
+    assertThat(jobs.pending()).isEqualTo(5);
     finishJobs();
     verify(dependencies).verifyForDisplay(board, store);
     verify(hooks).verifyForDisplay(board, store);
@@ -263,20 +260,27 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     verify(workspaces, times(2)).scan(board, store);
   }
 
+  private void startWaiting(FutureTask<Void> task) {
+    final Thread waiter = Thread.startVirtualThread(task);
+    await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(1))
+        .until(() -> task.isDone() || waiter.getState() == Thread.State.WAITING);
+    assertThat(task.isDone()).isFalse();
+  }
+
   private void at(int second) {
-    when(clock.instant()).thenReturn(CLOCK.instant().plusSeconds(second));
+    clock.advance(Duration.between(clock.instant(), CLOCK.instant().plusSeconds(second)));
   }
 
   private void tick(int second, int expected) {
     at(second);
     maintenance.dispatch();
-    assertThat(jobs).hasSize(expected);
+    assertThat(jobs.pending()).isEqualTo(expected);
     finishJobs();
   }
 
   private void finishJobs() {
-    while (!jobs.isEmpty()) {
-      jobs.remove().run();
+    while (jobs.pending() > 0) {
+      jobs.runNext();
     }
   }
 }

@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Stream;
 import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee10.servlet.ServletHolder;
@@ -28,9 +29,11 @@ public final class AgentMcpListener extends HttpServlet implements AutoCloseable
     this.access = access;
     final BoardToolSet leases = new ResourceLeaseTools();
     final BoardToolSet timings = new TestTimingTools(runtime);
-    controller = new BoardMcpController(access, (transport, board) -> BoardTools.server(transport,
-        Stream.of(route, leases, timings).flatMap(set -> set.tools(board).stream()).toList(),
-        route));
+    controller = new BoardMcpController(access, (transport, board) -> {
+      final List<BoardTool> local = Stream.of(leases, timings)
+          .flatMap(set -> set.tools(board).stream()).toList();
+      return BoardTools.server(new AgentMcpTransport(transport, route, local), local, route);
+    });
     final ServletContextHandler context = new ServletContextHandler();
     context.addServlet(new ServletHolder(this), "/*");
     server.setHandler(context);

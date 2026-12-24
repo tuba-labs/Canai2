@@ -1,0 +1,142 @@
+package org.tubalabs.canai.app.settings;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture.register;
+import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture.registrations;
+import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createSettings;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.appearance.BoardTheme;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.configuration.ConfigurationFiles;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptOverrideDbo;
+import org.tubalabs.canai.tools.CanaiDirectory;
+
+class BoardConfigurationTest {
+  private static final String NAME = "category-check.md";
+  private static final String PROMPT = "prompts/" + NAME;
+  private static final String BASELINE = "prompts/.baselines/" + NAME;
+  @TempDir
+  Path home;
+  private CanaiRuntimeDirectory runtime;
+  private BoardBaseService boards;
+  private BoardBaseDbo board;
+  private Path data;
+  private Path source;
+
+  @BeforeEach
+  void prepare() throws IOException {
+    runtime = new CanaiRuntimeDirectory(home.toString(), "");
+    boards = registrations(runtime);
+    board = register(boards, "team", "source");
+    data = boards.boardCheckoutDirectory(board);
+    source = boards.sourceCheckoutDirectory(board);
+  }
+
+  private BoardSettingsManager open() {
+    return createSettings(runtime, registrations(runtime), new HarnessRegistry(List.of()));
+  }
+
+  @Test
+  void migratesOnceIncludingReviewStateAndRetainsOriginalsAfterReset() throws IOException {
+    Files.delete(data.resolveSibling(".configuration.json"));
+    final Path old = source.resolve(CanaiDirectory.NAME);
+    Files.createDirectories(old.resolve("prompts/.baselines"));
+    Files.writeString(old.resolve(PROMPT), "Old override");
+    Files.writeString(old.resolve(BASELINE), "Reviewed default");
+    Files.writeString(old.resolve("board-settings.yml"),
+        "testingBranch: test\nwriteParallelism: 5\npublishBlog: true\n");
+    Files.writeString(source.resolveSibling("appearance.yml"), "theme: HAPPY\niconBase64: ''\n");
+    final BoardSettingsManager initial = open();
+    final BoardConfiguration config = initial.configuration(board);
+    assertThat(config.appearance().theme()).isEqualTo(BoardTheme.HAPPY);
+    assertThat(initial.loadBranches(board).testingBranch()).contains("test");
+    assertThat(config.inspect(NAME, "New default")).contains(
+        new PromptOverrideDbo("Old override", "Reviewed default"));
+    assertThat(config.disclosureRequired()).isTrue();
+    assertThat(new ConfigurationFiles(data).complete().get("board-settings.yml"))
+        .doesNotContain("writeParallelism", "publishBlog");
+    config.reset(NAME);
+    initial.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("qa")).build());
+    final BoardSettingsManager restarted = open();
+    assertThat(restarted.loadBranches(board).testingBranch()).contains("qa");
+    assertThat(restarted.configuration(board).text(NAME)).isEmpty();
+    assertThat(new ConfigurationFiles(data).complete()).doesNotContainKeys(PROMPT, BASELINE);
+    assertThat(old.resolve(PROMPT)).hasContent("Old override");
+    assertThat(old.resolve(BASELINE)).hasContent("Reviewed default");
+    assertThat(Files.readString(old.resolve("board-settings.yml"))).contains("test", "publishBlog");
+    assertThat(source.resolveSibling("appearance.yml")).exists();
+  }
+
+  @Test
+  void quarantinesInitialAndLaterChangesAndRechecksTheReviewedBytes() throws IOException {
+    final Path root = data.resolve(CanaiDirectory.NAME);
+    Files.createDirectories(root.resolve("prompts/.baselines"));
+    Files.writeString(root.resolve(BASELINE), "Base");
+    Files.writeString(root.resolve(PROMPT), "Unreviewed");
+    final Path settings = root.resolve("board-settings.yml");
+    Files.writeString(settings, "automaticDeployment: true\n");
+    final BoardSettingsManager manager = open();
+    final BoardConfiguration config = manager.configuration(board);
+    assertThat(config.review().problem()).contains("Invalid");
+    assertThat(config.text(NAME)).isEmpty();
+    assertThat(manager.boardOverrides(board).automaticDeployment()).isFalse();
+    Files.writeString(settings, "testingBranch: test\ncacheSeconds:\n  tickets: 12\n");
+    final String before = config.review().revision();
+    assertThat(manager.cacheLifetimes(board).tickets()).isEqualTo(3600);
+    assertThat(manager.loadBranches(board).testingBranch()).isEmpty();
+    Files.writeString(root.resolve(PROMPT), "Changed");
+    assertThatThrownBy(() -> manager.confirmConfiguration(board, before, true))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(config.text(NAME)).isEmpty();
+    manager.confirmConfiguration(board, config.review().revision(), true);
+    assertThat(config.text(NAME)).contains("Changed");
+    assertThat(manager.loadBranches(board).testingBranch()).contains("test");
+    assertThat(manager.cacheLifetimes(board).tickets()).isEqualTo(12);
+    for (final String invalid : List.of("testingBranch: canai-board", "publishBlog: true",
+        "yoloEnabled: true", "stageHooks: unsafe", "cacheSeconds: {tickets: -1}",
+        "testingBranch: test\ntestingBranch: main", "suggestedDesignEngine: {harness: unknown}")) {
+      Files.writeString(settings, invalid);
+      assertThat(config.review().problem()).as(invalid).contains("Invalid");
+      assertThatThrownBy(config::requireCurrent).isInstanceOf(IOException.class);
+      assertThat(open().loadBranches(board).testingBranch()).contains("test");
+    }
+    Files.writeString(settings, "testingBranch: other");
+    Files.writeString(root.resolve(PROMPT), "${bad}");
+    assertThat(config.review().problem()).contains("Invalid");
+    assertThatThrownBy(() -> config.reset(NAME)).isInstanceOf(IOException.class);
+    assertThat(root.resolve(PROMPT)).hasContent("${bad}");
+    assertThat(open().configuration(board).text(NAME)).contains("Changed");
+  }
+
+  @Test
+  void interruptedEditBlocksEvenAValidLookingMixedPair() throws IOException {
+    final BoardConfiguration config = open().configuration(board);
+    config.save(NAME, new PromptOverrideDbo("Previous", "Previous base"));
+    final Path root = data.resolve(CanaiDirectory.NAME);
+    Files.writeString(data.resolveSibling(".configuration-pending.json"), "proposed generation");
+    Files.writeString(root.resolve(PROMPT), "Partial");
+    final BoardConfiguration reopened = open().configuration(board);
+    assertThat(reopened.inspect(NAME, "Base")).contains(
+        new PromptOverrideDbo("Previous", "Previous base"));
+    assertThatThrownBy(reopened::requireCurrent).hasMessageContaining("interrupted");
+    assertThatThrownBy(() -> new ConfigurationFiles(data).complete())
+        .hasMessageContaining("interrupted");
+    assertThatThrownBy(() -> reopened.reset(NAME)).hasMessageContaining("interrupted");
+    assertThat(root.resolve(PROMPT)).hasContent("Partial");
+    assertThat(root.resolve(BASELINE)).hasContent("Previous base");
+  }
+}

@@ -8,11 +8,15 @@ import java.util.TreeSet;
 import java.util.UUID;
 import lombok.Builder;
 import org.tubalabs.canai.board.categories.CategoryChange;
+import org.tubalabs.canai.board.investigation.CreationBatch;
+import org.tubalabs.canai.board.investigation.PlanScope;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.knowledge.audit.AuditFinding;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.ticket.BacklogChange;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketWork;
@@ -21,11 +25,23 @@ import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
+  record Sequential(String outcome, List<Checkpoint> checkpoints, long sequence, int item,
+                    String action, String evidence) implements PromptReply {
+    public record Checkpoint(int item, String action) {
+    }
+  }
+
   record Health(List<String> components, Map<String, String> coverage,
                 List<Finding> findings) implements PromptReply {
     public record Finding(String key, String check, String references, String severity,
                           String confidence, String evidence, String impact, String correction,
                           String tradeoffs) {
+    }
+  }
+
+  record Audit(List<AuditFinding> findings) implements PromptReply {
+    public Audit {
+      findings = List.copyOf(findings);
     }
   }
 
@@ -114,12 +130,15 @@ public sealed interface PromptReply {
   }
 
   record Answer(String answer, KnowledgeRequest saveRequest,
-                CategoryChange categoryChange, List<AnswerFile> files) implements PromptReply {
+                CategoryChange categoryChange, List<AnswerFile> files,
+                List<Proposal> tickets, Plan plan) implements PromptReply {
     public Answer(String answer) {
-      this(answer, null, null, List.of());
+      this(answer, null, null, List.of(), List.of(), null);
     }
 
     public Answer {
+      answer = answer == null ? "" : answer;
+      tickets = tickets == null ? List.of() : new Proposals(tickets).tickets();
       files = files == null ? List.of() : List.copyOf(files);
       final Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
       for (final AnswerFile file : files) {
@@ -142,6 +161,21 @@ public sealed interface PromptReply {
             .append(questions.get(i).question().strip().replace("\n", "\n   "));
       }
       return result.toString();
+    }
+  }
+
+  record Batch(Optional<CreationBatch> batch, List<BacklogChange> edits) implements PromptReply {
+    public Batch {
+      edits = edits == null ? List.of() : List.copyOf(edits);
+    }
+  }
+
+  record Plan(int estimate, PlanScope scope, List<CreationPlan.Assignment> assignments) {
+    public Plan {
+      assignments = List.copyOf(assignments);
+      if (scope.create().isEmpty() != (estimate == 0)) {
+        throw new IllegalArgumentException("Estimate the new tickets or use zero for edits only.");
+      }
     }
   }
 
@@ -247,7 +281,8 @@ public sealed interface PromptReply {
                         List<KnowledgeChange> lessons, List<MemoryProposal> proposedMemories,
                         List<String> proposedTestableGoals,
                         Optional<ImplementationReport> report, Optional<String> testingCommit,
-                        List<GoalResult> goalResults)
+                        List<GoalResult> goalResults, Optional<String> source,
+                        Optional<String> target)
       implements PromptReply {
     public Implementation {
       goalResults = goalResults == null ? List.of() : List.copyOf(goalResults);

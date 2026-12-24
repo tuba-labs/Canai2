@@ -18,6 +18,7 @@ import org.tubalabs.canai.app.agent.AgentObservation;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.context.RepositoryContexts;
 import org.tubalabs.canai.app.report.video.VideoCapture;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
 import org.tubalabs.canai.app.usage.Attempt;
@@ -54,6 +55,7 @@ public class TicketHarnessRunner {
   private final TicketSessionStore sessions;
   private final TestingOperations testing;
   private final TicketKnowledgeUsage knowledge;
+  private final RepositoryContexts contexts;
 
   boolean testingUnavailable(BoardBaseDbo board, TicketPromptRequestDbo request) {
     return harnesses.find(request.requestedEngine().harness())
@@ -194,7 +196,10 @@ public class TicketHarnessRunner {
         final HarnessRequest invocation;
         try (final Span ignored = worker.map(value -> value.timer().measure(Phase.PROMPT))
             .orElse(() -> {})) {
-          invocation = prepare.get().toBuilder().timer(worker.map(TicketExecution::timer)).build();
+          final HarnessRequest ordinary = prepare.get();
+          invocation = ordinary.toBuilder().timer(worker.map(TicketExecution::timer))
+              .repositoryFork(ordinary.operation() == HarnessRequest.Operation.IMPLEMENTATION
+                  ? contexts.fork(board, ordinary, Optional.empty()) : Optional.empty()).build();
         }
         final Duration budget = timeout;
         run = runs.start(harness, invocation, board, request, timeout,

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="editor" class="settings-row" data-sequential th:unless="${writeProtected}"
+     th:hidden="${form.ticketType != 'SEQUENTIAL'}" role="group" aria-labelledby="subtask-label">
+  <span class="settings-label" id="subtask-label">Ordered subtasks</span>
+  <div class="settings-control ticket-wide-control">
+    <p class="settings-note">Put all instructions in Description. Each changed item gets its own commit
+      on the same branch. Items that need no change keep their check results without a commit.</p>
+    <textarea id="subtasks" th:field="*{subtasks}" aria-labelledby="subtask-label"
+              placeholder="One title per line"></textarea>
+    <div data-subtask-editor hidden>
+      <div class="subtask-actions">
+        <button type="button" class="secondary-action" data-add-subtask
+                aria-describedby="item-help">Add subtask</button>
+        <span class="settings-note" id="item-help">Type a title or paste several, one per line.</span>
+      </div>
+      <p class="settings-note field-error" id="subtask-error" role="alert" data-error-for="subtasks"
+         th:hidden="${!#fields.hasErrors('subtasks')}">Enter instructions in Description and add at least one title.</p>
+      <div class="subtask-actions">
+        <span data-range role="status" class="settings-note"></span>
+        <button type="button" class="secondary-action" data-page="first">First</button>
+        <button type="button" class="secondary-action" data-page="previous">Previous</button>
+        <button type="button" class="secondary-action" data-page="next">Next</button>
+        <button type="button" class="secondary-action" data-page="last">Last</button>
+      </div>
+      <div class="subtask-list"></div>
+      <template>
+        <details class="subtask-row">
+          <summary><span class="subtask-heading"></span></summary>
+          <div class="subtask-fields">
+            <label>Title<input type="text" autocomplete="off" aria-describedby="item-help"></label>
+            <div class="subtask-actions">
+              <button type="button" class="secondary-action" data-up>Move up</button>
+              <button type="button" class="secondary-action" data-down>Move down</button>
+              <button type="button" class="secondary-action" data-remove>Remove</button>
+            </div>
+          </div>
+        </details>
+      </template>
+    </div>
+    <div class="subtask-actions" th:if="${editorTicket == null && suggestion == null}">
+      <a class="secondary-action"
+         th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${discoveryKey},draft=true,sequential=true)}">
+        Create with AI</a>
+      <span class="settings-note">Opens an investigation without saving this form.</span>
+    </div>
+  </div>
+</div>
+
+<section th:fragment="report(list)" id="subtasks-report"
+         class="settings-shell settings-pane ticket-feedback-section">
+  <h2>Sequential subtasks</h2>
+  <p th:text="${list.state.label()}"></p>
+  <p class="settings-note" th:if="${list.state.limit.isPresent()}"
+     th:text="|Skip failing items after ${list.state.limit.get()} retries each.|"></p>
+  <div class="subtask-actions">
+    <span class="settings-note" th:text="|Items ${list.first} to ${list.last} of ${list.state.total}|"></span>
+    <th:block th:if="${list.first > 1}">
+      <a href="?item=1#subtasks-report">First</a>
+      <a th:href="@{?item={n}#subtasks-report(n=${list.first - 1})}">Previous</a>
+    </th:block>
+    <a th:unless="${list.state.finished()}" th:href="@{?item={n}#current-subtask(n=${list.state.item()})}">Current</a>
+    <th:block th:if="${list.last < list.state.total}">
+      <a th:href="@{?item={n}#subtasks-report(n=${list.last + 1})}">Next</a>
+      <a th:href="@{?item={n}#subtasks-report(n=${list.state.total})}">Last</a>
+    </th:block>
+  </div>
+  <div class="subtask-list">
+    <details class="subtask-row" th:each="row : ${list.rows}"
+             th:with="current=${!list.state.finished() && row.number == list.state.item()}"
+             th:id="${current ? 'current-subtask' : null}">
+      <summary th:attr="data-status=${row.status}, aria-current=${current ? 'step' : null}">
+        <span class="subtask-heading">
+          <span th:text="|${row.number}. ${row.name}|"></span>
+          <span class="subtask-state">
+            <strong th:if="${current && row.status != 'Current'}">Current · </strong>
+            <span th:text="|${row.status} · Attempts ${#lists.size(row.attempts)}|"></span>
+          </span>
+        </span>
+      </summary>
+      <div class="subtask-fields">
+        <p th:if="${#lists.isEmpty(row.attempts)}" class="settings-note">No attempts recorded yet.</p>
+        <div class="subtask-attempt" th:each="attempt, entry : ${row.attempts}">
+          <strong th:text="|Attempt ${entry.count} · ${attempt.outcome}|"></strong>
+          <p class="settings-note" th:text="${attempt.completed() ? 'Verification' : 'Failure details and checks'}"></p>
+          <p class="subtask-evidence" th:text="${attempt.evidence}"></p>
+          <p th:unless="${#strings.isEmpty(attempt.commit)}">Commit <code th:text="${attempt.commit}"></code></p>
+        </div>
+      </div>
+    </details>
+  </div>
+</section>
+</body>
+</html>

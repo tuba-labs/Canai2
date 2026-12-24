@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.FutureTask;
@@ -33,6 +34,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.Te
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.git.GitWorkspaceCleanup;
 import org.tubalabs.canai.integration.git.MergeRefs;
+import org.tubalabs.canai.integration.git.WorkspacePool;
 
 @Tag("automated-integration")
 @Timeout(15)
@@ -49,8 +51,11 @@ class TicketWorkspaceCleanupTest extends TicketRepositoryFixture {
     final BoardBaseService boards = mock(BoardBaseService.class);
     when(boards.sourceCheckoutDirectory(board)).thenReturn(checkout);
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(checkout.toString(), "");
+    final WorkspacePools pools = mock(WorkspacePools.class);
+    when(pools.forBoard(board, checkout)).thenReturn(
+        new WorkspacePool(runtime.runs().resolve(board.id()), checkout, board.gitPath(), 1));
     cleanup = new TicketWorkspaceCleanup(runtime, boards, Optional.empty(), new RestartAdmission(),
-        git);
+        git, pools);
     final TicketDbo ticket = create();
     goal = store.goals().add(ticket.id(), 1, "Tester", "Check").id();
     workspace = Files.createDirectories(runtime.runs().resolve(board.id())
@@ -68,34 +73,40 @@ class TicketWorkspaceCleanupTest extends TicketRepositoryFixture {
     store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).ready(false).build());
     cleanup.scan(board, store);
-    verify(git, never()).retire(any(), any(), any());
+    verify(git, never()).retire(any(), any(), any(), any());
   }
 
   @Test
   void fixWaitsForRenameButCanProceedDuringDisposal() throws Exception {
     final TicketDbo testing = store.beginManualTest(running);
     store.testResponses().record(testing.id(), goal, 1, "Tester", TestResult.FAILED, "Fix");
-    final FutureTask<Void> fix = new FutureTask<>(() -> {
+    final Path retired = workspace.resolveSibling("retired");
+    final FutureTask<Path> fix = new FutureTask<>(() -> {
       TestResolution.FIX.queue(store, testing.id(), testing.version(), 1);
-      return null;
+      assertThat(retired).isDirectory();
+      return Files.createDirectory(workspace);
     });
     doAnswer(call -> {
       final Thread request = Thread.startVirtualThread(fix);
-      await().until(() -> fix.isDone() || request.getState() == Thread.State.WAITING);
+      await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(1))
+          .until(() -> fix.isDone() || request.getState() == Thread.State.WAITING);
       assertThat(fix.isDone()).isFalse();
-      Files.move(workspace, workspace.resolveSibling("retired"));
+      Files.move(workspace, retired);
       return null;
-    }).when(git).retire(any(), any(), any());
+    }).when(git).retire(any(), any(), any(), any());
     doAnswer(call -> {
-      fix.get(5, TimeUnit.SECONDS);
+      assertThat(fix.get(5, TimeUnit.SECONDS)).isDirectory();
+      Files.delete(retired);
       return null;
-    }).when(git).purge(any());
+    }).doNothing().when(git).purge(workspace.getParent());
     cleanup.scan(board, store);
     assertThat(fix.isDone()).isTrue();
-    fix.get();
+    assertThat(fix.get()).isDirectory();
+    assertThat(retired).doesNotExist();
+    verify(git).purge(workspace.getParent());
     assertThat(store.metadata(testing.id()).status()).isEqualTo(TicketStatus.RUNNING);
-    Files.createDirectory(workspace);
     cleanup.scan(board, store);
-    verify(git).retire(any(), any(), any());
+    assertThat(workspace).isDirectory();
+    verify(git).retire(any(), any(), any(), any());
   }
 }

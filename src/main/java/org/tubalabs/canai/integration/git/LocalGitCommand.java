@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import org.tubalabs.canai.tools.ProgressReporter;
 
 final class LocalGitCommand {
   private LocalGitCommand() {
@@ -16,6 +17,12 @@ final class LocalGitCommand {
 
   static Result run(Path directory, String... arguments) {
     return run(directory, git(arguments));
+  }
+
+  static void transfer(Path directory, String operation, String... arguments) {
+    final ProcessBuilder command = git(operation, "--progress");
+    command.command().addAll(List.of(arguments));
+    GitTransfer.WORKSPACE.run(prepare(directory, command), ProgressReporter.NONE);
   }
 
   static Result withIndex(Path directory, Path index, String... arguments) {
@@ -61,11 +68,11 @@ final class LocalGitCommand {
     return command.directory(directory.toFile());
   }
 
-  private static Result run(Path directory, ProcessBuilder command, Optional<Path> index,
+  static Result run(Path directory, ProcessBuilder command, Optional<Path> index,
       boolean exact) {
     try {
       final Path output = Files.createTempFile("canai-local-git-", ".log");
-      try {
+      try (final CommandLog ignored = new CommandLog(output)) {
         final ProcessBuilder builder = prepare(directory, command)
             .redirectErrorStream(!exact).redirectOutput(output.toFile());
         if (exact) {
@@ -73,25 +80,26 @@ final class LocalGitCommand {
         }
         index.ifPresent(path -> builder.environment().put("GIT_INDEX_FILE", path.toString()));
         final Process process = builder.start();
-        try {
+        try (final GitProcess tree = new GitProcess(process)) {
           if (!process.waitFor(30, TimeUnit.SECONDS)) {
             throw GitFailure.GIT_TIMEOUT.failure();
           }
           final String text = Files.readString(output, StandardCharsets.UTF_8);
           return new Result(process.exitValue(), exact ? text : text.strip());
-        } finally {
-          if (process.isAlive()) {
-            process.destroyForcibly();
-          }
         }
-      } finally {
-        Files.deleteIfExists(output);
       }
     } catch (final IOException e) {
       throw GitFailure.LOCAL_GIT_FAILED.causedBy(e);
     } catch (final InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new GitCheckoutException("Local Git was interrupted.", e);
+    }
+  }
+
+  private record CommandLog(Path path) implements AutoCloseable {
+    @Override
+    public void close() throws IOException {
+      Files.deleteIfExists(path);
     }
   }
 

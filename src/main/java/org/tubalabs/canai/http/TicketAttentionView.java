@@ -12,13 +12,16 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.Origin;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 
 /** The next action and its status as shown on the board and on the ticket. */
 public record TicketAttentionView(String type, String reason, String tone, String anchor,
                                   String action, boolean ready, Optional<UUID> cancelReference,
-                                  Optional<UUID> cleanupExchange, String preview) {
+                                  Optional<UUID> cleanupExchange, String preview,
+                                  Optional<Long> retryCount) {
   static Optional<TicketAttentionView> onBoard(TicketGitRepoStorage store, TicketMetadata ticket) {
     return read(store, ticket, false);
   }
@@ -34,7 +37,7 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
     if (cancellation.isPresent()) {
       return cancellation.filter(job -> job.failed() || showQueuedCleanup
           && job.state() == State.QUEUED)
-          .map(job -> cancellation(job, ticket.ready()));
+          .map(job -> cancellation(store, job, ticket));
     }
     return store.blocker(ticket.id()).map(blocker -> describe(store, ticket, blocker));
   }
@@ -44,7 +47,7 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
     if (blocker.kind() == TicketBlocker.Kind.AI_TESTS) {
       return new TicketAttentionView("Implementation", "AI tests failed", "error",
           "ai-tests-failed", "Review failures", false, Optional.of(blocker.reference()),
-          Optional.empty(), "");
+          Optional.empty(), "", Optional.empty());
     }
     if (blocker.kind() == TicketBlocker.Kind.INTERVIEW) {
       final List<TicketInputQuestionDbo> questions =
@@ -56,27 +59,29 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
           ? questions.getFirst().question() : "";
       if (store.input().current(ticket.id()).filter(item -> item.yoloReview()).isPresent()) {
         return new TicketAttentionView("YOLO", "Approval required", "waiting",
-            "ticket-input", "Review plan", false, Optional.empty(), Optional.empty(), "");
+            "ticket-input", "Review plan", false, Optional.empty(), Optional.empty(), "",
+            Optional.empty());
       }
       if (ticket.maintenance().isPresent() && store.input().current(ticket.id())
           .filter(item -> item.maintenanceReview()).isPresent()) {
         return new TicketAttentionView("Maintenance", "Approval required", "waiting",
             "ticket-input", "Review plan", false, Optional.of(blocker.reference()),
-            Optional.empty(), "");
+            Optional.empty(), "", Optional.empty());
       }
       return new TicketAttentionView(type(ticket, "Interview"),
           "Questions (" + answered + "/" + questions.size() + ")", ready ? "ready" : "waiting",
           "ticket-input", ready ? "Review answers" : "Answer", ready,
-          Optional.of(blocker.reference()), Optional.empty(), preview);
+          Optional.of(blocker.reference()), Optional.empty(), preview, Optional.empty());
     }
     final boolean invalid = blocker.kind() == TicketBlocker.Kind.INVALID_REPLY;
     final boolean ready = ticket.ready();
+    final Optional<SubtaskProgressDbo> subtask = ticket.type() == TicketType.SEQUENTIAL && !invalid
+        ? Optional.of(store.subtasks().progress(ticket.id()))
+            .filter(state -> state.failure().filter(blocker.reference()::equals).isPresent())
+        : Optional.empty();
     final String reason = invalid ? "Invalid AI reply" : store.prompts()
         .workFailure(ticket.id(), blocker.reference()).map(failure -> switch (failure.kind()) {
-          case AGENT -> ticket.type() == TicketType.SEQUENTIAL
-              && store.subtasks().progress(ticket.id()).failure().filter(
-                  blocker.reference()::equals).isPresent()
-              ? "Subtask failed" : "Agent reported a failure";
+          case AGENT -> subtask.isPresent() ? "Subtask failed" : "Agent reported a failure";
           case BUILD_CONFLICT -> "Build conflict";
           case MERGE_RETRIES_EXHAUSTED -> "Automatic merge retries exhausted";
           case VERIFICATION -> new TicketDiagnostics(store)
@@ -89,10 +94,22 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
     return new TicketAttentionView(type(ticket, "Processing"),
         reason, ready ? "ready" : "error",
         invalid ? "invalid-reply" : "execution-error", invalid ? "Inspect reply" : "Inspect error",
-        ready, Optional.of(blocker.reference()), Optional.empty(), "");
+        ready, Optional.of(blocker.reference()), Optional.empty(), "",
+        subtask.map(state -> state.attempts() - 1L).or(() -> retries(store, ticket)));
   }
 
-  private static TicketAttentionView cancellation(TicketCancellationDbo job, boolean ready) {
+  private static Optional<Long> retries(TicketGitRepoStorage store, TicketMetadata ticket) {
+    try {
+      return Optional.of(store.currentStepRetryCount(ticket.id()));
+    } catch (final TicketDataException unavailable) {
+      // Keep the current failure actionable if older retry history is unreadable.
+      return Optional.empty();
+    }
+  }
+
+  private static TicketAttentionView cancellation(TicketGitRepoStorage store,
+      TicketCancellationDbo job, TicketMetadata ticket) {
+    final boolean ready = ticket.ready();
     final String reason = switch (job.state()) {
       case QUEUED -> "Cleanup queued";
       case INVALID_REPLY -> "Invalid AI reply";
@@ -100,18 +117,20 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
     };
     return new TicketAttentionView("Cancellation", reason, ready ? "ready" : "error",
         "ticket-cancellation", ready ? "View cleanup" : "Inspect cleanup",
-        ready, Optional.empty(), job.exchange(), "");
+        ready, Optional.empty(), job.exchange(), "",
+        job.failed() ? retries(store, ticket) : Optional.empty());
   }
 
   static TicketAttentionView dependency(TicketMetadata ticket) {
     return new TicketAttentionView(type(ticket, "Processing"), "Prerequisite needs attention",
         "waiting", "ticket-dependencies", "Review dependency", false, Optional.empty(),
-        Optional.empty(), "");
+        Optional.empty(), "", Optional.empty());
   }
 
   public static TicketAttentionView unreadable(TicketMetadata ticket) {
     return new TicketAttentionView(type(ticket, "Processing"), "Cannot read ticket", "error",
-        "ticket-action-error", "Review problem", false, Optional.empty(), Optional.empty(), "");
+        "ticket-action-error", "Review problem", false, Optional.empty(), Optional.empty(), "",
+        Optional.empty());
   }
 
   public Optional<UUID> notificationReference() {
@@ -136,6 +155,7 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
   }
 
   public String heading() {
-    return type + " - " + reason;
+    return type + " - " + reason
+        + retryCount.map(count -> " · " + count + (count == 1 ? " retry" : " retries")).orElse("");
   }
 }

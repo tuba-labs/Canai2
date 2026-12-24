@@ -359,10 +359,12 @@ class MemoryControllerTest {
     final MemorySuggestionService suggestions = memories.suggestionsForBoard(board);
     final MemoryDbo saved = MemoryDbo.draft("filters.md", List.of("UI"), "Existing text.");
     memories.forBoard(board).saveMemory(saved);
-    final UUID reject = suggestions.submit(new MemoryProposal.Create("notes.md", List.of("UI"),
-        "One-off note."), origin);
-    final UUID accept = suggestions.submit(new MemoryProposal.Update("filters.md",
-        List.of("UX"), List.of("UI"), "Proposed <filter> rule."), origin);
+    final List<UUID> proposals = suggestions.submitAll(List.of(
+        new MemoryProposal.Create("notes.md", List.of("UI"), "One-off note."),
+        new MemoryProposal.Update("filters.md", List.of("UX"), List.of("UI"),
+            "Proposed <filter> rule.")), origin);
+    final UUID reject = proposals.getFirst();
+    final UUID accept = proposals.getLast();
     final String detail = "/r/review/tickets/" + test.id();
     final String library = "/r/review/knowledge";
     final String actions = library + "/proposals/";
@@ -512,10 +514,11 @@ class MemoryControllerTest {
         .andReturn().getResponse().getContentAsString();
     assertThat(html).contains(">alpha</a>", "Original body.", "Summary or entry text")
         .doesNotContain("Zulu", "name=\"title\"");
-    mvc.perform(get(path).param("text", "Zulu")).andExpect(model().attribute("entries", List.of()));
+    final List<MemoryDbo> products = List.of(original, second);
+    assertThat(products).filteredOn(new KnowledgeFilter("", "Zulu")::matches).isEmpty();
     for (final String query : List.of("ALPHA", "original")) {
-      mvc.perform(get(path).param("text", query))
-          .andExpect(model().attribute("entries", List.of(original)));
+      assertThat(products).filteredOn(new KnowledgeFilter("", query)::matches)
+          .containsExactly(original);
     }
     knowledge.suggestionsForBoard(board).submit(new MemoryProposal.Update("old.md", List.of(),
         List.of(), "Suggested edit."), Optional.empty());
@@ -1073,12 +1076,12 @@ class MemoryControllerTest {
       throws Exception {
     final BoardBaseDbo board = register(boards, "queue");
     final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
-    final UUID suggestion = reviews.submit(new MemoryProposal.Create("first.md", List.of("UI"),
-        "Original suggestion"), Optional.empty());
     final MemoryService catalog = knowledge.forBoard(board);
     final MemoryDbo lost = catalog.createProduct("Lost", List.of("UI"), "Original");
-    reviews.submit(new MemoryProposal.Update(lost.memoryId(), List.of(), List.of(),
-        "Second suggestion"), Optional.empty());
+    final UUID suggestion = reviews.submitAll(List.of(
+        new MemoryProposal.Create("first.md", List.of("UI"), "Original suggestion"),
+        new MemoryProposal.Update(lost.memoryId(), List.of(), List.of(), "Second suggestion")),
+        Optional.empty()).getFirst();
     catalog.deleteMemory(lost);
     final String path = "/r/queue/knowledge/proposals";
     final MockHttpSession session = new MockHttpSession();

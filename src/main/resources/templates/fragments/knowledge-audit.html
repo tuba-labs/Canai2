@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="audit" class="knowledge-audit"
+         th:with="editable=${!knowledgeDisabled and !progress.running()}">
+  <div class="audit-heading">
+    <div>
+      <h2>Knowledge audit</h2>
+      <p class="settings-note">Review every approved product and Lesson against the testing branch.
+        The investigation engine checks the source in batches. You decide what changes.</p>
+    </div>
+    <form id="generate-audit" th:if="${editable}" method="post"
+          th:action="@{/r/{id}/knowledge/audit(id=${board.id})}">
+      <input type="hidden" name="token" th:value="${token}">
+      <button class="primary-action" type="submit"
+              th:text="${report == null ? 'Generate report' : 'Run new audit'}"></button>
+    </form>
+  </div>
+  <p class="board-form-error" role="alert" th:unless="${progress.error().isEmpty()}"
+     th:text="${progress.error()}"></p>
+  <div class="audit-progress" th:if="${progress.running()}" role="status"
+       th:attr="data-progress=@{/r/{id}/knowledge/audit/progress(id=${board.id})}">
+    <progress aria-label="Entries reviewed" th:max="${progress.total()}"
+              th:value="${progress.completed()}"></progress>
+    <span>Reviewed [[${progress.completed()}]] of [[${progress.total()}]] entries</span>
+    <p class="settings-note">You can leave this page. The last report stays available until the new one is complete.</p>
+  </div>
+  <div class="settings-group" th:if="${report == null and !progress.running()}">
+    <div class="settings-row">
+      <span class="settings-label">Source check</span>
+      <p>See which entries match the code, which conflict and where evidence is missing.</p>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">Cleanup</span>
+      <p>Compare original text with shorter suggestions. Keep, rewrite, merge or delete each entry.</p>
+    </div>
+  </div>
+  <th:block th:if="${report != null}" th:with="run=${report.run()}">
+    <div class="audit-overview">
+      <strong>[[${report.pending()}]] of [[${report.rows().size()}]] to review</strong>
+      <span>Audited [[${report.products()}]] products · [[${report.facts()}]] facts ·
+        [[${report.rows().size() - report.products()}]] Lessons</span>
+      <span>Testing <code th:title="${run.source()}" th:text="${#strings.abbreviate(run.source(), 12)}"></code>
+        · <time th:datetime="${run.created()}" th:text="${#strings.substring(run.created().toString(), 0, 10)}"></time></span>
+    </div>
+    <p class="audit-totals">Catalog size since this audit
+      <strong>[[${report.originals().size()}]] → [[${report.current().size()}]] entries</strong>
+      <span>[[${report.originalCharacters()}]] → [[${report.currentCharacters()}]] characters</span>
+    </p>
+    <div class="audit-filters" th:attr="data-report=${run.id()}">
+      <div class="audit-search">
+        <input type="search" aria-label="Search audit" placeholder="Search text or category">
+        <button type="button" class="secondary-action" data-reset>Reset</button>
+      </div>
+      <div class="segments" role="radiogroup" aria-label="Catalog">
+        <label><input type="radio" name="kind" value="" checked>Both catalogs</label>
+        <label><input type="radio" name="kind" value="PRODUCT">Product knowledge</label>
+        <label><input type="radio" name="kind" value="LESSON">Lessons</label>
+      </div>
+      <div class="segments" role="radiogroup" aria-label="Suggestion">
+        <label><input type="radio" name="action" value="" checked>All suggestions</label>
+        <label th:each="choice : ${actions}">
+          <input type="radio" name="action" th:value="${choice}">
+          [[${#strings.capitalize(#strings.toLowerCase(choice.name()))}]] ([[${report.count(choice)}]])
+        </label>
+      </div>
+      <div class="segments" role="radiogroup" aria-label="Decision status">
+        <label><input type="radio" name="status" value="" checked>All statuses</label>
+        <label><input type="radio" name="status" value="open">To review</label>
+        <label><input type="radio" name="status" value="done">Reviewed</label>
+        <label><input type="radio" name="status" value="changed">Changed since audit</label>
+      </div>
+      <div class="segments" role="radiogroup" aria-label="Source check">
+        <label><input type="radio" name="verdict" value="" checked>All source checks</label>
+        <label><input type="radio" name="verdict" value="CONFLICT">Conflicts ([[${report.conflicts()}]])</label>
+        <label><input type="radio" name="verdict" value="PARTIAL">Partial</label>
+        <label><input type="radio" name="verdict" value="UNVERIFIED">Unverified</label>
+        <label><input type="radio" name="verdict" value="SUPPORTED">Supported</label>
+      </div>
+    </div>
+    <div class="audit-toolbar">
+      <span role="status" data-count>[[${report.rows().size()}]] entries</span>
+      <span>Fact limit · [[${run.factLimit()}]] characters</span>
+      <button type="button" class="secondary-action" data-print>Print filtered report</button>
+    </div>
+    <div class="audit-columns" aria-hidden="true">
+      <span>Entry</span><span>Source check</span><span>Suggestion</span><span>Decision</span>
+    </div>
+    <details th:each="row : ${report.rows()}" class="audit-row"
+             th:with="finding=${row.finding()}, item=${report.originals().get(finding.entry())},
+                      changed=${report.changed(item.id())}, done=${row.decision().isPresent()},
+                      survivor=${report.originals().get(finding.mergeInto().orElse(item.id()))}"
+             th:attr="data-entry=${item.id()},data-kind=${item.kind()},data-action=${finding.action()},
+                      data-verdict=${finding.verdict()},data-merge=${finding.mergeInto().orElse(null)},
+                      data-status=${done ? 'done' : (changed ? 'changed' : 'open')}">
+      <summary class="audit-columns">
+        <span><span class="audit-title" th:text="${item.summary()}"></span>
+          <small>[[${item.product() ? 'Product' : 'Lesson'}]] · [[${item.category()}]] ·
+            [[${item.characters()}]] characters</small>
+        </span>
+        <span class="audit-verdict" th:text="${finding.verdict()}"></span>
+        <span class="audit-action" th:text="${finding.action()}"></span>
+        <span class="audit-status" th:text="${report.status(row)}"></span>
+      </summary>
+      <div class="audit-detail">
+        <div class="audit-comparison">
+          <div>
+            <strong>Original</strong>
+            <small th:text="${report.format(item, item.body())}"></small>
+            <pre data-original th:text="${item.body()}"></pre>
+          </div>
+          <div th:unless="${finding.replacement().isEmpty()}">
+            <strong th:text="${finding.mergeInto().isPresent() ? 'Suggested merge' : 'Suggested rewrite'}"></strong>
+            <small th:text="${report.format(survivor, finding.replacement())}"></small>
+            <p th:if="${finding.mergeInto().isPresent()}">Into <b th:text="${survivor.summary()}"></b></p>
+            <pre data-replacement th:text="${finding.replacement()}"></pre>
+          </div>
+        </div>
+        <p><strong th:text="${finding.role().name() == 'NEITHER' ? 'No lasting value' :
+            (finding.role().name() == 'LESSON' ? 'Engineering advice' : 'Product knowledge')}"></strong>
+          · [[${finding.reason()}]]</p>
+        <p class="audit-evidence" th:unless="${finding.path().isEmpty()}">
+          <code>[[${finding.path()}]] · line [[${finding.line()}]]</code>
+          <code th:text="${row.excerpt()}"></code>
+        </p>
+        <div th:if="${changed and report.current().containsKey(item.id())}"
+             th:with="saved=${report.current().get(item.id())}">
+          <strong>Current text</strong>
+          <small th:text="${report.format(saved, saved.body())}"></small>
+          <pre th:text="${saved.body()}"></pre>
+        </div>
+        <p th:if="${row.destination().isPresent()}">
+          Merged into <b th:text="${report.originals().get(row.destination().get()).summary()}"></b>
+        </p>
+        <p th:if="${changed and !done}">This entry has changed or been removed. Run a new audit to review it again.</p>
+        <div class="audit-actions" th:if="${editable and !done and !changed}">
+          <button th:each="choice : ${actions}" type="button" th:attr="data-choice=${choice}"
+                  th:class="${choice == finding.action() ? 'primary-action' : 'secondary-action'}"
+                  th:text="${#strings.capitalize(#strings.toLowerCase(choice.name()))}"></button>
+        </div>
+      </div>
+    </details>
+    <th:block th:if="${editable}">
+      <template id="audit-targets">
+        <div th:each="current : ${report.current().values()}" th:if="${report.originals().containsKey(current.id())}"
+             th:attr="data-id=${current.id()},data-revision=${current.revision()},data-product=${current.product()},
+                      data-changed=${report.changed(current.id())},data-category=${current.category()}">
+          <span th:text="${current.summary()}"></span><pre th:text="${current.body()}"></pre>
+        </div>
+      </template>
+      <dialog id="audit-decision" aria-labelledby="audit-heading" th:attr="data-limit=${run.factLimit()}">
+        <form method="post" th:action="@{/r/{id}/knowledge/audit/decide(id=${board.id})}">
+          <input type="hidden" name="token" th:value="${token}">
+          <input type="hidden" name="report" th:value="${run.id()}">
+          <input type="hidden" name="entry">
+          <input type="hidden" name="action">
+          <input type="hidden" name="targetRevision">
+          <h2 id="audit-heading" tabindex="-1"></h2>
+          <strong data-title></strong>
+          <pre data-source></pre>
+          <fieldset data-merge-fields>
+            <div class="settings-row">
+              <label class="settings-label" for="audit-target" id="audit-target-label">Merge into</label>
+              <div class="settings-control">
+                <select id="audit-target" name="target" aria-labelledby="audit-target-label" required></select>
+                <pre data-target-body></pre>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset data-edit-fields>
+            <div class="settings-row">
+              <label class="settings-label" for="audit-summary">Summary</label>
+              <textarea id="audit-summary" rows="2" name="summary" required></textarea>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label" for="audit-body">Final text</label>
+              <div class="settings-control">
+                <textarea id="audit-body" rows="5" name="body" required></textarea>
+                <output for="audit-body"></output>
+              </div>
+            </div>
+          </fieldset>
+          <label data-confirm><input type="checkbox" name="confirmed" value="true" required>
+            <span></span></label>
+          <div class="audit-actions">
+            <button type="submit" hidden disabled></button>
+            <button type="button" class="secondary-action" data-cancel>Cancel</button>
+            <button type="submit" class="primary-action"></button>
+          </div>
+        </form>
+      </dialog>
+    </th:block>
+  </th:block>
+  <script type="module" th:src="@{/knowledge-audit.js}"></script>
+</section>
+</body>
+</html>

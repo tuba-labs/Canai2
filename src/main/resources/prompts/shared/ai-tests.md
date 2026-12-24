@@ -10,9 +10,10 @@ Return one goalResults entry per schema goalId, even for identical descriptions.
 - UNABLE_TO_TEST — explain limits and partial checks in comment. Give concrete human steps
   in manualCheck.
 - Repair confirmed failures and retest affected behaviour without looping. If any remain,
-  stop before publish_testing. Return implemented for human review without testingCommit
-  or publication claims. Mark FAILED with expected and observed behaviour. In comment,
-  describe attempted repairs, remaining issue and useful diagnostics.
+  return implemented for human review. Mark FAILED with expected and observed behaviour.
+  In comment, describe attempted repairs, remaining issue and useful diagnostics.
 
-With no failures, send the full goalResults array to publish_testing and return it with
-confirmed testingCommit. On REVIEW_REQUIRED fix missing or invalid evidence before retrying.
+Return the exact READY source and target with goalResults once in the final reply.
+Canai checks this reply before publishing and saves the same evidence for handoff.
+If testing advances, reassess on the new revision. Recheck affected goals and reuse
+still-valid evidence. Never claim publication.

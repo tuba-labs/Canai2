@@ -6,10 +6,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 
 import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -17,6 +22,7 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.advice.AdviceTopic;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.Origin;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
@@ -29,8 +35,24 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
+import org.tubalabs.canai.tools.IdGenerator;
 
 class FailureAdviceTest extends AdviceFixture {
+  private final FileSystem boardFiles = InMemoryBoards.boardFiles();
+
+  @Override
+  @BeforeEach
+  protected void open() throws IOException {
+    // Keep local session receipts and game sources on the native checkout.
+    store = new TicketGitRepoStorage(Files.createDirectory(boardFiles.getPath("/board")),
+        new IdGenerator(), CLOCK, () -> DEFAULTS);
+  }
+
+  @AfterEach
+  void closeBoard() throws IOException {
+    boardFiles.close();
+  }
+
   @Test
   void includesLaterCanaiEvidenceAndRecoveryInAnUnrelatedGameRepository() throws IOException {
     final TicketDbo ticket = running();

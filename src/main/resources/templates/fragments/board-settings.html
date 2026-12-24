@@ -8,11 +8,13 @@
      th:text="${appDefaultsError}"></p>
   <p class="settings-saved" role="status" th:if="${settingsSaved == true and (savedTab == null or savedTab == part)}">Settings saved.</p>
   <form class="settings-editor" th:id="|settings-${part}|" method="post" th:action="${action}" th:object="${__${editedTab != null and editedTab != part ? 'savedForm' : 'settingsForm'}__}"
-        th:with="engines=${part == 'board-defaults' or part == 'app'}"
+        th:with="workerMax=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_PARALLELISM},
+                 engines=${part == 'board-defaults' or part == 'app'}"
         th:unless="${settingsReadFailed}">
     <p class="board-form-error" role="alert" th:if="${settingsError != null and (editedTab == null or editedTab == part)}"
        th:data-error-for="${settingsField}" th:text="${settingsError}"></p>
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+    <input th:if="${configuration != null}" type="hidden" name="configurationRevision" th:value="${configuration.revision}">
     <input th:if="${boardOverrides}" type="hidden" name="section"
            th:value="${part == 'general' ? 'GENERAL' : 'DEFAULTS'}">
     <th:block th:if="${engines}"><template th:replace="~{fragments/engine-choice :: models}"></template></th:block>
@@ -29,6 +31,13 @@
             <a th:href="@{/r/{id}/settings/hooks#deploymentMode(id=${board.id})}">Schedule test deployments</a>
           </p>
         </div>
+      </div>
+      <div th:replace="~{fragments/board-settings :: slider(
+          'workspacePoolSize', 'Workspace pool size', 1, 0, ${workerMax},
+          'Canai keeps idle workspaces so new tickets can start faster. The main cost is disk space.
+           Set this to the number of tickets you expect to run at once on this board.
+           The app’s Write parallelism setting caps how many workspaces Canai keeps.
+           Set 0 to turn off reuse.')}">
       </div>
       <div class="settings-row" id="codex-mcp">
         <label class="settings-label" for="mcp-install">Codex MCP</label>
@@ -198,21 +207,21 @@
     <section class="settings-group" aria-labelledby="scheduling-title" th:if="${part == 'app'}">
       <h2 id="scheduling-title">Scheduling</h2>
       <th:block
-                th:with="workerMax=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_PARALLELISM},
+                th:with="workerMin=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MIN_PARALLELISM},
                          leaseMax=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_RESOURCE_LEASES},
                          writeDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_WRITE_PARALLELISM},
                          readDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_READ_ONLY_PARALLELISM},
                          leaseDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_MAX_RESOURCE_LEASES}">
-        <div th:replace="~{fragments/board-settings :: parallelism(
-            'writeParallelism', 'Write parallelism', ${writeDefault}, ${workerMax},
+        <div th:replace="~{fragments/board-settings :: slider(
+            'writeParallelism', 'Write parallelism', ${writeDefault}, ${workerMin}, ${workerMax},
             'Limits concurrent ticket work across all boards, including read-only design runs.')}">
         </div>
-        <div th:replace="~{fragments/board-settings :: parallelism(
-            'readOnlyParallelism', 'Read-only parallelism', ${readDefault}, ${workerMax},
+        <div th:replace="~{fragments/board-settings :: slider(
+            'readOnlyParallelism', 'Read-only parallelism', ${readDefault}, ${workerMin}, ${workerMax},
             'Limits concurrent AI rewrites, investigations and pricing suggestions across all boards.')}">
         </div>
-        <div th:replace="~{fragments/board-settings :: parallelism(
-            'maxResourceLeases', 'Maximum resource leases', ${leaseDefault}, ${leaseMax},
+        <div th:replace="~{fragments/board-settings :: slider(
+            'maxResourceLeases', 'Maximum resource leases', ${leaseDefault}, ${workerMin}, ${leaseMax},
             'Limits simultaneous builds, test suites and application launches across all boards. Workers can keep doing lightweight work without a lease.')}">
         </div>
       </th:block>
@@ -359,9 +368,8 @@
   </form>
 </div>
 
-<div class="settings-row" th:fragment="parallelism(field, label, defaultValue, maximum, help)"
-     th:with="invalid=${#fields.hasErrors(field)},
-              minimum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MIN_PARALLELISM}">
+<div class="settings-row" th:fragment="slider(field, label, defaultValue, minimum, maximum, help)"
+     th:with="invalid=${#fields.hasErrors(field)}">
   <label class="settings-label" th:for="${field}" th:text="${label}"></label>
   <div class="settings-control" data-parallelism-slider>
     <div class="parallelism-slider" data-field-group>
@@ -369,10 +377,10 @@
              th:attr="min=${minimum},max=${maximum},
                       aria-invalid=${invalid ? 'true' : null},
                       aria-describedby=${(invalid ? field + '-error ' : '') + field + '-help'}">
-      <output th:for="${field}" th:text="${settingsForm?.__${field}__ ?: defaultValue}"></output>
+      <output th:for="${field}" th:text="${#object?.__${field}__ ?: defaultValue}"></output>
     </div>
     <p class="settings-note field-error" th:id="${field + '-error'}" th:if="${invalid}">
-      Enter a whole number.
+      Enter a whole number from [[${minimum}]] to [[${maximum}]].
     </p>
     <p data-search-description class="settings-note" th:id="${field + '-help'}" th:text="${help}"></p>
   </div>

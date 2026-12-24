@@ -4,13 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.categories.CategoryChange;
@@ -29,9 +32,30 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
   private MemoryService catalog;
   private CategoryRemoval removal;
   private LessonService lessons;
+  private FileSystem memory;
 
-  @BeforeEach
-  void reopen() throws IOException {
+  private void seed(List<String> categories, MemoryDbo... entries) throws IOException {
+    memory = Jimfs.newFileSystem(Configuration.unix());
+    checkout = Files.createDirectory(memory.getPath("/board"));
+    final MemoryFiles files = MemoryFiles.products(checkout);
+    if (!categories.isEmpty()) {
+      files.saveCategories(categories);
+    }
+    for (final MemoryDbo entry : entries) {
+      files.save(files.path(entry.memoryId()), entry);
+    }
+    open();
+    reopen();
+  }
+
+  @AfterEach
+  void closeBoard() throws IOException {
+    if (memory != null) {
+      memory.close();
+    }
+  }
+
+  private void reopen() throws IOException {
     catalog = MemoryService.products(checkout);
     store.resolveCategoriesWith(catalog);
     removal = new CategoryRemoval(store, catalog);
@@ -47,9 +71,10 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
 
   @Test
   void investigationDeletionChecksLinksAndRequiresAnExplicitChoice() throws IOException {
+    final MemoryDbo product = MemoryDbo.draft("policy.md", List.of("UI"), "Policy",
+        "Use contrast.");
+    seed(List.of("Layout"), product);
     final TicketId id = create().id();
-    final MemoryDbo product = catalog.createProduct("Policy", List.of("UI"), "Use contrast.");
-    catalog.createCategory("Layout");
     catalog.saveCategory("Layout", "", "", "Keep spacing.", "#21acbf");
     final CategoryApplication application = new CategoryApplication(store, catalog, true);
     final CategoryChange delete = new CategoryChange(CategoryChange.Action.DELETE,
@@ -82,17 +107,15 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
 
   @Test
   void movesMergedEntriesWithoutChangingTheirIdentityOrTheDestinationSettings() throws IOException {
+    final MemoryDbo product = MemoryDbo.draft("title.md", List.of("Draft"), "Title", "Body")
+        .toBuilder().entryId(UUID.randomUUID()).build();
+    seed(List.of("Drafts", "Published"), product);
     final TicketId ticket = create().id();
     final KnowledgeOrigin origin = new KnowledgeOrigin(ticket, UUID.randomUUID(), "a".repeat(40));
-    final MemoryDbo product = catalog.createProduct("Title", List.of("Draft"), "Body");
     final LessonDbo lesson = lessons.create("Advice", "Details", List.of("Draft"),
         Optional.of(origin));
-    catalog.createCategory("Drafts");
-    catalog.createCategory("Published");
-    catalog.saveCategoryInstructions("Published", "Keep", "");
-    catalog.saveCategoryInstructions("Drafts", "Remove", "");
-    catalog.saveCategoryColor("Drafts", Optional.of(CardColor.BLUE), Optional.empty());
-    catalog.saveCategoryColor("Published", Optional.of(CardColor.GREEN), Optional.empty());
+    catalog.saveCategory("Published", "", "", "Keep", CardColor.GREEN.rgb());
+    catalog.saveCategory("Drafts", "", "", "Remove", CardColor.BLUE.rgb());
     store.categories().add(ticket, "Draft", "Editor");
     final CategoryConsolidation queue = new CategoryConsolidation(store, catalog);
     final CategoryReview merge = queue.scan().propose("Drafts", "Draft", "Same thing");
@@ -121,6 +144,7 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
 
   @Test
   void deletesOnlyTheReviewedEntriesAndKeepsEarlierSnapshots() throws IOException {
+    reopen();
     final MemoryDbo keep = catalog.createProduct("Keep", List.of("Other"), "Untouched");
     final MemoryDbo product = catalog.createProduct("Rule", List.of("UI"), "Body");
     final LessonDbo lesson = lessons.create("Summary", "Advice", List.of("ui"), Optional.empty());
@@ -149,8 +173,7 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
 
   @Test
   void deletesEmptyCategoryDuringTicketRead() throws IOException {
-    catalog.createCategory("Empty");
-    catalog.createCategory("Other");
+    seed(List.of("Empty", "Other"));
     removeDuringTicketRead("Empty", removal.review("Empty").revision(), Optional.empty());
     reopen();
     assertThat(catalog.listCategories()).containsExactly("Other");
@@ -185,7 +208,8 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
 
   @Test
   void rejectsChangedContentsAndInvalidDestinationsBeforeWriting() throws IOException {
-    final MemoryDbo product = catalog.createProduct("Rule", List.of("UI"), "Body");
+    final MemoryDbo product = MemoryDbo.draft("rule.md", List.of("UI"), "Rule", "Body");
+    seed(List.of(), product);
     final String revision = removal.review("UI").revision();
     for (final String target : List.of("  ", " ui ", "a,b")) {
       assertThatThrownBy(() -> removal.remove("UI", revision, Optional.of(target)))
@@ -217,6 +241,7 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
 
   @Test
   void stopsInterruptedDeletionWhenAReviewedEntryChanged() throws IOException {
+    reopen();
     final MemoryDbo product = catalog.createProduct("Rule", List.of("UI"), "Body");
     final CategoryRemovalFiles files = MemoryFiles.products(checkout).removals();
     files.prepare(new CategoryRemovalDbo("UI", Optional.empty(), catalog.current().revision(),
@@ -232,6 +257,7 @@ class CategoryRemovalTest extends TicketRepositoryFixture {
 
   @Test
   void resumesAnInterruptedMoveWithoutMovingNewEntries() throws IOException {
+    reopen();
     final MemoryDbo product = catalog.createProduct("Rule", List.of("UI"), "Body");
     final LessonDbo lesson = lessons.create("Summary", "Advice", List.of("UI"), Optional.empty());
     final CategoryRemovalFiles files = MemoryFiles.products(checkout).removals();

@@ -52,7 +52,7 @@
        th:if="${recoveryStatus != null && recoveryStatus.confirmation.isPresent()}">
   <input type="checkbox" name="recoveryConfirmation" required
          th:value="${recoveryStatus.confirmation.orElseThrow()}">
-  I verified the cause is resolved in the affected environment, including any required deployment.
+  <span th:fragment="attestation">I verified the cause is resolved in the affected environment, including any required deployment.</span>
 </label>
 
 <section th:fragment="release" class="settings-shell settings-pane ticket-attention-panel"

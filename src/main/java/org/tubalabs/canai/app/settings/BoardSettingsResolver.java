@@ -119,6 +119,7 @@ class BoardSettingsResolver {
         .suggestedWithdrawTicketEngine(BoardEngineSettings.overlay(
             defaults.suggestedWithdrawTicketEngine(), overrides.suggestedWithdrawTicketEngine()))
         .testingBranch(overrides.testingBranch())
+        .workspacePoolSize(overrides.workspacePoolSize())
         .runningPlacement(overrides.runningPlacement())
         .knowledgeDisabled(overrides.knowledgeDisabled())
         .showWhip(overrides.showWhip())

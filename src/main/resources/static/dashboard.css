@@ -178,6 +178,23 @@
 .dashboard #heatmap [role]:hover, .dashboard #trend span:hover { outline: 1px solid var(--ink); }
 .dashboard #rankings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dashboard #slowest-tests .board-heading { justify-content: start; flex-wrap: wrap; gap: .4rem 1rem; }
+.dashboard .test-heading { display: flex; gap: .25rem; position: relative; }
+.dashboard #test-help { display: inline-flex; align-items: center; padding: 4px; cursor: help; color: var(--green); }
+.dashboard #test-tip {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  inset-inline-start: 0;
+  bottom: 100%;
+  width: min(24rem, 90vw);
+  padding: .5rem .75rem;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: .9rem;
+  font-weight: 400;
+}
+.dashboard #test-help:is(:hover, :focus):not(.dismissed) #test-tip { display: block; }
 .dashboard #test-coverage { color: var(--muted); font-size: .95rem; }
 .dashboard #test-pages { margin-left: auto; display: flex; align-items: center; gap: .6rem; }
 .dashboard #test-pages button { padding: .2rem .55rem; }

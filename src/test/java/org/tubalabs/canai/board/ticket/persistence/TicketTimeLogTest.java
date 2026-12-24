@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
-import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -33,8 +33,17 @@ import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.tools.IdGenerator;
+import org.tubalabs.canai.tools.ManualClock;
 
 class TicketTimeLogTest extends TicketRepositoryFixture {
+  private final ManualClock clock = new ManualClock(CLOCK.instant());
+
+  @Override
+  @BeforeEach
+  protected void open() throws IOException {
+    store = new TicketGitRepoStorage(checkout, new IdGenerator(), clock, () -> DEFAULTS);
+  }
+
   @Test
   void accountsForQueueAndWorkerTimeAcrossInputAndManualTesting() throws IOException {
     final TicketDbo draft = create();
@@ -69,6 +78,7 @@ class TicketTimeLogTest extends TicketRepositoryFixture {
     store.tickets().saveTicket(merging.toBuilder().ready(false)
         .status(TicketStatus.TEST).ticketSubState(Optional.empty()).build());
     at(900);
+    open();
     final TicketElapsed counted = measure(id);
     assertThat(counted.workerMs()).isEqualTo(35000);
     assertThat(counted.mergeMs()).isZero();
@@ -99,6 +109,7 @@ class TicketTimeLogTest extends TicketRepositoryFixture {
     assertThat(measure(id).totalMs()).isEqualTo(10000);
     store.retryExecution(id, working.version(), request.id());
     at(104);
+    open();
     assertThat(measure(id).workerMs()).isEqualTo(7000);
     assertThat(measure(id).totalMs()).isEqualTo(14000);
   }
@@ -132,7 +143,7 @@ class TicketTimeLogTest extends TicketRepositoryFixture {
     store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true,
         "reply", store.timeLog().now(), Optional.empty(), Optional.empty(), Optional.empty(),
         Optional.of(run)));
-    at(92);
+    open();
     assertThat(measure(id)).isEqualTo(live);
   }
 
@@ -154,6 +165,7 @@ class TicketTimeLogTest extends TicketRepositoryFixture {
     assertThat(saved).filteredOn(row -> row.iteration() == 2).extracting(TicketActivityDbo::exchange)
         .containsOnly(rework.id());
     at(10);
+    open();
     assertThat(store.activities().list(id)).containsExactlyInAnyOrderElementsOf(saved);
     final WorkflowHistory workflow = new WorkflowHistory(1, store.history().transitions(id));
     final List<AgentWork> work = AgentAttempt.collect(store.prompts().history(id),
@@ -189,8 +201,7 @@ class TicketTimeLogTest extends TicketRepositoryFixture {
         store.prompts().history(id), key -> Optional.empty()).orElseThrow();
   }
 
-  private void at(int second) throws IOException {
-    store = new TicketGitRepoStorage(checkout, new IdGenerator(),
-        Clock.offset(CLOCK, Duration.ofSeconds(second)), () -> DEFAULTS);
+  private void at(int second) {
+    clock.advance(Duration.between(clock.instant(), CLOCK.instant().plusSeconds(second)));
   }
 }

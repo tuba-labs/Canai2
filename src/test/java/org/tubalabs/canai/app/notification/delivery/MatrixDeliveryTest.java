@@ -2,7 +2,6 @@ package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
@@ -16,6 +15,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -99,18 +99,18 @@ class MatrixDeliveryTest {
     final RestartAdmission admission = new RestartAdmission();
     admission.beginPreparation();
     final CountDownLatch release = new CountDownLatch(1);
-    final CountDownLatch publication = new CountDownLatch(1);
-    final CountDownLatch test = new CountDownLatch(1);
+    final CompletableFuture<DeliveryDbo> publication = new CompletableFuture<>();
+    final CompletableFuture<UUID> test = new CompletableFuture<>();
     final NotificationDelivery held = spy(delivery);
     doAnswer(call -> {
       final DeliveryDbo row = call.getArgument(0);
       if (row.message().event() == Event.TEST) {
-        test.countDown();
-        release.await(10, TimeUnit.SECONDS);
+        test.complete(row.id());
+        assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
         return call.callRealMethod();
       }
       call.callRealMethod();
-      publication.countDown();
+      publication.complete(deliveries.read(row.id()));
       return null;
     }).when(held).advance(any(), anyLong());
     final NotificationSchedule scheduler = new NotificationSchedule(admission,
@@ -119,23 +119,36 @@ class MatrixDeliveryTest {
     enqueue(1);
     new NotificationQueue(settings, deliveries, event -> scheduler.ready()).test("team", NEWS.id(),
         settings.list("team").getFirst().revision());
-    final FutureTask<Void> seal = new FutureTask<>(() -> {
+    final CountDownLatch sealing = new CountDownLatch(1);
+    final FutureTask<DeliveryDbo> seal = new FutureTask<>(() -> {
       admission.seal();
-      return null;
+      return deliveries.read(test.join());
     });
     try {
-      assertThat(test.await(5, TimeUnit.SECONDS)).isTrue();
-      assertThat(publication.await(5, TimeUnit.SECONDS)).isTrue();
+      final UUID pending = test.get(5, TimeUnit.SECONDS);
+      assertThat(publication.get(5, TimeUnit.SECONDS).remoteId()).contains("$event1");
+      assertThat(deliveries.read(pending).remoteId()).isEmpty();
       assertThat(fixture.calls).hasSize(1);
       admission.awaitPrepared();
       admission.request();
-      final Thread waiter = Thread.startVirtualThread(seal);
-      await().until(() -> seal.isDone() || waiter.getState() == Thread.State.WAITING);
-      assertThat(seal.isDone()).isFalse();
+      Thread.startVirtualThread(() -> {
+        synchronized (admission) {
+          sealing.countDown();
+          seal.run();
+        }
+      });
+      assertThat(sealing.await(5, TimeUnit.SECONDS)).isTrue();
+      // The worker releases this monitor only when waiting for the receipt or after sealing.
+      final CompletableFuture<Boolean> sealed = CompletableFuture.supplyAsync(() -> {
+        synchronized (admission) {
+          return seal.isDone();
+        }
+      }, Thread::startVirtualThread);
+      assertThat(sealed.get(10, TimeUnit.SECONDS)).isFalse();
     } finally {
       release.countDown();
     }
-    seal.get(5, TimeUnit.SECONDS);
+    assertThat(seal.get(5, TimeUnit.SECONDS).remoteId()).contains("$event2");
     restart();
     assertThat(deliveries.pending()).isEmpty();
     assertThat(deliveries.test("team", NEWS.id()).orElseThrow().remoteId()).contains("$event2");

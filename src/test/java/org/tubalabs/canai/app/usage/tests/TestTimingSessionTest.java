@@ -57,10 +57,25 @@ class TestTimingSessionTest {
     Files.writeString(reports.resolve("TEST-future.xml"), good);
     assertThat(session.report(board, 1, "surefire", null)).isEqualTo("MEASURED 2 PARTIAL");
     final TestRanking ranking = new TestRanking();
-    ranking.read(board, attempt, 0, Long.MAX_VALUE);
+    ranking.read(board, attempt);
     assertThat(ranking.partial).isTrue();
     assertThat(ranking.rows()).containsExactly(new Row("demo.Search#fast", 1, .005, .005, .005),
         new Row("demo.Search#error", 1, 0, 0, 0));
+  }
+
+  @Test
+  void includesTimedFailuresAndDiscardsInvalidCasesBeforeLimiting() throws IOException {
+    final TestTimingSession session = new TestTimingSession(attempt, workspace);
+    session.report(board, 1, "begin", null);
+    final Map<String, Object> pass = Map.of("suite", "demo.Api", "test", "loads",
+        "seconds", 1, "outcome", "passed");
+    final Batch batch = new Batch(1, false, List.of(pass, pass, pass, pass,
+        Map.of("suite", "demo.Api", "test", "loads", "seconds", 6, "outcome", "failed"),
+        Map.of("suite", "demo.Api", "test", "loads", "seconds", -1, "outcome", "passed")));
+    assertThat(session.report(board, 1, "cases", batch)).isEqualTo("MEASURED 5 PARTIAL");
+    final TestRanking ranking = new TestRanking();
+    ranking.read(board, attempt);
+    assertThat(ranking.rows()).containsExactly(new Row("demo.Api#loads", 5, 2000, 6000, 10000));
   }
 
   @Test
@@ -77,7 +92,7 @@ class TestTimingSessionTest {
     assertThat(replay.report(board, 1, "cases", batch)).isEqualTo("UNKNOWN_RUN");
     replay.report(board, 2, "begin", null);
     final TestRanking result = new TestRanking();
-    result.read(board, attempt, 100, 101);
+    result.read(board, attempt);
     assertThat(result.rows()).containsExactly(new Row("tests.Api#quick", 1, 500, 500, 500));
     assertThat(result.partial).isTrue();
   }

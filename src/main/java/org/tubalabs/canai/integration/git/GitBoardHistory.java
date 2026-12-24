@@ -76,7 +76,7 @@ final class GitBoardHistory implements BoardHistory {
       throw new GitCheckoutException("Board changed while fetching. Retrying after checkpoint.");
     }
     tree.validate(incoming);
-    run(data, "merge", "--ff-only", "--no-overwrite-ignore", incoming)
+    run(data, "-c", "core.autocrlf=false", "merge", "--ff-only", "--no-overwrite-ignore", incoming)
         .require("Advance board history");
     run(data, "update-ref", TRACKING, incoming).require("Remember received board head");
   }
@@ -91,6 +91,8 @@ final class GitBoardHistory implements BoardHistory {
   }
 
   private static GitCheckoutException conflict() {
-    return new GitCheckoutException("Board histories diverged. Reconcile canai-board manually.");
+    return new GitCheckoutException("Board histories diverged. Back up both tips, fetch "
+        + "canai-board and merge manually in the board checkout. Review settings and prompt "
+        + "pairs before retrying. Never force push.");
   }
 }

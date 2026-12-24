@@ -12,6 +12,7 @@ const labels = {
   ARCHIVE: ["Archiving investigations", "archived"],
   TRASH: ["Trashing investigations", "trashed"],
   APPROVE: ["Approving goals", "with all goals passed"],
+  SINGLE: ["Queuing retry", "queued"],
   RETRY: ["Queuing retries", "queued"]
 };
 
@@ -22,6 +23,7 @@ export function setupBoardActions(board, mutate) {
   const status = dialog.querySelector("[role=status]");
   const issues = dialog.querySelector("ul");
   const buttons = dialog.querySelectorAll("button");
+  const confirmation = dialog.querySelector("[data-recovery-confirm]");
   let pending;
   let opener;
   let fallback;
@@ -29,6 +31,7 @@ export function setupBoardActions(board, mutate) {
 
   function actions(...values) {
     for (const button of buttons) button.hidden = !values.includes(button.value);
+    confirmation.hidden = !values.includes("confirm");
   }
 
   function list(messages) {
@@ -42,8 +45,9 @@ export function setupBoardActions(board, mutate) {
   }
 
   board.addEventListener("click", event => {
-    const button = event.target.closest("#retry-failed");
+    const button = event.target.closest("#retry-failed, [data-card-retry]");
     if (!button || button.disabled || dialog.open) return;
+    if (button.dataset.cardRetry) return retryCard(button);
     const cards = visibleFailures(board);
     if (!cards.length) return;
     const body = new URLSearchParams({ ticketToken: "" });
@@ -59,6 +63,26 @@ export function setupBoardActions(board, mutate) {
     actions("cancel", "retry");
     dialog.showModal();
   });
+
+  function retryCard(button) {
+    const { url, cardRetry, confirmation: evidence } = button.dataset;
+    const card = button.closest("[data-board-card]");
+    const body = new URLSearchParams({ ticketToken: "", failure: cardRetry });
+    pending = { action: "SINGLE", url, body, count: 1, evidence, opener: button.id };
+    if (!evidence) {
+      const work = run();
+      dialog.showModal();
+      return work;
+    }
+    title.textContent = "Confirm recovery";
+    status.textContent = "Retry the original failure after checking the fix.";
+    list([card.dataset.boardCard + " · " + card.querySelector("h3 a").textContent]);
+    const checkbox = confirmation.querySelector("input");
+    checkbox.checked = false;
+    actions("cancel", "confirm");
+    dialog.showModal();
+    checkbox.focus();
+  }
 
   function bar(label) {
     const progress = dialog.ownerDocument.createElement("progress");
@@ -110,6 +134,12 @@ export function setupBoardActions(board, mutate) {
   });
 
   dialog.addEventListener("close", () => {
+    // A queued close event can arrive after the next card has reopened this dialog.
+    if (dialog.open) return;
+    if (pending?.evidence) {
+      confirmation.hidden = true;
+      dialog.ownerDocument.getElementById(pending.opener)?.focus();
+    }
     pending = null;
     list([]);
     if (reload) location.reload();
@@ -124,6 +154,10 @@ export function setupBoardActions(board, mutate) {
     if (button.value === "cancel" || button.value === "done") {
       dialog.close();
       return;
+    }
+    if (pending.evidence) {
+      if (!confirmation.querySelector("input").reportValidity()) return;
+      pending.body.set("recoveryConfirmation", pending.evidence);
     }
     if (pending.action === "APPROVE") {
       pending.body.set("approveAllGoals", String(button.value === "all"));
@@ -155,7 +189,10 @@ export function setupBoardActions(board, mutate) {
       progress.value = 100;
       const total = action === "RETRY" ? count : result.total;
       status.textContent = `${total} of ${total} processed. ${succeeded} ${outcome}.`;
-      if (action === "RETRY") {
+      if (action === "SINGLE") {
+        title.textContent = succeeded ? "Retry queued" : "Retry not queued";
+        status.textContent = result.issues[0] ?? result.queued[0] + " queued.";
+      } else if (action === "RETRY") {
         status.textContent += ` ${result.skipped + skipped.length} skipped. ${result.failed} failed.`;
         list([...result.issues, ...skipped, ...result.queued.map(id => id + " queued.")]);
       } else {

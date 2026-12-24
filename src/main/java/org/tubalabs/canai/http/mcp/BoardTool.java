@@ -43,7 +43,8 @@ record BoardTool(Tool definition, Access access,
 
   static Optional<Scope> implementation(McpTransportContext context) {
     return BoardMcpController.scope(context)
-        .filter(scope -> scope.implementation().isPresent() && run(context).isPresent());
+        .filter(scope -> scope.implementation().isPresent()
+            && (context instanceof ManagedToolContext || run(context).isPresent()));
   }
 
   static Optional<TestTimingSession> timings(McpTransportContext context) {

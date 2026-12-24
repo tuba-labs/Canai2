@@ -3,12 +3,19 @@ package org.tubalabs.canai.board.prompts;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.tubalabs.canai.board.investigation.Conversation;
@@ -29,9 +36,24 @@ class InvestigationPromptTest extends BoardPromptFixture {
   private final UUID thread = UUID.randomUUID();
   private InvestigationStore chats;
   private UUID id;
+  private FileSystem files;
 
-  @BeforeEach
-  void start() throws IOException {
+  @RegisterExtension
+  final BeforeEachCallback chatCheckout = context -> {
+    if (!context.getTags().contains("native-filesystem")) {
+      files = Jimfs.newFileSystem(Configuration.unix());
+      checkout = Files.createDirectory(files.getPath("/board"));
+    }
+  };
+
+  @AfterEach
+  void closeCheckout() throws IOException {
+    if (files != null) {
+      files.close();
+    }
+  }
+
+  private void startCategoryChat() throws IOException {
     chats = new InvestigationStore(checkout);
     id = chats.create("Questions").id();
     memories.createCategory("UI");
@@ -39,13 +61,17 @@ class InvestigationPromptTest extends BoardPromptFixture {
   }
 
   @Test
-  void distinguishesOrderedWorkFromIndependentTicketsOnlyWhenStagingIsAvailable()
+  void distinguishesOrderedWorkFromIndependentTicketsWhenDraftsAreAvailable()
       throws IOException {
     final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
         List.of(), "Draft the work we discussed.");
     final String reviewed = prompts.render(PromptType.INVESTIGATION_TO_TICKETS, input).text();
-    assertThat(List.of(ask(Status.COMPLETED), ask(Status.COMPLETED), reviewed))
-        .allSatisfy(text -> assertThat(text).contains("stage_ticket_drafts",
+    final String first = prompts.discussion(input, ChatTools.BOARD, false, false,
+        Optional.empty()).text();
+    final String resumed = prompts.discussion(input, ChatTools.BOARD, true, false,
+        Optional.empty()).text();
+    assertThat(List.of(first, resumed, reviewed))
+        .allSatisfy(text -> assertThat(text).doesNotContain("stage_ticket_drafts").contains(
             "one parent with work.type SEQUENTIAL", "## Ordered subtasks",
             "one raw item per line", "Never encode the sequence as ticket dependencies",
             "Keep IMPLEMENTATION", "merely mention subtasks", "independent tickets"));
@@ -57,6 +83,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
 
   @Test
   void keepsSaveCriteriaOnFollowUpsEvenWhenCategoryGuidanceIsReused() throws IOException {
+    startCategoryChat();
     final String first = ask(Status.COMPLETED, "UI");
     final String resumed = ask(Status.COMPLETED, "UI");
     assertThat(first).contains("First guidance.");
@@ -109,6 +136,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
 
   @Test
   void disabledKnowledgeRetiresOldGuidanceAndPreservesCategoryInstructions() throws IOException {
+    startCategoryChat();
     memories.createProduct("Policy", List.of("UI"), "Product sentinel");
     assertThat(ask(Status.COMPLETED, "UI")).contains("Product sentinel");
     settings = settings.toBuilder().knowledgeDisabled(true).build();
@@ -120,6 +148,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
 
   @Test
   void uncertainChangesCannotBeReusedOrLeftActive() throws IOException {
+    startCategoryChat();
     assertThat(ask(Status.COMPLETED)).doesNotContain("guidance", "allCategories");
     assertThat(ask(Status.FAILED, "UI")).contains("First guidance.");
     assertThat(ask(Status.COMPLETED)).contains("Discard all earlier category guidance");
@@ -130,7 +159,9 @@ class InvestigationPromptTest extends BoardPromptFixture {
   }
 
   @Test
+  @Tag("native-filesystem")
   void retriesReloadTheSameCategoriesWithCurrentInstructions() throws IOException {
+    startCategoryChat();
     ask(Status.COMPLETED, "UI");
     ask(Status.FAILED, "UI");
     final String previous = memories.categoryInstructions(List.of("UI")).getFirst().revision();

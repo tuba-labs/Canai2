@@ -28,7 +28,23 @@
       <p id="access-help">Review required</p>
       <label data-maintenance-file>File<input id="maintenance-file" name="resource"></label>
     </div>
-    <label data-sequential>Subtasks<textarea name="subtasks"></textarea></label>
+    <textarea id="ticket-description" name="description">Instructions</textarea>
+    <div data-sequential>
+      <textarea id="subtasks" name="subtasks"></textarea>
+      <div data-subtask-editor hidden>
+        <button type="button" data-add-subtask aria-describedby="item-help">Add subtask</button>
+        <span id="item-help">One per line</span>
+        <p id="subtask-error" hidden></p>
+        <span data-range></span><div class="subtask-list"></div>
+        <template>
+          <details><summary class="subtask-heading"></summary>
+            <input aria-describedby="item-help">
+            <button type="button" data-up></button><button type="button" data-down></button>
+            <button type="button" data-remove></button>
+          </details>
+        </template>
+      </div>
+    </div>
     <label for="ticket-priority">Priority</label>
     <select id="ticket-priority" name="priority">
       <option disabled selected data-prompt>Choose a priority</option>
@@ -91,15 +107,25 @@
   choose("YOLO");
   check(q("[name=ready]").disabled && !q("[data-yolo-only]").hidden, "YOLO warning missing");
   choose("SEQUENTIAL");
-  form.elements.subtasks.value = "First";
-  check(data().get("subtasks") === "First" && form.elements.subtasks.required, "Subtasks lost");
+  const add = q("[data-add-subtask]");
+  const submit = () => form.dispatchEvent(new SubmitEvent("submit", { cancelable: true }));
+  check(!submit() && document.activeElement === add
+    && add.getAttribute("aria-describedby") === "item-help subtask-error", "Require subtasks");
+  add.click();
+  check(!submit() && document.activeElement.matches(".subtask-list input")
+    && document.activeElement.ariaInvalid === "true", "Reject blank titles");
+  document.activeElement.value = "First";
+  document.activeElement.dispatchEvent(new Event("input", {bubbles: true}));
+  check(q("#subtask-error").hidden && submit()
+    && data().getAll("subtasks").join() === "First", "Subtasks lost");
   choose("MAINTENANCE");
   q('#maintenance-scope input[value="REPOSITORY"]').click();
   check(form.elements.resource.required && !data().has("subtasks")
     && data().getAll("scope").join() === "REPOSITORY", "Scope did not require a file");
   form.reset();
   await Promise.resolve();
-  check(!data().has("resource") && !data().has("scope") && data().has("aiTests"), "Reset failed");
+  check(!data().has("resource") && !data().has("scope") && data().has("aiTests")
+    && !q(".subtask-list input"), "Reset failed");
   check(q("#starter").elements.length === 2 && editor.querySelectorAll(".segments").length === 6
     && !new FormData(editor).has("ready"), "Template inclusion lost");
   q('[name=included][value=ready]').click();

@@ -32,6 +32,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -60,9 +61,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -82,6 +86,8 @@ import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
+import org.tubalabs.canai.app.context.RepositoryContexts;
 import org.tubalabs.canai.app.dream.DreamAgent;
 import org.tubalabs.canai.app.dream.DreamWorker;
 import org.tubalabs.canai.app.health.HealthReviews;
@@ -103,6 +109,7 @@ import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.cleanup.TicketWorkspaceCleanup;
+import org.tubalabs.canai.app.ticket.cleanup.WorkspacePools;
 import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup;
 import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup.Origin;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
@@ -187,6 +194,7 @@ import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.AgentExitException;
+import org.tubalabs.canai.integration.ai.ControlledHarness;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -280,8 +288,15 @@ class BoardTicketEngineTest {
   private static final String HEAD = "c".repeat(40);
   private static final String DEPLOYMENT = "f".repeat(40);
 
+  private static PromptCatalog catalog;
+  private static PromptContracts bundled;
+  private static RenderedPrompt implementationV9;
+  private static RenderedPrompt microV1;
+
   @TempDir
   Path home;
+  private FileSystem boardFiles;
+  private CanaiRuntimeDirectory runtime;
   private BoardBaseService boards;
   private BoardBaseDbo board;
   private BoardTicketManager tickets;
@@ -312,24 +327,9 @@ class BoardTicketEngineTest {
   private TestingOperations testing;
   private PromptContracts contracts;
 
-  @BeforeEach
-  void setUp() throws IOException {
-    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
-    boards = registrations(runtime);
-    board = register(boards, "one", "checkout");
-    harness = mock(Harness.class);
-    when(harness.id()).thenReturn(ENGINE.harness());
-    when(harness.enabled()).thenReturn(true);
-    when(harness.runTimeout()).thenReturn(Duration.ofMinutes(1));
-    final HarnessRegistry harnesses = new HarnessRegistry(List.of(harness));
-    settings = createSettings(runtime, boards, harnesses);
-    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
-        .testingBranch(Optional.of("test")).build());
-    memories = new BoardMemoryManager(boards, Optional.of(settings));
-    tickets = new BoardTicketManager(boards, memories, new IdGenerator(), settings,
-        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
-        ignored -> {});
-    final PromptCatalog catalog = new PromptCatalog(List.of(
+  @BeforeAll
+  static void loadBundledPrompts() throws IOException {
+    catalog = new PromptCatalog(List.of(
         new PromptDefinition(PromptType.CODE_HEALTH, ReplyKind.CODE_HEALTH),
         new PromptDefinition(PromptType.DREAMING, ReplyKind.DREAMING),
         new PromptDefinition(PromptType.CANCEL, ReplyKind.CANCEL),
@@ -347,17 +347,65 @@ class BoardTicketEngineTest {
         new PromptDefinition(PromptType.REVERT, ReplyKind.REVERT),
         new PromptDefinition(PromptType.REVERT_RESUME, ReplyKind.REVERT),
         new PromptDefinition(PromptType.RELEASE_CANDIDATE, ReplyKind.RELEASE_CANDIDATE),
+        PromptDefinition.fragment(PromptType.COMMON_INSTRUCTIONS),
         new PromptDefinition(PromptType.MICRO_IMPLEMENTATION, ReplyKind.MICRO_IMPLEMENTATION),
         new PromptDefinition(PromptType.IMPLEMENTATION, ReplyKind.IMPLEMENTATION),
         new PromptDefinition(PromptType.IMPLEMENTATION_RESUME, ReplyKind.IMPLEMENTATION)));
+    bundled = new PromptContracts();
+    implementationV9 = SavedImplementation.prompt("implementation-v9");
+    microV1 = SavedImplementation.prompt("micro-implementation-v1");
+  }
+
+  @BeforeEach
+  void setUp(TestInfo test) throws IOException {
+    // Keep native paths for host operations, cross-checkout copies and publication recovery.
+    if (test.getTags().contains("native-filesystem")) {
+      runtime = new CanaiRuntimeDirectory(home.toString(), "");
+      boards = registrations(runtime);
+    } else {
+      boardFiles = InMemoryBoards.boardFiles();
+      final CanaiRuntimeDirectory memory = InMemoryBoards.runtime(boardFiles);
+      doReturn(memory.path().resolve("runs")).when(memory).runs();
+      boards = registrations(memory);
+      runtime = test.getTags().contains("native-runtime")
+          ? new CanaiRuntimeDirectory(home.toString(), "") : memory;
+      Files.createDirectories(runtime.path());
+    }
+    board = register(boards, "one", "checkout");
+    if (test.getTags().contains("native-source")) {
+      // Read-only permits restore the reviewed source with Path.of on the host filesystem.
+      boards = spy(boards);
+      doReturn(Files.createDirectory(home.resolve("source"))).when(boards)
+          .sourceCheckoutDirectory(board);
+    }
+    harness = mock(Harness.class);
+    when(harness.id()).thenReturn(ENGINE.harness());
+    when(harness.enabled()).thenReturn(true);
+    when(harness.runTimeout()).thenReturn(Duration.ofMinutes(1));
+    final HarnessRegistry harnesses = new HarnessRegistry(List.of(harness));
+    settings = createSettings(runtime, boards, harnesses);
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("test")).build());
+    memories = new BoardMemoryManager(boards, Optional.of(settings));
+    tickets = new BoardTicketManager(boards, memories, new IdGenerator(), settings,
+        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
+        ignored -> {});
     // Exercise upgrade recovery using replies created by the previous implementation contracts.
-    contracts = spy(new PromptContracts());
-    doReturn(SavedImplementation.prompt("implementation-v9").contract()).when(contracts)
+    contracts = spy(bundled);
+    doReturn(implementationV9.contract()).when(contracts)
         .forRequest(eq(ReplyKind.IMPLEMENTATION), any(), any());
-    doReturn(SavedImplementation.prompt("micro-implementation-v1").contract()).when(contracts)
+    doReturn(microV1.contract()).when(contracts)
         .forRequest(eq(ReplyKind.MICRO_IMPLEMENTATION), any(), any());
-    prompts = new BoardPromptManager(boards, new AppPromptService(runtime, catalog), tickets,
+    prompts = new BoardPromptManager(new AppPromptService(runtime, catalog), tickets,
         memories, settings, catalog, contracts, harnesses);
+    merges = mock(GitMerges.class);
+    if (test.getTags().contains("merge-evidence")) {
+      return;
+    }
+    setUpWorkers(harnesses);
+  }
+
+  private void setUpWorkers(HarnessRegistry harnesses) throws IOException {
     runs = new HarnessRunManager(settings, Optional.of(access));
     final TicketRunFiles files = new TicketRunFiles(runtime);
     git = mock(GitTicketWorkspace.class);
@@ -366,11 +414,11 @@ class BoardTicketEngineTest {
         .thenReturn(new Heads(Optional.of(BASE)));
     readiness = new BoardReadiness(boards, settings, sync,
         new org.tubalabs.canai.app.jobs.JobHistory());
-    when(git.open(any(), any(), anyString(), anyString(), anyBoolean())).thenAnswer(call ->
+    doCallRealMethod().when(git).open(any(), any(), any(), any(), anyBoolean());
+    when(git.open(any(), any(), anyString(), anyString(), anyBoolean(), any())).thenAnswer(call ->
         new Checkout(Files.createDirectories(call.getArgument(1)), call.getArgument(2),
             BASE, BASE));
     when(git.publish(any(), any(), anyString())).thenReturn(SOURCE);
-    merges = mock(GitMerges.class);
     when(merges.includes(any(), eq(BASE), eq(HEAD))).thenReturn(true);
     when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE);
     when(merges.fetch(any(), any(), eq("main"))).thenReturn(SOURCE);
@@ -380,7 +428,7 @@ class BoardTicketEngineTest {
     testing = new TestingOperations(boards, settings, runtime, dependencies, git, merges);
     runner = new TicketHarnessRunner(harnesses, files, boards, progress, runs,
         new TicketSessionStore(runtime, RepositoryYaml.builder().build()), testing,
-        new TicketKnowledgeUsage(memories));
+        new TicketKnowledgeUsage(memories), mock(RepositoryContexts.class));
     final TicketStepAttempts attempts = new TicketStepAttempts(prompts,
         new TicketClassification(memories, settings, prompts, runner), runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);
@@ -396,7 +444,8 @@ class BoardTicketEngineTest {
     approvals = new MaintenanceApproval(prompts, operations);
     yolo = new YoloApproval(settings, prompts);
     final TicketSource sources = new TicketSource(git, dependencies);
-    final TicketWorkspace workspaces = new TicketWorkspace(runtime, git, attempts, hooks);
+    final TicketWorkspace workspaces = new TicketWorkspace(runtime, git, attempts, hooks,
+        new WorkspacePools(runtime, settings));
     workflow = new BoardTicketWorkflow(boards, new TicketMaintenance(attempts, operations, approvals),
         new TicketYolo(attempts, yolo, history), new TicketDreaming(attempts, dreams),
         new TicketHealth(attempts, prompts, boards, settings),
@@ -417,6 +466,13 @@ class BoardTicketEngineTest {
         dependencies);
   }
 
+  @AfterEach
+  void closeBoardFiles() throws IOException {
+    if (boardFiles != null) {
+      boardFiles.close();
+    }
+  }
+
   private TicketId sequential(TicketGitRepoStorage store, int count) {
     currentContracts();
     final TicketDraft draft = new TicketDraft("Units", "Check each\n## Ordered subtasks\n"
@@ -425,12 +481,19 @@ class BoardTicketEngineTest {
     return store.register(draft, List.of(), List.of(), List.of(), "User").id();
   }
 
+  private TicketId legacySequential(TicketGitRepoStorage store, int count) {
+    final TicketId id = sequential(store, count);
+    doReturn(bundled.forRequest(ReplyKind.IMPLEMENTATION, List.of(), List.of()))
+        .when(contracts).sequential();
+    return id;
+  }
+
   private AtomicInteger checkpointHistory(int commits) {
     final AtomicInteger number = new AtomicInteger();
     final AtomicReference<String> revision = new AtomicReference<>(BASE);
     doAnswer(call -> new Checkout(Files.createDirectories(call.getArgument(1)),
         call.getArgument(2), revision.get(), BASE)).when(git)
-        .open(any(), any(), any(), any(), anyBoolean());
+        .open(any(), any(), any(), any(), anyBoolean(), any());
     when(git.checkpoint(any(), any(), anyString())).thenAnswer(call -> {
       final Checkout actual = call.getArgument(1);
       assertThat(actual.head()).isEqualTo(revision.get());
@@ -447,6 +510,116 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void sequentialUnchangedItemsResumeAndRemainCorrectable() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = sequential(store, 3);
+    final AtomicInteger commits = checkpointHistory(2);
+    final AtomicInteger turns = new AtomicInteger();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      if (turns.incrementAndGet() == 3) {
+        assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + BASE);
+        assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+        return completed(published(SUPPORTED, HEAD));
+      }
+      assertThat(request.prompt()).containsSubsequence("already satisfied", "no_change",
+          "clean checkout", "give check results");
+      if (store.subtasks().progress(id).sequence() == 0) {
+        assertThat(item(exchange, "no_change", 0, 2)).startsWith("BLOCKED");
+        assertThat(testing.subtask(board, exchange, new SubtaskCommand("no_change", 0, 1, " ")))
+            .hasValueSatisfying(reply -> assertThat(reply).startsWith("BLOCKED"));
+        return completed("""
+            {"outcome":"continue","sequence":0,"item":1,"action":"no_change",
+             "evidence":"Checked 1","checkpoints":[]}
+            """);
+      }
+      assertThat(item(exchange, "inspect", 0, 1)).contains("No change required", "Checked 1");
+      assertThat(item(exchange, "complete", 1, 2)).contains("3/3");
+      assertThat(item(exchange, "correct", 2, 1)).contains("3/3");
+      assertThat(item(exchange, "no_change", 3, 3)).startsWith("BLOCKED");
+      return completed("""
+          {"outcome":"continue","sequence":3,"item":3,"action":"no_change",
+           "evidence":"Checked 3","checkpoints":[{"item":2,"action":"complete"},
+           {"item":1,"action":"correct"}]}
+          """);
+    });
+    run(next(""));
+    assertThat(commits.get()).isZero();
+    assertThat(reopened().subtasks().history(id, 1)).singleElement().satisfies(event -> {
+      assertThat(event.commit()).isEmpty();
+      assertThat(event.evidence()).isEqualTo("Checked 1");
+    });
+    run(next(""));
+    assertThat(reopened().subtasks().progress(id).completed()).isEqualTo(3);
+    run(next(""));
+    assertThat(commits.get()).isEqualTo(2);
+    assertThat(store.subtasks().history(id, 1)).hasSize(2);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    final String branch = TicketBranchName.forTicket(store.metadata(id));
+    verify(git, times(2)).checkpoint(any(), argThat(item -> item.branch().equals(branch)),
+        anyString());
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+  }
+
+  @Test
+  void sequentialInterruptedBatchConfirmsEarlierCheckpointWithoutRepeatingIt() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = sequential(store, 2);
+    final AtomicInteger commits = checkpointHistory(1);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      if (commits.get() == 0) {
+        assertThat(item(exchange, "complete", 0, 1)).startsWith("CONTINUE");
+        return completed("""
+            {"outcome":"needs_input","questions":["Which label?"],"progress":"Saved first"}
+            """);
+      }
+      assertThat(request.prompt()).contains("1 Completed", "Current sequence 1");
+      assertThat(item(exchange, "fail", 1, 2)).startsWith("BLOCKED");
+      return completed("""
+          {"outcome":"continue","sequence":1,"item":2,"action":"fail",
+           "evidence":"Label missing","checkpoints":[{"item":1,"action":"complete"}]}
+          """);
+    });
+    run(next(""));
+    final TicketInputDbo input = store.input().current(id).orElseThrow();
+    store.input().answer(id, input.ticketVersion(), input.id(), "North");
+    run(next(""));
+    assertThat(commits.get()).isOne();
+    assertThat(reopened().subtasks().progress(id).failure()).isPresent();
+    assertThat(store.subtasks().history(id, 1)).hasSize(1);
+    assertThat(store.subtasks().history(id, 2)).hasSize(1);
+    verify(git).isolateFailedItem(any(), any());
+  }
+
+  @Test
+  void sequentialNoChangeRequiresCleanEvidenceAndDoesNotPublishTheBase() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = legacySequential(store, 1);
+    checkpointHistory(0);
+    doThrow(GitFailure.DIRTY_RESULT.failure()).doNothing().when(git).requireReviewed(any());
+    doThrow(GitFailure.NO_TICKET_COMMIT.failure()).when(git).checkpoint(any(), any(), any());
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(item(exchange, "no_change", 0, 1)).startsWith("BLOCKED");
+      assertThat(item(exchange, "complete", 0, 1)).startsWith("NO_CHANGES").contains("no_change");
+      assertThat(store.subtasks().history(id, 1)).isEmpty();
+      assertThat(item(exchange, "no_change", 0, 1)).startsWith("VERIFY").contains("1 completed");
+      assertThat(refresh(exchange)).startsWith("BLOCKED No completed changes");
+      return completed("""
+          {"outcome":"failed","reason":"Nothing to merge","progress":"Already satisfied"}
+          """);
+    });
+    run(next(""));
+    assertThat(reopened().subtasks().history(id, 1)).hasSize(1);
+    verify(git, never()).publish(any(), any(), any());
+    verify(merges, never()).publish(any(), any(), any(), any());
+  }
+
+  @Test
   void sequentialBatchResumesAndCorrectsOnlyAffectedWork() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = sequential(store, 102);
@@ -454,30 +627,40 @@ class BoardTicketEngineTest {
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
-      assertThat(request.prompt()).contains("Sequential implementation", "no batch limit");
+      if (commits.get() == 103) {
+        assertThat(refresh(exchange)).startsWith("READY");
+        assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+        return completed(published(SUPPORTED, HEAD));
+      }
+      assertThat(request.prompt()).contains("Work through the items in order", "no batch limit")
+          .doesNotContain("## Knowledge suggestions", "Inspect git log and diff");
       assertThat(store.leases().current(id)).isPresent();
       if (commits.get() == 0) {
         assertThat(refresh(exchange)).startsWith("BLOCKED");
-        for (int i = 1; i <= 101; i++) {
+        final List<String> actions = new ArrayList<>();
+        for (int i = 1; i <= 100; i++) {
+          actions.add("{\"item\":" + i + ",\"action\":\"complete\"}");
           assertThat(item(exchange, "complete", i - 1, i)).startsWith("CONTINUE");
         }
-        assertThat(item(exchange, "complete", 100, 101)).contains("102/102");
+        assertThat(item(exchange, "complete", 99, 100)).contains("101/102");
         return completed("""
-            {"outcome":"failed","reason":"SUBTASK_BATCH","progress":"Checked 101 items"}
-            """);
+            {"outcome":"continue","sequence":100,"item":101,"action":"complete",
+             "evidence":"Checked 101","checkpoints":[%s]}
+            """.formatted(String.join(",", actions)));
       }
       assertThat(request.prompt()).contains("Checked 101");
       assertThat(item(exchange, "status", 0, 0)).contains("102/102");
       assertThat(item(exchange, "correct", 101, 2)).contains("102/102");
-      assertThat(item(exchange, "complete", 102, 102)).startsWith("VERIFY");
-      assertThat(refresh(exchange)).startsWith("READY");
-      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
-      return completed(published(SUPPORTED, HEAD));
+      return completed("""
+          {"outcome":"continue","sequence":102,"item":102,"action":"complete",
+           "evidence":"Checked 102","checkpoints":[{"item":2,"action":"correct"}]}
+          """);
     });
     run(next(""));
     assertThat(reopened().subtasks().progress(id).completed()).isEqualTo(101);
     run(next(""));
     assertThat(commits.get()).isEqualTo(103);
+    run(next(""));
     assertThat(store.subtasks().history(id, 2)).hasSize(2);
     assertThat(store.subtasks().history(id, 3)).hasSize(1);
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
@@ -487,7 +670,7 @@ class BoardTicketEngineTest {
   @Test
   void sequentialRetrySkipAndPersistentPolicy() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = sequential(store, 4);
+    final TicketId id = legacySequential(store, 4);
     final AtomicInteger commits = checkpointHistory(1);
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
@@ -535,7 +718,7 @@ class BoardTicketEngineTest {
     when(harness.supportsRepositoryCleanup()).thenReturn(true);
     settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow()
         .toBuilder().suggestedWithdrawTicketEngine(Optional.of(ENGINE)).build());
-    final TicketId id = sequential(store, 4);
+    final TicketId id = legacySequential(store, 4);
     final AtomicInteger commits = checkpointHistory(1);
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
@@ -584,7 +767,7 @@ class BoardTicketEngineTest {
     when(merges.integrated(any(), any())).thenReturn(HEAD);
     doAnswer(call -> new Checkout(Files.createDirectories(call.getArgument(1)),
         call.getArgument(2), SOURCE, BASE)).when(git)
-        .open(any(), any(), any(), any(), anyBoolean());
+        .open(any(), any(), any(), any(), anyBoolean(), any());
   }
 
   private String refresh(UUID exchange) {
@@ -599,13 +782,27 @@ class BoardTicketEngineTest {
 
   private HarnessRun publishGoals(HarnessRequest request, String result) {
     final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
-    assertThat(request.prompt()).contains("implementation-v13", "stop before publish_testing");
+    assertThat(request.prompt()).contains("implementation-v14", "once in the final reply")
+        .doesNotContain("publish_testing");
     assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + BASE);
     assertThat(publish(exchange, SOURCE, BASE, List.of())).startsWith("REVIEW_REQUIRED");
     final List<?> goals = List.of(AgentJson.decode(result, JsonNode.class));
     assertThat(testing.invoke(board, exchange, Optional.of(SOURCE), Optional.of(BASE),
-        List.of(), goals)).contains("PUBLISHED " + HEAD);
-    return completed(published(withGoals(result), HEAD));
+        List.of(), goals)).hasValueSatisfying(reply -> assertThat(reply)
+            .startsWith("REVIEW_REQUIRED"));
+    return completed(reviewed(withGoals(result), SOURCE, BASE));
+  }
+
+  private static String reviewed(String reply, String source, String target) {
+    return reply.replace("{\"outcome\"", "{\"source\":\"" + source + "\",\"target\":\""
+        + target + "\",\"outcome\"");
+  }
+
+  private HarnessRun failedReview(HarnessRequest request, UUID goal, String source) {
+    final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+    when(merges.includes(any(), eq(source), eq(BASE))).thenReturn(true);
+    assertThat(refresh(exchange)).isEqualTo("READY source=" + source + " target=" + BASE);
+    return completed(reviewed(failedGoal(goal), source, BASE));
   }
 
   private static String published(String reply, String head) {
@@ -668,7 +865,7 @@ class BoardTicketEngineTest {
     final AtomicReference<String> revision = new AtomicReference<>(BASE);
     doAnswer(call -> new Checkout(Files.createDirectories(call.getArgument(1)),
         call.getArgument(2), revision.get(), BASE)).when(git)
-        .open(any(), any(), any(), any(), anyBoolean());
+        .open(any(), any(), any(), any(), anyBoolean(), any());
     when(git.publish(any(), any(), anyString())).thenAnswer(call -> {
       final Checkout checkout = call.getArgument(1);
       if (!Files.exists(checkout.directory().resolve("button.css"))) {
@@ -714,7 +911,7 @@ class BoardTicketEngineTest {
           """);
       assertThat(times.report(home, 1, "surefire", null)).isEqualTo("MEASURED 0 PARTIAL");
       final TestRanking ranking = new TestRanking();
-      ranking.read(home, exchange, 0, Long.MAX_VALUE);
+      ranking.read(home, exchange);
       assertThat(ranking.rows()).isEmpty();
       assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
       return completed(published(SUPPORTED, HEAD));
@@ -800,6 +997,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-runtime")
   void microScreenshotsStayOnTheTicketWithPublishingEnabled() throws IOException {
     currentContracts();
     settings.savePublishing(board, settings.blog(board).toBuilder().publish(true)
@@ -842,7 +1040,7 @@ class BoardTicketEngineTest {
     when(merges.includes(any(), eq(resolved), eq(advanced))).thenReturn(true);
     doAnswer(call -> new Checkout(Files.createDirectories(call.getArgument(1)),
         call.getArgument(2), revision.get(), BASE)).when(git)
-        .open(any(), any(), any(), any(), anyBoolean());
+        .open(any(), any(), any(), any(), anyBoolean(), any());
     when(git.rework(any(), any(), any(), eq(advanced))).thenAnswer(call -> {
       final Checkout ticket = call.getArgument(1);
       Files.writeString(ticket.directory().resolve("feature"), "conflict");
@@ -1102,10 +1300,10 @@ class BoardTicketEngineTest {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.access()).isEqualTo(Access.READ_ONLY);
       assertThat(request.workspace().getFileName().toString()).isEqualTo("feature");
-      if (!passed && request.prompt().contains("Design only.")) {
+      if (!passed && request.prompt().contains("## Final reply (design-v1)")) {
         return completed(DESIGN);
       }
-      assertThat(request.prompt()).contains("## Test feature", "testingBranch: `test`", BASE)
+      assertThat(request.prompt()).contains("test-feature-v1", "testingBranch: `test`", BASE)
           .doesNotContain("publish_testing", "refresh_testing");
       sent.add(request);
       return completed(sent.size() == 1 ? QUESTION : report);
@@ -1245,7 +1443,7 @@ class BoardTicketEngineTest {
         PromptType.MICRO_IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE);
     assertThat(store.prompts().find(id, history.get(1).request().id()).orElseThrow().message())
         .contains(extraFile ? "diff differs" : reason);
-    verify(git).open(any(), any(), any(), eq(BASE), eq(false));
+    verify(git).open(any(), any(), any(), eq(BASE), eq(false), any());
   }
 
   @ParameterizedTest
@@ -1319,6 +1517,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void microRecoversVerifiedPublicationWithoutRepeatingTheImplementation() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = micro(store);
@@ -1405,8 +1604,8 @@ class BoardTicketEngineTest {
   void healthResumesPinnedBatchesAndPublishesOnlySelectedFixes() throws IOException {
     currentContracts();
     final HealthReviews health = healthReviews(2, false);
-    final BoardSettingsManager fresh = createSettings(new CanaiRuntimeDirectory(home.toString(), ""),
-        boards, new HarnessRegistry(List.of(harness)));
+    final BoardSettingsManager fresh = createSettings(runtime, boards,
+        new HarnessRegistry(List.of(harness)));
     assertThat(fresh.health(board).checks()).containsExactlyInAnyOrder(
         HealthCheck.SQL, HealthCheck.PRODUCT, HealthCheck.AUTH);
     assertThat(fresh.health(secondBoard()).checks()).hasSize(61);
@@ -1461,7 +1660,7 @@ class BoardTicketEngineTest {
     }).when(harness).start(any());
     run(next(""));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
-    verify(git).open(any(), any(), any(), eq(BASE), eq(true));
+    verify(git).open(any(), any(), any(), eq(BASE), eq(true), any());
     assertThat(store.tested(id, 1).orElseThrow().verified()).contains(HEAD);
     assertThat(store.goals().list(id, false)).singleElement()
         .satisfies(item -> assertThat(item.text()).isEqualTo("Full regression test"));
@@ -1469,7 +1668,7 @@ class BoardTicketEngineTest {
     assertThat(new ReportCapture(board, settings, store).record(id)).isFalse();
     store.testResponses().record(id, goal, 1, "Tester", TestResult.FAILED, "Still wrong");
     TestResolution.FIX.queue(store, id, store.metadata(id).version(), 1);
-    doReturn(completed(failedGoal(goal))).when(harness).start(any());
+    doAnswer(call -> failedReview(call.getArgument(0), goal, SOURCE)).when(harness).start(any());
     run(next(""));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.RUNNING);
     assertThat(store.blocker(id)).isPresent();
@@ -1698,7 +1897,7 @@ class BoardTicketEngineTest {
     assertThat(store.display().tickets().find(id)).isEmpty();
     assertThat(sheet).exists();
     assertThat(eligible()).containsExactly(waiting);
-    verify(git, never()).open(any(), any(), any(), any(), anyBoolean());
+    verify(git, never()).open(any(), any(), any(), any(), anyBoolean(), any());
     verify(git, never()).publish(any(), any(), any());
     verify(merges, never()).verify(any(), any(), any(), any());
   }
@@ -1866,6 +2065,7 @@ class BoardTicketEngineTest {
       """;
 
   @Test
+  @Tag("native-source")
   void maintenanceRequiresReviewedPlanAndHumanAcceptanceBeforeUnblocking() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -1909,7 +2109,7 @@ class BoardTicketEngineTest {
     assertThat(store.maintenanceEvents().list(id)).extracting(event -> event.detail())
         .contains("Backup present.", "Backup in correct location.");
     assertThat(eligible()).containsExactly(waiting);
-    verify(git, never()).open(any(), any(), any(), any(), anyBoolean());
+    verify(git, never()).open(any(), any(), any(), any(), anyBoolean(), any());
     verify(git, never()).publish(any(), any(), any());
     verify(merges, never()).verify(any(), any(), any(), any());
     verify(harness, times(7)).start(argThat(request -> request.access() == Access.READ_ONLY));
@@ -2069,7 +2269,7 @@ class BoardTicketEngineTest {
       assertThat(store.metadata(id).ready()).isTrue();
       verify(operations, never()).execute(any(), any(), any());
       finish.countDown();
-      await().until(() -> engine.activeTickets(board.id()).isEmpty());
+      await().pollDelay(Duration.ZERO).until(() -> engine.activeTickets(board.id()).isEmpty());
       engine.poll();
       await().until(() -> store.metadata(id).ticketSubState()
           .filter(TicketStatus.RUNNING.substate().MAINTENANCE_VERIFY::equals).isPresent());
@@ -2163,6 +2363,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void codebaseCopiedHistoryHasNoLocalPermission() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = planInstallation(store);
@@ -2308,6 +2509,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-source")
   void maintenanceRejectsStalePrivilegesAndGenericInterviewAnswers() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2334,6 +2536,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void maintenancePermitSurvivesRestartWithOriginalExpiryAndCannotBeReplayed() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2357,6 +2560,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-source")
   void maintenanceCannotUseAnApprovalForChangedTicketText() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2371,6 +2575,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void maintenanceRequiresFreshReviewAfterLocalApprovalDamage() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2389,6 +2594,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void importedApprovalCannotExecuteAndRejectionArchives() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2639,7 +2845,7 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
     final UUID thread = UUID.randomUUID();
-    Files.createFile(home.resolve(CanaiDirectory.NAME).resolve("ticket-sessions"));
+    Files.createFile(runtime.path().resolve("ticket-sessions"));
     when(harness.start(any())).thenReturn(completed(QUESTION, Optional.of(thread)));
     run(next(""));
     final TicketInputDbo round = store.input().current(id).orElseThrow();
@@ -2725,7 +2931,7 @@ class BoardTicketEngineTest {
     });
 
     run(next(""));
-    verify(git).open(any(), any(), anyString(), eq(BASE), eq(true));
+    verify(git).open(any(), any(), anyString(), eq(BASE), eq(true), any());
     assertThat(store.metadata(id).ready()).isFalse();
     assertThat(store.metadata(id).ticketSubState())
         .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
@@ -2799,7 +3005,7 @@ class BoardTicketEngineTest {
     when(harness.start(any())).thenReturn(completed(IMPLEMENT), completed(MERGED));
     run(next(""));
 
-    verify(git).open(any(), any(), anyString(), eq(BASE), eq(true));
+    verify(git).open(any(), any(), anyString(), eq(BASE), eq(true), any());
     assertThat(store.history().transitions(id).get(1).step())
         .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
     assertThat(store.prompts().history(id)).extracting(TicketPromptExchange::request)
@@ -2812,33 +3018,41 @@ class BoardTicketEngineTest {
   @ParameterizedTest
   @EnumSource(TicketStageHooks.Outcome.class)
   void onlySuccessfulManualTestHooksRecordTheVerifiedPublication(TicketStageHooks.Outcome outcome)
-      throws IOException {
+      throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = create(store, TicketPriority.MEDIUM).id();
     when(harness.start(any())).thenReturn(completed(DESIGN), completed(IMPLEMENT),
         completed(MERGED));
     final GitWorkspaceCleanup removal = mock(GitWorkspaceCleanup.class);
-    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
     final TicketWorkspaceCleanup cleanup =
-        new TicketWorkspaceCleanup(runtime, boards, Optional.empty(), admission, removal);
+        new TicketWorkspaceCleanup(runtime, boards, Optional.empty(), admission, removal,
+            new WorkspacePools(runtime, settings));
     doAnswer(call -> {
       assertThat(store.tested(id, 1)).isPresent();
       cleanup.scan(board, store);
-      verify(removal, never()).retire(any(), any(), any());
+      verify(removal, never()).retire(any(), any(), any(), any());
       assertThat(TicketWorkspace.directory(runtime, board, id)).isDirectory();
       return outcome;
     }).when(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
 
     run(next(""));
-    run(next(""));
+    final TicketWorkers workers = new TicketWorkers(workflow, admission, Optional.empty(),
+        event -> cleanup.finished((TicketWorkerFinished) event));
+    try {
+      assertThat(workers.start(next(""))).isTrue();
+    } finally {
+      workers.beginDrain();
+      workers.awaitIdle();
+    }
 
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
     verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), eq(store.metadata(id).version()),
         any(), argThat(work -> work.targetRef().equals(Optional.of(HEAD))));
     verify(successes, times(outcome == TicketStageHooks.Outcome.SUCCEEDED ? 1 : 0))
         .record(board, "test", HEAD);
-    cleanup.scan(board, store);
-    verify(removal).retire(any(), any(), argThat(items -> items.getLast().result().equals(HEAD)));
+    assertThat(store.leases().current(id)).isEmpty();
+    verify(removal).retire(any(), any(), argThat(items -> items.getLast().result().equals(HEAD)),
+        any());
   }
 
   @Test
@@ -2884,8 +3098,8 @@ class BoardTicketEngineTest {
         .doesNotContain(DEPLOYMENT);
     assertThat(sent.get(1).prompt()).contains("Europe", "Found the settings.", BASE);
     assertThat(sent.get(2).prompt()).contains(BASE).doesNotContain(HEAD, DEPLOYMENT);
-    verify(git).open(any(), any(), anyString(), eq(BASE), eq(true));
-    verify(git, times(2)).open(any(), any(), anyString(), eq(HEAD), eq(false));
+    verify(git).open(any(), any(), anyString(), eq(BASE), eq(true), any());
+    verify(git, times(2)).open(any(), any(), anyString(), eq(HEAD), eq(false), any());
     assertThat(sent.get(2).prompt()).contains("Use the selected region.");
     assertThat(store.prompts().history(id)).extracting(TicketPromptExchange::request)
         .extracting(TicketPromptExchange.Request::type)
@@ -2957,7 +3171,7 @@ class BoardTicketEngineTest {
           .at("/goalResults/0");
       assertThat(testing.invoke(board, exchange, Optional.of(SOURCE), Optional.of(BASE),
           List.of(), List.of(failed)).orElseThrow()).startsWith("REVIEW_REQUIRED");
-      return completed(failedGoal(goal));
+      return completed(reviewed(failedGoal(goal), SOURCE, BASE));
     }).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.choice()).isEqualTo(ENGINE);
@@ -2990,6 +3204,79 @@ class BoardTicketEngineTest {
     assertThat(store.aiTests().current(store.metadata(id))).hasSize(1);
     assertThat(ManualTestReadiness.check(store, store.metadata(id)))
         .isEqualTo(ManualTestReadiness.INCOMPLETE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"missing", "invalid", "stale"})
+  void goalPublicationRequiresCompleteEvidenceForTheReadyPair(String scenario) throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(refresh(exchange)).startsWith("READY");
+      final String result = """
+          {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Oslo"}
+          """.formatted(goal);
+      return completed(switch (scenario) {
+        case "missing" -> reviewed(EMPTY, SOURCE, BASE);
+        case "invalid" -> reviewed(withGoals(result.replace("Oslo", "")), SOURCE, BASE);
+        default -> reviewed(withGoals(result), SOURCE, DEPLOYMENT);
+      });
+    });
+    run(next(""));
+    assertThat(store.blocker(id)).isPresent();
+    assertThat(store.aiTests().history(id)).isEmpty();
+    verify(merges, never()).publish(any(), any(), any(), any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void goalPublicationReconcilesLostAcknowledgementOrReassessesAdvancedTesting(boolean lost)
+      throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    final String passed = """
+        {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Oslo"}
+        """.formatted(goal);
+    final AtomicInteger turns = new AtomicInteger();
+    when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE, lost ? HEAD : DEPLOYMENT);
+    when(merges.includes(any(), eq(SOURCE), eq(DEPLOYMENT))).thenReturn(true);
+    doAnswer(call -> {
+      assertThat(reopened().aiTests().history(id)).singleElement()
+          .satisfies(test -> assertThat(test.comment()).contains("Oslo"));
+      throw lost ? GitFailure.PUBLICATION_UNCONFIRMED.mismatch(HEAD, null)
+          : GitFailure.TARGET_CHANGED.mismatch(BASE, DEPLOYMENT);
+    }).doNothing().when(merges).publish(any(), any(), any(), any());
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      final boolean first = turns.incrementAndGet() == 1;
+      final String target = first ? BASE : DEPLOYMENT;
+      if (!first) {
+        assertThat(request.prompt()).contains("Testing advanced", "Oslo", "Recheck affected");
+      }
+      assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + target);
+      return completed(reviewed(withGoals(first ? passed : passed.replace("Oslo", "Bergen")),
+          SOURCE, target));
+    });
+    run(next(""));
+    if (!lost) {
+      assertThat(store.tested(id, 1)).isEmpty();
+      assertThat(store.metadata(id).ready()).isTrue();
+      run(next(""));
+    }
+    assertThat(turns.get()).isEqualTo(lost ? 1 : 2);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.aiTests().history(id)).hasSize(turns.get());
+    assertThat(store.aiTests().current(store.metadata(id))).singleElement()
+        .satisfies(test -> assertThat(test.comment()).contains(lost ? "Oslo" : "Bergen"));
+    verify(merges, times(turns.get())).publish(any(), any(), any(), any());
+    verify(merges).confirm(any(), any(), any(), eq(HEAD));
   }
 
   @Test
@@ -3032,7 +3319,7 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = aiTicket(store);
     final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
-    when(harness.start(any())).thenReturn(completed(failedGoal(goal)));
+    when(harness.start(any())).thenAnswer(call -> failedReview(call.getArgument(0), goal, SOURCE));
     doThrow(new IOException("Workspace busy")).when(cleanupWorkspaces).discard(any(), any());
     run(next(""));
     final AiTestReview review = review(store, id, "Drop the region change");
@@ -3060,7 +3347,7 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = aiTicket(store);
     final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
-    when(harness.start(any())).thenReturn(completed(failedGoal(goal)), completed(failedGoal(goal)));
+    when(harness.start(any())).thenAnswer(call -> failedReview(call.getArgument(0), goal, SOURCE));
     run(next(""));
     final AiTestReview first = review(store, id, "Also try offline mode");
     store.reviseImplementation(id, first, new AiTestReview.Revision("Settings",
@@ -3094,7 +3381,7 @@ class BoardTicketEngineTest {
         {"goalId":"%s","verdict":"UNABLE_TO_TEST","comment":"No device. Unit checks passed.",
          "manualCheck":"Open Settings on the device."}
         """.formatted(goal);
-    when(harness.start(any())).thenReturn(completed(failedGoal(goal)))
+    when(harness.start(any())).thenAnswer(call -> failedReview(call.getArgument(0), goal, SOURCE))
         .thenAnswer(call -> publishGoals(call.getArgument(0), unable));
     run(next(""));
     final AiTestReview first = review(store, id, " ");
@@ -3162,7 +3449,7 @@ class BoardTicketEngineTest {
         {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Oslo"}
         """.formatted(goal);
     when(harness.start(any())).thenAnswer(call -> publishGoals(call.getArgument(0), passed))
-        .thenReturn(completed(failedGoal(goal)));
+        .thenAnswer(call -> failedReview(call.getArgument(0), goal, "f".repeat(40)));
     run(next(""));
     assertThat(store.prompts().history(id)).hasSize(1);
     assertThat(store.tested(id, 1).orElseThrow().verified()).contains(HEAD);
@@ -3190,9 +3477,9 @@ class BoardTicketEngineTest {
     assertThat(store.aiTests().history(id)).hasSize(2);
     assertThat(store.tested(id, 1)).isPresent();
     when(merges.verifyRevert(any(), any(), any(), any(), any())).thenReturn(DEPLOYMENT);
-    when(harness.start(any())).thenReturn(completed("""
+    doReturn(completed("""
         {"outcome":"reverted","summary":"Removed changes.","commits":[]}
-        """));
+        """)).when(harness).start(any());
     run(next(""));
     verify(merges).publishRevert(any(), any(), any(), eq(DEPLOYMENT), eq(List.of(HEAD)));
     assertThat(store.prompts().history(withdrawal)).singleElement()
@@ -3277,12 +3564,28 @@ class BoardTicketEngineTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"legacy", "superseded", "missing", "invalid", "failed", "questions"})
-  void mergesWithoutGuessingFromHistoryWhenEvidenceIsUnusable(String scenario) throws IOException {
+  @Tag("merge-evidence")
+  void rejectsUnusableMergeEvidence(String scenario) throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo ticket = withMergeEvidence(store, scenario);
+    final TicketLeaseDbo lease = store.leases()
+        .claim(ticket.metadata(), UUID.randomUUID(), Instant.now()).orElseThrow();
+    try {
+      final TicketExecution execution = new TicketExecution(board, store, lease);
+      final TicketMergePlan plan = new TicketMergePlan(execution,
+          boards.sourceCheckoutDirectory(board), boards, merges);
+      final MergeRefs refs = plan.checkpoint().inputs().orElseThrow();
+      assertThat(new MergeVerification(prompts).forMerge(plan, refs)).isEmpty();
+    } finally {
+      store.leases().release(lease);
+    }
+  }
+
+  private static TicketDbo withMergeEvidence(TicketGitRepoStorage store, String scenario) {
     final TicketDbo ticket = create(store, TicketPriority.HIGH);
     final TicketId id = ticket.id();
     final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.IMPLEMENTATION,
-        ENGINE, "Implementation", Optional.empty());
+        ENGINE, implementationV9.text(), Optional.empty());
     final String reply = switch (scenario) {
       case "invalid" -> "{}";
       case "questions" -> QUESTION;
@@ -3297,10 +3600,19 @@ class BoardTicketEngineTest {
       case "missing" -> Optional.of(new ImplementationRevision(UUID.randomUUID(), SOURCE));
       default -> Optional.of(new ImplementationRevision(request.id(), SOURCE));
     };
+    final MergeRefs refs = new MergeRefs(TicketBranchName.forTicket(ticket.metadata()), SOURCE,
+        "test", BASE, Optional.empty());
     final TicketMergeDbo checkpoint = new TicketMergeDbo(id, TicketMergeDbo.key(id), SOURCE,
-        Optional.empty(), Optional.empty()).toBuilder().implementation(revision).build();
-    store.beginIntegration(ticket.toBuilder().status(TicketStatus.RUNNING)
+        Optional.of(refs), Optional.empty()).toBuilder().implementation(revision).build();
+    return store.beginIntegration(ticket.toBuilder().status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(), checkpoint);
+  }
+
+  @Test
+  @Tag("native-filesystem")
+  void mergesWithoutGuessingFromSupersededEvidence() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = withMergeEvidence(store, "superseded").id();
     when(harness.start(any())).thenReturn(completed(MERGED));
     run(next(""));
 
@@ -3938,6 +4250,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-runtime")
   void importsOnlyReferencedScreenshotsWithTheVerifiedImplementation() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
@@ -4074,7 +4387,7 @@ class BoardTicketEngineTest {
       assertThat(engine.activeTickets(board.id())).containsExactly(first);
       assertThat(engine.activeTickets("other")).isEmpty();
       finishFirst.countDown();
-      await().until(() -> engine.activeTickets(board.id()).isEmpty());
+      await().pollDelay(Duration.ZERO).until(() -> engine.activeTickets(board.id()).isEmpty());
       ids.remove(first);
       final TicketId second = next("").ticket().id();
       engine.poll();
@@ -4126,8 +4439,7 @@ class BoardTicketEngineTest {
       assertThat(other.leases().current(second.id())).isEmpty();
       settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
           .writeParallelism(Optional.of(2)).build());
-      final WorkSettingsService work = new WorkSettingsService(
-          new CanaiRuntimeDirectory(home.toString(), ""),
+      final WorkSettingsService work = new WorkSettingsService(runtime,
           new YamlSettingsStore(RepositoryYaml.builder().build()), admission);
       final Instant heartbeat = store.leases().current(design.id()).orElseThrow().heartbeat();
       work.save(new WorkSettingsDbo(true, true, "Maintenance"));
@@ -4159,10 +4471,9 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId base = create(store, TicketPriority.HIGH).id();
     dependent(store, "Blocked", false, base);
-    final CompletableFuture<HarnessResult> reply = new CompletableFuture<>();
-    final HarnessRun run = mock(HarnessRun.class);
-    when(run.completion()).thenReturn(reply);
-    when(harness.start(any())).thenReturn(run);
+    final ControlledHarness agent = new ControlledHarness(ENGINE);
+    final ControlledHarness.Run reply = agent.expectRun();
+    when(harness.start(any())).thenAnswer(call -> agent.start(call.getArgument(0)));
     final StartupChecks startup = mock(StartupChecks.class);
     when(startup.ready()).thenReturn(true);
     final DreamWorker dreams = mock(DreamWorker.class);
@@ -4173,8 +4484,9 @@ class BoardTicketEngineTest {
       assertThat(engine.activeTickets(board.id())).containsExactly(base);
       engine.poll();
       verify(dreams, never()).idle(any());
-      reply.complete(new HarnessResult(QUESTION, Optional.empty(), Optional.empty()));
-      await().until(() -> admission.status().workers() == 0);
+      reply.reply(QUESTION);
+      await().pollDelay(Duration.ZERO).until(() -> admission.status().workers() == 0);
+      assertThat(agent.calls()).hasSize(1);
       engine.poll();
       verify(dreams).idle(any());
       engine.prepare();
@@ -4182,7 +4494,7 @@ class BoardTicketEngineTest {
       verify(dreams, times(1)).idle(any());
       assertThat(store.input().current(base)).isPresent();
     } finally {
-      reply.cancel(false);
+      reply.cancel();
       engine.stop();
     }
   }
@@ -4332,7 +4644,7 @@ class BoardTicketEngineTest {
     final WorkDrain drain = new WorkDrain(Optional.of(engine), admission, runs, List.of());
     try {
       if (managed) {
-        new WorkSettingsService(new CanaiRuntimeDirectory(home.toString(), ""),
+        new WorkSettingsService(runtime,
             new YamlSettingsStore(RepositoryYaml.builder().build()), admission)
             .save(new WorkSettingsDbo(true, true, "Maintenance"));
         drain.prepare();
@@ -4351,6 +4663,7 @@ class BoardTicketEngineTest {
 
   @Test
   @Timeout(20)
+  @Tag("native-runtime")
   void preparationLeavesQueuedWorkForTheReplacementAgentService() throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = create(store, TicketPriority.HIGH).id();
@@ -4373,6 +4686,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-runtime")
   void implementationFinishingInTheGapAdvancesOnceWithItsOriginalUsageAndReport()
       throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
@@ -4429,6 +4743,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-runtime")
   void handoverAdoptsBothBoardsBeforeSchedulingAndCollectsAnEarlyReply() throws Exception {
     settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
         .writeParallelism(Optional.of(2)).build());
@@ -4702,9 +5017,9 @@ class BoardTicketEngineTest {
         PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE);
     assertThat(store.prompts().find(id, history.get(3).request().id()).orElseThrow().message())
         .contains("Duplicate field.", "Checked build.", SOURCE, HEAD,
-            "production code, tests and fixtures outside Git's conflicted files",
+            "production code, tests and fixtures even outside conflicted files",
             "Preserve the intent and coverage of existing tests",
-            "Never weaken assertions merely to make tests pass");
+            "fix the underlying failure");
     assertThat(store.promptResponses().find(id, failed).orElseThrow().message())
         .isEqualTo(BUILD_CONFLICT);
     assertThat(store.promptResponses().find(id, history.get(4).request().id()).orElseThrow()
@@ -4759,7 +5074,8 @@ class BoardTicketEngineTest {
   void checkoutOutageRetriesWithoutARepairCall(GitFailure failure) throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
-    doThrow(failure.failure()).when(git).open(any(), any(), anyString(), anyString(), eq(true));
+    doThrow(failure.failure()).when(git)
+        .open(any(), any(), anyString(), anyString(), eq(true), any());
     when(harness.start(any())).thenReturn(completed(QUESTION));
     run(next(""));
     assertThat(diagnostic(store, id).code()).isEqualTo(failure.name());
@@ -4791,7 +5107,7 @@ class BoardTicketEngineTest {
         {"operation":"MERGE","summary":"Prepare the missing merge checkout.","replacements":[]}
         """), completed(MERGED));
     run(next(""));
-    Files.createDirectories(home.resolve(CanaiDirectory.NAME).resolve("runs/one")
+    Files.createDirectories(runtime.path().resolve("runs/one")
         .resolve(id.value()).resolve("workspace/.git"));
     final UUID blocker = store.blocker(id).orElseThrow().reference();
     store.repairs().queue(id, store.metadata(id).version(), blocker);
@@ -4816,7 +5132,7 @@ class BoardTicketEngineTest {
     store.repairs().queue(id, store.metadata(id).version(), failure);
     run(next(""));
     assertThat(store.repairs().history(id).getFirst().result()).contains("outside");
-    verify(git, never()).open(any(), any(), anyString(), anyString(), eq(false));
+    verify(git, never()).open(any(), any(), anyString(), anyString(), eq(false), any());
     store.retryExecution(id, store.metadata(id).version(), failure);
     run(next(""));
     final UUID question = store.input().current(id).orElseThrow().id();
@@ -4881,9 +5197,9 @@ class BoardTicketEngineTest {
         "password=private-token\nCANAI_HOME=environment-value", TicketPriority.HIGH, true,
         ENGINE, ENGINE).toBuilder().skipDesign(true).build()).id();
     doThrow(GitFailure.BASE_MISSING.failure()).when(git)
-        .open(any(), any(), anyString(), anyString(), eq(true));
+        .open(any(), any(), anyString(), anyString(), eq(true), any());
     run(next(""));
-    Files.createDirectories(home.resolve(CanaiDirectory.NAME).resolve("runs/one")
+    Files.createDirectories(runtime.path().resolve("runs/one")
         .resolve(id.value()).resolve("workspace/.git"));
     return id;
   }
@@ -4898,7 +5214,7 @@ class BoardTicketEngineTest {
       final Path path = call.getArgument(1);
       Files.createDirectories(path.resolve(".git"));
       return new Checkout(path, call.getArgument(2), BASE, BASE);
-    }).when(git).open(any(), any(), anyString(), anyString(), eq(false));
+    }).when(git).open(any(), any(), anyString(), anyString(), eq(false), any());
     doThrow(GitFailure.BASE_CHANGED.failure()).when(git).verifyRepair(any(), any());
     when(harness.start(any())).thenReturn(completed("""
         {"operation":"CHECKOUT","summary":"Everything fixed.","replacements":[]}
@@ -4957,13 +5273,13 @@ class BoardTicketEngineTest {
     run(next(""));
     run(next(""));
     final UUID blocker = store.blocker(id).orElseThrow().reference();
-    final Path directory = home.resolve(CanaiDirectory.NAME).resolve("runs/one")
+    final Path directory = runtime.path().resolve("runs/one")
         .resolve(id.value()).resolve("workspace");
     Files.createDirectories(directory.resolve(".git"));
     final Path file = Files.createDirectories(directory.resolve("src")).resolve("Region.java");
     Files.writeString(file, "String oldName;");
     doReturn(new Checkout(directory, TicketBranchName.forTicket(store.metadata(id)), SOURCE, BASE))
-        .when(git).open(any(), any(), anyString(), anyString(), eq(false));
+        .when(git).open(any(), any(), anyString(), anyString(), eq(false), any());
     when(git.repairIndex(directory)).thenReturn(HEAD);
     doReturn(new Hook(true, "trusted-check")).when(hooks).verifier(any());
     doAnswer(call -> {
@@ -5077,8 +5393,10 @@ class BoardTicketEngineTest {
     final TicketId id = aiTicket(store);
     final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
     final String corrected = "d".repeat(40);
-    when(harness.start(any())).thenReturn(completed(failedGoal(goal)), completed(BUILD_CONFLICT),
-        completed(failedGoal(goal)), completed(mergedGoals("")));
+    when(harness.start(any())).thenAnswer(call -> failedReview(call.getArgument(0), goal, SOURCE))
+        .thenReturn(completed(BUILD_CONFLICT))
+        .thenAnswer(call -> failedReview(call.getArgument(0), goal, corrected))
+        .thenReturn(completed(mergedGoals("")));
     when(git.publish(any(), any(), anyString())).thenReturn(SOURCE, corrected);
     prepareRework(BASE);
     for (final String source : List.of(SOURCE, corrected)) {
@@ -5372,6 +5690,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void retriesExactPublicationAcrossRestartsAndHandsOffKnowledgeAndHooksOnce() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
@@ -5555,7 +5874,7 @@ class BoardTicketEngineTest {
     final String secret = "Authorization: Bearer privateKey /home/private RAW_LOG ENV=fixture";
     doThrow(new GitCheckoutException(secret + " C:\\Users\\Private"))
         .doReturn(new Checkout(home.resolve("source"), "ticket", BASE, BASE))
-        .when(git).open(any(), any(), anyString(), anyString(), anyBoolean());
+        .when(git).open(any(), any(), anyString(), anyString(), anyBoolean(), any());
     when(harness.start(any())).thenThrow(new AgentException(secret))
         .thenReturn(completed("""
             {"outcome":"implemented","summary":5,"lessons":[],"%s":true}
@@ -5610,7 +5929,6 @@ class BoardTicketEngineTest {
   }
 
   private TicketConversationLookup conversations() {
-    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
     return new TicketConversationLookup(newManager(),
         new TicketSessionStore(runtime, RepositoryYaml.builder().build()), prompts);
   }
@@ -5703,7 +6021,6 @@ class BoardTicketEngineTest {
         new PromptInput.Saved(id, PromptWork.empty()));
     final TicketPromptRequestDbo request = store.cancellations().claim(
         store.cancellations().current(id).orElseThrow(), ENGINE, prompt).orElseThrow();
-    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
     new TicketSessionStore(runtime, RepositoryYaml.builder().build()).record(board.id(), request,
         new HarnessResult("raw trace /home/private", Optional.empty(), Optional.empty(),
             Optional.of(thread)));
@@ -5825,8 +6142,7 @@ class BoardTicketEngineTest {
     assertThat(initial.release().targetBranch()).isEqualTo("canai-rc/" + id);
     final ObjectMapper json = new ObjectMapper();
     final CandidateRegression regression = new CandidateRegression(boards, merges,
-        new HarnessRegistry(List.of(harness)), runs, new CanaiRuntimeDirectory(home.toString(), ""),
-        json);
+        new HarnessRegistry(List.of(harness)), runs, runtime, json);
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.prompt()).contains(BASE, first.value(), later.value());
@@ -6015,7 +6331,7 @@ class BoardTicketEngineTest {
     final AtomicReference<String> source = new AtomicReference<>(BASE);
     doAnswer(call -> new Checkout(Files.createDirectories(call.getArgument(1)),
         call.getArgument(2), source.get(), BASE)).when(git)
-        .open(any(), any(), any(), any(), anyBoolean());
+        .open(any(), any(), any(), any(), anyBoolean(), any());
     when(git.publish(any(), any(), anyString())).thenAnswer(call -> source.get());
     when(merges.includes(any(), eq(fix), eq(HEAD))).thenReturn(true);
     when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE, HEAD, corrected);
@@ -6134,7 +6450,7 @@ class BoardTicketEngineTest {
     final TicketId join = dependent(store, "Join", false, b, sibling);
     final TicketId unrelated = dependent(store, "Independent", true);
     assertThat(eligible()).containsExactlyInAnyOrder(a, unrelated);
-    verify(git, never()).open(any(), any(), any(), any(), anyBoolean());
+    verify(git, never()).open(any(), any(), any(), any(), anyBoolean(), any());
     verify(harness, never()).start(any());
 
     final String foundation = "1".repeat(40);
@@ -6152,7 +6468,7 @@ class BoardTicketEngineTest {
     when(harness.start(any())).thenReturn(completed(QUESTION));
     run(candidate);
     verify(git).open(any(), any(), eq(TicketBranchName.forTicket(candidate.ticket())), eq(BASE),
-        eq(true));
+        eq(true), any());
     assertThat(store.input().current(b)).isPresent();
     assertThat(eligible()).containsExactlyInAnyOrder(sibling, unrelated);
     verified(store, sibling, right);
@@ -6221,6 +6537,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-filesystem")
   void missingAndArchivedFailuresBothExplainWhyReadyWorkIsBlocked() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId failed = dependent(store, "Failure", true);
@@ -6266,7 +6583,7 @@ class BoardTicketEngineTest {
     assertThat(store.metadata(child).ready()).isTrue();
     assertThat(store.metadata(child).status()).isEqualTo(TicketStatus.TODO);
     assertThat(eligible()).containsExactly(unrelated);
-    verify(git, never()).open(any(), any(), any(), any(), anyBoolean());
+    verify(git, never()).open(any(), any(), any(), any(), anyBoolean(), any());
     verify(harness, never()).start(any());
   }
 
@@ -6298,7 +6615,7 @@ class BoardTicketEngineTest {
     run(ready);
     assertThat(store.input().current(b).orElseThrow().readyToResume()).isTrue();
     assertThat(dependencies.snapshot(board, store).check(store.metadata(b)).stale()).isTrue();
-    verify(git, never()).open(any(), any(), any(), any(), anyBoolean());
+    verify(git, never()).open(any(), any(), any(), any(), anyBoolean(), any());
     verify(harness, never()).start(any());
     doAnswer(call -> {
       assertThat(store.refreshes().history(b)).extracting(TicketRefreshDbo::outcome)
@@ -6534,8 +6851,7 @@ class BoardTicketEngineTest {
     assertThat(store.prompts().history(id)).hasSize(1);
     final UUID exchange = store.prompts().history(id).getFirst().request().id();
     assertThat(saved.reportExchange()).contains(exchange);
-    final Path workspace = TicketWorkspace.directory(new CanaiRuntimeDirectory(home.toString(), ""),
-        board, id);
+    final Path workspace = TicketWorkspace.directory(runtime, board, id);
     final Path preserved = Files.writeString(workspace.resolve("work.txt"), "completed");
 
     final String advanced = "1359be2" + "0".repeat(33);
@@ -6590,7 +6906,7 @@ class BoardTicketEngineTest {
         .status(TicketStatus.RUNNING).ready(true)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
     tickets.refresh(board);
-    when(git.open(any(), any(), any(), any(), eq(false))).thenAnswer(call ->
+    when(git.open(any(), any(), any(), any(), eq(false), any())).thenAnswer(call ->
         new Checkout(call.getArgument(1), call.getArgument(2), HEAD, BASE));
     when(harness.start(any())).thenReturn(completed(EMPTY), completed(MERGED));
     run(next(""));
@@ -6601,7 +6917,7 @@ class BoardTicketEngineTest {
     assertThat(store.prompts().find(id, resume).orElseThrow().message())
         .contains(HEAD, INTERMEDIATE, "Restore rejection handling", "RequestDeclined.kt");
     verify(merges).open(any(), argThat(path -> path.endsWith(
-        Path.of("correction-" + review, "merge-" + BASE))), any());
+        path.getFileSystem().getPath("correction-" + review, "merge-" + BASE))), any());
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
     assertThat(store.reviews().history(id)).containsExactly(correction);
     assertThat(store.merges().find(id, review).orElseThrow().source()).isEqualTo(HEAD);
