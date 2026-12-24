@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import org.tubalabs.canai.board.investigation.CreationBatch.Draft;
 import org.tubalabs.canai.board.investigation.CreationStateDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
@@ -112,12 +113,46 @@ public final class CreationLedger {
 
   public synchronized void stage(CreationStateDbo state, CreationBatch batch, boolean editPending)
       throws IOException {
+    accept(state, Optional.of(batch), List.of(), editPending, () -> true);
+  }
+
+  public synchronized void accept(CreationStateDbo state, Optional<CreationBatch> batch,
+      List<BacklogChange> edits, boolean editPending, BooleanSupplier active) throws IOException {
     if (state.status() != Status.RUNNING || !state.equals(creation.read()) || staged != null
         || receipts.size() != state.registered() || pending().isPresent()) {
       throw new InvestigationConflict("Check the current order before submitting another batch.");
     }
-    final int remaining = creation.maximum() - state.registered()
-        - creation.operations.settled().size();
+    final PlanOperations.Checked checked = edits.isEmpty()
+        ? new PlanOperations.Checked(creation.maximum() - state.registered()
+            - creation.operations.settled().size(), Map.of())
+        : creation.operations.validate(state, edits);
+    final PromotionAttempt attempt;
+    if (batch.isPresent()) {
+      attempt = prepare(state, batch.get(), checked.remaining());
+    } else {
+      assignments.coverage(state.registered(), true);
+      attempt = null;
+    }
+    for (final BacklogChange change : edits) {
+      if (!active.getAsBoolean()) {
+        return;
+      }
+      if (!state.equals(creation.read())) {
+        throw new InvestigationConflict("Review the current plan before editing.");
+      }
+      creation.operations.apply(tickets, state, change, checked);
+    }
+    if (attempt != null && active.getAsBoolean()) {
+      final CreationBatch value = batch.orElseThrow();
+      creation.files.save(creation.directory().resolve("coverage.yml"),
+          new Coverage(attempt.id(), value.remaining(), value.complete(), editPending));
+      creation.store.attempts.begin(creation.turn.message(), attempt);
+      staged = attempt;
+    }
+  }
+
+  private PromotionAttempt prepare(CreationStateDbo state, CreationBatch batch, int remaining)
+      throws IOException {
     if (batch.tickets().size() > remaining) {
       throw new IllegalArgumentException("Maximum tickets exceeded. Submit at most "
           + remaining + " more tickets including prerequisites.");
@@ -146,11 +181,7 @@ public final class CreationLedger {
     }
     PromotionDrafts.validate(creation.turn, items, tickets, creation.store, creation.context);
     CreationAssignments.validate(tickets.dependencies(), List.copyOf(required));
-    final PromotionAttempt attempt = new PromotionAttempt(UUID.randomUUID(), items);
-    creation.files.save(creation.directory().resolve("coverage.yml"),
-        new Coverage(attempt.id(), batch.remaining(), batch.complete(), editPending));
-    creation.store.attempts.begin(creation.turn.message(), attempt);
-    staged = attempt;
+    return new PromotionAttempt(UUID.randomUUID(), items);
   }
 
   private void requireType(Selection edit) {

@@ -103,6 +103,12 @@ final class InvestigationMessages {
       if (message.ticket().isPresent()) {
         files.writeText(staging.resolve("ticket.md"), message.ticket().get().text());
       }
+      final String revision = message.context().map(FirstContext::knowledgeRevision)
+          .filter(value -> !value.isEmpty())
+          .or(() -> message.ticket().map(InvestigationTicket::knowledgeRevision)).orElse("");
+      if (!revision.isEmpty()) {
+        files.writeText(staging.resolve("knowledge-revision.txt"), revision);
+      }
       if (message.dream().isPresent()) {
         files.writeText(staging.resolve("dream.md"), message.dream().get().evidence());
       }
@@ -138,6 +144,7 @@ final class InvestigationMessages {
     final List<ExchangeDbo> history = exchanges.history(message);
     final ExchangeDbo current = history.getLast();
     String answer = "";
+    int estimate = 0;
     List<InvestigationFileDbo> answerFiles = List.of();
     Optional<CategoryChange> change = Optional.empty();
     Optional<KnowledgeRequest> request = Optional.empty();
@@ -169,6 +176,9 @@ final class InvestigationMessages {
         if (!legacyDrafts) {
           final PromptReply.Answer reply = JSON.readValue(raw, PromptReply.Answer.class);
           answer = reply.answer();
+          if (reply.plan() != null) {
+            estimate = reply.plan().estimate();
+          }
           if (!reply.files().isEmpty()) {
             answerFiles = attachments.answer(message, current, reply.files());
           }
@@ -195,6 +205,6 @@ final class InvestigationMessages {
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
         assessment, request, live.list(message, history), plan, change, assignments, answerFiles,
-        drafts.isEmpty() ? List.of() : rejections.list(message, current));
+        drafts.isEmpty() ? List.of() : rejections.list(message, current), estimate);
   }
 }

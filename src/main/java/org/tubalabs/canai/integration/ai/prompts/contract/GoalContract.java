@@ -14,9 +14,23 @@ public final class GoalContract {
   private static final String LEGACY = "implementation-v10";
   private static final String PUBLICATION = "implementation-v11";
   private static final String IMPLEMENTATION = "implementation-v13";
+  private static final String REVIEW = "implementation-v14";
   private static final String MERGE = "merge-v3";
 
   private GoalContract() {
+  }
+
+  static ResponseContract review(ObjectNode schema, Map<UUID, String> goals) {
+    final ObjectNode outcome = (ObjectNode) schema.at("/oneOf/0");
+    final ObjectNode properties = outcome.withObject("/properties");
+    final ObjectNode hash = (ObjectNode) properties.remove("testingCommit");
+    hash.remove("description");
+    outcome.withArray("required").removeIf(field -> field.asText().equals("testingCommit"));
+    for (final String field : List.of("source", "target")) {
+      properties.set(field, hash);
+      outcome.withArray("required").add(field);
+    }
+    return build(ReplyKind.IMPLEMENTATION, schema, goals);
   }
 
   static ResponseContract build(ReplyKind kind, ObjectNode schema, Map<UUID, String> goals) {
@@ -52,6 +66,9 @@ public final class GoalContract {
     if (goals.isEmpty()) {
       array.remove("items");
       array.put("maxItems", 0);
+    }
+    if (!merge && outcome.path("properties").has("target")) {
+      return new ResponseContract(kind, REVIEW, schema);
     }
     final String version = schema.path("$defs").has("productChanges")
         ? IMPLEMENTATION : PUBLICATION;
@@ -94,6 +111,9 @@ public final class GoalContract {
   private static String header(String prompt, ReplyKind kind) {
     if (kind == ReplyKind.MERGE || legacy(prompt)) {
       return header(kind == ReplyKind.MERGE ? MERGE : LEGACY);
+    }
+    if (prompt.startsWith(header(REVIEW), prompt.indexOf("## Final reply ("))) {
+      return header(REVIEW);
     }
     return prompt.startsWith(header(PUBLICATION), prompt.indexOf("## Final reply ("))
         ? header(PUBLICATION) : header(IMPLEMENTATION);

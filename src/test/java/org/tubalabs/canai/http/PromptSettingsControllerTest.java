@@ -72,6 +72,11 @@ class PromptSettingsControllerTest {
         gitPath: fixture
         """);
     for (final String path : List.of(APP, BOARD)) {
+      mvc.perform(get(path).param("type", "INVESTIGATION_TO_TICKETS"))
+          .andExpect(status().isOk())
+          .andExpect(content().string(containsString("ticket-drafts-v1")))
+          .andExpect(content().string(containsString("tickets array of the final reply")))
+          .andExpect(content().string(not(containsString("stage_ticket_drafts"))));
       mvc.perform(get(path).param("type", "MICRO_IMPLEMENTATION"))
           .andExpect(status().isOk())
           .andExpect(content().string(containsString("Placeholder help")))

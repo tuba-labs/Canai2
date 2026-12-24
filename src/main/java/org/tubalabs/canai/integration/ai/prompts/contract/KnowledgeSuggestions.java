@@ -14,7 +14,7 @@ final class KnowledgeSuggestions {
 
   static void filter(String version, JsonNode reply) {
     switch (version) {
-      case "implementation-v12", "implementation-v13" -> {
+      case "implementation-v12", "implementation-v13", "implementation-v14" -> {
         discard(reply.path("proposedProductKnowledge"), item -> !supported(Kind.PRODUCT, item));
         discard(reply.path("lessons"), item -> !supported(Kind.LESSON, item));
       }

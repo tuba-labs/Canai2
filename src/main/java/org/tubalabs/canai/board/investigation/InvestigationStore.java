@@ -459,6 +459,12 @@ public final class InvestigationStore {
     return turn.message();
   }
 
+  public Optional<String> firstKnowledgeRevision(UUID id) throws IOException {
+    final Path revision = files.home(id).resolve("knowledge-revision.txt");
+    return local || !files.regular(revision) ? Optional.empty()
+        : Optional.of(files.text(revision));
+  }
+
   public String firstContext(UUID id) throws IOException {
     final Path context = files.home(id).resolve("context.md");
     return local || !files.regular(context) ? "" : files.text(context);

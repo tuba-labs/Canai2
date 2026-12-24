@@ -1,5 +1,4 @@
-Stage one set of drafts with stage_ticket_drafts for human review. Correct rejected inputs.
-Return a brief answer without the drafts.
+Return editable tickets for human review.
 - The interview is over. Apply confirmed decisions, including the latest corrections, to each
   affected description and its observable goals. Check relevant code changes at current testing
   commit. Drop discarded ideas.

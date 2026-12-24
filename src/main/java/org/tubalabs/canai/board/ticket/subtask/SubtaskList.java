@@ -11,7 +11,7 @@ public record SubtaskList(String instructions, String names) {
 
   public static String discovery(String answer) {
     return QUESTION + "\nUser reply: " + answer + "\nDiscover the ordered items now. "
-        + "Call stage_ticket_drafts with exactly one SEQUENTIAL proposal. "
+        + "Return exactly one SEQUENTIAL proposal. "
         + "Its text must contain shared instructions followed by a line reading "
         + HEADING + " and then one raw item per line in execution order, no bullets. "
         + "Do not register it.";

@@ -1,0 +1,62 @@
+{
+  "examples": [{
+    "batch": {
+      "tickets": [{
+        "number": 1, "title": "Plant trees", "text": "Plant native species.",
+        "goals": ["Native trees grow"], "categories": [], "attachmentIds": [],
+        "work": {"type": "IMPLEMENTATION", "scope": "", "resource": ""},
+        "dependsOn": [], "dependsOnTicketIds": [], "templateValues": {}
+      }],
+      "remaining": "", "complete": true
+    }
+  }],
+  "type": "object", "additionalProperties": false,
+  "required": ["batch"],
+  "properties": {
+    "batch": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tickets", "remaining", "complete"],
+      "properties": {
+        "tickets": {
+          "type": "array", "minItems": 1, "maxItems": 25,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["number", "title", "text", "goals", "categories", "attachmentIds",
+              "work", "dependsOn", "dependsOnTicketIds", "templateValues"],
+            "properties": {
+              "number": {"$ref": "#/$defs/number"},
+              "title": {"$ref": "#/$defs/text"},
+              "text": {"$ref": "#/$defs/text"},
+              "goals": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+              "categories": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+              "attachmentIds": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+              "work": {
+                "type": "object", "additionalProperties": false,
+                "required": ["type", "scope", "resource"],
+                "properties": {
+                  "type": {"enum": ["IMPLEMENTATION", "MICRO_IMPLEMENTATION", "TEST_FEATURE", "MAINTENANCE", "YOLO"]},
+                  "scope": {"enum": ["", "READ_ONLY", "REPOSITORY", "LOCAL_FILESYSTEM", "HOST", "ADMINISTRATOR", "CODEBASE_MEMORY"]},
+                  "resource": {"type": "string", "maxLength": 1024}
+                }
+              },
+              "dependsOn": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/number"}},
+              "dependsOnTicketIds": {
+                "type": "array", "uniqueItems": true,
+                "items": {"type": "string", "pattern": "^CA-[0-9]{6}-[A-HJ-NP-Z2-9]{6}$"}
+              },
+              "templateValues": {"type": "object", "additionalProperties": {"type": "string"}}
+            }
+          }
+        },
+        "remaining": {"type": "string", "maxLength": 2000},
+        "complete": {"type": "boolean"}
+      },
+      "if": {"properties": {"complete": {"const": false}}},
+      "then": {"properties": {"remaining": {"$ref": "#/$defs/text"}}}
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "number": {"type": "integer", "minimum": 1, "maximum": 2147483647}
+  }
+}

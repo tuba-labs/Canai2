@@ -7,18 +7,30 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 
-final class PromptMemories {
+public final class PromptMemories {
   private PromptMemories() {
   }
 
   static ObjectNode resolve(KnowledgeSnapshot snapshot, Collection<String> selected,
       Set<String> connected, int factLimit) {
+    return resolve(snapshot, selected, connected, Set.of(), factLimit);
+  }
+
+  public static String selection(KnowledgeSnapshot snapshot, Set<String> categories,
+      Set<UUID> products, Set<UUID> lessons, int factLimit) {
+    final Set<String> ids = products.stream().map(UUID::toString).collect(Collectors.toSet());
+    return PromptYaml.render("knowledge", resolve(snapshot, categories, ids, lessons, factLimit));
+  }
+
+  private static ObjectNode resolve(KnowledgeSnapshot snapshot, Collection<String> selected,
+      Set<String> connected, Set<UUID> selectedLessons, int factLimit) {
     final ObjectNode knowledge = NODES.objectNode();
     final ObjectNode product = knowledge.putObject("productKnowledge");
     final ArrayNode facts = product.putArray("facts");
@@ -39,8 +51,9 @@ final class PromptMemories {
                 .put("summary", memory.memorySummary());
           }
         });
-    snapshot.lessons().values().stream().filter(lesson -> lesson.categories().stream()
-        .map(MemoryCategoryName::key).anyMatch(categories::contains))
+    snapshot.lessons().values().stream()
+        .filter(lesson -> selectedLessons.contains(lesson.entryId()) || lesson.categories().stream()
+            .map(MemoryCategoryName::key).anyMatch(categories::contains))
         .sorted(Comparator.comparing(LessonDbo::entryId)).forEach(lesson -> lessons.addObject()
             .put("id", lesson.entryId().toString()).put("summary", lesson.summary()));
     return knowledge;

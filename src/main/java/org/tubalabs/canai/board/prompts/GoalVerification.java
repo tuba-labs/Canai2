@@ -9,10 +9,11 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.testablegoal.AiReviewDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 
-record GoalVerification(Map<UUID, String> goals, String revision) {
+record GoalVerification(Map<UUID, String> goals, String revision, boolean reconciling) {
   static Optional<GoalVerification> read(TicketGitRepoStorage store, PromptInput input,
       ReplyKind kind) {
     if (!(input instanceof PromptInput.Saved saved)
@@ -28,12 +29,18 @@ record GoalVerification(Map<UUID, String> goals, String revision) {
     if (kind == ReplyKind.MERGE) {
       store.aiTests().current(ticket).forEach(item -> goals.put(item.goalId(),
           item.testedGoalText() + "\n" + item.verdict().label() + "\n" + item.comment()));
-      return goals.isEmpty() ? Optional.empty() : Optional.of(new GoalVerification(goals, ""));
+      return goals.isEmpty() ? Optional.empty()
+          : Optional.of(new GoalVerification(goals, "", false));
     }
     store.goals().list(id, false).forEach(goal -> goals.put(goal.id(), goal.text()));
     final String revision = store.aiTests().revisionRequest(id)
         .map(review -> revision(store, review)).orElse("");
-    return Optional.of(new GoalVerification(goals, revision));
+    // A pre-upgrade push can have a verified head without a recorded implementation reply.
+    final boolean reconciling = store.merges().find(id, TicketMergeDbo.key(id))
+        .filter(merge -> merge.verified().isPresent() && merge.implementation().isEmpty())
+        .flatMap(TicketMergeDbo::publicationIteration)
+        .filter(iteration -> iteration == ticket.responseVersion() + 1).isPresent();
+    return Optional.of(new GoalVerification(goals, revision, reconciling));
   }
 
   private static String revision(TicketGitRepoStorage store, AiReviewDbo review) {

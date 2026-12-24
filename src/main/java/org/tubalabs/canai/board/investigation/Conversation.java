@@ -10,6 +10,7 @@ import org.tubalabs.canai.board.categories.CategoryChange;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan;
@@ -21,6 +22,13 @@ public record Conversation(InvestigationDbo header, List<Turn> turns, List<Strin
   public Conversation(InvestigationDbo header, List<Turn> turns) {
     this(header, turns, turns.reversed().stream().filter(turn -> turn.message().kind() == Kind.CHAT)
         .findFirst().map(Turn::categories).orElse(List.of()));
+  }
+
+  public boolean discovering() {
+    return !header.privateChat() && turns.size() == 1
+        && turns.getFirst().message().kind() == Kind.CHAT
+        && turns.getFirst().message().interview().isEmpty()
+        && turns.getFirst().text().startsWith(SubtaskList.QUESTION + "\nUser reply: ");
   }
 
   public Optional<Turn> latest() {
@@ -169,13 +177,14 @@ public record Conversation(InvestigationDbo header, List<Turn> turns, List<Strin
                      Optional<KnowledgeRequest> saveRequest, List<LiveEntry> live,
                      Optional<BacklogPlan> backlogPlan, Optional<CategoryChange> categoryChange,
                      List<CreationPlan.Assignment> assignments,
-                     List<InvestigationFileDbo> answerFiles, List<Integer> rejected) {
+                     List<InvestigationFileDbo> answerFiles, List<Integer> rejected,
+                     int estimate) {
     public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
         ExchangeDbo attempt, String answer, List<Proposal> proposals,
         List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
       this(message, text, attachments, attempt, answer, proposals, promotions, pending,
           List.of(attempt), List.of(), Optional.empty(), Optional.empty(), List.of(),
-          Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
+          Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), 0);
     }
 
     public Proposal proposal(int number) {

@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRequests;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -33,6 +35,23 @@ class TicketStepHistory {
   }
 
   static Optional<SavedReply> reusableReply(TicketExecution execution, TicketDbo ticket) {
+    if (ticket.ticketSubState().filter(TicketStatus.RUNNING.substate().IMPLEMENTING::equals)
+        .isPresent()) {
+      final Optional<TicketMergeDbo> staged = TestingSession.active(execution)
+          .filter(merge -> merge.implementation().isPresent());
+      if (staged.isPresent()) {
+        final TicketMergeDbo merge = staged.orElseThrow();
+        if (merge.verified().isPresent()) {
+          final UUID exchange = merge.implementation().orElseThrow().exchange();
+          return Optional.of(new SavedReply(execution.store().prompts().find(ticket.id(), exchange)
+              .orElseThrow(), execution.store().promptResponses().find(ticket.id(), exchange)
+              .filter(response -> response.successfullyCalled()).orElseThrow().message()));
+        }
+        if (ticket.ready()) {
+          return Optional.empty();
+        }
+      }
+    }
     if (ticket.ready() && ticket.type() == TicketType.SEQUENTIAL) {
       return Optional.empty();
     }
@@ -85,6 +104,15 @@ class TicketStepHistory {
   Optional<String> implementationProgress(TicketExecution execution, TicketDbo ticket) {
     final Optional<String> previous = progress(execution, ticket);
     return TestingSession.active(execution).map(saved -> {
+      if (saved.verified().isEmpty() && saved.implementation().isPresent()) {
+        final UUID prior = saved.implementation().orElseThrow().exchange();
+        return "Testing advanced. Refresh testing, review intervening changes and reassess "
+            + "all goals. Recheck affected results. Previous source " + saved.source()
+            + ". Prior evidence: "
+            + execution.store().aiTests().history(ticket.id()).stream()
+                .filter(item -> item.implementation().exchange().equals(prior))
+                .map(item -> item.goalId() + " " + item.verdict() + " " + item.comment()).toList();
+      }
       final String state = saved.verified().map(head -> "Publication attempted for " + head
           + ". Reconcile with refresh_testing before editing. If PUBLISHED, finish the report.")
           .orElse("Resume combined verification from the ticket checkout.");

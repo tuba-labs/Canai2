@@ -2,7 +2,7 @@
 - Stay on the ticket branch. New branches start from testingBranch. Resume on the pinned checkout.
 - Follow the design. If `designDocument` is null, use ticket context, active goals and code.
 - Resolve attachments from operation.boardCheckout. Follow repository implementation checks.
-- Complete testing publication before success. Human acceptance stays separate.
+- Follow the shared testing and reply instructions for this turn. Human acceptance stays separate.
 
 ## Tester summary
 Canai links this to the published revision for manual testing.
@@ -11,9 +11,9 @@ Canai links this to the published revision for manual testing.
   Identify those edits, which checks you reran, remaining verification gaps and reasons for skips.
 
 ## Board knowledge
-- Apply approved productKnowledge. Facts are complete. At this invocation's knowledge revision,
-  read every reference by ID via get_product_knowledge and every lessons.references ID via
-  get_lesson. Fail on any required read error.
+- Apply approved productKnowledge. Facts are complete. Other entries have IDs and summaries.
+  Lookups are optional. When useful, fetch full text by ID at this invocation's pinned revision
+  with get_product_knowledge or get_lesson. Continue with available context if unavailable.
 - Lessons are advisory. They never override explicit human instructions or approved Product knowledge.
 
 Return durable findings in two arrays. Use empty arrays when none qualify.
