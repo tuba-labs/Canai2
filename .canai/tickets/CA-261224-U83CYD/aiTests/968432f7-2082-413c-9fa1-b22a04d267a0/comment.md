@@ -1,0 +1,2 @@
+Reused the exclusive Windows file-lock probe and passing integration scenario covering a locked release during handover recovery. The cleanup implementation and test inputs are unchanged.
+Observed: The launcher identified the locked release in a warning and continued cleanup without failing deployment. A later cleanup rechecked ownership and removed the unlocked obsolete JAR.

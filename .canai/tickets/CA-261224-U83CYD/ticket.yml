@@ -1,9 +1,8 @@
 id: "CA-261224-U83CYD"
-version: 18
+version: 20
 title: "Automatically remove obsolete deployment JARs after successful deployments"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -12,6 +11,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T18:48:29.5828495Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

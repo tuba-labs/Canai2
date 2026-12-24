@@ -1,0 +1,2 @@
+Reused the pending and retiring receipt probes and the Windows standby and interrupted-publication integration scenarios against unchanged deployment code.
+Observed: Pending and retiring states deferred deletion and preserved all 298 temporary releases. Recovery retired the previous JVM before removing its obsolete JAR.
