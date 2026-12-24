@@ -1,0 +1,9 @@
+ticketId: "CA-261224-5CDYAG"
+id: "bb30dd27-6fd7-3016-8d91-0c4dc0fe1414"
+source: "234788c080ee7e9b26c01bb2864fd97fa5e6698c"
+inputs:
+  sourceBranch: "canai/CA-261224-5CDYAG"
+  source: "234788c080ee7e9b26c01bb2864fd97fa5e6698c"
+  targetBranch: "test"
+  target: "718f10252ade43dad9995eb757893dd39aa814a1"
+publicationIteration: 1

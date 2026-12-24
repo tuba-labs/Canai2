@@ -1,0 +1,18 @@
+ticketId: "CA-261224-9MNPTA"
+id: "31f0f1ce-23e4-469f-8076-e423e05a857c"
+successfullyCalled: true
+timestamp: "2026-12-24T00:23:30.2853536Z"
+tokenUse:
+  inputTokens: 4507
+  cachedInputTokens: 0
+  outputTokens: 10
+timing:
+  elapsedMs: 2975
+  testMs: 0
+  commandMs: 0
+  modelMs: 824
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00045570"
