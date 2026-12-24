@@ -1,11 +1,16 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-<div th:fragment="navigation(active)" class="board-settings-nav"
-     th:with="base=@{/r/{id}/settings(id=${board.id})}">
-  <h1 th:text="|${board.name} settings|">Board settings</h1>
-  <div th:replace="~{fragments/settings-filter :: filter}"></div>
-  <nav class="settings-tabs" aria-label="Board settings sections" th:data-active-tab="${active}">
+<th:block th:fragment="heading" th:if="${board != null}">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <div class="board-settings-nav">
+    <h1 th:text="|${board.name} settings|">Board settings</h1>
+    <div th:replace="~{fragments/settings-filter :: filter}"></div>
+  </div>
+</th:block>
+<th:block th:fragment="navigation(active)" th:if="${board != null}">
+  <nav class="settings-tabs" aria-label="Board settings sections" th:data-active-tab="${active}"
+       th:with="base=@{/r/{id}/settings(id=${board.id})}">
     <a data-tab="general" th:href="|${base}#general|">General</a>
     <a data-tab="appearance" th:href="|${base}#appearance|">Appearance</a>
     <a data-tab="board-defaults" th:href="|${base}#board-defaults|">Board defaults</a>
@@ -20,6 +25,6 @@
     <a data-tab="caching" th:href="|${base}#caching|">Caching</a>
   </nav>
   <section th:replace="~{fragments/settings-filter :: results}"></section>
-</div>
+</th:block>
 </body>
 </html>

@@ -1878,7 +1878,6 @@ details.dependency-review { margin-block: .6rem; }
 .settings-filter[hidden], .settings-filter [hidden] { display: none; }
 #settings-results { padding-inline: var(--settings-inset); }
 .board-settings-page [hidden] { display: none !important; }
-.board-settings-nav .settings-tabs { position: static; margin-block-end: .5rem; }
 .settings-tabs a[aria-current="page"] { border-bottom-color: var(--green); color: var(--green); }
 .settings-tabs a[data-matches]::after { content: " (" attr(data-matches) ")"; }
 #settings-results ul { columns: 2 20rem; padding-inline-start: 1.25rem; }
@@ -1903,23 +1902,18 @@ details.dependency-review { margin-block: .6rem; }
 
 .settings-page > h1, .settings-page > .board-heading { margin-bottom: 1rem; }
 
-.settings-shell, .board-settings-nav #settings-results {
+.settings-shell {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
 }
 
-:is(.app-settings, .board-settings-page) > .settings-shell,
-.board-settings-nav #settings-results {
+:is(.app-settings, .board-settings-page) > .settings-shell {
+  --settings-tabs-background: var(--lane);
   background: var(--lane);
 }
 
-.app-settings .settings-tabs {
-  --settings-tabs-background: var(--lane);
-  border-radius: 9px 9px 0 0;
-}
-
-.board-settings-page:has(#settings-results:not([hidden])) > .settings-shell { border: 0; }
+:is(.app-settings, .board-settings-page) .settings-tabs { border-radius: 9px 9px 0 0; }
 
 .document-review > .settings-shell {
   --settings-inset: 0px;

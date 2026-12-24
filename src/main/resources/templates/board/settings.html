@@ -4,13 +4,13 @@
 <body>
 <header th:replace="~{layout :: nav('board')}"></header>
 <main class="settings-page board-settings-page">
-  <a th:replace="~{layout :: boardBackLink}"></a>
-  <div th:replace="~{fragments/board-settings-nav :: navigation(
-      ${appearanceError != null ? 'appearance' :
-        (dreamError != null or dreamSaved == true or healthError != null or healthSaved == true ? 'dreaming' :
-        (cacheError != null or cachingSaved == true ? 'caching' : (editedTab ?: savedTab ?: 'general')))})}"></div>
+  <div th:replace="~{fragments/board-settings-nav :: heading}"></div>
   <p th:replace="~{layout :: promptUpdates}"></p>
   <div class="settings-shell">
+    <div th:replace="~{fragments/board-settings-nav :: navigation(
+        ${appearanceError != null ? 'appearance' :
+          (dreamError != null or dreamSaved == true or healthError != null or healthSaved == true ? 'dreaming' :
+          (cacheError != null or cachingSaved == true ? 'caching' : (editedTab ?: savedTab ?: 'general')))})}"></div>
     <section class="settings-pane" id="general" aria-label="General" data-settings-panel="general">
       <dl class="settings-row">
         <dt class="settings-label">Board setup</dt>

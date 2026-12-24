@@ -4,10 +4,7 @@
 <body>
 <header th:replace="~{layout :: nav(${board == null ? 'settings' : 'board'})}"></header>
 <main class="settings-page prompt-settings" th:classappend="${board != null ? 'board-settings-page' : null}">
-  <th:block th:if="${board != null}">
-    <a th:replace="~{layout :: boardBackLink}"></a>
-    <div th:replace="~{fragments/board-settings-nav :: navigation('prompts')}"></div>
-  </th:block>
+  <div th:replace="~{fragments/board-settings-nav :: heading}"></div>
   <div class="board-heading">
     <div class="prompt-title">
       <h1 th:if="${board == null}">App prompts</h1>
@@ -17,145 +14,148 @@
     </div>
     <a th:if="${board == null}" class="secondary-action" th:href="@{${settingsPath}}">Back to settings</a>
   </div>
-  <div class="settings-shell settings-pane" data-settings-panel="prompts">
-    <form class="settings-group" method="get" th:action="@{|${settingsPath}/prompts|}">
-      <div class="settings-row">
-        <label class="settings-label" for="prompt-type">Prompt</label>
-        <div class="prompt-picker">
-          <select id="prompt-type" name="type">
-            <option th:each="prompt : ${prompts}" th:value="${prompt.type}"
-                    th:selected="${prompt.type == review.type}"
-                    th:text="${prompt.filename() + (updates.contains(prompt.type) ? ' · update available' : '')}">
-            </option>
-          </select>
-          <button class="secondary-action" type="submit">Open</button>
-        </div>
-      </div>
-      <div class="settings-row" th:if="${permissions == null}">
-        <span class="settings-label">Shared fragment</span>
-        <p data-search-description class="settings-note">Canai inserts this text at
-          <code>${commonInstructions}</code> in design, feature test and implementation templates,
-          including resume and Micro.
-          It uses the containing prompt’s permissions and reply format.</p>
-      </div>
-      <div class="settings-row permission-preview" th:if="${permissions != null}">
-        <span class="settings-label">Agent permissions</span>
-        <div data-search-description>
-          <span th:text="${permissions.summary}"></span>
-          <a th:href="@{|${settingsPath}/permissions|(type=${activity})}">View permissions</a>
-        </div>
-      </div>
-    </form>
-    <p class="settings-saved" role="status" th:if="${promptSaved}">Prompt settings saved.</p>
-    <form class="settings-editor" method="post" th:action="@{|${settingsPath}/prompts|}">
-      <p class="board-form-error" role="alert" th:if="${promptError != null and promptField == null}"
-         th:text="${promptError}"></p>
-      <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-      <input type="hidden" name="revision" th:value="${review.revision()}">
-      <input type="hidden" name="type" th:value="${review.type}">
-      <section class="settings-group">
-        <div class="settings-row" th:if="${review.type.name() == 'INVESTIGATION_TO_TICKETS'}">
-          <span class="settings-label">Depends on</span>
-          <p data-search-description class="settings-note">Update each app or board override to list prerequisites first.
-            Include direct, earlier one-based proposal numbers in dependsOn. Use [] for a single
-            ticket or independent work. Include dependsOnTicketIds even for single tickets.
-            Use full board IDs only for dependencies explicitly requested by the user, otherwise [].
-            Return the editable drafts in the tickets array of the final reply.</p>
-        </div>
-        <h2 th:if="${review.hasUpdate()}">Bundled prompt updated</h2>
-        <div class="settings-row" th:if="${review.hasUpdate()}">
-          <span class="settings-label">Previously reviewed</span>
-          <details><summary>Show previous bundled prompt</summary>
-            <pre th:text="${reviewedDefault}"></pre>
-          </details>
-        </div>
-        <div class="settings-row" th:if="${hasOverride or review.hasCustomAppDefault()}">
-          <span class="settings-label">Latest bundled prompt</span>
-          <pre th:text="${review.bundled}"></pre>
-        </div>
-        <div class="settings-row" th:if="${hasOverride and review.hasCustomAppDefault()}">
-          <span class="settings-label">App prompt</span>
-          <details><summary>Show inherited app prompt</summary>
-            <pre th:text="${review.inherited.text()}"></pre>
-          </details>
-        </div>
-        <div class="settings-row" th:if="${promptError != null and hasOverride and editorText != review.editorText()}">
-          <span class="settings-label">Currently saved override</span>
-          <pre th:text="${review.editorText()}"></pre>
-        </div>
-        <div class="settings-row" th:if="${sharedInstructions != null}">
-          <span class="settings-label">Shared instructions</span>
-          <details>
-            <summary>Show instructions sent before this template</summary>
-            <pre th:text="${sharedInstructions}"></pre>
-          </details>
-        </div>
+  <div class="settings-shell">
+    <div th:replace="~{fragments/board-settings-nav :: navigation('prompts')}"></div>
+    <div class="settings-pane" data-settings-panel="prompts">
+      <form class="settings-group" method="get" th:action="@{|${settingsPath}/prompts|}">
         <div class="settings-row">
-          <label class="settings-label" for="override">Your override</label>
+          <label class="settings-label" for="prompt-type">Prompt</label>
+          <div class="prompt-picker">
+            <select id="prompt-type" name="type">
+              <option th:each="prompt : ${prompts}" th:value="${prompt.type}"
+                      th:selected="${prompt.type == review.type}"
+                      th:text="${prompt.filename() + (updates.contains(prompt.type) ? ' · update available' : '')}">
+              </option>
+            </select>
+            <button class="secondary-action" type="submit">Open</button>
+          </div>
+        </div>
+        <div class="settings-row" th:if="${permissions == null}">
+          <span class="settings-label">Shared fragment</span>
+          <p data-search-description class="settings-note">Canai inserts this text at
+            <code>${commonInstructions}</code> in design, feature test and implementation templates,
+            including resume and Micro.
+            It uses the containing prompt’s permissions and reply format.</p>
+        </div>
+        <div class="settings-row permission-preview" th:if="${permissions != null}">
+          <span class="settings-label">Agent permissions</span>
+          <div data-search-description>
+            <span th:text="${permissions.summary}"></span>
+            <a th:href="@{|${settingsPath}/permissions|(type=${activity})}">View permissions</a>
+          </div>
+        </div>
+      </form>
+      <p class="settings-saved" role="status" th:if="${promptSaved}">Prompt settings saved.</p>
+      <form class="settings-editor" method="post" th:action="@{|${settingsPath}/prompts|}">
+        <p class="board-form-error" role="alert" th:if="${promptError != null and promptField == null}"
+           th:text="${promptError}"></p>
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <input type="hidden" name="revision" th:value="${review.revision()}">
+        <input type="hidden" name="type" th:value="${review.type}">
+        <section class="settings-group">
+          <div class="settings-row" th:if="${review.type.name() == 'INVESTIGATION_TO_TICKETS'}">
+            <span class="settings-label">Depends on</span>
+            <p data-search-description class="settings-note">Update each app or board override to list prerequisites first.
+              Include direct, earlier one-based proposal numbers in dependsOn. Use [] for a single
+              ticket or independent work. Include dependsOnTicketIds even for single tickets.
+              Use full board IDs only for dependencies explicitly requested by the user, otherwise [].
+              Return the editable drafts in the tickets array of the final reply.</p>
+          </div>
+          <h2 th:if="${review.hasUpdate()}">Bundled prompt updated</h2>
+          <div class="settings-row" th:if="${review.hasUpdate()}">
+            <span class="settings-label">Previously reviewed</span>
+            <details><summary>Show previous bundled prompt</summary>
+              <pre th:text="${reviewedDefault}"></pre>
+            </details>
+          </div>
+          <div class="settings-row" th:if="${hasOverride or review.hasCustomAppDefault()}">
+            <span class="settings-label">Latest bundled prompt</span>
+            <pre th:text="${review.bundled}"></pre>
+          </div>
+          <div class="settings-row" th:if="${hasOverride and review.hasCustomAppDefault()}">
+            <span class="settings-label">App prompt</span>
+            <details><summary>Show inherited app prompt</summary>
+              <pre th:text="${review.inherited.text()}"></pre>
+            </details>
+          </div>
+          <div class="settings-row" th:if="${promptError != null and hasOverride and editorText != review.editorText()}">
+            <span class="settings-label">Currently saved override</span>
+            <pre th:text="${review.editorText()}"></pre>
+          </div>
+          <div class="settings-row" th:if="${sharedInstructions != null}">
+            <span class="settings-label">Shared instructions</span>
+            <details>
+              <summary>Show instructions sent before this template</summary>
+              <pre th:text="${sharedInstructions}"></pre>
+            </details>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="override">Your override</label>
+            <div>
+              <p class="settings-note field-error" role="alert" id="prompt-error" data-error-for="text"
+                 th:if="${promptField == 'text'}" th:text="${promptError}"></p>
+              <textarea id="override" name="text" rows="12" spellcheck="false" data-placeholder-editor
+                        th:attr="aria-invalid=${promptField == 'text' ? 'true' : null},
+                                 aria-describedby=${promptField == 'text' ? 'override-source prompt-error' : 'override-source'}"
+                        th:text="${editorText}"></textarea>
+              <p data-search-description class="settings-note" id="override-source">
+                <span th:unless="${hasOverride}"
+                      th:text="${review.inherited.origin().name() == 'APP' ? 'Currently using the app prompt.' : 'Currently using the bundled prompt.'}"></span>
+                <span th:if="${hasOverride}"
+                      th:text="${board == null ? 'This override applies to boards that inherit the app prompt.' : 'This override applies to this board.'}"></span>
+                <span th:if="${activity.tracksKnowledge()}">
+                  <a th:href="@{|${settingsPath}/prompts|(type='COMMON_INSTRUCTIONS')}">Edit common instructions</a>
+                  to change the text inserted at <code>${commonInstructions}</code>.</span>
+                <span th:if="${answerPreview != null}">Canai inserts the reply schema before the first line with a data placeholder, after expanding fragments.</span>
+                <span id="placeholder-hint" hidden>Right-click or press Shift+F10 to insert a placeholder.</span>
+              </p>
+              <p data-search-description class="settings-note" th:if="${review.hasCustomAppDefault()}">
+                Choosing the latest bundled prompt saves a copy for this board.
+              </p>
+            </div>
+          </div>
+        </section>
+        <div class="settings-actions">
+          <button class="secondary-action" type="submit" name="choice" value="KEEP"
+                  th:if="${review.hasUpdate()}">Keep my override</button>
+          <button class="secondary-action" type="submit" name="choice" value="INHERIT"
+                  th:if="${review.hasCustomAppDefault() and hasOverride}">Use app prompt</button>
+          <button class="secondary-action" type="submit" name="choice" value="USE_BUNDLED"
+                  th:if="${hasOverride or review.hasCustomAppDefault()}">Use latest bundled prompt</button>
+          <button class="primary-action" type="submit" name="choice" value="SAVE"
+                  th:text="${review.hasUpdate() ? 'Save revised override' : 'Save override'}"></button>
+        </div>
+      </form>
+      <section class="settings-group" aria-labelledby="expected-answer" th:if="${answerPreview != null}">
+        <div class="settings-row">
+          <h2 class="settings-label" id="expected-answer">Expected answer</h2>
           <div>
-            <p class="settings-note field-error" role="alert" id="prompt-error" data-error-for="text"
-               th:if="${promptField == 'text'}" th:text="${promptError}"></p>
-            <textarea id="override" name="text" rows="12" spellcheck="false" data-placeholder-editor
-                      th:attr="aria-invalid=${promptField == 'text' ? 'true' : null},
-                               aria-describedby=${promptField == 'text' ? 'override-source prompt-error' : 'override-source'}"
-                      th:text="${editorText}"></textarea>
-            <p data-search-description class="settings-note" id="override-source">
-              <span th:unless="${hasOverride}"
-                    th:text="${review.inherited.origin().name() == 'APP' ? 'Currently using the app prompt.' : 'Currently using the bundled prompt.'}"></span>
-              <span th:if="${hasOverride}"
-                    th:text="${board == null ? 'This override applies to boards that inherit the app prompt.' : 'This override applies to this board.'}"></span>
-              <span th:if="${activity.tracksKnowledge()}">
-                <a th:href="@{|${settingsPath}/prompts|(type='COMMON_INSTRUCTIONS')}">Edit common instructions</a>
-                to change the text inserted at <code>${commonInstructions}</code>.</span>
-              <span th:if="${answerPreview != null}">Canai inserts the reply schema before the first line with a data placeholder, after expanding fragments.</span>
-              <span id="placeholder-hint" hidden>Right-click or press Shift+F10 to insert a placeholder.</span>
+            <pre aria-label="Example JSON answer" tabindex="0" th:text="${answerPreview.examples[0]}"></pre>
+            <p data-search-description class="settings-note" th:if="${review.type.name() == 'TICKET_REWRITE'}">
+              Each request supplies the allowed harness, model and effort combinations.
             </p>
-            <p data-search-description class="settings-note" th:if="${review.hasCustomAppDefault()}">
-              Choosing the latest bundled prompt saves a copy for this board.
+            <p data-search-description class="settings-note" th:if="${review.type.name() == 'FACT_REWRITE'}">
+              Each request limits the fact to the maximum length in Board settings.
             </p>
+            <p data-search-description class="settings-note" th:if="${review.type.name() == 'TICKET_CLASSIFICATION'}">
+              Each request includes the available category names in its schema. An empty list is valid.
+            </p>
+            <p data-search-description class="settings-note" th:if="${review.type.name() == 'CATEGORY_CHECK'}">
+              Use a name from the board’s category catalog or <code>null</code> to keep the proposed name.
+            </p>
+            <details th:if="${answerPreview.examples.size() > 1}">
+              <summary>Other accepted answers</summary>
+              <pre th:each="example, item : ${answerPreview.examples}" th:unless="${item.first}"
+                   aria-label="Alternative JSON answer" tabindex="0" th:text="${example}"></pre>
+            </details>
+            <details>
+              <summary th:text="|JSON Schema · ${answerPreview.version}|"></summary>
+              <pre aria-label="JSON Schema" tabindex="0" th:text="${answerPreview.schema}"></pre>
+            </details>
           </div>
         </div>
       </section>
-      <div class="settings-actions">
-        <button class="secondary-action" type="submit" name="choice" value="KEEP"
-                th:if="${review.hasUpdate()}">Keep my override</button>
-        <button class="secondary-action" type="submit" name="choice" value="INHERIT"
-                th:if="${review.hasCustomAppDefault() and hasOverride}">Use app prompt</button>
-        <button class="secondary-action" type="submit" name="choice" value="USE_BUNDLED"
-                th:if="${hasOverride or review.hasCustomAppDefault()}">Use latest bundled prompt</button>
-        <button class="primary-action" type="submit" name="choice" value="SAVE"
-                th:text="${review.hasUpdate() ? 'Save revised override' : 'Save override'}"></button>
-      </div>
-    </form>
-    <section class="settings-group" aria-labelledby="expected-answer" th:if="${answerPreview != null}">
-      <div class="settings-row">
-        <h2 class="settings-label" id="expected-answer">Expected answer</h2>
-        <div>
-          <pre aria-label="Example JSON answer" tabindex="0" th:text="${answerPreview.examples[0]}"></pre>
-          <p data-search-description class="settings-note" th:if="${review.type.name() == 'TICKET_REWRITE'}">
-            Each request supplies the allowed harness, model and effort combinations.
-          </p>
-          <p data-search-description class="settings-note" th:if="${review.type.name() == 'FACT_REWRITE'}">
-            Each request limits the fact to the maximum length in Board settings.
-          </p>
-          <p data-search-description class="settings-note" th:if="${review.type.name() == 'TICKET_CLASSIFICATION'}">
-            Each request includes the available category names in its schema. An empty list is valid.
-          </p>
-          <p data-search-description class="settings-note" th:if="${review.type.name() == 'CATEGORY_CHECK'}">
-            Use a name from the board’s category catalog or <code>null</code> to keep the proposed name.
-          </p>
-          <details th:if="${answerPreview.examples.size() > 1}">
-            <summary>Other accepted answers</summary>
-            <pre th:each="example, item : ${answerPreview.examples}" th:unless="${item.first}"
-                 aria-label="Alternative JSON answer" tabindex="0" th:text="${example}"></pre>
-          </details>
-          <details>
-            <summary th:text="|JSON Schema · ${answerPreview.version}|"></summary>
-            <pre aria-label="JSON Schema" tabindex="0" th:text="${answerPreview.schema}"></pre>
-          </details>
-        </div>
-      </div>
-    </section>
+    </div>
   </div>
   <div th:replace="~{fragments/placeholder-menu :: menu}"></div>
   <dialog id="placeholder-reference" class="placeholder-reference" aria-labelledby="reference-title">
