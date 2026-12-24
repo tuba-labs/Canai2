@@ -365,7 +365,8 @@ class InstructionReviewTest {
     review.inspect(board, true);
     assertThat(calls).hasSize(2).allSatisfy(request -> {
       assertThat(request.choice()).isEqualTo(DESIGN);
-      assertThat(request.prompt()).hasSizeLessThan(5000).contains(revision, "search_knowledge")
+      assertThat(request.prompt()).hasSizeLessThan(5000)
+          .contains(revision, "search_knowledge", "at most 50", "nextOffset as offset")
           .doesNotContain("Historical audit", "License", "Allow blocks.", "Analyze migration",
               "Blocking is allowed.", "EQUIVALENT");
       assertThat(request.workspace()).isNotEqualTo(skills.testing(board).checkout());
