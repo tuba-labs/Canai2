@@ -17,7 +17,12 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Interview;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 
 /** A read model. Only completed chat turns advance the conversation's provider session. */
-public record Conversation(InvestigationDbo header, List<Turn> turns) {
+public record Conversation(InvestigationDbo header, List<Turn> turns, List<String> categories) {
+  public Conversation(InvestigationDbo header, List<Turn> turns) {
+    this(header, turns, turns.reversed().stream().filter(turn -> turn.message().kind() == Kind.CHAT)
+        .findFirst().map(Turn::categories).orElse(List.of()));
+  }
+
   public Optional<Turn> latest() {
     return turns.isEmpty() ? Optional.empty() : Optional.of(turns.getLast());
   }
@@ -90,11 +95,6 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   private Stream<Turn> answers() {
     return turns.reversed().stream().filter(turn -> turn.message().kind() == Kind.CHAT)
         .filter(turn -> turn.attempt().status() == Status.COMPLETED);
-  }
-
-  public List<String> categories() {
-    return turns.reversed().stream().filter(turn -> turn.message().kind() == Kind.CHAT)
-        .findFirst().map(Turn::categories).orElse(List.of());
   }
 
   // A completed compaction without fresh telemetry invalidates the preceding measurement.

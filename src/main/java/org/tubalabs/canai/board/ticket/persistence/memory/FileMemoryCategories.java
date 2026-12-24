@@ -58,27 +58,29 @@ public final class FileMemoryCategories implements TicketMemoryCategoryService {
   public TicketMemoryCategoryDbo add(TicketId ticket, String categoryId, String userId) {
     return board.at(ticket, dir -> {
       final String name = canonical(categoryId);
-      if (aliases().targets().containsValue(name) && find(ticket, name).isPresent()) {
+      if (find(ticket, name).isPresent()) {
         throw new IllegalStateException("Ticket already has this knowledge link.");
       }
-      return links.add(association(ticket, name, userId, board.now()));
+      return links.add(association(ticket, aliases().reference(name), userId, board.now()));
     });
   }
 
   public void stageInitial(TicketWrite write, TicketId ticket, List<String> categories,
       String userId, OffsetDateTime created) throws IOException {
-    final List<String> selected = aliases().selection(categories);
+    final CategoryAliases index = aliases();
+    final List<String> selected = index.selection(categories);
     if (selected.isEmpty()) {
       return;
     }
     final List<String> known = selected.stream().filter(available.get()::contains).toList();
     write.beforePublish(() -> {
-      if (!available.get().containsAll(known)) {
+      if (!available.get().containsAll(known)
+          || !aliases().references(known).equals(index.references(known))) {
         throw new TicketOptimisticLockingException("Categories changed. Review the selection.");
       }
     });
     for (final String category : selected) {
-      links.stage(write, association(ticket, category, userId, created));
+      links.stage(write, association(ticket, index.reference(category), userId, created));
     }
   }
 
@@ -107,7 +109,7 @@ public final class FileMemoryCategories implements TicketMemoryCategoryService {
   @Override
   public Optional<TicketMemoryCategoryDbo> find(TicketId ticket, String categoryId) {
     final String name = canonical(categoryId);
-    return aliases().targets().containsValue(name)
+    return aliases().primary(name).isPresent() || aliases().targets().containsValue(name)
         ? list(ticket).stream().filter(link -> link.categoryId().equals(name)).findFirst()
         : links.find(ticket, name);
   }
@@ -116,7 +118,7 @@ public final class FileMemoryCategories implements TicketMemoryCategoryService {
   public List<TicketMemoryCategoryDbo> list(TicketId ticket) {
     final List<TicketMemoryCategoryDbo> saved = originals(ticket);
     final CategoryAliases aliases = aliases();
-    if (aliases.targets().isEmpty()) {
+    if (aliases.equals(CategoryAliases.NONE)) {
       return saved;
     }
     final Map<String, TicketMemoryCategoryDbo> selected = new LinkedHashMap<>();
@@ -149,7 +151,7 @@ public final class FileMemoryCategories implements TicketMemoryCategoryService {
   public void remove(TicketId ticket, String categoryId) {
     board.at(ticket, dir -> {
       final String name = canonical(categoryId);
-      if (!aliases().targets().containsValue(name)) {
+      if (aliases().primary(name).isEmpty() && !aliases().targets().containsValue(name)) {
         links.remove(ticket, name);
         return null;
       }

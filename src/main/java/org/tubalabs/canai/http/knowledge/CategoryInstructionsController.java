@@ -5,15 +5,18 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
@@ -45,7 +48,7 @@ class CategoryInstructionsController {
       final MemoryService catalog = knowledge.forBoard(board);
       final List<CategoryInstructionsDbo> entries =
           catalog.categoryInstructions(catalog.listCategories());
-      view.addObject("categories", entries);
+      view.addObject("categories", entries).addObject("identities", catalog.aliases());
       final String name = catalog.aliases().canonical(category);
       final Optional<CategoryInstructionsDbo> selected = entries.stream()
           .filter(entry -> category.isEmpty() || entry.category().equals(name)).findFirst();
@@ -87,15 +90,47 @@ class CategoryInstructionsController {
     }
   }
 
+  @PostMapping("/categories/rename")
+  @ResponseBody
+  ResponseEntity<String> rename(@PathVariable String id, HttpSession session,
+      @RequestParam String token, @RequestParam UUID categoryId, @RequestParam String category,
+      @RequestParam(defaultValue = "") String name) throws IOException {
+    FormToken.require(session, token, "Reopen the category editor.");
+    final BoardBaseDbo board = page.board(id);
+    try {
+      if (knowledge.disabled(board)) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body("Enable Knowledge in Board settings before renaming a category.");
+      }
+      tickets.forBoard(board);
+      return ResponseEntity.ok(knowledge.forBoard(board)
+          .renameCategory(categoryId, category, name));
+    } catch (final MemoryReviewConflict e) {
+      return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+    } catch (final IllegalArgumentException e) {
+      return ResponseEntity.badRequest().body(e.getMessage());
+    } catch (final IOException | UncheckedIOException e) {
+      log.error("Could not rename category on board {}", id, e);
+      return ResponseEntity.internalServerError().body(
+          "Could not confirm the rename. Check the category list before trying again.");
+    }
+  }
+
   @PostMapping("/merges/manual")
   ModelAndView merge(@PathVariable String id, HttpSession session, RedirectAttributes redirect,
       @RequestParam String token, @RequestParam String category, @RequestParam String revision,
+      @RequestParam UUID categoryId, @RequestParam UUID destinationId,
       @RequestParam String expectedColor, @RequestParam String destination) throws IOException {
     FormToken.require(session, token, "Reopen the category editor.");
     final BoardBaseDbo board = page.board(id);
     try {
       tickets.forBoard(board);
-      knowledge.forBoard(board).mergeCategory(category, revision, expectedColor, destination);
+      final MemoryService catalog = knowledge.forBoard(board);
+      synchronized (catalog) {
+        catalog.aliases().requireCurrent(category, categoryId);
+        catalog.aliases().requireCurrent(destination, destinationId);
+        catalog.mergeCategory(category, revision, expectedColor, destination);
+      }
     } catch (final MemoryReviewConflict e) {
       return KnowledgePage.error(editor(id, session, category), HttpStatus.CONFLICT,
           e.getMessage());
@@ -107,7 +142,7 @@ class CategoryInstructionsController {
     }
     redirect.addAttribute("category", destination);
     redirect.addFlashAttribute("knowledgeNotice",
-        "Moved entries and ticket links to " + destination + ". Permanently deleted " + category
+        "Merged " + category + " into " + destination + ". Existing links now open " + destination
             + ".");
     return new ModelAndView("redirect:/r/{id}/knowledge/categories");
   }
@@ -115,7 +150,8 @@ class CategoryInstructionsController {
   @PostMapping("/categories")
   ModelAndView save(@PathVariable("id") String id, HttpSession session, RedirectAttributes redirect,
       @RequestParam("token") String token, @RequestParam("category") String category,
-      @RequestParam("revision") String revision, @RequestParam("instructions") String instructions,
+      @RequestParam UUID categoryId, @RequestParam("revision") String revision,
+      @RequestParam("instructions") String instructions,
       @RequestParam(defaultValue = "") String expectedColor,
       @RequestParam(defaultValue = "") String color,
       @RequestParam(defaultValue = "false") boolean noColor)
@@ -125,8 +161,11 @@ class CategoryInstructionsController {
     final String rgb = noColor ? "" : color;
     try {
       final MemoryService catalog = knowledge.forBoard(board);
-      catalog.saveCategory(category, revision, expectedColor,
-          instructions.replace("\r\n", "\n").replace('\r', '\n'), rgb);
+      synchronized (catalog) {
+        catalog.aliases().requireCurrent(category, categoryId);
+        catalog.saveCategory(category, revision, expectedColor,
+            instructions.replace("\r\n", "\n").replace('\r', '\n'), rgb);
+      }
       if (catalog.displayCategories().filter(names -> names.contains(category)).isPresent()) {
         redirect.addAttribute("category", category);
       }

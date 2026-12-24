@@ -14,7 +14,7 @@ import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryIds;
 
-/** Follow moved entries only for a reply whose own prompt included a now missing category. */
+/** Pinned IDs precede any current spelling. Older saved prompts may only have entry evidence. */
 record ReplyCategories(KnowledgeVersion previous, KnowledgeVersion current,
                        List<TicketMemoryCategoryDbo> links) {
   KnowledgeBatch apply(KnowledgeBatch batch) {
@@ -34,16 +34,23 @@ record ReplyCategories(KnowledgeVersion previous, KnowledgeVersion current,
 
   private String destination(String name) {
     final String key = MemoryCategoryName.key(previous.aliases().canonical(name));
-    if (current.categories().stream().map(MemoryCategoryName::key).anyMatch(key::equals)
-        || previous.categories().stream().map(MemoryCategoryName::key).noneMatch(key::equals)) {
+    if (previous.categories().stream().map(MemoryCategoryName::key).noneMatch(key::equals)) {
+      return name;
+    }
+    final String reference = previous.aliases().primary(name).map(Object::toString)
+        .orElseGet(() -> current.aliases().original(previous.aliases().canonical(name)));
+    if (current.aliases().byId().containsKey(reference)) {
+      return current.aliases().canonical(reference);
+    }
+    if (current.categories().stream().map(MemoryCategoryName::key).anyMatch(key::equals)) {
       return name;
     }
     final String old = previous.categories().stream()
         .filter(value -> MemoryCategoryName.key(value).equals(key)).findFirst().orElseThrow();
     for (final TicketMemoryCategoryDbo link : links) {
       if (link.mergedLinks().contains(TicketMemoryIds.category(link.ticketId(), old))
-          && current.categories().contains(link.categoryId())) {
-        return link.categoryId();
+          && current.categories().contains(current.aliases().canonical(link.categoryId()))) {
+        return current.aliases().canonical(link.categoryId());
       }
     }
     final Stream<String> products = previous.snapshot().products().values().stream()

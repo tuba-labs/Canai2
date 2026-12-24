@@ -121,6 +121,11 @@
   --focus-ring: var(--green);
   --settings-tabs-background: var(--lane);
   --primary-hover: color-mix(in srgb, var(--green) 70%, var(--ink));
+}
+
+/* Keep square native scrollbar tracks from painting over rounded corners. */
+:root:has(> head[data-palette]:not([data-palette="HOME_BASE"])),
+#transcript, #composer, dialog, textarea, pre, .ticket-category-suggestions, .ticket-options {
   scrollbar-color: color-mix(in srgb, var(--ink) 65%, var(--paper)) transparent;
 }
 
@@ -713,7 +718,15 @@ h1 {
 #chat-menu button:hover, .chat-text-button:hover { background: var(--selected); }
 #chat-menu #trash { color: var(--error); }
 .chat-scroll { flex: 1; min-height: 0; position: relative; }
-#transcript { height: 100%; overflow: auto; padding: .5rem .65rem .5rem 0; scrollbar-gutter: stable; }
+#transcript {
+  height: 100%;
+  overflow: auto;
+  padding: .5rem .65rem;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--lane);
+}
 #jump-bottom {
   position: absolute;
   bottom: .6rem;
@@ -792,7 +805,7 @@ h1 {
 #history img[src^="data:image/svg+xml"] { background: #f6f8f4; border-radius: 6px; }
 #history .file-link { display: block; margin-block: .5rem; }
 #composer, .investigation dialog, #test-approval, #delete-ticket, #quick-ticket,
-#category-merge, #category-create {
+#category-merge, #category-create, #category-rename {
   background: var(--surface);
   border-radius: 10px;
   border: 1px solid var(--control-line);
@@ -1016,12 +1029,12 @@ textarea#interview-answer, .interview-comment textarea {
 #composer textarea:focus-visible { outline: none; }
 #composer > .chat-actions > .chat-info { flex: 1 1 16rem; }
 .composer-actions { margin-inline-start: auto; justify-content: flex-end; }
-.investigation dialog, #test-approval, #delete-ticket, #quick-ticket, #category-create {
+.investigation dialog, #test-approval, #delete-ticket, #quick-ticket, #category-create, #category-rename {
   width: min(30rem, 94vw);
   padding: 1.3rem;
 }
 .investigation dialog::backdrop,
-:is(#test-approval, #delete-ticket, #quick-ticket, #category-merge, #category-create)::backdrop {
+:is(#test-approval, #delete-ticket, #quick-ticket, #category-merge, #category-create, #category-rename)::backdrop {
   background: var(--backdrop);
 }
 :is(#test-approval, #delete-ticket, #quick-ticket)[open], #quick-ticket form {
@@ -2269,12 +2282,15 @@ details.dependency-review { margin-block: .6rem; }
 .settings-saved + .read-only-knowledge:has(#create-category) { margin-top: .8rem; }
 #create-category[hidden], #merge-category[hidden] { display: none; }
 #create-category { margin-bottom: .5rem; }
-#category-create .settings-label { display: block; }
-#category-create .settings-control { width: 100%; }
+#rename-category[hidden] { display: none; }
+.category-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.category-heading h2 { margin: 0; overflow-wrap: anywhere; }
+:is(#category-create, #category-rename) .settings-label { display: block; }
+:is(#category-create, #category-rename) .settings-control { width: 100%; }
 #category-merge { width: min(36rem, 94vw); padding: 1.3rem; overflow-wrap: anywhere; }
-:is(#category-create, #category-merge) h2 { font-size: 1.2rem; }
+:is(#category-create, #category-rename, #category-merge) h2 { font-size: 1.2rem; }
 #category-merge .settings-row { grid-template-columns: auto minmax(0, 1fr); }
-:is(#category-create, #category-merge) .settings-actions { margin-top: 1rem; padding-bottom: 0; }
+:is(#category-create, #category-rename, #category-merge) .settings-actions { margin-top: 1rem; padding-bottom: 0; }
 .knowledge-editor textarea[readonly] { background: var(--paper); }
 .knowledge-metrics {
   display: flex;

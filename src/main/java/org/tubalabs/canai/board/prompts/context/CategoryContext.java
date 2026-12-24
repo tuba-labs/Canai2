@@ -12,13 +12,14 @@ public record CategoryContext(CategoryDraft draft, CategoryDiscussion current) {
   private static final ObjectMapper JSON = new ObjectMapper();
 
   public String guidance() throws IOException {
-    final String name = current.aliases().canonical(draft.name());
+    final String reference = draft.reference(current.aliases());
+    final String name = current.aliases().canonical(reference);
     final boolean present = current.scan().categories().stream()
         .anyMatch(item -> item.name().equals(name));
     final String choices = current.knowledge()
         ? "MERGE needs other and survivor (exact names). DELETE removes this category alone."
         : "Knowledge is disabled. Only EDIT is available. Ignore any earlier knowledge.";
-    final String status = present && name.equals(draft.name()) ? choices
+    final String status = present && reference.equals(current.aliases().reference(name)) ? choices
         : "This category was removed or merged. Discuss only. Omit categoryChange.";
     final String selected = present ? selected(current.scan().require(name)) : "Removed";
     return """

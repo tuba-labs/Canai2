@@ -9,11 +9,12 @@ import java.util.Optional;
 import java.util.function.BiFunction;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
+import org.tubalabs.canai.app.usage.tests.TestTimingSession;
 
 record BoardTool(Tool definition, Access access,
                  BiFunction<McpTransportContext, CallToolRequest, CallToolResult> handler) {
   enum Access {
-    AUTHENTICATED, ELIGIBLE_MANAGED_RUN, IMPLEMENTATION, CREATION, PROPOSAL
+    AUTHENTICATED, ELIGIBLE_MANAGED_RUN, IMPLEMENTATION, TEST_TIMINGS, CREATION, PROPOSAL
   }
 
   void register(StatelessSyncSpecification server) {
@@ -24,6 +25,10 @@ record BoardTool(Tool definition, Access access,
     if (access == Access.IMPLEMENTATION) {
       server.addToolFilter((context, tool) ->
           !definition.name().equals(tool.name()) || implementation(context).isPresent());
+    }
+    if (access == Access.TEST_TIMINGS) {
+      server.addToolFilter((context, tool) ->
+          !definition.name().equals(tool.name()) || timings(context).isPresent());
     }
     if (access == Access.PROPOSAL) {
       server.addToolFilter((context, tool) -> !definition.name().equals(tool.name())
@@ -39,6 +44,11 @@ record BoardTool(Tool definition, Access access,
   static Optional<Scope> implementation(McpTransportContext context) {
     return BoardMcpController.scope(context)
         .filter(scope -> scope.implementation().isPresent() && run(context).isPresent());
+  }
+
+  static Optional<TestTimingSession> timings(McpTransportContext context) {
+    return BoardMcpController.scope(context).filter(scope -> run(context).isPresent())
+        .flatMap(Scope::timings);
   }
 
   static BoardTool forLeaseRun(Tool definition,

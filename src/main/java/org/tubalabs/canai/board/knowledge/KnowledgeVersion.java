@@ -43,7 +43,7 @@ public record KnowledgeVersion(String revision, KnowledgeSnapshot snapshot, List
       List<String> categories, Map<UUID, KnowledgeOrigin> origins, CategoryAliases aliases)
       throws IOException {
     final String content = JSON.writeValueAsString(new Catalog(snapshot, categories, origins,
-        aliases.targets().isEmpty() ? null : aliases));
+        aliases.equals(CategoryAliases.NONE) ? null : aliases));
     final String revision = objectId(content);
     final RepositoryFiles files = new RepositoryFiles(board);
     final Path target = path(board, revision);

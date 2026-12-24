@@ -52,15 +52,15 @@ record KnowledgePublisher(MemorySuggestionFiles files, RepositoryMemoryService a
     final KnowledgePublicationDbo publication = new KnowledgePublicationDbo(origin,
         ticket.responseVersion() + 1, merge.verified().orElseThrow(), order);
     final List<MemorySuggestionDbo> reviews = saveReviews(plan, history, origin);
-    final List<LessonDbo> lessons = new ArrayList<>();
-    for (final LessonDbo lesson : plan.lessons(origin)) {
-      if (!history.submitted(lesson)) {
-        knowledge.save(lesson);
-        lessons.add(lesson);
-      }
+    final List<LessonDbo> lessons = plan.lessons(origin).stream()
+        .filter(lesson -> !history.submitted(lesson)).toList();
+    final CategoryAliases index = approved.allocate(lessons.stream()
+        .flatMap(lesson -> lesson.categories().stream()).toList());
+    for (final LessonDbo lesson : lessons) {
+      knowledge.save(lesson.toBuilder().categories(index.references(lesson.categories())).build());
     }
     published.add(publication);
-    final MemoryCache replacement = cache.toBuilder().publications(published)
+    final MemoryCache replacement = cache.toBuilder().aliases(index).publications(published)
         .reviews(new ReviewCache(reviews)).lessons(cache.lessons().published(lessons)).build();
     knowledge.prepare(publication);
     final TicketDbo saved = store.beginManualTest(ticket);

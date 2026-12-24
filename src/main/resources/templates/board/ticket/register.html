@@ -176,7 +176,9 @@
               <textarea id="subtasks" rows="7" th:field="*{subtasks}" aria-describedby="item-help"
                         placeholder="One name per line"></textarea>
               <p id="item-help" class="settings-note">Use Description for shared instructions.
-                Paste names in order, one per line. Each gets its own commit on one branch.</p>
+                Paste names in order, one per line. Each changed item gets its own commit on the
+                same branch. Items that already meet the requirements finish with check results
+                and no commit.</p>
               <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('subtasks')}">
                 Enter shared instructions and at least one subtask.</p>
               <a class="secondary-action" th:if="${editorTicket == null && suggestion == null}"
