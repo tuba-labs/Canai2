@@ -6,6 +6,8 @@ timing:
   mode: "FRESH"
   milliseconds:
     PROMPT: 67
+    LAUNCH: 13
     FIRST_INVOCATION: 8292
     INVOCATION: 8292
-    LAUNCH: 13
+    STARTUP: 1461
+    MODEL_REQUEST: 9753
