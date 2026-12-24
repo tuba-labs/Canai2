@@ -1,9 +1,14 @@
 ticketId: "CA-261224-DNB7HQ"
 id: "4563a01b-99db-30c1-a0f8-9cce5a7fd4d6"
-source: "3c87981b5b37924c6c572a49a6a4de85d5502f3f"
+source: "2fd1d17143be076475b6d4ff0e5625291547179e"
 inputs:
   sourceBranch: "canai/CA-261224-DNB7HQ"
-  source: "3c87981b5b37924c6c572a49a6a4de85d5502f3f"
+  source: "2fd1d17143be076475b6d4ff0e5625291547179e"
   targetBranch: "test"
-  target: "343575e462354c5a400a211c579b3da1bca7e2b4"
+  target: "a8f55dd0195084e40e3afe6ce7994dd06d4278b3"
+verified: "ccc1a75ac96eeb3ccbf17293e32167215b6b6579"
+reportExchange: "98fc9e70-a050-4ea7-aa57-b7fd3876aa6e"
+implementation:
+  exchange: "98fc9e70-a050-4ea7-aa57-b7fd3876aa6e"
+  source: "2fd1d17143be076475b6d4ff0e5625291547179e"
 publicationIteration: 1
