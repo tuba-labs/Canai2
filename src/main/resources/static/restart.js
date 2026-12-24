@@ -12,7 +12,8 @@ const aiActions = '#ticket-rewrite, #model-pricing button[type=button], #send, #
   + '[data-retry-message], #compact-context, '
   + '[data-rewrite-fact], button[value=UPDATE_KNOWLEDGE], [data-ask], #category-discovery button';
 const writes = 'form[method=post] button:is([type=submit], :not([type])), '
-  + '#chat-menu button, #stop, #deploy-now, #retry-failed, #test-approval [value=retry], '
+  + '#chat-menu button, #stop, #deploy-now, #retry-failed, [data-card-retry], '
+  + '#test-approval [value=retry], #test-approval [value=confirm], '
   + '#upgrade-agent, .ticket-proposals [data-register], [data-add-category]';
 const diagnostics = connectionDiagnostics("Canai availability");
 let failures = 0;

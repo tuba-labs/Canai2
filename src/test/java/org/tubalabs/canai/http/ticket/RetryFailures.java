@@ -1,5 +1,6 @@
 package org.tubalabs.canai.http.ticket;
 
+import java.util.List;
 import java.util.Optional;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -24,7 +25,16 @@ record RetryFailures(TicketGitRepoStorage store) {
   private static final EngineChoice ENGINE = new EngineChoice("offline", null, null);
 
   TicketId implementation(String title, boolean invalid) {
-    final TicketDbo ticket = store.tickets().saveTicket(running(title)
+    return implementation(title, invalid, List.of());
+  }
+
+  TicketId implementation(String title, boolean invalid, List<TicketId> prerequisites) {
+    final TicketDraft draft = new TicketDraft(title, "", TicketPriority.MEDIUM, false,
+        ENGINE, ENGINE);
+    final TicketDbo created = store.register(draft, List.of(), List.of(), List.of(), "Tester",
+        List.of(), Optional.empty(), prerequisites);
+    final TicketDbo ticket = store.tickets().saveTicket(created.toBuilder()
+        .status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
     final TicketId id = ticket.id();
     final TicketPromptRequestDbo request = exchange(id, PromptType.IMPLEMENTATION, invalid);

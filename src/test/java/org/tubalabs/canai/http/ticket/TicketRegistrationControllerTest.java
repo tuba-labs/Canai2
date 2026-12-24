@@ -624,19 +624,22 @@ class TicketRegistrationControllerTest {
     assertThat(store.tested(id, 1)).isEmpty();
   }
 
-  @Test
-  void sequentialRegistrationAndRecovery(@Autowired MockMvc mvc,
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void sequentialRegistrationAndRecovery(boolean card, @Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
-    registerBoard("sequence", "Library", true);
-    final BoardBaseDbo board = boards.find("sequence").orElseThrow();
-    final String path = "/r/sequence/tickets";
+    final String name = card ? "sequence-card" : "sequence";
+    registerBoard(name, "Library", true);
+    final BoardBaseDbo board = boards.find(name).orElseThrow();
+    final String root = "/r/" + name + "/";
+    final String path = root + "tickets";
     final MvcResult form = mvc.perform(get(path + "/new")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Create with AI"))).andReturn();
     final String names = "Delta\r\nAlpha\r\nDelta\r\n" + "Beta\n".repeat(29997);
     final MvcResult saved = mvc.perform(submit(form, board.id()).param("priority", "HIGH")
         .param("ticketType", "SEQUENTIAL").param("title", "Update catalog")
         .param("description", "Update each unit and check its labels.").param("subtasks", names))
-        .andExpect(redirectedUrl("/r/sequence/")).andReturn();
+        .andExpect(redirectedUrl(root)).andReturn();
     final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
     final TicketGitRepoStorage store = all.forBoard(board);
     assertThat(store.subtasks().names(id).lines().toList()).isEqualTo(names.lines().toList());
@@ -650,7 +653,7 @@ class TicketRegistrationControllerTest {
         "<textarea[^>]*name=\"subtasks\"[^>]*>\\R?([^<]*)</textarea>").matcher(editor);
     assertThat(field.find()).isTrue();
     assertThat(field.group(1).lines().toList()).isEqualTo(names.lines().toList());
-    final String home = mvc.perform(get("/r/sequence/")).andExpect(status().isOk())
+    final String home = mvc.perform(get(root)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(home).containsOnlyOnce("data-board-card=\"" + id + "\"")
         .contains("1/30000", "Delta").doesNotContain("Beta");
@@ -685,6 +688,16 @@ class TicketRegistrationControllerTest {
         "Attempt 1", "Missing label", "Ask AI", ">Retry<",
         "Skip subtask", "Skip all failing subtasks after N retries", "Cancel all",
         "Stop here and merge").doesNotContain(">Cancel ticket<", "name=\"subtasks\"");
+    if (card) {
+      final SubtaskProgressDbo before = store.subtasks().progress(id);
+      final String selected = individualOnly(mvc, root, id);
+      submitCard(mvc, root, selected, "", true);
+      assertThat(store.currentRetry(id).orElseThrow().id()).isEqualTo(work.id());
+      assertThat(store.subtasks().progress(id)).isEqualTo(before.toBuilder()
+          .failure(Optional.empty()).sequence(before.sequence() + 1).build());
+      mvc.perform(get(detail)).andExpect(content().string(containsString(evidence)));
+      return;
+    }
     mvc.perform(withToken(post(detail + "/subtasks"), failure)
         .param("version", Long.toString(running.version())).param("blocker", work.id().toString())
         .param("decision", "AUTOMATIC").param("retries", "2"))
@@ -956,6 +969,7 @@ class TicketRegistrationControllerTest {
         request.id(), edited.maintenance().orElseThrow().scope());
     mvc.perform(get("/r/" + name + "/"))
         .andExpect(content().string(containsString("Approval required")))
+        .andExpect(content().string(not(containsString("data-card-retry="))))
         .andExpect(content().string(containsString("Retry failed (0)")));
     final MvcResult review = mvc.perform(get(detail).header("Host", "board.test"))
         .andExpect(status().isOk())
@@ -1404,6 +1418,75 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void retriesOneCurrentCardAndRejectsDuplicates(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("cards", "Workshop", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("cards").orElseThrow());
+    final RetryFailures failures = new RetryFailures(store);
+    final TicketId first = failures.implementation("Add keyboard shortcuts", false);
+    final TicketId second = failures.implementation("Remember sidebar width", true);
+    final TicketId merge = failures.merge("Improve search results", false);
+    final TicketId publication = failures.merge("Export project reports", true);
+    final TicketId blocked = failures.implementation("Check keyboard navigation", false,
+        List.of(first));
+    final String root = "/r/cards/";
+    final String html = mvc.perform(get(root)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(html).contains("Inspect error", "Inspect reply", "Retry failed (4)");
+    final String selected = cardRetry(html, first);
+    mvc.perform(post(root + "tickets/retry-card").param("failure", selected))
+        .andExpect(status().isForbidden());
+    submitCard(mvc, root, cardRetry(html, blocked), "", false);
+    when(workers.activeTickets("cards")).thenReturn(Set.of(first));
+    submitCard(mvc, root, selected, "", false);
+    when(workers.activeTickets("cards")).thenReturn(Set.of());
+    final UUID attempt = store.blocker(first).orElseThrow().reference();
+    submitCard(mvc, root, selected.replace(attempt.toString(), UUID.randomUUID().toString()),
+        "", false);
+    final long version = store.metadata(first).version();
+    submitCard(mvc, root, selected.replace(":" + version + ":", ":" + (version + 1) + ":"),
+        "", false);
+    assertThat(store.currentRetry(first)).isEmpty();
+    submitCard(mvc, root, selected, "", true);
+    submitCard(mvc, root, selected, "", false);
+    assertThat(store.metadata(first).version()).isEqualTo(version + 1);
+    assertThat(store.currentRetry(first).orElseThrow().id()).isEqualTo(attempt);
+    assertThat(store.currentRetry(second)).isEmpty();
+    assertThat(store.currentRetry(blocked)).isEmpty();
+    mvc.perform(get(root)).andExpect(content().string(not(containsString(
+        "data-card-retry=\"" + first + ":"))));
+    for (final TicketId id : List.of(second, merge, publication)) {
+      final UUID current = store.blocker(id).orElseThrow().reference();
+      submitCard(mvc, root, cardRetry(html, id), "", true);
+      assertThat(store.currentRetry(id).orElseThrow().id()).isEqualTo(current);
+    }
+  }
+
+  private static String cardRetry(String html, TicketId id) {
+    final Matcher button = Pattern.compile("data-card-retry=\"(" + id + ":[^\"]+)\"")
+        .matcher(html);
+    assertThat(button.find()).isTrue();
+    return button.group(1);
+  }
+
+  private static String individualOnly(MockMvc mvc, String root, TicketId id) throws Exception {
+    final String html = mvc.perform(get(root)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(html).contains("Retry failed (0)").doesNotContain("data-retry=\"");
+    final String selected = cardRetry(html, id);
+    mvc.perform(withToken(post(root + "tickets/retry-failed")).param("selected", selected))
+        .andExpect(content().string(containsString("\"skipped\":1")));
+    return selected;
+  }
+
+  private static void submitCard(MockMvc mvc, String root, String selected, String confirmation,
+      boolean queued) throws Exception {
+    mvc.perform(withToken(post(root + "tickets/retry-card")).param("failure", selected)
+            .param("recoveryConfirmation", confirmation)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(queued ? "\"queued\":[\"" : "\"skipped\":1")));
+  }
+
+  @Test
   void retriesOnlyConfirmedFailuresAndKeepsPublicationHistory(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("outage", "Workshop", true);
@@ -1787,6 +1870,13 @@ class TicketRegistrationControllerTest {
     assertThat(rows).containsSubsequence("Invalid reply", "REPLY_SCHEMA_INVALID", "private work",
         "Cancel", "Failed", "private cleanup failure", "HARNESS_UNAVAILABLE")
         .doesNotContain("private reply", "private prompt", "private cleanup<", "private session");
+    mvc.perform(get("/r/explain/")).andExpect(content().string(containsString("Inspect cleanup")))
+        .andExpect(content().string(containsString(">Retry cleanup</button>")));
+    submitCard(mvc, "/r/explain/", individualOnly(mvc, "/r/explain/", id), "", true);
+    assertThat(store.cancellations().current(id).orElseThrow().state()).isEqualTo(State.QUEUED);
+    assertThat(store.retry(id, cleanup.id()).orElseThrow().operation())
+        .isEqualTo(PromptType.CANCEL);
+    assertThat(store.retry(id, request.id())).isEmpty();
   }
 
   @Test
@@ -1817,12 +1907,13 @@ class TicketRegistrationControllerTest {
     assertThat(store.metadata(id).releaseCandidate().orElseThrow().commitId()).isEqualTo(commit);
   }
 
-  @Test
-  void reviewsPublicationRecoveryWithoutStartingWork(@Autowired MockMvc mvc,
+  @ParameterizedTest
+  @ValueSource(strings = {"recover", "recover-card"})
+  void reviewsPublicationRecoveryWithoutStartingWork(String name, @Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings) throws Exception {
-    registerBoard("recover", "Workshop", true);
-    final BoardBaseDbo board = boards.find("recover").orElseThrow();
+    registerBoard(name, "Workshop", true);
+    final BoardBaseDbo board = boards.find(name).orElseThrow();
     settings.saveBoardSettings(board, BoardSettingsDbo.builder().markReadyByDefault(true).build());
     final TicketGitRepoStorage store = all.forBoard(board);
     final EngineChoice engine = new EngineChoice("codex", null, null);
@@ -1846,11 +1937,12 @@ class TicketRegistrationControllerTest {
         .completed("private log").uncertainty("private environment").build();
     store.recordWorkFailure(new TicketWorkFailureDbo(id, request.id(), "Push failed",
         TicketWorkFailureDbo.Kind.VERIFICATION), Optional.of(evidence));
-    final String path = "/r/recover/tickets/";
+    final String root = "/r/" + name + "/";
+    final String path = root + "tickets/";
     final MvcResult original = mvc.perform(get(path + id)).andExpect(status().isOk()).andReturn();
     final String reference = original.getModelAndView().getModel()
         .get("recoveryRequest").toString();
-    mvc.perform(get("/r/recover/"))
+    mvc.perform(get(root))
         .andExpect(content().string(containsString(path + "new?recovery=" + reference)));
     final MvcResult review = mvc.perform(get(path + "new").param("recovery", reference))
         .andExpect(status().isOk()).andReturn();
@@ -1883,7 +1975,11 @@ class TicketRegistrationControllerTest {
     final TicketDbo saved = store.tickets().find(registered).orElseThrow();
     assertThat(saved.text()).isEqualTo("Reviewed investigation");
     assertThat(saved.ready()).isFalse();
-    mvc.perform(get("/r/recover/")).andExpect(status().isOk())
+    final String root = "/r/" + board.id() + "/";
+    mvc.perform(get(root)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Recovery is still open")))
+        .andExpect(content().string(matchesPattern(
+            "(?s).*<button[^>]*disabled[^>]*>Retry</button>.*")))
         .andExpect(content().string(containsString(path + registered + "#recovery-")))
         .andExpect(content().string(not(containsString("Draft recovery ticket"))));
     mvc.perform(get(path + registered)).andExpect(status().isOk())
@@ -1896,11 +1992,13 @@ class TicketRegistrationControllerTest {
         .andExpect(status().isConflict());
     assertThat(store.history().allIds()).hasSize(2);
     assertThat(store.metadata(ticket.id()).ready()).isFalse();
-    confirmRecovery(mvc, store, path, ticket, attempt, saved, paused);
+    submitCard(mvc, root, individualOnly(mvc, root, ticket.id()), "", false);
+    confirmRecovery(mvc, store, root, ticket, attempt, saved, paused);
   }
 
-  private static void confirmRecovery(MockMvc mvc, TicketGitRepoStorage store, String path,
+  private static void confirmRecovery(MockMvc mvc, TicketGitRepoStorage store, String root,
       TicketDbo ticket, UUID attempt, TicketDbo saved, MvcResult paused) throws Exception {
+    final String path = root + "tickets/";
     final TicketId registered = saved.id();
     final UUID plan = UUID.randomUUID();
     final TicketDbo running = store.advanceMaintenance(saved.toBuilder()
@@ -1915,7 +2013,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("name=\"recoveryConfirmation\"")))
         .andExpect(content().string(containsString(">Retry</button>"))).andReturn();
     final String retry = path + ticket.id() + "/execution-error/" + attempt + "/retry";
-    mvc.perform(get("/r/recover/"))
+    mvc.perform(get(root))
         .andExpect(content().string(containsString("Draft another recovery ticket")))
         .andExpect(content().string(containsString("." + attempt + ".1")))
         .andExpect(content().string(containsString("Retry failed (0)")));
@@ -1924,6 +2022,17 @@ class TicketRegistrationControllerTest {
     assertThat(store.metadata(ticket.id()).ready()).isFalse();
     final String confirmation = store.recoveries().latest(ticket.id(), attempt)
         .orElseThrow().confirmation().orElseThrow();
+    if (root.equals("/r/recover-card/")) {
+      mvc.perform(get(root)).andExpect(content().string(
+          containsString("data-confirmation=\"" + confirmation + "\"")));
+      final String selected = individualOnly(mvc, root, ticket.id());
+      submitCard(mvc, root, selected, "", false);
+      submitCard(mvc, root, selected, confirmation + ".old", false);
+      assertThat(store.metadata(ticket.id()).ready()).isFalse();
+      submitCard(mvc, root, selected, confirmation, true);
+      assertThat(store.currentRetry(ticket.id()).orElseThrow().id()).isEqualTo(attempt);
+      return;
+    }
     mvc.perform(withToken(post(retry), verified).param("version", version)
         .param("recoveryConfirmation", confirmation)).andExpect(status().is3xxRedirection());
     assertThat(store.metadata(ticket.id()).ready()).isTrue();
@@ -2617,7 +2726,8 @@ class TicketRegistrationControllerTest {
     final String html = page.getResponse().getContentAsString();
     mvc.perform(get("/r/regions/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Retry failed (0)")))
-        .andExpect(content().string(containsString("AI tests failed")));
+        .andExpect(content().string(containsString("AI tests failed")))
+        .andExpect(content().string(not(containsString("data-card-retry="))));
     mvc.perform(get(detail + "/advice/" + revision.exchange())).andExpect(status().isOk());
     assertThat(html).containsSubsequence("AI tests failed", "Reset the cache", "Ask AI",
         "Revise and resend", "Merge despite failures", "Cancel ticket");
@@ -4168,7 +4278,8 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(containsString(">Ready</span>"))))
         .andReturn().getResponse().getContentAsString();
     final String ticketLink = "href=\"" + ticketPath + "\"";
-    assertThat(parkedBoard).containsOnlyOnce(ticketLink).doesNotContain("<progress")
+    assertThat(parkedBoard).containsOnlyOnce(ticketLink)
+        .doesNotContain("<progress", "data-card-retry=")
         .contains("data-blocker=\"" + request.id() + "\"")
         .containsPattern("<section[^>]*data-stage=\"NEEDS_INPUT\"[^>]*>\\s*"
             + "<div class=\"lane-heading\">\\s*<h2[^>]*>Needs input \\(1\\)</h2>\\s*"

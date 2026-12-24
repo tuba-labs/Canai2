@@ -132,9 +132,9 @@ async function updateBoard(html, current) {
     else if (!current.isEqualNode(replacement)) current.replaceWith(replacement);
   }
   refreshWhip();
-  if (ticketMenu ||
+  if (ticketMenu || focused.startsWith("retry-") ||
       ["running-toggle", "toggle-investigations", "whip-toggle", "deploy-now", "candidate-filter",
-        "retry-failed", "quick-register"]
+        "quick-register"]
         .includes(focused)) {
     document.getElementById(focused)?.focus({ preventScroll: true });
   }

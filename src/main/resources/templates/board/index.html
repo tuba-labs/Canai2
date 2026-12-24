@@ -13,11 +13,16 @@
     <h2 id="approval-title">Approve all goals?</h2>
     <p id="approval-status" role="status"></p>
     <ul hidden></ul>
+    <label class="settings-toggle" hidden data-recovery-confirm>
+      <input type="checkbox" required>
+      <span th:replace="~{fragments/recovery :: attestation}"></span>
+    </label>
     <div class="ticket-feedback-actions">
       <button class="secondary-action" type="button" value="cancel" autofocus>Cancel</button>
       <button class="secondary-action" type="button" value="unanswered">Unanswered only</button>
       <button class="primary-action" type="button" value="all">Approve all goals</button>
       <button class="primary-action" type="button" value="retry" hidden>Queue retries</button>
+      <button class="primary-action" type="button" value="confirm" hidden>Confirm and retry</button>
       <button class="primary-action" type="button" value="done" hidden>Back to board</button>
     </div>
   </dialog>
