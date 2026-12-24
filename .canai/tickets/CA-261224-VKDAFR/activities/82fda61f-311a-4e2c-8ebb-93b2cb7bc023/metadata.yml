@@ -1,0 +1,10 @@
+ticketId: "CA-261224-VKDAFR"
+id: "82fda61f-311a-4e2c-8ebb-93b2cb7bc023"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "481e26f0-dc0a-4eed-88dc-bf1c63d4ca82"
+interval:
+  startMs: 0
+  endMs: 8648
+  activity: "OTHER"
+  source: "UNREPORTED"

@@ -1,1 +1,1 @@
-Align plan decisions in ticket creation, backlog planning, YOLO and maintenance reviews
+Update board filters, quick registration, board connection and setup

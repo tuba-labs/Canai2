@@ -1,1 +1,1 @@
-Return bounded backlog edits in the reply. Have Canai apply them through existing services within the approved targets, values and cumulative limit, without requiring edit_backlog_ticket.
+Inline selected Product facts in full. Supply IDs and summaries for all other selected Product entries and Lessons. Let the AI decide whether to fetch full text at the pinned revision across ticket and investigation prompts.
