@@ -1,1 +1,1 @@
-Update Investigation context, ticket creation and review controls
+Align app settings, board settings, hooks, publishing and prompt controls
