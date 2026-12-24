@@ -1,0 +1,20 @@
+ticketId: "CA-261224-5CDYAG"
+id: "13263abd-0b8a-47ed-85b4-847cf066a7bf"
+successfullyCalled: true
+timestamp: "2026-12-24T00:25:14.5513718Z"
+tokenUse:
+  inputTokens: 1863405
+  cachedInputTokens: 1811363
+  outputTokens: 7082
+sessionId: "01a2a565-e2a6-7d33-b42c-309e58ce8920"
+timing:
+  elapsedMs: 667523
+  testMs: 0
+  commandMs: 44034
+  modelMs: 244724
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.42416120"

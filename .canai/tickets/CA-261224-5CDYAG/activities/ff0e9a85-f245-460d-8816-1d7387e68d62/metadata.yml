@@ -1,0 +1,10 @@
+ticketId: "CA-261224-5CDYAG"
+id: "ff0e9a85-f245-460d-8816-1d7387e68d62"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "13263abd-0b8a-47ed-85b4-847cf066a7bf"
+interval:
+  startMs: 482764
+  endMs: 493566
+  activity: "CODING"
+  source: "REPORTED"
