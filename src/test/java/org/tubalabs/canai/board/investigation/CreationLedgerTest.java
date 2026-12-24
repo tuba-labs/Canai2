@@ -3,13 +3,16 @@ package org.tubalabs.canai.board.investigation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.IntStream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.CardColor;
@@ -27,46 +30,13 @@ import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.TicketWork;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Origin;
-import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
-import org.tubalabs.canai.integration.ai.AIEffort;
-import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
 
 @Tag("automated-integration")
-class CreationLedgerTest extends TicketRepositoryFixture {
-  private static final EngineChoice CODER = new EngineChoice("second", new AIModel("code"),
-      AIEffort.LOW);
-  private final UUID turn = UUID.randomUUID();
-  private Conversation chat;
-
-  private TicketCreation order(int maximum, boolean ready) throws IOException {
-    return order(new TicketOrder(true, maximum, ready, true, false, ENGINE, CODER));
-  }
-
-  private TicketCreation order(TicketOrder order, Assignment... assignments) throws IOException {
-    final InvestigationStore investigations = new InvestigationStore(checkout);
-    final InvestigationDbo header = investigations.create("Trees");
-    final TurnDbo message = new TurnDbo(header.id(), turn, 1, Kind.BREAKDOWN, CLOCK.instant(),
-        Optional.empty(), Optional.empty(), Optional.of(order));
-    final ExchangeDbo plan = ExchangeDbo.begin(turn, 1).toBuilder()
-        .status(ExchangeDbo.Status.COMPLETED).build();
-    chat = new Conversation(header, List.of(new Conversation.Turn(message, "", List.of(), plan,
-        "Estimated tickets: 1000", List.of(), List.of(), List.of(), List.of(plan), List.of(),
-        Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
-        List.of(assignments), List.of(), List.of())));
-    final TicketCreation creation = investigations.creation(chat, turn);
-    creation.save(creation.read().toBuilder().status(Status.RUNNING).user("Reviewer").build());
-    return creation;
-  }
-
-  private static Draft draft(int n, Integer... links) {
-    return new Draft(n, "Tree " + n, "Model tree " + n, List.of("Four seasons"),
-        List.of("Trees"), List.of(), List.of(links));
-  }
-
+class CreationLedgerTest extends CreationOrderFixture {
   private static CreationBatch batch(Draft... drafts) {
     return new CreationBatch(List.of(drafts), "More trees", false);
   }
@@ -293,29 +263,56 @@ class CreationLedgerTest extends TicketRepositoryFixture {
 
   @Test
   void thousandTicketsInFortyBatchesWithNoReviewGraph() throws IOException {
-    final TicketCreation creation = order(1000, false);
-    final CreationLedger ledger = creation.ledger(store);
-    for (int first = 1; first <= 1000; first += 25) {
-      final CreationStateDbo before = creation.read();
-      final List<Draft> drafts = IntStream.range(first, first + 25)
-          .mapToObj(n -> n == 1 ? draft(n) : draft(n, 1)).toList();
-      ledger.stage(before, new CreationBatch(drafts, first == 976 ? "" : "Continue",
-          first == 976));
-      ledger.publish(before);
+    try (final FileSystem memory = Jimfs.newFileSystem(Configuration.unix())) {
+      checkout = Files.createDirectory(memory.getPath("/checkout"));
+      open();
+      checkThousandTickets();
     }
-    assertThat(creation.read().status()).isEqualTo(Status.COMPLETE);
-    assertThat(creation.read().registered()).isEqualTo(1000);
-    assertThat(creation.receipts()).hasSize(1000);
-    final TicketId first = ledger.page(1).getFirst().id();
-    assertThat(ledger.page(976)).hasSize(25).allSatisfy(entry ->
-        assertThat(entry.prerequisites()).containsExactly(first));
-    assertThat(store.tickets().listActive()).hasSize(1000).allSatisfy(ticket -> {
-      assertThat(ticket.ready()).isFalse();
-      assertThat(ticket.suggestedDesignEngine()).isEqualTo(ENGINE);
-      assertThat(ticket.suggestedImplementationEngine()).isEqualTo(CODER);
-      assertThat(ticket.skipDesign()).isTrue();
-      assertThat(ticket.aiTests()).isFalse();
-    }).extracting(TicketMetadata::title).doesNotHaveDuplicates();
+  }
+
+  @Test
+  void recoversAcrossThePageBoundaryWithoutRepeatingEitherBatch() throws IOException {
+    final TicketCreation creation = order(26, false);
+    final CreationLedger ledger = creation.ledger(store);
+    final CreationStateDbo initial = creation.read();
+    ledger.stage(initial, trees(1, false));
+    ledger.publish(initial);
+    final List<CreationLedger.Entry> first = ledger.page(1);
+    assertThat(first).hasSize(25);
+
+    open();
+    final TicketCreation resumed = new InvestigationStore(checkout).creation(chat, turn);
+    final CreationStateDbo next = resumed.read();
+    assertThat(next.registered()).isEqualTo(25);
+    assertThat(next.status()).isEqualTo(Status.RUNNING);
+    assertThat(next.remaining()).isEqualTo("Continue");
+    final CreationLedger second = resumed.ledger(store);
+    assertThat(second.page(1)).isEqualTo(first);
+    second.stage(next, new CreationBatch(List.of(draft(26, 1, 25)), "", true));
+
+    open();
+    final TicketCreation restarted = new InvestigationStore(checkout).creation(chat, turn);
+    final CreationLedger recovery = restarted.ledger(store);
+    assertThat(recovery.recover(restarted.read())).isTrue();
+    final CreationStateDbo complete = restarted.read();
+    assertThat(complete.status()).isEqualTo(Status.COMPLETE);
+    assertThat(complete.registered()).isEqualTo(26);
+    assertThat(recovery.recover(complete)).isFalse();
+    assertThatThrownBy(() -> recovery.stage(next, batch(draft(26))))
+        .isInstanceOf(InvestigationConflict.class);
+
+    open();
+    final TicketCreation saved = new InvestigationStore(checkout).creation(chat, turn);
+    final CreationLedger checked = saved.ledger(store);
+    assertThat(checked.recover(saved.read())).isFalse();
+    assertThat(saved.receipts()).hasSize(26);
+    assertThat(store.tickets().listActive()).hasSize(26);
+    assertThat(checked.page(1)).isEqualTo(first);
+    assertThat(checked.page(26)).singleElement().satisfies(entry -> {
+      assertThat(entry.number()).isEqualTo(26);
+      assertThat(entry.prerequisites()).containsExactlyInAnyOrder(first.getFirst().id(),
+          first.getLast().id());
+    });
   }
 
   @Test

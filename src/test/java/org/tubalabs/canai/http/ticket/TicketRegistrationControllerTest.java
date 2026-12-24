@@ -56,6 +56,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.annotation.DirtiesContext;
@@ -65,11 +66,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.validation.BeanPropertyBindingResult;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperations;
 import org.tubalabs.canai.app.notification.delivery.DeliveryHistory;
@@ -158,6 +161,7 @@ import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
@@ -184,12 +188,14 @@ import org.tubalabs.canai.integration.notification.Notification;
 @Tag("automated-integration")
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(InMemoryBoards.class)
 class TicketRegistrationControllerTest {
   private static final long STEP_START_MS = 1797768000000L;
   private static final String DEFAULT_PRIORITY = priorityOption("Medium", "↑↑", true);
 
   @TempDir
   static Path runtime;
+  private Path boardsDirectory;
 
   @MockitoBean
   StartupChecks startup;
@@ -222,7 +228,8 @@ class TicketRegistrationControllerTest {
   }
 
   @BeforeEach
-  void ready() {
+  void ready(@Autowired BoardBaseService boards) {
+    boardsDirectory = boards.boardsDirectory();
     when(startup.ready()).thenReturn(true);
   }
 
@@ -270,7 +277,8 @@ class TicketRegistrationControllerTest {
   @Test
   void quickRegistrationUsesOnlyTypeTitleAndBoardDefaults(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
-      @Autowired BoardSettingsManager settings) throws Exception {
+      @Autowired BoardSettingsManager settings, @Autowired HarnessRegistry harnesses)
+      throws Exception {
     registerBoard("quick", "Quick", true);
     final BoardBaseDbo board = boards.find("quick").orElseThrow();
     final String home = "/r/quick/";
@@ -290,9 +298,17 @@ class TicketRegistrationControllerTest {
         "name=\"title\"").doesNotContain("value=\"YOLO\"");
     mvc.perform(post(path).param("title", "Title").param("ticketType", "IMPLEMENTATION"))
         .andExpect(status().isForbidden());
-    for (final String title : List.of(" ", "One\nTwo", "A".repeat(513))) {
-      mvc.perform(withToken(post(path), page).param("title", title)
-          .param("ticketType", "IMPLEMENTATION")).andExpect(status().isBadRequest());
+    mvc.perform(withToken(post(path), page).param("title", " ")
+        .param("ticketType", "IMPLEMENTATION")).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Enter a title on one line.")));
+    final BoardSettingsDbo defaults = settings.loadTicketDefaults(board);
+    for (final String title : List.of("One\nTwo", "A".repeat(513))) {
+      final TicketRegistrationForm form = TicketRegistrationForm.newTicket(title,
+          "IMPLEMENTATION", defaults);
+      final BeanPropertyBindingResult errors = new BeanPropertyBindingResult(form, "form");
+      assertThat(form.draft(errors, harnesses, defaults.suggestedDesignEngine(),
+          defaults.suggestedImplementationEngine(), "", false)).isEmpty();
+      assertThat(errors.hasFieldErrors("title")).isTrue();
     }
     mvc.perform(withToken(post(path), page).param("title", "Title")
         .param("ticketType", "RELEASE_CANDIDATE")).andExpect(status().isBadRequest());
@@ -3501,7 +3517,7 @@ class TicketRegistrationControllerTest {
     registerBoard("choices", "Choices", true);
     final BoardBaseDbo board = boards.find("choices").orElseThrow();
     final Path memories = Files.createDirectories(
-        runtime.resolve("boards/choices/checkout/.canai/memories"));
+        boardsDirectory.resolve("choices/checkout/.canai/memories"));
     Files.writeString(memories.resolve("build.md"), "Build\nRun the tests.");
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
         .suggestedDesignEngine(Optional.of(
@@ -3925,7 +3941,7 @@ class TicketRegistrationControllerTest {
     final String suffix = "x".repeat(51);
     final TicketDbo original = initial.toBuilder()
         .branchName("canai/" + initial.id() + "_" + suffix).build();
-    final Path metadata = runtime.resolve("boards/branches/board/.canai/tickets")
+    final Path metadata = boardsDirectory.resolve("branches/board/.canai/tickets")
         .resolve(original.id().value()).resolve("ticket.yml");
     Files.write(metadata, TicketYaml.bytes(original.metadata()));
     all.refresh(boards.find("branches").orElseThrow());
@@ -4475,8 +4491,8 @@ class TicketRegistrationControllerTest {
         .param("ticketToken", token);
   }
 
-  private static void registerBoard(String id, String name, boolean checkout) throws IOException {
-    final Path board = Files.createDirectories(runtime.resolve("boards").resolve(id));
+  private void registerBoard(String id, String name, boolean checkout) throws IOException {
+    final Path board = Files.createDirectories(boardsDirectory.resolve(id));
     Files.writeString(board.resolve("settings.yml"), """
         id: %s
         name: %s
