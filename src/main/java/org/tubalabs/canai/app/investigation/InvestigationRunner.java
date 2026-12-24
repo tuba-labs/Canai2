@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.context.RepositoryContexts;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.ticket.edit.DraftEditing;
@@ -70,6 +71,7 @@ public class InvestigationRunner {
   private final BoardMemoryManager memories;
   private final DraftEditing editing;
   private final ExportStorage exports;
+  private final RepositoryContexts contexts;
 
   record Updates(Consumer<HarnessProgress> progress, HarnessRequest.ResponseText responseText,
                  Runnable discard, PreparationTimer timer) {
@@ -178,10 +180,13 @@ public class InvestigationRunner {
         turn.automatic() ? "Planning tickets…" : fork ? "Drafting tickets…"
             : interview ? "Checking requirements…"
             : "Investigating " + branch + "…"));
-    final HarnessRequest request = new HarnessRequest(choice, rendered.text(), checkout, directory,
+    final HarnessRequest ordinary = new HarnessRequest(choice, rendered.text(), checkout, directory,
         HarnessRequest.Access.READ_ONLY, updates.progress(),
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()))
         .toBuilder().timer(Optional.of(updates.timer())).build();
+    final HarnessRequest request = turn.sequence() == 1 && !interview && !fork && thread.isEmpty()
+        ? ordinary.toBuilder().repositoryFork(contexts.fork(board, ordinary, Optional.of(commit))).build()
+        : ordinary;
     final HarnessResult result;
     if (!interview && harness.supportsBoardMcp()) {
       try (final ProposalSession session = new ProposalSession(board, chat, tickets, settings,

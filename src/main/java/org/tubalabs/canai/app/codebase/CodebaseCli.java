@@ -28,8 +28,12 @@ class CodebaseCli {
           "--format", "json", "--limit", "30", "--name-pattern",
           query.symbol().replace(".", "\\.").replace("$", "\\$"));
     }
+    return graph(project, query.statement());
+  }
+
+  JsonNode graph(CodebaseProject project, String statement) throws IOException {
     return run(project, 30, "cli", "--quiet", "--json", "query_graph", "--project", "canai",
-        "--format", "json", "--query", query.statement());
+        "--format", "json", "--query", statement);
   }
 
   private JsonNode run(CodebaseProject project, int seconds, String... args) throws IOException {

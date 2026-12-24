@@ -19,6 +19,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.RepositoryBaseline;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
@@ -119,7 +120,19 @@ public class CodexHarness implements Harness {
   }
 
   @Override
-  public HarnessRun start(HarnessRequest request) throws AgentException {
+  public int contextWindow(EngineChoice choice) {
+    return choice.mode() == null ? 0 : models.window(choice.mode().modelName());
+  }
+
+  @Override
+  public Optional<RepositoryBaseline> warm(EngineChoice choice, String map) {
+    return new CodexRepository(cli, json, models.home()).warm(choice, map);
+  }
+
+  @Override
+  public HarnessRun start(HarnessRequest original) throws AgentException {
+    final HarnessRequest request = original.repositoryFork().isEmpty() ? original
+        : new CodexRepository(cli, json, models.home()).prepare(original);
     if (request.access() == Access.REPOSITORY_CLEANUP) {
       throw new AgentException("The Codex adapter does not support repository cleanup.");
     }

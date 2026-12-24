@@ -10,6 +10,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.context.RepositoryContexts;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.restart.RestartPendingException;
@@ -21,6 +22,7 @@ class CodebaseSchedule {
   private final RestartAdmission admission;
   private final BoardBaseService boards;
   private final CodebaseMemory memory;
+  private final RepositoryContexts contexts;
   private final AtomicBoolean running = new AtomicBoolean();
 
   @Scheduled(fixedDelay = 30000, initialDelay = 5000)
@@ -40,6 +42,7 @@ class CodebaseSchedule {
             for (final BoardBaseDbo board : registered) {
               try (final Permit task = admission.interruptibleBackground()) {
                 memory.refresh(board);
+                contexts.refresh(board);
                 if (Thread.currentThread().isInterrupted()) {
                   return;
                 }

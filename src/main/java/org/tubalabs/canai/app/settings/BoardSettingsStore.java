@@ -51,6 +51,20 @@ class BoardSettingsStore {
         .publishBlog(false).includeBlogDetails(false).build());
   }
 
+  ContextSettingsDbo context(BoardBaseDbo board) throws IOException {
+    return yaml.load(contextFile(board), ContextSettingsDbo.class)
+        .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()))
+        .orElseGet(() -> ContextSettingsDbo.defaults(board.gitPath()));
+  }
+
+  void context(BoardBaseDbo board, ContextSettingsDbo value) throws IOException {
+    yaml.save(contextFile(board), value);
+  }
+
+  private Path contextFile(BoardBaseDbo board) throws IOException {
+    return boards.sourceCheckoutDirectory(board).resolveSibling("repository-context.yml");
+  }
+
   CodebaseSettingsDbo codebase(BoardBaseDbo board) throws IOException {
     return yaml.load(codebaseFile(board), CodebaseSettingsDbo.class)
         .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()))

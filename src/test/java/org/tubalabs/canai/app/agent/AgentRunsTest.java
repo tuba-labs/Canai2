@@ -44,6 +44,8 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.RepositoryBaseline;
+import org.tubalabs.canai.integration.ai.RepositoryFork;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
@@ -90,6 +92,36 @@ class AgentRunsTest {
         OffsetDateTime.parse("2026-12-21T00:00:00Z"), Optional.empty());
     return new RunSubmission(board, exchange, root.toString(), root.resolve(run.toString())
         .toString(), Access.READ_ONLY, Operation.PROMPT, budget);
+  }
+
+  @Test
+  void implementationForkKeepsWorkspaceAndReservationAcrossHandover() throws Exception {
+    when(harness.id()).thenReturn("codex");
+    final AgentRuns managed = open();
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketPromptRequestDbo exchange = new TicketPromptRequestDbo(
+        new TicketId("CA-261220-ABC234"), id, PromptType.MICRO_IMPLEMENTATION, "ticket only",
+        engine, OffsetDateTime.now(), Optional.empty());
+    final RepositoryFork fork = new RepositoryFork(
+        new RepositoryBaseline(UUID.randomUUID(), "local", "receipt"), "changes");
+    final HarnessRequest work = new HarnessRequest(engine, exchange.message(), root.resolve("work"),
+        root.resolve("output"), Access.WORKSPACE_WRITE).toBuilder()
+        .operation(Operation.IMPLEMENTATION).repositoryFork(Optional.of(fork)).build();
+    final String payload = AgentJson.encode(RunSubmission.of(board, exchange, work,
+        Duration.ofMinutes(1)));
+    final RunSubmission input = AgentJson.decode(payload, RunSubmission.class);
+    managed.submit(input);
+    managed.submit(input);
+    final ArgumentCaptor<HarnessRequest> started = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(started.capture());
+    assertThat(started.getValue().workspace()).isEqualTo(work.workspace());
+    assertThat(started.getValue().repositoryFork()).contains(fork);
+    assertThat(started.getValue().access()).isEqualTo(Access.WORKSPACE_WRITE);
+    assertThat(started.getValue().prompt()).isEqualTo(exchange.message());
+    completion.complete(new HarnessResult("result", Optional.empty(), Optional.empty()));
+    await().until(() -> managed.inspect(id).result().isPresent());
+    assertThat(open().submit(input).result()).isPresent();
+    verify(harness).start(any());
   }
 
   @Test

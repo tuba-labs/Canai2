@@ -227,6 +227,28 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void repositoryDetailSurvivesReloadWithoutChangingIndexing(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = registerBoard();
+    final String path = BOARD_SETTINGS + "/context";
+    final MvcResult initial = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(model().attribute("contextDetail", "MAXIMUM"))
+        .andExpect(model().attribute("contextTokens", 64000))
+        .andExpect(content().string(containsString("Only filenames are available."))).andReturn();
+    mvc.perform(submit(initial, path).param("detail", "FILES").param("tokens", "0"))
+        .andExpect(status().isBadRequest()).andExpect(model().attribute("contextError", true));
+    mvc.perform(submit(initial, path).param("detail", "FILES").param("tokens", "2000"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS + "#codebase"));
+    mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(model().attribute("contextDetail", "FILES"))
+        .andExpect(model().attribute("contextTokens", 2000));
+    assertThat(settings.codebaseEnabled(board)).isFalse();
+    assertThat(settings.context(board.toBuilder().gitPath("other").build()).tokens())
+        .isEqualTo(64000);
+  }
+
+  @Test
   void codebaseOptInIsLocalAndSurvivesReload(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings) throws Exception {
     when(startup.ready()).thenReturn(true);

@@ -426,7 +426,7 @@ class BoardTicketEngineTest {
     testing = new TestingOperations(boards, settings, runtime, dependencies, git, merges);
     runner = new TicketHarnessRunner(harnesses, files, boards, progress, runs,
         new TicketSessionStore(runtime, RepositoryYaml.builder().build()), testing,
-        new TicketKnowledgeUsage(memories));
+        new TicketKnowledgeUsage(memories), mock(org.tubalabs.canai.app.context.RepositoryContexts.class));
     final TicketStepAttempts attempts = new TicketStepAttempts(prompts,
         new TicketClassification(memories, settings, prompts, runner), runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);

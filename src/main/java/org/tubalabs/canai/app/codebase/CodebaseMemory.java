@@ -137,6 +137,18 @@ public class CodebaseMemory {
     return response;
   }
 
+  public JsonNode calls(BoardBaseDbo board, String revision) throws IOException {
+    final State state = ready(board);
+    if (!state.revision.equals(revision)) {
+      throw new IOException("Wrong index revision.");
+    }
+    final JsonNode result = runtime.calls(state.project);
+    if (ready(board) != state) {
+      throw new IOException("Index changed.");
+    }
+    return result;
+  }
+
   public byte[] explore(BoardBaseDbo board, String route, byte[] body) throws IOException {
     final State state = ready(board);
     final byte[] result = runtime.read(board, state.project, route, body);
