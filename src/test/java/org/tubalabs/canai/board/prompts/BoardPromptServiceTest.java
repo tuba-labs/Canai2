@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.tubalabs.canai.board.investigation.CategoryDraft;
+import org.tubalabs.canai.board.knowledge.audit.AuditFinding;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
@@ -176,14 +177,39 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           "Skip incidental implementation choices and ticket summaries",
           "Never infer a broader requirement from a specific decision without supporting evidence");
       if (prompt == promptsWithSuggestions.getLast()) {
-        assertThat(prompt.text()).doesNotContain("PRODUCT", "## Regular review only");
+        assertThat(prompt.text()).doesNotContain("PRODUCT", "## Regular review only",
+            catalog.productCriteria());
       } else {
-        assertThat(prompt.text().replaceAll("\\s+", " ")).contains("verbatim `quote`",
-            "`source` reference", "`justification`", "Never infer broader intent",
-            "durable product behaviour, requirements and their rationale",
+        assertThat(prompt.text()).containsOnlyOnce(catalog.productCriteria());
+        assertThat(prompt.text().replaceAll("\\s+", " ")).contains(
+            "domain rules, user expectations and exceptions", "rebuilt from scratch",
+            "explicit choices between user-visible outcomes", "Default to no Product proposal",
+            "verbatim `quote`", "`source` reference", "In `justification`, name the plausible "
+                + "alternative", "explain how the quote rules it out", "Never infer broader intent",
             "Distinguish observed behaviour from confirmed intent");
       }
     }
+  }
+
+  @Test
+  void auditSeparatesAccurateRecoveryMechanicsFromDomainDecisions() throws IOException {
+    final String entry = "Reuse completed reviews after restart. Register each batch only once.";
+    final RenderedPrompt audit = prompts.render(PromptType.KNOWLEDGE_AUDIT,
+        new PromptInput.Audit(entry, 199));
+    assertThat(audit.text()).containsOnlyOnce(catalog.productCriteria())
+        .contains("name in `reason` the plausible", "NEITHER and DELETE", entry)
+        .doesNotContain("`justification`", "verbatim `quote`");
+    final PromptReply.Audit result = (PromptReply.Audit) audit.validateReply("""
+        {"findings":[{"entry":"712d756d-5f94-4180-86c8-fc6c6bae31da","action":"DELETE",
+          "role":"NEITHER","verdict":"SUPPORTED","path":"CreationLedger.java","line":42,
+          "reason":"Reusing a review avoids duplicate work. No domain choice is recorded.",
+          "replacement":""}]}
+        """);
+    assertThat(result.findings()).singleElement().satisfies(finding -> {
+      assertThat(finding.verdict()).isEqualTo(AuditFinding.Verdict.SUPPORTED);
+      assertThat(finding.action()).isEqualTo(AuditFinding.Action.DELETE);
+      assertThat(finding.role()).isEqualTo(AuditFinding.Role.NEITHER);
+    });
   }
 
   @Test

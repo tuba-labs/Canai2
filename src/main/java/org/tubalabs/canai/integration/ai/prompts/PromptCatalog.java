@@ -28,6 +28,8 @@ public final class PromptCatalog {
   private final String testTimings;
   private final String mediaCapture;
   private final String implementationReport;
+  private final String productCriteria;
+  private final String productProposalCriteria;
   private final PromptTemplate implementationFindings;
   private final String testing;
   private final String publication;
@@ -48,6 +50,8 @@ public final class PromptCatalog {
     testTimings = shared("test-timings");
     mediaCapture = shared("media-capture");
     implementationReport = shared("implementation-report");
+    productCriteria = shared("product-knowledge");
+    productProposalCriteria = productCriteria + "\n\n" + shared("product-evidence");
     implementationFindings = new PromptTemplate(PromptType.IMPLEMENTATION, Origin.BUNDLED,
         shared("implementation-findings"));
     testing = shared("testing");
@@ -76,7 +80,16 @@ public final class PromptCatalog {
   }
 
   public String implementationFindings(int factLimit) {
-    return implementationFindings.render(Map.of("maxFactCharacters", Integer.toString(factLimit)));
+    return implementationFindings.render(Map.of("maxFactCharacters", Integer.toString(factLimit)))
+        + "\n\n" + productProposalCriteria;
+  }
+
+  public String productCriteria() {
+    return productCriteria;
+  }
+
+  public String productProposalCriteria() {
+    return productProposalCriteria;
   }
 
   public String investigationProgress() {

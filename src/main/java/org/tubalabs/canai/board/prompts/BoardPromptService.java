@@ -161,13 +161,9 @@ public final class BoardPromptService implements PromptGeneratorService {
       """;
 
   private static final String KNOWLEDGE_SUGGESTIONS = """
-      For a durable finding, optionally call stage_knowledge once for human review.
-      Product knowledge (PRODUCT) covers durable product behaviour, requirements and
-      their rationale. Distinguish observed behaviour from confirmed intent.
-      For every Product create or update, supply a verbatim `quote` from the user or material
-      they supplied, its `source` reference and a `justification` explaining how it supports
-      this specific durable claim. Never infer broader intent from observed behaviour.
-      Skip the suggestion if the evidence is missing or private.
+      Optionally call stage_knowledge once for human review.
+      %s
+
       Lessons (LESSON) are advisory.
       For every Lesson create or update, provide `evidence` of the non-obvious problem, its
       cause and how the discovery changes future work. In `repositoryRelevance`, explain
@@ -216,7 +212,7 @@ public final class BoardPromptService implements PromptGeneratorService {
       case NONE -> NO_DOWNLOADS;
       case DOWNLOADS_ONLY -> DOWNLOADS;
       case BOARD -> DOWNLOADS + TOOLS + TicketDraftSchema.GUIDANCE
-          + (disabled ? "" : KNOWLEDGE_SUGGESTIONS);
+          + (disabled ? "" : KNOWLEDGE_SUGGESTIONS.formatted(catalog.productProposalCriteria()));
     };
     if (!resume) {
       final PromptTemplate original = templates.get(PromptType.INVESTIGATION);
@@ -270,10 +266,12 @@ public final class BoardPromptService implements PromptGeneratorService {
           ? new PromptTemplate(type, original.origin(), original.text()
               .replaceFirst("(?ms)^## Regular review only\\R.*?(?=^## Findings\\R)", ""))
           : original;
+      final String findings = kind == ReplyKind.DREAMING && !dream.discovery()
+          ? catalog.productProposalCriteria() + "\n\n" : "";
       return assemble(template, Map.of("dreamEvidence", dream.evidence(),
           "maxFactCharacters", Integer.toString(settings.get().factLimit())),
           dream.discovery() ? contracts.discovery()
-              : contracts.forRequest(kind, List.of(), List.of()));
+              : contracts.forRequest(kind, List.of(), List.of()), false, findings);
     }
     if (kind == ReplyKind.DREAMING || kind == ReplyKind.CODE_HEALTH
         || kind == ReplyKind.DREAM_UPDATE
@@ -286,7 +284,8 @@ public final class BoardPromptService implements PromptGeneratorService {
       }
       return assemble(original, Map.of("auditEntries", audit.entries(),
           "maxFactCharacters", Integer.toString(audit.maxFactCharacters())),
-          contracts.forRequest(kind, List.of(), List.of()));
+          contracts.forRequest(kind, List.of(), List.of()), false,
+          catalog.productCriteria() + "\n\n");
     }
     if (kind == ReplyKind.KNOWLEDGE_AUDIT || input instanceof PromptInput.Audit) {
       throw new IllegalArgumentException("An audit requires the selected entries.");

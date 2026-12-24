@@ -33,7 +33,7 @@
           "action": "KEEP",
           "role": "PRODUCT",
           "verdict": "SUPPORTED",
-          "reason": "The filter keeps the current selection on refresh.",
+          "reason": "Refresh keeps the selected queue visible. Resetting to all queues would interrupt monitoring.",
           "path": "src/filter.js",
           "line": 24,
           "replacement": ""

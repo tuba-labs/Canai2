@@ -22,7 +22,7 @@
           "category": "Interface",
           "quote": "Keep my board filters on refresh so I can monitor the queue.",
           "source": "Ticket description",
-          "justification": "The user explicitly asks for persistence across refreshes."
+          "justification": "Resetting filters on refresh would show the whole board and interrupt monitoring of the selected queue."
         }
       ],
       "lessons": [

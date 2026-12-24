@@ -63,8 +63,9 @@ final class ProposalTools implements BoardToolSet {
                 + "Use distinct earlier one-based dependsOn numbers and relevant attachments. "
                 + "Correct rejected inputs and resubmit.\n" + TicketDraftSchema.GUIDANCE),
         tool(board, ProposalSession.Tool.STAGE_KNOWLEDGE, knowledgeSchema(text),
-            "Stage one durable rule or lesson for human review. Never saves or approves it. "
-                + "PRODUCT requires a verbatim user quote, source and justification of the claim. "
+            "Stage one domain rule or lesson for human review. Never saves or approves it. "
+                + "PRODUCT needs a verbatim user quote, source and justification explaining "
+                + "which plausible alternative the quote rules out. "
                 + "LESSON needs evidence of the problem, cause and fix, plus repositoryRelevance."),
         tool(board, ProposalSession.Tool.PROPOSE_BACKLOG_PLAN, required(Map.of(
             "objective", text, "consequences", text,

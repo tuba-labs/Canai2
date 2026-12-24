@@ -29,12 +29,9 @@ never invent which one is intended.
   Skip findings that lack support or would expose private information.
 
 ## Regular review only
-- Product knowledge (PRODUCT) covers durable product behaviour, requirements and their rationale.
-  Distinguish observed behaviour from confirmed intent. Never create Product knowledge.
-  Only verify, UPDATE, CONSOLIDATE, REMOVE or flag a REGRESSION against an existing entry.
-  For every PRODUCT update, supply a verbatim `quote` from the user or material they supplied,
-  its `source` reference and a `justification` explaining how it supports this specific claim.
-  Never infer broader intent from observed behaviour. Prefer a standalone fact in `content`.
+- Never create Product knowledge. Only verify, UPDATE, CONSOLIDATE, REMOVE or flag a
+  REGRESSION against an existing entry. Preserve approved domain decisions when updating.
+  Prefer a standalone fact in `content`.
   Use familiar shorthand only when unambiguous.
   Use a longer reference only if shortening would obscure the rule, scope, exceptions or rationale.
 - Discover qualifying Lessons in each assigned file independently of

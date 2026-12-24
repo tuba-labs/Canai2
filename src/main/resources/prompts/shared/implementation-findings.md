@@ -2,10 +2,7 @@
 Default to empty arrays. Skip incidental implementation choices and ticket summaries.
 Never infer a broader requirement from a specific decision without supporting evidence.
 
-- Propose durable product behaviour, requirements and their rationale for human review.
-  Distinguish observed behaviour from confirmed intent. Never infer broader intent.
-  Include a verbatim `quote` from the user or their material, its `source` reference and
-  a `justification` for this claim. Skip missing or private evidence.
+- Product proposals go to human review.
   Prefer a standalone fact in `content` within ${maxFactCharacters} Unicode code points.
   Use shorthand only when unambiguous. Use a longer reference only if needed to preserve
   scope, exceptions or rationale.
