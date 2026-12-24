@@ -75,7 +75,6 @@ public final class DreamAgent {
         return false;
       }
       memories.requireEnabled(board);
-      pages.get().combined(reply);
       pages.get().save(exchange, reply);
       journal.clearSnapshots(scope.id());
       return true;

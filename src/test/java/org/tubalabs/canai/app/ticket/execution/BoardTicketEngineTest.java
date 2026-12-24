@@ -3928,7 +3928,8 @@ class BoardTicketEngineTest {
     assertThat(sent.getFirst().prompt()).contains("Dune King");
     assertThat(sent.get(1).prompt()).doesNotContain("Private rule");
     final String revision = catalog.categoryInstructions(List.of(category)).getFirst().revision();
-    catalog.saveCategoryInstructions(category, "Also known as Brukawearer. Private rule.", revision);
+    catalog.saveCategoryInstructions(category, "Also known as Brukawearer. Private rule.",
+        revision);
     store.retryInvalidReply(id, store.metadata(id).version(), diagnostic(store, id).id());
     run(next(""));
     assertThat(sent).hasSize(4);

@@ -10,10 +10,10 @@ import java.util.regex.Pattern;
 /** Explicit matching hints only. These never confer category identity or rename a link. */
 public final class CategoryNames {
   private static final Pattern LABEL = Pattern.compile(
-      "(?i)^(?:[-*+]\\h+)?(?:\\*\\*)?(?:also known as\\b|aka\\b|aliases?:|alias:)"
+      "(?i)^(?:[-*+]\\h+)?(?:\\*\\*)?(?:also known as\\b|aka\\b|alias(?:es)?:)"
           + "(?:\\*\\*)?\\h*:?\\h*(?:\\*\\*)?(.+)$");
-  private static final Pattern NAME = Pattern.compile(
-      "[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}'’+_#-]*(?: [\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}'’+_#-]*){0,4}");
+  private static final String WORD = "[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}'’+_#-]*";
+  private static final Pattern NAME = Pattern.compile(WORD + "(?: " + WORD + "){0,4}");
 
   private CategoryNames() {
   }

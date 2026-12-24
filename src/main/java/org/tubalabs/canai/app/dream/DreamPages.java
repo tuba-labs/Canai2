@@ -91,10 +91,10 @@ final class DreamPages {
   void save(UUID exchange, Dream reply) throws IOException {
     final DreamRunDbo page = new DreamRunDbo(exchange, full.at().plusNanos(offset),
         full.testing(), "", "", "", "", full.id().toString(), reply.examined(), false);
-    final List<DreamReviewDbo> reviews = subjects().additions(full.allowed(reply.findings()))
-        .stream().map(item ->
-        new DreamReviewDbo(exchange, UUID.randomUUID(), item, DreamReviewDbo.State.PENDING,
-            Optional.empty(), "", "", "", "")).toList();
+    final List<DreamFinding> findings = combined(reply).findings();
+    final List<DreamReviewDbo> reviews = findings.subList(prior.size(), findings.size()).stream()
+        .map(item -> new DreamReviewDbo(exchange, UUID.randomUUID(), item,
+            DreamReviewDbo.State.PENDING, Optional.empty(), "", "", "", "")).toList();
     pages.record(page, List.of(), reviews, current().files());
     advance(page, reviews);
   }
