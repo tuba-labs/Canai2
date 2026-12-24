@@ -1,11 +1,14 @@
 package org.tubalabs.canai.app.ticket.execution;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskAttemptDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImageDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImages.Verified;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskService;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow;
@@ -26,14 +29,16 @@ final class SubtaskCheckpoints {
   private final SubtaskService items;
   private final SubtaskWorkflow workflow;
   private final TicketExecution run;
+  private final SubtaskMedia media;
 
-  SubtaskCheckpoints(TestingSession session) {
+  SubtaskCheckpoints(TestingSession session, SubtaskMedia media) {
     this(session.execution(), session.plan().board(), session.directory(), session.attempt(),
-        session.git(), session.contract().sequential());
+        session.git(), session.contract().sequential(), media);
   }
 
   SubtaskCheckpoints(TicketExecution run, Path board, Path directory, AttemptDiagnostics attempt,
-      GitTicketWorkspace git, boolean intermediate) {
+      GitTicketWorkspace git, boolean intermediate, SubtaskMedia media) {
+    this.media = media;
     this.run = run;
     this.board = board;
     this.directory = directory;
@@ -67,7 +72,8 @@ final class SubtaskCheckpoints {
             })).toList().equals(reply.checkpoints())) {
       return false;
     }
-    apply(new SubtaskCommand(reply.action(), reply.sequence(), reply.item(), reply.evidence()));
+    apply(new SubtaskCommand(reply.action(), reply.sequence(), reply.item(), reply.evidence(),
+        List.of(), reply.images()));
     return items.progress(run.id()).sequence() > state.sequence();
   }
 
@@ -82,10 +88,25 @@ final class SubtaskCheckpoints {
       return "PAUSED Return failed with the item evidence.";
     }
     if (state.pending().isPresent()) {
+      if (!command.action().equals("status") && (command.sequence() != state.sequence()
+          || state.affected() != command.item() || !state.checks().equals(command.evidence())
+          || !command.action().equals(state.affected() == state.item() ? "complete" : "correct")
+          || !items.pendingImages(state).stream().map(SubtaskImageDbo::reference).toList()
+              .equals(command.images()))) {
+        return "BLOCKED Reconcile the pending checkpoint using status.";
+      }
       return commit(state);
     }
     if (command.action().equals("status") || command.sequence() != state.sequence()) {
       return status(state);
+    }
+    if (command.action().equals("images") && !state.finished()
+        && (command.item() == state.item() || completed(state, command.item()))) {
+      try {
+        return media.register(run, attempt.exchange(), command);
+      } catch (final IOException | IllegalArgumentException invalid) {
+        return "BLOCKED Check screenshot names, format, size and current item directory.";
+      }
     }
     if (command.evidence().isBlank() || TestingSession.active(run).isPresent()) {
       return "BLOCKED Supply focused check evidence before integration.";
@@ -99,11 +120,17 @@ final class SubtaskCheckpoints {
         || !correction && state.item() == state.total())) {
       return "BLOCKED Return this final item decision in the batch reply.";
     }
+    final List<Verified> images;
+    try {
+      images = media.select(run, attempt.exchange(), command);
+    } catch (final IOException | IllegalArgumentException invalid) {
+      return "BLOCKED Use verified image references from this attempt.";
+    }
     if (command.action().equals("fail")) {
-      return status(fail(state, command.evidence()));
+      return status(fail(state, command.evidence(), images));
     }
     if (command.action().equals("no_change")) {
-      return status(unchanged(state, command.evidence()));
+      return status(unchanged(state, command.evidence(), images));
     }
     if (!correction && !command.action().equals("complete")) {
       return "BLOCKED Unknown item action.";
@@ -111,7 +138,7 @@ final class SubtaskCheckpoints {
     final SubtaskProgressDbo pending = state.toBuilder().affected(command.item())
         .pending(Optional.of(UUID.randomUUID())).checks(command.evidence())
         .head(checkout(state).head()).build();
-    return commit(items.save(state, pending));
+    return commit(items.pending(state, pending, images));
   }
 
   private boolean completed(SubtaskProgressDbo state, int item) {
@@ -119,22 +146,24 @@ final class SubtaskCheckpoints {
         .anyMatch(SubtaskAttemptDbo::completed);
   }
 
-  private SubtaskProgressDbo unchanged(SubtaskProgressDbo state, String evidence) {
+  private SubtaskProgressDbo unchanged(SubtaskProgressDbo state, String evidence,
+      List<Verified> images) {
     final Checkout checkout = checkout(state);
     git.verifyImplementation(board, checkout);
     git.requireReviewed(checkout);
     final SubtaskProgressDbo next = workflow.unchanged(state, checkout.head(), evidence,
         attempt.exchange());
     return items.record(state, batch(state, next), state.item(), SubtaskAttemptDbo.NO_CHANGE,
-        evidence, "");
+        evidence, "", images);
   }
 
-  private SubtaskProgressDbo fail(SubtaskProgressDbo state, String evidence) {
+  private SubtaskProgressDbo fail(SubtaskProgressDbo state, String evidence,
+      List<Verified> images) {
     git.isolateFailedItem(board, checkout(state));
     final UUID exchange = attempt.exchange();
     final SubtaskProgressDbo next = workflow.failed(state, exchange).toBuilder()
         .lastExchange(Optional.of(exchange)).build();
-    return items.record(state, batch(state, next), state.item(), "Failed", evidence, "");
+    return items.record(state, batch(state, next), state.item(), "Failed", evidence, "", images);
   }
 
   private String commit(SubtaskProgressDbo state) {
@@ -148,7 +177,8 @@ final class SubtaskCheckpoints {
       if (problem.failure() != GitFailure.NO_TICKET_COMMIT) {
         throw problem;
       }
-      items.save(state, state.toBuilder().pending(Optional.empty()).affected(0).checks("").build());
+      items.pending(state, state.toBuilder().pending(Optional.empty()).affected(0).checks("")
+          .build(), List.of());
       return correction ? "NO_CHANGES A correction requires a commit."
           : "NO_CHANGES Review the item. If already satisfied, use no_change with evidence.";
     }

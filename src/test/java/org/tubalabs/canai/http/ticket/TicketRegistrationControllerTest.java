@@ -143,6 +143,8 @@ import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskAttemptDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImage;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImages.Verified;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
@@ -743,13 +745,13 @@ class TicketRegistrationControllerTest {
     final SubtaskProgressDbo first = store.subtasks().progress(id);
     final UUID exchange = UUID.randomUUID();
     final SubtaskProgressDbo failed = store.subtasks().record(first, flow.failed(first, exchange),
-        1, "Failed", "Missing label", "");
+        1, "Failed", "Missing label", "", List.of(verification("Missing title", 960)));
     final SubtaskProgressDbo retry = store.subtasks().save(failed,
         flow.decide(failed, SubtaskWorkflow.Decision.RETRY, 0));
     final String commit = "c".repeat(40);
     final SubtaskProgressDbo second = store.subtasks().record(retry,
         flow.committed(retry.toBuilder().affected(1).checks("Label verified").build(), commit),
-        1, "Completed", "Label verified", commit);
+        1, "Completed", "Label verified", commit, List.of(verification("Visible title", 800)));
     store.subtasks().record(second, flow.unchanged(second, commit, "Already matches", exchange),
         2, SubtaskAttemptDbo.NO_CHANGE, "Already matches", "");
     assertSubtaskHistory(mvc, detail);
@@ -760,6 +762,13 @@ class TicketRegistrationControllerTest {
     assertSubtaskHistory(mvc, detail);
   }
 
+  private Verified verification(String alt, int width) throws IOException {
+    ImageIO.write(new BufferedImage(width, 480, BufferedImage.TYPE_INT_RGB), "png",
+        runtime.resolve("media-1.png").toFile());
+    return new Verified(new SubtaskImage("media-1.png", UUID.randomUUID(), alt),
+        ReportScreenshot.read(runtime, new ImplementationReport.Image("media-1.png", alt)));
+  }
+
   private static void assertSubtaskHistory(MockMvc mvc, String detail) throws Exception {
     final String html = mvc.perform(get(detail)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
@@ -768,10 +777,28 @@ class TicketRegistrationControllerTest {
     final String[] rows = html.split("<details class=\"subtask-row\"");
     assertThat(rows).hasSize(3);
     assertThat(rows[1]).containsSubsequence("1. Delta", "Attempts 2", "Attempt 1", "Failed",
-        "Missing label", "Attempt 2", "Completed", "Label verified", "c".repeat(40))
+        "Missing label", "alt=\"Missing title\"", "Attempt 2", "Completed", "Label verified",
+        "alt=\"Visible title\"", "c".repeat(40))
         .doesNotContain("Already matches");
     assertThat(rows[2]).containsSubsequence("2. Delta", "Attempts 1", "No change required",
-        "Already matches").doesNotContain("Missing label", "c".repeat(40));
+        "Already matches").doesNotContain("Missing label", "c".repeat(40), "subtask-images");
+    final Matcher urls = Pattern.compile("href=\"([^\"]+/subtask-images/[^\"]+)\"")
+        .matcher(rows[1]);
+    for (final int width : List.of(960, 800)) {
+      assertThat(urls.find()).isTrue();
+      final String url = urls.group(1);
+      assertThat(rows[1]).contains("src=\"" + url + "?thumbnail=true\"", "loading=\"lazy\"");
+      final byte[] full = mvc.perform(get(url)).andExpect(status().isOk())
+          .andExpect(content().contentType("image/png")).andReturn().getResponse()
+          .getContentAsByteArray();
+      assertThat(ImageIO.read(new ByteArrayInputStream(full)).getWidth()).isEqualTo(width);
+      final byte[] thumb = mvc.perform(get(url).param("thumbnail", "true"))
+          .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+      assertThat(ImageIO.read(new ByteArrayInputStream(thumb)).getWidth()).isEqualTo(480);
+      mvc.perform(get(url.replace("/subtask-images/", "/report-images/")))
+          .andExpect(status().isNotFound());
+    }
+    assertThat(urls.find()).isFalse();
   }
 
   @Test

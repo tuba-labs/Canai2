@@ -62,6 +62,7 @@ import org.tubalabs.canai.app.usage.tests.TestRanking;
 import org.tubalabs.canai.app.usage.tests.TestRanking.Row;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -139,13 +140,14 @@ class BoardMcpDrainTest {
   void sequentialCheckpointUsesTheBoundExchange(String action, @Autowired MockMvc mvc,
       @Autowired BoardMcpAccess access) throws Exception {
     final UUID exchange = UUID.randomUUID();
+    final SubtaskImage image = new SubtaskImage("media-1.png", UUID.randomUUID(), "Board");
     doReturn(Optional.of("CONTINUE")).when(testing).subtask(board, exchange,
-        new SubtaskCommand(action, 111, 112, "Unit checks passed"));
+        new SubtaskCommand(action, 111, 112, "Unit checks passed", List.of(), List.of(image)));
     try (final McpConnection writer = access.connectWrite(board, Optional.empty(),
         exchange, Duration.ofMinutes(1), true).orElseThrow()) {
       final JsonNode result = call(mvc, writer.token(), "refresh_testing", Map.of("subtask",
           Map.of("action", action, "sequence", 111, "item", 112,
-              "evidence", "Unit checks passed")));
+              "evidence", "Unit checks passed", "images", List.of(image))));
       assertThat(result.at("/content/0/text").asText()).isEqualTo("CONTINUE");
     }
   }

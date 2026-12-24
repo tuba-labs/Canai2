@@ -44,7 +44,15 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
                 "required", List.of("action", "sequence", "item", "evidence"),
                 "properties", Map.of("action", Map.of("type", "string",
                     "enum", List.of("status", "complete", "no_change", "correct", "fail",
-                        "inspect")),
+                        "inspect", "images")),
+                    "files", Map.of("type", "array", "maxItems", 4,
+                        "items", Map.of("type", "string")),
+                    "images", Map.of("type", "array", "maxItems", 4,
+                        "items", Map.of("type", "object", "additionalProperties", false,
+                            "required", List.of("name", "fileId", "alt"),
+                            "properties", Map.of("name", Map.of("type", "string"),
+                                "fileId", Map.of("type", "string"),
+                                "alt", Map.of("type", "string")))),
                     "sequence", Map.of("type", "integer"), "item", Map.of("type", "integer"),
                     "evidence", Map.of("type", "string"))))),
         tool("publish_testing", "Publish the READY source against its exact target. "
@@ -75,12 +83,17 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
       }
       final List<String> reviewed = args.get("reviewedFiles") instanceof List<?> list
           ? list.stream().map(String.class::cast).toList() : List.of();
+      final Optional<SubtaskCommand> subtask;
+      try {
+        subtask = args.get("subtask") instanceof Map<?, ?> values
+            ? Optional.of(SubtaskCommand.parse(values)) : Optional.empty();
+      } catch (final IllegalArgumentException | ClassCastException | ArithmeticException invalid) {
+        return reply("INVALID_INPUT");
+      }
       final Call call = new Call(scope.board(), scope.implementation().orElseThrow(),
           Optional.ofNullable((String) args.get("source")),
           Optional.ofNullable((String) args.get("target")), reviewed,
-          args.get("goalResults") instanceof List<?> goals ? goals : List.of(),
-          args.get("subtask") instanceof Map<?, ?> values
-              ? Optional.of(SubtaskCommand.parse(values)) : Optional.empty());
+          args.get("goalResults") instanceof List<?> goals ? goals : List.of(), subtask);
       return call.execute(operations).map(TestingTools::reply)
           .orElseGet(() -> context instanceof ManagedToolContext
               ? ManagedToolContext.WAITING : reply("RUN_CLOSED"));

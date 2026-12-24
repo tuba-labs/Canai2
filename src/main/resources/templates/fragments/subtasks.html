@@ -85,6 +85,16 @@
           <strong th:text="|Attempt ${entry.count} · ${attempt.outcome}|"></strong>
           <p class="settings-note" th:text="${attempt.completed() ? 'Verification' : 'Failure details and checks'}"></p>
           <p class="subtask-evidence" th:text="${attempt.evidence}"></p>
+          <div class="ticket-report-images subtask-images"
+               th:unless="${#lists.isEmpty(row.images[attempt.id])}">
+            <a th:each="image : ${row.images[attempt.id]}"
+               th:with="url=@{/r/{id}/tickets/{key}/subtask-images/{imageId}(id=${board.id},
+                   key=${list.state.ticketId.value},imageId=${image.id})}"
+               th:href="${url}" target="_blank" rel="noopener"
+               th:aria-label="|Open full size in a new tab: ${image.alt}|">
+              <img th:src="|${url}?thumbnail=true|" th:alt="${image.alt}" loading="lazy">
+            </a>
+          </div>
           <p th:unless="${#strings.isEmpty(attempt.commit)}">Commit <code th:text="${attempt.commit}"></code></p>
         </div>
       </div>
