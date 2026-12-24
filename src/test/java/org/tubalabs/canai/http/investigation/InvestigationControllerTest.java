@@ -162,6 +162,8 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(InMemoryBoards.class)
+// Stop the metrics sampler before JUnit deletes this class's temporary runtime.
+@DirtiesContext
 class InvestigationControllerTest {
   @MockitoBean
   org.tubalabs.canai.integration.git.GitCheckout checkoutGit;
