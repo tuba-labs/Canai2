@@ -2,6 +2,10 @@ package org.tubalabs.canai.board.investigation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -14,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
@@ -30,8 +35,11 @@ import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.MemoryTickets;
+import org.tubalabs.canai.board.ticket.persistence.MemoryTickets.Failure;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Origin;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -49,6 +57,31 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
       false, ENGINE, ENGINE);
   private final Selection first = selection(1, List.of());
   private final Selection second = selection(2, List.of(1));
+
+  @Test
+  @Tag("automated-integration")
+  void recoversRegistrationBeforeTheInvestigationReceivedItsAcknowledgement() throws IOException {
+    final MemoryTickets memory = new MemoryTickets(CLOCK, DEFAULTS);
+    final InvestigationStore chat = new InvestigationStore(checkout);
+    final InvestigationPromotion promotion = new InvestigationPromotion(chat, memory.store);
+    final List<Selection> edits = List.of(first.toBuilder().ready(true).build());
+    memory.failNext(Failure.AFTER_REGISTRATION);
+    assertThatThrownBy(() -> promotion.create(conversation(List.of(), List.of()), turn,
+        edits, "reviewer")).isInstanceOf(TicketStorageException.class);
+    final TicketId id = memory.store.history().allIds().getFirst();
+    assertThat(chat.receipts.list(message)).isEmpty();
+    assertThat(memory.store.batches().pending(id)).isPresent();
+    assertThat(memory.store.metadata(id).ready()).isFalse();
+
+    assertThat(promotion.create(conversation(List.of(), edits), turn, edits, "reviewer"))
+        .containsExactly(id);
+    assertThat(memory.store.history().allIds()).containsExactly(id);
+    assertThat(memory.store.batches().pending(id)).isEmpty();
+    assertThat(memory.store.metadata(id).ready()).isTrue();
+    assertThat(chat.receipts.list(message)).extracting(PromotionDbo::ticketId).containsExactly(id);
+    verify(memory.store).register(any(), anyList(), anyList(), anyList(), anyString(), anyList(),
+        any(), anyList());
+  }
 
   @Test
   void rejectsOversizeBeforeStartingTheBatchAndKeepsTheOriginal() throws IOException {
