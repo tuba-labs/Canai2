@@ -423,7 +423,7 @@ class DreamWorkflowTest {
     final DreamScope full = DreamScope.discover(UUID.randomUUID(), NOW, root, board, TESTING,
         products.current(), DeepDreamDbo.selected(Set.of(Kind.values()), true))
         .toBuilder().files(tree).build();
-    final DreamPages pages = new DreamPages(full, journal);
+    final DreamPages pages = new DreamPages(full, journal, Map.of());
     final UUID exchange = UUID.randomUUID();
     final Dream sample = covered(pages.current(),
         List.of(create(Kind.CATEGORY, "Filters", "src/0")));
@@ -431,7 +431,7 @@ class DreamWorkflowTest {
     pages.save(exchange, sample);
     open();
     assertThat(journal.runs()).isEmpty();
-    final DreamPages resumed = new DreamPages(full, journal);
+    final DreamPages resumed = new DreamPages(full, journal, Map.of());
     assertThat(resumed.recorded(exchange)).isTrue();
     assertThat(resumed.categories()).contains("Filters");
     assertThat(resumed.current().files()).containsExactlyElementsOf(tree.subList(64, 70));
@@ -443,7 +443,7 @@ class DreamWorkflowTest {
     decisions.finish(run, true);
     assertThat(journal.coverage(run.id())).isEqualTo(tree);
     assertThat(journal.reviews(run.id())).hasSize(2).allMatch(DreamReviewDbo::open);
-    assertThat(new DreamPages(full.toBuilder().id(UUID.randomUUID()).build(), journal)
+    assertThat(new DreamPages(full.toBuilder().id(UUID.randomUUID()).build(), journal, Map.of())
         .current().files()).isEqualTo(tree.subList(0, 64));
   }
 
