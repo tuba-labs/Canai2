@@ -59,9 +59,10 @@ final class GitWorkspaceCleanupCli implements GitWorkspaceCleanup {
       }
     }
     final RetiredWorkspace retired = new RetiredWorkspace(root, files);
-    if (implementation && clean(files, workspace, latest.sourceBranch(), latest.source())
+    if (implementation && independent(workspace)
+        && clean(files, workspace, latest.sourceBranch(), latest.source())
         && ref(workspace, GitTicketCli.BASE).equals(base)) {
-      if (pool.accepts(board, root) && independent(workspace)) {
+      if (pool.accepts(board, root)) {
         final String result = history.getLast().result();
         try (final RetiredWorkspace.Stage stage = retired.stage()) {
           Files.move(workspace, stage.tree(), StandardCopyOption.ATOMIC_MOVE);
@@ -85,7 +86,8 @@ final class GitWorkspaceCleanupCli implements GitWorkspaceCleanup {
     final Path git = board.resolve(".git");
     files.requireDirectory(git.resolve("objects"));
     return !files.occupied(git.resolve("objects/info/alternates"))
-        && !files.occupied(git.resolve("commondir"));
+        && !files.occupied(git.resolve("info/grafts"))
+        && !files.occupied(git.resolve("shallow")) && !files.occupied(git.resolve("commondir"));
   }
 
   private boolean published(Path board, Publication item) {

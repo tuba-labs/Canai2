@@ -37,10 +37,11 @@ class GitTicketWorkspaceIT {
     final WorkspacePool pool = new WorkspacePool(temporary, board, "local", 1);
     final Path workspace = root.resolve("workspace");
     // Block installation after a valid pin, without changing the ticket's original revision.
-    final Path lock = Files.createFile(root.resolve("workspace"));
+    final Path lock = Files.writeString(workspace, "preserve");
     assertThatThrownBy(() -> new GitTicketCli().open(board, workspace, branch, head, true,
         Optional.of(pool)))
         .isInstanceOf(GitCheckoutException.class);
+    assertThat(lock).hasContent("preserve");
     Files.delete(lock);
     assertThat(root).isEmptyDirectory();
     assertThat(pool.directory()).doesNotExist();
@@ -312,8 +313,8 @@ class GitTicketWorkspaceIT {
     assertThatThrownBy(() -> probe.find(board, invalidWorkspace, () -> access, owned, Set.of()))
         .isInstanceOf(GitCheckoutException.class).hasMessageContaining("local ticket refs");
     assertThatThrownBy(() -> probe.find(board, temporary.resolve("absent"), () -> access,
-        owned, Set.of())).isInstanceOf(GitCheckoutException.class)
-        .hasMessageContaining("remote ticket heads");
+        owned, Set.of())).isInstanceOf(GitRemoteException.class)
+        .hasMessageNotContaining(unknownRemote.toString());
   }
 
   private Path repository(String name) throws IOException {

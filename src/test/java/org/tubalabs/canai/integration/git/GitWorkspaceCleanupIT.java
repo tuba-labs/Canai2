@@ -46,6 +46,7 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
+import org.tubalabs.canai.tools.RepositoryFiles;
 
 @Tag("manual-integration")
 class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
@@ -172,6 +173,7 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
   void exactLocalAdvanceReusesObjectsAndUnchangedFiles() throws IOException {
     final FileTime stamp = FileTime.from(Instant.parse("2010-01-01T00:00:00Z"));
     Files.setLastModifiedTime(workspace.resolve(".gitignore"), stamp);
+    git(workspace, "repack", "-ad");
     git(workspace, "tag", "private-tag");
     git(workspace, "config", "ticket.secret", "private-value");
     Files.createDirectories(workspace.resolve(".git/hooks"));
@@ -184,7 +186,7 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     assertThat(parked.resolve(".git/hooks/post-checkout")).doesNotExist();
     assertThat(git(parked, "config", "--local", "--list")).doesNotContain("private-value");
     assertThat(git(parked, "status", "--porcelain", "--ignored")).isEmpty();
-    git(parked, "repack", "-ad");
+    final long before = looseObjects(parked);
     final Path pack;
     try (final Stream<Path> packs = Files.list(parked.resolve(".git/objects/pack"))) {
       pack = packs.filter(path -> path.toString().endsWith(".pack")).findFirst().orElseThrow();
@@ -214,7 +216,8 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     assertThat(path.resolve("advance")).hasContent("next");
     assertThat(Files.getLastModifiedTime(path.resolve(".gitignore"))).isEqualTo(stamp);
     assertThat(Files.getLastModifiedTime(path.resolve(parked.relativize(pack)))).isEqualTo(stamp);
-    assertThat(git(path, "count-objects", "-v")).contains("count: 3\n", "packs: 1\n");
+    assertThat(looseObjects(path)).isEqualTo(before + 3);
+    assertThat(git(path, "count-objects", "-v")).contains("packs: 1\n");
     assertThat(idle()).isEmpty();
   }
 
@@ -281,6 +284,10 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     scan();
     assertThat(workspace).doesNotExist();
     assertThat(idle()).isEmpty();
+  }
+
+  private static long looseObjects(Path checkout) {
+    return Long.parseLong(git(checkout, "count-objects").split(" ")[0]);
   }
 
   private String handoff() throws IOException {
@@ -375,6 +382,9 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     scan();
     assertThat(pending).exists();
     Files.delete(pending);
+    // A parked checkout leaves its ticket root immediately. Seed an older pending disposal.
+    new RetiredWorkspace(root, new RepositoryFiles(root))
+        .move(Files.createDirectory(root.resolve("older-output")));
     doThrow(new IOException("Busy filesystem")).doCallRealMethod().when(removal).purge(any());
     scan();
     assertThat(workspace).doesNotExist();
@@ -383,6 +393,16 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     scan();
     assertThat(root).isEmptyDirectory();
     assertThat(store.metadata(id)).isEqualTo(done.metadata());
+    assertThat(idle()).hasSize(1);
+    // Model a restart immediately after a claim, before installing or closing its stage.
+    final Path bin = Files.createDirectory(root.resolve(".canai-retired-" + UUID.randomUUID()));
+    Files.writeString(bin.resolve("owner"), id.value() + "/" + bin.getFileName());
+    Files.move(idle().getFirst(), bin.resolve("tree"));
+    final Path fresh = next("after-restart", result, pool).directory();
+    scan();
+    assertThat(bin).doesNotExist();
+    assertThat(idle()).isEmpty();
+    assertThat(fresh.resolve("feature")).hasContent("first");
     assertThat(tested(1)).isEqualTo(result);
   }
 

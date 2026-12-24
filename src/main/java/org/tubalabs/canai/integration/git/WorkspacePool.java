@@ -5,6 +5,7 @@ import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
@@ -53,6 +54,9 @@ public record WorkspacePool(Path runs, Path source, String repository, int limit
   }
 
   void trim() throws IOException {
+    if (Files.notExists(runs, LinkOption.NOFOLLOW_LINKS)) {
+      return;
+    }
     final RepositoryFiles files = new RepositoryFiles(runs);
     if (!files.directory(directory())) {
       return;

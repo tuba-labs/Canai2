@@ -13,7 +13,7 @@ record ReusableCheckout(Path tree) {
     rebuild(source);
     run(tree, "clean", "-ffdx").require("Remove disposable output");
     requireClean();
-    fetch(board, verified);
+    fetch(board, verified, true);
     LocalGitCommand.transfer(tree, "switch", "--detach", verified);
     if (!GitTicketCli.ref(tree, "HEAD").orElseThrow().equals(verified)) {
       throw GitFailure.HEAD_MISMATCH.failure();
@@ -56,8 +56,14 @@ record ReusableCheckout(Path tree) {
         .require("Initialize the ticket checkout");
   }
 
-  void fetch(Path board, String head) {
-    if (GitTicketCli.ref(tree, head).isEmpty()) {
+  void fetch(Path board, String head, boolean detached) {
+    if (detached) {
+      if (GitTicketCli.ref(tree, head).isEmpty()) {
+        LocalGitCommand.transfer(tree, "fetch", "--no-tags", "--no-recurse-submodules",
+            "--no-write-fetch-head", "--no-auto-maintenance", "--negotiation-tip=HEAD",
+            "--", board.toString(), head);
+      }
+    } else {
       LocalGitCommand.transfer(tree, "fetch", "--no-tags", "--no-recurse-submodules",
           "--no-write-fetch-head", "--no-auto-maintenance", "--", board.toString(), head);
     }
