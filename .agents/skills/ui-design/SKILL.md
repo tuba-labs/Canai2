@@ -51,7 +51,11 @@ scrolls horizontally.
 - For a single choice, count the full option set before temporary filtering or
   disabling. Count meaningful choices like **All** even with an empty value.
   Exclude prompts like **Choose…**.
-- With 2–6 choices, always show all options in a `.segments` group. Wrap each
+- Only in read-only ticket details, pair each single-choice label with just
+  its selected value as accessible, non-interactive text. This exception to
+  the 2–6 option rule excludes radios, disabled segments and alternative choices.
+- Otherwise, with 2–6 choices, show all options in a `.segments` group. Keep
+  temporarily disabled options visible and unselectable in editable groups. Wrap each
   native `<input type="radio">` in a label and give the radios the same `name`.
   With 7 or more, choose the control that fits the task.
   For example, the Investigation picker calls for six Source segments including

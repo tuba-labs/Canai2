@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="engine(label, field, selection)">
+  <th:block th:unless="${writeProtected}">
+    <div th:replace="~{fragments/engine-choice :: engine(
+        ${label}, ${label}, ${field}, null, false, 'board', null)}"></div>
+  </th:block>
+  <div th:if="${writeProtected}" class="engine-settings" role="group"
+       th:attr="aria-labelledby=${field + '-label'}"
+       th:with="harness=${harnesses.^[id() == #vars.selection.harness]}">
+    <div class="engine-inputs">
+      <dl class="settings-row">
+        <dt class="settings-label engine-label" th:id="${field + '-label'}" th:text="${label}"></dt>
+        <dd class="settings-control" th:text="${harness?.name() ?: selection.harness}"></dd>
+      </dl>
+      <dl class="settings-row">
+        <dt class="settings-label">Model</dt>
+        <dd class="settings-control" th:text="${selection.model ?: 'Tool default'}"></dd>
+      </dl>
+      <dl class="settings-row">
+        <dt class="settings-label">Effort</dt>
+        <dd class="settings-control" th:text="${selection.effort == null ? 'Tool default'
+            : #strings.capitalize(#strings.toLowerCase(#strings.replace(selection.effort, '_', ' ')))}"></dd>
+      </dl>
+    </div>
+  </div>
+</th:block>
+</body>
+</html>

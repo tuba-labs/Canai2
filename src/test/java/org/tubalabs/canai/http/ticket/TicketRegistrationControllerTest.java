@@ -119,6 +119,8 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
+import org.tubalabs.canai.board.ticket.health.CodeHealthDbo;
+import org.tubalabs.canai.board.ticket.health.HealthCheck;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
 import org.tubalabs.canai.board.ticket.history.TicketPreparationDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
@@ -530,6 +532,8 @@ class TicketRegistrationControllerTest {
     store.input().reviewYolo(id, running.version(), "Open spreadsheet", request.id());
     final String plan = mvc.perform(localRequest(get(detail))).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
+    assertThat(plan).containsSubsequence("Ticket type</dt>", ">YOLO</span>")
+        .doesNotContain("id=\"ticket-type\"");
     assertThat(plan).containsSubsequence("Review plan", "hidden disabled", "Reject</button>",
         "Request changes", "Approve unrestricted execution");
     final TicketDbo test = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
@@ -850,8 +854,28 @@ class TicketRegistrationControllerTest {
             "title=\"Micro implementation\"")
         .doesNotContain(">Micro implementation</span>");
     mvc.perform(get(detail)).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("id=\"designEngine-label\""))))
         .andExpect(content().string(containsString("Chrome showed blue on focus.")))
         .andExpect(content().string(not(containsString("ticket-report-images"))));
+  }
+
+  @Test
+  void codeHealthDetailsLabelTheInvestigationEngine(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("health", "Code health", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("health").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final CodeHealthDbo review = CodeHealthDbo.builder().testing("a".repeat(40)).knowledge("v1")
+        .checks(Set.of(HealthCheck.SQL)).allowance(2).phase(CodeHealthDbo.Phase.REVIEW)
+        .window(Instant.EPOCH).build();
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Review", "",
+        TicketPriority.LOW, false, engine, engine).toBuilder().type(TicketType.CODE_HEALTH)
+        .health(Optional.of(review)).build());
+    final String path = "/r/health/tickets/" + ticket.id();
+    final String details = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(details).containsSubsequence(">Code health</span>", ">Investigation</dt>",
+        ">OpenAI Codex</dd>", ">Implementation</dt>");
   }
 
   @ParameterizedTest
@@ -1012,6 +1036,10 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("survives restarts and expires one hour")))
         .andExpect(content().string(not(containsString("Draft recovery ticket"))))
         .andExpect(content().string(containsString("name=\"destructive\""))).andReturn();
+    assertThat(review.getResponse().getContentAsString())
+        .containsSubsequence("Ticket type</dt>", ">Maintenance</span>", "Permitted access</dt>",
+            ">Local filesystem · delete one file</span>")
+        .doesNotContain("id=\"maintenance-scope\"", ">Read-only inspection<");
     assertThat(review.getResponse().getContentAsString()).containsSubsequence(
         "Review maintenance plan", "hidden disabled", "Reject</button>", "Request changes",
         "Approve maintenance plan");
@@ -3753,6 +3781,13 @@ class TicketRegistrationControllerTest {
     final ByteArrayOutputStream downloaded = new ByteArrayOutputStream();
     store.attachments().copyContent(id, attachment.id(), downloaded);
     assertThat(downloaded.toByteArray()).isEqualTo(bytes);
+
+    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.RUNNING).build());
+    final String details = mvc.perform(get("/r/choices/tickets/" + id))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(details).containsSubsequence("Priority</dt>", ">Emergency</dd>", "Design</dt>",
+        ">OpenAI Codex</dd>", ">gpt-6.2-astra</dd>", ">High</dd>", "Implementation</dt>",
+        ">OpenAI Codex</dd>", ">gpt-6.2-sol</dd>", ">Low</dd>");
   }
 
   @Test
@@ -4099,6 +4134,14 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("value=\"" + updated.branchName() + "\"")))
         .andExpect(content().string(containsString("ticket-editor-fields\" disabled")))
         .andExpect(content().string(not(containsString("Save changes")))).andReturn();
+    assertThat(protectedPage.getResponse().getContentAsString())
+        .containsSubsequence("Ticket type</dt>", ">Implementation</span>", "Priority</dt>",
+            ">High</dd>", "Card color</dt>", ">Automatic</span>", "Design</dt>",
+            "Model</dt>", ">Tool default</dd>", "Effort</dt>", ">Tool default</dd>",
+            "Implementation</dt>")
+        .doesNotContain("Permitted access</dt>", "id=\"ticket-type\"", "id=\"ticket-priority\"",
+            "id=\"card-color\"", "name=\"designEngine.harness\"", "name=\"implementationEngine.model\"",
+            "id=\"harness-model-options\"");
     final MvcResult blocked = mvc.perform(edit(post(path + "/edit"), protectedPage,
         running.version())).andReturn();
     assertThat(blocked.getFlashMap().get("ticketActionError")).isNotNull();
