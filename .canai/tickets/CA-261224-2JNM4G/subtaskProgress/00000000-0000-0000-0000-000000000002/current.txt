@@ -1,1 +1,1 @@
-Give Sequential item outcomes and batch continuation explicit structured results. Replace the failed SUBTASK_BATCH convention and reliance on refresh_testing for final decisions. Preserve multiple items per run, per-item checkpoints, no-change handling, corrections, retries and skips.
+Collect AI goal results once per verified revision through the reply contract. Have Canai validate that evidence before publication and reuse it for handoff and recovery. Preserve human review for failures and reassessment when testing advances.
