@@ -1,0 +1,18 @@
+ticketId: "CA-261224-WVLV5C"
+id: "b8da55a6-8b1b-4c75-8226-4a2ba2547d94"
+successfullyCalled: true
+timestamp: "2026-12-24T11:44:20.9007029Z"
+tokenUse:
+  inputTokens: 4831
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 2585
+  testMs: 0
+  commandMs: 0
+  modelMs: 663
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00048710"

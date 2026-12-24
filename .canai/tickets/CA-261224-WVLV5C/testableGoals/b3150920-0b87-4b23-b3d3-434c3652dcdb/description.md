@@ -1,0 +1,1 @@
+The diff changes only the root AGENTS.md and preserves existing tool compatibility, handover and testing instructions.

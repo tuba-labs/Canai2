@@ -1,0 +1,1 @@
+The Board MCP section requires the final response schema to capture every mandatory AI decision and deliverable.

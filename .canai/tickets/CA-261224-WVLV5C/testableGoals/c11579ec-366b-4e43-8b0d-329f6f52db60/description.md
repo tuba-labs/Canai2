@@ -1,0 +1,1 @@
+The guidance requires an explicit justification for operational MCP calls based on the agent’s need for an intermediate result to continue and gives a concrete example.
