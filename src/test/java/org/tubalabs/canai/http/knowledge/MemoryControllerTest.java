@@ -211,7 +211,8 @@ class MemoryControllerTest {
         .suggestedInvestigationEngine(Optional.of(new EngineChoice("codex", null, null))).build());
     final String name = "Enemy-OrcDrummer";
     final MemoryService catalog = knowledge.forBoard(board);
-    catalog.saveCategoryInstructions(name, "Check nearby allies.", "");
+    final String guidance = "Also known as: War Drummer\nCheck nearby allies.";
+    catalog.saveCategoryInstructions(name, guidance, "");
     final String id = catalog.aliases().reference(name);
     final String path = "/r/drummers/knowledge";
     final String url = path + "/categories/discover";
@@ -249,7 +250,8 @@ class MemoryControllerTest {
     assertThat(request.getValue().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
     assertThat(request.getValue().workspace()).isEqualTo(boards.sourceCheckoutDirectory(board));
     assertThat(request.getValue().mcp()).isPresent();
-    assertThat(request.getValue().prompt()).contains(name, "PERCUSSION", "Check nearby allies.",
+    assertThat(request.getValue().prompt()).contains(name, "\"aliases\":[\"PERCUSSION\"]",
+        "\"alternateNames\":[\"War Drummer\"]", "Check nearby allies.",
         "Range is six tiles.", "verbatim", "plausible alternative");
     mvc.perform(post(url).session(session).param("token", token).param("category", name)
         .param("categoryId", id)).andExpect(content().json("{\"count\":0}"));
@@ -278,7 +280,7 @@ class MemoryControllerTest {
     assertThat(history).contains("Battle guide", "Create · " + name);
     assertThat(catalog.listCategories()).containsExactly(name);
     assertThat(catalog.categoryInstructions(List.of(name)).getFirst().markdown())
-        .isEqualTo("Check nearby allies.");
+        .isEqualTo(guidance);
     assertThat(knowledge.lessonsForBoard(board).list()).isEmpty();
     settings.knowledgeEnabled(board, false);
     assertThat(mvc.perform(get(path + "/categories")).andReturn().getResponse()

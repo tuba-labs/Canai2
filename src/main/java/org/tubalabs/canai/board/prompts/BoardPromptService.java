@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.investigation.InvestigationTicket;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.CategoryDiscussion;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
+import org.tubalabs.canai.board.memories.CategoryNames;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.prompts.context.CategoryContext;
 import org.tubalabs.canai.board.prompts.context.ClassificationContext;
@@ -235,8 +236,11 @@ public final class BoardPromptService implements PromptGeneratorService {
     final PromptTemplate original = templates.get(type);
     if (kind == ReplyKind.CLASSIFICATION && input instanceof PromptInput.Classification scope) {
       final TicketGitRepoStorage store = tickets.get();
+      final Map<String, List<String>> names = CategoryNames.alternate(
+          memories.get().categoryInstructions(scope.categories()));
+      names.keySet().retainAll(Set.copyOf(scope.categories()));
       return assemble(original, store.readSnapshot(scope.id(),
-          () -> ClassificationContext.fields(store, scope)),
+          () -> ClassificationContext.fields(store, scope, names)),
           contracts.forRequest(kind, List.of(), scope.categories()));
     }
     if (kind == ReplyKind.CLASSIFICATION || input instanceof PromptInput.Classification) {

@@ -9,8 +9,8 @@ import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.ProductFinding;
 
 /** One existing category. Other categories are consulted only for duplicate detection. */
-public record ProductScope(String name, UUID id, List<String> aliases, String instructions,
-                           List<String> approved, List<String> pending) {
+public record ProductScope(String name, UUID id, List<String> aliases, List<String> alternateNames,
+                           String instructions, List<String> approved, List<String> pending) {
   static ProductScope from(MemoryCache cache, String name, UUID id) {
     cache.aliases().requireCurrent(name, id);
     if (!cache.categories().contains(name)) {
@@ -28,7 +28,8 @@ public record ProductScope(String name, UUID id, List<String> aliases, String in
         .filter(item -> !item.lesson() && item.proposal() instanceof MemoryProposal.Create create
             && cache.aliases().selection(create.categories()).contains(name))
         .map(item -> item.proposal().content()).toList();
-    return new ProductScope(name, id, aliases, instructions, approved, pending);
+    return new ProductScope(name, id, aliases, CategoryNames.alternate(instructions),
+        instructions, approved, pending);
   }
 
   List<ProductFinding> additions(MemoryCache cache, List<ProductFinding> findings) {
