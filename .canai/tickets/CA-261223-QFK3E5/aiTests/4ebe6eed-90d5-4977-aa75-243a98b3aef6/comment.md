@@ -1,0 +1,2 @@
+Reran category review rejection, conflict correction, successful merge, destination selection and uncertain-delivery scenarios in Chrome, together with Investigation controller tests.
+Observed: Confirmed rejection restored focus and recalculated Apply from current validity. A successful merge focused the Categories merged heading and offered Close. Unconfirmed delivery directed the user to check current state before retrying.

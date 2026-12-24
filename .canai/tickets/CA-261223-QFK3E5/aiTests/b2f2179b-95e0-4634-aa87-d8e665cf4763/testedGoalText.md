@@ -1,0 +1,1 @@
+Ask AI and release progress use named, full-width green native indicators at 0.8rem height and respect reduced motion. Known totals and estimates are retained, unknown values are omitted and meaningful activity changes are announced without timer ticks.

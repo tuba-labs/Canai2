@@ -1,0 +1,2 @@
+Reran category colour toggling in Chrome at both widths in both themes. Reused unchanged navigation geometry, back-link ordering and blank-swatch checks.
+Observed: Navigation remained full-width, constrained pages stayed centred and Back to board preceded and aligned with the heading. No color blanked the swatch and value. Unchecking restored the selected colour.

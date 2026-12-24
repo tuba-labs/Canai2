@@ -1,0 +1,2 @@
+Reran responsive checks at 320 and 1440 pixels in both themes, including long labels, settings, suggestions, subtask evidence and thumbnail keyboard navigation. Reused intermediate-width and remaining cross-view checks.
+Observed: Settings, actions and small choice groups stayed within their available width without internal segment scrolling. Focus remained visible and long content wrapped. Wide tables and history content scrolled within constrained wrappers.

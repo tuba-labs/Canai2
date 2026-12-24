@@ -1,0 +1,2 @@
+Reused the release creation and editing browser scenarios and the two-theme action-spacing checks. The latest integration left their markup and styles unchanged.
+Observed: Save changes was primary when editing and Start release when creating. Reject RC was separated from Approve RC. Template deletion, notification removal or restoration and YouTube disconnection had additional separation from their alternatives.

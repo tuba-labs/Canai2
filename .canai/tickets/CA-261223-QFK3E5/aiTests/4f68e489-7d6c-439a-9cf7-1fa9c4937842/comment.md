@@ -1,0 +1,2 @@
+Reused the unchanged delayed-read, statistics cancellation, download, stream, offline transport and interrupted-write scenarios. Reran guarded progress and rejection recovery checks.
+Observed: Slow disposable reads showed delayed progress and polling stayed quiet. Streams and downloads remained guarded through completion. Cancellation and failure restored safe controls and focus without automatic write replay.

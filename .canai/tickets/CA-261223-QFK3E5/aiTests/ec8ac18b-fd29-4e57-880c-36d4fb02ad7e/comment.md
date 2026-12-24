@@ -1,0 +1,2 @@
+Reran Investigation deletion, suggestion rejection, manual category merge, Knowledge audit and Dreaming bulk rejection checks. Reused template, ticket bulk deletion and integration removal coverage.
+Observed: Confirmations named affected items, explained consequences and preserved applicable counts, prerequisites and warnings. The safe action received initial focus. Investigation deletion included the title and focused Keep investigation.

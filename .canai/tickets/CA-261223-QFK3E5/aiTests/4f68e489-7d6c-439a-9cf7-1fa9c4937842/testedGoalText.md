@@ -1,0 +1,1 @@
+Slow disposable reads use delayed progress, polling stays quiet and streams and downloads remain guarded until complete. Supported cancellation, failures and uncertain outcomes restore safe controls and focus without replaying writes.

@@ -1,0 +1,2 @@
+Reran native progress measurements in both themes with reduced and ordinary motion. Reused known-total, estimate and activity-only announcement checks.
+Observed: Ask AI and release progress indicators were named, green, full-width and 0.8rem high. Known values remained available and unknown values were omitted. Meaningful activity changes were announced without timer-only updates.

@@ -1,0 +1,1 @@
+Single-choice fields with 2–6 meaningful options show all choices as labelled native radio segments. Five choices plus Other show six radios; six plus Other use a larger list. A meaningful empty default counts, a prompt does not, and temporary filtering or disabling does not change the control type. Independent flags and multiple selections remain checkboxes.

@@ -1,0 +1,2 @@
+Reran suggestion browser scenarios and all 115 Investigation controller tests. Reused the unchanged JavaScript proposal-order and registration checks.
+Observed: Editing preserved type-specific flags and prerequisite choices. Single and bulk registration included shared prerequisites once in order. Rejection and undo waited for confirmation. Historical suggestions remained read-only.

@@ -1,0 +1,2 @@
+Reran Investigation controller and draft recovery scenarios. Reused registration, branch setup, discovery, feedback, integration settings, multipart rejection and stale-version checks.
+Observed: Recoverable failures retained safe branch, discovery, ticket creation, interview, comment and goal edits where current. Restored server data excluded credentials and sensitive uploads. File inputs were not repopulated and required re-entry was explained.

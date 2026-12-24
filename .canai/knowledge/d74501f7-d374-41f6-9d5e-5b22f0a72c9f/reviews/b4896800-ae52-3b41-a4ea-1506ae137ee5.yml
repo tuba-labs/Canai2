@@ -1,0 +1,17 @@
+id: "b4896800-ae52-3b41-a4ea-1506ae137ee5"
+sequence: 109
+ticket: "CA-261223-QFK3E5"
+proposal: !<update>
+  filename: "72c6568d-4976-3b8f-9918-f6b579b93a83.md"
+  addCategories: []
+  removeCategories: []
+  content: "Investigation Send, live steering and plan approvals use one modal through\
+    \ response completion. Show inline progress only after confirmation of recoverable\
+    \ background work."
+origin:
+  ticketId: "CA-261223-QFK3E5"
+  exchange: "d74501f7-d374-41f6-9d5e-5b22f0a72c9f"
+  source: "5cb0b4cedd3480b8062897ad4795cfcdccc2f167"
+summary: "Guard Investigation submissions until the server confirms the handoff."
+entryId: "867b0e51-c75e-3761-bbbe-815b71731036"
+lesson: false
