@@ -337,6 +337,15 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (kind == ReplyKind.INSTRUCTION_DRAFT || input instanceof PromptInput.Instructions) {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
+    if (kind == ReplyKind.PRODUCT_DISCOVERY) {
+      if (!(input instanceof PromptInput.Discovery scan) || settings.get().knowledgeDisabled()) {
+        throw new IllegalArgumentException("Product discovery requires an enabled category.");
+      }
+      return assemble(original, Map.of("productScope", scan.evidence(),
+          "maxFactCharacters", Integer.toString(settings.get().factLimit())),
+          contracts.forRequest(kind, List.of(), List.of()), false,
+          catalog.productProposalCriteria() + "\n\n");
+    }
     if (kind == ReplyKind.CATEGORY_DISCOVERY && input instanceof PromptInput.Discovery scan) {
       return assemble(original, Map.of("categoryEvidence", scan.evidence()),
           contracts.forRequest(kind, List.of(), List.of()));
