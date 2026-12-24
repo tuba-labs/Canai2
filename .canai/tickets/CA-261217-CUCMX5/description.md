@@ -1,1 +1,0 @@
-The labeled categories does not have spacing between text to the right on the label.

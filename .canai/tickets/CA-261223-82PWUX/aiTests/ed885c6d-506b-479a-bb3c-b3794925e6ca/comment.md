@@ -1,2 +1,0 @@
-Reopened after Escape and Cancel and changed the selection while closed without dispatching change events.
-Observed: The warning matched the current selection on every open, including silent changes to YOLO and back to No template.

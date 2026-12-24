@@ -1,2 +1,0 @@
-Ran engine, investigation, storage and report exclusion tests and reused unchanged CodexCliTest coverage.
-Observed: Ordinary restrictions and read-only access remained. YOLO data and archives stayed outside shared checkout history. No public report, announcement or Git publication was produced.

@@ -1,2 +1,0 @@
-Held a Dreaming submission pending, rejected it, corrected the draft and completed a successful submission in Chrome.
-Observed: The current finding and draft remained active during submission and after rejection. The next finding became active only after acceptance.

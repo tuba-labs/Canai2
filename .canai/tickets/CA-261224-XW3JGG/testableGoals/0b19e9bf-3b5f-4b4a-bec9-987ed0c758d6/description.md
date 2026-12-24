@@ -1,1 +1,0 @@
-InvestigationControllerTest and TicketRegistrationControllerTest retain coverage of actual request handling and rendered results.

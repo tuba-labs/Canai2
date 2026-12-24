@@ -1,2 +1,0 @@
-Monitored Chrome network events for 6.2 idle seconds after loading, then clicked Refresh and changed selections. Checked the dashboard template in MockMvc.
-Observed: There were no idle requests to trigger aggregation or file reads. Refresh made one snapshot request and advanced the visible UTC timestamp. Selection changes fetched updated snapshots.

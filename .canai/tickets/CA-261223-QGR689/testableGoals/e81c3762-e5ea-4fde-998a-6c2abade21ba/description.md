@@ -1,1 +1,0 @@
-Leaving `${detail}` blank in `Change [${detail}]` opens the editor with `Change []`.

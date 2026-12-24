@@ -1,2 +1,0 @@
-FileTicketsTest, FileAttachmentsTest and TicketEventsTest exercised archive and reopen operations with records and payloads.
-Observed: The ticket moved between locations with its history intact and the same attachment reference remained usable.

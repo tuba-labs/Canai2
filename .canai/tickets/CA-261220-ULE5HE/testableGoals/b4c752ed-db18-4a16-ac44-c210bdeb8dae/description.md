@@ -1,1 +1,0 @@
-Existing user-owned Matrix sessions, credentials, trust decisions, room protections and delivery receipts remain protected during cleanup.

@@ -1,1 +1,0 @@
-Two investigations with different chat models on the same board use its interview override.

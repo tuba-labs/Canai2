@@ -1,2 +1,0 @@
-Checked control order in Chrome, toggled both lanes twice, opened each internal destination and verified the IntelliJ project URI without launching the IDE. Controller tests also covered the ticket-load error state.
-Observed: Running and Investigations hid and restored their lanes. Knowledge, Problems, Open in IntelliJ, Dashboard and Board settings followed in order with the expected destinations. Create Ticket remained available on load failure.

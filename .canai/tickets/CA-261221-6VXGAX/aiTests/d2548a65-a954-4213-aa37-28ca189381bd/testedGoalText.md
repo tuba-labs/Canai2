@@ -1,1 +1,0 @@
-Failed, interrupted and retried attempts retain available timing evidence independently. Reattaching to a managed run does not duplicate its measurements.

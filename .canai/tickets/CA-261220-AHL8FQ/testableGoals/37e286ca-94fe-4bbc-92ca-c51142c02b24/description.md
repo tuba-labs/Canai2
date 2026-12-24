@@ -1,1 +1,0 @@
-When automatic approval is enabled, eligible dream changes are applied automatically and identified as automatically approved in history. Protected changes remain available for manual review.

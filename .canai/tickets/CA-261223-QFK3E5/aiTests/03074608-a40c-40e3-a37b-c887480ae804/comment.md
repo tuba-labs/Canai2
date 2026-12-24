@@ -1,2 +1,0 @@
-Checked accessible heading references, initial focus, Escape and focus restoration across browser dialogs, including refreshed cards and both context picker entry points.
-Observed: Dialogs used visible headings and appropriate initial focus. Closing restored the opener or its replacement. Context picking returned to Add context or the composer according to the opening method.

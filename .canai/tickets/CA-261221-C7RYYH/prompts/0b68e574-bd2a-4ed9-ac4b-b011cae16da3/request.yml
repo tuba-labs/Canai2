@@ -1,9 +1,0 @@
-ticketId: "CA-261221-C7RYYH"
-id: "0b68e574-bd2a-4ed9-ac4b-b011cae16da3"
-type: "IMPLEMENTATION_RESUME"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-21T07:43:00.9590398Z"
-contextRevision: "e2312ae216ac62a6a9306f43d237725fab9d0459"

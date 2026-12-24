@@ -1,1 +1,0 @@
-A ticket entering Manual test with the Begin manual test hook disabled has no success indicator.

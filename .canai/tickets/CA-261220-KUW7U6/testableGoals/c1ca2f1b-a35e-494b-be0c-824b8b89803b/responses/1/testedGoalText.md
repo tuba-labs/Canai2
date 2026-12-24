@@ -1,1 +1,0 @@
-Two destinations with different subscriptions receive only their selected events, including when they use different providers.

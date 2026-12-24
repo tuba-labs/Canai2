@@ -1,1 +1,0 @@
-Multiple independent reviews of one parent each contribute only their own usage without recounting the parent's tokens.

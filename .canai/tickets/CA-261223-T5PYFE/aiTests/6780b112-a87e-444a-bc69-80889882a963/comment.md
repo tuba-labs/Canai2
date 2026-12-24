@@ -1,2 +1,0 @@
-Filled the shared temporary pool, stopped the running investigation and immediately generated another full-size file on retry. Repeated after a failed reply and tested interrupted-copy recovery.
-Observed: The stopped attempt exposed no download. Both retries could use the full pool. Recovery removed incomplete answer storage and preserved the user upload.

@@ -1,2 +1,0 @@
-Ran native choice semantics, settings, investigation and ticket editor fixtures. Checked accessible group names, associated labels and disabled behavior.
-Observed: Choice-count rules, native selects, checkboxes, prompts, accessible labels, disabled options and reset defaults remained intact.

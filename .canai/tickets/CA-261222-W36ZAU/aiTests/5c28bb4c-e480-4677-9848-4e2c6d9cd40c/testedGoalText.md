@@ -1,1 +1,0 @@
-Exhausting the investigation budget pauses the same ticket. Manual continuation and automatic continuation in the next enabled scheduling window resume outstanding work without repeating completed batches. The ticket description explains both continuation options.

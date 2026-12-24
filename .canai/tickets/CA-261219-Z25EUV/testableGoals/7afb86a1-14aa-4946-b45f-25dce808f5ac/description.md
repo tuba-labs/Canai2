@@ -1,1 +1,0 @@
-Each retry preserves the earlier attempt's diagnostic and records any subsequent failure independently.

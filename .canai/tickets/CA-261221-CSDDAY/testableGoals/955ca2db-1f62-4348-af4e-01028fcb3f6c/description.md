@@ -1,1 +1,0 @@
-Reopening the investigation retains completed interview exchanges and allows the user to continue the discussion or generate suggestions.

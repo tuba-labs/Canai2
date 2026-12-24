@@ -1,1 +1,0 @@
-Users can review and explicitly apply recommended changes inside the investigation. Generating, viewing or dismissing a recommendation leaves category data unchanged.

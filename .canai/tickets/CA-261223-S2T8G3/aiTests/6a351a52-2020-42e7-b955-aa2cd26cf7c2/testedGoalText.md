@@ -1,1 +1,0 @@
-Every selected investigation is represented by a reference without a selection-count cap.

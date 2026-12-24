@@ -1,1 +1,0 @@
-Canai checkpoints each item in a multi-item Sequential run using structured outcomes without relying on `refresh_testing` for final decisions.

@@ -1,2 +1,0 @@
-Ran missing baseline, mismatched identity, reset and contradictory measurement fixtures, including four new regression cases for historical call consistency and cache disagreements.
-Observed: Unreliable input and output totals remained absent. A parent increase smaller than its last model call was rejected. Cache-only contradictions retained confirmed input and output while leaving the cache split unknown. Responses remained available.

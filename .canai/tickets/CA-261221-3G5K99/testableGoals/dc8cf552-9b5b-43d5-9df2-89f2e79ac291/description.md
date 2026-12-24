@@ -1,1 +1,0 @@
-A user can generate an initial instruction draft from a description or request improvements to existing unsaved Markdown.

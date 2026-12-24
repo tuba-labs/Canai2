@@ -1,2 +1,0 @@
-Sent an ordinary follow-up after a successful retry and checked the next harness request.
-Observed: The one-time block, selected ticket comment, Product, category instructions and reference ID were absent.

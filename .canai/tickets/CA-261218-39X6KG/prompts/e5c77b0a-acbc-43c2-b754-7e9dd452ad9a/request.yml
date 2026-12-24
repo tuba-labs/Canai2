@@ -1,9 +1,0 @@
-ticketId: "CA-261218-39X6KG"
-id: "e5c77b0a-acbc-43c2-b754-7e9dd452ad9a"
-type: "MERGE"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-  effort: "HIGH"
-timestamp: "2026-12-18T23:15:53.3554737Z"

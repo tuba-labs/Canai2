@@ -1,2 +1,0 @@
-Exercised category field rejection, general rejection, successful merge, destination correction and uncertain delivery.
-Observed: Apply reflected current validity and focus returned after confirmed rejection. Success focused the named Categories merged heading with Close available. Uncertain delivery instructed the user to check the latest conversation.

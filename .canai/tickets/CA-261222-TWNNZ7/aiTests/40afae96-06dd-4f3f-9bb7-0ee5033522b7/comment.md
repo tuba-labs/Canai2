@@ -1,2 +1,0 @@
-Ran consolidated regression with a fixture harness and Git double.
-Observed: One invocation covered two members at the captured revision and recorded a simulated later search regression against the earlier goal without implementation or merge work.

@@ -1,1 +1,0 @@
-The existing UI design skill opens correctly despite its directory and declared name differing.

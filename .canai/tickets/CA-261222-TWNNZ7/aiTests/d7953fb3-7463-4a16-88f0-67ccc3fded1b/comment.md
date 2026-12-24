@@ -1,2 +1,0 @@
-Ran AI checks, recorded human failure and blocked decisions, applied bulk acceptance and retested.
-Observed: AI alone approved zero goals. Bulk acceptance counted one eligible pass and preserved protected and unverified results.

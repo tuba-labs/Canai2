@@ -1,1 +1,0 @@
-The Manual test toolbar provides a Deploy now button that works without selecting tickets and while automatic deployment is disabled. It starts deployment before the next scheduled interval.

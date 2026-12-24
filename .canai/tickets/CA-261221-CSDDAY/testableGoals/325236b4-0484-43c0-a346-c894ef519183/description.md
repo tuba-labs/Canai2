@@ -1,1 +1,0 @@
-The interview respects decisions already made in the conversation and avoids asking for information available from the repository.

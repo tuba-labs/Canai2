@@ -1,2 +1,0 @@
-Ran two-board worker scenarios, restart admission and investigation tests, and held a worker and interactive investigation during a managed upgrade.
-Observed: New starts and continuations waited. Both admitted operations remained active without detaching and finished before replacement. The recorded work and prompt counts were preserved.

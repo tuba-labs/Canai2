@@ -1,1 +1,0 @@
-Unauthorized requests, stale approvals and attempts to start further execution after disabling YOLO are rejected by the server. Existing conversation history remains accessible under the applicable access policy.

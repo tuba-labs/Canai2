@@ -1,2 +1,0 @@
-Submitted Review all files twice through BoardSetupControllerTest with scheduling off.
-Observed: Both runs examined both unchanged files. Scheduling stayed disabled and duplicate findings were suppressed.

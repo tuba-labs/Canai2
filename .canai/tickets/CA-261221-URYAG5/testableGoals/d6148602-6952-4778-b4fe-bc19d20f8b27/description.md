@@ -1,1 +1,0 @@
-When Canai is offline at a configured daily deployment time, restarting Canai does not trigger a catch-up deployment. The next scheduled occurrence runs normally.

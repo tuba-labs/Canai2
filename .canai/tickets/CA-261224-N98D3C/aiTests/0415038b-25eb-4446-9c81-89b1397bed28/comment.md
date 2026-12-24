@@ -1,2 +1,0 @@
-Ran repository preparation, CLI, streaming, cancellation, compaction, independent review and investigation conversion tests.
-Observed: Forks retained distinct identities, reviews left the original chat unchanged, repository preparation injected context without submitting a model turn, and existing isolation and agent lifecycle checks passed.

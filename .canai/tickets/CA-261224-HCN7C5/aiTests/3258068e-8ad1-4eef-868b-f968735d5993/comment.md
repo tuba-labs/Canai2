@@ -1,2 +1,0 @@
-Executed the documented PowerShell rollback command with the packaged jar and exercised rollback in TicketEventsTest.
-Observed: Original metadata, description and binary files returned to their legacy locations and converted logs were moved aside.

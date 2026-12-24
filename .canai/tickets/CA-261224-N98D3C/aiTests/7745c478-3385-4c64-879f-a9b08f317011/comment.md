@@ -1,2 +1,0 @@
-Ran independentReviewsChargeOnlyProcessingAfterTheSameDraft and independently recalculated the documented counter differences.
-Observed: The 14-second review recorded 250,074 new input tokens, zero additional cached input tokens and 130 output tokens.

@@ -1,2 +1,0 @@
-Used the existing Dashboard, Board settings, Create Ticket and New investigation shortcuts in Chrome and ran the affected registration layout test.
-Observed: All four existing shortcuts remained available and opened their expected destinations in the current tab.

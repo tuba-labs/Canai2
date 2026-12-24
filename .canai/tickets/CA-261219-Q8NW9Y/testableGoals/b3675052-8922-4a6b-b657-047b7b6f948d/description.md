@@ -1,1 +1,0 @@
-A Ready ticket with outstanding dependencies remains in To do and displays clickable links to its blocking tickets.

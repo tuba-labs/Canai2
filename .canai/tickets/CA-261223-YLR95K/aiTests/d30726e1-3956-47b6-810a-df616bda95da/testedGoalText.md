@@ -1,1 +1,0 @@
-If the attempt stops or fails while a draft is pending, sending it as a new turn still requires confirmation.

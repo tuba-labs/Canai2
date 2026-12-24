@@ -1,1 +1,0 @@
-After the first message, the conversation mode cannot be changed. The YOLO warning, background and card badge survive reload, archive and reopen operations. Existing investigations remain read-only.

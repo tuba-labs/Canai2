@@ -1,2 +1,0 @@
-InvestigationControllerTest staged drafts and knowledge over MCP, opened the full editor, registered prerequisites and checked knowledge review and overwrite revisions.
-Observed: Drafts stayed unpublished until review. Registration retained selected settings, attachments and links. Knowledge remained pending a separate decision, with stale overwrites rejected and disabled Knowledge protected.

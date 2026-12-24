@@ -1,2 +1,0 @@
-Reran Dreaming workflow, regression decision and Knowledge browser checks. Reused the browser scenario that held a submission pending, rejected it and then accepted a corrected draft.
-Observed: The current finding and draft remained active while pending and after rejection. The corrected submission advanced to the next finding only after server acceptance.

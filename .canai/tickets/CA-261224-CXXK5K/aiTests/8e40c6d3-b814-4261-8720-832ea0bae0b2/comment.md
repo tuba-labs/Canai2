@@ -1,2 +1,0 @@
-Checked the rendered shared navigation in Chrome with three fixture boards and ran BoardConnectionTest.
-Observed: Every board had its own hamburger button with Begin investigation, Register ticket, Board settings and Show dashboard in the requested order.

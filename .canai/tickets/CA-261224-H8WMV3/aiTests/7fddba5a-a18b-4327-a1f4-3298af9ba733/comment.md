@@ -1,2 +1,0 @@
-Checked excluded failures against the batch endpoint and bulk confirmation in Chrome and Node.
-Observed: Subtask, linked recovery and cleanup added zero entries and were skipped. Confirmation listed only eligible failures.

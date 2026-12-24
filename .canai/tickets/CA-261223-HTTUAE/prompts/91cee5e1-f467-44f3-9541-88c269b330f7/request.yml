@@ -1,9 +1,0 @@
-ticketId: "CA-261223-HTTUAE"
-id: "91cee5e1-f467-44f3-9541-88c269b330f7"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-23T23:41:03.8062169Z"

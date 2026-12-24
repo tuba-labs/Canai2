@@ -1,1 +1,0 @@
-Only an authorized automatic creation operation can use the new ticket-writing MCP capabilities, and attempts from ordinary investigations, unrelated runs or other boards are rejected.

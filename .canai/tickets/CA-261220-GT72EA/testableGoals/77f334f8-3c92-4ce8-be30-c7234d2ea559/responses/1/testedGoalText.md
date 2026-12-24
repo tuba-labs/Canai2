@@ -1,1 +1,0 @@
-Confirm replacement on a complete existing installation and verify that customized generated files are replaced together with the updated homepage, build script and workflow in one normal Git commit.

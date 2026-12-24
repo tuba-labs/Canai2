@@ -1,1 +1,0 @@
-A successfully invoked agent whose reply fails validation retains its originating conversation identifier.

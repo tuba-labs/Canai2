@@ -1,2 +1,0 @@
-BoardConfigurationIT connected two independent registrations to a disposable Git remote and compared branch tips.
-Observed: After local review the receiver restored test, quick registration and the Firefly theme, and rendered Team Design. Main, test and release tips were unchanged.

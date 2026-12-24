@@ -1,2 +1,0 @@
-Ran browser-transport.test.mjs and a temporary loopback Chrome probe using production mutate, an interrupted response body and two failed status reads.
-Observed: Chrome showed offline then normal, retained the draft and emitted one reconnect. One application fetch produced one POST and one accepted write.

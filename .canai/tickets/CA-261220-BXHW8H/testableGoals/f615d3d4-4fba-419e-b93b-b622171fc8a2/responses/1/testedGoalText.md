@@ -1,1 +1,0 @@
-The live integration scenario produces exactly three expected readable events for a test, publication and approval, with no plaintext message content exposed in encrypted events.

@@ -1,1 +1,0 @@
-The board shows the result of the retry submission without requiring the user to open the ticket.

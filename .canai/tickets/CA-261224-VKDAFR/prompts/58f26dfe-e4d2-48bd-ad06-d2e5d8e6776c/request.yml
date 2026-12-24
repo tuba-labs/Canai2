@@ -1,9 +1,0 @@
-ticketId: "CA-261224-VKDAFR"
-id: "58f26dfe-e4d2-48bd-ad06-d2e5d8e6776c"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-24T12:37:17.0117176Z"

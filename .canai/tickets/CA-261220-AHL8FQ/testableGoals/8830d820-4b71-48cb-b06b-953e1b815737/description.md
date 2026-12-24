@@ -1,1 +1,0 @@
-An intervening manual edit prevents a stale dream proposal from overwriting or removing the newer entry. Removed or consolidated entries remain recoverable.

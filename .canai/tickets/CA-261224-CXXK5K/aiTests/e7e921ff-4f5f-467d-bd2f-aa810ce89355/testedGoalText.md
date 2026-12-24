@@ -1,1 +1,0 @@
-Board settings opens the selected board’s settings in a new tab.

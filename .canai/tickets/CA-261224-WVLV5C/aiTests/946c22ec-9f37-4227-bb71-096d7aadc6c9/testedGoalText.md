@@ -1,1 +1,0 @@
-The guidance distinguishes mandatory context supplied directly by Canai from optional read-only MCP lookups.

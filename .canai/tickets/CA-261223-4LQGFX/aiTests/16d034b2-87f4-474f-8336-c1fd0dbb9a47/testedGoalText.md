@@ -1,1 +1,0 @@
-A template-specified ticket type takes precedence. Otherwise AI can suggest an appropriate type independently for each draft, including when no template is selected.

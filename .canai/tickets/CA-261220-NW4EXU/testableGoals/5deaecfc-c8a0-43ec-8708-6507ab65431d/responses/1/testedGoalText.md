@@ -1,1 +1,0 @@
-A ticket spending 10 seconds ready in To do, 35 seconds processing implementation, 60 seconds awaiting input, 5 seconds requeued, 20 seconds waiting to merge and 10 seconds processing the merge displays 140 seconds Ready-to-Manual-test elapsed time and 80 seconds active time.

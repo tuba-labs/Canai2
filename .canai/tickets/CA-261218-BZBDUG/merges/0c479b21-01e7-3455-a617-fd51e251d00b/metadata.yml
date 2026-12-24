@@ -1,9 +1,0 @@
-ticketId: "CA-261218-BZBDUG"
-id: "0c479b21-01e7-3455-a617-fd51e251d00b"
-source: "1f52282f0fc4d7c50183b7cc506a0268ddd926c7"
-inputs:
-  sourceBranch: "canai/CA-261218-BZBDUG"
-  source: "1f52282f0fc4d7c50183b7cc506a0268ddd926c7"
-  targetBranch: "test"
-  target: "8041ef4d154d31f4f99429102568f1425e63dd5d"
-verified: "76f1d8f08333091884d1a022fb3c2c26752ae24d"

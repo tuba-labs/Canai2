@@ -1,1 +1,0 @@
-An upgrade replaces both Canai and the agent with the latest testing revision, including a revision published while active work was finishing. The running application and agent are verified before success is reported.

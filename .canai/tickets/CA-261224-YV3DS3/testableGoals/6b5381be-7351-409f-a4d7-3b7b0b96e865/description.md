@@ -1,1 +1,0 @@
-Concurrent claims never assign one working directory to multiple tickets or cross board or repository boundaries. A busy or unusable pool permits a fresh isolated checkout without waiting for another ticket.

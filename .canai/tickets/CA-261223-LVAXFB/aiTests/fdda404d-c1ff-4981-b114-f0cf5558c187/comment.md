@@ -1,2 +1,0 @@
-Edited and registered through the full form, reopened the ticket and checked its persisted fields and progress.
-Observed: One parent retained the reviewed title, priority, instructions and goal. The revised list was East, North, West with East current at 1/3.

@@ -1,2 +1,0 @@
-Asserted the target-to-source git diff --name-status result and checked the working tree including untracked files.
-Observed: Only .agents/skills/prompting/SKILL.md was added. The working tree was clean.

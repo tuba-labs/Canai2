@@ -1,9 +1,0 @@
-ticketId: "CA-261220-KVAX9K"
-id: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-21T01:57:31.0629927Z"
-contextRevision: "814cb00bc686d5aac8712db6990c8f29fa99efd9"

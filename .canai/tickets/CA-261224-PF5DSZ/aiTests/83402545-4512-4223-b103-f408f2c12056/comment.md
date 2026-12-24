@@ -1,2 +1,0 @@
-Reused all 93 passing registration controller cases and Chrome checks of creation, editing, maintenance transitions, YOLO warnings, keyboard interaction, form data and reset.
-Observed: Active choices submitted one value under their original names. Inactive scope was omitted, reset restored defaults and selecting YOLO displayed its warning. Registration and editing scenarios passed.

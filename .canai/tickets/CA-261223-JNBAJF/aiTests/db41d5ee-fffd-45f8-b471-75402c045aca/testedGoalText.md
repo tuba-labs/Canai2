@@ -1,1 +1,0 @@
-Repeated activation during discovery does not submit another request.

@@ -1,2 +1,0 @@
-Clicked the disclosure and streamed updates while open and after closing it.
-Observed: History started closed, stayed open with three entries in chronological order and preserved available percentages. It stayed closed on the fourth update.

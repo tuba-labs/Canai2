@@ -1,1 +1,0 @@
-Repeated mistakes and human corrections across several completed tickets can produce a new reusable Lesson or Product knowledge proposal even when individual tickets supplied no such proposal.

@@ -1,1 +1,0 @@
-With planning disabled, an authorized user can submit an administrative task and receive progress, results and verification directly in chat without creating a ticket, branch or development workflow.

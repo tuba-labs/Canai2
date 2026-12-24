@@ -1,9 +1,0 @@
-ticketId: "CA-261216-TNPJLG"
-id: "b306a556-02ff-31ec-845b-0a97b43cc334"
-source: "fdcf294bf28631a1eeeccfae591f6983533dbbcd"
-inputs:
-  sourceBranch: "canai/CA-261216-TNPJLG"
-  source: "fdcf294bf28631a1eeeccfae591f6983533dbbcd"
-  targetBranch: "test"
-  target: "c829729069e7a215a4a1b14d09e55f18ce6f6a77"
-verified: "4385ef61b42cfdd2205ba19d3cdfea75802ac3d8"

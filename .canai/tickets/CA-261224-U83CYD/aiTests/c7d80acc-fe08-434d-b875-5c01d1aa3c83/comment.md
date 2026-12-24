@@ -1,2 +1,0 @@
-Checked release paths during standby preparation and deliberately interrupted publication before retirement completed.
-Observed: The running, pending and retiring releases remained available. Reconciliation stopped the retiring JVM before removing its obsolete JAR.

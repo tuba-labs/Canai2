@@ -1,1 +1,0 @@
-The existing guidance on choice controls, settings, color pickers, navigation, progress and browser checks remains intact.

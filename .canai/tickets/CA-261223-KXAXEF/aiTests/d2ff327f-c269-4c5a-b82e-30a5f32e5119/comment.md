@@ -1,2 +1,0 @@
-Tested malformed and omitted IDs, duplicates, missing targets, self-links, cycles and interrupted publication through browser, contract, controller and repository fixtures.
-Observed: Invalid inputs were rejected with validation feedback. An incomplete batch stayed locked and could not be marked ready.

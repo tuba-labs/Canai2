@@ -1,1 +1,0 @@
-Whipping produces no additional agent invocation, steering message, interruption, ticket mutation or persisted feedback record.

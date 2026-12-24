@@ -1,2 +1,0 @@
-Reopened the on-disk Dreaming journal and rendered saved outcomes, including a legacy record without the new fields.
-Observed: History retained evidence, reviewed text, decision time, outcome and applicable reason or ticket ID. Earlier acknowledgements displayed without an invented reason.

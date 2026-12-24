@@ -1,1 +1,0 @@
-Should Code health investigations remain available when board Knowledge is disabled? Existing approved behaviour pauses all Dreaming. I recommend pausing Code health investigations too, preserving progress until Knowledge is enabled again. Allowing technical checks independently would require skipping knowledge-dependent checks and reporting them as unavailable.

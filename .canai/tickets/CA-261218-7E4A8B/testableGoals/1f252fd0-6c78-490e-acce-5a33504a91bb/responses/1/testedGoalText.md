@@ -1,1 +1,0 @@
-Repository-provided Canai configuration does not cause duplicate tool registrations in a managed run.

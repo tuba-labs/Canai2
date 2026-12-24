@@ -1,1 +1,0 @@
-Fix regression automatically registers exactly one non-ready To do ticket containing the affected requirement, regression evidence and testable correction goals, without an additional registration step.

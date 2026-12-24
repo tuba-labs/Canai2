@@ -1,1 +1,0 @@
-Concurrent sessions on different boards cannot retrieve each other's knowledge or tickets.

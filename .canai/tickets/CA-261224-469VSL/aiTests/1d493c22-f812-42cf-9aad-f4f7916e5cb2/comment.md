@@ -1,2 +1,0 @@
-Ran CategoryNamesTest, prompt contract tests and ticket engine scenarios for changed hints, unchanged retries, manual selections, invalid categories, renames and catalog merges.
-Observed: Classification received concise explicit names without surrounding instructions, knowledge or Lessons. Editing a hint triggered reconsideration. Manual selections retained their owner, unknown category replies added nothing, and catalog changes preserved category identity.

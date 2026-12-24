@@ -1,2 +1,0 @@
-MemoryTicketsTest, OfflineGitTest, ControlledHarnessTest and browser transport tests exercised paired fixtures.
-Observed: Same-ID tickets had separate goals. Failures, remote availability, queued replies, fetch histories and timer advances stayed local.

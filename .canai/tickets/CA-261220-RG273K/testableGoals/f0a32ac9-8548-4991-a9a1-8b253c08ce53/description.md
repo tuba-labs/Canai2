@@ -1,1 +1,0 @@
-Enabling YOLO makes the ticket type available for registration and clearly identifies its unrestricted access. Disabling it prevents new registrations and queued executions while preserving existing ticket history.

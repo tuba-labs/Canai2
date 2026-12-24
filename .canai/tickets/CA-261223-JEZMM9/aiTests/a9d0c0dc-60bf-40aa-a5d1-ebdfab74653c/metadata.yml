@@ -1,8 +1,0 @@
-ticketId: "CA-261223-JEZMM9"
-id: "a9d0c0dc-60bf-40aa-a5d1-ebdfab74653c"
-goalId: "71e63515-e305-4f76-9ba6-1147012f4cf2"
-implementation:
-  exchange: "fbac9c9c-d427-4e67-8b08-c2f3335bc8c7"
-  source: "c7cfafe8a0a8f4088800aa8f516d7076e9d625dc"
-created: "2026-12-23T19:50:42.4182655Z"
-verdict: "PASSED"

@@ -1,1 +1,0 @@
-Omitting timing telemetry does not block publication.

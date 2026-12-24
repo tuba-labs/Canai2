@@ -1,2 +1,0 @@
-The scripted implementation received only F1 and the instruction to recheck current source. The same ticket retained both findings and the selection. A simulated agent cannot prove actual edits or stale-finding judgment.
-Manual check: Select one of two findings and inspect the resulting diff. Repeat after correcting the selected issue on testing and confirm the agent skips the stale change.

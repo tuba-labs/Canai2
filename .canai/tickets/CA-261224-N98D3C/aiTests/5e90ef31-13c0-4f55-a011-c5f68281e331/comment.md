@@ -1,2 +1,0 @@
-Ran accounting, dashboard, investigation storage and statistics, ticket pricing, prompt history and execution recovery tests.
-Observed: Persisted investigation usage, dashboard totals and ticket estimates agreed. The fixture cost was $0.000420 with known cache usage and $0.000500 with an uncertain split. Execution recovery retained the original measurement once.

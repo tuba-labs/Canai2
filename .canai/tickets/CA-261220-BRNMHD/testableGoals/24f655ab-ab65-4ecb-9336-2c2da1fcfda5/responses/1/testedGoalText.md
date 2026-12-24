@@ -1,1 +1,0 @@
-Injected failures during workspace replacement, reference updates and ticket persistence leave recoverable state without falsely reporting a completed restart.

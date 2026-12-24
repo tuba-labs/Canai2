@@ -1,2 +1,0 @@
-BoardTicketEngineTest edited a product during implementation. DreamMaintenanceTest edited a Lesson during review.
-Observed: The implementation use stayed on the original policy and the rating stayed on the original Lesson. The new versions started fresh.

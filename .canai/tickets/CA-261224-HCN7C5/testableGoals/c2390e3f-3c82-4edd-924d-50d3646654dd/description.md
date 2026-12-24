@@ -1,1 +1,0 @@
-An interrupted migration can be resumed without losing or duplicating tickets or events.

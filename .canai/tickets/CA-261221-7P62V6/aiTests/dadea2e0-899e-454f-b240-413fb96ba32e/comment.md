@@ -1,2 +1,0 @@
-ManualTestHookCoverageTest exercised saved iterations with controlled Git ancestry. DeploymentLauncherTest checked running receipt identity.
-Observed: The confirmed revision covered both included merges and excluded later work and other branches. A missing or mismatched receipt provided no coverage.

@@ -1,1 +1,0 @@
-Automated tests cover aggregation, overlapping measurements, missing usage data, multiple iterations and in-progress tickets.

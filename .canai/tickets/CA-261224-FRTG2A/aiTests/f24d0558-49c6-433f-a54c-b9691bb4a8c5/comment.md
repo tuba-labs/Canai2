@@ -1,2 +1,0 @@
-CategoryHistoryTest reran UTF-8 byte-boundary and pending-completion checks. The earlier GitBoardHistoryIT#synchronizesRolledKnowledgeHistory result remains applicable because the storage, synchronization and test files are unchanged.
-Observed: The combined history exceeded 50 MiB while each individual part remained within the limit. Both parts survived local Git synchronization and checkout byte for byte. Reopening returned the complete count without duplicate exchange IDs.

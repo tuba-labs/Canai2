@@ -1,1 +1,0 @@
-Editing a skill preserves unrelated metadata, supporting files and other repository content.

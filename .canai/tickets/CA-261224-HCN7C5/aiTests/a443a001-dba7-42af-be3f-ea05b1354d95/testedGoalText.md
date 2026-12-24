@@ -1,1 +1,0 @@
-A newly created ticket stores all non-binary ticket records in one `ticket.jsonl` file.

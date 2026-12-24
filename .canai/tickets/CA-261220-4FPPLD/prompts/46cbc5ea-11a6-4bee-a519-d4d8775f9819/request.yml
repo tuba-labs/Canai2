@@ -1,9 +1,0 @@
-ticketId: "CA-261220-4FPPLD"
-id: "46cbc5ea-11a6-4bee-a519-d4d8775f9819"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-20T16:32:00.4276345Z"
-contextRevision: "544882469854a7f0dfef53685b5216cb9bf280cf"

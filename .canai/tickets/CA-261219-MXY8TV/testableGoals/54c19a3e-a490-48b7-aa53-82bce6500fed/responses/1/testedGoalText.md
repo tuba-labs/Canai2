@@ -1,1 +1,0 @@
-At a 1920px viewport width, all six affected layouts have equal left and right outer whitespace and retain their specified maximum widths.

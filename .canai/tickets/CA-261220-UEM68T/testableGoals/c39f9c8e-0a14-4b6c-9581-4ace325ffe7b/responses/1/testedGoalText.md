@@ -1,1 +1,0 @@
-A managed Canai deployment completes while a long-running Codex ticket invocation remains active. The original harness process continues with the same run ID and workspace, without cancellation or another prompt invocation.

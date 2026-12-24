@@ -1,1 +1,0 @@
-Can you adjust css to make it look like that by default. If users want larger fonts etc they can zoom instead. It is good to use the width we currently use for ticket view and investigations 

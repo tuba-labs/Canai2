@@ -1,1 +1,0 @@
-An investigation covering two different views fills each draft with its own view URL.

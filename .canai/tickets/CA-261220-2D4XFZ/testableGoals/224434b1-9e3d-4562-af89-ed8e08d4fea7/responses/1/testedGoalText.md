@@ -1,1 +1,0 @@
-Multiple open tabs recover correctly with coordinated availability checks where supported, and browsers using the polling fallback recover independently.

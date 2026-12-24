@@ -1,2 +1,0 @@
-Expanded Technicals in Chrome for tickets with explicit engine selections and tool defaults. Controller assertions checked the saved values.
-Observed: Both engine groups showed their selected harness, model and effort as text. Unspecified models and efforts displayed Tool default.

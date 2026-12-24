@@ -1,1 +1,0 @@
-When the answer finishes, the unsent draft and its attachments remain in the composer until the user acts.

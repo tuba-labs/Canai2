@@ -1,1 +1,0 @@
-The interview harness, model and effort saved in App settings survive a reload.

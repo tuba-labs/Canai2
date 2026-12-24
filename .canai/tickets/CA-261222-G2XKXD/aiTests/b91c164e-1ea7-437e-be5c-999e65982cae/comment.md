@@ -1,2 +1,0 @@
-Tested expired tokens, foreign and opaque origins, scheme mismatches, stale versions, repeat decisions and incorrect plan digests.
-Observed: Invalid submissions were refused without changing settings or creating execution authority.

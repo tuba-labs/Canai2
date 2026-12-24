@@ -1,2 +1,0 @@
-Validated the accounting documentation, recalculated its historical example, checked the resource-history link and inspected the final change set for historical data modifications.
-Observed: The documentation explains the 37-review estimate, distinguishes recorded usage from provider billing and identifies the evidence required for reliable reconciliation. No historical records were rewritten.

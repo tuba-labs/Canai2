@@ -1,2 +1,0 @@
-Reran missing, contradictory, incomplete and reset counter fixtures through the adapter and collector.
-Observed: Unreliable totals remained absent. Cache contradictions preserved verified input and output with an unknown split. No negative counts were recorded, and answers remained available.

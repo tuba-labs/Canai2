@@ -1,1 +1,0 @@
-Slack rate limits, temporary outages and API-level failures are classified correctly. Revoked credentials and unavailable channels appear in Problems without duplicate fallback messages.

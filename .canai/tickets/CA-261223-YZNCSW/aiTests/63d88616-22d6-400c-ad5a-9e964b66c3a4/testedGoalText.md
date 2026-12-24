@@ -1,1 +1,0 @@
-An Unable to test AI verdict permits progression to Ready for RC and produces a visible warning. It is never presented as a passed test, and confirmed AI failures retain their existing review workflow.

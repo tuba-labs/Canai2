@@ -1,1 +1,0 @@
-Manual registration preserves the order of a pasted list of short names under shared instructions.

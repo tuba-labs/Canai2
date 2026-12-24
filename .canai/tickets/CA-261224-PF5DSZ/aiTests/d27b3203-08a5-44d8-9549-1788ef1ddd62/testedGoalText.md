@@ -1,1 +1,0 @@
-Existing editable controls and ticket submission behaviour are preserved.

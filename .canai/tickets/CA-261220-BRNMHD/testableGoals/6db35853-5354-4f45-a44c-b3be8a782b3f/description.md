@@ -1,1 +1,0 @@
-A missing prerequisite, a reverted prerequisite and an external rollback that retains the original merge in history continue to block dependent work.

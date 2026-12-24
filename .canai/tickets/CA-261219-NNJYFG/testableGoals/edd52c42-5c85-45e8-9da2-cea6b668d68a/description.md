@@ -1,1 +1,0 @@
-Rate limiting and temporary failures follow the shared retry policy. Invalid credentials, missing permissions and removed channels produce actionable Problems.

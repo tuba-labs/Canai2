@@ -1,2 +1,0 @@
-In Chrome, switched from 7D to 15M with only the sample model selected and compared every table cell.
-Observed: All five rows, statistics and order stayed identical while the prompt count changed from 1 to 0.

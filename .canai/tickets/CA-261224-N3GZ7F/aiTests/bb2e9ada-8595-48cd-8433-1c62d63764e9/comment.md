@@ -1,2 +1,0 @@
-Ran the empty-category controller scenario and isolated Chrome checks at 320 and 1120 pixels in both themes.
-Observed: The button appeared for an empty category and fitted the narrow viewport. Discovery submitted only the category identity and session token. Unsaved instructions and color remained unchanged.

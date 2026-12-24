@@ -1,1 +1,0 @@
-Long progress messages remain readable on desktop and narrow screens without horizontal overflow or obstructing the expansion control.

@@ -1,9 +1,0 @@
-ticketId: "CA-261219-HR57C6"
-id: "ffe3733e-3287-4d4a-a01d-35c7c96ded87"
-type: "IMPLEMENTATION_RESUME"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.2-sol"
-timestamp: "2026-12-19T18:23:39.6960584Z"
-contextRevision: "0899351c2762756770de6e4e53ca0d052904daee"

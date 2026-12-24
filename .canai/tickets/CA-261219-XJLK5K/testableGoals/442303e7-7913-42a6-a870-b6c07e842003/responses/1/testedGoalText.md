@@ -1,1 +1,0 @@
-Legacy exchanges remain readable and estimates calculated using current pricing are clearly identified as retrospective.

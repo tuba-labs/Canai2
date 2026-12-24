@@ -1,2 +1,0 @@
-Answered a breakdown question on a separate harness and ran the multi-round reopen and drafting scenario.
-Observed: The follow-up reused the reviewer session with the previous question and reply. Earlier answers, comments and corrections reached drafting.

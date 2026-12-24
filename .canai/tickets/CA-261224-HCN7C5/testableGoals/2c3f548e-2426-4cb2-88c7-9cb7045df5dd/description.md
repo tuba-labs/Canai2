@@ -1,1 +1,0 @@
-Rerunning a completed migration neither loses nor duplicates tickets or events.

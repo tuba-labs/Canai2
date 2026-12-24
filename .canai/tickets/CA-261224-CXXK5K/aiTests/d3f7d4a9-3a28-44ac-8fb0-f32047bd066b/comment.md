@@ -1,2 +1,0 @@
-Ran both variants of InvestigationControllerTest#savesOnlyOnFirstAcceptedMessage using the menu entry point and existing toolbar POST.
-Observed: Opening and reloading drafts and submitting invalid messages left storage unchanged. The first accepted message persisted the investigation under its draft ID.

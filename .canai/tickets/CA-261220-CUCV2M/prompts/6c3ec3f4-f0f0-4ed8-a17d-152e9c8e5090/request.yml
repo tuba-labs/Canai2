@@ -1,9 +1,0 @@
-ticketId: "CA-261220-CUCV2M"
-id: "6c3ec3f4-f0f0-4ed8-a17d-152e9c8e5090"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-20T20:09:02.303165Z"
-contextRevision: "2fa731a9dd965a34e2386b7930f47a013a3a92fd"

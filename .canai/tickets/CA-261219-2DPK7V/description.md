@@ -1,1 +1,0 @@
-It should approve checked tickets. Put it in a hamburger menu like in todo

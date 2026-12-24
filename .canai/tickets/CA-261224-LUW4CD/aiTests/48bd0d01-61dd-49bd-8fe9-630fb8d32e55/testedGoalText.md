@@ -1,1 +1,0 @@
-An intermediate `refresh_testing` checkpoint can include verification image references.

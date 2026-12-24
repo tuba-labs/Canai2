@@ -1,2 +1,0 @@
-Exercised BoardTicketEngine with held workers, HarnessRunManager with incomplete test runs and ResourceLeaseManager through unit and controller tests.
-Observed: The engine admitted 11 of 12 eligible tickets. Read-only admission held the 51st request until capacity returned. With worker limits 11 and 50, a second lease waited at capacity 1 until a successful increase to 2.

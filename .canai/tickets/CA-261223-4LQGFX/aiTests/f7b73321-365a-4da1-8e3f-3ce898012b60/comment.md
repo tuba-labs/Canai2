@@ -1,2 +1,0 @@
-Reopened interrupted editor and batch records, removed a template during an interview and loaded legacy investigations and untyped proposals.
-Observed: Recovery retained access, color, engines, requirements, goals, types and dependency order without duplicates. The saved template snapshot survived deletion. Untyped proposals still opened as Implementation.

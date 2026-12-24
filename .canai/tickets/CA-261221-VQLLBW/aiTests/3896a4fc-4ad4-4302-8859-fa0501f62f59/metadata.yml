@@ -1,8 +1,0 @@
-ticketId: "CA-261221-VQLLBW"
-id: "3896a4fc-4ad4-4302-8859-fa0501f62f59"
-goalId: "c3bdac2d-57bf-4439-802a-2f01faf24829"
-implementation:
-  exchange: "6cc5f54e-3f0d-490f-ae1b-f58b475dfdcc"
-  source: "f3979d4b9fbb9a4bdcb664cdbee7fd9f7dd6662f"
-created: "2026-12-21T22:35:22.8256547Z"
-verdict: "PASSED"

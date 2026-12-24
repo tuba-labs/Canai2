@@ -1,9 +1,0 @@
-ticketId: "CA-261221-MQQS7W"
-id: "e22f3477-45c1-4691-b493-2bb66bfd2cfb"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-21T23:31:51.0046141Z"

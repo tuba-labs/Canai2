@@ -1,2 +1,0 @@
-Submitted stale proposals after settings, knowledge and ticket-link changes, including a board with a recorded rejection.
-Observed: Approval failed without merging or overwriting current edits. The existing rejection still suppressed the reversed pair after restart.

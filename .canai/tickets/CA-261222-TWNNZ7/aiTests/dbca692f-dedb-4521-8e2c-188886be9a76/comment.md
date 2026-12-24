@@ -1,2 +1,0 @@
-Compared both Markdown reports against six-ticket, ten-goal snapshots after reopening storage.
-Observed: Totals, columns, every title, exact goal and result, no-goal verdict, warnings, human feedback, AI evidence, revision and comment matched.

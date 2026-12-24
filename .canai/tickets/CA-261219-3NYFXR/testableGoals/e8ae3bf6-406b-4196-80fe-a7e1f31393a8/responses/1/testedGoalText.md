@@ -1,1 +1,0 @@
-Entering testing publishes a static article containing the ticket title, publication timestamp, status, implementation text, supplied images and active test goals. Goals without responses display Not tested.

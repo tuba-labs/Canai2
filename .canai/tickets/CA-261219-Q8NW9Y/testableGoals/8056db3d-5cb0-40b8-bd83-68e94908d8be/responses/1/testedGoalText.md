@@ -1,1 +1,0 @@
-Self-dependencies and direct or indirect circular dependencies are rejected with an understandable explanation.

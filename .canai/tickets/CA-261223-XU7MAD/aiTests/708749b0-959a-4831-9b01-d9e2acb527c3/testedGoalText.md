@@ -1,1 +1,0 @@
-An approved merge preserves the selected surviving category and resolved instructions, resolves the retired name as an alias and leaves stored active and archived ticket associations intact after reload.

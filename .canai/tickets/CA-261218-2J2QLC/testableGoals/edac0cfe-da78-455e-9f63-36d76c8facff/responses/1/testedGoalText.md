@@ -1,1 +1,0 @@
-Streaming preserves read-only access, configured engine choices, explicit thread resumption, concurrency limits and cancellation. An unavailable streaming capability does not cause duplicate execution.

@@ -1,1 +1,0 @@
-The automated suite still checks resume and correction when processing more than 100 sequential items in one batch.

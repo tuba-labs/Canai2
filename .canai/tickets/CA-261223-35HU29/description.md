@@ -1,1 +1,0 @@
-Update Canai’s bundled ticket creation and rewrite prompts to produce shorter, easier-to-scan descriptions. Lead with the desired outcome, use short bullets for constraints and omit repetition and unnecessary background. Preserve essential requirements and existing custom overrides.

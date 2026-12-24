@@ -1,1 +1,0 @@
-A cloned checkout or synchronized ticket marked Ready cannot enable YOLO or authorize unrestricted execution on another machine. Ticket history synchronization follows the privacy decision agreed during design.

@@ -1,2 +1,0 @@
-Clicked Continue review in Chrome on the rendered paused snapshot and recorded the loopback form submission.
-Observed: The browser sent one POST with resume=2, matching the displayed version while the live fixture was at version 3.

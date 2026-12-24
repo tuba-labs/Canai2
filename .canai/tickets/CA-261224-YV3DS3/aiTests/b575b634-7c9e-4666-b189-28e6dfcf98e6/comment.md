@@ -1,2 +1,0 @@
-Ran WorkspaceTransferIT with controlled subprocesses and RetiredWorkspaceTest with an injected cleanup failure.
-Observed: Progress continued for 31.598 s. A three-second test idle limit stopped the stalled case in 3.225 s. Cleanup failure was suppressed and the timeout remained primary. Production uses three minutes of inactivity.

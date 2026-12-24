@@ -1,2 +1,0 @@
-Reused category rejection, destination correction, successful merge and uncertain-delivery browser checks. Reran the Investigation controller suite.
-Observed: Confirmed rejection restored focus and recalculated Apply from current validity. Successful merge focused the Categories merged heading and offered Close. Uncertain delivery directed the user to check the latest state before retrying.

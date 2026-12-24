@@ -1,2 +1,0 @@
-Validated and recorded 31 distinct findings plus a duplicate for Deep Dream and both regular approval settings. Restored previous contracts in PromptContractsTest.
-Observed: Each run retained 31 findings despite identical summaries. Replay added none. Earlier regular and discovery replies validated.

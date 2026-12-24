@@ -1,1 +1,0 @@
-{"outcome":"implemented","summary":"Running column now uses light gray (#e6e8eb) in all column positions. Swimlane, other columns and ticket cards unchanged. Browser checks passed at three widths. 296 tests passed, 1 skipped due to missing symlink privileges. Checkstyle and git diff checks passed. Changes left for Canai to commit."}

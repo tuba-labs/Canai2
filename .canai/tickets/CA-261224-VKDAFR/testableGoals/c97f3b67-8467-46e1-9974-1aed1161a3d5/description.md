@@ -1,1 +1,0 @@
-On initial connection and later updates, incoming data cannot authorize sharing, grant local privileges, trigger unreviewed commands or introduce untrusted changes to agent instructions or automation.

@@ -1,1 +1,0 @@
-Design, standard implementation, resumed implementation and Micro implementation accept structured reports containing used Product knowledge and Lesson IDs, including an empty report. Other workflows do not contribute usage statistics.

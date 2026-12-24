@@ -1,9 +1,0 @@
-ticketId: "CA-261219-9CZ9WW"
-id: "b09dd140-028a-4e43-bae3-9bbedd943973"
-successfullyCalled: false
-timestamp: "2026-12-19T15:58:12.5350572Z"
-timing:
-  elapsedMs: 3600061
-  testMs: 999674
-  commandMs: 14833
-  modelMs: 585381

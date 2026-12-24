@@ -1,1 +1,0 @@
-A supported independent Codex client can discover the intended board's read-only MCP tools from the generated project configuration.

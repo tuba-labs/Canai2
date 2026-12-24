@@ -1,1 +1,0 @@
-With three parallel workers and a lease limit of 1, all three can perform ordinary development work while only one holds a resource lease at a time.

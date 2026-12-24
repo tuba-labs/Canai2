@@ -1,1 +1,0 @@
-The first prompt includes the existing full ticket context for each selected ticket.

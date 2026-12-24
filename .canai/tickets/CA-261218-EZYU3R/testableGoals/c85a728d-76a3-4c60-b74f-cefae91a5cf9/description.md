@@ -1,1 +1,0 @@
-Repeating migration produces no duplicate tickets, and an interrupted migration can resume without losing the original data.

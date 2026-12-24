@@ -1,1 +1,0 @@
-An eligible initial merge build conflict automatically queues implementation rework without requiring a human action.

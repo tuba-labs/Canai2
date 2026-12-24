@@ -1,1 +1,0 @@
-Update AGENTS.md previews the exact proposed instructions, preserves existing design documents and clarifies their authority. Explicit approval publishes only the reviewed changes to the configured testing branch. Cancellation or a stale preview cannot publish them.

@@ -1,2 +1,0 @@
-BoardSynchronizationTest exercised missing and mismatched consent and a simulated outage. GitBoardHistoryIT exercised local checkpoints.
-Observed: Missing or mismatched URLs allowed checkpoints without remote synchronization. The next attempt retried the same pending head and cleared the outage warning.

@@ -1,1 +1,0 @@
-The independent editor receives the full discussion, including the latest user correction.

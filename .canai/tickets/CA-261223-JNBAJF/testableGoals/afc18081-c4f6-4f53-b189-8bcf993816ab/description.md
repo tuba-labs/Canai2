@@ -1,1 +1,0 @@
-Ordinary form submissions retain their existing global progress behaviour.

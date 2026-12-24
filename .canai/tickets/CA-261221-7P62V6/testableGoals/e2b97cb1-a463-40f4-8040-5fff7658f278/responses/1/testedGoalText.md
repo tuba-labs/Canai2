@@ -1,1 +1,0 @@
-The existing managed deployment integration scenario covers branch advancement during preparation, successful handover and rollback. Browser verification covers settings, Manual test controls and deployment feedback across board refreshes.

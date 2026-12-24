@@ -1,9 +1,0 @@
-ticketId: "CA-261217-24N2U6"
-id: "bbcaf7aa-ce88-3c35-be72-48e0f3be3e7c"
-source: "3ae2536245d3470f4e9a2ed2b7d52f2c1f353f17"
-inputs:
-  sourceBranch: "canai/CA-261217-24N2U6"
-  source: "3ae2536245d3470f4e9a2ed2b7d52f2c1f353f17"
-  targetBranch: "test"
-  target: "8ea17f5e8ffd33294ccd074de903278d49244596"
-verified: "35f4ed22295d4ee9e3e605cec77f51e9e25b536d"

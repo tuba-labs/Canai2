@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Conflict-free merge prepared. Unread investigation cards gain teal highlighting. Verified target and source refs. 415 tests passed, 1 skipped due to Windows symlink permissions. Zero Checkstyle violations. Git writes restricted, leaving staged merge for Canai to commit.","commits":[]}

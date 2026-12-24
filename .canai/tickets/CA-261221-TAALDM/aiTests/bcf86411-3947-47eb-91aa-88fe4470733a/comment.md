@@ -1,2 +1,0 @@
-ResourceStoreTest serialized representative loads to both full files and measured their lengths. Results are documented in docs/resource-history.md.
-Observed: 51,986 slots of 164 bytes occupied 8,525,704 bytes before filesystem overhead.

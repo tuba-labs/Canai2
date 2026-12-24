@@ -1,2 +1,0 @@
-Reran suggestion, template and Knowledge confirmation checks. Reused Investigation deletion, category, Dreaming bulk and integration removal scenarios.
-Observed: Confirmations identified their targets, preserved consequences, counts and applicable warnings, and focused the safe choice first. Investigation deletion showed its title and focused Keep investigation.

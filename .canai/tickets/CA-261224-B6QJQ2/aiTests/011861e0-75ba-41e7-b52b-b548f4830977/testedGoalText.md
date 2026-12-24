@@ -1,1 +1,0 @@
-A local implementation starts from an isolated implementation baseline fork in its ticket checkout.

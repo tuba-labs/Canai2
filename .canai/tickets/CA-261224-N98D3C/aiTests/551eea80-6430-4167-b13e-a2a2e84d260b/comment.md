@@ -1,2 +1,0 @@
-Ran CodexUsageTest through the harness using verified parent and child session fixtures.
-Observed: Inherited cumulative usage was deducted once. Newly processed input, including inherited context processed again, remained counted.

@@ -1,1 +1,0 @@
-A website customization committed remotely after the publisher's previous synchronization survives the next blog update.

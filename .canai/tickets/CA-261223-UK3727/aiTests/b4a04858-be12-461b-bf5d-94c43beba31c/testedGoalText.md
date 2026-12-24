@@ -1,1 +1,0 @@
-Starting a review when the display cache omits an active review returns the existing ticket instead of creating a duplicate.

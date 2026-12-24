@@ -1,1 +1,0 @@
-Canceled, reverted and failed tickets are distinguishable from successfully delivered work.

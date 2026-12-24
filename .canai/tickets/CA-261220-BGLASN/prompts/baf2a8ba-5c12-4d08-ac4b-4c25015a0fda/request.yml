@@ -1,9 +1,0 @@
-ticketId: "CA-261220-BGLASN"
-id: "baf2a8ba-5c12-4d08-ac4b-4c25015a0fda"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-20T18:22:10.9575843Z"
-contextRevision: "4501c5bb07c18df931d059b94d7e86ef60f57f89"

@@ -1,1 +1,0 @@
-Board settings exposes both restart behaviour options with clear descriptions and retains the selected value after saving, reopening and restarting Canai.

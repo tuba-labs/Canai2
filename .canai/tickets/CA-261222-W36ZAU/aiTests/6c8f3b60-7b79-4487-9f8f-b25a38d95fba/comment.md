@@ -1,2 +1,0 @@
-Asserted read-only harness access and checked workspace calls before selection with Dreaming auto-approval enabled.
-Observed: No coding workspace opened. The queue stopped for human answers. Empty and explicitly declined reviews reached manual testing without source changes.

@@ -1,2 +1,0 @@
-Executed the offline Codex fixtures and selected automated workflow scenarios on the final combined revision.
-Observed: Representative cumulative, incremental, repeated, nested, warmed, missing and reset sequences passed alongside the recorded regression. No live AI invocation was required.

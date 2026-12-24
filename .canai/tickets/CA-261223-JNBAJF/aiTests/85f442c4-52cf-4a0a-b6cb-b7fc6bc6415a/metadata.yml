@@ -1,8 +1,0 @@
-ticketId: "CA-261223-JNBAJF"
-id: "85f442c4-52cf-4a0a-b6cb-b7fc6bc6415a"
-goalId: "afc18081-c4f6-4f53-b189-8bcf993816ab"
-implementation:
-  exchange: "39e2b784-0028-402d-85d7-dc9aa9c3caa5"
-  source: "93d6cb8b66ccb4402a5c022644b2562d04cb0bc2"
-created: "2026-12-23T01:56:17.3014662Z"
-verdict: "PASSED"

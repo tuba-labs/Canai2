@@ -1,1 +1,0 @@
-Existing review history remains readable, and AI prompts continue to include full text for facts and summaries for references.

@@ -1,1 +1,0 @@
-An explicitly created empty category and a category used only by lessons both remain selectable.

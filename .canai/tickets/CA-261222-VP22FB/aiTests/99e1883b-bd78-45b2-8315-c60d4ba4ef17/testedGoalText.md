@@ -1,1 +1,0 @@
-The default public blog URL reflects the selected publishing repository. An explicitly configured public URL remains supported, and new announcements and video descriptions use the effective address.

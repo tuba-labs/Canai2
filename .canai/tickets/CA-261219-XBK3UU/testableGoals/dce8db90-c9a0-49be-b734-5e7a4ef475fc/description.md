@@ -1,1 +1,0 @@
-An unsuccessful inspection displays actionable guidance without claiming the configuration is missing. A subsequent CURRENT result clears the MCP Problem.

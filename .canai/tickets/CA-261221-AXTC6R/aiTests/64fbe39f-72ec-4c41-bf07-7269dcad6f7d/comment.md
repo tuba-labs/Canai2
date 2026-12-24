@@ -1,2 +1,0 @@
-Submitted an unsupported theme with image removal requested and compared saved appearance bytes.
-Observed: HTTP 400 reopened Appearance with a validation message. The saved theme and image were unchanged.

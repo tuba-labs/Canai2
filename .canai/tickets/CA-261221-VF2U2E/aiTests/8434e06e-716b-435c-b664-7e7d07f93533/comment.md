@@ -1,2 +1,0 @@
-Tested browser validation and direct HTTP submissions with missing, unknown, repeated and extra free-text fields and both valid reasons.
-Observed: Chrome blocked an empty selection. Invalid submissions returned 400. Only Invalid finding and Already fixed were accepted and recorded.

@@ -1,1 +1,0 @@
-Existing user-initiated shortcuts, including Create tickets, remain available and use the shared workflow for MCP-supported operations.

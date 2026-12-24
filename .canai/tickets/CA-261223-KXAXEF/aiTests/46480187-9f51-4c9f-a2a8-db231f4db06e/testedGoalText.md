@@ -1,1 +1,0 @@
-Previously saved drafts and interrupted creation orders remain readable, and retries or restarts preserve dependency assignments without duplicate registrations or links.

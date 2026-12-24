@@ -1,1 +1,0 @@
-Progress history starts collapsed, expands to show all entries in chronological order and preserves the user's expansion choice when new updates arrive.

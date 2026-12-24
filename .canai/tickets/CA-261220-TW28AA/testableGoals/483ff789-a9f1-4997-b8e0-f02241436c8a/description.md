@@ -1,1 +1,0 @@
-Restarting Canai preserves the managed session, device identity, trusted fingerprints and synchronization state.

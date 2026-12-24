@@ -1,1 +1,0 @@
-A ticket published before switching never appears on the new site or in its indexes, even after corrections, retesting, status changes or video updates. Previously unpublished eligible tickets publish normally to the new destination.

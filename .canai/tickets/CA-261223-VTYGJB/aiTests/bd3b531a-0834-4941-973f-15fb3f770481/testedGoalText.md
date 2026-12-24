@@ -1,1 +1,0 @@
-Confirmed background operations remain non-blocking, and disposable activities such as filtering and loading history retain lightweight progress feedback.

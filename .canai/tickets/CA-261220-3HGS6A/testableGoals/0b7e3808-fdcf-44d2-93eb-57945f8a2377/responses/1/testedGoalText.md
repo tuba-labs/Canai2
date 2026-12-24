@@ -1,1 +1,0 @@
-A user can initiate category discovery manually with Dreaming disabled, and the discovery capability is reusable by Dreaming.

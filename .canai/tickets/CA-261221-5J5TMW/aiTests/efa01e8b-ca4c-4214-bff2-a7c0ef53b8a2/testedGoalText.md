@@ -1,1 +1,0 @@
-An authorized user on another computer can enable and disable YOLO and change the planning requirement. Saved settings survive refreshes and server restarts.

@@ -1,1 +1,0 @@
-Eight concurrent implementation workers can enter integration on the same board without waiting for another ticket's agent execution or verification to finish.

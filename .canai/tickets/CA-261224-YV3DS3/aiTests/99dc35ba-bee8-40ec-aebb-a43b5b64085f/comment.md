@@ -1,2 +1,0 @@
-Recreated the on-disk state after an interrupted claim and ran the recovery sweep, lease, pre-push, dirty, unpublished and pinned retry scenarios.
-Observed: The abandoned stage was never claimed again. The sweep removed it while preserving the fresh checkout. Ineligible work stayed in place and retries retained their original base as testing advanced.

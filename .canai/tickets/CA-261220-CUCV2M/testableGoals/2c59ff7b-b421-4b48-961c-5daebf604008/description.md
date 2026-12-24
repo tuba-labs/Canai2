@@ -1,1 +1,0 @@
-New and existing Matrix destinations default to strict verification, and an unverified recipient device continues to block delivery while the checkbox is disabled.

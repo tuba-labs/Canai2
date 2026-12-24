@@ -1,1 +1,0 @@
-Multiple rooms using the same sender share the intended device state while different boards and independent senders remain isolated.

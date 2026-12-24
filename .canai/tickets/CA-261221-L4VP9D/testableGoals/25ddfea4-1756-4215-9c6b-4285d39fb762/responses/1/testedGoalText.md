@@ -1,1 +1,0 @@
-Reopening the wizard on an existing board shows its saved configuration. Finishing without changes preserves existing branches, knowledge, unrelated settings and scheduled Dreaming behavior.

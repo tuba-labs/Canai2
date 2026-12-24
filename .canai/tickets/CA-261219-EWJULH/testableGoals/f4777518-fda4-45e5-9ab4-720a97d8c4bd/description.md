@@ -1,1 +1,0 @@
-A follow-up resumes the advice thread without modifying or resuming the original workflow conversation.

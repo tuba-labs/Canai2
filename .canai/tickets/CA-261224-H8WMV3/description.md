@@ -1,8 +1,0 @@
-Let users retry a single failure from its **Needs input** card and complete any required recovery confirmation without opening the ticket.
-
-- Keep **Retry** visible for every failure with a retry action, including invalid AI replies, all retryable execution errors, merge failures and publication failures. Reuse the ticket’s existing operation, including **Retry cleanup** for failed cancellation cleanup.
-- For a failed sequential subtask, retry only the current item once. Preserve completed work and all other subtask choices, including **Skip**.
-- Show linked recovery status on the card. Keep **Retry** visible but disabled while verification is pending. Once eligible, require the same explicit human confirmation as in the ticket, directly on the board: the cause is resolved in the affected environment and any required deployment is complete. Dismissing the confirmation leaves the original ticket paused.
-- Recheck the ticket version, failed attempt, recovery evidence, prerequisites and worker state on submission. Queue no work if the submission is stale, prerequisites are blocked, the ticket has an active worker or it is already queued. Prevent duplicate retries. Show the result on the board and keep the controls current across refreshes.
-- Preserve all existing inspection links, including **Inspect error**, **Inspect reply** and **Inspect cleanup**, alongside the corresponding retry actions. Retain all ticket detail actions. Never use **Retry** to answer questions, approve work or resolve AI test decisions.
-- Preserve the existing **Retry failed (N)** eligibility, count and confirmation. Bulk retry must remain limited to failures requiring no additional human decision.

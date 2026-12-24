@@ -1,1 +1,0 @@
-The homepage displays the newest article using its existing custom preview layout, with a working link.

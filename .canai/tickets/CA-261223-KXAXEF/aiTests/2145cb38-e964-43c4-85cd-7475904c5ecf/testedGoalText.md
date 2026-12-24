@@ -1,1 +1,0 @@
-A reviewed breakdown can combine existing-ticket prerequisites with automatically identified dependencies between newly generated proposals.

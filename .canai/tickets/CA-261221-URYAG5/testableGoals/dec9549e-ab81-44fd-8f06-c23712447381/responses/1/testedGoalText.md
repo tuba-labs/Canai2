@@ -1,1 +1,0 @@
-A merge into the testing branch made outside Canai is detected and included in the next applicable deployment.

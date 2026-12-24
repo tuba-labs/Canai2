@@ -1,1 +1,0 @@
-A standalone rewrite gets exactly one editing call with the original input.

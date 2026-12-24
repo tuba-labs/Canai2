@@ -1,1 +1,0 @@
-Existing configured values remain unchanged after upgrading, and installations without explicit settings retain defaults of 1 write worker, 5 read-only workers and 1 resource lease.

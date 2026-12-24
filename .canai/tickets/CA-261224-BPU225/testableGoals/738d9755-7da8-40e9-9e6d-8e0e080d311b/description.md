@@ -1,1 +1,0 @@
-When more matches remain, `nextOffset` advances by the number of entries actually returned, regardless of the requested limit.

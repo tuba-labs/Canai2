@@ -1,1 +1,0 @@
-With the feature disabled, ticket prompts omit instructions to generate humorous reactions.

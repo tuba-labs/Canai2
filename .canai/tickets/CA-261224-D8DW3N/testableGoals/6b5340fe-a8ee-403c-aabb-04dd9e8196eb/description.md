@@ -1,1 +1,0 @@
-Changing only the dashboard period leaves the Slowest tests rows, statistics and order unchanged while other dashboard metrics still reflect the selected period.

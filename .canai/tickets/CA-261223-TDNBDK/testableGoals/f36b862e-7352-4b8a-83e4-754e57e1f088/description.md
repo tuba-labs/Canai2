@@ -1,1 +1,0 @@
-The comparison remains readable on desktop and narrow screens and exposes no individual reviewer statistics.

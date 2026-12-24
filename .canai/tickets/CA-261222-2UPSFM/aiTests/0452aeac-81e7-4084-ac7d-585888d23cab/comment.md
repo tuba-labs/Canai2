@@ -1,2 +1,0 @@
-Submitted duplicate selections and replayed the mixed batch through MockMvc. Ran merge, publication and worker capacity scenarios separately.
-Observed: All four attempts queued once. Replay skipped all four. Publication retained its original exchange. The engine honored worker limits as capacity changed.

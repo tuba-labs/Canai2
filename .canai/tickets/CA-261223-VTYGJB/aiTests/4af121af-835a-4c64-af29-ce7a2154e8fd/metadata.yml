@@ -1,8 +1,0 @@
-ticketId: "CA-261223-VTYGJB"
-id: "4af121af-835a-4c64-af29-ce7a2154e8fd"
-goalId: "a8272c5f-2487-4df5-a294-ce59ecdfa0ed"
-implementation:
-  exchange: "7989e407-b4a1-46fe-9145-d308438b1abb"
-  source: "a4a128b5f0df3185091edccfb40c74d9b6435f60"
-created: "2026-12-23T02:19:57.6566324Z"
-verdict: "PASSED"

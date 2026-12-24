@@ -1,2 +1,0 @@
-Checked board and detail rendering, Ready submissions and worker scheduling in Chrome, MockMvc and BoardTicketEngineTest.
-Observed: Manual test had no Ready control and rejected direct Ready changes. To do retained Ready and eligible work ran.

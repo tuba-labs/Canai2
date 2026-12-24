@@ -1,9 +1,0 @@
-ticketId: "CA-261224-RE4DWE"
-id: "552ae08f-de38-40bf-a2e6-0f5451b46b41"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-24T19:13:16.2300509Z"

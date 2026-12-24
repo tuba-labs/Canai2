@@ -1,1 +1,0 @@
-Through the exposed MCP tool, including managed clients, knowledge searches with limits of 75 and 100 succeed and return at most 50 entries per page.

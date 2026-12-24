@@ -1,1 +1,0 @@
-Ticket conversion retains its existing category selection and review behaviour. Investigation categories are not automatically imposed on every proposed ticket.

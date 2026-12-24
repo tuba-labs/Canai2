@@ -1,1 +1,0 @@
-A failed merge, canceled unpublished ticket or superseded implementation does not publish its staged knowledge.

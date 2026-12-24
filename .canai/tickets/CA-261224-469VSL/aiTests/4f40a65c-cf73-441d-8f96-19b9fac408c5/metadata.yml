@@ -1,8 +1,0 @@
-ticketId: "CA-261224-469VSL"
-id: "4f40a65c-cf73-441d-8f96-19b9fac408c5"
-goalId: "ae7ecbb6-0212-4a78-8b3e-3d3938456217"
-implementation:
-  exchange: "0b1d3276-26e8-47f2-bc0f-071ff38b277f"
-  source: "b6c127a4df37d9f27bbb20ccc32d258c39ae6b59"
-created: "2026-12-24T19:04:41.7363094Z"
-verdict: "PASSED"

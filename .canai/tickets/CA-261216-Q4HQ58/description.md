@@ -1,1 +1,0 @@
-In the footer of the ticket where ready usually is, add a progressbar showing the progress rather than using a textual progress in the body of the ticket

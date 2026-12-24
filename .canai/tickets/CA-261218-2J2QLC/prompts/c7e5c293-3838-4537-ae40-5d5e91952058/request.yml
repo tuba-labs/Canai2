@@ -1,8 +1,0 @@
-ticketId: "CA-261218-2J2QLC"
-id: "c7e5c293-3838-4537-ae40-5d5e91952058"
-type: "DESIGN"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-18T23:56:04.2312704Z"

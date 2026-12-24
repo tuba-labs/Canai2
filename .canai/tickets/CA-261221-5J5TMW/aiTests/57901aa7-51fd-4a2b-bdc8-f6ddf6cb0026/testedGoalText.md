@@ -1,1 +1,0 @@
-Selecting YOLO during ticket creation immediately displays a prominent warning before submission that explicitly mentions unrestricted server access, permanent deletion of all server data and restarting the server, subject to account privileges.

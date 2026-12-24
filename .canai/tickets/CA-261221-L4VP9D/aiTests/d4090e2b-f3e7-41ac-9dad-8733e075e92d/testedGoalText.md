@@ -1,1 +1,0 @@
-Connecting a new repository retains the existing checkout progress and error handling and advances to branch configuration on success.

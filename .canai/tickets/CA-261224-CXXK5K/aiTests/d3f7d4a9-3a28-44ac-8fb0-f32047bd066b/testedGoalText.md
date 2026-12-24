@@ -1,1 +1,0 @@
-Each investigation draft remains unsaved until the first message is sent and is saved at that point.

@@ -1,2 +1,0 @@
-Interrupted an accepted response body, let recovery refresh and triggered another refresh in Chrome. Also dropped a socket before headers and counted fetches, requests and accepted writes.
-Observed: The interrupted response left a warning and draft with one POST across both refreshes. A pre-header disconnect produced one application fetch, two transport requests and one accepted turn. Refresh added no writes.

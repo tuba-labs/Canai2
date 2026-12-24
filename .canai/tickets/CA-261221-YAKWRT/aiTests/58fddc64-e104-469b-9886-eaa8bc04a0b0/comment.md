@@ -1,2 +1,0 @@
-Created keyboard-review in Chrome with a description and numbered Markdown steps, confirmed and reopened it.
-Observed: The same editor handled creation and editing. The saved instructions matched the submitted Markdown.

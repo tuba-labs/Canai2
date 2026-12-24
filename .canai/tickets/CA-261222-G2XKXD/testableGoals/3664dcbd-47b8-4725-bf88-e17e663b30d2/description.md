@@ -1,1 +1,0 @@
-YOLO remains disabled by default, with planning required by default. Changing settings or registering and editing a YOLO ticket does not authorize execution.

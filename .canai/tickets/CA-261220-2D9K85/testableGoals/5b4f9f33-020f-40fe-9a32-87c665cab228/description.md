@@ -1,1 +1,0 @@
-One click starts at most one recovery attempt. Duplicate submissions, competing workers and application restarts cannot silently repeat it.

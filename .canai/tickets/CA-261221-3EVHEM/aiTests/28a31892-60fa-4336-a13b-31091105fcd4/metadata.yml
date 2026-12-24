@@ -1,8 +1,0 @@
-ticketId: "CA-261221-3EVHEM"
-id: "28a31892-60fa-4336-a13b-31091105fcd4"
-goalId: "4ddde5b2-fe8d-42cf-a696-cabec79bc241"
-implementation:
-  exchange: "fc20ad7d-3ae6-4eba-bd74-6a16b6127112"
-  source: "da3524da149f5be358198e8e38e860b38f6c2bd5"
-created: "2026-12-21T18:58:59.3353906Z"
-verdict: "PASSED"

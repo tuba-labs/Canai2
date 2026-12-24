@@ -1,2 +1,0 @@
-Ran contract and override tests plus investigation, implementation, Dreaming and regression workflows with enabled, disabled and private cases.
-Observed: Private and disabled chats excluded and rejected save requests. Disabled Knowledge blocked lookups and Dreaming. Approval, rejection, post-testing Lesson publication, selected discovery kinds and human regression decisions retained their existing behaviour.

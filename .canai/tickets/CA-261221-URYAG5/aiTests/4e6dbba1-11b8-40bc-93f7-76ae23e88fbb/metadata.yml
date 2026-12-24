@@ -1,8 +1,0 @@
-ticketId: "CA-261221-URYAG5"
-id: "4e6dbba1-11b8-40bc-93f7-76ae23e88fbb"
-goalId: "397a80c1-8f5b-4084-9a6f-3f129dc2752a"
-implementation:
-  exchange: "8ab436e4-2462-4944-979e-22d8ecf5d360"
-  source: "6174022fae43dae708ddc1b7a9158617fee16b0f"
-created: "2026-12-21T21:39:39.6987966Z"
-verdict: "PASSED"

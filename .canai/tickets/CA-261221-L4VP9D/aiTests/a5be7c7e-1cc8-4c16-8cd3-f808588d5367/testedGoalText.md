@@ -1,1 +1,0 @@
-Users can select existing branches, create either missing branch independently and save a valid distinct pair. Invalid, reserved or identical names are rejected.

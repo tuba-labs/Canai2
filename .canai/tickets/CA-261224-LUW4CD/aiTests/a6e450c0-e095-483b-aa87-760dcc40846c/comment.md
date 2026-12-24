@@ -1,2 +1,0 @@
-Exercised resumed input, interruption during checkpointing, repeated status reconciliation and the real Git sequential checkpoint scenario.
-Observed: Previously recorded images survived resumption. Repeated reconciliation produced one attempt with one image, and unsuccessful no-change commits cleared pending images.

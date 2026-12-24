@@ -1,2 +1,0 @@
-Chrome inspected the migrated entry and Lessons with Knowledge off and enabled it again. KnowledgeToolsTest, InvestigationPromptTest and BoardSettingsControllerTest exercised reactivation and on-demand Dreaming.
-Observed: The saved entry remained visible read-only. Earlier product revisions and Lessons remained available on reactivation. Compatibility restarted, and on-demand Dreaming remained available with scheduling off.

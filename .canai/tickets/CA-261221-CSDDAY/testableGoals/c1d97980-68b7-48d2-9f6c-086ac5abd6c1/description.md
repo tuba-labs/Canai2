@@ -1,1 +1,0 @@
-A sufficiently specified request can proceed to ticket suggestions without requiring answers to unnecessary questions.

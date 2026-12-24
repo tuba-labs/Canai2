@@ -1,2 +1,0 @@
-Selected YOLO in Chrome at desktop and mobile widths and checked the rendered text, position and request count.
-Observed: A highlighted unrestricted server access warning appeared directly below the selector before any submission. It covered permanent deletion of all server data and restarting the server with sufficient account privileges.

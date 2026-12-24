@@ -1,1 +1,0 @@
-The verification report compares available before-and-after case and suite timings from required runs and flags missing or incomparable data.

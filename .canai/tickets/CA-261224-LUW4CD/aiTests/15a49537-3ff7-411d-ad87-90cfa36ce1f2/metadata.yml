@@ -1,8 +1,0 @@
-ticketId: "CA-261224-LUW4CD"
-id: "15a49537-3ff7-411d-ad87-90cfa36ce1f2"
-goalId: "65131507-473d-4e15-87a9-84c09dbedcd6"
-implementation:
-  exchange: "04906212-e8bd-4a4f-a17f-14259aaeb0bf"
-  source: "40971e98f99dbfffdc09647369bad2031a5da9e9"
-created: "2026-12-24T15:52:53.6574577Z"
-verdict: "PASSED"

@@ -1,1 +1,0 @@
-Existing board configuration containing retired interval fields and recovery overrides loads successfully. Retained cache values and unrelated preferences survive subsequent saves and application restarts.

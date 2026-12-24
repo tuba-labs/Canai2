@@ -1,1 +1,0 @@
-Jobs and Problems distinguish failed, reused, warning and successful assessments. An unavailable or incapable design engine and rejected agent input produce actionable, credential-free failure information.

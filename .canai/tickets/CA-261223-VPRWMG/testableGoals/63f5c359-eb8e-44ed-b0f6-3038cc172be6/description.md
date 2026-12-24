@@ -1,1 +1,0 @@
-The workspace remains available throughout publication, worker execution and the manual testing hook. A failed or unconfirmed publication does not trigger cleanup.

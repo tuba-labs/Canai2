@@ -1,9 +1,0 @@
-ticketId: "CA-261216-YCW48M"
-id: "19383350-4cd4-4816-afdb-94e751e68210"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.2-sol"
-  effort: "MAX"
-timestamp: "2026-12-16T20:35:34.9788327Z"

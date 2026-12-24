@@ -1,1 +1,0 @@
-All three providers expose the same twelve existing subscription choices, grouped into public announcements and private alerts.

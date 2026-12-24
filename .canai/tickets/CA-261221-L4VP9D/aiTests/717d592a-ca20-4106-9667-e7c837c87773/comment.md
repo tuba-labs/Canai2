@@ -1,2 +1,0 @@
-Used Finish later and reopened setup through General in Chrome. Ran the missing-branches ticket engine scenario.
-Observed: The connected board opened and resumed without checkout. Ready tickets stayed queued when branches were unavailable.

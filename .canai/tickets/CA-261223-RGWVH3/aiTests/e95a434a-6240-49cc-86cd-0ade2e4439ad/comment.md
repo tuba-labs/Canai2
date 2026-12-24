@@ -1,2 +1,0 @@
-Checked explicit skip flags in Chrome and compared the submitted round and unanswered follow-up against the report.
-Observed: One skip was separate. The unanswered follow-up and prose-only recommendation added no comparisons.

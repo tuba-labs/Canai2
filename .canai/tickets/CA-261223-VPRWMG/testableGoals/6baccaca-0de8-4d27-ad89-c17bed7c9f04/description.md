@@ -1,1 +1,0 @@
-A ticket successfully handed off to Test automatically loses its eligible implementation workspace, completed merge checkouts and associated temporary testing mirrors without waiting for Done.

@@ -1,2 +1,0 @@
-Submitted stale individual verdicts, first-goal entry and bulk approval after enabling AI-only testing in MockMvc.
-Observed: The stored response remained identical, unanswered goals stayed unanswered and the empty ticket gained no goal.

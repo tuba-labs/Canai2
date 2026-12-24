@@ -1,2 +1,0 @@
-Ran retentionGrowsOnDemandAndShrinksOnlyIdleTrees and the settings scheduling comparison.
-Observed: No pool existed before handoff. Two returns filled two slots. Reductions to 1 and 0 removed idle entries and preserved active files and global scheduling settings.

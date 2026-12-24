@@ -1,2 +1,0 @@
-Checked registration metadata and exercised the sequential response schema with path, Base64 and data fields.
-Observed: Selections use a generated name, fileId and descriptive alt text. Embedded data and filesystem paths were rejected.

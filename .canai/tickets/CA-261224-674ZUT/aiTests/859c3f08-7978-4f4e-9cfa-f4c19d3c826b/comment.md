@@ -1,2 +1,0 @@
-Measured wrapped groups at 320px and exercised the regression fixture with a 220px group containing seven choices.
-Observed: Options retained equal widths and heights across multiple rows, including incomplete final rows.

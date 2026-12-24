@@ -1,1 +1,0 @@
-The selected ticket mode, additional instructions, investigation expertise and relevant attachment references survive the interview and are available when drafting suggestions.

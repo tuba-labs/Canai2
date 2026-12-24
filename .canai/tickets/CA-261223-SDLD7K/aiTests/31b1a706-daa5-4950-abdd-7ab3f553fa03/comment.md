@@ -1,2 +1,0 @@
-Reopened interrupted journals after writing survivor instructions and after transferring an inherited ID before its owner.
-Observed: Recovery completed once, cleared the journal and produced direct unique ownership with the resolved settings and working links on repeated reopen.

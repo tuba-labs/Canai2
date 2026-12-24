@@ -1,1 +1,0 @@
-Regular Dreaming retains a justified update to an existing Product entry in the same reply as a disallowed creation.

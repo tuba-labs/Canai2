@@ -1,9 +1,0 @@
-ticketId: "CA-261222-G2XKXD"
-id: "ba2f8913-432b-41c9-ba25-a6cbee211c5c"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-22T13:23:01.6382332Z"

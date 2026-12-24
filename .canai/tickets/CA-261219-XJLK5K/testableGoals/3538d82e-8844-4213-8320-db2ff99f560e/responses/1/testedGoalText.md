@@ -1,1 +1,0 @@
-The history summary shows the exchange count, token consumption and estimated total cost calculated consistently from the individual exchanges.

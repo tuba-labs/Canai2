@@ -1,2 +1,0 @@
-Tested duplicate submissions, competing deployment, stale owner, invalid installation, failed probe, zero exit and an injected build failure.
-Observed: One upgrade launched. The competing check exited busy. Invalid requests were refused, the failed build restored admission with log guidance and submission or exit alone never reported success.

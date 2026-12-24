@@ -1,1 +1,0 @@
-Board polling reflects eligibility changes after upgrading without ticket recreation, manual board data edits or an unrelated user action.

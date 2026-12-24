@@ -1,2 +1,0 @@
-Exercised a skip, an explanation request, a correction and a follow-up with scripted replies. Also stopped a reply after compaction.
-Observed: The draft received the exchanges in order and retained the correction to filtered rows. It excluded the stopped preview. The resulting export proposal used filtered rows.

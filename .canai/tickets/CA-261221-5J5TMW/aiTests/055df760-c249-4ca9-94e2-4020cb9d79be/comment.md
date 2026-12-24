@@ -1,2 +1,0 @@
-RemoteYoloTest submitted registration with ready and skipDesign both true. Chrome checked submitted controls and opened a newly saved ticket.
-Observed: Registration produced a To do ticket with both flags false. Editing with ready set also left the ticket unready. The browser offered a separate Ready action.

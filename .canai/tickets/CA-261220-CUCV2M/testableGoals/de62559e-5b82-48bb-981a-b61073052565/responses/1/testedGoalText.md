@@ -1,1 +1,0 @@
-Missing or invalid device keys, unavailable session keys and changed previously verified fingerprints continue to block delivery with actionable feedback.

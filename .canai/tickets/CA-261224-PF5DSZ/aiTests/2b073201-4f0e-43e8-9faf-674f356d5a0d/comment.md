@@ -1,2 +1,0 @@
-Exercised the maintenance review controller scenario and opened its rendered details in Chrome.
-Observed: Permitted access displayed Local filesystem · delete one file with no alternative access choices.

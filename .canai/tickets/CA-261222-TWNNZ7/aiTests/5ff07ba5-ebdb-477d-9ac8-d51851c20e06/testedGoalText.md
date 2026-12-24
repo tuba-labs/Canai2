@@ -1,1 +1,0 @@
-Creating an RC performs no deployment or release tagging. Later testing branch commits do not change the candidate revision, membership or testing results.

@@ -1,1 +1,0 @@
-A new board can configure its Google OAuth client, obtain the board-specific callback URL and connect a YouTube channel through the UI without manually editing configuration files.

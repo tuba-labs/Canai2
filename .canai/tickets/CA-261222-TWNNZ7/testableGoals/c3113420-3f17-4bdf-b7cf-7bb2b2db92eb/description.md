@@ -1,1 +1,0 @@
-Individual AI testing and consolidated AI test all untested, Retest failed and Retest all operations select the appropriate goals. Retest all includes previously passed goals.

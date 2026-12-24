@@ -1,1 +1,0 @@
-Ordinary interview questions and pending approval requests do not present themselves as execution errors requiring recovery.

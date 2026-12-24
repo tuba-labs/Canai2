@@ -1,1 +1,0 @@
-Existing custom prompt templates can be upgraded without discarding their reviewed overrides.

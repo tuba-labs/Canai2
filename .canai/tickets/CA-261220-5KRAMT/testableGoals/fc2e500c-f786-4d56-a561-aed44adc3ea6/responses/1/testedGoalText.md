@@ -1,1 +1,0 @@
-An interrupted or partially completed operation preserves its execution evidence and cannot silently repeat destructive work. Conflicting maintenance and worker operations are prevented from running concurrently.

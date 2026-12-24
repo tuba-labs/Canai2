@@ -1,1 +1,0 @@
-Active and completed tickets expose their recorded exchanges in chronological order, including retries, failures and requests without responses.

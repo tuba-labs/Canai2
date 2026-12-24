@@ -1,2 +1,0 @@
-TicketEventsTest and repository round-trip tests reconstructed tickets using new storage instances. MigratedBoardTest removed the retained backup before startup.
-Observed: Committed ticket data, exchanges, comments and referenced payloads were reconstructed without persistent snapshots.

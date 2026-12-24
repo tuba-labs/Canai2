@@ -1,2 +1,0 @@
-Ran ReportDeliveryTest switch, correction, retest, status, video update and unconfirmed push scenarios.
-Observed: The old ticket stayed out of generated files, HTML and JSON indexes. New and previously unconfirmed tickets published. Late video changes did not duplicate announcements.

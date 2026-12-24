@@ -1,1 +1,0 @@
-A Product knowledge rewrite based on an older revision appears in the human review queue with the AI's proposed content. The most recently approved content remains active until the proposal is accepted.

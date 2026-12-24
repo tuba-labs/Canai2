@@ -1,2 +1,0 @@
-Ran the incidental-reference fixture with a related search result in the description, plus the unapproved batch test. Intent interpretation used offline replies.
-Observed: Prose references created no link, the editor showed no selection and the scheduler allowed the ticket. An extra automatic assignment was rejected.

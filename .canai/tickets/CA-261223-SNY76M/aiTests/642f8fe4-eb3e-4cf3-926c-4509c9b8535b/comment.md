@@ -1,2 +1,0 @@
-Reloaded a Test ticket with a saved v9 implementation resume in TicketRegistrationControllerTest with publishing off. Checked the rendered page in Chrome.
-Observed: Agent reports showed the summary and the saved screenshot. The ticket image URL served the PNG.

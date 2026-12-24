@@ -1,1 +1,0 @@
-Restart preparation completes once the work it must wait for finishes, even when periodic ticket reconciliation continues.

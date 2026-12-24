@@ -1,9 +1,0 @@
-ticketId: "CA-261223-UTTVT7"
-id: "d87c9606-4d42-4187-b60b-4e540d8746d4"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-23T19:24:08.0756938Z"

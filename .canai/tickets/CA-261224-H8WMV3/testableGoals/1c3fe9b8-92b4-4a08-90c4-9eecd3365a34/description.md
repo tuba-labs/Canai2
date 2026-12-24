@@ -1,1 +1,0 @@
-With two failed tickets visible, clicking Retry queues only the selected ticket’s failed attempt.

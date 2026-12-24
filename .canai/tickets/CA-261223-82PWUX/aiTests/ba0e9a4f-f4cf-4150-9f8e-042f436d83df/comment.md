@@ -1,2 +1,0 @@
-Selected the Server template in Chrome and checked visibility, exact text, accessible description and form data during the change.
-Observed: The existing warning appeared immediately. Codex was selected and Mark ready was unchecked, disabled and absent from the submission.

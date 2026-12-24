@@ -1,2 +1,0 @@
-CategoryConsolidationTest exercised rejection, stale and competing approvals, busy tickets, interrupted writes and repeated reopen after partial publication.
-Observed: Unaccepted attempts preserved assignments. Recovery kept the Product entry and Lesson and left one direct survivor link per affected ticket.

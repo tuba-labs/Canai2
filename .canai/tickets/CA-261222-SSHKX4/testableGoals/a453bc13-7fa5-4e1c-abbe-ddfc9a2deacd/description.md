@@ -1,1 +1,0 @@
-After installation, Canai detects the executable and allows indexing. Indexing failures show actionable feedback, and disabling the feature stops automatic updates and removes board access to the integration.

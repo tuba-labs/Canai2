@@ -1,1 +1,0 @@
-A redundant AI-generated goal can be removed while human and required goals remain intact.

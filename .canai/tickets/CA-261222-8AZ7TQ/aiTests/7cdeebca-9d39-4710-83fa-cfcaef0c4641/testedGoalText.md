@@ -1,1 +1,0 @@
-A remote visitor can start and reopen a YOLO investigation, view live updates and history, send follow-ups, review plans when required and use Send and run when planning is off.

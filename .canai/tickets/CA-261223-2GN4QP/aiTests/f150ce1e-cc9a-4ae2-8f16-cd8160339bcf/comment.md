@@ -1,2 +1,0 @@
-Ran TicketRewriteControllerTest with editing enabled for a To do ticket and registration during the initial rewrite, including a candidate ID collision.
-Observed: Each explicit request made one harness call. The suggestion had no independent edit or warning. History retained the requested reply under the final ticket ID, and saved content stayed unchanged.

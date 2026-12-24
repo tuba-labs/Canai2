@@ -1,1 +1,0 @@
-Board polling and card replacement preserve the current response position independently for each ticket until a new AI progress report arrives.

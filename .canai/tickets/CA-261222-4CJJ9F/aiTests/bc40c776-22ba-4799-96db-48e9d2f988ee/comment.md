@@ -1,2 +1,0 @@
-Checked rendered board and archive HTML, ran board selection tests and counted Trash prompts in Chrome.
-Observed: Both cards lacked the ongoing marker and label. Open and archived stopped conversations showed only the ordinary deletion prompt.

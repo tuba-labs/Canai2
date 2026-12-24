@@ -1,1 +1,0 @@
-A registered recovery is visible from the card and ticket. Stale or duplicate submissions cannot create a second active recovery. The original remains paused until verified recovery, human confirmation and explicit Retry.

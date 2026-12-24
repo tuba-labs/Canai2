@@ -1,8 +1,0 @@
-ticketId: "CA-261221-TAALDM"
-id: "a7fdd1f5-ef97-4fc4-b508-3e8a8d4eab00"
-goalId: "7eef2afc-0872-4e1f-8fa3-be47a720ae0f"
-implementation:
-  exchange: "a2afcb19-d130-49a2-8f5e-dc02ce31dc89"
-  source: "38b855440469a944bfe829c47043605be88f2d2e"
-created: "2026-12-21T19:46:02.9053382Z"
-verdict: "PASSED"

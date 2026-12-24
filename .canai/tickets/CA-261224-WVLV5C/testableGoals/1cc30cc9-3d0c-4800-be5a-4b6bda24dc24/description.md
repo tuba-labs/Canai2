@@ -1,1 +1,0 @@
-The guidance requires Canai to validate replies against the response schema and enforce workflow invariants in code.

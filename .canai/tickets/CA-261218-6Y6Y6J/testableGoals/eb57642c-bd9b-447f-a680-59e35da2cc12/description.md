@@ -1,1 +1,0 @@
-The committed configuration contains no credentials, access tokens or machine-specific absolute paths.

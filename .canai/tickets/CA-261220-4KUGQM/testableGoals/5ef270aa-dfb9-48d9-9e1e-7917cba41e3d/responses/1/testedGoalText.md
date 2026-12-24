@@ -1,1 +1,0 @@
-Opening and filtering Lessons uses the cached collection and category catalog without reconstructing Lessons from disk.

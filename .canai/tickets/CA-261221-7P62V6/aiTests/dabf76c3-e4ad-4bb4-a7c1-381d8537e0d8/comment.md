@@ -1,2 +1,0 @@
-DeploymentScheduleTest overlapped a pending request with a second click and timer callback. The browser double-clicked Deploy now.
-Observed: Only one launcher attempt ran. Further requests reported work underway, the button disabled and failure allowed retry.

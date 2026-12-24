@@ -1,2 +1,0 @@
-Exercised unchanged hook and Deploy now requests with legacy agents, repeated compatible checks, routine replacements and scheduled deployment.
-Observed: Unchanged checks kept the running processes and release count. Ordinary deployments retained the agent and live harness. Two scheduled changes produced one application build.

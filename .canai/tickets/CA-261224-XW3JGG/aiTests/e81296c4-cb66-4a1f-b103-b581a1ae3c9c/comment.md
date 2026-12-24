@@ -1,2 +1,0 @@
-Ran CreationLedgerTest.thousandTicketsInFortyBatchesWithNoReviewGraph in combined verification.
-Observed: All 40 batches and 1,000 registrations passed with memory storage in 0.786 s, including receipts, unique titles, flags and last-page links.

@@ -1,1 +1,0 @@
-The upgraded server starts successfully using only migrated ticket records and referenced binaries.

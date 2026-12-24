@@ -1,1 +1,0 @@
-When renewed approval is necessary, ticket history identifies the specific reason and whether installation had already started.

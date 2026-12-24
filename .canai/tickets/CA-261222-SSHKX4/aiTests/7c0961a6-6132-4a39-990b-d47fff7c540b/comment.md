@@ -1,2 +1,0 @@
-Ran TicketRegistrationControllerTest and the local Chrome draft flow with YOLO enabled.
-Observed: Disabled or unauthorized YOLO requests were denied. An authorized operator received an unready installation draft and the unrestricted-access warning. Registration did not authorize execution.

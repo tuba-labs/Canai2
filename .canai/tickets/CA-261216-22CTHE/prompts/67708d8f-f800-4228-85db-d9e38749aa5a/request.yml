@@ -1,9 +1,0 @@
-ticketId: "CA-261216-22CTHE"
-id: "67708d8f-f800-4228-85db-d9e38749aa5a"
-type: "DESIGN"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.2-astra"
-  effort: "MAX"
-timestamp: "2026-12-16T17:51:19.906409Z"

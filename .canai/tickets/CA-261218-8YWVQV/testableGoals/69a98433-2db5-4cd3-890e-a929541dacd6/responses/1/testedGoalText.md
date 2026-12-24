@@ -1,1 +1,0 @@
-Pending Product knowledge review does not prevent ordinary testing or release processing.

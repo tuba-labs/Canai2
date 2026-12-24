@@ -1,3 +1,0 @@
-After CA-261223-Y7X3FU, check the YAML name in .agents/skills/ui-design/SKILL.md and the corresponding SkillCatalogTest expectations. The prerequisite may already have completed the rename. If both are correct, report that verification without making edits.
-
-If the declared name is still settings-ui or another name, change it to exactly ui-design to match AGENTS.md and the existing directory. Preserve the description, instructions and file location. Update only directly affected SkillCatalogTest expectations, keeping coverage of an in-place rename. Leave unrelated test fixtures unchanged.

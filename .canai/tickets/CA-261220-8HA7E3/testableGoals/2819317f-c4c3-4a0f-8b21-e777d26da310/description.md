@@ -1,1 +1,0 @@
-A ticket configured to skip design is categorized before its first implementation prompt is rendered.

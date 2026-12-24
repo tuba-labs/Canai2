@@ -1,2 +1,0 @@
-Checked readiness in Chrome and CreationLedgerTest. Ran scheduler scenarios for a single worker and a failed then canceled prerequisite.
-Observed: Automatic mode cleared the board’s ready default. Explicit readiness took effect after batch publication. The scheduler waited for verified prerequisites and kept blocked dependents out of execution.

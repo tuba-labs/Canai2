@@ -1,1 +1,0 @@
-When a Product knowledge entry is edited after an AI run starts, an otherwise valid AI rewrite of that entry is accepted and the ticket progresses to testing without an invalid reply, retry or additional AI invocation.

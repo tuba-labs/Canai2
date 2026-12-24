@@ -1,1 +1,0 @@
-An offline Git scenario detects a changed tip before publication.

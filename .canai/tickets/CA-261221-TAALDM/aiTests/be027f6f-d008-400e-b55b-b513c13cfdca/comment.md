@@ -1,2 +1,0 @@
-ResourceHistoryTest reopened files and advanced through 30 days and a leap year. ResourceStoreTest wrapped each full ring 36 times.
-Observed: Summaries survived reopening, expired minute detail gave way to hours, past-year data disappeared and neither file grew beyond capacity.

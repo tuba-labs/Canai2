@@ -1,1 +1,0 @@
-Registering after manual edits creates one Sequential parent with the reviewed ticket details, goals and subtask order. Progress starts at the first item with the reviewed total.

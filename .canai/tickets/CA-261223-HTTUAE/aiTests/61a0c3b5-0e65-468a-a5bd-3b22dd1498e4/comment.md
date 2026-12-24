@@ -1,2 +1,0 @@
-Ran recoversAcrossThePageBoundaryWithoutRepeatingEitherBatch against native storage, reopening after publication, staging and recovery.
-Observed: The first 25 entries survived. Ticket 26 retained links to 1 and 25. Recovery completed once, repeat recovery did nothing and a stale retry was rejected. Reopening showed 26 receipts and 26 active tickets.

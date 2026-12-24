@@ -1,1 +1,0 @@
-By default, the dropdown shows Swimlane and the board displays the existing Running swimlane.

@@ -1,1 +1,0 @@
-The investigation can discuss the selected category's intended use and relevant evidence, ask follow-up questions and refine its recommendations without changing the user's Expertise selection.

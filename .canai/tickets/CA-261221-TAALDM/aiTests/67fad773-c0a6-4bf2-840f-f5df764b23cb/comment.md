@@ -1,2 +1,0 @@
-Compared per-interval activity in ResourceHistoryTest and selected-hour benchmarks in Chrome.
-Observed: The 90% reading counted toward saturation and shared its interval with five waiting agents. Chrome showed the share at or above 90% and averages and peaks for running agents, occupied leases and waiting agents.

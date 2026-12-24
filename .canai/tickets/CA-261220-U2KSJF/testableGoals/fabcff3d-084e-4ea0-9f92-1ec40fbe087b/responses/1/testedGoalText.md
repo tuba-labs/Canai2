@@ -1,1 +1,0 @@
-Work submitted after the drain cutoff and tickets requiring human intervention do not indefinitely delay deployment.

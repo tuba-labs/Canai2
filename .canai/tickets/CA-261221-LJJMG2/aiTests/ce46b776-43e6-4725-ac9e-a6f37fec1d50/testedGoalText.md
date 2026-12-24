@@ -1,1 +1,0 @@
-After initial loading, unchanged active and archived ticket trees are no longer repeatedly scanned at the former five-second and five-minute intervals. Expiry of the ticket cache lifetime reloads both indexes, including externally changed content with unchanged file timestamps.

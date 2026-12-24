@@ -1,1 +1,0 @@
-Creating, editing, commenting on, archiving and reopening tickets updates subsequent display snapshots immediately. Managed Git updates refresh affected data without waiting for cache expiry.

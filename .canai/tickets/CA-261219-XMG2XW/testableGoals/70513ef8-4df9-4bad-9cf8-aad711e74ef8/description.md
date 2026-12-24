@@ -1,1 +1,0 @@
-The context footer, warning and compaction control remain accessible and usable on desktop and narrow screens.

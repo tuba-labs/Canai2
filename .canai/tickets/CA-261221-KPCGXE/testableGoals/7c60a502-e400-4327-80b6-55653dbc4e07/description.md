@@ -1,1 +1,0 @@
-A board with no recorded history presents an understandable empty state. Tracking start time, partial coverage and unavailable skill measurements are communicated without misleading totals.

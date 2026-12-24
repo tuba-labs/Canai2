@@ -1,1 +1,0 @@
-When live updates disconnect during an active investigation, the conversation remains visible, reconnects automatically and restores the latest transcript and progress without starting another AI request.

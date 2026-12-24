@@ -1,1 +1,0 @@
-Continuous HTTP probes remain successful while a deliberately slow replacement build and startup occur. A candidate that accepts TCP connections but has not completed application readiness receives no public traffic.

@@ -1,8 +1,0 @@
-ticketId: "CA-261223-S5HDUE"
-id: "f03fa234-c5cb-4bb1-bb39-b349cbb371d2"
-goalId: "d4dd45f8-1eba-49e7-9958-863ac35c4423"
-implementation:
-  exchange: "3239277a-34ee-4937-b7ce-0c49a50b954e"
-  source: "316ecb9e457f99955d49556d519f541ebae22668"
-created: "2026-12-23T20:09:07.0205876Z"
-verdict: "PASSED"

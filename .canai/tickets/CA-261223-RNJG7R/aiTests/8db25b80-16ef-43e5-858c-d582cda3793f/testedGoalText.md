@@ -1,1 +1,0 @@
-Write with AI opens a full investigation window with an editable introductory message and guidance about the category's intended purpose. Opening and abandoning the draft produces no AI invocation or empty investigation card.

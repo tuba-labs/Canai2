@@ -1,1 +1,0 @@
-A single table provides an overview of ticket time, token consumption and estimated cost.

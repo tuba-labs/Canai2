@@ -1,1 +1,0 @@
-A stale submission after the ticket version, failed attempt or recovery evidence changes queues no work.

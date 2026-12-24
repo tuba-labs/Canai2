@@ -1,2 +1,0 @@
-Submitted concurrent Fix regression requests against a temporary board with Ready enabled by default.
-Observed: One non-ready To do ticket was registered directly with the requirement, discrepancy, evidence and two correction goals.

@@ -1,1 +1,0 @@
-Run now performs fresh discovery despite a valid cached result and refreshes the monitored locations. Overlapping scheduled and manual requests execute only one compatibility review per board.

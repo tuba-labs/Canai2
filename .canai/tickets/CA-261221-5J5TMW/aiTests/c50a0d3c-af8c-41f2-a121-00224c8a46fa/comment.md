@@ -1,2 +1,0 @@
-Tested absent, expired and unlisted certificates, spoofed identity headers, wrong origin, revoked grants and stale tokens. Checked both errors in Chrome.
-Observed: The HTTPS listener rejected a client without a certificate. Unauthorized requests could not save settings, mark Ready or approve. Chrome showed YOLO access denied for a revoked grant and Session changed for an invalid token.

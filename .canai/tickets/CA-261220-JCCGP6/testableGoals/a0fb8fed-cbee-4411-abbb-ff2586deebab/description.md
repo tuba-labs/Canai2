@@ -1,1 +1,0 @@
-A user can view, edit, save and clear optional Markdown instructions for a board category. Saved changes survive a restart and remain isolated to that board.

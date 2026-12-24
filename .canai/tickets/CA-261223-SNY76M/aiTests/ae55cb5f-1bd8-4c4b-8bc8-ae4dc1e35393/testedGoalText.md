@@ -1,1 +1,0 @@
-With blog publishing enabled, a Micro screenshot stays out of the public blog.

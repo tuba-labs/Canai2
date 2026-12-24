@@ -1,1 +1,0 @@
-Board settings retains a Problems interval of 300 or 600 seconds after reload.

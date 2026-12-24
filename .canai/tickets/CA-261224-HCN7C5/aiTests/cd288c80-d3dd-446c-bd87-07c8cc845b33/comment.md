@@ -1,2 +1,0 @@
-TicketEventsTest, FileAttachmentsTest and BoardTicketEngineTest exercised attachment and image storage, replay and retrieval.
-Observed: Binary payloads remained external and their references retrieved the original attachment and PNG bytes.

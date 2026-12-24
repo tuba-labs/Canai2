@@ -1,1 +1,0 @@
-Skipping optional knowledge lookups does not block a valid reply.

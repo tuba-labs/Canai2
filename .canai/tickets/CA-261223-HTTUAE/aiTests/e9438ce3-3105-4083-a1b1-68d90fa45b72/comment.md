@@ -1,2 +1,0 @@
-Ran six rejectsUnusableMergeEvidence variants, the persisted superseded-evidence merge and native publication recovery tests. Reran all six variants after integration.
-Observed: Legacy, superseded, missing, invalid, failed and question replies yielded no reusable evidence. The disk merge required fresh checks and reached TEST. Recovery reused the exact publication and completed handoff once.

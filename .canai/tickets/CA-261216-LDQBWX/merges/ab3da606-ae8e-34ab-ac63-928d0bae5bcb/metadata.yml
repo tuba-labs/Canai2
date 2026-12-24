@@ -1,9 +1,0 @@
-ticketId: "CA-261216-LDQBWX"
-id: "ab3da606-ae8e-34ab-ac63-928d0bae5bcb"
-source: "a9f33c6cf5892e1b4feffce721fb750f853595e1"
-inputs:
-  sourceBranch: "canai/CA-261216-LDQBWX"
-  source: "a9f33c6cf5892e1b4feffce721fb750f853595e1"
-  targetBranch: "test"
-  target: "4385ef61b42cfdd2205ba19d3cdfea75802ac3d8"
-verified: "002ffcb1a6d3c25070ecb729ef683c9fe326feb0"

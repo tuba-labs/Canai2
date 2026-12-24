@@ -1,1 +1,0 @@
-Invalid credentials, missing membership, insufficient posting permission and missing runtime components produce distinct corrective guidance without replacing a working configuration.

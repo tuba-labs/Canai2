@@ -1,1 +1,0 @@
-Running agent counts, occupied resource leases, configured lease capacity and waiting resource requests reflect activity across boards and update as runs complete, fail or are cancelled.

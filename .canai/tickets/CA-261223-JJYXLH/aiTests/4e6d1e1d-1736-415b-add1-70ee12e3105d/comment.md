@@ -1,2 +1,0 @@
-Exercised queue expiry, missing local approval, changed requirements and recovery after a recorded start.
-Observed: History distinguished expiry in the queue, absent server permission and changed requirements before installation from an already-started attempt requiring inspection.

@@ -1,1 +1,0 @@
-Existing manually configured Matrix destinations and inherited app defaults continue to deliver without migration or credential re-entry.

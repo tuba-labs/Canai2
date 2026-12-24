@@ -1,1 +1,0 @@
-Leaving the dashboard open and idle causes no recurring dashboard requests, aggregation or file reads. Refresh and selection changes produce an updated snapshot with a visible timestamp.

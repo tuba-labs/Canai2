@@ -1,1 +1,0 @@
-Concurrent decisions on overlapping proposals cannot apply conflicting merges or overwrite a previously completed decision.

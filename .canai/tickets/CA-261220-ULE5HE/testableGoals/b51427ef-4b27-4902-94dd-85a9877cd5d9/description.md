@@ -1,1 +1,0 @@
-A clean Canai installation can configure and use encrypted Matrix notifications without installing Node.js, npm, a separate Matrix SDK or invoking Codex.

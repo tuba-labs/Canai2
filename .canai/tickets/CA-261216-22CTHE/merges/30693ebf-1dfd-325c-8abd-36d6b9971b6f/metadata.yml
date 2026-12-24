@@ -1,9 +1,0 @@
-ticketId: "CA-261216-22CTHE"
-id: "30693ebf-1dfd-325c-8abd-36d6b9971b6f"
-source: "e3a3ec08a669b40768e4469b9965a3a618b4c1d9"
-inputs:
-  sourceBranch: "canai/CA-261216-22CTHE"
-  source: "e3a3ec08a669b40768e4469b9965a3a618b4c1d9"
-  targetBranch: "test"
-  target: "53139d2f036d83bd507d516c90938c90505d5ef0"
-verified: "c1e50d5361f3860b8d4efd8a7d78b3508ca4d6c4"

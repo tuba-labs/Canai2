@@ -1,1 +1,0 @@
-A reviewed decision remains recorded and effective after restart, successful publication and unrelated changes to testing.

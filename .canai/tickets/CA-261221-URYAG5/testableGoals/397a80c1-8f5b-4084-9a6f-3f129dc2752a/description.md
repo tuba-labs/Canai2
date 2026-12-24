@@ -1,1 +1,0 @@
-Queued ticket work resumes on the replacement instance under existing scheduling and pause rules. Restart notices accurately describe the handover, and Git operations, local writes, interactive work and rollback retain their existing safety guarantees.

@@ -1,1 +1,0 @@
-A subsequent ticket matching the ULE5HE scenario becomes eligible after successful publication without requiring repeated approval of the same reviewed refactoring.

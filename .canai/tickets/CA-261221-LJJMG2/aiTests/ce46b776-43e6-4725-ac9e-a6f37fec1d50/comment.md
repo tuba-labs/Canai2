@@ -1,2 +1,0 @@
-Counted scheduled jobs with a controlled clock and replaced active and archived text with equal-length content while preserving file timestamps.
-Observed: The former five-second and five-minute boundaries scheduled no repeat ticket scans. Lifetime expiry reloaded both indexes and exposed the replacement text. The pinned snapshot retained the original.

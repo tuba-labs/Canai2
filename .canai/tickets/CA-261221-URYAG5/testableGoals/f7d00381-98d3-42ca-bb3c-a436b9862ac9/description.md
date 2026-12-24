@@ -1,1 +1,0 @@
-A managed Canai deployment completes while eligible Codex ticket executions remain active. The replacement instance reconnects to the same executions without cancellation, duplicate prompts or lost progress.

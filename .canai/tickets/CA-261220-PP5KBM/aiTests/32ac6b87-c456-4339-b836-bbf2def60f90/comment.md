@@ -1,2 +1,0 @@
-Activated the button in Chrome, checked the cursor over a ticket link and cancelled by Escape and by toggling again.
-Observed: The control showed its pressed state and selected the whip cursor. Both cancellation paths restored normal interaction without opening or changing a ticket.

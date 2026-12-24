@@ -1,2 +1,0 @@
-BoardTicketEngineTest exercised a suite-only report through simulated publication. Chrome checked missing timings and TestTimingHistoryTest checked missing and damaged records.
-Observed: A 20 s suite produced no case readings. Verification reached Test with one confirmed fixture publication. The Dashboard showed unavailable timings and retained 10.0 s agent runtime. Missing and corrupt records preserved elapsed and resource totals.

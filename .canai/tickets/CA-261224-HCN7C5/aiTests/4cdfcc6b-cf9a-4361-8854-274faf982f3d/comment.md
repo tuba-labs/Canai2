@@ -1,2 +1,0 @@
-TicketEventsTest compared reconstructed core and prompt objects with their original values. MigratedBoardTest and 93 registration controller cases exercised ticket-facing behavior.
-Observed: Ticket metadata, descriptions, request-response relationships, recorded text and accessible attachment state matched the original fixtures.

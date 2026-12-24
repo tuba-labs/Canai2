@@ -1,2 +1,0 @@
-Changed the other category and added a ticket link after previews, then retried a completed merge.
-Observed: Stale approvals were rejected. Fresh review allowed confirmation once. Replay returned 409 and the completed action disappeared from the reply.

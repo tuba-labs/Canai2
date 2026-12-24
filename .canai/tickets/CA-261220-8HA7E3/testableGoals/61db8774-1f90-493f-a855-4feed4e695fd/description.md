@@ -1,1 +1,0 @@
-An uncategorized ticket receives relevant existing categories before its design prompt is rendered, and that prompt includes the associated knowledge, Lessons and category instructions.

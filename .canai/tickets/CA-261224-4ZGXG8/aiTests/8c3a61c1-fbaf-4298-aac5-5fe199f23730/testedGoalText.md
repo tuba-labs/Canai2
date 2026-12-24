@@ -1,1 +1,0 @@
-The skill explains how to report timings when available and flag slow cases and suites without failing verification on elapsed time.

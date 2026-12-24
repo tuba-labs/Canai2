@@ -1,1 +1,0 @@
-Open replacement confirmation on an existing customized installation and verify that the destination branch, affected files and consequences for the live website are clearly displayed.

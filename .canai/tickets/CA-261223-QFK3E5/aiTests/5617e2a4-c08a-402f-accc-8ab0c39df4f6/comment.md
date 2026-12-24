@@ -1,2 +1,0 @@
-Measured navigation and centered page bounds, checked Back to board ordering, and exercised the category color picker in both themes and screen sizes.
-Observed: Navigation remained full-width and the back link preceded and aligned with the heading. No color blanked the swatch and displayed value. Unchecking restored the selected color.

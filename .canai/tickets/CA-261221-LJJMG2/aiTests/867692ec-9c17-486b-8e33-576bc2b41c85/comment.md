@@ -1,2 +1,0 @@
-Searched mixed-case branch, engine and hook terms, followed a Stage hooks result, and searched an unsaved branch value while counting POST requests.
-Observed: Matching tabs showed counts and links. The unsaved value produced the empty state. Clearing restored the draft. Filtering and pressing Enter submitted zero forms.

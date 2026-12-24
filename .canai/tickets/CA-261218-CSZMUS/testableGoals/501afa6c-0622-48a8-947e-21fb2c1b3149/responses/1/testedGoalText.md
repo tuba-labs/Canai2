@@ -1,1 +1,0 @@
-Existing memories appear as Product knowledge entries with stable IDs and unchanged content and category assignments.

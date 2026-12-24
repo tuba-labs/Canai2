@@ -1,2 +1,0 @@
-Ran the Chrome foreground progress, restart and guarded form regression suite.
-Observed: Slow ordinary forms retained the shared global bar, overlapping work kept it visible and quick requests stayed quiet.

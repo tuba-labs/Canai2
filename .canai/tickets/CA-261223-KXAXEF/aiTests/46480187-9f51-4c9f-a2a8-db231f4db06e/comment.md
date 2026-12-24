@@ -1,2 +1,0 @@
-Read legacy proposal, plan and saved review fixtures and reopened interrupted registrations before and after ticket allocation.
-Observed: Absent legacy fields loaded empty. Recovery preserved the approved and numeric links, reused receipts and created no duplicate tickets or links.

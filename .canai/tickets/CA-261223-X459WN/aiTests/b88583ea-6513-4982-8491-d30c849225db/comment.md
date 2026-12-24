@@ -1,2 +1,0 @@
-Sent another ordinary message after drafting in same-harness and cross-harness scenarios.
-Observed: Chat resumed on its original engine and thread. The cross-harness conversation included the earlier answer.

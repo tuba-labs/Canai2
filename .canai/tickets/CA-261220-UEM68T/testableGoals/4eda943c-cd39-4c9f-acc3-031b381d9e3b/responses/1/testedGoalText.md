@@ -1,1 +1,0 @@
-Existing interactive AI operations retain their supported behaviour across deployment, with documented and tested reconnection or draining rules for each operation type.

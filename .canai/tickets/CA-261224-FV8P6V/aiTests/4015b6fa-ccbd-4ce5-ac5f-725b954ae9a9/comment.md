@@ -1,2 +1,0 @@
-Reopened persisted reviews for two boards, exercised ownership reacquisition and inspected the restored warning in Chrome.
-Observed: Each board recovered its latest assessment without another AI invocation. The warning retained excerpts, explanations, linked Knowledge and review scope.

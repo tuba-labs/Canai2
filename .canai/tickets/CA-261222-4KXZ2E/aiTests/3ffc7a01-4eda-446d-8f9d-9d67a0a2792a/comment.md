@@ -1,2 +1,0 @@
-Combined search, invalid regex, Select all and form data checks with automatic Chrome polling of rendered board revisions.
-Observed: Counts matched visible cards. Hidden selections cleared, only visible selections submitted in form data and membership updated without reloading.

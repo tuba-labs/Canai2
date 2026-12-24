@@ -1,1 +1,0 @@
-Read-only engine choices display their selected values without alternative options.

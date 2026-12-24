@@ -1,2 +1,0 @@
-Inspected classification, Investigation, Design and Advice in Chrome and ran Codex CLI and managed access tests.
-Observed: Classification showed fresh text-only input, an empty workspace, disabled tools and search, no escalation or board connection. Read-only activities explained command access and possible reads outside the repository.

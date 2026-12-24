@@ -1,9 +1,0 @@
-ticketId: "CA-261223-LVAXFB"
-id: "e75ef81f-9b98-42d0-99a9-be357eaca824"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-23T22:54:16.3784136Z"

@@ -1,2 +1,0 @@
-Ran the offline discovery controller fixture with an alternate name, saved guidance, existing knowledge and mixed agent findings. Verified the rendered prompt and read-only harness request.
-Observed: The investigation received Enemy-OrcDrummer, its Percussion alias and saved guidance. Only the relevant new rule entered the queue. Unrelated, duplicate, technical and unsupported findings were excluded.

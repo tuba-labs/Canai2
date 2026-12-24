@@ -1,2 +1,0 @@
-Ran the sibling review fixture and the three-round independent investigation review integration scenario.
-Observed: Each sibling used the unchanged parent boundary. The second review contributed 300 input, 80 cached input and 20 output tokens. The original conversation remained unchanged.

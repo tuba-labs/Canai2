@@ -1,8 +1,0 @@
-ticketId: "CA-261218-CX74H6"
-id: "b9d6002d-52e9-48f5-8786-a5077da647ae"
-type: "DESIGN"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-18T23:39:59.4611841Z"

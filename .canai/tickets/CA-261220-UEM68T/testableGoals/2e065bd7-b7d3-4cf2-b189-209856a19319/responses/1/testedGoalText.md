@@ -1,1 +1,0 @@
-A second fixture harness without native conversation resumption can execute through the same service and survive application replacement without provider-specific restart logic.

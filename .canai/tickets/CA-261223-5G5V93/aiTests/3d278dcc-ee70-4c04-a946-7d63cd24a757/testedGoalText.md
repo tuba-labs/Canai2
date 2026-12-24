@@ -1,1 +1,0 @@
-After completion, page reload or reopening an investigation, each collapsed progress group displays its own latest saved message and correct count.

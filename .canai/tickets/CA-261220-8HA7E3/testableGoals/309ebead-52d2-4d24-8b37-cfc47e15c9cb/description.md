@@ -1,1 +1,0 @@
-Existing ticket rewriting, investigation conversion and manual category selection continue to work.

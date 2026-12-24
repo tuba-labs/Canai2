@@ -1,1 +1,0 @@
-Opening the action produces an editable draft identifying the original ticket, failed attempt, relevant evidence, completed work, uncertainty, proposed recovery steps and verification goals.

@@ -1,1 +1,0 @@
-An eligible card opens the same editable, initially unready recovery draft as its ticket page. A Git startup failure suggests read-only Maintenance and a likely source defect suggests Implementation. Opening or discarding the draft leaves the original and workspace unchanged.

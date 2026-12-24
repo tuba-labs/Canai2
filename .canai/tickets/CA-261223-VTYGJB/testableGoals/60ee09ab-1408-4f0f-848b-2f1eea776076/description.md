@@ -1,1 +1,0 @@
-Manual ticket registration remains protected until its outcome is known. Interrupted submissions provide recovery guidance without automatically repeating writes.

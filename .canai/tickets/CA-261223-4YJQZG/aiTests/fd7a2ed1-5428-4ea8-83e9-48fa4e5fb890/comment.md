@@ -1,2 +1,0 @@
-Generated a private transcript in InvestigationControllerTest, checked tool access and storage, and ran board history and report delivery checks.
-Observed: Only the generator was available. The download existed solely in local chat storage, excluded ticket background and created no ticket attachment. Board tool calls were denied and no report directory was granted.

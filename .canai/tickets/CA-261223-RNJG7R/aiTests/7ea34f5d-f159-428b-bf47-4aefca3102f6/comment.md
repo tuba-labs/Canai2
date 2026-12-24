@@ -1,2 +1,0 @@
-Exercised the category label with Enter and Escape in Chrome and reopened a multi-turn investigation in MockMvc.
-Observed: Details opened without changing scroll position or unsent text. The category label remained available after later replies and reload.

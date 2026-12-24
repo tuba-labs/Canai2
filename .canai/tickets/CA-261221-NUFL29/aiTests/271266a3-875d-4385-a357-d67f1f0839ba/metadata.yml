@@ -1,8 +1,0 @@
-ticketId: "CA-261221-NUFL29"
-id: "271266a3-875d-4385-a357-d67f1f0839ba"
-goalId: "723d03a1-9b8f-4e1d-8a40-6531dad923ae"
-implementation:
-  exchange: "27efb314-531b-495f-8762-8e1e4ed00ad7"
-  source: "2800714b49114996110bf44207dea1a738b96715"
-created: "2026-12-21T17:33:46.3194783Z"
-verdict: "PASSED"

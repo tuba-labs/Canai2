@@ -1,2 +1,0 @@
-Reused Windows integration checks for build, readiness and activation failures, interrupted publication and failed agent upgrades. Rechecked draining, building and failed upgrade phases on the final revision.
-Observed: Failed deployments preserved the serving owner and recovery artifacts. Every unverified upgrade phase deferred cleanup and retained all fixture releases.

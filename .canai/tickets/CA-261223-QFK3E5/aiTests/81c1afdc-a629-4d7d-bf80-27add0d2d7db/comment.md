@@ -1,2 +1,0 @@
-Reran Chrome suggestion layout and keyboard checks in both themes at 320 and 1440 pixels. Reviewed additional dark-theme captures at 430 and 1040 pixels.
-Observed: Wide cards placed Mark ready, Skip design and AI tests before the three actions in one row. Reject suggestion had extra separation, Edit ticket was secondary and Register ticket was the sole primary action. Narrow cards wrapped options first and Tab followed visual order.

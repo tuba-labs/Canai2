@@ -1,2 +1,0 @@
-Compared YOLO planning and execution in Chrome, followed the board link and tested an enabled board with planning off in MockMvc.
-Observed: Planning showed read-only access. Execution warned about unrestricted commands, data loss and no routine approvals. The views distinguished local enablement, plan review and one-attempt authorization.

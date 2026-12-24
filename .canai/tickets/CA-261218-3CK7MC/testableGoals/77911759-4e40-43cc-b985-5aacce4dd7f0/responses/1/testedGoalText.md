@@ -1,1 +1,0 @@
-A ticket ID obtained from a Lesson or Product knowledge entry resolves after the ticket has been archived.

@@ -1,1 +1,0 @@
-A resumed implementation reaches manual testing when its only suggestion lacks justification and all other checks pass.

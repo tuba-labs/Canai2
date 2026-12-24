@@ -1,1 +1,0 @@
-A repository-wide audit and packaged-artifact inspection find no obsolete Matrix client scripts, installer classes, runtime selection records in application resources, download manifests, installer prompts, outdated tests or setup instructions.

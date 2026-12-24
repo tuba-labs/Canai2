@@ -1,1 +1,0 @@
-A second build conflict after automatic rework parks the ticket with the failure explanation and existing manual recovery options, without scheduling another automatic rework.

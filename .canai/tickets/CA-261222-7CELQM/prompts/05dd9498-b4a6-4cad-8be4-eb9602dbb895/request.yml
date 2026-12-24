@@ -1,9 +1,0 @@
-ticketId: "CA-261222-7CELQM"
-id: "05dd9498-b4a6-4cad-8be4-eb9602dbb895"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-22T22:22:46.8410139Z"

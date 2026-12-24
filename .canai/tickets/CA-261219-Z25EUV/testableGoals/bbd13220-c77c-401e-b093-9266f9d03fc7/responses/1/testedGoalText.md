@@ -1,1 +1,0 @@
-A merge verification failure, a publication failure and an unconfirmed publication can be distinguished after reopening the ticket.

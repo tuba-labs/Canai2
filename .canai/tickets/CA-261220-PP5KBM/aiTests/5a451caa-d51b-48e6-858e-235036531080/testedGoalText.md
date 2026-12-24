@@ -1,1 +1,0 @@
-Hovering over a running ticket's progress bar displays its latest factual status alongside the existing progress and timing information.

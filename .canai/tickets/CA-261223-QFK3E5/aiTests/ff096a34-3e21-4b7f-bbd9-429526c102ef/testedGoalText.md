@@ -1,1 +1,0 @@
-A failed Dreaming review retains the current finding and draft. The next finding becomes active only after server confirmation.

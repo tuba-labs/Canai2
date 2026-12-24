@@ -1,2 +1,0 @@
-Monitored Chrome network traffic on open, idle, Refresh and selection changes.
-Observed: One initial snapshot, no further requests over 10.5 idle seconds, more samples after Refresh and one new snapshot per change.

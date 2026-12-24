@@ -1,1 +1,0 @@
-The redesigned editor and investigation dialogs remain usable on desktop and narrow screens, with keyboard-accessible controls and readable color presentation in light and dark themes.

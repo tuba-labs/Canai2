@@ -1,1 +1,0 @@
-Ordinary merge verification, conflict handling, publication protections, manual testing and unrelated ticket recovery actions continue to work.

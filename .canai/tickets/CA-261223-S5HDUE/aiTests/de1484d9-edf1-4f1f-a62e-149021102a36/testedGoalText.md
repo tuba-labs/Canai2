@@ -1,1 +1,0 @@
-The new `SKILL.md` matches the supplied Markdown exactly, including the front matter, opening and all four instruction sections.

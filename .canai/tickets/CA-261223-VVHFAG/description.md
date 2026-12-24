@@ -1,1 +1,0 @@
-Same goal as statistics in manual test with same type of html export

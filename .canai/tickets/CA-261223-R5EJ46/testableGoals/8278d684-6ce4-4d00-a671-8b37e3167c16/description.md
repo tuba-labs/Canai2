@@ -1,1 +1,0 @@
-Regression coverage verifies the strengthened guidance across all five workflows and exercises both qualifying and non-qualifying examples. Existing response contracts, approval and publication rules, private investigation restrictions and disabled-knowledge behaviour remain unchanged.

@@ -1,3 +1,0 @@
-Testing commit 037cc06 initializes McpUsage.java at startup. McpUsageStore.java creates mcp-usage/tracking.yml before standby acquires ownership, violating StandbyTest.java:50. Required fix lies outside the conflicted files.
-
-Verified merge refs. Resolved BoardMcpAccess.java in the working tree, preserving managed and independent credential origins and handover. Maven verify compiled successfully. Unit tests: 382 passed, 1 failed, 1 skipped. Defer MCP usage initialization until OwnershipAcquired and refresh cached usage on ownership transfer. Integration tests and Checkstyle did not run. No merge commit created.

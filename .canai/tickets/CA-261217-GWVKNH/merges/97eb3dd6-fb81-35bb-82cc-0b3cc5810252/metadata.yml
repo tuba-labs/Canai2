@@ -1,9 +1,0 @@
-ticketId: "CA-261217-GWVKNH"
-id: "97eb3dd6-fb81-35bb-82cc-0b3cc5810252"
-source: "d6a67d778a7de6e4e0bee12d1a065f5f65871391"
-inputs:
-  sourceBranch: "canai/CA-261217-GWVKNH"
-  source: "d6a67d778a7de6e4e0bee12d1a065f5f65871391"
-  targetBranch: "test"
-  target: "0eb576943f24b8fcae7eb843b385023039d72c17"
-verified: "bca987876f751278b3fdcad2a75eb8cf203c5f4a"

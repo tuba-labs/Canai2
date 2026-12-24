@@ -1,1 +1,0 @@
-A managed implementation accepts a verified implementation baseline fork while preserving its ticket's workspace permissions.

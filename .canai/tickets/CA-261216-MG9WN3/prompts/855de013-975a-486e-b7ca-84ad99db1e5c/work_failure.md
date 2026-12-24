@@ -1,3 +1,0 @@
-Automatic merge duplicated runningPlacement in BoardSettingsDbo and BoardSettingsForm, blocking compilation. Both files fall outside the permitted conflict set. Canai rejects changes to them.
-
-Fetch and refs verified. All eight conflict resolutions prepared in working tree, preserving existing placements and adding Before Needs input. Checkstyle passed. Isolated testing snapshot with these resolutions passed 284 tests, 1 skipped. Combined build failed before tests. No commit created. Update source branch to reuse testing's existing BoardSettingsDbo, BoardSettingsForm and BoardSettingsResolver, then retry merge.

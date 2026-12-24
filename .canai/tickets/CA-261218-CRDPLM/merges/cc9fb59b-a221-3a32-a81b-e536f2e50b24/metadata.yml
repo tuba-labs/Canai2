@@ -1,9 +1,0 @@
-ticketId: "CA-261218-CRDPLM"
-id: "cc9fb59b-a221-3a32-a81b-e536f2e50b24"
-source: "72d10d8c3fb1c672c0ebc85cab7a18b511503976"
-inputs:
-  sourceBranch: "canai/CA-261218-CRDPLM"
-  source: "72d10d8c3fb1c672c0ebc85cab7a18b511503976"
-  targetBranch: "test"
-  target: "8e9ff331a344607a05e3f17f9a183914d51168ce"
-verified: "4dc56f584662a9797e5a366400462dd2ecd7fea1"

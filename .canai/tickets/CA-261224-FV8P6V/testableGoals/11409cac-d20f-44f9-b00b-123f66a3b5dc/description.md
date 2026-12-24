@@ -1,1 +1,0 @@
-Confirmed restart interruptions are recorded separately from genuine AI failures.

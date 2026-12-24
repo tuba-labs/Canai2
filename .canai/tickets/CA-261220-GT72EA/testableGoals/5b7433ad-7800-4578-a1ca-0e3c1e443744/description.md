@@ -1,1 +1,0 @@
-Change the destination branch revision after opening confirmation and verify that replacement is rejected until the updated state has been reviewed.

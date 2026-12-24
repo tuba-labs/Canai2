@@ -1,8 +1,0 @@
-ticketId: "CA-261223-67VPSH"
-id: "b142345e-3d12-477b-863e-6f65e1107e30"
-goalId: "f244e8c7-6aa1-4464-9e61-77059a155e59"
-implementation:
-  exchange: "78e3f40f-f057-47f0-b4cc-64012ea67efd"
-  source: "2bdda27322d09986005a64311ec2c0104c7796a6"
-created: "2026-12-23T03:34:41.2737281Z"
-verdict: "PASSED"

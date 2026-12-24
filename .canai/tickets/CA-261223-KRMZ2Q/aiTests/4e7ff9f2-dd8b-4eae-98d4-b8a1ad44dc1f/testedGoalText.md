@@ -1,1 +1,0 @@
-A resolved Problem disappears from the lookup after the next successful refresh.

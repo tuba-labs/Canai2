@@ -1,1 +1,0 @@
-With multiple workers available, a dependent ticket cannot start before its prerequisites, even with higher priority or Skip design enabled. Independent tickets can still run concurrently.

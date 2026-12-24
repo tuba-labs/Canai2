@@ -1,1 +1,0 @@
-Check two tickets with unanswered testable goals and click “Approve all” once. After reloading, both tickets show “Yes” for every goal in their current test iteration.

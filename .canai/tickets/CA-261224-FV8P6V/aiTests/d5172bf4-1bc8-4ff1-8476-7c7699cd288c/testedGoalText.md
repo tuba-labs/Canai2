@@ -1,1 +1,0 @@
-An incomplete assessment is not recorded as successful and cannot replace a completed assessment.

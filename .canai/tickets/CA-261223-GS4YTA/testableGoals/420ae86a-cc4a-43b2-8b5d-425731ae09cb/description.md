@@ -1,1 +1,0 @@
-Create with AI opens an investigation without registering a ticket.

@@ -1,1 +1,0 @@
-App settings exposes an automatic deployment toggle and an interval defaulting to 10 minutes. A valid changed interval takes effect without restarting and survives application replacement. Invalid intervals produce a clear validation error.

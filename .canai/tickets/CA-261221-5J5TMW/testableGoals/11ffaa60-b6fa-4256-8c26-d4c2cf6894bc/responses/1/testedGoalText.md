@@ -1,1 +1,0 @@
-Automated tests cover authorized and unauthorized remote requests, both planning modes and acceptance using test doubles. Browser verification covers the warning and remote settings workflow without performing destructive server operations.

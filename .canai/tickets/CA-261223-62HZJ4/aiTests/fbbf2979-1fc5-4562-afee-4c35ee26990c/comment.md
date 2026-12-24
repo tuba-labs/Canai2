@@ -1,2 +1,0 @@
-Ran CandidateAttachmentsTest#streamsLargeAttachmentIntoCandidate with a confirmed 32 MiB JVM heap. Generated 41,943,041 bytes in 64 KiB blocks and compared files after reopening the repository.
-Observed: Capture completed. Both source and candidate matched the fixture byte for byte. The candidate had its own attachment ID, the source-prefixed name, original media type and exact size.

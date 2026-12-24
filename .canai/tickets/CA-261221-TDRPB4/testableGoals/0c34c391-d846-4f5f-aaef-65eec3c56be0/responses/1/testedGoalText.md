@@ -1,1 +1,0 @@
-Forms with button-specific formaction overrides continue to submit to the overridden destination, and forms with missing or empty action attributes continue to submit to the current page.

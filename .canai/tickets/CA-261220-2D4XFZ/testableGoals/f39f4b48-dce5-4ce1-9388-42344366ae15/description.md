@@ -1,1 +1,0 @@
-When an investigation completes during a connection interruption, reconnecting restores the latest conversation, revision and available actions without duplicating messages.

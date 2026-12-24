@@ -1,9 +1,0 @@
-ticketId: "CA-261216-JAKWBG"
-id: "0eaca1f2-fa71-30e7-bbcd-91c9c9fa2db1"
-source: "97358860dfc0cab9e4cc2feddb6798c3fb1b2e09"
-inputs:
-  sourceBranch: "canai/CA-261216-JAKWBG"
-  source: "97358860dfc0cab9e4cc2feddb6798c3fb1b2e09"
-  targetBranch: "test"
-  target: "7881e1bdf89bf7614ff24dc6c011240f20a0248a"
-verified: "76f117e656478a427195be77f7e073c9fa12dded"

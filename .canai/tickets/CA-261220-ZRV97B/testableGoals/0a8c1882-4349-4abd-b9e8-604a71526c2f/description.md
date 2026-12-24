@@ -1,1 +1,0 @@
-Removing a connection that is still in use is prevented with guidance identifying the affected destinations.

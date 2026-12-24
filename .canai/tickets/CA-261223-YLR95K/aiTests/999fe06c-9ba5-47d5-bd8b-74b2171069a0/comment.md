@@ -1,2 +1,0 @@
-Clicked Send while the Chrome fixture still showed the original attempt running.
-Observed: One steer POST carried the running revision and submission ID. The live message appeared on the same turn with no new turn.

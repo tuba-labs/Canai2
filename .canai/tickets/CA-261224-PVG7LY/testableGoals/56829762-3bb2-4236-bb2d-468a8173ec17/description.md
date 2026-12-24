@@ -1,1 +1,0 @@
-Representative contract cases produce matching outcomes with the fake and the corresponding real adapter.

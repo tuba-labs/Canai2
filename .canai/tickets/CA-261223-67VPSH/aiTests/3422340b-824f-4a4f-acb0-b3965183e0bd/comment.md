@@ -1,2 +1,0 @@
-PromptContractsTest and the controller tests checked live reply validation and repeated MCP submissions. Chrome checked the prompt settings and editor links.
-Observed: Live replies rejected the old suggestion payloads. Duplicate calls produced one review, a competing proposal was refused and the full editor still opened through a new-tab link.

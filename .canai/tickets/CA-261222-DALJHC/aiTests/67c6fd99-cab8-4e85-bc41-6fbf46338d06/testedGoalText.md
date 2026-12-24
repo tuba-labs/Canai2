@@ -1,1 +1,0 @@
-Existing human review safeguards, historical knowledge revisions and duplicate publication protection remain effective.

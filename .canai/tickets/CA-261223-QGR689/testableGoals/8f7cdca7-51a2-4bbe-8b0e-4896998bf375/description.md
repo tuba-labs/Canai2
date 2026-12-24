@@ -1,1 +1,0 @@
-Reopening the saved template after use shows its original placeholders.

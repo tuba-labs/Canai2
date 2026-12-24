@@ -1,9 +1,0 @@
-ticketId: "CA-261224-GPDETG"
-id: "add31e48-0e97-4863-be1b-1e771d67f582"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-24T00:57:50.819113Z"

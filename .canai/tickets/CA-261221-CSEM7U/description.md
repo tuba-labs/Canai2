@@ -1,1 +1,0 @@
-In dreaming during Evidence and revisions · 10 entries checked where yuo can accept or reject. Lets have an "Start investigation" as well

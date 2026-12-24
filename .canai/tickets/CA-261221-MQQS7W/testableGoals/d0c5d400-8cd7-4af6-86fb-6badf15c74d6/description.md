@@ -1,1 +1,0 @@
-A ticket marked Ready for history with a failed manual test produces an identifiable failure warning and allows both Start release and Accept release.

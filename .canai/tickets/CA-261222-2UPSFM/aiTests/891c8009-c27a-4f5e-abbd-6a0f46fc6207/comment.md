@@ -1,2 +1,0 @@
-Ran individual retry, diagnostics, history, recovery, cleanup and publication regression scenarios.
-Observed: Individual Retry and Rework remained available where applicable. Linked recovery required explicit confirmation. Earlier retry and publication records remained readable.

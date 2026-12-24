@@ -1,2 +1,0 @@
-Ran malformed, missing, mismatched and incomplete session fixtures, conflicting historical notifications, counter resets and a cache-only regression above the baseline.
-Observed: Unverifiable totals remained absent. Cache contradictions retained known input and output while leaving the cache split unknown. Later increases did not conceal resets. Answers remained available.

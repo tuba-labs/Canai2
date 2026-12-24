@@ -1,1 +1,0 @@
-Copy diagnostic produces self-contained text that explains the Canai operation and available recovery actions without referring the reader to Canai source code.

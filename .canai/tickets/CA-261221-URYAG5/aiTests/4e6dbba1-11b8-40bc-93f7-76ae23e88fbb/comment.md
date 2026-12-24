@@ -1,2 +1,0 @@
-BoardTicketEngineTest, RestartAdmissionTest, InvestigationControllerTest and PowerShellDeploymentIT exercised queue limits, pauses, restart notices, writes and rollback.
-Observed: Queued work resumed under the replacement's slot and pause rules. The notice described continuing runs and queued work. Git checks, accepted writes, interactive drafts and exclusive ownership survived handover and rollback with zero routing errors.

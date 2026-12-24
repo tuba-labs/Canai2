@@ -1,1 +1,0 @@
-An editable Sequential ticket hides the read-only progress report.

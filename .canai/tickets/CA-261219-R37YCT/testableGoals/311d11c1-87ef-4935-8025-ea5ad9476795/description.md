@@ -1,1 +1,0 @@
-An investigation accepted immediately before the AI operation cutoff finishes and records its response before shutdown. Repeated attempts to start new operations cannot extend the wait indefinitely.

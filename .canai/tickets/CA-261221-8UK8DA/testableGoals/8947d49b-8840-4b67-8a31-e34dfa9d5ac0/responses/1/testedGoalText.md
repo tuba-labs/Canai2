@@ -1,1 +1,0 @@
-Every registered prompt activity has a permission explanation or an explicit indication that execution is unavailable for the selected harness.

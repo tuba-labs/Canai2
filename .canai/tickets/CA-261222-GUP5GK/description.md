@@ -1,1 +1,0 @@
-offer to move existing entries to another or a new category or delete them all

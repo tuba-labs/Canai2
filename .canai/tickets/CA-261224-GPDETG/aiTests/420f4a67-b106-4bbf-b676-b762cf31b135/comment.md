@@ -1,2 +1,0 @@
-Ran sequential engine scenarios with ordered checkpoints and an explicit parent branch assertion.
-Observed: Out-of-order completion was blocked. Work resumed at the cursor and both implementation and correction used the parent branch.

@@ -1,1 +1,0 @@
-Automatic refreshes preserve expansion state.

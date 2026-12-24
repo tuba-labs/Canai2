@@ -1,2 +1,0 @@
-Ran CodexAccountingTest with persisted investigation and dashboard records, pricing checks, and the ticket engine history recovery scenario.
-Observed: Reopened records retained the corrected usage. Dashboard, investigation and ticket estimates agreed at $0.000420 for the fixture. Ticket execution history preserved the original measured usage across recovery.

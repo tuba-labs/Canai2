@@ -1,2 +1,0 @@
-Repeated clicks and requestSubmit during discovery. Counted browser fetches and loopback POSTs in separate checks.
-Observed: Each check recorded one discovery request. The loopback POST carried the renewed session token.

@@ -1,2 +1,0 @@
-Tested independent missing counters, valid zeros, a torn slot, downtime and an empty earlier period in Java and Chrome.
-Observed: The seeded hour showed partial coverage with 55 CPU and 56 memory bars. Missing intervals stayed blank and genuine zero readings retained their sample count.

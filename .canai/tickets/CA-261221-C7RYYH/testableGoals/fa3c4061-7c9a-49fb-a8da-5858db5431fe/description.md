@@ -1,1 +1,0 @@
-Testable goals display distinct AI and human statuses and comments. Human testers can record independent decisions and attachments without modifying AI evidence.

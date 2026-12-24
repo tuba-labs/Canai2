@@ -1,2 +1,0 @@
-Reassessed the unchanged Dreaming review browser scenario that held a submission pending, rejected it, corrected the draft and then accepted it.
-Observed: The current finding and draft remained active during submission and after rejection. The next finding became active only after server acceptance.

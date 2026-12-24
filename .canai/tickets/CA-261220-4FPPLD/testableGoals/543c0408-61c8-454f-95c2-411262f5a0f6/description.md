@@ -1,1 +1,0 @@
-Existing encrypted sessions either migrate through a verified supported import or receive explicit reconnect guidance while their original data remains recoverable.

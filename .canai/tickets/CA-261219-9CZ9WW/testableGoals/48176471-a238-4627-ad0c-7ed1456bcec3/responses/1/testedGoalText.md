@@ -1,1 +1,0 @@
-A controlled Windows deployment records the routing interruption, write pause and browser recovery in milliseconds. The routing switch completes without observable connection refusal or proxy errors during repeated normal deployments.

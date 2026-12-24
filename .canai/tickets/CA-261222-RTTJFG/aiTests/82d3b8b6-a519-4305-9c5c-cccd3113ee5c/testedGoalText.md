@@ -1,1 +1,0 @@
-New devlog posts display exactly one visible “Created with Canai” footer credit across all projects, including both standalone and integrated publishing modes.

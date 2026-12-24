@@ -1,2 +1,0 @@
-Ran focused Java, JavaScript and automated integration tests plus headless Chrome against rendered investigation pages with offline fixtures.
-Observed: 49 unit tests, 43 JavaScript tests and 120 integration tests passed. Browser checks covered ordering, progress, manual registration, recovery controls and separate YOLO presentation.

@@ -1,1 +1,0 @@
-The only changed file is `.agents/skills/prompting/SKILL.md`.

@@ -1,2 +1,0 @@
-Ran KnowledgeFilterTest and combined body phrases and categories for Products and Lessons in Chrome.
-Observed: Board and Testing matched their respective entries. Switching the Lesson category to Accessibility excluded it.

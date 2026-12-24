@@ -1,2 +1,0 @@
-Clicked different ticket links and cards in Chrome, inspected bubbles before polling, used the close button and timed dismissal.
-Observed: Each card immediately showed its own latest reaction. Close dismissed it. An untouched bubble was visible at 4.55 seconds and gone by 5.25 seconds.

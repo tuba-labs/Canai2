@@ -1,1 +1,0 @@
-Missing or incompatible native support produces an actionable, credential-free diagnostic without preventing unrelated Canai features from starting.

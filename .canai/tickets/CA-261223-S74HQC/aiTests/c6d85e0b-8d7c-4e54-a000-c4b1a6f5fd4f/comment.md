@@ -1,2 +1,0 @@
-Compared the target and merged Git blobs byte for byte through the original length and asserted the full changed-file list and clean checkout.
-Observed: The original skill is an exact prefix of the updated file. Only that file changed. No new skill or application edits were introduced.

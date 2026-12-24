@@ -1,1 +1,0 @@
-Completion messages accurately describe the recorded outcome without presenting cancellation or withdrawal as successful implementation.

@@ -1,1 +1,0 @@
-A failed deployment restores the previous application owner without interrupting active harnesses. Only the current owner can apply results or schedule work against the affected tickets.

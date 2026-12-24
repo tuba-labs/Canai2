@@ -1,1 +1,0 @@
-A keyboard user can add, rename, remove and reorder rows without using a pointer or dragging.

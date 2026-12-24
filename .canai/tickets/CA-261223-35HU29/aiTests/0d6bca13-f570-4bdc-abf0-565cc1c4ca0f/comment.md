@@ -1,2 +1,0 @@
-Both rendered prompts asked for one independently verifiable result per brief goal. The rewrite retained the existing goal and requested only missing goals. Scripted replies cannot establish live goal quality.
-Manual check: Generate and rewrite a CSV export ticket requiring filtered rows and UTF-8 encoding. Check that each suggested goal describes one short, independently checkable result. Supply one existing goal on rewrite and check it is not duplicated.

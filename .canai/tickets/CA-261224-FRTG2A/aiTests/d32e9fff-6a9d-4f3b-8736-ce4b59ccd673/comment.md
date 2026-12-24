@@ -1,2 +1,0 @@
-Reused CategoryHistoryTest coverage of Product knowledge and Lesson observations across exchanges. The tested storage code is unchanged.
-Observed: Both knowledge kinds shared a file under their category UUID. New observations created no legacy per-observation files.

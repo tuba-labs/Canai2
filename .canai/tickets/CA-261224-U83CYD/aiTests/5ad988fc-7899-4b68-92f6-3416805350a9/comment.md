@@ -1,2 +1,0 @@
-Held an obsolete JAR open with an exclusive Windows file lock during successful handover recovery, then released the lock and retried cleanup.
-Observed: The launcher completed successfully, reported the locked release and removed other eligible artifacts. A later successful check removed the unlocked JAR after ownership was reconfirmed.

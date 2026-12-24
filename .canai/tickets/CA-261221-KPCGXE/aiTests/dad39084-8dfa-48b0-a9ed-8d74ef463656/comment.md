@@ -1,2 +1,0 @@
-Ran UsageYearTest over 365 real daily logs of 1,000 prompts each, using detailed-read counters after restart and no ticket repository.
-Observed: The report returned 365,000 attempts, 8,760 hourly buckets and one session with zero prompt parses. A 15-minute query read the 42 records in the boundary hour and returned 11 attempts.

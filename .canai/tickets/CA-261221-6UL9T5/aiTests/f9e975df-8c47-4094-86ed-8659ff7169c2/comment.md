@@ -1,2 +1,0 @@
-Changed examined files, watched directories, nested instructions, approved Knowledge and the design model in fixture tests.
-Observed: Edits, renames, deletions, additions in scope, new instructions elsewhere and Knowledge or model changes each triggered fresh assessment.

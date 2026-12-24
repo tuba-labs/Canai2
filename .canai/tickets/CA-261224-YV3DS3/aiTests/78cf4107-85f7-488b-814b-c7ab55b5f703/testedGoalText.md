@@ -1,1 +1,0 @@
-The pool grows on demand. Reducing its size trims only idle checkouts, leaving active workspaces and global worker limits unchanged.

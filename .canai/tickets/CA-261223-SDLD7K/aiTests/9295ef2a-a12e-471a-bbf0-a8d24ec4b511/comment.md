@@ -1,2 +1,0 @@
-CategoryConsolidationTest rejected a proposal, reopened the board and proposed the reversed pair.
-Observed: Identities and the Lesson association were unchanged. Reapproval failed and the reversed proposal stayed suppressed until relevant evidence changed.

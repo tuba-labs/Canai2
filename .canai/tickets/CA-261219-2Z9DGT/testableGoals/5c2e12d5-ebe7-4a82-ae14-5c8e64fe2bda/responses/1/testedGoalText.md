@@ -1,1 +1,0 @@
-The page displays current and peak machine-wide CPU usage in equivalent logical cores and percentages, and physical memory usage in GB and percentages, with total capacities visible.

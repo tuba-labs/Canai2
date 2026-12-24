@@ -1,9 +1,0 @@
-ticketId: "CA-261224-D8DW3N"
-id: "93362309-c8d9-4f45-9d58-bf9ece64a4e6"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-24T12:52:32.6278402Z"

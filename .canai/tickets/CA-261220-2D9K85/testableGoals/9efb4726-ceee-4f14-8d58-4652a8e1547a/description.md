@@ -1,1 +1,0 @@
-A failed or inconclusive repair leaves the ticket in Needs input with preserved work, a readable explanation and actionable next steps.

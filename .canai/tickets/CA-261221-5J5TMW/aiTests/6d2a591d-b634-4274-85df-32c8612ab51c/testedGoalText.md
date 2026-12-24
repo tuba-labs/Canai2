@@ -1,1 +1,0 @@
-The warning disappears when another ticket type is selected and remains visible when a YOLO registration form is redisplayed after validation errors.

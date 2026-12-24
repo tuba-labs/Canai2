@@ -1,1 +1,0 @@
-Ticket statistics and investigation message metrics display persisted preparation measurements after reopening the relevant ticket or conversation.

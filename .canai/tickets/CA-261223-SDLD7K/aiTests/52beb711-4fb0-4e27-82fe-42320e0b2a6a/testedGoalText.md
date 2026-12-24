@@ -1,1 +1,0 @@
-Upgrade a board with explicit categories and categories inferred from knowledge entries and instructions. Verify one UUID per distinct category, correct resolution of all valid references under existing normalization and legacy alias rules, and missing targets visible in Problems.

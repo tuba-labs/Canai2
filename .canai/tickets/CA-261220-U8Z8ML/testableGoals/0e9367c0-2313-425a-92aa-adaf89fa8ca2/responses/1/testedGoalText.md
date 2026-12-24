@@ -1,1 +1,0 @@
-Resolving the blocker returns the ticket to the appropriate board position without requiring a manual page reload or an unrelated ticket edit.

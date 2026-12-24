@@ -1,1 +1,0 @@
-The Java 21 Maven build resolves a consistent Trixnity, Kotlin, coroutine and Vodozemac dependency set and produces a runnable Canai application.

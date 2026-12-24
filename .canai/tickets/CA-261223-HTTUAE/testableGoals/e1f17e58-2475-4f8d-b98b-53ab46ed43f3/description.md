@@ -1,1 +1,0 @@
-The implementation summary reports the final verification result and identifies equivalent coverage for every rewritten or deleted case.

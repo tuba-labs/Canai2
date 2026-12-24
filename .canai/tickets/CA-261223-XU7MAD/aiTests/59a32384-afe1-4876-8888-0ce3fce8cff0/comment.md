@@ -1,2 +1,0 @@
-Queued an overlapping approval from a separate consolidation instance behind the catalog monitor and completed the first approval.
-Observed: The queued approval returned a review conflict. Reload preserved the first alias and left the third category independent.

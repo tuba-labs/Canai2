@@ -1,8 +1,0 @@
-ticketId: "CA-261223-KXAXEF"
-id: "ef28b081-2139-42de-9a42-b6095eb80756"
-goalId: "4af54aa9-679b-4fb2-ba1f-e2c0c0f48253"
-implementation:
-  exchange: "1e388085-d550-4b33-a454-60fef81f69f7"
-  source: "bda77e15640287f92f349fbd3c0c775c858bef3b"
-created: "2026-12-23T02:54:12.6399349Z"
-verdict: "PASSED"

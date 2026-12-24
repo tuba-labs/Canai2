@@ -1,2 +1,0 @@
-Checked the Actions text and matched both selectors against app.css with Node.
-Observed: The skill assigns primary and secondary styles, follows comparable action ordering, uses specific verbs and separates destructive actions by spacing and label.

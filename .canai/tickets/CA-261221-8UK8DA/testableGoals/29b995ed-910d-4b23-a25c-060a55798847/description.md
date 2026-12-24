@@ -1,1 +1,0 @@
-Maintenance and Dreaming distinguish read-only agent activity from changes that Canai may perform under existing approval rules.

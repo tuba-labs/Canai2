@@ -1,1 +1,0 @@
-Lost submission responses remain visibly unconfirmed until reviewed, and connection recovery never automatically replays a POST or duplicates ticket creation.

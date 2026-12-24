@@ -1,9 +1,0 @@
-ticketId: "CA-261219-3QHHQE"
-id: "2b17a742-0bad-37e6-9b3c-aedbdf58b064"
-source: "e4a894a7d818ad3f9d436301f48ca8d076d3b134"
-inputs:
-  sourceBranch: "canai/CA-261219-3QHHQE"
-  source: "e4a894a7d818ad3f9d436301f48ca8d076d3b134"
-  targetBranch: "test"
-  target: "715872a635bd84faa9ad09fb413b8301cdb368d3"
-verified: "fb9d22d1b38e64dd5f5b558d1582452be80dd140"

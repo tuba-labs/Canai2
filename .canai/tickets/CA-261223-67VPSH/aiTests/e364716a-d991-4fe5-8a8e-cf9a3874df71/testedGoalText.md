@@ -1,1 +1,0 @@
-Changing the approved scope requires fresh human approval. Ordinary investigations and independent MCP clients cannot use another execution's authorization.

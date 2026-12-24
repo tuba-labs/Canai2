@@ -1,1 +1,0 @@
-Users can monitor progress, pause, resume and stop creation from the investigation, close and reopen the browser, and continue the conversation without losing the operation.

@@ -1,2 +1,0 @@
-Reused the Windows integration exercising an active offline agent task across application replacements and explicit upgrades. Reran the focused deployment and restart unit tests successfully.
-Observed: Ordinary deployments preserved the agent process, active task and older JAR. A verified upgrade removed the older JAR after its final consumer exited.

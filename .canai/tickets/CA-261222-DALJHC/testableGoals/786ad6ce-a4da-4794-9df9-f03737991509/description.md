@@ -1,1 +1,0 @@
-When another AI run or a human changes an existing Lesson, a subsequent valid AI rewrite based on the older revision is published under the same entry ID and becomes the current Lesson.

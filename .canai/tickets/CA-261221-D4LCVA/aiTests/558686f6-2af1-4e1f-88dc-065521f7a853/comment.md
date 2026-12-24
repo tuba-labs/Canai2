@@ -1,2 +1,0 @@
-Exercised the rendered composer in Chrome at desktop and 360px widths. Checked keyboard selection, removal, submitted form values and rejection recovery.
-Observed: Multiple categories appeared as removable labels before first send and during follow-ups. Selected options were disabled, and the edited selection survived a rejected send.

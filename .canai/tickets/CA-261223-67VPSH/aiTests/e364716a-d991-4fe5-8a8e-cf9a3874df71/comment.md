@@ -1,2 +1,0 @@
-changesRequireAnotherDecisionAndCannotMoveBetweenInvestigations, BoardMcpDrainTest and the automatic plan tests exercised revised plans and unrelated clients.
-Observed: A revised limit produced a new plan awaiting approval. The old revision conflicted. An ordinary conversation, unrelated execution and independent client could not use the approved tools.

@@ -1,2 +1,0 @@
-Captured both harness invocations in the standalone rewrite controller test.
-Observed: One generation and one independent text-only edit ran. The editor received the original notes, human goal and generated draft without a conversation or board connection.

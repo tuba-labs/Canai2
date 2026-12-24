@@ -1,2 +1,0 @@
-Ran RemoteYoloTest and PromptSettingsControllerTest.
-Observed: Remote board overrides saved and reopened. Application-wide YOLO changes returned 403 and remote MCP returned 401 even with a board token.

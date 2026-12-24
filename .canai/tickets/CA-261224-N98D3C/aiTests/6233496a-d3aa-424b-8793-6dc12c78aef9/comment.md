@@ -1,2 +1,0 @@
-Ran the sibling review fixture and the investigation workflow with three independent review rounds.
-Observed: Sibling reviews each used the same unchanged parent boundary. The second contributed 300 input, 80 cached input and 20 output tokens. The original conversation remained unchanged.

@@ -1,8 +1,0 @@
-ticketId: "CA-261222-DALJHC"
-id: "67c6fd99-cab8-4e85-bc41-6fbf46338d06"
-goalId: "15eb0f36-9669-422b-8851-0cea0ffaa8df"
-implementation:
-  exchange: "a0ff8228-ad9c-4a9e-9d65-1e99fa663ac1"
-  source: "cc38fd38e0db86b839ed3668b853628772b6c0f7"
-created: "2026-12-22T12:53:32.0255723Z"
-verdict: "PASSED"

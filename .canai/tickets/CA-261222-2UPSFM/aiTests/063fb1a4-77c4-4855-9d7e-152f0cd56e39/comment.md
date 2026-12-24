@@ -1,2 +1,0 @@
-Ran controller scenarios for interviews, maintenance approval, AI failures, dependencies, cleanup, verified recovery, worker ownership and queued attempts.
-Observed: Decision and cleanup boards showed zero eligible retries. Active and queued attempts dropped out of the mixed count.

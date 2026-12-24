@@ -1,1 +1,0 @@
-The rework prompt explicitly requires preserving test intent and coverage and prohibits weakening assertions merely to make tests pass.

@@ -1,1 +1,0 @@
-A turn containing multiple model calls displays context occupancy independently of aggregate turn token consumption, and existing token accounting remains unchanged.

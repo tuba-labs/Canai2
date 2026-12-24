@@ -1,1 +1,0 @@
-Selecting a board template without placeholders opens the editor directly.

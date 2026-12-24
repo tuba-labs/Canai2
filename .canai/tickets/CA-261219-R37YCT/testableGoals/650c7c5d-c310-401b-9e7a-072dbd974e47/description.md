@@ -1,1 +1,0 @@
-After the last ticket worker finishes, new interactive AI operations are rejected with an understandable restart message while existing operations can complete and ordinary edits remain available.

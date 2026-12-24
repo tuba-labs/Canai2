@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Resolved both conflicts. Preserved Metrics navigation, sound controls, three-question interviews and blocker assertions. Maven passed with 522 tests passed and one skipped for missing symlink privileges. Checkstyle and all 43 isolated JavaScript tests passed. Git index writes denied. Resolved files left for Canai to commit.","commits":[]}

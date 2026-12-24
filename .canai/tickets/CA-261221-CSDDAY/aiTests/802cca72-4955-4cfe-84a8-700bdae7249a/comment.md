@@ -1,2 +1,0 @@
-Used Draft now with a skipped filename decision and an unanswered column question in the breakdown fixture.
-Observed: The interview ended. The export description kept the hidden-column question and the action description kept the filename date question. A repeat draft request was rejected.

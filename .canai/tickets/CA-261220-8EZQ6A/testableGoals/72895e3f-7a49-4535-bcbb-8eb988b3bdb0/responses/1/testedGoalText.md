@@ -1,1 +1,0 @@
-Eight simultaneously open investigation tabs can receive their respective updates and submit messages without exhausting browser connections. Closing, reopening and reconnecting tabs does not accumulate event streams.

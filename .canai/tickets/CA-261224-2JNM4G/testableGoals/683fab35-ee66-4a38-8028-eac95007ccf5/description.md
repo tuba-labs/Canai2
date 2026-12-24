@@ -1,1 +1,0 @@
-Replaying an approved edit does not apply it twice.

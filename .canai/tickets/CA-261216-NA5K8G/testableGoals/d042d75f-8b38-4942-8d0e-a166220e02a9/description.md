@@ -1,1 +1,0 @@
-A successful AI rewrite ends the progress indication and populates the draft from the validated structured reply without including progress messages.

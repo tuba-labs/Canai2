@@ -1,2 +1,0 @@
-Sent literal script and image markup with Markdown, a repository link and an attachment. Exercised composer and message previews, checked the resolved URL, downloaded the file and inspected the formatted assistant reply.
-Observed: HTML stayed inert. Preview showed emphasis, the expected commit and line link, and a working attachment link. Downloaded bytes matched. Assistant emphasis, numbered lists, code and Copy code remained available.

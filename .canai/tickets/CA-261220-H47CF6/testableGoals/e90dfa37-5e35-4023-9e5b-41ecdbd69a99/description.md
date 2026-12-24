@@ -1,1 +1,0 @@
-A private HTTPS homeserver using a trusted private certificate authority, custom port or supported path prefix can connect. Invalid certificates and credential-bearing redirects are rejected.

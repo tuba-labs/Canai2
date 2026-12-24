@@ -1,2 +1,0 @@
-Ran the implementation and publication fixture at the investigation limit, then failed verification during correction.
-Observed: Implementation proceeded without more investigation allowance. Failed verification left the ticket blocked in Running.

@@ -1,1 +1,0 @@
-Repeated clicks and overlapping manual and scheduled requests cannot create competing deployments or redundant restarts for the same pending revision.

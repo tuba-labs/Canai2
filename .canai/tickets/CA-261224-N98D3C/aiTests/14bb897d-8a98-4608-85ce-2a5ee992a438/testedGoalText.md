@@ -1,1 +1,0 @@
-Offline fixtures cover representative counter sequences and the observed regression without requiring live AI calls.

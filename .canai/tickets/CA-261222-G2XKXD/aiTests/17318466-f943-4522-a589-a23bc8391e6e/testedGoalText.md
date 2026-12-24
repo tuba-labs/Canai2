@@ -1,1 +1,0 @@
-Maintenance approvals remain bound to the reviewed plan and target, expire after one hour or a restart, and authorize only one attempt. Destructive and administrator operations still require their respective explicit confirmations.

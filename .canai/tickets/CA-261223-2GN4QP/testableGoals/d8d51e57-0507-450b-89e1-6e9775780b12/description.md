@@ -1,1 +1,0 @@
-No ticket is created while the editor or investigator is still reviewing the batch. A completed automatic batch registers the reviewed content exactly once, even after a restart.

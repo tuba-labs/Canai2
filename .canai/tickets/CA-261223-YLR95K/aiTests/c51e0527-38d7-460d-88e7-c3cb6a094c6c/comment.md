@@ -1,2 +1,0 @@
-Returned HTTP 409 for a follow-up and separately completed the attempt while a live POST was pending in Chrome.
-Observed: After refresh the text and file remained available. The pending live send kept its original revision and never redirected to messages. Changing targets required confirmation.

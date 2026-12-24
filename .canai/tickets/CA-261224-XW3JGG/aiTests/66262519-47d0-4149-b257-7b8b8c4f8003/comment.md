@@ -1,2 +1,0 @@
-Ran CreationLedgerTest.recoversAcrossThePageBoundaryWithoutRepeatingEitherBatch against native storage.
-Observed: The first 25 entries survived reopening. Ticket 26 retained its category and references to tickets 1 and 25.

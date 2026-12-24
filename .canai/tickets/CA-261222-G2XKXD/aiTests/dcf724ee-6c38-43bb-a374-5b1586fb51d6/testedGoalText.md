@@ -1,1 +1,0 @@
-With planning enabled, YOLO tickets and investigations require approval of a read-only plan before unrestricted execution. Users can request changes or reject the plan.

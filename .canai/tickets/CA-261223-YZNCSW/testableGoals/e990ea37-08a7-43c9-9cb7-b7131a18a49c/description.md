@@ -1,1 +1,0 @@
-The release candidate board retains its existing manual testing, AI testing, goal approval and release approval behaviour regardless of the new board setting.

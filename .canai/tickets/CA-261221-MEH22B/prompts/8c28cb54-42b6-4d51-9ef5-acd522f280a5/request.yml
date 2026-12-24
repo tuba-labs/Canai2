@@ -1,9 +1,0 @@
-ticketId: "CA-261221-MEH22B"
-id: "8c28cb54-42b6-4d51-9ef5-acd522f280a5"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-21T20:13:45.9683796Z"

@@ -1,2 +1,0 @@
-Prompt rendering verified the startled robot, hardware joke and rising panic instructions. Browser checks used fixtures. No additional model run was permitted to judge generated writing.
-Manual check: Enable Show whip on a board with the updated agent. During an ordinary run, strike a ticket three times between updates. Check that each line fits the current work and escalates from startled robot to frantic compliance. Repeat after the work changes.

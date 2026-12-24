@@ -1,1 +1,0 @@
-Stopping, timing out or receiving an invalid response ends the preview without registering a completed answer. Retrying uses the same user message with a new attempt and ignores late updates from the previous attempt.

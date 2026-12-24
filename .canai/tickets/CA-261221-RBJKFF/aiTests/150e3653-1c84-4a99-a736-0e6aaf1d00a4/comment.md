@@ -1,2 +1,0 @@
-Exercised real conflicted merges, an edited resolution, wrong, multiple and missing merge heads, incorporated testing and a workflow rejection.
-Observed: The expected pending merge and incorporated target passed. Unmerged index entries and edits survived. Invalid targets failed, and a mismatched merge blocked the resumed harness.

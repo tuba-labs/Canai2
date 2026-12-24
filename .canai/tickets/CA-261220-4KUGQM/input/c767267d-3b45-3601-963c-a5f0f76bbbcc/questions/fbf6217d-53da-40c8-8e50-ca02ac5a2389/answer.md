@@ -1,1 +1,0 @@
-Keep configurable periodic refreshe

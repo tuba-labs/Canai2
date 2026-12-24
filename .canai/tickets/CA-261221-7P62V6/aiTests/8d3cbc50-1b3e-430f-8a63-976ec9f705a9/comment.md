@@ -1,2 +1,0 @@
-Checked both browser options, saved and reloaded DRAIN_ALL in BoardSettingsControllerTest and ran board drain scenarios.
-Observed: Restart as soon as safe remained the DRAIN_CURRENT default. Drain all work retained its stored choice and queue behavior.

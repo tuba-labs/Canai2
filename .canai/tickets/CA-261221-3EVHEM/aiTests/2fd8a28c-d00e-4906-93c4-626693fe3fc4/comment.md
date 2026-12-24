@@ -1,2 +1,0 @@
-Exercised plan approval, pause, page reload, resume and stop in Chrome. Sent another chat message during a background batch in the controller fixture.
-Observed: Progress showed counts, estimate and remaining work after reopening. The conversation proceeded independently, and stopping retained the registered ticket.

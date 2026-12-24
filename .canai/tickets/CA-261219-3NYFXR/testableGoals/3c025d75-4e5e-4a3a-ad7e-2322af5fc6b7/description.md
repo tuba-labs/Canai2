@@ -1,1 +1,0 @@
-Approval and rejection republish the same article URL with dated test results. Passed, Failed, Blocked and Not tested outcomes reflect recorded evidence.

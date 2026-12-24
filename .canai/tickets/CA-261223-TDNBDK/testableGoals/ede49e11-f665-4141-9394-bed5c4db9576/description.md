@@ -1,1 +1,0 @@
-Opening the Dashboard and pressing Refresh display the latest recorded results without introducing recurring background requests or duplicate counts.

@@ -1,1 +1,0 @@
-A correction can publish a new recording while retaining the original recording and its association with the earlier iteration. Testing status changes alone do not create duplicate uploads.

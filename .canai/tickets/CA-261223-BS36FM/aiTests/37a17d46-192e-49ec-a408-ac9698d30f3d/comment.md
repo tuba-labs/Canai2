@@ -1,2 +1,0 @@
-Tested disabled prompt rendering and board settings in Java, then checked the disabled board and factual-only details response in Chrome.
-Observed: Disabled prompts omitted reaction guidance. The board retained status without the toggle or reaction data, and details displayed status independently.

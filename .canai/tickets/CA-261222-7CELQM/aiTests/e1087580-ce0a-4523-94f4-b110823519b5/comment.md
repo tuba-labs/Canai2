@@ -1,2 +1,0 @@
-The fixture delivered a correction and saved its interim acknowledgement. A scripted harness cannot establish how a model revises its conclusions.
-Manual check: Correct a stated assumption during a real investigation and check that the acknowledgement, subsequent checks and final answer reflect the correction.

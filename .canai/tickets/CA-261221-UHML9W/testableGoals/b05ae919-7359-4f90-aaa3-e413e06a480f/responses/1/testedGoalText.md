@@ -1,1 +1,0 @@
-Regular Implementation tickets display no type icon in either location.

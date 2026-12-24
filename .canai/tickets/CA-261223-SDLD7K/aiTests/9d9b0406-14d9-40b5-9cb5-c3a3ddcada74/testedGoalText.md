@@ -1,1 +1,0 @@
-Verify that concurrent edits or an interrupted rename do not cause partial changes or lost edits.

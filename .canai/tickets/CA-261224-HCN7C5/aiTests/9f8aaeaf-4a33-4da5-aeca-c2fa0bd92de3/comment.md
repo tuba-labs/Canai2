@@ -1,2 +1,0 @@
-TicketFilesystemIT.replaysAndExtendsLargeTickets wrote 51 MiB of design text, reopened the repository and appended another edit.
-Observed: Both values were readable after restart. The original log remained larger than 50 MiB and no continuation file appeared.

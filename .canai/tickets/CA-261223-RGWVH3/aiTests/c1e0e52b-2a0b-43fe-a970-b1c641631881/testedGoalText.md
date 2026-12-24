@@ -1,1 +1,0 @@
-Recorded results survive application restarts and reopening of existing work without duplication. Historical interviews without structured recommendations remain readable and do not distort the statistics.

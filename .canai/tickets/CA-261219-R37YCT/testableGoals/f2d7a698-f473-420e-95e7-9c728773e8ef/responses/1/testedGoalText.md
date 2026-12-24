@@ -1,1 +1,0 @@
-The existing deployment integration scenario continues to complete admitted writes, combine overlapping deployment requests and start Canai at the revision published during the wait.

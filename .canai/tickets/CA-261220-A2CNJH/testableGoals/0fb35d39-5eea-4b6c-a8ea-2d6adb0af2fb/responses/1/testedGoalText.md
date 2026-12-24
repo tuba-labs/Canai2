@@ -1,1 +1,0 @@
-Automated prompt and workflow tests cover evidence propagation, clean merges, changed targets, conflict resolution, retries, rework and legacy records without invoking live coding agents.

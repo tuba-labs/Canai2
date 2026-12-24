@@ -1,1 +1,0 @@
-Verify that empty periods, missing measurements, incomplete token reporting and unavailable history are clearly indicated without presenting missing values as measured zeroes. Verify that a failed refresh can be retried manually.

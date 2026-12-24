@@ -1,1 +1,0 @@
-Merge for manual testing requires confirmation, retains the failed AI evidence, records the human decision and preserves normal merge and verification safeguards. A superseded revision cannot reuse the confirmation.

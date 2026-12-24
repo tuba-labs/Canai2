@@ -1,1 +1,0 @@
-for example repalce the input field with a carusell where one has to give an answer or say no answer until one can chat regularry (you cna find a better solution if you do) Also disable create ticket button for that investigation until answers are given. End of interview is drafting a ticket unless otherwise stated. For example by an early opt out "End interview"

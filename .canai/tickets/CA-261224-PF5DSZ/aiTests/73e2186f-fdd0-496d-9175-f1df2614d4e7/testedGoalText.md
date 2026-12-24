@@ -1,1 +1,0 @@
-The read-only Ticket type shown in ${attachment:8a484ca7-bd11-4c21-9442-ddf9d3afedb9} displays only Implementation.

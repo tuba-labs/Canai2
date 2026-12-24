@@ -1,2 +1,0 @@
-Switched directly from YOLO to Implementation, unspecified type and No template. Repeated the Implementation switch in light mode.
-Observed: Each switch immediately hid the warning, removed the description and restored the original readiness setting.

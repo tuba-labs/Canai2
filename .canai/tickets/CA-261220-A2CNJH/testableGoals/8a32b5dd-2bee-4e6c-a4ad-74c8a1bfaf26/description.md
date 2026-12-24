@@ -1,1 +1,0 @@
-Missing, incomplete or inapplicable evidence directs the agent to focused verification without preventing legacy tickets from merging.

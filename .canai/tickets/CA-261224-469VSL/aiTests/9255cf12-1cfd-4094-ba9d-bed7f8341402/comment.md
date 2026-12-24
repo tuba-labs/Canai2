@@ -1,2 +1,0 @@
-Ran the Brukawearer classification retry fixture, shared-name no-match fixture and resumed discovery duplicate scenario with simulated replies.
-Observed: A ticket titled only Brukawearer received Enemy-SandMaster before implementation after its hint was added. Discovery suppressed the alternate-name duplicate. An ambiguous Courier ticket proceeded to design without a category.

@@ -1,1 +1,0 @@
-Removing a category from a ticket or clearing its instructions removes that guidance from subsequently rendered prompts without changing previously recorded exchanges.

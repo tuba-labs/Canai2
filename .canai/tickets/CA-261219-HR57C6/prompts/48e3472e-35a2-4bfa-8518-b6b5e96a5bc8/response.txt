@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Resolved both test conflicts, preserving fact-rewrite exclusions and per-question Ask AI checks alongside recommendation coverage. Verified merge refs. Maven passed 522 tests, 1 skipped due to missing symlink privileges. Checkstyle reported zero violations. Git index writes denied. Resolved files left for Canai to stage and commit.","commits":[]}

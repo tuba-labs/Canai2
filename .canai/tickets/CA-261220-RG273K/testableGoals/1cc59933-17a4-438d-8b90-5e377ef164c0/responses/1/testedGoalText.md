@@ -1,1 +1,0 @@
-New and existing boards default to YOLO disabled and planning required. Both settings persist independently per board across restarts. The planning control is disabled while YOLO is disabled.

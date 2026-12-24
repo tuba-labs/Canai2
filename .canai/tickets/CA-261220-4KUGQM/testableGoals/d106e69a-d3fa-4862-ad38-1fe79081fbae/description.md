@@ -1,1 +1,0 @@
-After initial loading, repeated Product knowledge, Lesson, category, proposal queue and review history reads perform no further catalog file reads or directory scans, as demonstrated by automated tests.

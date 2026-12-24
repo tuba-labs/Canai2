@@ -1,1 +1,0 @@
-Selecting a subset of findings authorizes only those fixes. The same ticket retains the complete report and selection, rechecks the evidence against current source and implements the selected work without creating individual follow-up tickets.

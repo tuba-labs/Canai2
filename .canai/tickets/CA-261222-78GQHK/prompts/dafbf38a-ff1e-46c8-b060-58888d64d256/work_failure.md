@@ -1,3 +1,0 @@
-Independent checksum verification remains incomplete. The sandbox blocked access to the official ZIP, and no retained archive was available for byte comparison.
-
-Confirmed the installed Windows AMD64 executable returns exactly version 0.13.0 successfully and contains embedded CBM Lens. The [official release checksums](https://github.com/DeusData/codebase-memory-mcp/releases/expanded_assets/v0.13.0) match Canai’s archive pin. Inspected Canai’s checksum and byte-comparison safeguards. Board indexing remains disabled. Checked agent settings predate installation, and PATH excludes the installation directory. No changes made. Independent comparison against the official archive remains outstanding.

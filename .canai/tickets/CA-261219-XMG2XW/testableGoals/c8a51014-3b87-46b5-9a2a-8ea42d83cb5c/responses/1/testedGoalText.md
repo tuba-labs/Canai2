@@ -1,1 +1,0 @@
-The next investigation question resumes the compacted thread, and ticket drafting forks from the compacted conversation without replacing the investigation session.

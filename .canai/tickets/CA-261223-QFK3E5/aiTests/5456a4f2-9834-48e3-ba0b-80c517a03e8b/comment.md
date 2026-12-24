@@ -1,2 +1,0 @@
-Ran native validation, streamed board connection, server response mapping, grouped checkbox and settings recovery scenarios.
-Observed: Invalid sections opened and the first affected control received focus after unlocking. Help references remained alongside error IDs. Correction cleared stale errors, and unrelated alerts stayed separate.

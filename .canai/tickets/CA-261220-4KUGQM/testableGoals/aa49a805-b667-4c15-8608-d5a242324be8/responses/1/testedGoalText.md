@@ -1,1 +1,0 @@
-Concurrent readers receive complete, consistent snapshots. Changes to one board do not affect another board's cached content.

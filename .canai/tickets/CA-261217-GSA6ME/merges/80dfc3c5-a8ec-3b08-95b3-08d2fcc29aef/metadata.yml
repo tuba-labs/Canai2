@@ -1,9 +1,0 @@
-ticketId: "CA-261217-GSA6ME"
-id: "80dfc3c5-a8ec-3b08-95b3-08d2fcc29aef"
-source: "cdcf193e8a82188137b335dc5c0e62e555083015"
-inputs:
-  sourceBranch: "canai/CA-261217-GSA6ME"
-  source: "cdcf193e8a82188137b335dc5c0e62e555083015"
-  targetBranch: "test"
-  target: "375480c98721ad9d8ab1e9485f19a7be12cf7713"
-verified: "0eb576943f24b8fcae7eb843b385023039d72c17"

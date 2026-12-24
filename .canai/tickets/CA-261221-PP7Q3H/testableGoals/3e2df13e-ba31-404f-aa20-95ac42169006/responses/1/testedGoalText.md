@@ -1,1 +1,0 @@
-A successful Micro ticket progresses directly from Micro implementation to Manual test, with one implementation invocation and no separate merge stage or merge agent invocation.

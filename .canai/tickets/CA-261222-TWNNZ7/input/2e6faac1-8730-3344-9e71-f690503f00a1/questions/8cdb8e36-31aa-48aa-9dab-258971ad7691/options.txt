@@ -1,4 +1,0 @@
-Include all tickets with goals, regardless of implementation AI settings or ticket type.
-Respect implementation AI opt-outs and exclude Micro tickets.
-Respect implementation AI opt-outs but include Micro tickets.
-Include opted-out implementation tickets but exclude Micro tickets.

@@ -1,2 +1,0 @@
-Ran AI failure review and revision scenarios and inspected the warning in Chrome.
-Observed: Confirmed failures paused for review. Unable to test reached Ready for RC with a nonblocking warning and counted separately from the single pass.

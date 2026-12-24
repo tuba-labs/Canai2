@@ -1,2 +1,0 @@
-Ran managed handover, saved goal reply replay and Micro recovery scenarios in BoardTicketEngineTest.
-Observed: The original implementation ran once. Handover and saved reply recovery skipped duplicate setup and validation, retained evidence and completed a single testing handoff.

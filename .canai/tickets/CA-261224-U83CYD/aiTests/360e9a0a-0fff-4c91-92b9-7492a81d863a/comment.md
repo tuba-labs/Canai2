@@ -1,2 +1,0 @@
-Reused the Windows junction protection scenario. The combined-revision probe verified application and service logs, receipts, unrelated JAR names and files outside recognized build folders.
-Observed: Only recognized obsolete release JARs were removed. Protected files retained their original contents and the junction target remained untouched.

@@ -1,1 +1,0 @@
-Ticket defaults, Board layout and Suggested engines appear together under Board defaults. General retains repository, branch, MCP and Product knowledge controls.

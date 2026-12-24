@@ -1,1 +1,0 @@
-Testing verifies the sequence as a whole.

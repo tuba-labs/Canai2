@@ -1,1 +1,0 @@
-Git-backed attachments exceeding 50 MiB remain rejected, and existing size limits for other files remain unchanged.

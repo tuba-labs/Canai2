@@ -1,2 +1,0 @@
-Exercised worker queue and lease waits in Java and clicked queued, waiting and reaction-free cards in Chrome.
-Observed: No ineligible card produced a bubble or opened a ticket. The resource position replaced progress while waiting.

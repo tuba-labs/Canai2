@@ -1,1 +1,0 @@
-A placeholder repeated across title, description and goals produces one input in ordinary ticket creation.

@@ -1,1 +1,0 @@
-With a one-minute interval and a ten-minute deployment, overlapping checks are skipped. No concurrent deployment or backlog of missed deployment jobs is created for that board.

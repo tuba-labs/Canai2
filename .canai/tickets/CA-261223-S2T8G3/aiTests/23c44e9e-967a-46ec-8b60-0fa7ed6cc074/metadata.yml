@@ -1,8 +1,0 @@
-ticketId: "CA-261223-S2T8G3"
-id: "23c44e9e-967a-46ec-8b60-0fa7ed6cc074"
-goalId: "5739acb4-bf89-4473-b11b-f235e3dde5de"
-implementation:
-  exchange: "a85b71df-7f67-4588-85f2-f0e933ccf1d9"
-  source: "ea00e8981b4ad7c5cf5b4de2b42379e509ac640a"
-created: "2026-12-23T13:58:43.1214469Z"
-verdict: "PASSED"

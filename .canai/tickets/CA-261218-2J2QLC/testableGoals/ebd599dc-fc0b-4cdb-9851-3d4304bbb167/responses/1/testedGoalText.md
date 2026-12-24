@@ -1,1 +1,0 @@
-Automatic scrolling follows new content when near the bottom, stops when the user scrolls up and resumes through a jump-to-bottom control.

@@ -1,1 +1,0 @@
-Manual test cards show separate AI and human progress counts, and bulk approval warns about failed or unverified AI goals.

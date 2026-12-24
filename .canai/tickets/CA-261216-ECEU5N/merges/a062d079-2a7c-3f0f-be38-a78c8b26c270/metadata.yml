@@ -1,9 +1,0 @@
-ticketId: "CA-261216-ECEU5N"
-id: "a062d079-2a7c-3f0f-be38-a78c8b26c270"
-source: "d324833769062b71d5d90052e4a1ee6b6bbe92ed"
-inputs:
-  sourceBranch: "canai/CA-261216-ECEU5N"
-  source: "d324833769062b71d5d90052e4a1ee6b6bbe92ed"
-  targetBranch: "test"
-  target: "3dd74ef992f59825c41aa84a647b2260c7e3e30a"
-verified: "b88aa0ab60dcdb9f1312760d6ff51e273f7b82ab"

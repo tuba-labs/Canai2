@@ -1,2 +1,0 @@
-Ran duplicate notification, partial streaming, late cache and completion reconciliation cases through CodexTurnUsage, RunCounters and UsageCollector.
-Observed: Repeated notifications contributed nothing extra. Partial streaming reconciled to 150 input, 80 cached input and 20 output tokens exactly once. Already scoped completions received no second deduction.

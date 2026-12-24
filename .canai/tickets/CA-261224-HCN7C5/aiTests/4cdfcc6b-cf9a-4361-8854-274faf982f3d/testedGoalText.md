@@ -1,1 +1,0 @@
-Existing ticket-facing APIs return the same ticket state and recorded history before and after migration.

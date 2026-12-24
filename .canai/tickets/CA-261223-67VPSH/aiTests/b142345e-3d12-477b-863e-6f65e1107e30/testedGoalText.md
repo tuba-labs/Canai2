@@ -1,1 +1,0 @@
-Before execution, the user can inspect a plan's objective, permitted operations, target scope, limits and consequences, then approve, reject or request changes.

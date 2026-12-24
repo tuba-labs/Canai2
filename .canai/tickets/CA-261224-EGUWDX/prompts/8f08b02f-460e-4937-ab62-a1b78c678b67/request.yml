@@ -1,9 +1,0 @@
-ticketId: "CA-261224-EGUWDX"
-id: "8f08b02f-460e-4937-ab62-a1b78c678b67"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-24T13:02:35.1263789Z"

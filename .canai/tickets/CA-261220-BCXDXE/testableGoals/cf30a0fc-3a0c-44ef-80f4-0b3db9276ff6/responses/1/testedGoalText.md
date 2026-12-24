@@ -1,1 +1,0 @@
-With healthy ticket storage and a running worker keeping restart preparation pending for more than 30 seconds, the board continues refreshing without displaying the ticket refresh delay warning.

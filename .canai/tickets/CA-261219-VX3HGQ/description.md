@@ -1,1 +1,0 @@
-We need to add a progress part like we have in running. This would be good to have also in the invesetigation ui chat itself 

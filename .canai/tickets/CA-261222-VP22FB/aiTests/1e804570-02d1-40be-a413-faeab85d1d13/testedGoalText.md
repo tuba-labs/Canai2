@@ -1,1 +1,0 @@
-After switching destinations, the abandoned site's files and Git history remain unchanged. Pending retries, recovery and build requests do not resume against it, including after a restart.

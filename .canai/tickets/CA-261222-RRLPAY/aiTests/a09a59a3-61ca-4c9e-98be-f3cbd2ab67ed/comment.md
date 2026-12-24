@@ -1,2 +1,0 @@
-Exercised Chrome at 1240 and 370 pixels and ran disabled-Knowledge maintenance and controller tests.
-Observed: The narrow editor fit without horizontal overflow. Disabling Knowledge prevented all three execution modes and review mutations while keeping history and evidence visible.

@@ -1,1 +1,0 @@
-External read-only MCP clients and managed read-only runs cannot acquire or release resource leases.

@@ -1,1 +1,0 @@
-Follow-up questions appear in the same conversation and the conversation remains available after refreshing the ticket.

@@ -1,1 +1,0 @@
-Prompt rendering and preview tests leave ticket history unchanged.

@@ -1,2 +1,0 @@
-Ran the final ownership probe with a mismatched agent PID, an invalid service release path and an incorrect public route. Reused overlapping deployment, competing upgrade and stale-owner integration checks.
-Observed: Every uncertain ownership scenario deferred deletion and preserved all 298 temporary releases. Competing and stale requests could not clean releases.

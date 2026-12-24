@@ -1,2 +1,0 @@
-Ran setup controller cases for each missing role, existing pairs, reserved names, malformed names and duplicates.
-Observed: Either branch could be created independently. Existing pairs saved without creation. HEAD, canai-board, bad..name and identical names were rejected.

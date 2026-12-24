@@ -1,1 +1,0 @@
-Send should not use modal proresbar, just use the one we have there already, and disable the send button while it sends. This is a special case and should only affect invetigations

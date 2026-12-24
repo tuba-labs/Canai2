@@ -1,1 +1,0 @@
-Concurrent invocations retain accurate counts, statistics survive restart, and activity on one board does not affect another board's statistics.

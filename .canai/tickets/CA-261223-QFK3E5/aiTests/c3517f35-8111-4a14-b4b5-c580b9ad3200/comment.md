@@ -1,2 +1,0 @@
-Ran delayed-read, statistics cancellation, stream, download, offline transport and interrupted-write scenarios.
-Observed: Slow disposable reads showed delayed progress and polling stayed quiet. Streams and downloads remained guarded until completion. Cancellation and failure restored controls and focus without automatically replaying writes.

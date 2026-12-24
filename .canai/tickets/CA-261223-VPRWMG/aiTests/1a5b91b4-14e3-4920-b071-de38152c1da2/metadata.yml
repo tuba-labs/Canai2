@@ -1,8 +1,0 @@
-ticketId: "CA-261223-VPRWMG"
-id: "1a5b91b4-14e3-4920-b071-de38152c1da2"
-goalId: "63f5c359-eb8e-44ed-b0f6-3038cc172be6"
-implementation:
-  exchange: "00199c49-382a-49b9-a0b9-b3cd007461ca"
-  source: "b85e2f8648cb9005d075c969dddc61dc3aad2664"
-created: "2026-12-23T15:39:42.4288085Z"
-verdict: "PASSED"

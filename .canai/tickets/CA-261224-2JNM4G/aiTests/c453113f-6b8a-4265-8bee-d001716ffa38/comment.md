@@ -1,2 +1,0 @@
-Ran saved-schema, legacy Sequential, investigation, MCP relay and publication recovery fixtures.
-Observed: Earlier replies validated against original formats, legacy operations remained usable and pending publication selected the earlier contract.

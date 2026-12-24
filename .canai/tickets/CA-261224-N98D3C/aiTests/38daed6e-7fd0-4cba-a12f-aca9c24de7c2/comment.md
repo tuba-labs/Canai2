@@ -1,2 +1,0 @@
-Ran CLI, repository warming, streaming, compaction, cancellation, agent recovery and investigation workflow scenarios.
-Observed: Fork identities remained distinct, independent reviews preserved the original chat, repository preparation injected context without submitting a model turn, and agent lifecycle checks passed.

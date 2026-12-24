@@ -1,1 +1,0 @@
-A test averaging 4 s ranks above a test whose measurements, from oldest to newest, are 60, 1, 2, 3, 4 and 5 seconds.

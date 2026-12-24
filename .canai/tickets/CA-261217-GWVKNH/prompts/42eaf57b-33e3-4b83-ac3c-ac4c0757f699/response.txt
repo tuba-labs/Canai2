@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Verified target and source refs. Conflict-free merge staged for Canai. Approve all passes unanswered goals on checked tickets, preserves failures and skips tickets without goals. 304 tests passed, 1 skipped due to filesystem symlink restrictions. Checkstyle passed. Git denied index.lock creation, leaving commit to Canai.","commits":[]}

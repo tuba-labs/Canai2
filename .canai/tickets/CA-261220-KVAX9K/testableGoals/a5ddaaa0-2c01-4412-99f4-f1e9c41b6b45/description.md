@@ -1,1 +1,0 @@
-The final handover stops admitting new publishing and delivery operations and waits for ongoing operations to finish and persist their results before releasing ownership.

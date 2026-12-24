@@ -1,2 +1,0 @@
-Ran the compiled Codex harness in an isolated ticket directory with a local provider.
-Observed: The new child inherited only the implementation map and its update, loaded the checkout instructions and had workspace write access.

@@ -1,1 +1,0 @@
-Incoming Git changes, explicit refresh and ownership transfer rebuild the affected board's cache. A failed rebuild is reported and can recover without another Git advance.

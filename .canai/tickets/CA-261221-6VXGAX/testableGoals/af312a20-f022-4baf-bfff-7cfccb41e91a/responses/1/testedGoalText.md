@@ -1,1 +1,0 @@
-New investigation chats and follow-up messages expose preparation timing that includes testing synchronization and distinguishes waiting for harness capacity from Git work.

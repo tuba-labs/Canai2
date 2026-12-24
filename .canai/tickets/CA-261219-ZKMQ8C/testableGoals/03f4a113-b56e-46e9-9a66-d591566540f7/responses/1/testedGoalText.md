@@ -1,1 +1,0 @@
-A new interview round generates one needs-input alert. Editing answers or repeatedly reading the board does not repeat it.

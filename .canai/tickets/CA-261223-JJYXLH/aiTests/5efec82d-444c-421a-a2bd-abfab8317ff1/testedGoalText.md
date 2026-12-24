@@ -1,1 +1,0 @@
-An approval cannot authorize execution on another machine through synchronized ticket history or be replayed after execution begins.

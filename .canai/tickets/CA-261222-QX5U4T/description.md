@@ -1,1 +1,0 @@
-make it another font color that stands out and bold. It should also be possible to use after new messages have been sent.

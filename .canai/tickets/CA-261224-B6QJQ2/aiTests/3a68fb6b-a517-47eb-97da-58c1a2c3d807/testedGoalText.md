@@ -1,1 +1,0 @@
-Enabling warmed context does not change Codebase Memory installation or automatic indexing settings.

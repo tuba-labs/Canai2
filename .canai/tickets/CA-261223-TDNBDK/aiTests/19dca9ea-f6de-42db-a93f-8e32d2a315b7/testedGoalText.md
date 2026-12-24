@@ -1,1 +1,0 @@
-A period with no comparable decisions displays a clear empty state without misleading zero-percent rates.

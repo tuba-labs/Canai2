@@ -1,1 +1,0 @@
-With planning required, Ready initiates read-only planning and presents a reviewable plan. No unrestricted execution occurs before approval. Request changes produces a revised plan and Reject prevents execution.

@@ -1,2 +1,0 @@
-Counted choices in Chrome, exercised every generated setup bundle in HomepageTest and submitted an unsafe URL through MockMvc.
-Observed: Exactly four options produced the encoded application testing branch, source root, no repository links or the escaped custom address. Each retained blog navigation. Unsafe input was rejected.

@@ -1,1 +1,0 @@
-Right now at 1% done we give wild estimates because the updates to percent are so infrequent.

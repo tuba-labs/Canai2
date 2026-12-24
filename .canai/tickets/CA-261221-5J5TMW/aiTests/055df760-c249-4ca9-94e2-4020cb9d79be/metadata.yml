@@ -1,8 +1,0 @@
-ticketId: "CA-261221-5J5TMW"
-id: "055df760-c249-4ca9-94e2-4020cb9d79be"
-goalId: "61ca3e50-1f17-4a26-ad72-50ad1896518d"
-implementation:
-  exchange: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"
-  source: "6afeb3494d07d2c632f5121b48e38b77bbc23f57"
-created: "2026-12-21T15:13:01.3326383Z"
-verdict: "PASSED"

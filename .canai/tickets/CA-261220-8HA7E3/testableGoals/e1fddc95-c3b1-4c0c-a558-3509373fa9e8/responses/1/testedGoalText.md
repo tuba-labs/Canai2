@@ -1,1 +1,0 @@
-An empty suggestion is accepted without blocking execution, and a board with no categories produces no classification call.

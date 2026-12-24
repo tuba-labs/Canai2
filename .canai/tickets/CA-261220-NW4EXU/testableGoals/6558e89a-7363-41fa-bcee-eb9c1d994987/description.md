@@ -1,1 +1,0 @@
-Manual test hook start delay, execution duration and outcome are visible independently for each recorded testing iteration. Skipped or unavailable hooks do not produce invented durations.

@@ -1,2 +1,0 @@
-Simulated Stop, provider disconnect and a persisted running turn after restart. Ran JavaScript recovery tests and checked disabled and interrupted states in Chrome.
-Observed: Cancellation stopped the pending run. All interrupted turns warned of possible effects. Retry was blocked, recovery did not resubmit and only fresh sends started work.

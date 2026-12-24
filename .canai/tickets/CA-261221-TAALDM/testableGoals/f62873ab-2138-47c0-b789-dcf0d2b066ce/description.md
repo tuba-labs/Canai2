@@ -1,1 +1,0 @@
-Measurements are collected at the agreed sampling frequency while Canai is running, including when no Dashboard or Metrics page is open.

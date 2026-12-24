@@ -1,1 +1,0 @@
-A retry contributes a separate attempt, while reattaching to an existing execution or receiving duplicate completion telemetry does not double-count its usage. A session spanning multiple days counts once in a combined report.

@@ -1,2 +1,0 @@
-BoardConfigurationTest, BoardConfigurationIT and BoardSettingsControllerTest exercised untrusted source and incoming files, changed review bytes and missing submission tokens.
-Observed: Source prompts were ignored. Incoming instructions stayed inactive until review. Hook, deployment, YOLO and blog keys were rejected. Stale or tokenless acceptance failed and sharing stayed local.

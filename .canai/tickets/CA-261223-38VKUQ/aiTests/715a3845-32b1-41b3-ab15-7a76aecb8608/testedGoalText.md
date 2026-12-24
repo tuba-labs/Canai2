@@ -1,1 +1,0 @@
-Two measured runs of the same test at 2 s and 6 s show 2 runs, a 4 s average, a 6 s maximum and an 8 s total after restart.

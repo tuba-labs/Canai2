@@ -1,2 +1,0 @@
-The overlapping ticket test staged one rewrite, published a second from the same original Lesson revision and resumed the first.
-Observed: Both tickets reached TEST. Each rewrite became current in publication order, with one Lesson ID after reopening.

@@ -1,2 +1,0 @@
-BoardSetupControllerTest submitted a repository-specific Lesson with supporting evidence and exercised review.
-Observed: The Lesson stayed pending until human acceptance after its category was approved.

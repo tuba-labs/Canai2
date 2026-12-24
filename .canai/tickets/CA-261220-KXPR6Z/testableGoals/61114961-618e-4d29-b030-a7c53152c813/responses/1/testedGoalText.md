@@ -1,1 +1,0 @@
-After successful installation, retrying the connection proceeds beyond the SDK check, and other boards can use the installed dependency without reinstalling it.

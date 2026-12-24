@@ -1,1 +1,0 @@
-When testing advances past a ticket's pinned revision, the supplied context reflects the ticket's checkout.

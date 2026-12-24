@@ -1,2 +1,0 @@
-Exercised manual discovery with reusable assessments and interrupted schedules, then clicked Run now in Chrome.
-Observed: Manual requests started fresh discovery, bypassed the interruption delay and replaced the reused assessment indication.

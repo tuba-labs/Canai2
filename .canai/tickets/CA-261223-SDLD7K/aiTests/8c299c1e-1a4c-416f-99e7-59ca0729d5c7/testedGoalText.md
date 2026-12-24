@@ -1,1 +1,0 @@
-Rename the only category from “ui” to “UI”. Unsaved color and instruction edits are protected. The new spelling remains selected after the rename and on reload and appears once in Categories and ticket choices.

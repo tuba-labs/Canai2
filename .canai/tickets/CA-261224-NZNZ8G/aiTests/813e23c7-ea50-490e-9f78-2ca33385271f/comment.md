@@ -1,2 +1,0 @@
-Exercised foreign-turn and out-of-directory events, duplicate events, mismatched names, simultaneous attempts and stale IDs after cancellation.
-Observed: Unverified and stale references produced no attachment. Verified bytes remained unchanged after the producer file was modified.

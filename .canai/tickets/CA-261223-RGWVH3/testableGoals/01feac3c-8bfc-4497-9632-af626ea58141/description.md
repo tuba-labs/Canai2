@@ -1,1 +1,0 @@
-Submitting an Investigation round containing multiple questions records each eligible question once. Retrying the AI exchange does not duplicate the comparisons.

@@ -1,2 +1,0 @@
-Reran responsive Chrome checks at 320 and 1440 pixels in both themes, including long subtask evidence, four thumbnails, keyboard focus, settings and suggestion actions. Reused the intermediate-width and cross-view layout checks.
-Observed: Settings, actions and small choice groups remained within their available width without internal segment scrolling. Focus remained visible. Long subtask evidence wrapped and thumbnail links remained reachable. Wide history and table content scrolled inside constrained wrappers.

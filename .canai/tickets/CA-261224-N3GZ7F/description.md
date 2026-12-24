@@ -1,7 +1,0 @@
-In Knowledge → Categories, add a button labelled “Discover domain knowledge about this category” for the selected category. It should let me find missing Product knowledge even when the category has no entries yet. Keep it separate from Write with AI, which edits category instructions.
-
-On click, investigate the selected category using its name, alternate names and guidance, relevant user decisions, documentation, tests and source. For example, selecting Enemy-OrcDrummer should surface rules specific to how drummers affect play. Keep the search focused on this subject.
-
-Use Canai's existing Product knowledge criteria. Propose concise domain rules, user expectations and meaningful exceptions in the user's vocabulary. Cite the evidence and explain which plausible decision someone could get wrong without the rule. Skip routine implementation details, unsupported guesses and duplicates. Finding nothing is a valid result.
-
-Show progress and link to the findings in Product knowledge → Proposed for individual human review. Keep approved knowledge, category settings and unsaved edits intact. This is an explicit, category-specific action, independent of the project-wide category discovery in CA-261224-469VSL.

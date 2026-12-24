@@ -1,2 +1,0 @@
-Opened the composer and Create tickets dialog in Chrome and submitted an extra interview model parameter in a controller test.
-Observed: The chat controls remained available with no interview selector. The extra parameter could not change the board choice.

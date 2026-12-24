@@ -1,2 +1,0 @@
-BoardTicketEngineTest merged categories during implementation with empty and populated categories and an unrelated link.
-Observed: The ticket reached Test in one invocation. The pending Product proposal and published Lesson used Locations, with no broken links or recreated Regions category.

@@ -1,1 +1,0 @@
-With both workflows enabled, Canai prepares separate investigation and implementation baselines from the board's testing revision without waiting for the first task.

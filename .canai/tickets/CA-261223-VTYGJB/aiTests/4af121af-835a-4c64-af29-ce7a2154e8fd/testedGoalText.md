@@ -1,1 +1,0 @@
-Category discovery preserves its existing eligibility checks, successful proposal and no-result notices, error recovery and human merge approval requirements.

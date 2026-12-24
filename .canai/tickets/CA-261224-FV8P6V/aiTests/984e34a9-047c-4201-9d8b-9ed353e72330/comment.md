@@ -1,2 +1,0 @@
-Tested missing records, truncated JSON, trailing content, altered findings, invalid citations, incompatible versions and incomplete assessments.
-Observed: Unusable records safely triggered fresh discovery. Successful discovery restored reusable saved evidence.

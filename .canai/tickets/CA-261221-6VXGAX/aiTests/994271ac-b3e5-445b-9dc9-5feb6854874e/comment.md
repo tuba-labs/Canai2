@@ -1,2 +1,0 @@
-Injected sampling telemetry in CodexTelemetryTest, delayed completion in PreparationTimerTest and inspected a chat with no model telemetry in Chrome.
-Observed: Invocation at 250 ms and startup of 55 ms yielded 305 ms to first request despite 9 seconds of later work. Only the receiving run had a request timestamp. Missing telemetry displayed Unavailable.

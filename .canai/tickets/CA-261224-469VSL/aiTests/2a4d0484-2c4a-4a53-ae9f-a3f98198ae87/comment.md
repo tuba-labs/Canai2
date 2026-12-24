@@ -1,2 +1,0 @@
-Ran CategoryNamesTest and ticket engine scenarios covering changed hints, unchanged retries, manual selections, invalid categories, and classification before design and implementation.
-Observed: The classifier received short explicit names without surrounding instructions, knowledge or Lessons. Editing a hint triggered reconsideration. The manual selection retained its owner, and unknown category replies added nothing.

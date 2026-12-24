@@ -1,1 +1,0 @@
-Missing or inconsistent baselines and counter resets do not produce negative or fabricated counts. Usage that cannot be established reliably remains uncertain.

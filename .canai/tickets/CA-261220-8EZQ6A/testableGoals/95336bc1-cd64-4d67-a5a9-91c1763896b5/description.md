@@ -1,1 +1,0 @@
-When the connection fails after a message POST has been attempted and its outcome is unknown, the investigation advises checking the latest conversation and never automatically repeats the submission.

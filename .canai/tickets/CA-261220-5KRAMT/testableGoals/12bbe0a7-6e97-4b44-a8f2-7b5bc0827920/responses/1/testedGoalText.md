@@ -1,1 +1,0 @@
-A software installation plan identifies the package, version, source, installation scope and privileges. An approved installation can complete and produce verification evidence. Unapproved or unsupported installation operations are refused.

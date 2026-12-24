@@ -1,1 +1,0 @@
-Failed goals remain subject to human review.

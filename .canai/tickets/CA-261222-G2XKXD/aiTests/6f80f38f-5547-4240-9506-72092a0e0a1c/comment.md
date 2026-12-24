@@ -1,2 +1,0 @@
-Remote maintenance controller test and Chrome review of a pending fixture plan.
-Observed: An ordinary remote request approved an existing review without a certificate. The task queued and the fixture file remained intact.

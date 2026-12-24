@@ -1,2 +1,0 @@
-Compared ticket statistics before and after adding preparation evidence in TicketRegistrationControllerTest. Ran TicketTimeLogTest and TicketStatisticsTest.
-Observed: Active time remained 725000 ms. First delivery stayed at 12m 5s with 100% total activity, a 10s resource wait and the manual hook reported separately.

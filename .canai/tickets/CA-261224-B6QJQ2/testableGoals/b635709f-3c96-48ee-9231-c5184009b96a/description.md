@@ -1,1 +1,0 @@
-Two new investigations fork the same compatible repository baseline into distinct conversations.

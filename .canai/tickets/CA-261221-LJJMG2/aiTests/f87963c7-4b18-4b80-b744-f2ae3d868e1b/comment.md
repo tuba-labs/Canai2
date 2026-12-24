@@ -1,2 +1,0 @@
-Measured consecutive browser polls, ran the ticket workflow suite and executed a real local begin-manual-test hook fixture.
-Observed: Final Chrome polls were 4.997 seconds apart. Worker and dependency scenarios passed. The local hook ran once immediately and a repeated request was skipped.

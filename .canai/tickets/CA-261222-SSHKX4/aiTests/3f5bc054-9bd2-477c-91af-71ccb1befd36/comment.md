@@ -1,2 +1,0 @@
-Opened CBM Lens from the board in Chrome, entered Architecture and Explore, and tested denied URLs and RPC operations.
-Observed: The map showed three parts and five connections. Explore displayed source files and 55 graph edges. Another project and filesystem browsing returned 403.

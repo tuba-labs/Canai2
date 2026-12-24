@@ -1,1 +1,0 @@
-A valid implementation reply can create or update both kinds of knowledge without supplying storage filenames.

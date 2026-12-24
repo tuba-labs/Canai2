@@ -1,2 +1,0 @@
-Ran CreationLedgerTest with real offline storage and checked automatic progress in Chrome and controller snapshots.
-Observed: Forty batches of 25 produced 1,000 distinct tickets and 1,000 receipts. Automatic progress displayed no proposal dependency editor.

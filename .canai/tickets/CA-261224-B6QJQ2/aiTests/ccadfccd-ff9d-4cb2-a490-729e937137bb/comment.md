@@ -1,2 +1,0 @@
-Tested tracked path filtering, private markers, isolated Codex setup and separate child inputs.
-Observed: Ticket paths, credential samples, private prompt values and task turns were absent from the prepared map.

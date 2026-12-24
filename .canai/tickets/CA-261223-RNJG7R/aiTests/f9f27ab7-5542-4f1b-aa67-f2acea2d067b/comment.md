@@ -1,2 +1,0 @@
-Ran CategoryInstructionsTest and the combined save and clear controller scenario.
-Observed: Reopening returned #2ab345 and Review focus together. Clearing instructions and choosing No color removed both values.

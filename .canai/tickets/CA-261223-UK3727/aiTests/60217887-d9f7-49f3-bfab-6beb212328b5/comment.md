@@ -1,2 +1,0 @@
-Checked the running review link, progress and available actions in MockMvc and Chrome.
-Observed: Open review linked to the cached ticket. The page showed 1 of 2 runs used and 3 batches remaining, with no start or continue form.

@@ -1,2 +1,0 @@
-Opened Agent permissions from both settings pages in Chrome. Tested board search, focus, tab reselection and reload.
-Observed: App links stayed in App settings. The board retained its name, back link, active tab and selected activity after reload.

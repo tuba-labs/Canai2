@@ -1,2 +1,0 @@
-Ran ReportDeliveryTest with recorded Git and website calls and reused the two-repository GitPagesBranchIT scenario.
-Observed: Initialization, HTML, PNG, indexes, Dreaming posts and build dispatch used the website repository. The application remote received no blog push.

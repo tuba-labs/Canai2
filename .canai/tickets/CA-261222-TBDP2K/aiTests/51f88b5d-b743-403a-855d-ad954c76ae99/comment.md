@@ -1,2 +1,0 @@
-Replayed launch and completion records and reopened storage in KnowledgeStatisticsTest. Checked history in Chrome.
-Observed: Ten exchanges remained ten observations across two tickets. History identified workflow, time, engine, exchange and version.

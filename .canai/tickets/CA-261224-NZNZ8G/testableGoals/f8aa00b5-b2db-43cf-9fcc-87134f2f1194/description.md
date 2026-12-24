@@ -1,1 +1,0 @@
-The AI's structured reply identifies selected media by `name` and `fileId` without embedding binary content, Base64 or filesystem paths.

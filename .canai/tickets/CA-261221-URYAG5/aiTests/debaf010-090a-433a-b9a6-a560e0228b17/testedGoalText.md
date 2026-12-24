@@ -1,1 +1,0 @@
-A successful deployment covering several verified ticket merges updates the corresponding Manual test indicators. Later merges and failed deployment attempts do not receive incorrect deployment evidence.

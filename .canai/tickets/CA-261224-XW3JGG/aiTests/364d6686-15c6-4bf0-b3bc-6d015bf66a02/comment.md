@@ -1,2 +1,0 @@
-Matched the inventory rows to declarations at 718f1025, expanding generated Node outcomes and counting parameterized Java methods once.
-Observed: All 281 files and 1,602 entries matched with no unmatched rows. The inventory covers 231 automated Java classes, 19 manual classes and 31 Node files including devlog, with reasons for changes and retention.

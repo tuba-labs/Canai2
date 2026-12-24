@@ -1,2 +1,0 @@
-Removed the Product label in Chrome, sent the draft and checked the submission and saved prompt.
-Observed: Four selections were submitted. The removed Product text was absent and the selected Lesson remained.

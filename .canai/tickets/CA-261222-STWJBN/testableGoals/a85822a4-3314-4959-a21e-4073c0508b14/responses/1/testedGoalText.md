@@ -1,1 +1,0 @@
-An accepted manual upgrade prevents new ticket starts across all boards while allowing already active ticket executions and interactive operations to finish without cancellation, lost results or duplicate prompts.

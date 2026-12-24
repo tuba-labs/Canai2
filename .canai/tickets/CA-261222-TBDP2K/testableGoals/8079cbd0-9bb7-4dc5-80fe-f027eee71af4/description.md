@@ -1,1 +1,0 @@
-Existing saved exchanges remain readable and recoverable. Disabling Knowledge prevents new knowledge observations and ratings while preserving history. Statistics do not change existing knowledge approval, publication or selection behaviour.

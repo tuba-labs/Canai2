@@ -1,1 +1,0 @@
-Two successive interview rounds or failed attempts resolve to their respective original conversations.

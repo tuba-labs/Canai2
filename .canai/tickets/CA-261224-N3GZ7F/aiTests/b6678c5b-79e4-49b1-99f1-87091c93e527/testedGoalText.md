@@ -1,1 +1,0 @@
-Starting discovery for one category uses its name and alternate names. A fixture with a relevant domain rule, an unrelated rule, a duplicate and routine technical details yields only the relevant new proposal for that category.

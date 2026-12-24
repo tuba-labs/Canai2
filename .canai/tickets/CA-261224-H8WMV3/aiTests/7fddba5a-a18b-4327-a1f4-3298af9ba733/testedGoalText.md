@@ -1,1 +1,0 @@
-Adding a failed sequential subtask, a failure requiring recovery confirmation or a failed cancellation cleanup leaves the Retry failed (N) batch, count and confirmation unchanged.

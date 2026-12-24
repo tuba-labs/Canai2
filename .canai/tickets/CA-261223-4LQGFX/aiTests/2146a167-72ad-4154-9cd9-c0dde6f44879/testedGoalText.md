@@ -1,1 +1,0 @@
-Ordinary investigations offer optional template selection for single drafts, breakdowns and automatic registration without changing the investigation's selected expertise.

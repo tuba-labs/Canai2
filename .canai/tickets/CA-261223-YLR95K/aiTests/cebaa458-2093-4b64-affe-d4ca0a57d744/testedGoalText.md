@@ -1,1 +1,0 @@
-Compose text with an attachment during live chat. After normal completion, Enter sends both together without a confirmation dialog.

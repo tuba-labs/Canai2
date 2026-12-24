@@ -1,2 +1,0 @@
-PowerShellDeploymentIT replaced Canai with an active offline agent process. BoardTicketEngineTest reattached runs from two boards.
-Observed: The agent process survived replacement. Both runs reattached before competing work, retained 55% progress and kept one prompt each without cancellation.

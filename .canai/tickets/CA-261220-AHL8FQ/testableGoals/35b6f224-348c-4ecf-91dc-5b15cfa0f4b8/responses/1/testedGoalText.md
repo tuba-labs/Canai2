@@ -1,1 +1,0 @@
-After an initial baseline, subsequent dreams process changes since the last successful checkpoint and prioritise overdue entries without repeatedly analysing unchanged history.

@@ -1,2 +1,0 @@
-Exercised removal, replacement, refresh, quick payload and editor search in Chrome, JavaScript receipt updates and controller submission.
-Observed: Clearing removed the ID from the editor link. The replacement survived refresh and opened checked. Registration persisted only the final choices.

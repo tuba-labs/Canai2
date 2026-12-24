@@ -1,1 +1,0 @@
-The dedicated Maintenance installation workflow installs and verifies Codebase Memory after the required human approval, while existing Maven installation operations continue to work.

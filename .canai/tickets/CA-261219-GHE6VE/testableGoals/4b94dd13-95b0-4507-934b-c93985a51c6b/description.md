@@ -1,1 +1,0 @@
-Credentials remain absent from Git-managed records, rendered settings values, logs, prompts, agent environments and notification payloads.

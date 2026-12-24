@@ -1,1 +1,0 @@
-With only `main` available, the wizard offers to create `test` and `rc` from the displayed source commit. No branch is created before confirmation, and `main` remains unchanged.

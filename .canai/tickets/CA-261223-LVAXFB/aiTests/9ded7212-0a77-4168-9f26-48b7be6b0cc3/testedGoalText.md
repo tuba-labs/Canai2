@@ -1,1 +1,0 @@
-Registering directly from the card creates one Sequential parent with the requested items in order. Progress starts at the first item with the correct total.

@@ -1,8 +1,0 @@
-ticketId: "CA-261223-U75LGE"
-id: "1af01906-985c-4215-bdfe-828365c439c2"
-goalId: "7967d5bf-654d-4a5a-9039-06beba4d6103"
-implementation:
-  exchange: "4e109e20-5633-47d6-aeb3-3dccd72ca8e5"
-  source: "239043391fb7b58fb3adcaa16bf68feec6b485af"
-created: "2026-12-23T23:18:19.9598089Z"
-verdict: "PASSED"

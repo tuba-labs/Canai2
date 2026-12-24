@@ -1,2 +1,0 @@
-Clicked Deploy now with automatic checks off and no tickets selected in the browser.
-Observed: The launcher immediately attempted the deliberately failing build. Retry deployed the latest commit before scheduling was enabled.

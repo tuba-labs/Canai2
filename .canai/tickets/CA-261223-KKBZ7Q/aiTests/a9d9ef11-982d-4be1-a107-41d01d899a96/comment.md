@@ -1,2 +1,0 @@
-Ran legacy alias migration and reopen tests, CategoryLookupTest, MemoryControllerTest and a Chrome listing check.
-Observed: The retired category and its aliases disappeared from storage and selection. The old name no longer resolved to the survivor and its category page returned 404.

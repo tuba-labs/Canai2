@@ -1,1 +1,0 @@
-A run reporting 1,000 input tokens, 800 cached input tokens and 100 output tokens displays 200 uncached input, 800 cached input, 100 output and 1,100 total tokens.

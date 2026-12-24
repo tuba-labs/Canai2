@@ -1,2 +1,0 @@
-limitsTheApprovedAgentAcrossCallsAndConcurrentLastSlot used one approval, nine edits, an identical retry and two concurrent requests for the final slot.
-Observed: Exactly 10 of 11 eligible tickets became High. One competing call hit the limit. The repeated edit left its ticket at version 2 and the plan had ten receipts.

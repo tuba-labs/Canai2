@@ -1,1 +1,0 @@
-Existing tickets awaiting merge or publication remain recoverable after upgrading, and historical exchanges remain readable.

@@ -1,1 +1,0 @@
-A user can open Ask AI beside an individual interview question and request an explanation or recommendation.

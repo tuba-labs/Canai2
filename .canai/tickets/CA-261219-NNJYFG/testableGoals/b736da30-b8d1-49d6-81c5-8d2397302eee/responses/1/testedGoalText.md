@@ -1,1 +1,0 @@
-A user can configure a Discord destination, validate its settings and send a test message without exposing credentials.

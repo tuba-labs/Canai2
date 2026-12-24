@@ -1,1 +1,0 @@
-Existing publishing preferences, notification destinations, subscriptions and board overrides survive the change without manual reconfiguration.

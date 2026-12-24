@@ -1,1 +1,0 @@
-A confirmed restart continues to enforce the existing read and write restrictions, and a failed pre-submission session check never sends the intended mutation.

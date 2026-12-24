@@ -1,3 +1,0 @@
-InvestigationRunner.java:81 calls invoke() for testing's compaction feature. The advice branch moved invoke() into HarnessRunManager.java as converse(). Git merged InvestigationRunner.java without conflict, placing the required fix outside permitted files.
-
-Verified refs and resolved all 12 file conflicts in the working tree. Checkstyle passed with zero violations. Maven compilation failed before tests ran. Replace the compaction call with runs.converse(board, harness, request, updates.discard()), then rerun verification. No merge commit created.

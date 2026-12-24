@@ -1,1 +1,0 @@
-Each of the ten themes can be selected and saved, and its coordinated colors are visibly applied to the board background, lanes, cards and controls.

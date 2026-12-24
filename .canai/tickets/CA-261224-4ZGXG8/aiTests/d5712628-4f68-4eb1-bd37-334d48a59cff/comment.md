@@ -1,2 +1,0 @@
-Checked all four citation destinations against the supplied references and applied each recipe to an offline Git session, deterministic JUnit case, MockMvc request and loopback Chrome recovery.
-Observed: All four links matched. The Java 21 and Spring Boot 3.5 Maven cases and the Node and Chrome checks passed.

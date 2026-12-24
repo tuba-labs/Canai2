@@ -1,2 +1,0 @@
-Read history during blocked generation, after dismissal, and after editing, overriding and deleting a generated ticket.
-Observed: The knowledge decision was recorded before generation returned. Dismissal closed the finding immediately. The fix decision and reference survived ticket edits and deletion without reopening.

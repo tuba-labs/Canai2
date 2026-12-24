@@ -1,1 +1,0 @@
-Users can create, edit and delete named templates. Each field starts excluded and disabled, becomes configurable when checked, and retains its selected value after reopening the template.

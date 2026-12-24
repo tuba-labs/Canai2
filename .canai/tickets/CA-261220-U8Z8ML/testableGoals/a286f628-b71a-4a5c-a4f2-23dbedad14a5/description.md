@@ -1,1 +1,0 @@
-A Ready ticket waiting for an ordinary prerequisite remains in To do with its existing prerequisite information.

@@ -1,1 +1,0 @@
-Canai displays the automatic plan’s numeric ticket estimate even when the answer contains no estimate line.

@@ -1,9 +1,0 @@
-ticketId: "CA-261218-B36BPE"
-id: "92924f02-3ddb-3bab-b63d-194e3f12caa6"
-source: "5f3825c89bf0f2114fd5860311f7adc7e8022249"
-inputs:
-  sourceBranch: "canai/CA-261218-B36BPE"
-  source: "5f3825c89bf0f2114fd5860311f7adc7e8022249"
-  targetBranch: "test"
-  target: "08d261aa1a4ce6125c4f695db26c928d9ef65e36"
-verified: "aa77e9272a00f76e486f369c3f74508ede1b5c4f"

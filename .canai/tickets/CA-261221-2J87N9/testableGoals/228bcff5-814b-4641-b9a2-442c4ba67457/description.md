@@ -1,1 +1,0 @@
-Manual testing records the actual published revision exactly once. Reports, knowledge publication, dependency validation, testing hooks, corrections, cancellation, reverts and release approval continue to work.

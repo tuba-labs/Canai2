@@ -1,1 +1,0 @@
-Pause all Code health investigations while Knowledge is disabled

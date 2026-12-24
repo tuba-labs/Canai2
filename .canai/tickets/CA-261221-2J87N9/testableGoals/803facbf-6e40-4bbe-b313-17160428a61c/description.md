@@ -1,1 +1,0 @@
-All affected bundled prompts, rendered contexts, response contracts, examples and permission configurations agree with the new workflow. Existing overrides retain their inheritance and upgrade review behaviour.

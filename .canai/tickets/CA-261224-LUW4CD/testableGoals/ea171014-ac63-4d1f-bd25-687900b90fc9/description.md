@@ -1,1 +1,0 @@
-Subtask responses use lightweight image references without embedded binary data, Base64 or filesystem paths.

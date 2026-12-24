@@ -1,1 +1,0 @@
-New ticket workspaces still start from the latest fetched testing commit and resumed workspaces retain their pinned revision.

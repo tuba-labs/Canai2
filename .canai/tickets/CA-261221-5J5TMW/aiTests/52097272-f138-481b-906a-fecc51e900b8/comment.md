@@ -1,2 +1,0 @@
-BoardTicketEngineTest disabled YOLO with work queued and again inside a running harness double.
-Observed: Queued work became ineligible. The active run was never cancelled, reached Test and retained its execution response.

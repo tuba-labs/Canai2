@@ -1,1 +1,0 @@
-Ordinary publications continue to request only Contents write permission, and existing read-only and SSH operations retain their behavior.

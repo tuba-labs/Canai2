@@ -1,1 +1,0 @@
-A resumed investigation keeps the filled goal without adding a second copy containing the raw placeholder.

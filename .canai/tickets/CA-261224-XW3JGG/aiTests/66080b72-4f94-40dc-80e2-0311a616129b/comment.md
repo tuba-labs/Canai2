@@ -1,2 +1,0 @@
-Ran the automated workflows, real browser and devlog Git cases and explicit disk scale test. Compared manual test files against the target.
-Observed: The browser checked all eight guarded requests, navigation, downloads, streaming and a single 204 approval. Real Git owner, conflict and ancestry checks passed. All manual classes were unchanged and the targeted disk run passed.

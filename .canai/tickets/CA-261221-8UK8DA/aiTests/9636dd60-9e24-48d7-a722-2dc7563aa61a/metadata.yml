@@ -1,8 +1,0 @@
-ticketId: "CA-261221-8UK8DA"
-id: "9636dd60-9e24-48d7-a722-2dc7563aa61a"
-goalId: "a0479757-9d74-49d2-b9c0-8270c72a33c3"
-implementation:
-  exchange: "40adbb2e-c170-46ea-82a6-47b0639bde22"
-  source: "c51df2a828b2b1fa06cc1ba7bdcbc07db9bb684e"
-created: "2026-12-21T11:59:50.7126359Z"
-verdict: "PASSED"

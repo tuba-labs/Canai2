@@ -1,1 +1,0 @@
-A successful deployment persists its exact revision and completion time. A merge arriving during the build remains pending for the next scheduled check, including across a Canai restart.

@@ -1,2 +1,0 @@
-Compared picker and board worker results in Chrome and exercised dependency expansion in Node.
-Observed: A lowercase ID suffix returned the same parent, child and grandchild. A title match added no dependents.

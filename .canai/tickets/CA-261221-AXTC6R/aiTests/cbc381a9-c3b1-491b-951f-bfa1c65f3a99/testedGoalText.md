@@ -1,1 +1,0 @@
-Uploading, replacing or removing a tab image preserves the selected theme, and changing the theme preserves the existing tab image.

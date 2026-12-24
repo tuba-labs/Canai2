@@ -1,1 +1,0 @@
-Refreshing an encrypted room updates the sender fingerprint and recipient device inventory without posting a room message or granting trust.

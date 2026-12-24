@@ -1,1 +1,0 @@
-Existing tickets with saved token usage display the breakdown without migration or another agent invocation.

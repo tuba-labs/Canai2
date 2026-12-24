@@ -1,1 +1,0 @@
-Restarting Canai reuses both checkouts without duplicating branches or losing local changes.

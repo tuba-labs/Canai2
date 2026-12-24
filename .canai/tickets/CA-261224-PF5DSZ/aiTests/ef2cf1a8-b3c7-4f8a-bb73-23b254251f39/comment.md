@@ -1,2 +1,0 @@
-Checked browser creation fixtures with and without YOLO and reused the unchanged single-choice and engine browser regressions.
-Observed: Ticket type retained five or six segments, priority retained four and maintenance access retained six. Existing regression coverage also confirmed two-choice groups and the six-choice threshold.

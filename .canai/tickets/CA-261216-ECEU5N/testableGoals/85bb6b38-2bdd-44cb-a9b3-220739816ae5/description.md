@@ -1,1 +1,0 @@
-From either column placement, selecting Swimlane restores the Running swimlane with each original ticket shown once and its status preserved.

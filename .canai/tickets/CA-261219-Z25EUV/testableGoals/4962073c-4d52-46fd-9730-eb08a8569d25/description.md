@@ -1,1 +1,0 @@
-An invalid AI reply retains the relevant validation failure and expected response requirements.

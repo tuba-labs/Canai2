@@ -1,1 +1,0 @@
-board settings like other board settings

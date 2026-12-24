@@ -1,9 +1,0 @@
-ticketId: "CA-261218-A7R6X5"
-id: "46a14143-32ee-3962-9bd5-32e20157e13e"
-source: "738366dbaa1cbe3e136b6a400d09211d6db0e637"
-inputs:
-  sourceBranch: "canai/CA-261218-A7R6X5"
-  source: "738366dbaa1cbe3e136b6a400d09211d6db0e637"
-  targetBranch: "test"
-  target: "378c7c632c51691914f948a17d092e4fd769addb"
-verified: "8609f6450a75bd5c535ef825f00c8b5a24e86bcb"

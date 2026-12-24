@@ -1,1 +1,0 @@
-Interrupted category removal remains recoverable without affecting newly added or changed entries.

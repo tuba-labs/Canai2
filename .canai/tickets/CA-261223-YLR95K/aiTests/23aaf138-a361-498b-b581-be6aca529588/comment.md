@@ -1,2 +1,0 @@
-Simulated another window by streaming a retry and a different turn to Chrome. Tried sending during and after each replacement.
-Observed: Both replacements required confirmation while running and after completion. Dismissing the dialogs prevented delivery.

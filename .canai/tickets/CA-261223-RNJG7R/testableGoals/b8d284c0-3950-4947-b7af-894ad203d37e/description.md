@@ -1,1 +1,0 @@
-The category label opens a details dialog without losing conversation position or unsent text. The label remains available after subsequent messages and reopening the investigation.

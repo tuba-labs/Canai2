@@ -1,2 +1,0 @@
-Cleared the override in Chrome and verified effective settings in BoardSettingsManagerTest.
-Observed: The board returned to the app choice. Chrome showed the inherited High effort with the override off.

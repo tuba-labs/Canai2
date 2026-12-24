@@ -1,1 +1,0 @@
-If a shared accent color is used, Create Ticket and New investigation share it and remain distinguishable from secondary toolbar icons.

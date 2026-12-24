@@ -1,2 +1,0 @@
-Exercised approval and verification with the ticket engine fixture, then ran the installer separately on the pinned Windows archive in temporary storage. Ran Maven installation regressions.
-Observed: No operation executed before approval. The approved fixture reached human testing after verification. The installer checked release bytes and version and rediscovered the executable. Maven user and administrator scenarios passed.

@@ -1,8 +1,0 @@
-ticketId: "CA-261223-JJYXLH"
-id: "2f4201c3-16c1-419a-a698-a4a4515f3664"
-goalId: "765950fc-fb80-4c98-a65d-4c6c6d90e6e2"
-implementation:
-  exchange: "e246594c-be22-4db5-af9d-ea0c79555791"
-  source: "5bd071911e2afe9e1c4bb11c7f2cde7094779c77"
-created: "2026-12-23T15:41:14.4291904Z"
-verdict: "PASSED"

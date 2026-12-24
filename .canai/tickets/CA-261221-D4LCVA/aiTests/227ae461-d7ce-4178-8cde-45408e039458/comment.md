@@ -1,2 +1,0 @@
-Called search_knowledge through MockMvc with the active investigation’s read-only MCP connection after a catalog edit.
-Observed: The search returned a product from another category at the pinned revision. The saved selection remained UI.

@@ -1,2 +1,0 @@
-Loaded saved measurement fixtures through MockMvc and Chrome on two demo boards.
-Observed: The selected board showed counts, percentages, four comparable decisions, two skips and one Other. The second board had independent totals.

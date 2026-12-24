@@ -1,1 +1,0 @@
-Single-ticket requests, breakdowns and Sequential discovery produce editable drafts in the reply without any staging call.

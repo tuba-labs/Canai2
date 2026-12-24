@@ -1,2 +1,0 @@
-Edited and registered a prefilled draft in Chrome. Submitted an invalid priority then corrected the draft through MockMvc.
-Observed: The existing editor retained the changed title and removed category after validation. Registration kept the edited title and goal without restoring the template category.

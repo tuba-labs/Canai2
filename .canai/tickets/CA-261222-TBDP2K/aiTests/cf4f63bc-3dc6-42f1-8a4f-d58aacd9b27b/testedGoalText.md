@@ -1,1 +1,0 @@
-Changing the content or summary of either a Product knowledge entry or a Lesson starts fresh statistics and an unrated version. Changing only its title, filename, category or other metadata preserves existing statistics and generality rating.

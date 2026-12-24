@@ -1,1 +1,0 @@
-After adding, renaming, moving and removing rows using pointer controls in To do, reopening the saved ticket shows the resulting ordered titles.

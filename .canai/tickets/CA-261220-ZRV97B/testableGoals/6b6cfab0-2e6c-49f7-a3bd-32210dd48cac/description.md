@@ -1,1 +1,0 @@
-Users can send test messages to saved Discord and Slack destinations while normal delivery is disabled and see the resulting delivery status.

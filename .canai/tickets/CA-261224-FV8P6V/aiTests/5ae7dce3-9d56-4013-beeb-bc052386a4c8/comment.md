@@ -1,2 +1,0 @@
-Advanced the testing revision and added an unrelated source file before reopening the review.
-Observed: The saved assessment was reused without another AI invocation and reflected the current testing revision.

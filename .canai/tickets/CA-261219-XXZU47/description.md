@@ -1,1 +1,0 @@
-App settings should show where logs are currently stores for canai and for harness runs

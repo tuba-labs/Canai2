@@ -1,1 +1,0 @@
-Restarting with an empty cache reconstructs the exact committed ticket state without persistent snapshots.

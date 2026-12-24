@@ -1,1 +1,0 @@
-Removing a label excludes that selection from the first prompt.

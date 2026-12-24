@@ -1,2 +1,0 @@
-Measured native progress dimensions, accessible names, theme colors and reduced-motion behavior. Exercised estimated, indeterminate and activity-only changes.
-Observed: Ask AI and release indicators were full-width, green and 0.8rem high. Known values remained available and unknown values were omitted. Activity changes were announced without timer-only updates.

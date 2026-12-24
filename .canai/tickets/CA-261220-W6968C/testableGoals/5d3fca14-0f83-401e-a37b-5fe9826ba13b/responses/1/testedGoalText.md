@@ -1,1 +1,0 @@
-The YouTube video description links back to the development article, and the article links to the uploaded video under the correct implementation iteration.

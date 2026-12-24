@@ -1,2 +1,0 @@
-Ran cleanup during the manual hook in BoardTicketEngineTest and before publication, before handoff, under a lease and with a live worker in GitWorkspaceCleanupIT.
-Observed: No checkout was retired during the hook or worker activity. Missing handoff evidence and an unconfirmed testing revision each prevented cleanup.

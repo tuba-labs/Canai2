@@ -1,2 +1,0 @@
-DeploymentScheduleTest controlled callbacks, board identity and admission. PowerShellDeploymentIT ran a one-minute schedule.
-Observed: Only the admitted owner scheduled the bound board. Changing the interval cancelled the old timer. Disabled and stale callbacks started nothing.

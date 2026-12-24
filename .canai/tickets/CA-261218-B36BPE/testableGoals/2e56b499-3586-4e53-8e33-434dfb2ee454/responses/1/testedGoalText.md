@@ -1,1 +1,0 @@
-Searching another category discovers relevant entries outside the current ticket's assigned categories.

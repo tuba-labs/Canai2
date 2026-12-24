@@ -1,2 +1,0 @@
-Loaded legacy board YAML with retired intervals and a recovery override, saved retained settings and reopened the settings manager.
-Observed: Legacy fields loaded successfully and were omitted on subsequent save. The retained Lessons lifetime and testing branch survived the round trip. Missing cache fields inherited their one-hour defaults.

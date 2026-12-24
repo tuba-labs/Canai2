@@ -1,1 +1,0 @@
-Publishing a verified merge that adds, modifies, renames or removes a GitHub Actions workflow requests repository-scoped Contents and Workflows write permissions.

@@ -1,2 +1,0 @@
-Ran legacy storage and controller lifecycle tests and checked saved, archived and listing fixtures in Chrome.
-Observed: Mode changes were rejected. Reload, archive and reopen retained YOLO. Both listings showed red badges. Legacy records stayed read-only.

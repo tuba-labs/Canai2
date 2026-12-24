@@ -1,1 +1,0 @@
-Recording safeguards reject unsafe or oversized files. Video binaries and YouTube credentials remain outside Git, and credentials are absent from prompts, ticket history and public output.

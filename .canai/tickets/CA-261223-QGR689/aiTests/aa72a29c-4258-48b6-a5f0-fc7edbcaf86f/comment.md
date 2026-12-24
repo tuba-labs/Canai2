@@ -1,2 +1,0 @@
-Staged two fixture proposals and rendered both review editors after deleting the saved template.
-Observed: Each title, description and goal used its respective /settings or /reports URL without the raw pattern.

@@ -1,2 +1,0 @@
-InvestigationControllerTest and Chrome with a simulated agent. One intermediate attempt stopped before agent startup without replay. Fresh runs passed.
-Observed: Remote users sent messages, received live events, reviewed plans, reopened conversations and read attachments and history without a grant.

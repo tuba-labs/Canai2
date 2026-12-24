@@ -1,1 +1,0 @@
-Priority dropdown should also have the icons used in ticket view in board.

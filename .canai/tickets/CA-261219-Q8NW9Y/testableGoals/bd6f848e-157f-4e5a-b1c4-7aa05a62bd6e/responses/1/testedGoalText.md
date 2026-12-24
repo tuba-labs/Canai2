@@ -1,1 +1,0 @@
-Failed manual tests, cancellation, reversion, missing prerequisites and archived failures prevent new dependent work from starting and display an understandable reason.

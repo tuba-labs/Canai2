@@ -1,2 +1,0 @@
-The Windows integration held an exclusive file lock during successful handover recovery. The combined-source probe repeated the lock and retry with 298 fixture JARs.
-Observed: Cleanup warned about the locked release, removed the other eligible JARs and preserved both live releases. A subsequent cleanup removed the unlocked JAR after reconfirming ownership.

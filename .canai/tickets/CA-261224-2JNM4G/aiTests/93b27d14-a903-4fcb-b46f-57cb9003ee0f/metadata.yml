@@ -1,8 +1,0 @@
-ticketId: "CA-261224-2JNM4G"
-id: "93b27d14-a903-4fcb-b46f-57cb9003ee0f"
-goalId: "a3cde47a-9fe4-43fa-b652-a89e9f1290c0"
-implementation:
-  exchange: "14562ba6-28e3-406e-bc08-4318146096bf"
-  source: "859974884ec245ba5fe55dbed8347ce4b2c2643d"
-created: "2026-12-24T12:48:19.7592565Z"
-verdict: "PASSED"

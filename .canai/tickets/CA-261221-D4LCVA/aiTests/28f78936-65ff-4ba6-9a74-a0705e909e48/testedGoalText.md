@@ -1,1 +1,0 @@
-Selecting categories supplies their applicable Category instructions, approved Product knowledge and advisory Lessons while excluding unrelated categories from automatically supplied context.

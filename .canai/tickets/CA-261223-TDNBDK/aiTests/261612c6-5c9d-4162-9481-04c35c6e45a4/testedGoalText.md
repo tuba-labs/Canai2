@@ -1,1 +1,0 @@
-Unanswered questions, missing recommendations and free-text answers without explicit nonblank defaults do not affect either percentage.

@@ -1,1 +1,0 @@
-A failed synchronous Codex operation ends the progress indication and displays the error.

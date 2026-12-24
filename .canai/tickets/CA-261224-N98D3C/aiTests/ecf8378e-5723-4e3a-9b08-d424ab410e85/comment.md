@@ -1,2 +1,0 @@
-Ran sibling review fixtures and the investigation workflow with repeated independent reviews.
-Observed: Each review contributed its own delta. The second fixture recorded 300 input, 80 cached input and 20 output tokens. The parent remained unchanged.

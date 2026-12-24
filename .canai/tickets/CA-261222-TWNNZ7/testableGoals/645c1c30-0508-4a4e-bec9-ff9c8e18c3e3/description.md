@@ -1,1 +1,0 @@
-AI testing records distinct per-goal evidence for passed, failed and unable-to-test outcomes, including identical goal descriptions on different tickets. Earlier attempts remain available after retesting.

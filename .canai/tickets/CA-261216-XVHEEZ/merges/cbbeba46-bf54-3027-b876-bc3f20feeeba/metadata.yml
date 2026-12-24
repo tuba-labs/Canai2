@@ -1,9 +1,0 @@
-ticketId: "CA-261216-XVHEEZ"
-id: "cbbeba46-bf54-3027-b876-bc3f20feeeba"
-source: "b360a26f7ced0252b6d3e3d44a7207a2f8d2d2fa"
-inputs:
-  sourceBranch: "canai/CA-261216-XVHEEZ"
-  source: "b360a26f7ced0252b6d3e3d44a7207a2f8d2d2fa"
-  targetBranch: "test"
-  target: "76f117e656478a427195be77f7e073c9fa12dded"
-verified: "c829729069e7a215a4a1b14d09e55f18ce6f6a77"

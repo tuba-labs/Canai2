@@ -1,2 +1,0 @@
-Exercised Stop and Retry in Chrome and ran controller checks for invalid answers, interviews, drafting, compaction, knowledge decisions and YOLO.
-Observed: Only a validated answer advanced the conversation. Stop and Retry worked, restricted operations rejected steering and existing knowledge review stayed available.

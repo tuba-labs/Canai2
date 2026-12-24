@@ -1,2 +1,0 @@
-BoardConfigurationTest supplied invalid initial settings and later duplicate keys, a reserved branch, negative cache lifetime, unknown harness and invalid placeholder.
-Observed: Initial invalid settings stayed inactive. Later invalid files blocked edits and left the accepted test branch and Changed prompt usable after reopening.

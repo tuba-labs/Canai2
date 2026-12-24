@@ -1,1 +1,0 @@
-Rewrite drafts and release candidate drafts saved after standby startup are restored exactly once for their original browser, including history and registration receipts. Expired drafts remain unavailable.

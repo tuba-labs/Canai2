@@ -1,2 +1,0 @@
-The controller test sent the dependsOn question with answer-only guidance. Its fixture explained proposal numbers, single-ticket mode, editor IDs and troubleshooting without a save request. A separate live agent was prohibited, so independent model behaviour remains unverified.
-Manual check: In a public investigation with Knowledge enabled, ask how dependsOn works in drafts, single-ticket mode and the full editor, then ask what to inspect. Confirm the explanation covers all three without offering to save either kind of knowledge.

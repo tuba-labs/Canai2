@@ -1,1 +1,0 @@
-Keyboard navigation and visible focus continue to work in both light and dark themes.

@@ -1,1 +1,0 @@
-The captured file remains downloadable with identical bytes after its source attachment changes.

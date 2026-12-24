@@ -1,1 +1,0 @@
-Users can inspect current statistics and compare historical versions for both Product knowledge and Lessons. Generality, supply counts, reported uses and usage percentages are displayed separately without weighted scores, with clear unrated and insufficient-data states.

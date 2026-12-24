@@ -1,1 +1,0 @@
-When compatible Node.js and npm are already available, installation reuses them without unnecessarily replacing the existing system installation.

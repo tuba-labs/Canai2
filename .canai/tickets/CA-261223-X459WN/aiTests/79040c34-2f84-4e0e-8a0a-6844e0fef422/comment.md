@@ -1,2 +1,0 @@
-Ran a breakdown on a board with only an app interview choice in InvestigationControllerTest.
-Observed: The reviewer harness received the interview with the deep model and High effort, including the original chat history.

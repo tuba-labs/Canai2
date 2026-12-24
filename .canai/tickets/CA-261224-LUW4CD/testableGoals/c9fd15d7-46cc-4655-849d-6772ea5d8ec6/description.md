@@ -1,1 +1,0 @@
-Thumbnails load on demand.

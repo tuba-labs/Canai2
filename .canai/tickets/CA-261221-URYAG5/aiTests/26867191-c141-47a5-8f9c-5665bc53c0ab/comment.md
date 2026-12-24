@@ -1,2 +1,0 @@
-BoardDeploymentTest simulated exit 17 and retried the same tip. DeploymentCommandTest checked failure and timeout. TicketRegistrationControllerTest checked Problems.
-Observed: Failure preserved the prior success and recorded a board-specific diagnostic and log. The next check succeeded without a new merge.

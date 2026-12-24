@@ -1,2 +1,0 @@
-Exercised manual discovery against reusable assessments and interrupted schedules, then clicked Run now in Board settings using Chrome.
-Observed: Manual requests started fresh discovery, bypassed the interruption delay and replaced the reused indication with a fresh result.

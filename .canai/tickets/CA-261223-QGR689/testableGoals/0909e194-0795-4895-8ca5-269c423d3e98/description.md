@@ -1,1 +1,0 @@
-Selecting a board template that repeats `${url}` in the title, description and a goal shows one URL input before the editor opens.

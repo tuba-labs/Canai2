@@ -1,2 +1,0 @@
-Reused mismatched agent PID, invalid service path and incorrect public route probes, plus overlapping deployment, competing upgrade and stale-owner integration scenarios. The final focused deployment tests passed.
-Observed: Uncertain ownership preserved all 298 temporary releases. Competing and stale requests could not trigger cleanup.

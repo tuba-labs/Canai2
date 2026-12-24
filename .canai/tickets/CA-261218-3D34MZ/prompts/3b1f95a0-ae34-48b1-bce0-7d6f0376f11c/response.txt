@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Conflict-free merge prepared. Verified refs and staged content. Investigation ticket cards and individual registration controls included. Maven tests 422 passed, 1 skipped. Checkstyle and JavaScript syntax checks passed. Git write restriction prevented commit. Staged merge left for Canai.","commits":[]}

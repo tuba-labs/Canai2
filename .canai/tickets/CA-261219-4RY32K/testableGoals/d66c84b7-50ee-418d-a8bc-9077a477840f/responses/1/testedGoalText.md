@@ -1,1 +1,0 @@
-Playing an investigation notification does not mark its answer as read or change the unseen answer count.

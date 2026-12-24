@@ -1,1 +1,0 @@
-Progress messages remain separate from the growing answer. Raw JSON envelopes, provider events, tool output and internal reasoning never appear as chat content.

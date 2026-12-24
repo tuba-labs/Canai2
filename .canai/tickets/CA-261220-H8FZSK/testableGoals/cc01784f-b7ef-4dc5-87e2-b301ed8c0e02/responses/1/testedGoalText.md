@@ -1,1 +1,0 @@
-The engineering guide explicitly distinguishes implementation, merge and release verification while preserving existing implementation coverage and full release-candidate verification.

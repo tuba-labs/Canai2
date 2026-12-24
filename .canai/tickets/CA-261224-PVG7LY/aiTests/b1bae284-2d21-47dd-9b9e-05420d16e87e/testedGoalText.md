@@ -1,1 +1,0 @@
-Unexpected external work fails with a clear error.

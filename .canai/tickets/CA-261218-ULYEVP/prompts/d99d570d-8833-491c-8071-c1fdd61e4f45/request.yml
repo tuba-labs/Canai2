@@ -1,8 +1,0 @@
-ticketId: "CA-261218-ULYEVP"
-id: "d99d570d-8833-491c-8071-c1fdd61e4f45"
-type: "DESIGN"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-18T23:36:39.5507474Z"

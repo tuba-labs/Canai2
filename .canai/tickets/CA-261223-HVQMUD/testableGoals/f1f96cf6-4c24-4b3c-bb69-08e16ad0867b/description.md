@@ -1,1 +1,0 @@
-Changing the chart time window preserves the full uptime, including durations exceeding six hours.

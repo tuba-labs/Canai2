@@ -1,8 +1,0 @@
-ticketId: "CA-261224-U83CYD"
-id: "d33ac8ca-0ee8-4b00-85c1-4ddb10803a1f"
-goalId: "abd99cbc-825a-47ca-85a7-2491da79ffdd"
-implementation:
-  exchange: "575c2955-004a-468e-9b59-ebb49c4a5658"
-  source: "f334bb20c10f538a445b0366379bf9eca6179ceb"
-created: "2026-12-24T19:31:53.7916589Z"
-verdict: "PASSED"

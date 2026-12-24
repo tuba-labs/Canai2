@@ -1,1 +1,0 @@
-An approved, unchanged installation waiting for conflicting workers within its valid authorization period proceeds automatically when workers become available without another approval request.

@@ -1,1 +1,0 @@
-Migration preserves observation identities, usage distinctions, timestamps and associations, leaving counts and statistics unchanged for every entry version.

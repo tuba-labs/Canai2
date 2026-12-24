@@ -1,1 +1,0 @@
-Recovery after a lost publication acknowledgement retains the verified evidence without requesting it again.

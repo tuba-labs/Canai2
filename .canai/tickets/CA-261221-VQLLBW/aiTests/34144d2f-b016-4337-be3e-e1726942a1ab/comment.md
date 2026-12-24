@@ -1,2 +1,0 @@
-Ran manual checks in Chrome and exercised BoardMcpStatusTest, ManualTestHookCoverageTest, BoardTicketEngineTest and DreamMaintenanceTest.
-Observed: The demo reported the missing branch, unavailable MCP configuration and absent deployment evidence without installing configuration, starting tickets or running hooks. Workflow and idle scheduling tests passed.

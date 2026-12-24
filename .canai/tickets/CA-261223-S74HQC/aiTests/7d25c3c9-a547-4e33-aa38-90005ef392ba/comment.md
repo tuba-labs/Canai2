@@ -1,2 +1,0 @@
-Rendered the existing skill with CommonMark 0.24.0 and asserted the heading and list structure.
-Observed: One Progress indicators heading renders with six rules. The native progress tag displays as code.

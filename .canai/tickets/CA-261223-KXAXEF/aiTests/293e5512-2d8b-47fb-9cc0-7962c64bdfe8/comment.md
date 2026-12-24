@@ -1,2 +1,0 @@
-Validated a single proposal reply and ran the explicit-request controller fixture and Chrome review with seeded ticket IDs.
-Observed: An empty numeric list accepted a full existing ID. Review showed the linked ID checked and the editor preselected it.

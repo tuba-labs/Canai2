@@ -1,1 +1,0 @@
-At wide and narrow widths, first-message controls and visible actions remain usable without clipping. Keyboard navigation follows the displayed order. Attaching files, pasting, Enter and Shift+Enter work as before.

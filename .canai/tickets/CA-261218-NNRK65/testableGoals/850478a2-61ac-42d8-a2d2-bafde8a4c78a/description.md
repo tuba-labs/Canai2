@@ -1,1 +1,0 @@
-Connecting a repository with an existing canai-board branch loads its existing contents without replacing them.

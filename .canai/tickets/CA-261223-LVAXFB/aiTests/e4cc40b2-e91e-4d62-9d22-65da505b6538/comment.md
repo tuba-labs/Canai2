@@ -1,2 +1,0 @@
-Rendered initial chat, follow-up and reviewed Create tickets prompts in InvestigationPromptTest and the controller fixture.
-Observed: All three distinguish one ordered parent, an Implementation mentioning subtasks and independent proposals. Private and tool-free chats omit staging guidance.

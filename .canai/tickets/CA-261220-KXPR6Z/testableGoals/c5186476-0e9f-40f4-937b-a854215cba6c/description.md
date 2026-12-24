@@ -1,1 +1,0 @@
-Unencrypted rooms and unrelated notification providers continue to work without requiring the Matrix encryption SDK or invoking Codex.

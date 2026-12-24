@@ -1,2 +1,0 @@
-Archived and reopened an investigation, read it through a new store and reloaded the page in Chrome.
-Observed: The saved questions and mode returned. Continuing the discussion and drafting both worked after reopening.

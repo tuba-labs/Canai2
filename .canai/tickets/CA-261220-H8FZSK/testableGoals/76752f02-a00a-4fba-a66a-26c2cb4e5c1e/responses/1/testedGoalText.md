@@ -1,1 +1,0 @@
-The merge guidance requires appropriate compilation and focused checks when testing has advanced, including when Git reports no textual conflicts.

@@ -1,2 +1,0 @@
-Rendered a deterministic discovery reply for contradictory desktop and mobile guides and checked the language guidance and review page.
-Observed: The category explained narrowing a ticket list. The finding described desktop retaining filters and mobile clearing them, explicitly leaving intended behaviour unclear.

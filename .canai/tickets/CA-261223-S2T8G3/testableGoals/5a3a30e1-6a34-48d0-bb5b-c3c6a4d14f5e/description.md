@@ -1,1 +1,0 @@
-The reference reader denies access to investigations outside the permitted selection.

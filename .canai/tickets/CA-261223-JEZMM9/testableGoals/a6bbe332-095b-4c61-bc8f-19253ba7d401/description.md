@@ -1,1 +1,0 @@
-Create is available on both empty and populated Categories views. A user can open the dialog by keyboard and cancel without changing the board or losing editor input.

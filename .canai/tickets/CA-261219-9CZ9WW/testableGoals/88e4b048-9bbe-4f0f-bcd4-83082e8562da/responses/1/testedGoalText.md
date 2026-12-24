@@ -1,1 +1,0 @@
-A newer testing revision published during drain is deployed without building while the public application is offline. Overlapping hook requests for that revision result in a single handover.

@@ -1,9 +1,0 @@
-ticketId: "CA-261223-DWCRFR"
-id: "ba3e9f55-7332-4c98-bc05-696b501d1a7d"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-23T13:53:24.9990079Z"

@@ -1,1 +1,0 @@
-Concurrent repository changes cannot silently overwrite another edit. A conflict or failed save preserves the user's draft for recovery.

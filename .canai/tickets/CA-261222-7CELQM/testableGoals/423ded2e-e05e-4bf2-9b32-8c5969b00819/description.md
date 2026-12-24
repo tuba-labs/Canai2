@@ -1,1 +1,0 @@
-Progress history exposes useful user-facing updates without displaying private reasoning, raw tool output or credentials.

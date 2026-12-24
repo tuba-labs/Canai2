@@ -1,2 +1,0 @@
-Ran CodexToolsTest, BoardToolsTest, McpUsageTest and the demo snapshot test. Compared both tool rankings in Chrome.
-Observed: A managed get_ticket observed by the harness and server counted once. Shell and external MCP calls appeared only in the overall counts. A failed independent call belonged only to its board and added no prompt.

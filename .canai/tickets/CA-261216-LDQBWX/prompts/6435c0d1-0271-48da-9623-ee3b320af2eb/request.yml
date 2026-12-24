@@ -1,9 +1,0 @@
-ticketId: "CA-261216-LDQBWX"
-id: "6435c0d1-0271-48da-9623-ee3b320af2eb"
-type: "MERGE"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-  effort: "HIGH"
-timestamp: "2026-12-16T22:53:06.8260946Z"

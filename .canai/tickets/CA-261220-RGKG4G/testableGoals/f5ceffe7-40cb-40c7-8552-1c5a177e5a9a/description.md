@@ -1,1 +1,0 @@
-Periodic background reconciliation detects externally added, modified and removed ticket records even when remote board sharing is disabled. Explicit repository refresh also rebuilds both caches.

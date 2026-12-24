@@ -1,1 +1,0 @@
-Merge verification continues to reject additional changes outside Git's conflicted files during the merge step.

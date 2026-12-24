@@ -1,2 +1,0 @@
-Checked the dashboard snapshot and rendered all-time report with MockMvc and Chrome, including an empty board.
-Observed: Four comparable decisions showed 3 (75%) and 1 (25%) with one separate skip. The empty report said No comparable decisions yet and showed no percentages.

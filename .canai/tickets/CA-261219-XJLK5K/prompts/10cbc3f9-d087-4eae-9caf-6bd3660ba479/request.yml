@@ -1,9 +1,0 @@
-ticketId: "CA-261219-XJLK5K"
-id: "10cbc3f9-d087-4eae-9caf-6bd3660ba479"
-type: "IMPLEMENTATION_RESUME"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-19T21:01:04.3376238Z"
-contextRevision: "e31c8e6b044a3f5b76525a1091eec104f8063d43"

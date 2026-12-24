@@ -1,1 +1,0 @@
-A collapsed progress group displays its entry count and latest public progress message without requiring expansion.

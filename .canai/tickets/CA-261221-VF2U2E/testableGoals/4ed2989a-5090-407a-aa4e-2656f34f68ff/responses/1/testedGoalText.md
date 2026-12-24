@@ -1,1 +1,0 @@
-The generated ticket is distinguishable as dreaming-followup for statistics and follows the ordinary Implementation workflow, including editing, engine selection, scheduling, AI testing and manual testing.

@@ -1,1 +1,0 @@
-An MCP client can find active and archived tickets using text, category and status filters.

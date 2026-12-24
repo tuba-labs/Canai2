@@ -1,1 +1,0 @@
-Leave existing UUID references in place during a merge. A ticket linked to both sides shows the survivor once. Removing the association clears all equivalent links. New associations store the survivor's primary ID.

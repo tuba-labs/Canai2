@@ -1,1 +1,0 @@
-Relevant Lessons appear separately as IDs and summaries without embedding their full bodies.

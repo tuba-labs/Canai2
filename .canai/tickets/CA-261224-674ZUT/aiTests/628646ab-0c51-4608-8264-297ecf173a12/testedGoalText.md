@@ -1,1 +1,0 @@
-Selecting or disabling an option leaves it the same width and height as the other options in its group.

@@ -1,1 +1,0 @@
-A write using a stale ticket version leaves the newer in-memory record unchanged.

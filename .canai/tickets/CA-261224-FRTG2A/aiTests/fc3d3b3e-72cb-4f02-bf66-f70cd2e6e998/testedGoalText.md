@@ -1,1 +1,0 @@
-Pending observations can be completed, and retries or replayed exchanges do not duplicate records or counts.

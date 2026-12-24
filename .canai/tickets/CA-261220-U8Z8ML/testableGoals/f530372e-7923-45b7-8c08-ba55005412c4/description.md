@@ -1,1 +1,0 @@
-Tickets waiting for workers, resources or safe automatic recovery are not incorrectly classified as requiring human input.

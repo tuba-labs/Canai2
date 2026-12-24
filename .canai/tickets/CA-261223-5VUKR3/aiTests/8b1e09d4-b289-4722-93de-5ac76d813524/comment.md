@@ -1,2 +1,0 @@
-Seeded an isolated Canai runtime, closed the Spring application, started it again on the same storage and opened Metrics in Chrome.
-Observed: The selected 24 hours retained 264 resource readings and 599,500 tokens from 44 reports.

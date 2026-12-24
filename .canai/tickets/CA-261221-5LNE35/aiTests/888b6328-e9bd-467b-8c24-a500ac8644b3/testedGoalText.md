@@ -1,1 +1,0 @@
-The Board benchmarks link in ticket statistics still opens the existing AI preparation report.

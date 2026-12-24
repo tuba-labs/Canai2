@@ -1,1 +1,0 @@
-Malicious or sensitive Git error output cannot expose credentials, authentication headers, private paths or environment data in ticket history, shared diagnostics or logs.

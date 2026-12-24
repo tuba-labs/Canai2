@@ -1,1 +1,0 @@
-Typing a case-insensitive search such as 'branch', 'engine' or 'hook' identifies matching settings across tabs. An unmatched query shows an empty state, and clearing the filter restores the complete view without changing entered values or submitting forms.

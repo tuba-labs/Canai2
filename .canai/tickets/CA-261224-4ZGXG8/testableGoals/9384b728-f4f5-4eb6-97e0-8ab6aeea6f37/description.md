@@ -1,1 +1,0 @@
-A browser example checks for duplicate submissions after reconnect.

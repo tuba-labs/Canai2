@@ -1,1 +1,0 @@
-Missing keys, failed encryption or unresolved device trust never cause plaintext delivery into an encrypted room and produce actionable Problems.

@@ -1,2 +1,0 @@
-Inspected submitted FormData in browser scenarios and exercised all four arrow keys on priority and verdict commands.
-Observed: Single choices produced one expected name/value. Arrow navigation changed local selections without submitting. Priority and verdict commands wrote only after explicit activation.

@@ -1,1 +1,0 @@
-Restarting Canai preserves encryption identity and trust decisions without requiring manual configuration or renewed verification of unchanged devices.

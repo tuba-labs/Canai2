@@ -1,1 +1,0 @@
-Agent publication permissions exclude deployment, release tags, unrelated branches and protected board data. Credentials remain absent from prompts, ticket history and diagnostics.

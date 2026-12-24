@@ -1,1 +1,0 @@
-Stopped interviews have no ongoing interview highlight or label on active or archived investigation cards and trigger only the ordinary deletion confirmation.

@@ -1,1 +1,0 @@
-Starting a Codebase Memory installation presents one approval request covering every required package, dependency, version, source, destination and privilege identified during inspection.

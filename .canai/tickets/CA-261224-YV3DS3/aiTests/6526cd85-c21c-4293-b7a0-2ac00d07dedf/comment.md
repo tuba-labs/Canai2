@@ -1,2 +1,0 @@
-Ran the worker hook scenarios, integratedPublicationSurvivesCleanupFixAndRevert and archived recovery.
-Observed: Prepublication, running, leased and worker-owned workspaces stayed in place. After hook completion and worker exit the next ticket claimed the clean verified checkout before a sweep. DONE recovery also parked an eligible checkout.

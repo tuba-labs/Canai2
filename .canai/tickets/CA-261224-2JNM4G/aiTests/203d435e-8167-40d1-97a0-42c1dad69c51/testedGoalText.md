@@ -1,1 +1,0 @@
-Canai reads the automatic creation plan, proposed scope for approval and prerequisite assignments from the structured reply without calling `propose_backlog_plan`.

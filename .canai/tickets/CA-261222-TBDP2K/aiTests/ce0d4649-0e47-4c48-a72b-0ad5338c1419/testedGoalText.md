@@ -1,1 +1,0 @@
-A supplied entry that the AI reads but omits from its usage report increases its supply count without increasing its reported usage count. Independently discovered entries remain distinguishable from prompt-supplied entries.

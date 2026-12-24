@@ -1,1 +1,0 @@
-Verify that replacement preserves the standalone branch, generated blog history and unrelated repository files, and that subsequent blog publications never trigger another homepage replacement.

@@ -1,1 +1,0 @@
-Copied diagnostics exclude credentials, private paths, session identifiers and raw execution logs.

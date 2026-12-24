@@ -1,1 +1,0 @@
-Resetting a board prompt removes its override and baseline together from the next snapshot. The receiving board inherits its own current app or bundled default. Other boards are unaffected.

@@ -1,2 +1,0 @@
-FileTicketInputTest saved three edits, reopened storage after each and attempted a second resume.
-Observed: No results appeared before resume. The last edit produced one disagreement and the duplicate resume was rejected.

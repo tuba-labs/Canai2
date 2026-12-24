@@ -1,1 +1,0 @@
-Product knowledge discrepancies are presented as possible regressions without changing approved requirements. Advisory Lessons do not override approved behaviour, and sensitive security evidence is excluded from public reporting.

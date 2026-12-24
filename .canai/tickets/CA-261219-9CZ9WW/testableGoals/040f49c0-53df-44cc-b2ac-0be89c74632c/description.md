@@ -1,1 +1,0 @@
-The Windows launcher installs and manages Caddy automatically. Repeated deployments retain the same browser address and persistent proxy process, including when a custom public port is configured.

@@ -1,1 +1,0 @@
-An outdated request against a changed ticket or resolved blocker is rejected without modifying the workspace.

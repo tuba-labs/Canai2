@@ -1,2 +1,0 @@
-Ran automatic registration and template validation tests and applied a rewrite in Chrome with a human goal.
-Observed: The batch registered one of two redundant AI goals. Template text and required goals survived omissions. The human goal stayed unchanged after applying suggestions.

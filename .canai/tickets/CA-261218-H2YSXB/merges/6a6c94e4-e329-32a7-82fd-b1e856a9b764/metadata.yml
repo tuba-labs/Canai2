@@ -1,9 +1,0 @@
-ticketId: "CA-261218-H2YSXB"
-id: "6a6c94e4-e329-32a7-82fd-b1e856a9b764"
-source: "4624c86206851953937650eaf54af9e3848779ff"
-inputs:
-  sourceBranch: "canai/CA-261218-H2YSXB"
-  source: "4624c86206851953937650eaf54af9e3848779ff"
-  targetBranch: "test"
-  target: "720e3adb3b300516c44cfb3b07dbe4fa52c247f0"
-verified: "08d261aa1a4ce6125c4f695db26c928d9ef65e36"

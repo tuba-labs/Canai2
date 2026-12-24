@@ -1,1 +1,0 @@
-Interrupt and resume migration, retry it and reopen the board. Assigned IDs remain unchanged and no links are lost.

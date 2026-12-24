@@ -1,2 +1,0 @@
-CategoryConsolidationTest approved prompt into prompts, reopened storage and compared both records through a second merge.
-Observed: Product knowledge and the Lesson moved directly to prompts with their IDs, summaries, text and Lesson origin intact.

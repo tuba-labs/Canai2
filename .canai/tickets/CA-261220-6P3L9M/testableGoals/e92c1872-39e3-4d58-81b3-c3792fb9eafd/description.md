@@ -1,1 +1,0 @@
-Coverage survives application restart and remains isolated between boards and testing branches.

@@ -1,1 +1,0 @@
-A 30,000-item fixture displays one board card with the current item and progress.

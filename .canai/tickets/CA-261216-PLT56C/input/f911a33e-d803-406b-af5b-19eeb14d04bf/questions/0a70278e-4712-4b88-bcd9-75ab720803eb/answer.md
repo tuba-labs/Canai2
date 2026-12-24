@@ -1,1 +1,0 @@
-Make price per input token, cached token and output token per model choice in app settings, and populate them with sensible values. It owuld also be nice ot have a button to just use ai to find sensible values for us based on the connected account.

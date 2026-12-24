@@ -1,1 +1,0 @@
-Expanding a subtask shows accessible thumbnails beneath the written verification of the attempt that supplied them.

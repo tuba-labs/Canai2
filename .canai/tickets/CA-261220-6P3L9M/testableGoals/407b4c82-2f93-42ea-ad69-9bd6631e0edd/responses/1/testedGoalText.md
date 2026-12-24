@@ -1,1 +1,0 @@
-A corrected ticket returning to Manual test loses coverage from its previous iteration until a successful hook includes its new merge commit.

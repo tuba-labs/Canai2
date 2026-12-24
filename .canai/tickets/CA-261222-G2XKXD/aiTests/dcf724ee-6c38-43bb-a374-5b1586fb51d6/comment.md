@@ -1,2 +1,0 @@
-Ran ticket and investigation planning scenarios with harness doubles and approved an example investigation plan in Chrome.
-Observed: Planning and revision used read-only access. Rejection stopped the plan. Only current approval allowed unrestricted execution.

@@ -1,1 +1,0 @@
-A 199-code-point Product knowledge entry appears in full, while a 200-code-point entry appears as an ID and summary.

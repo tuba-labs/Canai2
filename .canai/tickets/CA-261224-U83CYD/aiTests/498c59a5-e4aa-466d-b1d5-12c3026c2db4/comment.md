@@ -1,2 +1,0 @@
-Reused Windows integration checks for build, readiness and activation failures, interrupted publication and failed agent upgrades. The new probe exercised draining, building and failed upgrade states.
-Observed: Failed deployments preserved the serving owner and recovery artifacts. Every unfinished upgrade state deferred cleanup until verification.

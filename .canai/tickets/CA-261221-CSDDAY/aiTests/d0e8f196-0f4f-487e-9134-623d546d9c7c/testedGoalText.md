@@ -1,1 +1,0 @@
-Interviewing and generating suggestions create no tickets or branches. Existing review, editing, explicit registration and later Needs input behaviour remain available.

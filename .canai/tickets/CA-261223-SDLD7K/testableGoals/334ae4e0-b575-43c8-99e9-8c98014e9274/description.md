@@ -1,1 +1,0 @@
-Verify that manual, discovery and investigation merges require human approval, explain how old references will resolve, preserve existing conflict resolution and honor the agreed survivor settings. Merge and delete keeps the destination's settings.

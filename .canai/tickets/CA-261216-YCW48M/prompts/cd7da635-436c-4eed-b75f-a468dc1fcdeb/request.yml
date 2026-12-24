@@ -1,9 +1,0 @@
-ticketId: "CA-261216-YCW48M"
-id: "cd7da635-436c-4eed-b75f-a468dc1fcdeb"
-type: "MERGE"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-  effort: "HIGH"
-timestamp: "2026-12-16T20:44:24.2593261Z"

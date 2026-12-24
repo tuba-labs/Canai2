@@ -1,1 +1,0 @@
-Synchronizing an approved maintenance ticket to another machine does not authorize host modifications there. Administrator-level operations require explicit local authorization.

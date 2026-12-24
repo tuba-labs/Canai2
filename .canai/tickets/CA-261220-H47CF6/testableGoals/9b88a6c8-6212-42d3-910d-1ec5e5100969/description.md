@@ -1,1 +1,0 @@
-Password authentication creates a dedicated Matrix device session. The account password is absent from persisted records, logs, subsequent HTML responses and delivery history.

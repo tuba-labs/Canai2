@@ -1,1 +1,0 @@
-With planning enabled, an authorized remote user can initiate read-only planning, request changes, reject a plan or approve one execution attempt. Unrestricted execution cannot begin before approval.

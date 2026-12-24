@@ -1,1 +1,0 @@
-Interrupted Sequential work resumes at the correct item without repeating completed checkpoints.

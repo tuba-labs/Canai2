@@ -1,2 +1,0 @@
-Used mouse hover, Shift+Tab and Escape in Chrome at 385 px in light mode and 1000 px in dark mode.
-Observed: The exclamation icon showed the tooltip on hover and keyboard focus. It explained the latest five per test, all if fewer, and independence from the dashboard period. Escape dismissed it.

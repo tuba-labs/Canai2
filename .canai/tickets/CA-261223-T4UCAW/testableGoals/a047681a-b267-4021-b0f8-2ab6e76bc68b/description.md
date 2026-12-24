@@ -1,1 +1,0 @@
-Leaving a placeholder blank opens the draft with an empty substitution.

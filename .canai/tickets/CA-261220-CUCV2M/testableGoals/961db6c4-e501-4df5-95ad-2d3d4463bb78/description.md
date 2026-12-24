@@ -1,1 +1,0 @@
-A new member joining the room and an existing member registering another valid device can receive subsequent encrypted notifications without additional approval.

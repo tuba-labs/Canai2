@@ -1,9 +1,0 @@
-ticketId: "CA-261216-22CTHE"
-id: "8df6b86e-243b-4d8e-aa90-e8ebbb7c19f9"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.2-sol"
-  effort: "MAX"
-timestamp: "2026-12-16T17:53:15.5074452Z"

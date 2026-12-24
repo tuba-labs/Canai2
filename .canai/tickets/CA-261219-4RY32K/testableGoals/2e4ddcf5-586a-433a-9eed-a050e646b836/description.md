@@ -1,1 +1,0 @@
-Automated tests cover event identification, concurrent and delayed duplicate delivery, failed playback, and notification eligibility using fixtures and test doubles.

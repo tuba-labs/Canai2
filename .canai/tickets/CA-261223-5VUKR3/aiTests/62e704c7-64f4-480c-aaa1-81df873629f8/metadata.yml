@@ -1,8 +1,0 @@
-ticketId: "CA-261223-5VUKR3"
-id: "62e704c7-64f4-480c-aaa1-81df873629f8"
-goalId: "9e60de52-1512-40f2-9b63-5c192452fbe4"
-implementation:
-  exchange: "f676ddd4-3c6b-4296-8296-4bd7ee4bfa03"
-  source: "67e58dfb6e7b41803213e9186a6e681c6446a5e5"
-created: "2026-12-23T15:41:32.3363935Z"
-verdict: "PASSED"

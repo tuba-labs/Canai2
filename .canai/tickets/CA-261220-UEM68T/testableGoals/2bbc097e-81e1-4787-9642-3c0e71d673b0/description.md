@@ -1,1 +1,0 @@
-The launcher automatically starts and reuses a compatible agent service across deployments. An intentional service upgrade or full shutdown drains active executions safely.

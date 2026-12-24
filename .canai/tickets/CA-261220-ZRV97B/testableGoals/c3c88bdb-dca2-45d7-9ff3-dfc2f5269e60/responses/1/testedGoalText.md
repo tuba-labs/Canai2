@@ -1,1 +1,0 @@
-Saved connections cannot be listed, selected or modified from another board, including through direct requests.

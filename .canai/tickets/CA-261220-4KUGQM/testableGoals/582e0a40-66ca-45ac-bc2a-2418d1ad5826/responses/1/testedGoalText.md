@@ -1,1 +1,0 @@
-Normal cache operation introduces no periodic knowledge filesystem scans or filesystem watchers.

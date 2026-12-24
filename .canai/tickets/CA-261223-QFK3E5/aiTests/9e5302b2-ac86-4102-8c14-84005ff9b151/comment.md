@@ -1,2 +1,0 @@
-Ran native-choice, interview, engine, setup, integration and Knowledge browser scenarios covering the option-count boundaries.
-Observed: Two through six meaningful choices rendered as labelled native radios. Five plus Other produced six radios and six plus Other retained a select. Empty defaults counted, prompts did not, and independent flags remained checkboxes.

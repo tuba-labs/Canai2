@@ -1,2 +1,0 @@
-BoardSynchronizationTest imported overrides with matching consent already present. BoardSettingsControllerTest and Chrome exercised the notice.
-Observed: Publication waited for acknowledgment of repository reader access to settings, custom prompts and earlier revisions. Acknowledgment alone created no sharing consent.

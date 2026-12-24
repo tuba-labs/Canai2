@@ -1,7 +1,0 @@
-ticketId: "CA-261223-SDLD7K"
-id: "16bd54a0-baf1-475a-9fc2-f1af3d9cd75c"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-timestamp: "2026-12-23T22:07:02.9882201Z"
-contextRevision: "5c4788b71fd1e9fe0c36979cbc95729a640daf7d"

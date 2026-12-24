@@ -1,1 +1,0 @@
-An operational notification can be delivered independently of blog announcements according to the destination's subscriptions.

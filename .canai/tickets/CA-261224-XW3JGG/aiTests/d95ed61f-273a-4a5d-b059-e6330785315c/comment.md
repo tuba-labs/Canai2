@@ -1,2 +1,0 @@
-Injected a lost acknowledgement after real registration and reopened the ledger before retry.
-Observed: The 12.666 s case observed 26 tickets and 25 receipts before retry. Recovery reused the same ID, cleared the pending batch and ended at 26 tickets and receipts. Further recovery did no work.

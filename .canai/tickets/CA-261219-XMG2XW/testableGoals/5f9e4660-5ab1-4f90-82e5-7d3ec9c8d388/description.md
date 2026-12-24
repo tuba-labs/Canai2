@@ -1,1 +1,0 @@
-All existing visible answers, attachments, repository references and ticket proposals remain accessible after compaction.

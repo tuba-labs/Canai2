@@ -1,2 +1,0 @@
-Reopened two turns in InvestigationControllerTest, blocked a second read-only run in HarnessRunManagerTest and refreshed a local shared checkout in GitMergeIT.
-Observed: New chat and follow-up each retained fetch, synchronization, prompt, capacity, invocation and launch. The controlled wait measured 800 ms separately from 50 ms of synchronization, with 850 ms to invocation.

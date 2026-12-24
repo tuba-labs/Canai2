@@ -1,1 +1,0 @@
-Repeated or concurrent submissions cannot produce duplicate tickets, duplicate knowledge changes or conflicting recorded outcomes.

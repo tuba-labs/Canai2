@@ -1,1 +1,0 @@
-Test feature uses the dedicated read-only testing prompt on the test board, including on resume.

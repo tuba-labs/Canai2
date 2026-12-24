@@ -1,1 +1,0 @@
-Clearing the board override restores the app interview default.

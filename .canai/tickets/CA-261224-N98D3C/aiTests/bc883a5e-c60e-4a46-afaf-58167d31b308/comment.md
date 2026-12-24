@@ -1,2 +1,0 @@
-Reran CodexHarnessTest, CodexServerRunTest, CodexRepositoryTest, CodexUsageTest and investigation conversion scenarios.
-Observed: Fresh runs counted full usage. Resumes and conversions excluded inherited counters. The warmed repository fixture counted nine input, four cached input and two output tokens.

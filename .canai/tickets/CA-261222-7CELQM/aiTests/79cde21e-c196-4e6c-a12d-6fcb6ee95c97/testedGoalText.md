@@ -1,1 +1,0 @@
-Messages cannot reach another investigation, a completed attempt or a replacement attempt after retry. Concurrent investigations and multiple browser windows remain isolated and consistent.

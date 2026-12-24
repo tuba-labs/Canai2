@@ -1,1 +1,0 @@
-Pending and rejected Product knowledge proposals and unpublished Lessons are absent from MCP results.

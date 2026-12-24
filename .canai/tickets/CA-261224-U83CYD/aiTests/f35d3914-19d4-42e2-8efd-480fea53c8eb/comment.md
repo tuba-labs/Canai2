@@ -1,2 +1,0 @@
-Reused the passing Windows deployment integration and repeated cleanup probe with 298 temporary releases. Confirmed the combined revision contains identical launcher code and fixtures.
-Observed: Repeated cleanup retained the active application and distinct agent releases. Once both consumers moved to the same release, only that JAR remained. No rollback-only copy was retained.

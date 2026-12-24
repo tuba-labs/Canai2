@@ -1,1 +1,0 @@
-investigation needs it too, and those with selectable tickets should sohe (3/12) if 3 are selected and (12) when none are (12/12 when all) (1/12) when one

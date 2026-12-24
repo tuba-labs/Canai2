@@ -1,8 +1,0 @@
-ticketId: "CA-261222-VP22FB"
-id: "ea23eb54-7034-46e5-b8b3-5938642c0c32"
-goalId: "f1e50bfa-17e0-42a3-bfc7-a391ff2bf94e"
-implementation:
-  exchange: "ec7d7c33-b7da-4398-93e3-f0feed485c31"
-  source: "3ff059ac6fc05536f9acb6d4b83902ee61cde405"
-created: "2026-12-22T17:54:10.3850054Z"
-verdict: "PASSED"

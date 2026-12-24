@@ -1,1 +1,0 @@
-A missing branch, conflicting configuration, denied publication or concurrently advanced branch produces an actionable result without overwriting remote work.

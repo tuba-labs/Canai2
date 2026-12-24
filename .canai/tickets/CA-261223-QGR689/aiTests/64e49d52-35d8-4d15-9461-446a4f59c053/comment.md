@@ -1,2 +1,0 @@
-Asserted the actual interview and drafting requests captured by the fixture engine.
-Observed: The drafting prompt included all three patterns, per-ticket context instructions and empty values for unknowns. The interview was told never to ask for values.

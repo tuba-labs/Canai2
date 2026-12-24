@@ -1,1 +1,0 @@
-On an editable Sequential ticket, the editable Ordered subtasks field shows all saved names in their original order, including duplicates.

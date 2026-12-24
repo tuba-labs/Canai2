@@ -1,1 +1,0 @@
-Newly eligible publications and notifications trigger prompt processing without waiting for the next periodic poll. Scheduled recovery and retries still work.

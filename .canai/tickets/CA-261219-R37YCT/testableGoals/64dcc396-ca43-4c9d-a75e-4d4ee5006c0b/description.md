@@ -1,1 +1,0 @@
-While ticket workers are finishing, users can register and edit tickets, approve memories, submit interview answers and run investigations successfully.

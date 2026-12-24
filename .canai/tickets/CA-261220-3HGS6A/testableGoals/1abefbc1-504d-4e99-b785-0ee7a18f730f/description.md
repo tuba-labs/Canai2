@@ -1,1 +1,0 @@
-Equivalent categories such as `prompt` and `prompts` are proposed for consolidation with an explanation, while related categories with distinct purposes remain separate.

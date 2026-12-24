@@ -1,1 +1,0 @@
-The automated 1,000-ticket scenario verifies all 40 batches in memory without persisting 1,000 tickets.

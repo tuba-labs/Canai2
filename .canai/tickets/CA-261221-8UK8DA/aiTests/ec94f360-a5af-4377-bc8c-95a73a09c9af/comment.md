@@ -1,2 +1,0 @@
-Enumerated PromptCatalog.types() in controller tests and opened all 25 options in each scope in Chrome.
-Observed: Each scope showed 22 explained activities. Cancel reported unsupported cleanup. Category check and Release candidate reported no current launch workflow.

@@ -1,1 +1,0 @@
-An existing Sequential ticket shows its saved titles in order with each row’s prior execution history intact.

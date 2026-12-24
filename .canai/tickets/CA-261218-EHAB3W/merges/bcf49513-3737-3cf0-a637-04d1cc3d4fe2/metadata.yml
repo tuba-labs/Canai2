@@ -1,9 +1,0 @@
-ticketId: "CA-261218-EHAB3W"
-id: "bcf49513-3737-3cf0-a637-04d1cc3d4fe2"
-source: "e10ae62c7aa88ddd7c2c35469db1ab715a9c8754"
-inputs:
-  sourceBranch: "canai/CA-261218-EHAB3W"
-  source: "e10ae62c7aa88ddd7c2c35469db1ab715a9c8754"
-  targetBranch: "test"
-  target: "8d5ff1075c5255213101568bc5cbfe06d4a4a3a2"
-verified: "18bb3df09ad2374b6fb870d682665ecc6e2d4c6a"

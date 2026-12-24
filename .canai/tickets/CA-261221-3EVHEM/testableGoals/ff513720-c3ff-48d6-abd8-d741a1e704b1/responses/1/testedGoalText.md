@@ -1,1 +1,0 @@
-View generated tickets opens a board view containing only tickets belonging to the selected creation operation.

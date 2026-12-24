@@ -1,1 +1,0 @@
-Tickets previously associated with either category receive the consolidated knowledge, Lessons and instructions in subsequent prompts. Historical prompts and saved knowledge revisions remain unchanged.

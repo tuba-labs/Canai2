@@ -1,9 +1,0 @@
-ticketId: "CA-261220-BCXDXE"
-id: "7233a15f-796d-46e4-a2c1-2aa5dea452c8"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-20T11:16:24.9712151Z"
-contextRevision: "acb257de13dd301a19d205e6c5e10c5f56e44529"

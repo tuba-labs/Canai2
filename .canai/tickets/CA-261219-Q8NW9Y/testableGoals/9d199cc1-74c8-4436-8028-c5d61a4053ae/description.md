@@ -1,1 +1,0 @@
-Users can search for, select, remove and save multiple prerequisite tickets. Dependencies survive application restarts and ticket title changes.

@@ -1,1 +1,0 @@
-The responsive guidance explains when to wrap or stack content, how to keep actions reachable and how to confine horizontal scrolling to wide tables and code blocks.

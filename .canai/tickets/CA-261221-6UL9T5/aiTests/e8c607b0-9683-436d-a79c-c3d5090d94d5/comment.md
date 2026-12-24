@@ -1,2 +1,0 @@
-Ran the large repository fixture and Chrome demo with gameplay rules, audits and licences exceeding 1,048,576 characters.
-Observed: Both prompts stayed under 5,000 characters and excluded document bodies. Problems displayed Competing sources of truth.

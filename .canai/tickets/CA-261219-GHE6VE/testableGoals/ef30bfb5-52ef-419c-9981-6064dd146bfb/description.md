@@ -1,1 +1,0 @@
-Restart and publication replay scenarios recover pending notifications without resending already confirmed deliveries. Ambiguous remote outcomes do not trigger an immediate duplicate fallback.

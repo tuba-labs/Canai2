@@ -1,2 +1,0 @@
-InstructionPromptTest verified the rendered editor guidance, language, precedence and advisory rules. Fixture replies exercised validation and display. A simulated engine cannot establish live suggestion quality, and another agent run was excluded.
-Manual check: Ask for a concise category revision and a reusable skill in your language. Select a Lesson that conflicts with a human rule. Check intent, language, category composition, skill activation and verification, and that advice remains subordinate to human instructions and approved Product knowledge.

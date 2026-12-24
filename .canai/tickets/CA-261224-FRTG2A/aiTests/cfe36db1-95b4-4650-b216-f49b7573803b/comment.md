@@ -1,2 +1,0 @@
-Reused ObservationMigrationTest comparisons before migration, after reopening and after repeated migration. KnowledgeStatisticsTest and MemoryControllerTest covered calculations, ratings and displayed comparisons. The combined-source dashboard and knowledge review browser checks also passed.
-Observed: Complete version statistics remained equal, including identities, timestamps, engines, workflow and entry-version associations. Used, omitted, unknown and discovered results stayed distinct. The earlier version retained its 50% usage rate and review rating.

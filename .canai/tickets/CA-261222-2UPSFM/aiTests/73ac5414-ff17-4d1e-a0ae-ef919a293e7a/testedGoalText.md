@@ -1,1 +1,0 @@
-Changing the board filter or receiving an automatic refresh updates the eligible count. Hidden tickets are excluded and no bulk retry can be submitted when the eligible count is zero.

@@ -1,1 +1,0 @@
-Splitting one AI goal into two sends the revision to the investigator. An objection reaches the editor, and only the result of the investigator’s final decision is offered for creation, with protected content intact.

@@ -1,2 +1,0 @@
-Exercised first messages, follow-ups and archived then reopened discussions with a fixture harness, MCP and Chrome.
-Observed: Follow-ups retained the discussion thread. One editable Sequential subtasks card appeared, with no new ticket or work before registration.

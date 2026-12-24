@@ -1,1 +1,0 @@
-Relevant automated tests verify persistence, category selection, prompt rendering and backward compatibility. Browser verification covers editing, clearing and combining category instructions.

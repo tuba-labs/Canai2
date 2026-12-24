@@ -1,9 +1,0 @@
-ticketId: "CA-261218-NNRK65"
-id: "c71e8747-a054-34fb-b66a-0dd373b46bfd"
-source: "42c25f67b19242131f45f8b9b72679da6c379ab4"
-inputs:
-  sourceBranch: "canai/CA-261218-NNRK65"
-  source: "42c25f67b19242131f45f8b9b72679da6c379ab4"
-  targetBranch: "test"
-  target: "18bb3df09ad2374b6fb870d682665ecc6e2d4c6a"
-verified: "3c65f1176c36610f3bb98ae175a627e80c96a8fb"

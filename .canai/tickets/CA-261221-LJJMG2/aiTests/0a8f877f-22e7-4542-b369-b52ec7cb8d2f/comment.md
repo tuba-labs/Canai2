@@ -1,2 +1,0 @@
-Measured the main element, header and document scroll width on all six tabs at 1440px and 390px.
-Observed: Desktop content centered at 1200px. Mobile content fit the available width without horizontal overflow. Global navigation spanned the viewport.

@@ -1,9 +1,0 @@
-ticketId: "CA-261224-PF5DSZ"
-id: "8c54868a-0b11-4ec0-ad58-1b680e7a57f6"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-24T19:27:10.3984179Z"

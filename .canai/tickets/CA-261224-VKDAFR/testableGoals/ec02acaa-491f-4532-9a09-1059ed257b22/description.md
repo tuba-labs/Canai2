@@ -1,1 +1,0 @@
-Saving board settings records explicit overrides without turning inherited app defaults into board overrides.

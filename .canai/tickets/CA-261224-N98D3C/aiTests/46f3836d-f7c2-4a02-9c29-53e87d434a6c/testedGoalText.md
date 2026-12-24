@@ -1,1 +1,0 @@
-Execution history, investigation usage, dashboard aggregates and estimated costs consistently reflect corrected usage.

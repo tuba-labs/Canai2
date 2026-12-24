@@ -1,1 +1,0 @@
-The growing assistant message supports progressive Markdown and code blocks, displays a subtle typing cursor and leaves earlier messages intact during streaming.

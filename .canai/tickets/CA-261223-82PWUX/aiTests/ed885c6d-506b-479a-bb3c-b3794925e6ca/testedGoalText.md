@@ -1,1 +1,0 @@
-Closing and reopening the dialog displays the warning only when the current selection specifies YOLO.

@@ -1,2 +1,0 @@
-Ran the Node comparison tests and checked the rendered board total in Chrome.
-Observed: Three approvals and one disagreement gave four decisions, 75% and 25%. Two skips and one Other stayed outside the denominator.

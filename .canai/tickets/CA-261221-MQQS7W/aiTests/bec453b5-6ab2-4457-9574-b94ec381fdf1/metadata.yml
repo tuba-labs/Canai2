@@ -1,8 +1,0 @@
-ticketId: "CA-261221-MQQS7W"
-id: "bec453b5-6ab2-4457-9574-b94ec381fdf1"
-goalId: "5ec12911-5052-45e5-b507-705ef4d6d93d"
-implementation:
-  exchange: "eaf179b9-bd38-41b6-8182-888fdee24793"
-  source: "bd06d074783323226998d22e19406d59d200c5ec"
-created: "2026-12-21T23:31:54.0329111Z"
-verdict: "PASSED"

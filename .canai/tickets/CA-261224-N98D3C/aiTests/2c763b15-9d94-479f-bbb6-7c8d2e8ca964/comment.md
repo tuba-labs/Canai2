@@ -1,2 +1,0 @@
-Ran CodexHarnessTest, CodexServerRunTest, CodexRepositoryTest, CodexUsageTest and investigation conversion scenarios.
-Observed: Fresh and warmed conversations retained their new usage. Resumes and conversions excluded inherited usage. Already scoped completion counters were accepted without another deduction.

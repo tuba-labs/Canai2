@@ -1,1 +1,0 @@
-Reject a proposed merge. Category identities, settings and associations remain unchanged, and the rejection is recorded to suppress repeat proposals.

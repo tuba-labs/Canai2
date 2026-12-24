@@ -1,1 +1,0 @@
-Users can open Skills from board Knowledge and browse existing repository skills, including an informative empty state.

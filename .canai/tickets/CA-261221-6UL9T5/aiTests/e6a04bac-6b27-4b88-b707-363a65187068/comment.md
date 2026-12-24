@@ -1,2 +1,0 @@
-Checked Problems in Chrome and submitted invalid paths, excerpts, Knowledge IDs and incomplete replies in InstructionReviewTest.
-Observed: Problems showed the conflicting instruction, document excerpt and approved focus rule. Invalid evidence yielded no reusable result.

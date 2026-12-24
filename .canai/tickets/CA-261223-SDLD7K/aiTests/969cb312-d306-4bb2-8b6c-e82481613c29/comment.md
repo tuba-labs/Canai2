@@ -1,2 +1,0 @@
-Compared raw and displayed ticket links before and after chained merges, then removed and re-added through an alternate ID.
-Observed: Original UUID links stayed in place and displayed once. Removal cleared all equivalents. The new link stored the primary ID.

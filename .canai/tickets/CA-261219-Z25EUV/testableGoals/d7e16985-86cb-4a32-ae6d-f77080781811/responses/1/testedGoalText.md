@@ -1,1 +1,0 @@
-A competing push during merge publication records a distinct failure code and the expected and observed testing revisions when available.

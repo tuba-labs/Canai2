@@ -1,2 +1,0 @@
-Returned a successful location header and served the controller-rendered proposal page. Ran the discovery and human review controller scenario.
-Observed: The page reloaded with a proposal awaiting review and both progress elements hidden. Approval remained separate.

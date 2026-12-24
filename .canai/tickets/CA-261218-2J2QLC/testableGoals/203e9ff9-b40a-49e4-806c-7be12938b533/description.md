@@ -1,1 +1,0 @@
-An investigation answer becomes visible and grows across multiple updates before the Codex run completes, including on follow-up messages in an existing conversation.

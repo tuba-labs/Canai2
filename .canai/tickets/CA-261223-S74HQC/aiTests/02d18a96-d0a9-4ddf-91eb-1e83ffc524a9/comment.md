@@ -1,2 +1,0 @@
-Tested both request cases in the rendered text and checked the referenced scripts and CSS against the merged files.
-Observed: Ordinary foreground requests use the global indicator. Longer user-initiated operations use an inline green native bar following AI rewrite and investigations.

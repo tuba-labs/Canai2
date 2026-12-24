@@ -1,2 +1,0 @@
-Used Skip interview in Chrome and checked the next harness request in InvestigationControllerTest.
-Observed: The skipped flow went from chat directly to a single draft. With Skip off, exactly one interview preceded the clear draft.

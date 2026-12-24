@@ -1,1 +1,0 @@
-Renaming or editing an entry preserves its ID and all active and archived ticket associations.

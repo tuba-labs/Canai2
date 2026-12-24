@@ -1,1 +1,0 @@
-An encrypted room cannot receive plaintext when encryption state becomes absent, inconsistent or unavailable.

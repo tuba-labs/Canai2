@@ -1,1 +1,0 @@
-With 365 days of valid summaries representing 1,000 prompts per day, a complete-year report reads the summaries without parsing the 365,000 individual prompt records or scanning any tickets. Short and partial ranges access only the necessary detailed data.

@@ -1,1 +1,0 @@
-The board and ticket details display consistent queued, running, successful and unsuccessful recovery states.

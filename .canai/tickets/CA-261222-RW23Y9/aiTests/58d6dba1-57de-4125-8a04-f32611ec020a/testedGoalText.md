@@ -1,1 +1,0 @@
-Server-side validation rejects parallelism values below 1 or above 50 and resource lease values below 1 or above 10, displaying the correct permitted range.

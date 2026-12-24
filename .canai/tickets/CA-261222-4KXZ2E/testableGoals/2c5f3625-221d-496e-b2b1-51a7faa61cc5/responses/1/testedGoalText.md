@@ -1,1 +1,0 @@
-The membership filter works alongside board search and automatic refresh. Visible counts and bulk selection reflect the displayed cards, and membership changes appear without requiring a manual page reload.

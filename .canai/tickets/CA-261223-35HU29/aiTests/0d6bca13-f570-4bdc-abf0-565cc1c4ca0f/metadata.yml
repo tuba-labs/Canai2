@@ -1,8 +1,0 @@
-ticketId: "CA-261223-35HU29"
-id: "0d6bca13-f570-4bdc-abf0-565cc1c4ca0f"
-goalId: "0b86c793-6e49-4cac-86f9-cea05ccf1fba"
-implementation:
-  exchange: "521ff4fd-9cd8-425c-97e3-01a4b29dc23e"
-  source: "0059f7762fc39fe9734df29aea30959ff07919e6"
-created: "2026-12-23T02:15:00.9066373Z"
-verdict: "UNABLE_TO_TEST"

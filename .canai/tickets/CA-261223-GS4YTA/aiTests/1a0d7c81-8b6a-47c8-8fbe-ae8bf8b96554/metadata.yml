@@ -1,8 +1,0 @@
-ticketId: "CA-261223-GS4YTA"
-id: "1a0d7c81-8b6a-47c8-8fbe-ae8bf8b96554"
-goalId: "49b11b77-51b2-4b40-82e1-45556e139a5a"
-implementation:
-  exchange: "5559f7c8-c3f9-46fb-a3c9-a4152f949107"
-  source: "ce3cbac63a031c009b82e440fd9c7009c4d69459"
-created: "2026-12-23T18:31:24.9708383Z"
-verdict: "PASSED"

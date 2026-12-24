@@ -1,1 +1,0 @@
-A slow discovery request displays no additional global progress strip, percentage estimate or changing AI progress messages.

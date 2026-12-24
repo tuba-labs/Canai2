@@ -1,2 +1,0 @@
-Reused passing build, readiness, activation, interrupted-publication and failed-upgrade integration scenarios, together with the draining, building and failed upgrade phase probes.
-Observed: Unverified upgrades retained every fixture release. Failed activations preserved the serving owner and recovery artifacts. Interrupted publication retained both handover releases until reconciliation.

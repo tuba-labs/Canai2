@@ -1,1 +1,0 @@
-Advance testing between tickets. Before setup, verify the new ticket branch is checked out with HEAD and base at the exact fetched SHA. The tree is clean and no previous ticket edits, output, untracked artifacts or ticket-local Git references, configuration or hooks remain.

@@ -1,2 +1,0 @@
-Exercised mixed issues and warning-only refreshes in MockMvc and Chrome.
-Observed: Blockers and warnings appeared separately. Clearing readiness blockers enabled Start release and Accept release while warnings remained visible.

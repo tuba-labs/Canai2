@@ -1,9 +1,0 @@
-ticketId: "CA-261219-XATKZF"
-id: "01bc1ec4-892b-3575-8fa1-2e7d450804e3"
-source: "25571b5c7f32da9e3a963cff1223cda987052eec"
-inputs:
-  sourceBranch: "canai/CA-261219-XATKZF"
-  source: "25571b5c7f32da9e3a963cff1223cda987052eec"
-  targetBranch: "test"
-  target: "282596338113ccb0c7b74dfd8db62c25b45d59cf"
-verified: "8969277738367876823c802b4fadd1bd2773f173"

@@ -1,1 +1,0 @@
-Stopping an initial requirements check or a follow-up interview reply permanently ends the interview and restores normal chat without requiring a separate cancellation.

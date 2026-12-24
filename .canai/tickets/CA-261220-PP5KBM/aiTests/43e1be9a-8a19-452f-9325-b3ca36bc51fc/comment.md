@@ -1,2 +1,0 @@
-Ran Codex parser, harness, investigation stream, concurrent rewrite and prompt contract tests with legacy updates and missing or invalid reactions.
-Observed: Numeric progress and editor messages still worked. Invalid reactions were dropped while valid status and percentage survived. Final validation accepted valid replies and rejected progress-only objects.

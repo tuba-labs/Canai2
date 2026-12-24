@@ -1,2 +1,0 @@
-MemoryControllerTest disabled Knowledge, rendered Categories and posted a rename directly.
-Observed: Rename was hidden, the server returned a conflict and the original name and ID remained unchanged after refresh.

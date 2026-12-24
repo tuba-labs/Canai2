@@ -1,2 +1,0 @@
-Pause all Code health investigations while Knowledge is disabled
-Allow technical checks and mark knowledge-dependent checks unavailable

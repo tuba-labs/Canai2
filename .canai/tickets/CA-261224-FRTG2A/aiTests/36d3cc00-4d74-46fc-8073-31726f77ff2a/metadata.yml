@@ -1,8 +1,0 @@
-ticketId: "CA-261224-FRTG2A"
-id: "36d3cc00-4d74-46fc-8073-31726f77ff2a"
-goalId: "e34fb21b-c405-4923-a155-088f6ed8736b"
-implementation:
-  exchange: "811cf88b-a3f2-4e3b-a647-76e20943f0a0"
-  source: "fa22f0523802dc7bf77ff1543c455b2e7644a886"
-created: "2026-12-24T19:29:41.0475153Z"
-verdict: "PASSED"

@@ -1,1 +1,0 @@
-Worker restarts and repeated or concurrent scheduling cannot duplicate automatic rework or reset the one-attempt limit.

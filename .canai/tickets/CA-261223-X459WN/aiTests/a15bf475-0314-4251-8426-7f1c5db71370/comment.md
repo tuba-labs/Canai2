@@ -1,2 +1,0 @@
-Loaded legacy YAML and ran an interview after choosing a different chat model with no interview settings.
-Observed: The interview choice stayed empty and the request used the selected fast chat model at Low effort.

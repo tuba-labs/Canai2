@@ -1,1 +1,0 @@
-A temporary remote outage allows local ticket edits, interview answers and knowledge changes to continue.

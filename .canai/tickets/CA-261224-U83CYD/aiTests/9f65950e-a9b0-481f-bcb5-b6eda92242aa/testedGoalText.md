@@ -1,1 +1,0 @@
-A persistent agent using an older release continues operating until its own upgrade. Cleanup removes its old JAR once the last consumer has exited and deployment state confirms it is no longer needed.

@@ -1,2 +1,0 @@
-Audited callers and delayed session, save, registration, AI, connection, approval and report requests in Chrome.
-Observed: Modal protection lasted through acknowledgement, response body or terminal stream event.

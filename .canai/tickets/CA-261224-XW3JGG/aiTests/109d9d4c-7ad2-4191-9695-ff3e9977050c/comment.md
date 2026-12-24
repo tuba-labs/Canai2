@@ -1,2 +1,0 @@
-Compared historical figures with Maven phase logs, fresh Surefire reports, focused reruns and Node durations.
-Observed: The inventory records both verification durations, four class comparisons, individual case changes, summed class times, missing historical data, overwritten XML and differing storage, warmup and failure conditions.

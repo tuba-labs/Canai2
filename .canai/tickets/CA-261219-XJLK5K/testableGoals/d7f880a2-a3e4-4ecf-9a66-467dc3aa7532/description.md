@@ -1,1 +1,0 @@
-A ticket with no recorded exchanges displays an understandable empty history without errors.

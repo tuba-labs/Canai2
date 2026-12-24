@@ -1,2 +1,0 @@
-Injected an invalid rewrite field and a review failure, tested interrupted batch recovery and checked both warnings in Chrome.
-Observed: Original drafts remained available with a warning. Chrome allowed applying the rewrite and reviewing or registering the investigation suggestion without a spurious retry.

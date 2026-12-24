@@ -1,2 +1,0 @@
-Integration tests exercised conversation reuse, current revision, file references and prior decisions. Scripted replies cannot establish whether a live model checks the repository before asking.
-Manual check: Confirm CSV in chat and leave a column convention documented in the repository. Suggest tickets and verify the interview asks about remaining choices without revisiting either fact.

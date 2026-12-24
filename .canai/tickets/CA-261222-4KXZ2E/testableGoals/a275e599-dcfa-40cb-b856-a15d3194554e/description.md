@@ -1,1 +1,0 @@
-Tickets without goals and tickets with all goals passed produce no manual test warnings. Failed and incomplete results produce warnings without preventing release creation or acceptance.

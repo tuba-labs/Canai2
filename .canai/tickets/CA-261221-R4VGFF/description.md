@@ -1,1 +1,0 @@
-in /r/canai/dreams run dreaming now is smaller than the other buttons. All buttons in one toolbar hoould have same height.

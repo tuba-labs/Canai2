@@ -1,2 +1,0 @@
-Ran interval, subscription-free dispatch, disabled Knowledge and read-only fixture checks, plus Chrome disablement.
-Observed: Changing the interval controlled dispatch. Disabled Knowledge suppressed review and migration. Discovery preserved Knowledge and made no Git publication or ticket changes.

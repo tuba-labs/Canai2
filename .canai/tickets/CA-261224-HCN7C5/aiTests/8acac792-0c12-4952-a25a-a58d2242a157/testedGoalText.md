@@ -1,1 +1,0 @@
-Replaying ticket history performs no agent invocations, publications or other external actions.

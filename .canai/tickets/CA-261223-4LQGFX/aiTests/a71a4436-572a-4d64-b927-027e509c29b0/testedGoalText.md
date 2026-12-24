@@ -1,1 +1,0 @@
-When templates exist, the shared Create Ticket split button offers them at every ordinary creation entry point. Its primary action always opens a regular ticket. Removing the last template hides the dropdown.

@@ -1,1 +1,0 @@
-Enabling notifications or restarting Canai does not replay historical activity or resend confirmed alerts. Existing browser notifications continue working.

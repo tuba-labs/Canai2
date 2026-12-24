@@ -1,1 +1,0 @@
-A ticket with multiple selected categories includes every applicable non-empty instruction exactly once, identified by category and in a consistent order. Unselected categories contribute no instructions.

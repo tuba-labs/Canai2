@@ -1,1 +1,0 @@
-A regular expression matches a pattern only when regex mode is enabled.

@@ -1,1 +1,0 @@
-Fixture harness tests verify connection configuration and lifecycle without consuming agent tokens.

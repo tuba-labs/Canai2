@@ -1,2 +1,0 @@
-Automated assertions checked the Choice controls and browser verification sections of the updated skill.
-Observed: Both sections require equal widths and heights within each group, including across rows and after state changes.

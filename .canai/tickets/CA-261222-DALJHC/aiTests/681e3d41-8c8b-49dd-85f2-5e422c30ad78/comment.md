@@ -1,2 +1,0 @@
-BoardTicketEngineTest changed the Product text and category during testing confirmation, after staged validation and before the final write.
-Observed: The ticket reached TEST. The review showed the latest approved edit, the proposed replacement and the requested category. The accompanying Lesson was published.

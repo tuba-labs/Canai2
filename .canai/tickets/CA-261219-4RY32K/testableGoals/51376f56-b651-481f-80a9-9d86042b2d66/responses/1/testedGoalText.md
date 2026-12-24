@@ -1,1 +1,0 @@
-Sounds are disabled by default. Enabling sounds provides an audible preview when playback is permitted.

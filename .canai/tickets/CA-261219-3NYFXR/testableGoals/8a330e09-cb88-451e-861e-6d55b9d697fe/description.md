@@ -1,1 +1,0 @@
-Initial and resumed implementation replies accept reports containing two to four nonblank paragraphs and zero to four valid images. Invalid counts and malformed image references are rejected. Saved legacy replies remain readable.

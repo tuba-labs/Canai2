@@ -1,1 +1,0 @@
-Invalid session tokens, stale decisions, mismatched plans and disallowed cross-origin submissions remain rejected without authorizing execution or changing settings.

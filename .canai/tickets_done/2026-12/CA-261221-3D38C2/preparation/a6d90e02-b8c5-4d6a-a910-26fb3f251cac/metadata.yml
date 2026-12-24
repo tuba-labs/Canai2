@@ -1,9 +1,0 @@
-ticketId: "CA-261221-3D38C2"
-id: "a6d90e02-b8c5-4d6a-a910-26fb3f251cac"
-timing:
-  started: "2026-12-21T16:57:47.883916100Z"
-  operation: "DREAMING"
-  mode: "OTHER"
-  milliseconds:
-    PROMPT: 188
-    SCHEDULING: 0

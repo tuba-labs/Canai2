@@ -1,1 +1,0 @@
-Put setting for skills cache in board settings with the rest of the cache options. On knowledge / skill have a refresh button, make sure cache is updated whenver you mutate from ui

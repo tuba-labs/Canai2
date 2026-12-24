@@ -1,9 +1,0 @@
-ticketId: "CA-261221-AXTC6R"
-id: "8ceb54be-e2af-4dbd-998d-3a7e672e0fd8"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-21T18:58:56.3882893Z"

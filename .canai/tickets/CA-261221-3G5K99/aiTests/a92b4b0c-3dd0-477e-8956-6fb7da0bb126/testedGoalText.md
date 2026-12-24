@@ -1,1 +1,0 @@
-The generated suggestion is appropriate to the selected editor, preserves the user's intent and respects the precedence of human instructions and approved Product knowledge.

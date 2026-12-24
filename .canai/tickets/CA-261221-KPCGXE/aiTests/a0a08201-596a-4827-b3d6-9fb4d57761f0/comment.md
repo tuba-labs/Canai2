@@ -1,2 +1,0 @@
-Ran AgentRunsTest, BoardAttributionTest and BoardUsageTest with restored receipts, repeated attachment, duplicate IDs and separate attempt IDs sharing one session.
-Observed: A restored execution retained its usage, duplicate observations added nothing, and two distinct attempts over two days counted as two prompts and one session.

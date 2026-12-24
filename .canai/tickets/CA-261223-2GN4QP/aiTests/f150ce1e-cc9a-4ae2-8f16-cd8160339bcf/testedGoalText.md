@@ -1,1 +1,0 @@
-With review enabled, AI Rewrite on an existing To do ticket returns only the requested suggestion and preserves rewrite history. No independent pass runs or changes ticket content. The same applies if a draft is registered while the initial rewrite is pending.

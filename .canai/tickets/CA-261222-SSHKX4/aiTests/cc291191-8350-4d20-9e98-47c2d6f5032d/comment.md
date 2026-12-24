@@ -1,2 +1,0 @@
-Called all five codebase_memory modes over authenticated HTTP MCP. Ran CodebaseToolsTest, CodebaseMemoryTest and BoardMcpDrainTest.
-Observed: The fixture returned checkout, its caller confirm and dependency ship with the testing revision. Wrong-board reads, arbitrary operations and injected queries were rejected.

@@ -1,1 +1,0 @@
-From Board settings, a remote visitor can enable and disable YOLO, switch required planning on and off, and save or reset a board-specific YOLO prompt. Reloading shows the saved choices. Disabling YOLO blocks new attempts while existing history remains readable.

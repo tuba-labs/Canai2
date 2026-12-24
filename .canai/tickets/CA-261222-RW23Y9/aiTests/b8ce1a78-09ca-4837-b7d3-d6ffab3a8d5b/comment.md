@@ -1,2 +1,0 @@
-Used Home and arrow keys in isolated Chrome and checked the input and displayed value at every step and beyond both ends.
-Observed: Both worker sliders selected every integer from 1 through 50. Leases selected 1 through 10. All three stopped at their bounds.

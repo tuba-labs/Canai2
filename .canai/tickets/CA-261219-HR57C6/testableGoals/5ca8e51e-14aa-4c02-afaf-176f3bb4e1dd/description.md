@@ -1,1 +1,0 @@
-A fixture containing multiple questions with recommendations validates against the existing response contract and displays each question independently.

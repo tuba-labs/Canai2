@@ -1,2 +1,0 @@
-Applied a template with an implementation engine and AI tests set to Off in Chrome.
-Observed: The editor showed the selected harness, model and HIGH effort. AI tests changed from on to off and excluded execution options kept their defaults.

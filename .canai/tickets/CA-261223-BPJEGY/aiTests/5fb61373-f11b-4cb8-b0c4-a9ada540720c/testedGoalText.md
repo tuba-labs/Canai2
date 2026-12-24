@@ -1,1 +1,0 @@
-The action guidance makes the primary action clear, distinguishes secondary and destructive actions and covers grouping, ordering, labels and existing button styles.

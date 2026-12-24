@@ -1,1 +1,0 @@
-Select different historical periods, including a period older than 30 days, and verify that resource averages, peaks and coverage agree with the board dashboard for the same period.

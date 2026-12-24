@@ -1,1 +1,0 @@
-An ongoing ticket continues processing across a category merge without failure, broken category links or recreation of the retired category.

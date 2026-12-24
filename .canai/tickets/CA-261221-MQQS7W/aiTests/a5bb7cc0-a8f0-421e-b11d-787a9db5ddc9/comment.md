@@ -1,2 +1,0 @@
-Simulated preparation failure and retry, unfinished work, a changed testing iteration and readiness withdrawal before tagging with a Git test double.
-Observed: Retries reached tagging with failed or incomplete results. Unfinished work and a changed iteration blocked acceptance. Withdrawing readiness after approval prevented tagging.

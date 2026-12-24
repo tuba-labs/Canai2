@@ -1,1 +1,0 @@
-Users can select, display and remove multiple existing board categories in the investigation composer before the first question and during follow-ups.

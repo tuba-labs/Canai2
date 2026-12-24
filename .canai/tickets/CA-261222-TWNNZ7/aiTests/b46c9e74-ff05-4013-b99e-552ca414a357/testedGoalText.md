@@ -1,1 +1,0 @@
-Every ticket starts in To test for each new RC, including tickets approved manually or passed by AI in previous iterations. Historical evidence remains accessible without contributing to the new candidate's results.

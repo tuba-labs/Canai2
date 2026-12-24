@@ -1,2 +1,0 @@
-Ran default-board rewrite and investigation controller tests and checked General settings in Chrome.
-Observed: The switch started off. An ordinary rewrite made one generation call, and disabled investigations completed without editor calls.

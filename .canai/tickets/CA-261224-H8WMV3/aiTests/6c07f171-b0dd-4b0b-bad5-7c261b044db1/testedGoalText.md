@@ -1,1 +1,0 @@
-Retry on a failed sequential subtask schedules one more attempt of the current item.

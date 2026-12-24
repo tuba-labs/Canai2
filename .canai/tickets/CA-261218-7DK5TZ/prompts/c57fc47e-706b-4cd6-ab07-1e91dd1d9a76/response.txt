@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Verified merge refs and staged content. No conflicts. Select all/none, refresh persistence and Create Ticket placement preserved. 304 tests passed, 1 skipped due to symlink permissions. Checkstyle and JavaScript smoke checks passed. Git denied index.lock creation. Merge remains staged for Canai to commit.","commits":[]}

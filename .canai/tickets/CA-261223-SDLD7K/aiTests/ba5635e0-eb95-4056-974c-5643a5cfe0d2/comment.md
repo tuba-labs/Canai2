@@ -1,2 +1,0 @@
-Ran CategoryCardTest, CategoryIdentityTest and registration and investigation controller scenarios across renames.
-Observed: Cached cards showed one current label with the same color. Search found both ticket states. Templates, selections, details and new prompts followed the rename.

@@ -1,1 +1,0 @@
-A missing, failed, interrupted or timed-out hook establishes no new coverage and preserves previously established coverage. Existing failure reporting and workflow behaviour remain intact.

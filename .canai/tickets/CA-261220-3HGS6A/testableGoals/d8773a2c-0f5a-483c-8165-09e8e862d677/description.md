@@ -1,1 +1,0 @@
-The review displays the recommended surviving category and affected knowledge entries, Lessons, ticket associations and instructions, and allows the user to change the surviving category.

@@ -1,1 +1,0 @@
-Should show both total running time and current task running time

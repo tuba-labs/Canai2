@@ -1,1 +1,0 @@
-Two concurrent AI runs can submit different valid rewrites of the same knowledge entry without either ticket being blocked solely by the other's rewrite.

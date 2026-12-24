@@ -1,2 +1,0 @@
-Checked discovery requests, restricted board access, pinned evidence reads, approved Knowledge contents and Git publication calls with offline fixtures.
-Observed: Discovery used read-only access, requested compatibility findings only and performed neither detailed migration nor publication.

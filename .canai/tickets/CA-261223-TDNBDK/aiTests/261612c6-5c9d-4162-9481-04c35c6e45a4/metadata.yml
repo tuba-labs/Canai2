@@ -1,8 +1,0 @@
-ticketId: "CA-261223-TDNBDK"
-id: "261612c6-5c9d-4162-9481-04c35c6e45a4"
-goalId: "71e8abea-ef72-48a9-a678-21eb8a3f3a76"
-implementation:
-  exchange: "a2e75cd0-bf84-44fd-a773-95477af377a2"
-  source: "aa46ccf6380b749ab44aa8c35a5a7b5fa3646a79"
-created: "2026-12-23T02:10:27.2582025Z"
-verdict: "PASSED"

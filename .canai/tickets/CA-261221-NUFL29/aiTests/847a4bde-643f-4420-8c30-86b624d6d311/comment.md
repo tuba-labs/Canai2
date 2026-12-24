@@ -1,2 +1,0 @@
-Chrome draft checks and MockMvc submissions with YOLO enabled, disabled and an unavailable engine.
-Observed: YOLO started unchecked beside Model and Effort. Disabled boards omitted it and rejected direct sends. Invalid engines and forged execution kinds created no chat.

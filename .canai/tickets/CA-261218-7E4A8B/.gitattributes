@@ -1,4 +1,5 @@
-*.yml text eol=lf
-*.md -text
-*.txt -text
+ticket.jsonl -text
 attachments/** -text
+reportImages/** -text
+subtaskImages/** -text
+versions/** -text

@@ -1,1 +1,0 @@
-An intervening knowledge edit after initial reply validation and before final publication does not prevent the ticket from entering testing or cause the proposed rewrite to be lost.

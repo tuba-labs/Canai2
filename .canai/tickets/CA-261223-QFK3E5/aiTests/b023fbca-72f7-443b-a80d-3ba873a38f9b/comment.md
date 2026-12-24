@@ -1,2 +1,0 @@
-Reran delayed-session Send and live steering checks in both themes. Reused response-body interruption, duplicate activation, dismissal and plan approval checks.
-Observed: One modal protected each unconfirmed submission from session checking through response completion. Duplicate submissions and unsafe dismissal were blocked. Rejection preserved drafts. Inline progress began only after confirmed handoff.

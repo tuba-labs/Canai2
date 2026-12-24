@@ -1,1 +1,0 @@
-Reloading a board or restarting the application retains its saved theme selection.

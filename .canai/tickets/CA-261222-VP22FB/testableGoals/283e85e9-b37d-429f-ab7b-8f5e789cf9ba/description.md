@@ -1,1 +1,0 @@
-The generated homepage offers exactly four link choices. Testing branch targets the configured application testing branch, Source repository targets the application repository root, None removes repository links, and Other uses the supplied valid custom URL. The development blog remains accessible in every mode.

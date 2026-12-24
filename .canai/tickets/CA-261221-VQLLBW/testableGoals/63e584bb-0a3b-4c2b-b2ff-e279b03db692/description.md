@@ -1,1 +1,0 @@
-When conflicting instructions and overlapping requirements exist, Problems identifies the affected files, relevant excerpts and corresponding approved Knowledge examples. Running the check leaves repository content, Knowledge and ticket readiness unchanged.

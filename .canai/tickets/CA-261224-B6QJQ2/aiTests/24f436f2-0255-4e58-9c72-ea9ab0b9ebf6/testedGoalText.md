@@ -1,1 +1,0 @@
-Each fork identifies the baseline revision and the investigation's refreshed commit or ticket's pinned revision as its target.

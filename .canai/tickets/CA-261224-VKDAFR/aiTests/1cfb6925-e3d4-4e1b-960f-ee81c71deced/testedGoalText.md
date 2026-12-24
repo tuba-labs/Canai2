@@ -1,1 +1,0 @@
-Accepted updates reach affected settings and prompt consumers without stale caches.

@@ -1,2 +1,0 @@
-Rechecked draining, building and failed upgrade phases on the combined revision. Reused the passing Windows integration cases for build, readiness and activation failures, interrupted publication and failed upgrades.
-Observed: Unverified upgrade phases retained every fixture release. Failed activations preserved the serving owner and recovery artifacts, and interrupted publication retained the old and replacement releases until reconciliation.

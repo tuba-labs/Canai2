@@ -1,1 +1,0 @@
-Typing /addContext in a new investigation opens the picker without sending the draft.

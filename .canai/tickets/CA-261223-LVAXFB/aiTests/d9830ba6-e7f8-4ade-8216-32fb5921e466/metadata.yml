@@ -1,8 +1,0 @@
-ticketId: "CA-261223-LVAXFB"
-id: "d9830ba6-e7f8-4ade-8216-32fb5921e466"
-goalId: "1ddeefbf-536f-4eb2-b006-6395b952e979"
-implementation:
-  exchange: "1abe44a4-80ac-471d-bb70-d92e2a857bc9"
-  source: "2ced2c93206cb4687a038ebed92556afadccaad2"
-created: "2026-12-23T22:54:20.4201989Z"
-verdict: "PASSED"

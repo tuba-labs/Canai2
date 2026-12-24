@@ -1,1 +1,0 @@
-A single failed background availability check followed by a successful check does not trigger the offline banner or suspend board polling.

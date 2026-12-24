@@ -1,1 +1,0 @@
-The destructive confirmation guidance identifies the affected item, the consequences and the safe initial choice.

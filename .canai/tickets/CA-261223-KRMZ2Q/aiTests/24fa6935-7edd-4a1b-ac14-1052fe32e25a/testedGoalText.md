@@ -1,1 +1,0 @@
-Cached results exclude inaccessible tickets and private diagnostics.

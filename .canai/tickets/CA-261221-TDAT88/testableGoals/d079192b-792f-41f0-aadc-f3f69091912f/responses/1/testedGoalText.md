@@ -1,1 +1,0 @@
-The existing remotely customized homepage, screenshot tour, navigation, styling, assets and privacy page remain intact after recovery.

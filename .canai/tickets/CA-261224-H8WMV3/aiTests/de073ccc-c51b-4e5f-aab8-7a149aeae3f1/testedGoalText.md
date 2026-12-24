@@ -1,1 +1,0 @@
-A retry submission queues no work if prerequisites are blocked, the ticket has an active worker or it is already queued.

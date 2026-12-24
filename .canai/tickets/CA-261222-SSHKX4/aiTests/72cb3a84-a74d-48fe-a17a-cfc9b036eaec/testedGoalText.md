@@ -1,1 +1,0 @@
-When the executable is missing, settings displays installation guidance and offers both Maintenance and YOLO installation ticket shortcuts where permitted. Enabling the setting alone neither installs software nor creates a ticket.

@@ -1,1 +1,0 @@
-A board without an override uses the app interview engine.

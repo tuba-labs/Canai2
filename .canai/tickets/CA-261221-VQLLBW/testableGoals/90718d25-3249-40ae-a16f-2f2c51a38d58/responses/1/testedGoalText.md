@@ -1,1 +1,0 @@
-The compatibility check runs automatically at the configured Background status checks interval without a separate opt-in, including when all problem notifications are disabled. An unsuccessful inspection is distinguishable from a passing result.

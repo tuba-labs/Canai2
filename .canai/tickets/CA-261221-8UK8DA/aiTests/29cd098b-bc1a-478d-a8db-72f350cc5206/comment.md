@@ -1,2 +1,0 @@
-Ran ManagedLeaseTest, CodexCliTest, PromptSettingsControllerTest and BoardMcpDrainTest on the combined source.
-Observed: Displayed capabilities matched active grants, including all three resume types. Tests confirmed revocation, unsupported MCP handling, report directory flags and approval routing.

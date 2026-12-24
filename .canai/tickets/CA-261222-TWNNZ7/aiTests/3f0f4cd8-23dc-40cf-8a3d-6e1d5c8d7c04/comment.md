@@ -1,2 +1,0 @@
-Checked approval ordering and selective archival in the engine, actual tag refs in GitMergeIT and history after reopening.
-Observed: The tag matched the pinned commit before the hook ran. Only members and the RC closed. History showed the tag and the decision retained its comment.

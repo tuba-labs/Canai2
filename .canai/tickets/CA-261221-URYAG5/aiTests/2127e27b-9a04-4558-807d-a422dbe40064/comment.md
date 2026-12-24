@@ -1,2 +1,0 @@
-BoardDeploymentScheduleTest reopened the Oslo schedule after 02:02 and invoked both retired and current callbacks.
-Observed: Startup and the stale callback launched nothing. The next daily occurrence ran once. Missing and repeated local minutes were handled without duplicates.

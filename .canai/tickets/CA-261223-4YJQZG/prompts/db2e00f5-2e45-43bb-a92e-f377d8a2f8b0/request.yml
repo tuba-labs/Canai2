@@ -1,7 +1,0 @@
-ticketId: "CA-261223-4YJQZG"
-id: "db2e00f5-2e45-43bb-a92e-f377d8a2f8b0"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-timestamp: "2026-12-23T19:29:36.3004422Z"
-contextRevision: "5c4788b71fd1e9fe0c36979cbc95729a640daf7d"

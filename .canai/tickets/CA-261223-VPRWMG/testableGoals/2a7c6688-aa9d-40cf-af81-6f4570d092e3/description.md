@@ -1,1 +1,0 @@
-Ticket history, Git references, reports, screenshots, execution logs, hook logs and unrelated directories remain intact after cleanup, including when unexpected filesystem links are present.

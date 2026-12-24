@@ -1,2 +1,0 @@
-Simulated an unavailable engine, timeout and malformed reply in Chrome and controller tests. Exercised strict reply validation in PromptContractsTest.
-Observed: Each failure showed actionable feedback and preserved manual editing. The timed-out run was cancelled. Invalid output stayed out of the editor and a later request succeeded.

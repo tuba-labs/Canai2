@@ -1,2 +1,0 @@
-Reran the complete investigation controller suite and export unit tests, including binary sequences, redacted discussion transcripts, archive downloads and attachment promotion.
-Observed: Existing binary and transcript exports generated and downloaded correctly, including after archive and follow-up references.

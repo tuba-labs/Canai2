@@ -1,1 +1,0 @@
-With planning enabled, no unrestricted execution occurs before explicit inline approval. Request changes produces a revised read-only plan, Reject prevents execution, and approval authorizes only the reviewed attempt.

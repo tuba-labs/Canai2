@@ -1,2 +1,0 @@
-Recorded Chrome network events and compared page text across 63 idle seconds while the fixture persisted more usage and sampling continued.
-Observed: There were no additional browser requests and the displayed snapshot remained unchanged.

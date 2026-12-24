@@ -1,1 +1,0 @@
-Each successful item in a multi-item invocation has a distinct commit following its focused checks.

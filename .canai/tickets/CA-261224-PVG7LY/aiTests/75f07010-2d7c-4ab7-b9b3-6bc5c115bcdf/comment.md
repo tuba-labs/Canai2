@@ -1,2 +1,0 @@
-InvestigationPromotionTest injected failure after registration and retried the reviewed selection through InvestigationPromotion.
-Observed: Recovery found the existing origin, finished the batch and marked the ticket ready. There was one register call, one ticket and one receipt.

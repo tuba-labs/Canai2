@@ -1,1 +1,0 @@
-User-supplied ticket content cannot trigger unintended Discord mentions, and provider diagnostics contain no credentials.

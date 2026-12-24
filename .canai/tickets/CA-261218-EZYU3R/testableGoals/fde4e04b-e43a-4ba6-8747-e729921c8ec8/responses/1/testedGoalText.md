@@ -1,1 +1,0 @@
-Source refreshes, ticket merges and releases leave ticket data intact.

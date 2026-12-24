@@ -1,9 +1,0 @@
-ticketId: "CA-261218-ULYEVP"
-id: "2b631c9d-f15a-36d8-83bd-46a10bc009c4"
-source: "573592acea0daddd8749b83d99b233905ba0f07c"
-inputs:
-  sourceBranch: "canai/CA-261218-ULYEVP"
-  source: "573592acea0daddd8749b83d99b233905ba0f07c"
-  targetBranch: "test"
-  target: "bcd9b3a3dd826c0787ae82cb1cf15bd1b1fabe0e"
-verified: "cd843a037550d89398141a32e48727de42e9f0ee"

@@ -1,1 +1,0 @@
-Isolated Git and workflow regression tests cover legitimate refactoring, ambiguous changes, approved recovery, correction, subsequent dependency verification and external rollback.

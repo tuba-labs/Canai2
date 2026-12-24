@@ -1,2 +1,0 @@
-CategoryIdentityTest upgraded explicit, Product and instruction categories with case variants, full-width text and a two-step alias.
-Observed: Four distinct categories had four IDs. Active and archived links resolved to the same UI ID. The missing target appeared in Problems.

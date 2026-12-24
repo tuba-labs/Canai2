@@ -1,1 +1,0 @@
-Canai’s local and incoming Git validation accept ticket event files larger than 50 MiB.

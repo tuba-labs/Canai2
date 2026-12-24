@@ -1,2 +1,0 @@
-KnowledgeStatisticsTest compared omitted supplied IDs with independently reported Lesson IDs.
-Observed: Omitted entries accrued supplies without uses. Four independent uses produced four discoveries and zero supplies.

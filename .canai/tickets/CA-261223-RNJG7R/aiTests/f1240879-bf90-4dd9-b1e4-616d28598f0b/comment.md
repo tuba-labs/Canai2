@@ -1,2 +1,0 @@
-Ran CategoryCardTest, catalog tests and the ticket color override controller scenario.
-Observed: Named colors retained their tints. Explicit purple took precedence, automatic cards followed category changes including #2a3b4c, and uncolored links and timestamp ties kept their existing rules.

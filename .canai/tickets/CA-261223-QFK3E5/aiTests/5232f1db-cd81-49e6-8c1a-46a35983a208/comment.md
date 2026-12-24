@@ -1,2 +1,0 @@
-Reran FormData checks for settings, Investigation, Knowledge and the subtask editor. Reused explicit priority and verdict command checks covering all four arrow keys.
-Observed: Each selected value was submitted once under its expected name. Arrow navigation changed local choices without committing writes. Priority changes and verdicts required explicit activation. Existing filter and save timing was preserved.

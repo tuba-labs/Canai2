@@ -1,7 +1,0 @@
-ticketId: "CA-261224-BPU225"
-id: "c369aff0-72b9-47b5-8a92-333c824ffc0a"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-timestamp: "2026-12-24T18:48:57.9469255Z"
-contextRevision: "fefe151b9a0b6d68d0aa3cd68b3a49ebd64ef60a"

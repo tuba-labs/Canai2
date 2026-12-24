@@ -1,1 +1,0 @@
-Blog announcements contain the public title, status, excerpt and permanent article link with readable plain-text fallback content.

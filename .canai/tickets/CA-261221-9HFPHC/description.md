@@ -1,1 +1,0 @@
-Improve all prompts for brevity. Prompts should be as short as possible without loosing meaning. Prompts should be concise and easy to read both for humans and ai. Bulletpoints are good, long paragraphs bad.

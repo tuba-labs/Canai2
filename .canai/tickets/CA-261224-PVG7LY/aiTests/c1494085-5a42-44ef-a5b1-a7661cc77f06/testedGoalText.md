@@ -1,1 +1,0 @@
-A controlled completion reproduces a late agent reply without a real delay.

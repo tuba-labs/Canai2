@@ -1,2 +1,0 @@
-Injected a disposal failure in GitWorkspaceCleanupIT and simulated interruption after removing retired Git metadata in RetiredWorkspaceTest.
-Observed: A later pass cleared the retired files without changing ticket metadata or touching a replacement checkout. Repeated disposal was harmless.

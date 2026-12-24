@@ -1,2 +1,0 @@
-Executed focused offline unit and automated integration tests against the combined READY revision.
-Observed: All 195 selected tests passed without skips, including the observed regression and representative fresh, resumed, warmed, sibling, nested, repeated, partial, missing, contradictory and reset counter sequences. No live AI calls were required.

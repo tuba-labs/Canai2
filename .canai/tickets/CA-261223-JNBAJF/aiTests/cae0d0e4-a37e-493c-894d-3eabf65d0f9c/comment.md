@@ -1,2 +1,0 @@
-Rendered one and two categories with MockMvc. Tested the disabled button, AI pause and a pause during session renewal in Chrome.
-Observed: One category disabled discovery. Restart protection blocked activation and prevented a POST when the pause arrived during renewal.

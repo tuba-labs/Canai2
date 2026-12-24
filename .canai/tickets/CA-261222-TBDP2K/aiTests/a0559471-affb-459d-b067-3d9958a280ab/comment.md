@@ -1,2 +1,0 @@
-BoardPromptServiceTest exercised all four contracts with populated and empty arrays. KnowledgeStatisticsTest exercised excluded prompt types.
-Observed: Design, Implementation, Resume and Micro accepted usedKnowledge. Other prompt types added no observations.

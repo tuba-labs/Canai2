@@ -1,8 +1,0 @@
-ticketId: "CA-261223-Y7X3FU"
-id: "e624b19b-6391-4f93-854b-b113cdafa02e"
-goalId: "55ae20a8-7ab3-4fce-b908-0ec4fa761c5b"
-implementation:
-  exchange: "ea540262-d1b5-4b2f-9c05-7c9bd92c56d6"
-  source: "f32b1411c0a6ebde4dbbedf48ff2d2a5fbd625c5"
-created: "2026-12-23T19:04:30.8426337Z"
-verdict: "PASSED"

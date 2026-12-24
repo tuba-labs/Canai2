@@ -1,2 +1,0 @@
-Compared all rendered lines with the registration input on the combined revision. Checked the unchanged textarea and FormData in Chrome and typed into the field.
-Observed: Ordered subtasks was editable and contained all 30,000 names in order, starting with Delta, Alpha, Delta and followed by 29,997 Beta entries.

@@ -1,1 +1,0 @@
-A failed discovery request clears the progress indication, displays the existing error feedback and permits retry when eligible.

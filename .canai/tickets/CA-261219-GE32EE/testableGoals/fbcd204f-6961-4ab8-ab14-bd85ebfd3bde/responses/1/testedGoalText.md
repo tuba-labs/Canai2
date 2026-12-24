@@ -1,1 +1,0 @@
-The initial message's channel and timestamp remain available across restarts and are used to thread subsequent updates under the original announcement.

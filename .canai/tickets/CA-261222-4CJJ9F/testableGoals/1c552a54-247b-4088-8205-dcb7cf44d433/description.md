@@ -1,1 +1,0 @@
-A user can send ordinary chat messages and start a fresh interview after stopping an interview.

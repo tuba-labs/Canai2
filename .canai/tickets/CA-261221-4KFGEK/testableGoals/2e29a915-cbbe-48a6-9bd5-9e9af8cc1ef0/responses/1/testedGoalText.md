@@ -1,1 +1,0 @@
-A stale recovery request cannot silently target a different failure after the original ticket changes.

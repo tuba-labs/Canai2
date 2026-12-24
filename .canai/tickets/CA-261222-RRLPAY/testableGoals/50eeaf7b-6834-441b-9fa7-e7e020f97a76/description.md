@@ -1,1 +1,0 @@
-A Dreaming run containing several categories presents a category dropdown with outstanding counts, overall progress and one finding at a time. Users can browse and switch categories without submitting decisions.

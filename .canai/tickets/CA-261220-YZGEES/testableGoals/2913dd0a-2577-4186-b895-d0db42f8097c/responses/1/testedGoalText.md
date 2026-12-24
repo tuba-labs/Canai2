@@ -1,1 +1,0 @@
-The installed runtime remains usable after restarting Canai and is available to Matrix destinations across boards.

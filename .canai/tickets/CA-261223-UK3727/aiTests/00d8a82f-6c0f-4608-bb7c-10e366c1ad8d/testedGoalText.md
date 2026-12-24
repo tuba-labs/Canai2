@@ -1,1 +1,0 @@
-Resuming with an outdated review version is rejected.

@@ -1,1 +1,0 @@
-After successful implementation and verified testing integration, the original Code health ticket enters manual testing with exactly one goal named Full regression test. Normal human feedback, correction and completion remain available.

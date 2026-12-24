@@ -1,1 +1,0 @@
-During a simulated seven-second network interruption, the board retains its last confirmed contents and automatically refreshes after connectivity returns without requiring a page reload.

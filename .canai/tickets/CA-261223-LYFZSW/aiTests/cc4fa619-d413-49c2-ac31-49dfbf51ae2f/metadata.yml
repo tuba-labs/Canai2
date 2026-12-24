@@ -1,8 +1,0 @@
-ticketId: "CA-261223-LYFZSW"
-id: "cc4fa619-d413-49c2-ac31-49dfbf51ae2f"
-goalId: "5de5a729-abd3-404d-a4c5-f6157dd8a444"
-implementation:
-  exchange: "cc2b00db-d896-4a00-a864-55144ddb495d"
-  source: "71673bbf53570db9548a3ea53b1a077064edf747"
-created: "2026-12-23T18:42:39.2325968Z"
-verdict: "PASSED"

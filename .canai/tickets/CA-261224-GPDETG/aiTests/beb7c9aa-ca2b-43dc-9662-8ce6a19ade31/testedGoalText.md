@@ -1,1 +1,0 @@
-The board shows one parent card with progress for the sequence and no separate subtask cards.

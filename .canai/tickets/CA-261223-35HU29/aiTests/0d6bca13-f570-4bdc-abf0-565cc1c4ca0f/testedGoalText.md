@@ -1,1 +1,0 @@
-Testable goals are brief and independently verifiable.

@@ -1,1 +1,0 @@
-Begin investigation opens a fresh draft for the selected board in a new tab, with a unique draft ID on every selection.

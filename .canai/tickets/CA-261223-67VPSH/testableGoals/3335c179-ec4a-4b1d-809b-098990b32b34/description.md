@@ -1,1 +1,0 @@
-Hardcoded AI suggestion mechanisms are removed for actions with equivalent MCP support. Users receive no duplicate suggestions, and browser-only actions remain available.

@@ -1,1 +1,0 @@
-Failed or interrupted compaction reports its outcome, preserves conversation history and restores appropriate actions without recording a false success.

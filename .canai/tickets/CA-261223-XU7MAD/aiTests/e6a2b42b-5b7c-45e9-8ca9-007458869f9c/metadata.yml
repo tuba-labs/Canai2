@@ -1,8 +1,0 @@
-ticketId: "CA-261223-XU7MAD"
-id: "e6a2b42b-5b7c-45e9-8ca9-007458869f9c"
-goalId: "a34f8430-3367-43d1-9247-d923daafc3c2"
-implementation:
-  exchange: "f847cf73-b3b7-431a-b29e-bff31b4f9a98"
-  source: "f3a97e15f158d2f9bf9e8247b247dd3409c4d046"
-created: "2026-12-23T01:56:36.5000762Z"
-verdict: "PASSED"

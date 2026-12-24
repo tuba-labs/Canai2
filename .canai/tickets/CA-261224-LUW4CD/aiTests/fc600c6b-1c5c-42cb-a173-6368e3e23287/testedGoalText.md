@@ -1,1 +1,0 @@
-Existing text-only subtask responses remain valid.

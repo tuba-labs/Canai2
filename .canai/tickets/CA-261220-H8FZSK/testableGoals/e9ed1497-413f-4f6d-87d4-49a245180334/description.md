@@ -1,1 +1,0 @@
-A clean merge with unchanged testing inputs and applicable successful implementation evidence permits reuse without repeating the test suite. Missing evidence does not count as a successful check.

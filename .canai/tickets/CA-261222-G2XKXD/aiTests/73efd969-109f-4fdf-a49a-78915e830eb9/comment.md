@@ -1,2 +1,0 @@
-Checked dark Chrome settings, permissions, registration, ticket details, maintenance and investigation pages plus rendered controller responses.
-Observed: Board workflows omitted server-visit and certificate instructions. Warnings explained unrestricted privileges, permanent deletion and server restart before authorization.

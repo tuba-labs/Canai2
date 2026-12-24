@@ -1,1 +1,0 @@
-Focused checks run for each subtask, with combined verification once and affected Node, browser and targeted manual checks included as applicable.

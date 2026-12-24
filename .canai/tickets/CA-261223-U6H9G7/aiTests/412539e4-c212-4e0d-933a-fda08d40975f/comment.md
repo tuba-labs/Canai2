@@ -1,2 +1,0 @@
-Rejected three revisions with distinct numbered objections and inspected subsequent requests.
-Observed: Each retry included the preceding lost-filter objection. All three objections and agreed improvements reached the deciding investigator.

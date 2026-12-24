@@ -1,2 +1,0 @@
-Interrupted a fixture AI run, simulated failed publication and retried identical and conflicting Git reports.
-Observed: Evidence survived retry. Unconfirmed release stayed active, a reversed decision was refused, identical publication was idempotent and conflicting content was rejected.

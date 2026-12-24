@@ -1,1 +1,0 @@
-Workspaces with unpublished changes, unresolved merges, missing recovery references, active workers or pending recovery operations remain intact.

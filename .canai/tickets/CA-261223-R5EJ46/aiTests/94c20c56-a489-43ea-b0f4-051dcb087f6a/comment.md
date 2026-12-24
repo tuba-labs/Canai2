@@ -1,2 +1,0 @@
-Rendered all five workflows and resumed an investigation with reused category instructions.
-Observed: All required a non-obvious, evidence-backed discovery, its cause and a reusable technique or insight that changes future work.

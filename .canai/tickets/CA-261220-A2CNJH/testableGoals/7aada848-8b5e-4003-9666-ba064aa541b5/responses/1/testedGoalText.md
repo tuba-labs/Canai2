@@ -1,1 +1,0 @@
-Release candidates continue to require full verification, and ordinary merges continue to exclude manual integrations unless explicitly requested.

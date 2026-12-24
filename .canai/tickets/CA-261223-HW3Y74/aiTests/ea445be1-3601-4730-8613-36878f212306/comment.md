@@ -1,2 +1,0 @@
-Tested registration, concurrent and stale submissions, replacement, acceptance, human testing and explicit retry. Followed the linked ticket from the card in Chrome.
-Observed: Both views linked to the same recovery. Concurrent submissions created one ticket and stale submissions were rejected. The original stayed paused until verified acceptance or passing human tests, environment confirmation and explicit Retry.

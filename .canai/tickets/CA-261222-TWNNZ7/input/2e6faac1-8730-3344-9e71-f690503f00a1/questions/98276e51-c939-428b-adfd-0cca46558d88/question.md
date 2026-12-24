@@ -1,1 +1,0 @@
-What should happen to the existing release deployment hook after human approval? I recommend leaving deployment to external automation triggered by the approved tag. This keeps release publication independent of deployment failures and avoids duplicate deployments during recovery.

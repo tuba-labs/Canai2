@@ -1,8 +1,0 @@
-ticketId: "CA-261223-KKBZ7Q"
-id: "a9d9ef11-982d-4be1-a107-41d01d899a96"
-goalId: "bf6ebad7-f4f9-445c-b388-749f927579c1"
-implementation:
-  exchange: "c19be57b-e1ee-4c2d-9c53-deb22a97ac34"
-  source: "3f716cc6fcf4a6a366c3a1cb75378850c6b9ae99"
-created: "2026-12-23T04:04:22.8991744Z"
-verdict: "PASSED"

@@ -1,9 +1,0 @@
-ticketId: "CA-261222-2UPSFM"
-id: "775a066e-684d-4496-9017-c6c3ba5e7a4c"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-22T22:52:46.5852547Z"

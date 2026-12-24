@@ -1,1 +1,0 @@
-While a running ticket delays restart preparation, a newly captured blog report is published and its subscribed announcement is delivered without waiting for that ticket to finish.

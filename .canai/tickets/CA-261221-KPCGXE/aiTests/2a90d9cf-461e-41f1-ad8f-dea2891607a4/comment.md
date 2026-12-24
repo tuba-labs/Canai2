@@ -1,2 +1,0 @@
-Ran BoardUsageTest with missing, corrupt and incompatible summaries, truncated and replaced logs and appended tails. Ran nightly catch-up before and after a simulated restart in UsageYearTest.
-Observed: Invalid summaries rebuilt from logs. One appended record caused one new parse, including after reopening. Catch-up preserved the unchanged summary modification time.

@@ -1,1 +1,0 @@
-Drafts retain template values, attachments and explicit prerequisites.

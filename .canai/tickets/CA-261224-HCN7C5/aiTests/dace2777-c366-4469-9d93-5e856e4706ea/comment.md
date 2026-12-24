@@ -1,2 +1,0 @@
-TicketEventsTest simulated interruption after moving the original active collection into backup and before installing the converted collection.
-Observed: Rerunning migration recovered the missing collection from backup and preserved both active and archived tickets without duplicate imports.

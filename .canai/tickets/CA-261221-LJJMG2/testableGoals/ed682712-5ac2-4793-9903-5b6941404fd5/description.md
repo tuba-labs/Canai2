@@ -1,1 +1,0 @@
-Existing direct links, keyboard navigation, browser history, save actions and validation errors open the appropriate tab. Saving one section preserves unrelated settings.

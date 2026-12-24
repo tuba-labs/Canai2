@@ -1,8 +1,0 @@
-ticketId: "CA-261221-7P62V6"
-id: "d82c4aec-1829-4c71-899e-dcca02657766"
-goalId: "a618cd0d-e7d2-40c4-a4ea-d245aeb70831"
-implementation:
-  exchange: "0439a61d-1c52-4153-bb0c-b3ed460ee42f"
-  source: "57b0a838f6e9fb5616c39a9c5d526740b94eb6ee"
-created: "2026-12-21T15:13:07.6576626Z"
-verdict: "PASSED"

@@ -1,2 +1,0 @@
-Ran the reviewed order controller scenario and exercised review, editor links and registration in Chrome.
-Observed: Suggestions inherited the order settings. No tickets appeared until registration. The edited ticket and its prerequisite kept the intended individual choices.

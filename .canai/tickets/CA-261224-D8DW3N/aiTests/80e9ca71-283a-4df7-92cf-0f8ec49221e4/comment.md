@@ -1,2 +1,0 @@
-Queried a quiet 15-minute interval in TestTimingHistoryTest and selected 15M in Chrome with 130-day-old sample data.
-Observed: The old tests remained visible with zero prompts in the selected interval.

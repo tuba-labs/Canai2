@@ -1,1 +1,0 @@
-A human can filter lessons by category, inspect their originating tickets, edit them and delete them.

@@ -1,1 +1,0 @@
-Board settings provides a Publishing & notifications entry that opens a single page containing development blog publishing and notification destination settings. The general Board settings form no longer duplicates the blog controls.

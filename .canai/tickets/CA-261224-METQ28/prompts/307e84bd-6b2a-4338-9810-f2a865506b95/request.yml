@@ -1,9 +1,0 @@
-ticketId: "CA-261224-METQ28"
-id: "307e84bd-6b2a-4338-9810-f2a865506b95"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-24T19:11:46.2977551Z"

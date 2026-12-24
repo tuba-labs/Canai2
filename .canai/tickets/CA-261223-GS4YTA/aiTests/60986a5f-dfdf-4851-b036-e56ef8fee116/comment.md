@@ -1,2 +1,0 @@
-Counted publications after skips and inspected real Git merge ancestry separately.
-Observed: The verified parent entered Test with one publication. The real merge retained both successful commits in order.

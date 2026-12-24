@@ -1,1 +1,0 @@
-The three MCP tool descriptions clearly distinguish approved product behaviour and requirements from advisory engineering Lessons.

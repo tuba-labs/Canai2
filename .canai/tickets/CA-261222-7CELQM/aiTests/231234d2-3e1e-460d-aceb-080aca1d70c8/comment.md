@@ -1,2 +1,0 @@
-Expanded and collapsed progress in Chrome, opened a second window, reloaded after completion and reopened stored records.
-Observed: Ordered updates remained grouped between messages. An expanded group stayed open during updates and remained available after completion and reload.

@@ -1,2 +1,0 @@
-CategoryIdentityTest compared all other files through two populated renames. Chrome renamed an explicit category. HistoryCheck renamed a survivor.
-Observed: Only the category record changed. Primary and alternate resolution, settings, Product and Lesson IDs and text, and linked files were preserved.

@@ -1,1 +1,0 @@
-Legacy interview rounds, responses without identifiers and failures before agent invocation remain usable.

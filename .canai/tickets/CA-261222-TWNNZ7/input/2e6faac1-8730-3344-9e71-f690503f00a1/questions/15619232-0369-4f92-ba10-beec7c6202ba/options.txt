@@ -1,2 +1,0 @@
-Keep RC approval as the sole release sign-off and supersede the older readiness rule.
-Restore Ready for history as a prerequisite for every included ticket.

@@ -1,1 +1,0 @@
-Given the verified cumulative counters from the 14-second review and its parent, the offline regression fixture records 250,074 new input tokens, zero additional cached input tokens and 130 new output tokens.

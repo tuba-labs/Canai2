@@ -1,1 +1,0 @@
-Persisted statistics remain outside Git and contain no credentials, arguments, response content or raw request data. A statistics storage failure does not change the underlying tool result.

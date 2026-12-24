@@ -1,1 +1,0 @@
-The classifier receives only the permitted ticket text and category catalog, with additional design and interview text when reconsidering scope, and cannot access repository contents or board knowledge.

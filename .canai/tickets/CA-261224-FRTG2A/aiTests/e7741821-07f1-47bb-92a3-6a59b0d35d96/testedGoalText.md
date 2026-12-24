@@ -1,1 +1,0 @@
-Category membership reflects each exchange's knowledge snapshot, including for categories later renamed, merged or removed.

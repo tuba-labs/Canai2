@@ -1,1 +1,0 @@
-With automatic registration disabled, users retain the existing review and editing workflow, with their order settings preselected on generated suggestions.

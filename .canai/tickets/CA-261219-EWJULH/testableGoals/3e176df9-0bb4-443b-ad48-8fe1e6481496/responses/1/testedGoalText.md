@@ -1,1 +1,0 @@
-Separate questions, retries, tickets and boards cannot accidentally share advice conversations.

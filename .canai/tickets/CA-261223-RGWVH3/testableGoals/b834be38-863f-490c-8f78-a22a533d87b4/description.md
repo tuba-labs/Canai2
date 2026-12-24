@@ -1,1 +1,0 @@
-A free-text answer with an explicit nonblank default records agreement when unchanged and disagreement when changed. Blank defaults, missing defaults and optional suggestions alone produce no comparison.

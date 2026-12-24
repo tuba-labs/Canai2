@@ -1,8 +1,0 @@
-ticketId: "CA-261223-HTTUAE"
-id: "f5cf06d8-81ab-4178-bec4-e9758be9f313"
-goalId: "a2e5234e-b222-4ef8-b2b2-7d753b3a0b6e"
-implementation:
-  exchange: "5a9d183c-fe32-45c6-adcc-5f56845a8992"
-  source: "b7a618819a52d36631ba65f14e6b2400eb02e754"
-created: "2026-12-23T23:41:08.2159916Z"
-verdict: "PASSED"

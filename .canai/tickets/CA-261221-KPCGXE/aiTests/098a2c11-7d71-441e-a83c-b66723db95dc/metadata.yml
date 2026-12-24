@@ -1,8 +1,0 @@
-ticketId: "CA-261221-KPCGXE"
-id: "098a2c11-7d71-441e-a83c-b66723db95dc"
-goalId: "9f2a4d8d-b439-4043-a4f2-df853e958ed8"
-implementation:
-  exchange: "6285608c-70e1-4723-af58-80e1d7d01b34"
-  source: "23449eaa1513e2c7b88c0d66b2cb27546a0994d7"
-created: "2026-12-21T17:34:04.784436Z"
-verdict: "PASSED"

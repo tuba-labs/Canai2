@@ -1,1 +1,0 @@
-The agreed benchmark measurements are displayed consistently over the selected period. Any selected agent activity or parallelism comparisons use observations from the corresponding resource measurement periods.

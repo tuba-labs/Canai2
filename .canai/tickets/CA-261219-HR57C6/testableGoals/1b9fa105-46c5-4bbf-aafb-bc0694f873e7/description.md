@@ -1,1 +1,0 @@
-Rendered workflow prompts that permit blocking questions instruct the agent to provide useful alternatives, recommendations and reasoning where justified.

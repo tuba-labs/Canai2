@@ -1,8 +1,0 @@
-ticketId: "CA-261223-82PWUX"
-id: "10d9f065-baaa-47c5-935b-e045c588058d"
-goalId: "ae4cc589-4cae-4e02-9608-f4edba7fe8dc"
-implementation:
-  exchange: "91d40e52-66d1-4e1e-882c-6879f55faf03"
-  source: "e75050a983b9b85e71667f5db3cabe3c61ba55f2"
-created: "2026-12-23T02:17:00.1461608Z"
-verdict: "PASSED"

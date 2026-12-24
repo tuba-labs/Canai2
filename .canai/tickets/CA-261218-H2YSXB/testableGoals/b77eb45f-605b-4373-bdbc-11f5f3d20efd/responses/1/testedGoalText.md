@@ -1,1 +1,0 @@
-Interrupted ticket transactions, execution leases, private conversations and verbose logs are absent from published board snapshots.

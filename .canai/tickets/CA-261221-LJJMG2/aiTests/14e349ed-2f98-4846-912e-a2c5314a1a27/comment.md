@@ -1,2 +1,0 @@
-Ran controlled-clock MCP and maintenance tests, hook success persistence tests and coverage checks.
-Observed: Passive checks reused results through the shared interval. Shortening it affected the next check. Explicit MCP inspection reached Git immediately, branch changes invalidated stale evidence, and hook invalidation scheduled coverage on the next dispatch.

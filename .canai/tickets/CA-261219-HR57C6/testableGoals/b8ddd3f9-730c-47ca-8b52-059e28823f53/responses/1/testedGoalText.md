@@ -1,1 +1,0 @@
-A question requiring a personal preference can explain the alternatives without asserting an unsupported recommendation.

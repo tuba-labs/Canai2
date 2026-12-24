@@ -1,2 +1,0 @@
-Exercised examined file changes, nested instructions, monitored documentation additions and removals, approved Product additions and an outdated criteria fingerprint.
-Observed: Each relevant change triggered fresh discovery. Subsequent unchanged checks reused the completed result.

@@ -1,1 +1,0 @@
-Agents can identify the indexed revision and inspect ticket-specific changes directly. Disabled, failed or unavailable indexing does not prevent normal ticket execution or investigation.

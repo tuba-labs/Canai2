@@ -1,2 +1,0 @@
-Saved through the browser form, checked the redirect and reloaded after each save. BoardSettingsManagerTest also reopened the settings store.
-Observed: Write/read-only/lease values remained 11/5/1, 50/5/1, 50/11/1, 50/50/10 and 11/50/10 after their respective reloads.

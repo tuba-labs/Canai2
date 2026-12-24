@@ -1,1 +1,0 @@
-Historical tickets remain supported without requiring migration.

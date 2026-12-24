@@ -1,2 +1,0 @@
-Interrupted scheduled discovery during handover, agent upgrade and shutdown. Reopened successive owners and exercised interval expiry.
-Observed: Successive owners retained the original interruption time without immediately invoking AI. Automatic discovery resumed after the interval expired.

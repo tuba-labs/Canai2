@@ -1,1 +1,0 @@
-Preparation measurements preserve existing elapsed and active time totals without double counting workflow overhead, harness execution or resource waits.

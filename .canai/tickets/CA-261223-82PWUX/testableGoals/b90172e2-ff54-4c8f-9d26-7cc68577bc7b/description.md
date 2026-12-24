@@ -1,1 +1,0 @@
-Selecting a YOLO template immediately displays the existing unrestricted-access warning.

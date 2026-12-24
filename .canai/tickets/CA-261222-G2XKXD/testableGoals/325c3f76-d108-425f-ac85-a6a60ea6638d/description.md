@@ -1,1 +1,0 @@
-A remote board user can create, view, edit and manage YOLO tickets, access their attachments, mark them Ready, review plans, submit feedback and complete the existing testing and acceptance workflow.

@@ -1,9 +1,0 @@
-ticketId: "CA-261216-AYDVDJ"
-id: "9e585619-a191-35bd-b8bc-eea8222f0d52"
-source: "85450ad9d8a9dac3f99d45f1416b6b439e26b662"
-inputs:
-  sourceBranch: "canai/CA-261216-AYDVDJ"
-  source: "85450ad9d8a9dac3f99d45f1416b6b439e26b662"
-  targetBranch: "test"
-  target: "47c200b57ab4a53a58b2a5bb3ca580b077c64c03"
-verified: "7881e1bdf89bf7614ff24dc6c011240f20a0248a"

@@ -1,9 +1,0 @@
-ticketId: "CA-261219-2DPK7V"
-id: "92a54b07-050e-3e58-b0f2-fb6776af7b61"
-source: "25d3942c4fc1baa2b2babb49cfcc0b06bf3a0e95"
-inputs:
-  sourceBranch: "canai/CA-261219-2DPK7V"
-  source: "25d3942c4fc1baa2b2babb49cfcc0b06bf3a0e95"
-  targetBranch: "test"
-  target: "7b089f9517fafdfbbafe09f0a2788ec4aa83f653"
-verified: "1be78fb1b759c77aa016f460ab4c976fe9ac9f83"

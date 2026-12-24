@@ -1,1 +1,0 @@
-Issue a prompt, rename its category, then create a different category using the previous name. The new category receives a fresh UUID and inherits no links or settings. A reply to the earlier prompt still refers to the original category, and the running ticket can finish.

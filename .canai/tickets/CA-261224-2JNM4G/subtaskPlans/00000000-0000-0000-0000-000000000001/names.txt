@@ -1,7 +1,0 @@
-Return editable drafts in the reply for single tickets, breakdowns and Sequential discovery without requiring stage_ticket_drafts. Preserve template values, attachments and explicit prerequisites.
-Return the automatic creation plan, numeric ticket estimate, proposed scope for approval and prerequisite assignments as structured data. Remove reliance on propose_backlog_plan and the first line of Markdown.
-Return each creation batch, remaining work and completion flag in the reply. Have Canai validate and register approved batches without submit_ticket_batch, preserving numbering and cross-batch dependencies.
-Return bounded backlog edits in the reply. Have Canai apply them through existing services within the approved targets, values and cumulative limit, without requiring edit_backlog_ticket.
-Inline selected Product facts in full. Supply IDs and summaries for all other selected Product entries and Lessons. Let the AI decide whether to fetch full text at the pinned revision across ticket and investigation prompts.
-Give Sequential item outcomes and batch continuation explicit structured results. Replace the failed SUBTASK_BATCH convention and reliance on refresh_testing for final decisions. Preserve multiple items per run, per-item checkpoints, no-change handling, corrections, retries and skips.
-Collect AI goal results once per verified revision through the reply contract. Have Canai validate that evidence before publication and reuse it for handoff and recovery. Preserve human review for failures and reassessment when testing advances.

@@ -1,1 +1,0 @@
-With Knowledge enabled, the selected category shows “Discover domain knowledge about this category” even if it has no entries. It is usable on narrow screens and does not submit or overwrite the category editor.

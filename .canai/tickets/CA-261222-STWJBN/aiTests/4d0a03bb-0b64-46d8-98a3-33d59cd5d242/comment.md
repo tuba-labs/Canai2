@@ -1,2 +1,0 @@
-Ran upgrades with both a legacy hook receipt missing branch and origin and a board-managed installation.
-Observed: The hook upgrade completed without managed.json. The managed installation also detected and replaced its old agent using its existing binding.

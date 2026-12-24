@@ -1,2 +1,0 @@
-Ran repeated cleanup against 298 temporary releases using the final bundled script. Reused the passing Windows integration covering ordinary, overlapping, repeated and scheduled deployments.
-Observed: Cleanup retained the active application and distinct agent JARs. Repeated cleanup preserved both. Only the active application JAR remained after the agent moved to that release, with no rollback-only copy.

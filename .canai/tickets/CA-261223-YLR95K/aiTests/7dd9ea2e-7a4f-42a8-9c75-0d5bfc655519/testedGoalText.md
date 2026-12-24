@@ -1,1 +1,0 @@
-After unconfirmed delivery, refreshing the conversation does not resubmit the message.

@@ -1,2 +1,0 @@
-Submitted and reloaded Board settings in MockMvc, compared two boards and checked all four rendered placements in Chrome.
-Observed: Show whip started checked. Unchecking persisted, removed the button and reaction data on the next poll and left the other board enabled. Each enabled layout showed one button.

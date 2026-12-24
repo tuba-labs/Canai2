@@ -1,2 +1,0 @@
-CategoryHistoryTest reversed multi-category assignment order, recorded uncategorized Lessons and replayed exchanges.
-Observed: Both assignment orders selected the same UUID. Uncategorized observations shared their dedicated deterministic identity. Each entry retained exactly three supplied observations across the three exchanges.

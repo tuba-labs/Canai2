@@ -1,1 +1,0 @@
-Boards without a saved restart behaviour default to Drain current work.

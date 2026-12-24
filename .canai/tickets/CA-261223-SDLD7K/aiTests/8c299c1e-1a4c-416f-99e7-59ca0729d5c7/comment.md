@@ -1,2 +1,0 @@
-Renamed ui to UI with unsaved color and instructions in Chrome, reloaded and typed ui in ticket autocomplete.
-Observed: Both edits stayed in the editor without being saved. UI remained selected on reload with saved settings and appeared once in each list.

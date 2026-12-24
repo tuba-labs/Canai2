@@ -1,1 +1,0 @@
-The investigation identifies the last successful website update and explains the failure using remote revision history, publishing records and available GitHub Actions evidence, explicitly addressing whether remote changes were retrieved.

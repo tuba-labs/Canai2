@@ -1,1 +1,0 @@
-Repeated scheduled checks with unchanged relevant inputs reuse previous results without another AI invocation. Unrelated source commits preserve reuse, while relevant instruction, documentation or Knowledge changes cause fresh assessment.

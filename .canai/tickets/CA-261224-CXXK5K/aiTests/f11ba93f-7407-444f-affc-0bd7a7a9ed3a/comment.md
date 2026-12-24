@@ -1,2 +1,0 @@
-Entered an unsaved ticket title in Chrome, opened each action and checked the original tab after closing each destination.
-Observed: The original registration address and entered title remained unchanged after every selection. New tabs had no opener reference.

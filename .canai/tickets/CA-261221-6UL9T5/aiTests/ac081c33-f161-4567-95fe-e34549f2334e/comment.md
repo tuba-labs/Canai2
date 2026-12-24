@@ -1,2 +1,0 @@
-Checked harness requests and MCP authorization in InstructionReviewTest and reused the unchanged GitSkillsIT pinned repository scenario.
-Observed: The configured design engine received read-only access and the pinned Knowledge revision. Dirty edits left Git HEAD and reviewed content unchanged.

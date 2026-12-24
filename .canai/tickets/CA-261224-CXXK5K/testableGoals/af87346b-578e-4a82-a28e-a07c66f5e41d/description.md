@@ -1,1 +1,0 @@
-All four actions target the board whose menu was opened, even when another board is active.

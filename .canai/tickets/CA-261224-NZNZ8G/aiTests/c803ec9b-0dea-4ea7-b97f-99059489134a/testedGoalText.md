@@ -1,1 +1,0 @@
-Existing binary sequence and discussion transcript generation and downloads continue to work.

@@ -1,1 +1,0 @@
-Depends on cost. If it is cheap to publish update update every time an goal is passed and when moved to history, if expensive just update when moved to history

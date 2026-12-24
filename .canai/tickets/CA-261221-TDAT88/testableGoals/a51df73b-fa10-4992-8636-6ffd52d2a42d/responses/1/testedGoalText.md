@@ -1,1 +1,0 @@
-The documented recovery procedure explains how to verify successful public deployment and maintain remote website customizations across future publishing updates.

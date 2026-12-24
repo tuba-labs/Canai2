@@ -1,1 +1,0 @@
-When the user corrects an assumption or supplies relevant evidence, the AI can acknowledge it briefly, adjust its investigation and incorporate the correction into its final answer.

@@ -1,1 +1,0 @@
-An approval or significant publication update replies to the correct original Matrix event, while tests and operational alerts remain standalone.

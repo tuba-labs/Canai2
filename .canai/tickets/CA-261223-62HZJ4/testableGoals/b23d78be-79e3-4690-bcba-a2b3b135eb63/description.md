@@ -1,1 +1,0 @@
-A candidate can capture an attachment larger than the test process’s available heap using a bounded-memory fixture.

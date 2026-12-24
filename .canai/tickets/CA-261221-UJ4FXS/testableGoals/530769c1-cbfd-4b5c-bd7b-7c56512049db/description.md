@@ -1,1 +1,0 @@
-A failed push leaves the verified merge checkpoint intact and clearly identifies publication as the outstanding operation.

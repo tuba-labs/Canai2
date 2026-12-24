@@ -1,1 +1,0 @@
-Ticket content cannot trigger unintended Slack mentions, and no credentials appear in delivery diagnostics.

@@ -1,2 +1,0 @@
-Reran suggestion, context picker, creation, prompt reference, Knowledge and category dialog keyboard checks. Reused the unchanged general dialog and refreshed-opener scenarios.
-Observed: Dialogs exposed visible headings as accessible names and focused the appropriate field, reading heading or safe action. Escape restored the opener or its replacement. The context picker returned to Add context or the composer according to its entry point.

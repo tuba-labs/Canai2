@@ -1,1 +1,0 @@
-Rework accepts the expected pending merge or an already incorporated testing revision, preserves unresolved conflicts for the AI and rejects an inconsistent merge target before agent startup.

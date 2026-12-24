@@ -1,1 +1,0 @@
-Active workers and unanswered interviews prevent automatic refresh. Dirty workspaces and unresolved conflicts retain their contents and produce actionable explanations.

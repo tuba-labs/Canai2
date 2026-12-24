@@ -1,9 +1,0 @@
-ticketId: "CA-261216-PLT56C"
-id: "a7d93846-cc0f-4f5e-88fb-fe93de695d58"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-  effort: "HIGH"
-timestamp: "2026-12-17T00:23:43.4143607Z"

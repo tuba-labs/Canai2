@@ -1,2 +1,0 @@
-Ran direct merge, discovery and investigation conflict tests and checked required resolution controls in Chrome.
-Observed: Unresolved conflicts blocked approval. Direct merge kept the destination instructions and #abcdef. Investigation saved the agreed instructions and #318fbe.

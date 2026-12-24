@@ -1,1 +1,0 @@
-When warnings and blocking issues coexist, the interface distinguishes them and enables the release action once all blocking issues are resolved, even if warnings remain.

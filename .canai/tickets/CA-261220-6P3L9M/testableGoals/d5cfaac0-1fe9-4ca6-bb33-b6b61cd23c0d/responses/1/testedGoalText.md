@@ -1,1 +1,0 @@
-A ticket whose current merge commit is absent from the successful hook revision remains unmarked, even if it entered Manual test earlier.

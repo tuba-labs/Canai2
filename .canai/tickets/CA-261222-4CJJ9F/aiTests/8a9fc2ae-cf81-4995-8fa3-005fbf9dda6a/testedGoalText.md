@@ -1,1 +1,0 @@
-Stopping an interview never initiates ticket drafting or creation.

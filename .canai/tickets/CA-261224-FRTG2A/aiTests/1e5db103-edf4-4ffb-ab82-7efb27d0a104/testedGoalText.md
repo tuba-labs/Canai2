@@ -1,1 +1,0 @@
-Rollover keeps each category file within the 50 MiB board synchronization limit and the complete history synchronizable.

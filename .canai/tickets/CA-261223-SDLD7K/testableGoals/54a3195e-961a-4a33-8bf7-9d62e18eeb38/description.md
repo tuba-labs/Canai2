@@ -1,1 +1,0 @@
-With only one category, verify that Rename appears beside its name and opens a dialog following the Create pattern with the current name prefilled and Rename and Cancel actions. Change the proposed name and cancel. Saved data and unsaved color and instruction edits remain untouched.

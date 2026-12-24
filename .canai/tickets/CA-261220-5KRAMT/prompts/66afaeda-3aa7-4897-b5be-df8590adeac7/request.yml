@@ -1,9 +1,0 @@
-ticketId: "CA-261220-5KRAMT"
-id: "66afaeda-3aa7-4897-b5be-df8590adeac7"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-20T13:32:03.0300464Z"
-contextRevision: "1363d7741aa72ca6eeaf4cbcc415967fa012aaa0"

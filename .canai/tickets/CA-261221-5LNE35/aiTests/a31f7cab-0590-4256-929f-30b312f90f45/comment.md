@@ -1,2 +1,0 @@
-Ran the chronological statistics controller test and used an isolated fixture to persist two preparation samples through the ticket store, refreshing the board between writes.
-Observed: The report went from empty to showing 2345 ms and then displayed both the original 2345 ms and new 4567 ms measurements.

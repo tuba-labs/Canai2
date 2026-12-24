@@ -1,2 +1,0 @@
-Opened the rendered creation form in Chrome and ran the existing ticket editor, engine choice and single-choice browser tests.
-Observed: Ticket type, priority and maintenance scope retained five, four and six native radio segments respectively. The browser regression cases also confirmed two-choice groups and the six-choice threshold.

@@ -1,2 +1,0 @@
-Ran JavaScript regressions including four Chrome fixtures, focused Maven checks and keyboard tests.
-Observed: 109 JavaScript tests passed without skips, covering delays, duplicates, failures, cancellation and background recovery.

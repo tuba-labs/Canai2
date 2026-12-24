@@ -1,1 +1,0 @@
-On narrow screens, wrapped or stacked segments retain equal dimensions across rows.

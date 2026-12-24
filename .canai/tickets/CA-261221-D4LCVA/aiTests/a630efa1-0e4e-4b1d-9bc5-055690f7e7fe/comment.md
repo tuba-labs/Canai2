@@ -1,2 +1,0 @@
-Narrowed and cleared selections on a resumed thread and exercised stopped, failed and retried messages in InvestigationPromptTest.
-Observed: The next request replaced prior guidance or explicitly cleared it, omitted removed content and preserved earlier turns. Uncertain attempts did not suppress a refresh.

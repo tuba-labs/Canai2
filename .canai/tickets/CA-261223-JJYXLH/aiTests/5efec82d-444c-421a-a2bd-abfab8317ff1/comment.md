@@ -1,2 +1,0 @@
-Copied ticket history to another registration and attempted to reuse the original queued approval after a simulated crash.
-Observed: The copy lacked local permission and could not execute. The original receipt was spent and recovery made no second installer call.

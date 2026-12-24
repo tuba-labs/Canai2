@@ -1,1 +1,0 @@
-Updating a saved bot token updates access for all linked destinations while preserving their individual channel IDs, subscriptions and delivery preferences.

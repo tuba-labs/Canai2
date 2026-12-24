@@ -1,1 +1,0 @@
-A single-ticket investigation with an explicitly requested existing prerequisite produces a structured dependency and displays it preselected during review.

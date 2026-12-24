@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Resolved TokenUsage.java conflict, preserving testing’s cumulative usage calculations and adding uncached input calculation. Verified merge refs. Maven tests passed (504 passed, 1 skipped). Zero Checkstyle violations. Git index writes restricted. Resolved file left for Canai to stage and commit.","commits":[]}

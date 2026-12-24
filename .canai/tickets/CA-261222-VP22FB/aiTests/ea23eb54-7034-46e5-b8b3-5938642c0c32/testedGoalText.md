@@ -1,1 +1,0 @@
-Switching publishing repositories does not copy historical content or trigger standalone-to-integrated migration. Existing source-repository publishing and its supported integration modes continue to work.

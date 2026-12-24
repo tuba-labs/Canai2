@@ -1,9 +1,0 @@
-ticketId: "CA-261223-VTYGJB"
-id: "d0ace929-d1a3-459c-97af-88c98370171a"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-23T02:19:54.1416866Z"

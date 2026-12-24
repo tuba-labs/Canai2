@@ -1,1 +1,0 @@
-Multiple testing commits published between scheduled checks result in one successful deployment containing the latest revision. Per-ticket testing transitions no longer trigger immediate deployment for the migrated installation.

@@ -1,1 +1,0 @@
-Board polling updates placement and available actions when dependency evidence changes without a ticket metadata change.

@@ -1,1 +1,0 @@
-Browsers without shared-worker support continue receiving investigation updates through snapshot polling and recover from transient failures.

@@ -1,1 +1,0 @@
-Sending advice messages never saves or skips an answer, queues a retry, starts implementation or changes the ticket's workflow stage.

@@ -1,1 +1,0 @@
-An empty knowledge category can be deleted while an unrelated ticket operation holds the board index read lock, without a busy-board error or manual retry.

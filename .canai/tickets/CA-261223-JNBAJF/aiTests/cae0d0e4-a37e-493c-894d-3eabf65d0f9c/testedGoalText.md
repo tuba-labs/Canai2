@@ -1,1 +1,0 @@
-Discovery remains unavailable when fewer than two categories exist or AI requests are blocked by restart protection.

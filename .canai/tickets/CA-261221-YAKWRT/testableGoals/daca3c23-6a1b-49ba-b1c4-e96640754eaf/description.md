@@ -1,1 +1,0 @@
-Managing skills leaves Product knowledge, Lessons, Category instructions and personal or system skills unchanged.

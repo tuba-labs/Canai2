@@ -1,8 +1,0 @@
-ticketId: "CA-261223-5G5V93"
-id: "2e063ecc-7507-4885-a8fc-e7b10e845037"
-goalId: "af272f52-643d-4589-8485-70a7cff93655"
-implementation:
-  exchange: "092df995-f03f-4e4b-83e9-d617eaae6712"
-  source: "4addcaa44c14442856898d2aade99e87d2e9695b"
-created: "2026-12-23T01:31:29.6747015Z"
-verdict: "PASSED"

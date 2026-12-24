@@ -1,1 +1,0 @@
-A ticket entering Manual test produces one sound per testing iteration, including when it returns after rework.

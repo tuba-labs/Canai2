@@ -1,2 +1,0 @@
-Reran CLI, repository preparation, streaming, compaction, cancellation, investigation isolation, review restart and agent recovery scenarios, including both merged investigation entry points.
-Observed: Forks retained distinct identities. Reviews preserved the original chat. Repository preparation injected context without submitting a model turn. Both entry points saved investigations only after the first accepted message.

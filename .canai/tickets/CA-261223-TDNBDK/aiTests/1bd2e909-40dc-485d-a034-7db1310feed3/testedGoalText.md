@@ -1,1 +1,0 @@
-Three approvals, one disagreement and two skipped questions produce four comparable decisions, 75% approval and 25% disagreement.

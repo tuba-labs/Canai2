@@ -1,1 +1,0 @@
-A running ticket identifies the current row and shows each row’s status and attempt count.

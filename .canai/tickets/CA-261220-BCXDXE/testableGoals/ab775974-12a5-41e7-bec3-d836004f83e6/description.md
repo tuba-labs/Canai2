@@ -1,1 +1,0 @@
-New ticket workers, dependency verification and unrelated background jobs remain blocked during restart preparation.

@@ -1,2 +1,0 @@
-Exercised refresh_testing through the MCP controller and the sequential worker with registered image references.
-Observed: Intermediate complete and no_change actions accepted references and saved the selected screenshots with their attempts.

@@ -1,2 +1,0 @@
-Ran Board setup, ticket feedback, registration, integration settings and Investigation recovery tests, including multipart rejection and stale feedback versions.
-Observed: Safe branch, discovery, ticket creation, interview, comment and goal edits survived recoverable failures. Stale drafts were excluded. Credentials and sensitive upload details were absent from restored feedback, and required file re-entry was explained.

@@ -1,1 +1,0 @@
-Subtask rows remain read-only but expandable in Running, Test and Done.

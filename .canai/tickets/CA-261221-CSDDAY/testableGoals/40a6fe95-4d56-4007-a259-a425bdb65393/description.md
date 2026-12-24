@@ -1,1 +1,0 @@
-An ambiguous request produces at most four focused questions per round, explaining relevant trade-offs and giving evidence-based recommendations where appropriate.

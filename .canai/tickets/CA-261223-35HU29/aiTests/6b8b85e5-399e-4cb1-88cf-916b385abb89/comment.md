@@ -1,2 +1,0 @@
-TicketDraftPromptTest rendered both bundled prompts through BoardPromptService with CSV export notes.
-Observed: Both asked for a concise description starting with the desired outcome in one sentence, short constraint bullets and no repetition or unnecessary background.

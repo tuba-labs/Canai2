@@ -1,2 +1,0 @@
-BoardSynchronizationTest queued sync behind the catalog monitor during a failed removal and a successful retry using a mock history service.
-Observed: Both sync workers finished within the timeout. The failed attempt produced no checkpoint. The next checkpoint saw both moved entries, only the destination category and no removal journal.

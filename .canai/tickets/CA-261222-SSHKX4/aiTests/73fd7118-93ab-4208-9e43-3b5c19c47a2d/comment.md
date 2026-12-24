@@ -1,2 +1,0 @@
-Exercised two scheduler passes with native indexing, changed branches in CodebaseMemoryTest and exported the real testing target by commit.
-Observed: The second revision removed an obsolete dependency. Branch changes invalidated the previous result and indexed the new tip. The exported tree contained project files and excluded ticket-only code and board data.

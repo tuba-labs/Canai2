@@ -1,1 +1,0 @@
-Show progress, prevent duplicate submissions and report the result with a route to review. Distinguish no new findings from a failed run. The action is unavailable when Knowledge is disabled.

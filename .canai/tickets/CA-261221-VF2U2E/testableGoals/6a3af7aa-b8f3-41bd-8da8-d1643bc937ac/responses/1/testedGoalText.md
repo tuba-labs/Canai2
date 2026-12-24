@@ -1,1 +1,0 @@
-An unresolved Dreaming regression offers Update knowledge, Fix regression, Dismiss finding and Start investigation. The previous Acknowledge action is absent.

@@ -1,1 +1,0 @@
-Dialogs announce their visible headings, start with appropriate focus and return focus on close. The context picker returns focus to Add context or the composer according to how it opened.

@@ -1,9 +1,0 @@
-ticketId: "CA-261222-DMUFR6"
-id: "0f00edfa-6c00-47fb-bd22-e465299ba212"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-22T00:57:34.7733526Z"

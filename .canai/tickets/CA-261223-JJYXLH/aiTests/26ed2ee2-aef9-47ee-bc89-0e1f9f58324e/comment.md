@@ -1,2 +1,0 @@
-Tested bad downloads, damaged cache, incorrect executable version, altered installed bytes and successful offline installation. Ran CodebaseMemoryTest separately within the same suite.
-Observed: Corrupt bytes and wrong versions failed. Success left only the archive and verified executable in the fixture. Existing indexing behavior passed its regression test.

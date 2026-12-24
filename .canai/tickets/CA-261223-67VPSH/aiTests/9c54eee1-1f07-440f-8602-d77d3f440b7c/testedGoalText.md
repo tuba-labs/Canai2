@@ -1,1 +1,0 @@
-Previously saved investigations, ticket suggestions and knowledge decisions remain readable, and existing human-only workflow decisions cannot be bypassed by an approved plan.

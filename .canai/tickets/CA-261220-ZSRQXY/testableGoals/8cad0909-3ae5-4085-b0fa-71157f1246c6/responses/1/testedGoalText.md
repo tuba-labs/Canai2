@@ -1,1 +1,0 @@
-Connection validation handles encrypted rooms and explicitly permitted unencrypted rooms without posting messages or requesting access to unrelated rooms.

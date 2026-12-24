@@ -1,1 +1,0 @@
-Two destinations sharing a Matrix sender can use different verification policies. Enabling the option on one leaves the other destination and the sender’s saved trusted fingerprints unchanged.

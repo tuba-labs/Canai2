@@ -1,1 +1,0 @@
-A valid category merge succeeds on the first submission while an unrelated ticket read remains open, without a busy-board error or manual retry.

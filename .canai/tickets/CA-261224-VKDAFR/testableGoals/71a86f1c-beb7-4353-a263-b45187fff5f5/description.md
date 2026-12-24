@@ -1,1 +1,0 @@
-With sharing enabled, a fresh registration against the same remote restores saved board settings and renders the customized prompts. Source, testing and release branches are unchanged.

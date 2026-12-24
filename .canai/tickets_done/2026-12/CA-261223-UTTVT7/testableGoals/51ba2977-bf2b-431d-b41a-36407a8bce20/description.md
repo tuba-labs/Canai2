@@ -1,1 +1,0 @@
-The catalog resolves the existing ui-design directory to a skill named exactly ui-design, with the same description and instructions.

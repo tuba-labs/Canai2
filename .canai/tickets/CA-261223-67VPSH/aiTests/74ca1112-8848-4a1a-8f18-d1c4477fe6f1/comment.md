@@ -1,2 +1,0 @@
-Controller and ledger tests attempted writes before approval, after closure, on another board or investigation, outside the approved scope and beyond the shared limit.
-Observed: The server rejected unauthorized calls, a new target, an unapproved priority, altered prerequisite assignments and excess batches. Edits could not consume the slots needed by assigned tickets.

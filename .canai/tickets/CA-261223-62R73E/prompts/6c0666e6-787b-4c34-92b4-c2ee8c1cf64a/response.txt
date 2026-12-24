@@ -1,1 +1,0 @@
-{"outcome":"escalate","reason":"The eight cache settings currently control expiry intervals only. Adding working “Empty now” buttons requires cache invalidation actions and changes application behavior. Standard implementation is required. Preserve the existing settings and pinned checkout. No edits, tests or publication performed.","usedKnowledge":[]}

@@ -1,1 +1,0 @@
-Concurrent installation requests from multiple boards share one installation run and report consistent progress.

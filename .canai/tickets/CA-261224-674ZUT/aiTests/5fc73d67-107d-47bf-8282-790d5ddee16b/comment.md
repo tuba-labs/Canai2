@@ -1,2 +1,0 @@
-Checked submitted FormData, Dashboard parameter changes, Ready for RC filtering and existing ticket editor and settings scenarios.
-Observed: Selected values were submitted once, disabled fields remained excluded, Dashboard filters refreshed on change, and RC filtering displayed the expected cards. Existing editor and settings scenarios passed.

@@ -1,1 +1,0 @@
-Invalid image references and images that fail existing ownership, format or size checks are rejected.

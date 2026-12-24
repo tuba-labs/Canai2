@@ -1,1 +1,0 @@
-Successful calls, tool-level errors and execution exceptions are each counted exactly once. Initialization, tools/list, rejected authentication and catalog views leave invocation counts unchanged.

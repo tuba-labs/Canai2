@@ -1,1 +1,0 @@
-The review interface remains usable on desktop and narrow screens, and disabling Knowledge continues to prevent Dreaming execution and knowledge mutations while retaining existing review history.

@@ -1,1 +1,0 @@
-An unaccepted recommendation can be reopened from its original reply after dismissal, later conversation turns and page reload without another AI invocation.

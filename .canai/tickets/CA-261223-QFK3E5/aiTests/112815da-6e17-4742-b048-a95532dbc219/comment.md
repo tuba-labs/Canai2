@@ -1,2 +1,0 @@
-Reran registration and Investigation controller suites plus merged editor recovery. Reused setup, feedback, integration settings, multipart rejection and stale-version coverage.
-Observed: Recoverable failures retained safe branch, discovery, ticket creation, interview, comment and goal edits. Stale drafts were excluded. Restored server data excluded credentials and sensitive uploads, with file re-entry explained where required.

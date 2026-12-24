@@ -1,1 +1,0 @@
-Verify that the downloadable setup package includes the same updated homepage, article integration and workflow as automatic installation.

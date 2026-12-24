@@ -1,1 +1,0 @@
-The user can send text alone, attachments alone or both during active work. The AI can inspect newly supplied files, and ordinary upload validation and attachment reference rules remain enforced.

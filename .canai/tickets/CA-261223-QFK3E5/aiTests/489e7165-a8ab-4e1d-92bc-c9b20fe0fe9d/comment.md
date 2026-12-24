@@ -1,2 +1,0 @@
-Reran grouped settings validation, prompt editing, Investigation errors and subtask server rejection mapping. Reused native validation, streamed setup errors and unrelated-alert scenarios.
-Observed: Affected sections opened, errors appeared beside their controls and existing help remained associated. Focus reached the first invalid control after unlocking. Correction cleared stale errors while unrelated alerts and form-level failures remained separate.

@@ -1,1 +1,0 @@
-Interrupt a merge and verify that recovery leaves no partial changes or duplicate UUID ownership.

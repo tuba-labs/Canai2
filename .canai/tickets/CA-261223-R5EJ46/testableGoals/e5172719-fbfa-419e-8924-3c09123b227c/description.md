@@ -1,1 +1,0 @@
-Each workflow permits and encourages an empty Lesson result when no qualifying discovery exists, without redirecting unqualified findings into Product knowledge.

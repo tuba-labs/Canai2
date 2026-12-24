@@ -1,1 +1,0 @@
-Outdated recommendations require renewed review before application. Repeating a completed confirmation cannot apply the same change twice.

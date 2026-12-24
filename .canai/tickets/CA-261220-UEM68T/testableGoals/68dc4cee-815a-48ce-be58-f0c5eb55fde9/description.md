@@ -1,1 +1,0 @@
-Managed MCP calls remain usable across application handover with their original board scope and access restrictions. Held resource leases and queued requests retain their capacity and ordering across the restart.

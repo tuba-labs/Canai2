@@ -1,2 +1,0 @@
-BoardProblemLookupTest read successive one-item pages and counted calls to the integrity source.
-Observed: The first page pointed to offset 1 and the last had no next offset. The scan count remained one.

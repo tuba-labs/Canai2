@@ -1,2 +1,0 @@
-Changed results after preparation, polled the board and candidate review, and read the stored response after archival.
-Observed: The incomplete warning changed to failed. Acceptance preserved the failed result and its original comment in history.

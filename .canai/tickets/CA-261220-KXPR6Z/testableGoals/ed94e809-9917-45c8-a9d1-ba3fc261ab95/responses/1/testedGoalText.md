@@ -1,1 +1,0 @@
-Unavailable Codex, installation failures, timeouts and unsuccessful verification produce actionable feedback and allow a retry without reporting false success.

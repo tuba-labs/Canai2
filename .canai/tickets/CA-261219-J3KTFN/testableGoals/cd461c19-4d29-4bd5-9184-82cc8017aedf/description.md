@@ -1,1 +1,0 @@
-The board's investigation list remains unchanged after using Ask AI.

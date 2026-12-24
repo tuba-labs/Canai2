@@ -1,1 +1,0 @@
-Existing tickets without structured dependencies retain their descriptions and scheduling behaviour.

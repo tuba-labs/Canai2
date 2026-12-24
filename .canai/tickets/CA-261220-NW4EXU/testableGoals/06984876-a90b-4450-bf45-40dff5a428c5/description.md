@@ -1,1 +1,0 @@
-Historical tickets with incomplete telemetry remain readable and clearly identify unavailable activity or hook timing. Existing technical timing, token usage and cost details remain accessible.

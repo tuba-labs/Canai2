@@ -1,1 +1,0 @@
-A migration preview for a mixed-purpose document separates product requirements from technical instructions, identifies existing equivalent Knowledge and exposes conflicting or ambiguous content for human review.

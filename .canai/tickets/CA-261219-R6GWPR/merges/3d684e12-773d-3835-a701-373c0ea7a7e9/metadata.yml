@@ -1,9 +1,0 @@
-ticketId: "CA-261219-R6GWPR"
-id: "3d684e12-773d-3835-a701-373c0ea7a7e9"
-source: "254bc15addfcc6a2e78de586a4b16860d87d98a2"
-inputs:
-  sourceBranch: "canai/CA-261219-R6GWPR"
-  source: "254bc15addfcc6a2e78de586a4b16860d87d98a2"
-  targetBranch: "test"
-  target: "3924a8d87d08e0d9a459776eb412eebd4f911e20"
-verified: "7e6fdfb9b1ee0e7360e723769a7e28cf6efaeefd"

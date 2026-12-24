@@ -1,1 +1,0 @@
-On a YOLO-disabled board, YOLO templates remain unavailable and the warning stays hidden.

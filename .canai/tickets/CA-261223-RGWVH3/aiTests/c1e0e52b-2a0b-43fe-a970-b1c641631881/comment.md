@@ -1,2 +1,0 @@
-Recreated file-backed stores, archived and reopened an investigation, read archived ticket history and resumed a legacy question.
-Observed: Totals and original defaults survived reloads without duplication. The older answer remained readable and added no comparison.

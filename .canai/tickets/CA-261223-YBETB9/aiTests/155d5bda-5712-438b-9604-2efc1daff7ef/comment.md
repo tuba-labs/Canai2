@@ -1,2 +1,0 @@
-Sent indented text, repeated spaces, two consecutive blank lines, a tab and a 300-digit line during streaming replies. Checked text, line heights and scroll widths before and after reload.
-Observed: Sent during work retained the six-line layout and all whitespace. At 360 px the long message wrapped to 11 lines with no horizontal overflow.

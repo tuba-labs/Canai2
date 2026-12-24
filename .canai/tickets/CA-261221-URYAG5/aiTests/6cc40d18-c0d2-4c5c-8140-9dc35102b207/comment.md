@@ -1,2 +1,0 @@
-Checked the merged settings in Chrome, reopened settings in BoardHookSettingsTest and saved a daily schedule across replacement in PowerShellDeploymentIT.
-Observed: The slider displayed 1 minute, 1 hour 15 minutes and 24 hours. Both endpoints persisted and daily 02:02 survived replacement.

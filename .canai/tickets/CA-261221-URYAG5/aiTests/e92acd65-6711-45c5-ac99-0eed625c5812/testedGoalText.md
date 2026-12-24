@@ -1,1 +1,0 @@
-Ten merges into the testing branch between scheduled checks produce one deployment of the latest applicable revision. A subsequent check with no new merges starts no build.

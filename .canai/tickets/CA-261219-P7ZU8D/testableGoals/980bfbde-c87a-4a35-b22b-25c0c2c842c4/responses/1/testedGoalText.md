@@ -1,1 +1,0 @@
-The ticket view and manual testing card produce consistent cost estimates for the same ticket and configured rates.

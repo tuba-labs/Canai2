@@ -1,2 +1,0 @@
-Ran the failed-results workflow case and checked the refreshed acceptance panel in Chrome.
-Observed: Both reviews reported failed testing. Start and acceptance succeeded, and the board linked the failed ticket beside enabled release controls.

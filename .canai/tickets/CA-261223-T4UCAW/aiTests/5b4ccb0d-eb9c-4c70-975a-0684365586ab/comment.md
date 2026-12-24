@@ -1,2 +1,0 @@
-Captured initial and resumed harness requests in BoardTicketEngineTest.
-Observed: Both used the Test feature prompt with READ_ONLY access and the testing revision. Resume included prior progress and the answer.

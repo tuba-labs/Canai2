@@ -1,1 +1,0 @@
-A selected category contributes its instructions and associated knowledge to the first prompt.

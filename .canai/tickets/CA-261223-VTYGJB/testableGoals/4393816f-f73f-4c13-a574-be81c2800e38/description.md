@@ -1,1 +1,0 @@
-Each operation displays at most one progress indicator. Existing meaningful estimates remain available, and operations without reliable estimates show indeterminate progress.

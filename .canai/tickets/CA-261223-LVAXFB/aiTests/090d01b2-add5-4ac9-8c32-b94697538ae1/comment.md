@@ -1,2 +1,0 @@
-Exercised native and legacy Create with AI discovery, Implementation examples, breakdowns, template constraints and MCP permissions.
-Observed: Discovery produced one Sequential parent. Implementation stayed Implementation, breakdowns stayed separate and a conflicting fixed type was rejected. Review and access restrictions held.

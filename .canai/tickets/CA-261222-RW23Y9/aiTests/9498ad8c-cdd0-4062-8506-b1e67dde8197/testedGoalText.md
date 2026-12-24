@@ -1,1 +1,0 @@
-Write and read-only parallelism values of 11 and 50 can each be saved independently and remain unchanged after reloading settings.

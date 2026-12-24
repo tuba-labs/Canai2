@@ -1,1 +1,0 @@
-Connecting to an encrypted Matrix room with a missing SDK, incorrect SDK version or unloadable native binary displays an Install with Codex button beneath the error.

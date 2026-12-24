@@ -1,1 +1,0 @@
-Deleting a prerequisite with active dependants is prevented and identifies the affected tickets.

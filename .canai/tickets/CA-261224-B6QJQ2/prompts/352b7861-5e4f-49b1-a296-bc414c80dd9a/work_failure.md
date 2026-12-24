@@ -1,3 +1,0 @@
-Required Lesson lookup 6c7982c9-0cba-3191-839d-aaf1b28fdfa1 failed with HTTP 500. The Canai MCP server reported a missing JsonSchemaValidatorSupplier.
-
-Read all four Product references and the first 33 Lessons. Resume required knowledge retrieval after MCP recovery. Interview decisions are confirmed: 64000 tokens, one shared detail control, and Micro inherits the implementation setting. No edits, tests or publication attempted.

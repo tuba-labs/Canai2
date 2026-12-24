@@ -1,1 +1,0 @@
-In both themes, with long content at wide and narrow widths, settings, action rows and segments remain usable without clipping focus or overflowing the page. Small choice groups do not scroll internally. Only genuinely wide content scrolls horizontally within its wrapper.

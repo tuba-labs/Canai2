@@ -1,1 +1,0 @@
-Canai reads each batch, remaining work and completion flag from the reply and validates and registers approved batches without `submit_ticket_batch`.

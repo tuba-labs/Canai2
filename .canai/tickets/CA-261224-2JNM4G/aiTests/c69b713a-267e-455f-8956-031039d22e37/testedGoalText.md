@@ -1,1 +1,0 @@
-Resuming an interrupted batch preserves ticket numbering and cross-batch prerequisites without duplicate tickets.

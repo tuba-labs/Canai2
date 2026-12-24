@@ -1,1 +1,0 @@
-Saving ordinary settings or opening the settings page never publishes repository changes.

@@ -1,1 +1,0 @@
-Swtich to incon. Applies to all Select all (I think there is one in todo, manual test and investigations)

@@ -1,1 +1,0 @@
-Rejecting an RC records the decision comment, creates no release tag, restores member tickets to normal Manual test operations and preserves the rejected candidate's test evidence.

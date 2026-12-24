@@ -1,1 +1,0 @@
-Passing AI results alone never satisfy human acceptance or release readiness. Existing tickets and historical implementation replies remain readable without fabricated AI results.

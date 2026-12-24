@@ -1,1 +1,0 @@
-Recognized Git rejection causes produce distinct, understandable diagnostics while unknown failures retain an accurate generic explanation.

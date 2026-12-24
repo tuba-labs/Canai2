@@ -1,1 +1,0 @@
-No installation changes occur before explicit approval, and rejecting the plan prevents installation.

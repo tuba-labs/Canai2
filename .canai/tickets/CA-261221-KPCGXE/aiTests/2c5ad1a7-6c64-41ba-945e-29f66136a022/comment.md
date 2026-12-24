@@ -1,2 +1,0 @@
-Opened populated and empty demo boards in Chrome. Ran CodexToolsTest with a command reading a skill file.
-Observed: The empty board explained that no activity was recorded. The populated board displayed tracking start, partial history, missing telemetry and incomplete pricing. Reading a skill file recorded no activation and the page showed unavailable skills.

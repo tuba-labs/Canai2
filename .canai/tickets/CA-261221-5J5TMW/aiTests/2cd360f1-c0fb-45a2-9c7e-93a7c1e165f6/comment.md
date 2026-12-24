@@ -1,2 +1,0 @@
-Checked Board settings, creation, details and Agent permissions in Chrome. Ran local registration and acceptance, maintenance and MCP controller tests.
-Observed: The views described remote operation and unrestricted server privileges. Direct local use still worked. A YOLO operator could not remotely approve maintenance or use MCP even with a valid MCP token.

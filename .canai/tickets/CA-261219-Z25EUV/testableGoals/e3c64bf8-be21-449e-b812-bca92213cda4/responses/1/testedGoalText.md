@@ -1,1 +1,0 @@
-Fixtures containing credentials, private paths and raw execution output demonstrate that sensitive information is excluded from diagnostics.

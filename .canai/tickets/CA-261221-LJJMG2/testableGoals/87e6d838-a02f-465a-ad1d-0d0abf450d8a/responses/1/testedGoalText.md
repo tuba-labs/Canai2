@@ -1,1 +1,0 @@
-Every Board settings tab matches the ticket editor's 1200px maximum page width and centered alignment on desktop, remains usable on narrow screens and preserves full-width global navigation.

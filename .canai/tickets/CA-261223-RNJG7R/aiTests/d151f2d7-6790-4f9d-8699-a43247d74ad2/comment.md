@@ -1,2 +1,0 @@
-Checked rendered controller HTML and exercised the Categories form in Chrome.
-Observed: The editor has a native RGB picker, No color, instructions, one Save and Write with AI. Separate saves, Clear field and inline Ask AI are absent.

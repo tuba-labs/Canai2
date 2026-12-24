@@ -1,1 +1,0 @@
-Merge summaries distinguish checks actually performed from reused evidence and identify outstanding verification gaps using the existing response contract.

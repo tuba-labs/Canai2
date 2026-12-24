@@ -1,1 +1,0 @@
-Add  a app and board wide setting for investigation model, implement it the same way as design and implementation model is done. Have the model be auto suggested on new investigations and just have a small button before sent available before first message to change the model.

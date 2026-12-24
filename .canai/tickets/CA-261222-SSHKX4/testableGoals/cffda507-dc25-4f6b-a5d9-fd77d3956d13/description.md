@@ -1,1 +1,0 @@
-The YOLO installation shortcut prepares an installation ticket and respects existing YOLO enablement, operator authorization and execution approval rules.

@@ -1,2 +1,0 @@
-FileAttachmentsTest exercised declared and streamed oversize uploads. GitBoardHistoryIT moved the oversized fixture beneath attachments.
-Observed: Oversized uploads were rejected and both Git validation paths rejected the oversized attachment even when named ticket.jsonl.

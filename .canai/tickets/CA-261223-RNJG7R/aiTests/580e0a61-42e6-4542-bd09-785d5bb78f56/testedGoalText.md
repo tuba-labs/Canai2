@@ -1,1 +1,0 @@
-A concurrent change to the category color or instructions prevents an outdated combined save from partially overwriting the category and preserves the user's draft for review.

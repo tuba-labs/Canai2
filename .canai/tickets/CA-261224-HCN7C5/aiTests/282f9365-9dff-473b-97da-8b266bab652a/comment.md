@@ -1,2 +1,0 @@
-Ran the packaged migrate command twice with verification between runs and compared event file contents. TicketEventsTest also repeated migration.
-Observed: The repeated conversion left the event file byte-identical with exactly one import event.

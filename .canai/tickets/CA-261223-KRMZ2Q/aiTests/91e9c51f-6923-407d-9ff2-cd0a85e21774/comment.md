@@ -1,2 +1,0 @@
-BoardProblemLookupTest advanced the scheduler clock with a missing category link, no subscribers and no lookup.
-Observed: The scan count stayed at one through 599 seconds and reached two at 600. The first lookup reported the missing reference.

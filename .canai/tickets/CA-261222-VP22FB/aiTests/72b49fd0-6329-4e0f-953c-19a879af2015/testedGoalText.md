@@ -1,1 +1,0 @@
-New and existing boards default to publishing in their application source repository. Existing publishing preferences and publication history remain usable without reconfiguration.

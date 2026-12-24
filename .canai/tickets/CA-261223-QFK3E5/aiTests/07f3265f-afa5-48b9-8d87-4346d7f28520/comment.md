@@ -1,2 +1,0 @@
-Measured suggestion cards in Chrome at wide and narrow widths in both themes. Exercised Tab, Space, Enter and Escape.
-Observed: Wide cards kept options and actions on one row with extra space after rejection. Narrow cards wrapped options first. Register ticket was the sole primary action and keyboard order matched the layout.

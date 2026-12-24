@@ -1,3 +1,0 @@
-Archive automatically when there are no findings, or after the reviewer explicitly chooses no fixes
-Require explicit human closure in both cases
-Send both cases to manual testing without source changes

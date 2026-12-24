@@ -1,1 +1,0 @@
-Changing one board's token ceiling limits its combined baseline and update context without changing any other board.

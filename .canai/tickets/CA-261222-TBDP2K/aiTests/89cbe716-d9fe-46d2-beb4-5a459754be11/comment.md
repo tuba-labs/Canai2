@@ -1,2 +1,0 @@
-Rendered custom, overlapping and full templates in BoardPromptServiceTest and exercised the worker in BoardTicketEngineTest.
-Observed: Repeated facts counted once, direct references appeared only when rendered, and four of six searchable entries were supplied for two categories.

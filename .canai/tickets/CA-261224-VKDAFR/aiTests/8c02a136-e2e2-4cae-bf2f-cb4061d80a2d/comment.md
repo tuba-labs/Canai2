@@ -1,2 +1,0 @@
-BoardSynchronizationTest blocked a checkpoint behind a prompt edit. BoardConfigurationTest simulated interruption and BoardConfigurationIT removed a baseline.
-Observed: The waiting checkpoint saw both updated files. Pending mixed generations and incomplete pairs blocked checkpointing. Divergent publication was refused.

@@ -1,9 +1,0 @@
-ticketId: "CA-261217-CUCMX5"
-id: "cfa6cb3c-055e-450c-b661-6846a3dedaad"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-  effort: "HIGH"
-timestamp: "2026-12-17T22:25:50.149098Z"

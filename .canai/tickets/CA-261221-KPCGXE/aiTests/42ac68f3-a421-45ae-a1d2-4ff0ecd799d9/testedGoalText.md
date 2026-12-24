@@ -1,1 +1,0 @@
-Appending executions produces compact daily JSONL records without sensitive content. Concurrent writes, restarts and interrupted summary generation neither corrupt valid history nor duplicate recorded executions.

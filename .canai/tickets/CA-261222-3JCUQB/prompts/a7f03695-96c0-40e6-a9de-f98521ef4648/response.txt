@@ -1,1 +1,0 @@
-{"outcome":"escalate","reason":"Agent permissions is a separate page. Moving the YOLO controls requires changes to form submission, controller data, JavaScript and navigation links. Standard implementation must preserve board-specific settings, planning dependencies, risk warnings and authorization behavior. No edits or tests performed. Checkout preserved.","usedKnowledge":[]}

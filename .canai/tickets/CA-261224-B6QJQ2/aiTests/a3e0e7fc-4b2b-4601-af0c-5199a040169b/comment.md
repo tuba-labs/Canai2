@@ -1,2 +1,0 @@
-Tested a 500 limit with short and oversized updates, a different registration and another board ID.
-Observed: Only the smaller combined context fit. The other registration retained 64000 and no parent crossed boards.

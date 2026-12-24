@@ -1,1 +1,0 @@
-Run now obtains fresh results despite a valid cache. Simultaneous manual requests and overlapping scheduled triggers execute the same board job only once, with no duplicate agent charges. Running and disabled states are visible.

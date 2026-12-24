@@ -1,1 +1,0 @@
-Open browser forms retain their contents and obtain fresh session credentials automatically. Live investigation updates reconnect successfully, and uncertain POST requests are never automatically replayed.

@@ -1,1 +1,0 @@
-Historical context measurements survive reloads, later answers and compaction without being overwritten.

@@ -1,2 +1,0 @@
-Rendered flat and monthly posts with the previous template, then published revisions 2 and 3 through BlogRenderer. Ran delivery correction and status scenarios.
-Observed: Each old post started without a credit, gained one at revision 2 and retained exactly one at revision 3.

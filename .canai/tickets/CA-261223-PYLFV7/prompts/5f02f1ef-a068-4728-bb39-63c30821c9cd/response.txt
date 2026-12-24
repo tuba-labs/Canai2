@@ -1,1 +1,0 @@
-{"outcome":"escalate","reason":"Undo rejection requires behavioral changes. Rejection is persisted and removes the suggestion and its dependency controls. Standard implementation must restore registration eligibility and the review controls, alongside the requested red Register-style button. Checkout remains unchanged.","usedKnowledge":[]}

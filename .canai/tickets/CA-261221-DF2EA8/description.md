@@ -1,1 +1,0 @@
-when publishing first publication always have the link to the youtube video in first message to matrix board and others.

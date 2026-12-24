@@ -1,9 +1,0 @@
-ticketId: "CA-261216-BWU5JK"
-id: "213caf6c-e597-4f7b-86d3-80f58802e377"
-type: "DESIGN"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.2-astra"
-  effort: "MAX"
-timestamp: "2026-12-16T17:18:23.1944854Z"

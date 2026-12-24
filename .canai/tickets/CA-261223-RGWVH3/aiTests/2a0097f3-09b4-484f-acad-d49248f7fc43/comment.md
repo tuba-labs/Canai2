@@ -1,2 +1,0 @@
-Exercised explicit submissions, interview cancellation, plan review, ticket resume, literal text comparisons and aggregate report privacy.
-Observed: Human actions still controlled decisions. Chat added no ratings, wording edits counted literally and the report omitted reviewer names and answer text.

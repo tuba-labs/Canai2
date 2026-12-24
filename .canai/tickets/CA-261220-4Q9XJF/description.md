@@ -1,1 +1,0 @@
-Currently there is one dropdown that opens a popup, show it in two dropdowns, one for model, one for effort

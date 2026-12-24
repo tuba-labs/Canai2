@@ -1,1 +1,0 @@
-Rework preserves the original ticket implementation, incorporates the latest testing revision and receives the failed merge's explanation and progress.

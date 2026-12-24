@@ -1,2 +1,0 @@
-Ran live Metrics Java and JavaScript tests and exercised the demo Dashboard and Metrics page in Chrome.
-Observed: Live history stayed within 4,320 samples and six hours. Metrics rendered a current sample and recent clients. Dashboard totals, harness filtering, execution rows and a downloaded CSV with Overall data worked.

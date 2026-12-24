@@ -1,1 +1,0 @@
-Use Create default homepage and verify that it provides an editable project presentation, navigation, build script and GitHub Actions workflow with clear setup instructions.

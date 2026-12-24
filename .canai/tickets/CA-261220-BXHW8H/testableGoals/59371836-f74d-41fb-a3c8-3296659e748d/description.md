@@ -1,1 +1,0 @@
-Changing a destination’s device or room prevents pending work for the previous route from reaching the new destination.

@@ -1,1 +1,0 @@
-Initial archive loading still starts promptly. Failed or stalled refreshes produce meaningful warnings and recover without waiting through an entire normal cache lifetime. Healthy caches do not produce premature warnings.

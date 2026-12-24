@@ -1,8 +1,0 @@
-ticketId: "CA-261224-XW3JGG"
-id: "1ea2bcbd-17d1-472a-9e20-922575908b73"
-goalId: "80bdb868-814b-4173-9f29-819947df1472"
-implementation:
-  exchange: "15cbf211-26be-440a-8b05-9beceb4d1379"
-  source: "41621df6a009500e08c012f62f7895c7b5ae396a"
-created: "2026-12-24T04:11:14.4164326Z"
-verdict: "PASSED"

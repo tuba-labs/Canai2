@@ -1,1 +1,0 @@
-Cleanup respects existing deployment ownership and serialization boundaries and defers deletion when ownership is uncertain.

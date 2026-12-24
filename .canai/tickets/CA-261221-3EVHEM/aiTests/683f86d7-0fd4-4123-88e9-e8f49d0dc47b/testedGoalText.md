@@ -1,1 +1,0 @@
-The investigation Create tickets dialog allows users to configure automatic registration, maximum ticket count, Mark ready, independent design and implementation engines, design stage and AI tests before submitting an order.

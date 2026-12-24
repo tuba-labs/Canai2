@@ -1,1 +1,0 @@
-Try invalid names, another category's name or alias, and a stale rename submission. Each leaves saved data and unsaved edits unchanged and shows a recoverable error. For conflicts, the dialog retains the user's input and explains the conflict. No rename implicitly merges categories.

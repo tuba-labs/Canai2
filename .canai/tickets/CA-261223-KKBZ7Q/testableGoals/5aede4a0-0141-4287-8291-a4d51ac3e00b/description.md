@@ -1,1 +1,0 @@
-Active and archived tickets persist the surviving category directly. Tickets previously linked to both categories retain exactly one survivor association and all unrelated associations.

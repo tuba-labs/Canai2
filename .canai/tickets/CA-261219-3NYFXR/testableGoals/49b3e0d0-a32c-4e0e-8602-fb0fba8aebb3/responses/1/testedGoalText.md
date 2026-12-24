@@ -1,1 +1,0 @@
-GitHub Pages publication updates the dedicated publishing branch without modifying source, testing, deployment or board-history branches or exposing private ticket records.

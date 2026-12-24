@@ -1,1 +1,0 @@
-A ticket entering Needs input produces one sound. Repeated refreshes and edits to the same blocker remain silent, while a subsequent new blocker produces another sound.

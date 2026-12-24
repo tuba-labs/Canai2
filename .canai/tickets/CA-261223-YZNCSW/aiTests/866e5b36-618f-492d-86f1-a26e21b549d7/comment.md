@@ -1,2 +1,0 @@
-Ran candidate regression and release acceptance scenarios with AI-only testing on and off.
-Observed: Manual results, AI regression, explicit approval of AI passes, rejection history and human release approval worked in both modes.

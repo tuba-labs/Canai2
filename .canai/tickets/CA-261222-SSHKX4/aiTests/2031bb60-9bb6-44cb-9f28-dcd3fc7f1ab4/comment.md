@@ -1,2 +1,0 @@
-Ran initial and changed-source indexing using the native CLI in an isolated demo with the live agent disabled.
-Observed: Both passes produced queryable revisions using local structural analysis. No model turn or token use was needed.

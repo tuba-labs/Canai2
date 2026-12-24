@@ -1,9 +1,0 @@
-ticketId: "CA-261223-PYLFV7"
-id: "904caf72-1da1-47a7-b4e0-ab2ead9b0459"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-23T16:06:41.7308818Z"

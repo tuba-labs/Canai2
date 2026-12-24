@@ -1,2 +1,0 @@
-Delivered a VP8 WebM tool resource through the investigation controller and played the fixture in Chrome. Checked HTTP range requests.
-Observed: The inline player displayed controls, played to completion and supported seeking. The controller returned the requested byte range with HTTP 206.

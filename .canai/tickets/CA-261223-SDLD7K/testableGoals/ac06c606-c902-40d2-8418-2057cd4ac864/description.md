@@ -1,1 +1,0 @@
-With Knowledge set to read-only, verify that a rename attempt respects existing restrictions and leaves protected Knowledge unchanged.

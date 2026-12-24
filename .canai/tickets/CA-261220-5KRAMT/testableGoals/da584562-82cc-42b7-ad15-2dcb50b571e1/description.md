@@ -1,1 +1,0 @@
-Maintenance tickets participate in priority and dependency scheduling without requiring fabricated Git merge evidence. Existing implementation and release candidate workflows continue to satisfy their current Git, testing and release requirements.

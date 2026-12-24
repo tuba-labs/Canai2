@@ -1,1 +1,0 @@
-With ten Canai tabs open on the same origin and browser profile, one completed investigation answer produces exactly one audible notification, including when the board detects the answer after the investigation stream.

@@ -1,9 +1,0 @@
-ticketId: "CA-261216-BWU5JK"
-id: "08d07d7c-d647-4310-8e24-9cffa570feb8"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.2-sol"
-  effort: "MAX"
-timestamp: "2026-12-16T17:23:04.7333078Z"

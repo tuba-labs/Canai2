@@ -1,1 +1,0 @@
-Board setup no longer offers Product knowledge discovery under Deep Dream.

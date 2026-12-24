@@ -1,1 +1,0 @@
-App settings allows both parallelism sliders to select every whole number from 1 through 50, while Maximum resource leases remains limited to 1 through 10.

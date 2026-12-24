@@ -1,9 +1,0 @@
-ticketId: "CA-261216-MG9WN3"
-id: "5d150730-da73-499f-8440-a0997525a143"
-type: "MERGE"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-  effort: "HIGH"
-timestamp: "2026-12-17T00:02:20.6546568Z"

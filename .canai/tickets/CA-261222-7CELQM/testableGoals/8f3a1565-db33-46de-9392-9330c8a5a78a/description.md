@@ -1,1 +1,0 @@
-The AI can answer a relevant question conversationally before completing the investigation and then continue working towards a consolidated final answer.

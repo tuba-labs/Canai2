@@ -1,1 +1,0 @@
-Canai rejects changes before approval, after authorization ends, against another board or investigation, outside permitted operations or targets, and beyond cumulative plan limits.

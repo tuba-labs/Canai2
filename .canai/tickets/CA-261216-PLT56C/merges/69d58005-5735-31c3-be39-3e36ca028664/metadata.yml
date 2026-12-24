@@ -1,9 +1,0 @@
-ticketId: "CA-261216-PLT56C"
-id: "69d58005-5735-31c3-be39-3e36ca028664"
-source: "0b91b2970479eb89de46ea4204d4d1799c4df693"
-inputs:
-  sourceBranch: "canai/CA-261216-PLT56C"
-  source: "0b91b2970479eb89de46ea4204d4d1799c4df693"
-  targetBranch: "test"
-  target: "f15ef173497ed452a78faadefabf3d607ca84392"
-verified: "8ea17f5e8ffd33294ccd074de903278d49244596"

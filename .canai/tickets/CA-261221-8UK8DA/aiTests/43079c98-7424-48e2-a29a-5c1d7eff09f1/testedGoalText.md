@@ -1,1 +1,0 @@
-Eligible implementation activities show access to refresh_testing and publish_testing. Read-only, Merge and Revert activities do not claim access to these tools.

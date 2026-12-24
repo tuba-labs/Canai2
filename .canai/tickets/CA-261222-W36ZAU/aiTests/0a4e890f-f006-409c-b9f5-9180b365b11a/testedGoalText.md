@@ -1,1 +1,0 @@
-An on-demand Code health review can be started independently of scheduling. Its optional schedule operates independently of ordinary Dreaming, and repeated starts do not duplicate an unfinished review.

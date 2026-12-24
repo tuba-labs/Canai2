@@ -1,1 +1,0 @@
-Unrelated Codex execution, restart handling, Slack and Discord notifications and non-Matrix development tooling continue to function.

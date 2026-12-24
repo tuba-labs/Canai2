@@ -1,1 +1,0 @@
-Use local Git fixtures to compare fresh and reused checkout preparation times. Verify that reuse transfers only missing objects locally, avoids a full history fetch and a second remote pull, and leaves unchanged files untouched.

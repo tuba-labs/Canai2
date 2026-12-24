@@ -1,1 +1,0 @@
-Concurrent writes and recovery from interrupted updates preserve complete, unique records.

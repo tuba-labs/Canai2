@@ -1,2 +1,0 @@
-Counted harness calls for enabled and disabled standalone rewrites and checked disabled investigation and batch paths using controlled replies.
-Observed: The enabled new draft made one rewrite and one isolated edit with human goals supplied read-only. Disabled rewriting made only the requested call. Disabled investigations made no review calls and a previously required review stayed pending.

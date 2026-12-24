@@ -1,1 +1,0 @@
-Offline workflow fixtures verify large orders, authorization, dependency resolution and failure recovery. Browser checks verify the ordering controls, progress display and registration interactions.

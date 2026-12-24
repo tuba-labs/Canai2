@@ -1,9 +1,0 @@
-ticketId: "CA-261220-RGKG4G"
-id: "380e6b16-650a-4b9f-aa3c-94808edd664e"
-type: "IMPLEMENTATION_RESUME"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-20T02:36:23.1641851Z"
-contextRevision: "a73e5e49dad559ad75bfd677da1e0fec1737fa39"

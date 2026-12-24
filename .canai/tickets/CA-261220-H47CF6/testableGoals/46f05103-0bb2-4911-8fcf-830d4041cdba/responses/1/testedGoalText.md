@@ -1,1 +1,0 @@
-A user can enter a private homeserver URL, sender ID, password and room ID, connect and save a board destination without manually editing any configuration files.

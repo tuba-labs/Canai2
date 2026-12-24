@@ -1,8 +1,0 @@
-ticketId: "CA-261224-HCN7C5"
-id: "a1b7055d-c8cb-469c-b2af-56210bf5d717"
-goalId: "b2b47870-5032-470b-83f5-6ae0e9a4b649"
-implementation:
-  exchange: "8fc5f144-9e6d-4623-8fd8-7ab84d5c0ac6"
-  source: "dfa15993b244bc37ef9ee94eeecc711bf2f1ad36"
-created: "2026-12-24T20:42:10.1885456Z"
-verdict: "PASSED"

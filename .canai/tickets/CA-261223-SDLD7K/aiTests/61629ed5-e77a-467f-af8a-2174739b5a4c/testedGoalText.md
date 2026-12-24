@@ -1,1 +1,0 @@
-Merge A into B, then B into C. After restart, A's and B's IDs and all inherited AKA IDs resolve directly to C in one board lookup. C retains its primary ID and existing AKA IDs. Only C is selectable among the three, and the retired categories' settings and name aliases are gone.

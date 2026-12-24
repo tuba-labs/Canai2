@@ -1,2 +1,0 @@
-Tested initial archive dispatch, stalled archive loading, failed scans for each index and successful repair under a controlled clock.
-Observed: Archive loading began on the first dispatch. Failed scans retried within five seconds and warned at 30 seconds. A stalled archive warned while blocked. Successful publication cleared the warning, and healthy caches stayed quiet between scans.

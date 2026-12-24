@@ -1,1 +1,0 @@
-An offline workflow scenario using test doubles demonstrates checking software availability, retrieving website data, producing a spreadsheet outside the repository and invoking a program with that spreadsheet, without requiring a Git change.

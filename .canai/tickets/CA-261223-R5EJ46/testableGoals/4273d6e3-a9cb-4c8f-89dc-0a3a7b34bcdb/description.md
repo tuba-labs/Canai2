@@ -1,1 +1,0 @@
-A representative discovery involving an unexpected fixture substring collision and a demonstrated prevention technique remains eligible as a Lesson when it is new to the catalog.

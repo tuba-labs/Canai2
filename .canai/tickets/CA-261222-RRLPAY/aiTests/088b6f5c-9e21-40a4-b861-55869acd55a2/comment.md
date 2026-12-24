@@ -1,2 +1,0 @@
-Ran ticket-free planner fixtures with 35 files, a direct branch change and a large influx of new files.
-Observed: Regular discovery selected 24 then 11 files. A direct edit was selected without tickets. Large updates reserved room for older unseen files.

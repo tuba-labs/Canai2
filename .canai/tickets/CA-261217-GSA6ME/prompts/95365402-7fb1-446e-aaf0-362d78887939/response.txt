@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Verified target and source refs. Conflict-free merge staged with Running visibility toggle and Create Ticket rename. Maven passed 302 tests, 1 skipped due to filesystem symlink restrictions. Zero Checkstyle violations. JavaScript smoke checks passed. Git denied index.lock creation. Merge ready for Canai to commit.","commits":[]}

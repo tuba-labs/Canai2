@@ -1,9 +1,0 @@
-ticketId: "CA-261219-C6CYTQ"
-id: "faa52c75-2f4e-4530-b9fb-dade89f88f51"
-type: "DESIGN"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-19T02:01:16.5567065Z"
-contextRevision: "9fc5cdf417ce377c6194cd24d2511912dbe68810"

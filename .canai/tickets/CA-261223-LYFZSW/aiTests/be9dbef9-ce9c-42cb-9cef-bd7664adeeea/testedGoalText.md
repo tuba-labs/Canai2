@@ -1,1 +1,0 @@
-In a requirements interview, Attach files precedes Back when shown, with Next or Send answers last when available. Existing actions and availability are preserved, including states where sending is unavailable.

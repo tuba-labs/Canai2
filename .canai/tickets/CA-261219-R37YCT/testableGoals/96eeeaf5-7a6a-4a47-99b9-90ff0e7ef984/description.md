@@ -1,1 +1,0 @@
-Concurrent requests at either admission cutoff are consistently accepted and tracked or rejected without partially starting an operation or losing an accepted result.

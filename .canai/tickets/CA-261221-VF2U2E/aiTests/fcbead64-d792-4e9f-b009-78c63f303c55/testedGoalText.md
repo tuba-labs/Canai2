@@ -1,1 +1,0 @@
-Update knowledge generates relevant replacement text using AI and the finding's evidence. Saving preserves the targeted entry's identity and prevents stale changes from overwriting newer knowledge.

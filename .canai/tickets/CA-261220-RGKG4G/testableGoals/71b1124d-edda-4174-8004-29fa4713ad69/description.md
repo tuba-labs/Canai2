@@ -1,1 +1,0 @@
-Creating, editing, commenting on, answering, testing, archiving, reopening and deleting tickets updates the appropriate cached data immediately after successful publication without requiring a periodic refresh.

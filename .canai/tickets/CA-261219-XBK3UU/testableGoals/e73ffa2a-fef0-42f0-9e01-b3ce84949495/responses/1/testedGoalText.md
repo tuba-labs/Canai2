@@ -1,1 +1,0 @@
-Opening the board or Problems never installs or publishes configuration. Repeated board renders reuse inspection results without repeatedly fetching the remote branch.

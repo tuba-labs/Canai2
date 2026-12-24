@@ -1,2 +1,0 @@
-BoardDeploymentIT ran successive checks against an isolated Git remote. BoardDeploymentTest also seeded an immediate hook success.
-Observed: The first check built the current testing commit once. An unchanged check did no work and a hook receipt did not suppress the first deployment.

@@ -1,2 +1,0 @@
-Exercised direct URLs, keyboard selection, history, scoped saves, a cross-page search link and invalid submissions in Chrome and MockMvc.
-Observed: Navigation selected the intended tab. Defaults and cache saves returned to their sections. Invalid branch and defaults submissions displayed the appropriate feedback and preserved unrelated settings.

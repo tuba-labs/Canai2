@@ -1,2 +1,0 @@
-Reused native-choice, interview, engine, setup and integration browser checks. Reran Investigation, settings and Knowledge choice scenarios on the combined revision.
-Observed: Two through six meaningful options appeared as labelled native radio segments. Five choices plus Other produced six radios and six plus Other retained a larger selector. Meaningful empty values counted, prompts were excluded and temporary disabling or filtering preserved the control type. Independent flags remained checkboxes.

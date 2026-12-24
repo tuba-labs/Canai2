@@ -1,1 +1,0 @@
-Editing, selecting multiple suggestions, registering singly or in bulk, rejecting and undoing rejection preserve type-specific options and prerequisites. Existing historical cards remain intact.

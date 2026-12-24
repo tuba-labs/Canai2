@@ -1,2 +1,0 @@
-Reread pinned knowledge in CategoryConsolidationTest and CategoryLookupTest and compared the saved prompt in MemoryControllerTest after rerendering.
-Observed: Earlier knowledge revisions retained their original records and lookup behaviour. The stored exchange was unchanged while a new render used the merged guidance.

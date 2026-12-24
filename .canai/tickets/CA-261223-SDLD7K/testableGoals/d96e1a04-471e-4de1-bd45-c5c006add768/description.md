@@ -1,1 +1,0 @@
-Rename both an explicitly created category and one inferred from its contents. Rename a populated category twice, including a case-only change. Only the stored name changes. The primary UUID, AKA IDs, color and instructions remain unchanged, Product knowledge and Lessons retain their entry IDs and text, and linked ticket and knowledge files are not rewritten.

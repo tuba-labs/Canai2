@@ -1,1 +1,0 @@
-With blog publishing off, an existing standard implementation ticket in Test shows its saved screenshots beside the summary.

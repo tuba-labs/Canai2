@@ -1,2 +1,0 @@
-PowerShellDeploymentIT ran a legacy JMX agent without testingTools at the current commit and opened App settings in Chrome.
-Observed: Agent outdated appeared beside an enabled, focusable Upgrade agent button. The row fit a 390 px viewport.

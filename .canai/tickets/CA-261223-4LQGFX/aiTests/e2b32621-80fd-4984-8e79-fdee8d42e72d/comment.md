@@ -1,2 +1,0 @@
-Tested disabled-board rejection, a YOLO template with ready enabled, reviewed and automatic batches, copied readiness and single-use authorization.
-Observed: Disabled boards rejected YOLO. On enabled boards neither template readiness, a suggested type, bulk readiness nor plan approval authorized execution. Explicit permission remained single-use.

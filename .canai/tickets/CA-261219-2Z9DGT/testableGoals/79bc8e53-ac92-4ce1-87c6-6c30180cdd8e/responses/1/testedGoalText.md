@@ -1,1 +1,0 @@
-CPU, memory and reported token throughput graphs share a time axis and expose measurement values and timestamps.

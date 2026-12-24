@@ -1,2 +1,0 @@
-InvestigationControllerTest and CreationLedgerTest exercised combined edits, template registration, assigned prerequisites, concurrent edits and dependency cycles.
-Observed: A combined priority, category and dependency change succeeded. Stale and running tickets were skipped, a reverse cycle failed without a write, and registration kept the approved settings and links.

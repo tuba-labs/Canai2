@@ -1,1 +1,0 @@
-The consolidated ticket description identifies affected files and presents deduplicated findings with severity, confidence, supporting evidence, practical impact and suggested corrections. Reviews can legitimately return no findings.

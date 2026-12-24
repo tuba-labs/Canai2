@@ -1,1 +1,0 @@
-A selected proposal cannot silently lose a prerequisite. Registration resolves links to the actual ticket IDs and is safe to retry.

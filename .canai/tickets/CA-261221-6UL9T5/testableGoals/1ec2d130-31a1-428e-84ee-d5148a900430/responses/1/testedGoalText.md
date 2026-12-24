@@ -1,1 +1,0 @@
-A mixed-purpose document produces a migration review that separates product requirements, existing Knowledge, conflicts, ambiguous material and retained technical guidance. Exact proposed changes and reference repairs require explicit approval before publication.

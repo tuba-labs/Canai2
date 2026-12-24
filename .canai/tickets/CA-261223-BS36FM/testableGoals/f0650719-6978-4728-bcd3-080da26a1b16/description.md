@@ -1,1 +1,0 @@
-With Show whip enabled, each ordinary AI ticket progress report requests a factual work description and an ordered array of humorous responses related to that specific work.

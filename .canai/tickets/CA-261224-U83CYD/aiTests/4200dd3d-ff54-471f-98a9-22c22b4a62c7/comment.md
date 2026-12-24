@@ -1,2 +1,0 @@
-Reused the Windows integration with an exclusive lock during successful handover recovery. Repeated the lock and retry against the bundled cleanup script on the combined revision.
-Observed: The locked JAR generated a diagnostic while other obsolete releases were removed. Cleanup succeeded and a later pass removed the unlocked JAR after reconfirming ownership.

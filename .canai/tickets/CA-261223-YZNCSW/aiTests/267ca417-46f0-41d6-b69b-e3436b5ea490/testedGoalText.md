@@ -1,1 +1,0 @@
-On a board containing both AI-enabled and AI-disabled tickets, human testing remains available for AI-disabled tickets. Bulk approval cannot record human results for AI-only tickets, and statistics remain accessible.

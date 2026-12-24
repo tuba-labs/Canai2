@@ -1,2 +1,0 @@
-Ran registration and recovery, retry policy, stop and cancellation scenarios.
-Observed: The failed item offered Ask AI, Retry, Skip, automatic skips, Cancel all and Stop here and merge. Decisions resumed or stopped processing as expected.

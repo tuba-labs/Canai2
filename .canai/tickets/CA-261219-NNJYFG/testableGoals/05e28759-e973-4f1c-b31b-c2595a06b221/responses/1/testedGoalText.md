@@ -1,1 +1,0 @@
-A subsequent blog update creates a native Discord reply to the original message without modifying it.

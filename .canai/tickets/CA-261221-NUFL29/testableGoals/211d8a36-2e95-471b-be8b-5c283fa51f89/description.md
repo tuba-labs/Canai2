@@ -1,1 +1,0 @@
-A follow-up request referring to a previous operation receives the relevant conversation context and can continue the task using a fresh standalone Codex invocation without resuming a provider thread or receiving a board MCP connection.

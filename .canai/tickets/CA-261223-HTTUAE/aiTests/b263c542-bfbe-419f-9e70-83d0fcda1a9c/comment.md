@@ -1,2 +1,0 @@
-Ran 108 investigation and 84 registration controller cases including MockMvc sends, history rendering, invalid submissions, template editing and registration.
-Observed: Both suites passed. Investigation requests delivered attachments and rendered conversation history. Registration rendered a title error with HTTP 400, populated the editable template and redirected on success.

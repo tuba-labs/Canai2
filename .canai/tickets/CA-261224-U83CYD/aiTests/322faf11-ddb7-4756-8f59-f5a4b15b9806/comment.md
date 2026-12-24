@@ -1,2 +1,0 @@
-Reused overlapping deployment, competing upgrade and stale-owner integration checks. The final revision probe exercised a mismatched agent PID, incorrect public route and invalid agent release path.
-Observed: Competing and stale requests could not clean releases. Every uncertain ownership scenario deferred deletion and preserved all 298 fixture JARs.

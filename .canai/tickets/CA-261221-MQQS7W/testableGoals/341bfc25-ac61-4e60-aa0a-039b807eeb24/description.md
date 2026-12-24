@@ -1,1 +1,0 @@
-A ticket marked Ready for history with incomplete manual testing produces an identifiable warning and allows both Start release and Accept release.

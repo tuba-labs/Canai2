@@ -1,2 +1,0 @@
-Checked the browser accessibility tree, visible field geometry and interactive descendants of four read-only ticket forms.
-Observed: Each choice used a semantic term and definition pair. The read-only editor contained no selects, radio buttons, segmented groups or focusable choice values.

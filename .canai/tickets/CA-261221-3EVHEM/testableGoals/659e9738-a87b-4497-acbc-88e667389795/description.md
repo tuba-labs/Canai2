@@ -1,1 +1,0 @@
-Dependencies spanning generation batches resolve to the correct allocated ticket IDs. Missing, cyclic or invalid dependencies cannot produce runnable work.

@@ -1,1 +1,0 @@
-A scheduled check creates no duplicate when the display cache omits an active review.

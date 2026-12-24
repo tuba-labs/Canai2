@@ -1,2 +1,0 @@
-MigratedBoardTest converted a temporary board before Spring startup, removed its backup and requested the ticket page.
-Observed: The application context started successfully and returned HTTP 200 with the migrated title and description.

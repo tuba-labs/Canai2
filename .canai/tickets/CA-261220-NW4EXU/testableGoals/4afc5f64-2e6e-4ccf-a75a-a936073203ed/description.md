@@ -1,1 +1,0 @@
-A ticket exposes an Activity, Time and Share table for Design, Implementation, Merge and total agent work without requiring inspection of individual attempts.

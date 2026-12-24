@@ -1,2 +1,0 @@
-Ran approvals on a separate thread while holding an unrelated read snapshot open in CategoryConsolidationTest.
-Observed: Both proposal and investigation merges succeeded on the first submission before the read closed.

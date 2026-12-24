@@ -1,2 +1,0 @@
-Tested stale human approval, historical snapshot reads, repeated exchange publication and two recovery passes.
-Observed: Stale approval was refused, original revisions remained readable and duplicate publication was blocked. Recovery retained one proposal, one Lesson and one testing iteration.

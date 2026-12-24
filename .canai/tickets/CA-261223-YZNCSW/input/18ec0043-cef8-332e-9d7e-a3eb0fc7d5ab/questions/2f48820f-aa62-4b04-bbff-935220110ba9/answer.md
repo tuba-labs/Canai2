@@ -1,1 +1,0 @@
-Keep human testing mandatory for recovery tickets, even in AI-only mode.

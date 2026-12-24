@@ -1,1 +1,0 @@
-An unavailable AI engine or failed advice request shows a useful message while existing ticket actions remain accessible.

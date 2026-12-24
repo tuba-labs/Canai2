@@ -1,2 +1,0 @@
-Reran review scenarios in both themes and widths, including keyboard activation, restricted approvals, publication consent and category decisions.
-Observed: Reject preceded Request changes with additional spacing and the specific approval action last. Category reviews placed Reject before Approve merge. Enter in editable fields did not trigger an unintended decision.

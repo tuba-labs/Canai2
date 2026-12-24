@@ -1,1 +1,0 @@
-Manual test tickets no longer display a Ready for history control. Ready remains available in To do and continues to queue eligible work.

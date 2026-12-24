@@ -1,2 +1,0 @@
-Stopped initial checks and submitted replies in MockMvc and clicked Stop in Chrome with controller snapshots.
-Observed: Both snapshots cleared the interview. Send and the chat editor returned without cancellation.

@@ -1,1 +1,0 @@
-Verify that an existing website can integrate the generated blog without installing the default homepage or replacing its own deployment workflow.

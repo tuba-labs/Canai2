@@ -1,1 +1,0 @@
-Selecting YOLO immediately applies a mild red investigation background and displays the unrestricted server access warning. Deselecting it before the first message restores the ordinary appearance. Both light and dark themes remain readable on desktop and narrow screens.

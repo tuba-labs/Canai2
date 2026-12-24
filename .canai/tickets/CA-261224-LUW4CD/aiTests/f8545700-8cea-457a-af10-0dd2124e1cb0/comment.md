@@ -1,2 +1,0 @@
-Activated the focused thumbnail with Enter in Chrome and decoded thumbnail and full-image HTTP responses in MockMvc.
-Observed: A new tab opened the original image URL. The fixture returned 480-pixel thumbnails and originals measuring 960 and 800 pixels wide.

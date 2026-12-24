@@ -1,1 +1,0 @@
-A registered recovery ticket remains associated with its original failed attempt across restarts, and repeated or concurrent requests do not accidentally register duplicate recovery tickets.

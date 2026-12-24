@@ -1,1 +1,0 @@
-Ticket totals include all recorded usage, including exchanges without timing data and exchanges whose model pricing is unavailable.

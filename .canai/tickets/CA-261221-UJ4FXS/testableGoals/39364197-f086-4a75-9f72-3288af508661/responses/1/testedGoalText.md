@@ -1,1 +1,0 @@
-Retrying after the remote testing branch already contains the verified merge completes the handoff without another push or AI invocation.

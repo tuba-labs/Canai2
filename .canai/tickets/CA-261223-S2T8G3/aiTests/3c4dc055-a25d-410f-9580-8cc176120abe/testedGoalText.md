@@ -1,1 +1,0 @@
-The AI can retrieve a requested passage from a referenced investigation on demand.

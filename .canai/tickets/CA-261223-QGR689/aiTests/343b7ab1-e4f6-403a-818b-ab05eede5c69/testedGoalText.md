@@ -1,1 +1,0 @@
-A resumed automatic batch registers each filled template goal once without adding a copy containing the original placeholder.

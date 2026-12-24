@@ -1,1 +1,0 @@
-The chosen survivor retains its agreed instructions and colour. Conflicting instructions still require explicit resolution before approval.

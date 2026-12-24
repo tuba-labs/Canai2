@@ -1,2 +1,0 @@
-Captured read-only harness requests and supplied a follow-up question and refined recommendation through the offline fixture.
-Observed: The prompt included saved and draft instructions, RGB, a Lesson and related categories. The conversation refined a merge while Accessibility remained the only selected Expertise.

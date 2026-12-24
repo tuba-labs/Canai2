@@ -1,2 +1,0 @@
-Started without saved data and repeated restoration with truncated JSON, extra content, modified findings, invalid citations, incompatible versions and an incomplete assessment.
-Observed: Every unusable record fell back to fresh discovery. Successful discovery replaced the invalid record with reusable evidence.

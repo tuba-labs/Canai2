@@ -1,1 +1,0 @@
-The implementation reuses existing saved exchange content without creating duplicate message logs or adding credentials and raw harness events to ticket history.

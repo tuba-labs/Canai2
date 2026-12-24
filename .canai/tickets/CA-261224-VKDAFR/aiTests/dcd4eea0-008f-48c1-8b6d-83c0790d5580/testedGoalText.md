@@ -1,1 +1,0 @@
-Incoming configuration is validated on initial connection and later updates. Invalid or conflicting data leaves the last usable configuration active.

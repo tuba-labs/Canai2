@@ -1,1 +1,0 @@
-Tickets with missing usage telemetry remain readable and do not present unknown consumption as zero.

@@ -1,9 +1,0 @@
-ticketId: "CA-261216-YCW48M"
-id: "ac3229cf-ad5e-31bb-9dbd-a42a83ba0472"
-source: "db30001e769e68a48a16d9267821703ddb09ee34"
-inputs:
-  sourceBranch: "canai/CA-261216-YCW48M"
-  source: "db30001e769e68a48a16d9267821703ddb09ee34"
-  targetBranch: "test"
-  target: "b88aa0ab60dcdb9f1312760d6ff51e273f7b82ab"
-verified: "47c200b57ab4a53a58b2a5bb3ca580b077c64c03"

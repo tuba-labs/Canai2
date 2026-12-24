@@ -1,8 +1,0 @@
-ticketId: "CA-261221-6VXGAX"
-id: "7f550eb4-aac2-4578-99e3-a26b147b46e0"
-goalId: "6f8e4c13-5473-43e3-bebf-8f4e99238ba5"
-implementation:
-  exchange: "15c2b7e0-acca-4f7e-b06f-e11bc37b1dd7"
-  source: "4691b9565e44d867f257c17e9ffa080d75e3b0b9"
-created: "2026-12-21T14:27:01.4129561Z"
-verdict: "PASSED"

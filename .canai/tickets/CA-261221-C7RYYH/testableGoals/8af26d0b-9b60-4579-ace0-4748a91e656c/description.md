@@ -1,1 +1,0 @@
-A goal requiring unavailable equipment receives Unable to test, an explanation and manual verification instructions, and the ticket can proceed to Manual test.

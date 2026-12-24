@@ -1,2 +1,0 @@
-Compared two successful clean verify runs on the same machine using saved Surefire XML and Maven totals. Verification stayed enabled. Later fixture and guidance merges left the timed ticket changes intact.
-Observed: Integration suite times summed to 2697.324s before and 584.834s after. Total time fell from 51m12s to 16m30s. The slowest methods were thousandTicketsInFortyBatchesWithNoReviewGraph at 246.205s before and maintenanceRequiresReviewedPlanAndHumanAcceptanceBeforeUnblocking at 25.832s after.

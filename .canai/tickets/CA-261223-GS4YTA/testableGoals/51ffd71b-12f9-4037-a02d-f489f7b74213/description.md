@@ -1,1 +1,0 @@
-A failed one-time Retry presents the same five choices again.

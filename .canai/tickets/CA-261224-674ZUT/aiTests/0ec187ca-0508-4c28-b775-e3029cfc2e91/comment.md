@@ -1,2 +1,0 @@
-Ran automated assertions against both relevant sections of the UI design skill.
-Observed: Choice controls mandates equal widths and heights. The browser checklist covers equal sizing across rows, selection, disabling and refresh.

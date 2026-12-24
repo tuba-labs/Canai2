@@ -1,2 +1,0 @@
-Ran resumesWithPinnedNamesAndEarlierPurposes, discovery resumption and human approval scenarios on the combined source.
-Observed: The established naming pattern and proposed Enemy-Drummer purpose survived reopening. A repeated proposal with different capitalization was suppressed. The original proposal remained pending and the catalog stayed unchanged.

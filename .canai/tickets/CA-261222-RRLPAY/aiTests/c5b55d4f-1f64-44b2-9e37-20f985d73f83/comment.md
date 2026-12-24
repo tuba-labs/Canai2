@@ -1,2 +1,0 @@
-Browsed ten items in Chrome with Previous, Next and the dropdown.
-Observed: One finding appeared. Filters showed 3 and overall progress showed 9 of 10 remaining. Switching to Boards showed 1 of 2 without a decision.

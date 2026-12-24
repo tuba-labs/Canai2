@@ -1,1 +1,0 @@
-An assessment for a different repository, testing branch or design engine is not reused.

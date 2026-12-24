@@ -1,1 +1,0 @@
-The theme selector and themed board remain usable at desktop and narrow viewport widths, including keyboard navigation and visible focus states.

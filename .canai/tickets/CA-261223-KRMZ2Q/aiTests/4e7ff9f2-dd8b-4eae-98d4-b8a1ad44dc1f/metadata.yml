@@ -1,8 +1,0 @@
-ticketId: "CA-261223-KRMZ2Q"
-id: "4e7ff9f2-dd8b-4eae-98d4-b8a1ad44dc1f"
-goalId: "186acb11-9176-425a-bea3-84862a44afcf"
-implementation:
-  exchange: "95c7a81e-c022-4a3e-84fd-267de8a3dff8"
-  source: "b3923fba0bfd7e22e74429a7f48a4287d6d94799"
-created: "2026-12-23T13:52:04.0107059Z"
-verdict: "PASSED"

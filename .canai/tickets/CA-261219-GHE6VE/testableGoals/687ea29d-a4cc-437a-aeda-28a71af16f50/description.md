@@ -1,1 +1,0 @@
-A delayed GitHub Pages deployment is handled without immediately announcing an unavailable new article or blocking ticket processing.

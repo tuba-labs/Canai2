@@ -1,1 +1,0 @@
-Every existing operation where navigation could interrupt work, lose a meaningful result or leave submission unconfirmed displays modal progress during the unsafe period.

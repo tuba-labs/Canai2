@@ -1,1 +1,0 @@
-The testing branch contains the verified merge before Manual test begins. The tested revision, response iteration and configured manual testing hook are recorded correctly.

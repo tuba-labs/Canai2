@@ -1,2 +1,0 @@
-Measured the rendered action and progress in light and dark Chrome sessions at 760 and 320 CSS pixels.
-Observed: The bar filled the available width at 0.8rem with the theme’s green accent. The action and message fit without horizontal overflow.

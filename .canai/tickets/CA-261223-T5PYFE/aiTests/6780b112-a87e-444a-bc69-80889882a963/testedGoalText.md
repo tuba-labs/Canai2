@@ -1,1 +1,0 @@
-Stopping a run releases its temporary output storage.

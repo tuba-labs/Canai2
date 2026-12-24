@@ -1,2 +1,0 @@
-Exercised a three-question demo interview in Chrome, including Back, No answer, submission, stopping active work and ending a waiting interview.
-Observed: Attach files preceded Next on the first question and Back on later questions. Next or Send answers came last. Back restored answers. Blank answers disabled submission, No answer enabled it and processing hid it. Stop and End interview used separate actions and both returned 204.

@@ -1,2 +1,0 @@
-Checked a rendered YOLO proposal and clicked its disabled readiness box. Ran focused investigation registration, remote approval and YOLO engine integration scenarios with test doubles.
-Observed: The proposal retained its unrestricted-access warning. Its visible disabled checkbox stayed unchecked. Registration left the ticket unready and execution required separate authorization, including on retry.

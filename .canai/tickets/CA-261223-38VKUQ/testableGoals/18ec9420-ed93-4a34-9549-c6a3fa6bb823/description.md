@@ -1,1 +1,0 @@
-A run with only a suite duration leaves individual timings unavailable and the original verification outcome, publication and existing runtime totals unchanged.

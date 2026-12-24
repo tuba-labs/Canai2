@@ -1,9 +1,0 @@
-ticketId: "CA-261223-PC9ZAK"
-id: "43a8d741-80fc-42a1-b0af-c6a5e7067e11"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-23T02:28:56.1460683Z"

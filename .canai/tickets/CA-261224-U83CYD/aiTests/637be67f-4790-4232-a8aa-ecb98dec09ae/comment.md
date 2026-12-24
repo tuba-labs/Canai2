@@ -1,2 +1,0 @@
-The Windows integration checked a directory junction and unrelated files. The combined-source probe checked application and service logs, a receipt, unrelated JAR names and a release-root JAR.
-Observed: Only recognized obsolete release JARs were removed. Unrelated files retained their original contents, and the junction target remained untouched.

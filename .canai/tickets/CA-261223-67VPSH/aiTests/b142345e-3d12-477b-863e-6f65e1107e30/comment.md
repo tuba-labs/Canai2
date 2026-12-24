@@ -1,2 +1,0 @@
-Dark Chrome exercised review, feedback, rejection and approval. Controller tests checked versioned decisions and the session requirement.
-Observed: The review exposed objective, permitted values, 11 candidate links, limit, existing prerequisite assignments and consequences. Each of the three decisions reached its expected state.

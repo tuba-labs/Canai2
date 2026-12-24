@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Verified refs and conflict-free merge. Staged tree matches source. Memory proposals, inline approval and review history included. Tests: 302 passed, 1 skipped due to symlink privileges. Checkstyle passed. Git index write denied. Merge left staged for Canai to commit.","commits":[]}

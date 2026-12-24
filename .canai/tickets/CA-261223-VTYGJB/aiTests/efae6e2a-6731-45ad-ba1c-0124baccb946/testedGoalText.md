@@ -1,1 +1,0 @@
-Browser and automated regression checks cover the revised progress behavior, including slow requests, duplicate submission prevention, failure cleanup and confirmed background execution.

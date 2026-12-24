@@ -1,1 +1,0 @@
-Rejecting a category merge proposal succeeds during unrelated ticket activity and continues to suppress equivalent proposals until relevant evidence changes.

@@ -1,8 +1,0 @@
-ticketId: "CA-261223-X459WN"
-id: "9b465083-d1c0-44f6-b892-8578e9bc60b8"
-goalId: "474bdac1-2b3b-472c-bb6b-f01ced2f1d5d"
-implementation:
-  exchange: "f27a7eaf-0b4f-4e37-ac59-0874a6de3231"
-  source: "17879ad6f2b78a4248225b9203ef9bc4aa4d64e3"
-created: "2026-12-23T13:35:13.90136Z"
-verdict: "PASSED"

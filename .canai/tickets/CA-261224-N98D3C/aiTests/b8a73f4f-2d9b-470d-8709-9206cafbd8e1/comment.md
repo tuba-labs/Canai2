@@ -1,2 +1,0 @@
-Ran CodexHarnessTest, CodexServerRunTest, CodexRepositoryTest, CodexUsageTest and the investigation conversion integration scenario.
-Observed: Fresh conversations counted full usage. Resumes and conversions excluded inherited usage. The warmed repository fixture counted nine input, four cached input and two output tokens.

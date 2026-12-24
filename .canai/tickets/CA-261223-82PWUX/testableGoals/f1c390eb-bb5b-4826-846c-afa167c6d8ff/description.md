@@ -1,1 +1,0 @@
-Switching from a YOLO template to another template or No template immediately hides the warning.

@@ -1,2 +1,0 @@
-Ran sequentialNoChangeRequiresCleanEvidenceAndDoesNotPublishTheBase.
-Observed: The all-unchanged sequence completed with evidence. Integration found no changes and neither source nor testing was published.

@@ -1,2 +1,0 @@
-FilePromptHistoryTest, TicketEventsTest and TicketFilesystemIT exercised exchange replay, migration and Git checkout.
-Observed: Request and response IDs, exact multiline text, relationships, timing, usage and pricing survived reconstruction.

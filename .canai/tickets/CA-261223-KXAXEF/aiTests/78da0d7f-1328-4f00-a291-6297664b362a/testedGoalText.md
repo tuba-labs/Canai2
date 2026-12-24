@@ -1,1 +1,0 @@
-Changing or removing an existing prerequisite during review is preserved through the full ticket editor and reflected exactly in the registered ticket.

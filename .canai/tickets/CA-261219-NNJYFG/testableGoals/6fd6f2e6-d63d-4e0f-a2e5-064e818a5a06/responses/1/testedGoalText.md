@@ -1,1 +1,0 @@
-Deleting the original announcement causes the next update to become a standalone message. Further updates reference the replacement.

@@ -1,2 +1,0 @@
-InstructionReviewTest counted fixture agent calls while varying source revision, Markdown, instructions, approved products and manual refresh.
-Observed: Identical documents at a different commit reused the assessment. Instruction, document and product changes triggered new calls, as did manual execution.

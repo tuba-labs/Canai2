@@ -1,1 +1,0 @@
-Encryption initialization requires no runtime package downloads, agent invocation or external installation process.

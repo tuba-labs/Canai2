@@ -1,1 +1,0 @@
-Incremental samples and completion totals are reconciled without counting usage or subtracting a baseline twice.

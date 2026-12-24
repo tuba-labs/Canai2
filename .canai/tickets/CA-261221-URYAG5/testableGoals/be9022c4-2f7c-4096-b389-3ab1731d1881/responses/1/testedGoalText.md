@@ -1,1 +1,0 @@
-A failed deployment leaves the previous successful revision unchanged and is retried at the next scheduled check without requiring another merge.

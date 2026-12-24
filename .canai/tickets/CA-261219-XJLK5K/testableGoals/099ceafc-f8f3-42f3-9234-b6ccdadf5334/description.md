@@ -1,1 +1,0 @@
-Switching between tabs preserves unsaved ticket edits and keeps the ticket header visible.

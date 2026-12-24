@@ -1,1 +1,0 @@
-Requesting one sequential ticket in a new, ongoing or resumed Investigation produces one editable card labelled Sequential subtasks, using the discussion already in context. Staging does not register a ticket or start work before human approval.

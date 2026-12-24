@@ -1,1 +1,0 @@
-Markdown formatting and literal placeholder-like text within category instructions are preserved without recursive expansion.

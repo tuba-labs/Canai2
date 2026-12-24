@@ -1,1 +1,0 @@
-With 10,000 archived tickets and an intentionally delayed archive loader, the active board becomes usable before archive loading completes. Archive loading, searching and reconciliation do not block active board refreshes.

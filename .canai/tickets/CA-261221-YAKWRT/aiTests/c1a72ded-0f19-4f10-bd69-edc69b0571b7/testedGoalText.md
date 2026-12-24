@@ -1,1 +1,0 @@
-Users can review the target branch and proposed changes before explicitly confirming a save. Cancelling leaves repository content unchanged.

@@ -1,2 +1,0 @@
-Checked Jobs and Problems in Chrome, scheduled reuse in BoardJobsTest and engine diagnostics in InstructionReviewTest.
-Observed: Warning, successful and failed states were distinct. Reuse retained the warning. Disabled, incapable and input-rejecting engines gave safe guidance without the fixture secret.

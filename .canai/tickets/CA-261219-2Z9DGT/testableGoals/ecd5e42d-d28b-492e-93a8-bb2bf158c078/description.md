@@ -1,1 +1,0 @@
-Metrics collection leaves existing scheduling, lease ordering, ticket history, failure diagnostics and cancellation behavior unchanged. Automated tests verify collection, retention, peak calculation and token accounting using a controlled clock and test doubles without invoking external agents.

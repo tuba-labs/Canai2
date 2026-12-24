@@ -1,1 +1,0 @@
-Restarting mid-batch resumes at the first unfinished item without duplicating completed commits.

@@ -1,2 +1,0 @@
-Resumed an unrecommended boolean and suggestion-only text answer, left a follow-up unanswered and refreshed the demo Dashboard.
-Observed: All three rows stayed unchanged at four combined decisions and 75% approval. This checks the Dashboard reader independently of the pending collection feature.

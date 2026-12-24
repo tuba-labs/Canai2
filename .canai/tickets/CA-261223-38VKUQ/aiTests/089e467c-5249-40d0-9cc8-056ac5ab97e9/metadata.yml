@@ -1,8 +1,0 @@
-ticketId: "CA-261223-38VKUQ"
-id: "089e467c-5249-40d0-9cc8-056ac5ab97e9"
-goalId: "18ec9420-ed93-4a34-9549-c6a3fa6bb823"
-implementation:
-  exchange: "342ae810-ddc6-4347-a70b-e5ee6c21f506"
-  source: "8aa63b9d2ff69ba2ff319e5069963436a8bcff58"
-created: "2026-12-23T23:40:36.7669539Z"
-verdict: "PASSED"

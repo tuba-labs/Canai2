@@ -1,2 +1,0 @@
-Checked the composer and request count after the answer appeared and before submitting in Chrome.
-Observed: The draft text and file remained visible. Completion sent zero requests to the message endpoints.

@@ -1,1 +1,0 @@
-Managed and manual session fixtures verify storage protections, stale revisions, token replacement and recovery behavior.

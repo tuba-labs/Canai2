@@ -1,1 +1,0 @@
-Missing, invalid or failed required goal results block automatic publication.

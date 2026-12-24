@@ -1,1 +1,0 @@
-The board column is labelled Ready for RC with AI-only testing both enabled and disabled, including after automatic board refreshes.

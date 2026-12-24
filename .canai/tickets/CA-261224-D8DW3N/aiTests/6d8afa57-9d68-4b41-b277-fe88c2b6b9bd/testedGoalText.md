@@ -1,1 +1,0 @@
-The small exclamation icon beside Slowest tests shows a tooltip on both hover and keyboard focus. It explains the five-measurement limit per test and independence from the selected dashboard period.

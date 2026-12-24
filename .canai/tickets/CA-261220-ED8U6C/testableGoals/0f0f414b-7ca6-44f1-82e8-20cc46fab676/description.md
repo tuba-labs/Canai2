@@ -1,1 +1,0 @@
-A dependent ticket can modify, rename, replace, empty or delete files introduced by an earlier prerequisite without triggering a dependency content failure or approval request.

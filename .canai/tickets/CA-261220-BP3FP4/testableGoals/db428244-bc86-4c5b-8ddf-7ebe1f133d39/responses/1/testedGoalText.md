@@ -1,1 +1,0 @@
-Publish a report-bearing ticket and verify that the website rebuild is triggered and the resulting development blog lists the article with working links, styling and screenshots.

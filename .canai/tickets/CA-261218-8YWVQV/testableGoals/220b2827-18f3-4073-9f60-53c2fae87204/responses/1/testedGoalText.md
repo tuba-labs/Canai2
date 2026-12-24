@@ -1,1 +1,0 @@
-A reviewer can trace an eligible suggestion or lesson to its originating ticket and relevant source commit.

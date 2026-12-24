@@ -1,2 +1,0 @@
-Ran proposal persistence, reload, rejection, acceptance, review history and category identity checks. Inspected the rendered review in Chrome.
-Observed: Evidence, source and decision explanation remained available for review. Rejection preserved the catalog. Approval added the reviewed rule to the existing category. No Lessons, categories or instruction changes were created.

@@ -1,1 +1,0 @@
-A message sent during work preserves indentation, repeated spaces and consecutive blank lines, including after reopening the conversation. Long lines remain readable at narrow widths.

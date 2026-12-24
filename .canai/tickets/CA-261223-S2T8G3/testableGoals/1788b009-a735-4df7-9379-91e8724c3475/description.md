@@ -1,1 +1,0 @@
-The saved user message contains only the user’s draft text.

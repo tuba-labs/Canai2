@@ -1,1 +1,0 @@
-An existing entry with different title and summary values opens under its saved summary and remains editable without losing its content, categories, identity or ticket links.

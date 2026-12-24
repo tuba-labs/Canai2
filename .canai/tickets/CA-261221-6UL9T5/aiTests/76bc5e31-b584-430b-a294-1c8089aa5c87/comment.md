@@ -1,2 +1,0 @@
-Ran mixed-document and link repair fixtures and opened the exact preview in Chrome.
-Observed: Product and equivalent content could be selected. Technical, ambiguous and conflicting sections stayed. The preview included link repair and required approval.

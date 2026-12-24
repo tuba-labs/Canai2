@@ -1,1 +1,0 @@
-Success, failure and supported cancellation clear the busy state, restore appropriate controls and focus, and present the applicable outcome.

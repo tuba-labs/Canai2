@@ -1,2 +1,0 @@
-Measured the rendered footer in Chrome at 1200 px during a streamed reply, after completion and after clicking Stop. Sent a live follow-up.
-Observed: The hint started at the left edge. Stop, Attach files and Send were grouped at the right. Stop disappeared when idle and the other two buttons kept their positions. The follow-up returned 202 and Stop returned 204.

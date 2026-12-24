@@ -1,1 +1,0 @@
-Ask AI is available when creating or editing repository skills and when editing Category instructions, independently of the AI tests setting.

@@ -1,1 +1,0 @@
-Creating, editing, interviewing, testing, archiving and reopening tickets changes only the board checkout.

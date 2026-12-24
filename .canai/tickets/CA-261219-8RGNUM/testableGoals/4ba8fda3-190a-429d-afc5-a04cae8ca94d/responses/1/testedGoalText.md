@@ -1,1 +1,0 @@
-Explanations remain available when no AI harness is available, and opening or copying them consumes no AI tokens.

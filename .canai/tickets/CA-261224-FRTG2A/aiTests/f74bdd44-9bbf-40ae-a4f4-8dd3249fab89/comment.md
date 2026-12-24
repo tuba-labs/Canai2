@@ -1,2 +1,0 @@
-Reran ObservationMigrationTest, KnowledgeStatisticsTest and both MemoryControllerTest classes. Reused the unchanged dashboard and knowledge-review browser checks.
-Observed: Before-and-after comparisons preserved complete version histories, identities, timestamps, engines, workflow and ticket associations. Used, omitted, unknown and discovered observations remained distinct. The earlier version retained its 50% usage rate and rating of 4.

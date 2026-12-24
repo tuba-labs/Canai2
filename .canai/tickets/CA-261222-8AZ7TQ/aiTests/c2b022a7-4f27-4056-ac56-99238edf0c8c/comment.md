@@ -1,2 +1,0 @@
-Ran Maven verify before integration, then 32 focused Java tests, three board selection tests and dark-theme Chrome on the merge. Used HTTPS to HTTP with changed Host and no forwarding configuration. MockMvc covered different and null origins, same-site and cross-site requests, invalid sessions, MCP and global prompt writes.
-Observed: All 25 browser submissions succeeded without special credentials. Invalid sessions and remote application-wide YOLO changes returned 403, remote MCP returned 401. All focused checks passed. No live work ran.

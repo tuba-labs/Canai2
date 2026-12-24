@@ -1,1 +1,0 @@
-Starting Canai with old generated installer artifacts present neither loads nor executes them, and removing those artifacts from a disposable upgraded runtime does not affect the embedded client.

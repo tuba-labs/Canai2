@@ -1,1 +1,0 @@
-Add a dark theme, button top left to the right of app settings

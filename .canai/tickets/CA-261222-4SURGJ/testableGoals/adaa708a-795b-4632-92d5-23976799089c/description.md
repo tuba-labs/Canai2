@@ -1,1 +1,0 @@
-Moving entries to an existing or new category and deleting the original category succeeds during unrelated ticket activity. Entry IDs and existing destination settings are preserved.

@@ -1,1 +1,0 @@
-A ticket being archived or edited during a lookup produces a consistent result or a controlled retry response.

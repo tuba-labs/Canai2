@@ -1,1 +1,0 @@
-Registering a ticket after editing a substituted description saves the edited text.

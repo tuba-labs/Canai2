@@ -1,1 +1,0 @@
-The first scheduled check with no successful deployment history deploys the current testing revision exactly once.

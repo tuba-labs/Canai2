@@ -1,1 +1,0 @@
-Existing control selection rules, accessible labels and disabled states are preserved.

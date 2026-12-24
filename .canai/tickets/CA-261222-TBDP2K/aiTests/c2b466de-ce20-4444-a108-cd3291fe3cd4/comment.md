@@ -1,2 +1,0 @@
-Ran saved contract recovery, disabled worker and Dreaming scenarios, read-only history, publication and investigation approval tests.
-Observed: Old replies recovered. Disabled runs recorded no supplies, Dreaming stayed paused and history remained readable. Approval and publication checks passed.

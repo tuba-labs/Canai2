@@ -1,1 +1,0 @@
-Passive Codex MCP and manual test hook status inspections use the shared interval. Changing it affects subsequent checks, while explicit MCP checks and newly recorded hook results remain promptly available.

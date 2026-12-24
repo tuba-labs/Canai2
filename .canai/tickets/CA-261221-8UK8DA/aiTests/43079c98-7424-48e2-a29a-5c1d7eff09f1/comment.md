@@ -1,2 +1,0 @@
-Compared browser rows with managed authorization scopes and MCP discovery and denial tests.
-Observed: Only Implementation, its resume and Micro exposed refresh_testing and publish_testing. Merge, Revert and read-only activities did not claim them.

@@ -1,2 +1,0 @@
-Ran the nested conversion, review and resume scenario in CodexUsageTest.
-Observed: The conversion recorded 50 input, 20 cached input and five output tokens. Its nested review recorded 20 input, ten cached input and five output tokens using the immediate parent boundary.

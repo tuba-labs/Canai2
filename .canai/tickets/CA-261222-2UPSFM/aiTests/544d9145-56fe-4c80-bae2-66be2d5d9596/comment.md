@@ -1,2 +1,0 @@
-Changed activity, worker ownership and retry state after capture, submitted an obsolete publication attempt and refreshed Chrome during confirmation.
-Observed: Stale, active and queued selections were skipped while another retry queued. Newly eligible tickets were absent from the confirmed request.

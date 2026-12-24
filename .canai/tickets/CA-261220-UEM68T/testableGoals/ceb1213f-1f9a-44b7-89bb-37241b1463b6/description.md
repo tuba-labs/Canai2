@@ -1,1 +1,0 @@
-The replacement Canai instance displays ongoing progress and accounts for occupied execution slots across multiple boards before scheduling additional work.

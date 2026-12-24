@@ -1,2 +1,0 @@
-Reloaded the Investigation in Chrome, opened Edit ticket and changed both fields at narrow width.
-Observed: Sequential subtasks was selected. Description held only shared instructions and Ordered subtasks held the original lines. Both accepted edits and the empty list was invalid.

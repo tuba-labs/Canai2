@@ -1,1 +1,0 @@
-Compatibility discovery remains read-only and does not initiate detailed knowledge migration.

@@ -1,1 +1,0 @@
-The guidance explicitly excludes API descriptions, readily discoverable code behaviour, routine troubleshooting instructions and generic advice, including combinations of these.

@@ -1,9 +1,0 @@
-ticketId: "CA-261222-YQWS48"
-id: "e61596f8-5162-44f5-bb18-0fcafe150f1b"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-22T22:22:30.4312996Z"

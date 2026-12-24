@@ -1,1 +1,0 @@
-The ticket retains its RUNNING status and current workflow step while awaiting intervention.

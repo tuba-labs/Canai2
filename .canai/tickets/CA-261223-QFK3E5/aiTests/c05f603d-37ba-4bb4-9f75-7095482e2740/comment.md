@@ -1,2 +1,0 @@
-Reran delayed session, Send and live steering scenarios. Reused response-body, duplicate activation, dismissal and creation approval coverage.
-Observed: One modal guarded each unconfirmed operation from session checking through response completion. Duplicate submissions and unsafe dismissal were blocked. Rejection preserved drafts and inline progress began after confirmed handoff.

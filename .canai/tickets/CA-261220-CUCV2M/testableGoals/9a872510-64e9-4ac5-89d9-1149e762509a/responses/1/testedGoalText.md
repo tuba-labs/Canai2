@@ -1,1 +1,0 @@
-With the option enabled, a room containing multiple accounts and unverified devices can receive a readable encrypted test message without manual fingerprint verification.

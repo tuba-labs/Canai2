@@ -1,1 +1,0 @@
-A standalone draft that remains unregistered receives exactly one independent pass when enabled. Disabling “Edit AI drafts” makes no extra review calls.

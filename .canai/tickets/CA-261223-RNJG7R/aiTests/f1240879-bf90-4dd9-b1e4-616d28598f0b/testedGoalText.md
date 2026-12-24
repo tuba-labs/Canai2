@@ -1,1 +1,0 @@
-Existing predefined category colors retain their appearance. Automatically colored tickets inherit arbitrary category RGB values while explicit ticket colors and existing category precedence remain unchanged.

@@ -1,2 +1,0 @@
-Ran integratedPublicationSurvivesCleanupFixAndRevert with another ticket consuming the parked checkout first.
-Observed: Reopening for a fix restored the original ticket head and base from the board. Correction, subsequent publication and revert succeeded.

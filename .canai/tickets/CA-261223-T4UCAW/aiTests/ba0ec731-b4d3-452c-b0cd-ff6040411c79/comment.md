@@ -1,2 +1,0 @@
-Simulated a failed feature check in the engine and ran a negative check on a real TestingSnapshot export.
-Observed: The engine made no workspace or merge calls. The export excluded Git metadata and board data. The worktree, HEAD and all refs were unchanged.

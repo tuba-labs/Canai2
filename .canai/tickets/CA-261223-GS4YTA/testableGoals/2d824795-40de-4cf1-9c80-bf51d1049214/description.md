@@ -1,1 +1,0 @@
-AI discovery produces a single editable parent draft containing the ordered subtasks.

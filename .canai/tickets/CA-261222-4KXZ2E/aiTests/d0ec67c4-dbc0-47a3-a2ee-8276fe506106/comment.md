@@ -1,2 +1,0 @@
-Ran engine and controller scenarios for corrections, changed iterations, mismatched commits, failed preparation and tag recovery.
-Observed: Unfinished or changed work blocked acceptance or tagging. A mismatched commit was rejected and a failed tag required a new decision.

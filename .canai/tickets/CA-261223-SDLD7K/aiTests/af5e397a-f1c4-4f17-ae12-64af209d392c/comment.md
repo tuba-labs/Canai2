@@ -1,2 +1,0 @@
-CategoryIdentityTest persisted an ID before upgrade, blocked ticket migration with a held read and reopened twice.
-Observed: The original ID and all assigned mappings survived retries. Valid and unresolved links remained accounted for.

@@ -1,1 +1,0 @@
-After verification, the board requires explicit confirmation that the cause is resolved in the affected environment and any required deployment is complete.

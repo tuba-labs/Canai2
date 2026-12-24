@@ -1,2 +1,0 @@
-Reused the unchanged Windows deployment integration covering ordinary, overlapping, same-revision and scheduled deployments. Rechecked repeated cleanup against 298 fixture releases on the combined source.
-Observed: Superseded releases were removed. Repeated cleanup retained the activated application and any distinct live agent JAR, with no rollback-only copy.

@@ -1,1 +1,0 @@
-Ask AI is available for every Needs input decision, including AI test failures, and can explain the current evidence and recovery options without changing ticket state or submitting decisions.

@@ -1,2 +1,0 @@
-Saved only categories in Chrome and changed board defaults after saving in TicketRegistrationControllerTest.
-Observed: The chosen categories appeared with blank title and description. Mark ready, Skip design and AI tests followed the updated board defaults.

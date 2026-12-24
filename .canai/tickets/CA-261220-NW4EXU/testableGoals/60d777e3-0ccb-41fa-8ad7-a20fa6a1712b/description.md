@@ -1,1 +1,0 @@
-A running board card displays the latest available activity and status while preserving progress percentages, worker queue behavior and resource queue positions.

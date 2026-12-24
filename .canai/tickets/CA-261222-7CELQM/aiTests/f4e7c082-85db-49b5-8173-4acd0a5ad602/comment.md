@@ -1,2 +1,0 @@
-Injected reasoning and command deltas into the Codex fixture and credential-shaped progress and replies into the controller fixture.
-Observed: The expected public progress appeared. Raw deltas, the sample token and bearer credential were absent from the displayed updates.

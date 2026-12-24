@@ -1,2 +1,0 @@
-Exercised text, files and combined input in Chrome and MockMvc. Read the bytes at the paths supplied to the harness and downloaded a saved file.
-Observed: All three forms worked. The fixture read the expected evidence, an unknown reference was rejected, and saved files remained downloadable.

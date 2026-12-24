@@ -1,1 +1,0 @@
-Editing, deleting or renaming an inspected file, adding a file in an AI-identified location, adding a new instruction file outside those locations, or changing relevant Knowledge or review inputs triggers fresh assessment.

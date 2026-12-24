@@ -1,1 +1,0 @@
-All six implementation, merge and revert prompt variants include the shared lease instructions, including when customised templates are active. Other prompts remain unaffected.

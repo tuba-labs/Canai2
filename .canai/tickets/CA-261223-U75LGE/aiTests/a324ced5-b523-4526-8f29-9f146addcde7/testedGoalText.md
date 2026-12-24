@@ -1,1 +1,0 @@
-A write-protected Sequential ticket displays its subtask progress report.

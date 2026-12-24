@@ -1,2 +1,0 @@
-Selected Reports, uploaded sample.csv and referenced it in the breakdown instructions. Checked saved state and the outgoing draft request.
-Observed: The breakdown mode, instructions, expertise and attachment reference survived. The export proposal retained the file ID.

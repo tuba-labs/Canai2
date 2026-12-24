@@ -1,2 +1,0 @@
-Reopened a saved legacy text and Base64 reply with its original attachments in InvestigationStoreTest.
-Observed: Both original IDs and their reply order survived. The UTF-8 text retained its CRLF ending, the binary bytes matched 00 FF and the stored reply was unchanged.

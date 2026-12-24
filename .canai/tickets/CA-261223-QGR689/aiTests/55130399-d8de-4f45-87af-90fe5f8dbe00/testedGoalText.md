@@ -1,1 +1,0 @@
-Entering `/settings` fills every `${url}` occurrence across the editable title, description and goals with `/settings`.

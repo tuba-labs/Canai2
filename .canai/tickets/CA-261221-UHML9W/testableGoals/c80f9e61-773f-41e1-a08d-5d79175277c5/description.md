@@ -1,1 +1,0 @@
-Ticket type names remain accessible, and existing workflow status text and YOLO warnings are preserved.

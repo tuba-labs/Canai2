@@ -1,2 +1,0 @@
-Opened a fresh isolated app and ran BoardSettingsManagerTest with missing settings, existing settings after restart and legacy maxParallelism YAML.
-Observed: Fresh defaults were 1 write worker, 5 read-only workers and 1 lease. Existing values 2/7/3 survived restart and legacy write value 4 loaded with defaults 5/1 for the other fields.

@@ -1,2 +1,0 @@
-Ran sequentialBatchResumesAndCorrectsOnlyAffectedWork in verify and after the fixture merge.
-Observed: The 102-item scenario processed 101 items in one batch, resumed, corrected item 2 and completed with 103 checkpoints. Item 3 stayed unchanged. The ticket reached TEST with one publication.

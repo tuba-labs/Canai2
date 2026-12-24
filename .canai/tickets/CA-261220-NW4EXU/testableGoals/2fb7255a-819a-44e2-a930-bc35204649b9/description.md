@@ -1,1 +1,0 @@
-An agent changing activity while reporting the same completion percentage starts a new measured activity interval. Existing percentage-only and interactive progress reports continue working.

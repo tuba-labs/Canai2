@@ -1,2 +1,0 @@
-Ran TicketCacheTest, BoardTicketManagerTest and BoardSynchronizationTest against ticket writes, moves and simulated incoming Git changes.
-Observed: Subsequent display snapshots reflected writes, comments, archive and reopen operations immediately. Pinned readers retained their prior view. Managed checkout updates refreshed affected records.

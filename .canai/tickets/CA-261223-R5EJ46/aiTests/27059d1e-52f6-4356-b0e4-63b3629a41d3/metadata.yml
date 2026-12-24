@@ -1,8 +1,0 @@
-ticketId: "CA-261223-R5EJ46"
-id: "27059d1e-52f6-4356-b0e4-63b3629a41d3"
-goalId: "fb6f3533-f2e7-44eb-969d-b18acb726744"
-implementation:
-  exchange: "df61586b-6c2b-414c-a0e4-227724090302"
-  source: "ec4e3de8e2e7847f58d254d913a9d3b565e20cda"
-created: "2026-12-23T02:53:31.0120375Z"
-verdict: "UNABLE_TO_TEST"

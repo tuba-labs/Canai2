@@ -1,2 +1,0 @@
-Submitted discovery twice and tried another form during the active run. Exercised the read-only Dreaming worker with a fixture harness.
-Observed: The allowance notice was visible. Submission returned to the board and queued one scoped Deep Dream with one testing refresh. Repeated requests added no run.

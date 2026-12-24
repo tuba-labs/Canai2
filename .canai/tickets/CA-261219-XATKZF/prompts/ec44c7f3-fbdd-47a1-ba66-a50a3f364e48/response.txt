@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Verified refs and conflict-free merge. New investigations support model and effort overrides while retaining suggested defaults. Maven tests: 447 passed, 1 skipped. Checkstyle and JavaScript syntax passed. Git denied index.lock creation. Resolved changes staged for Canai to commit.","commits":[]}

@@ -1,2 +1,0 @@
-Checked the documentation link, historical figures, arithmetic and reconciliation guidance. Reused the passing readsUnpricedLegacyUsageWithoutRewritingIt integration test.
-Observed: The documentation explains the 37-review estimate, the limits of billing conclusions and the evidence needed for reliable correction. Existing measurements remained readable without rewriting historical records.

@@ -1,1 +1,0 @@
-Fields that support attachements lit ticket description and comment should support copy pasting images or files to create attachemnt. Investigation chat should also support it

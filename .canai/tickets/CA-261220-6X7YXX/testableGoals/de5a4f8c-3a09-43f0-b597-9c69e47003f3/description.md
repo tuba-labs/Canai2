@@ -1,1 +1,0 @@
-A confirmed blog publication produces the expected subscribed announcements after the article becomes available. Failed publication produces no success announcement, and existing reply and retry behavior is preserved.

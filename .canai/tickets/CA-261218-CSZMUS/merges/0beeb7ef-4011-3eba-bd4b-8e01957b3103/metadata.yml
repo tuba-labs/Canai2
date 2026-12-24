@@ -1,9 +1,0 @@
-ticketId: "CA-261218-CSZMUS"
-id: "0beeb7ef-4011-3eba-bd4b-8e01957b3103"
-source: "6f8fc0d5288909c2a39b061009eca6cc560d9eaa"
-inputs:
-  sourceBranch: "canai/CA-261218-CSZMUS"
-  source: "6f8fc0d5288909c2a39b061009eca6cc560d9eaa"
-  targetBranch: "test"
-  target: "d2505a84534e932e9107e9c0c8808f05512a5b20"
-verified: "6b6aefbf8a732e2c97855a014952f672d89778e5"

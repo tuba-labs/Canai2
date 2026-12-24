@@ -1,1 +1,0 @@
-Successful discovery clears the progress indication and displays the existing proposal results or no-results notice.

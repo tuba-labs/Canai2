@@ -1,1 +1,0 @@
-The investigation drafting prompt includes the selected patterns with instructions for AI to fill them per ticket.

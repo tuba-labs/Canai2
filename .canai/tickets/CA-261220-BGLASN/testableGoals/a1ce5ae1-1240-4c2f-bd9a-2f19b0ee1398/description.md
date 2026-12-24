@@ -1,1 +1,0 @@
-A dependent ticket that legitimately edits or relocates prerequisite functionality continues automatically when verification establishes that the required change survives.

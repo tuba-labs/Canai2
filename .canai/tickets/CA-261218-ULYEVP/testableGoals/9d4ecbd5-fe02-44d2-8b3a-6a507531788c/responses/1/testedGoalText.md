@@ -1,1 +1,0 @@
-No knowledge reference contains a local or repository file path.

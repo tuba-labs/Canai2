@@ -1,1 +1,0 @@
-A Done ticket retains the screenshots from its displayed implementation report.

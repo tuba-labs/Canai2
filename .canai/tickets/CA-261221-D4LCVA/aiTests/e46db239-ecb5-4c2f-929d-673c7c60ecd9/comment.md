@@ -1,2 +1,0 @@
-Reloaded Chrome, continued chats without category fields, archived and reopened a conversation, compacted it and read it through a fresh store.
-Observed: Saved choices returned on reload and reopen. The first post-compaction request restored guidance on the original thread. Conversations without selection records continued normally.

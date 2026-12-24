@@ -1,1 +1,0 @@
-Manual test deployment evidence correctly identifies tickets included in a successfully deployed revision and excludes later changes.

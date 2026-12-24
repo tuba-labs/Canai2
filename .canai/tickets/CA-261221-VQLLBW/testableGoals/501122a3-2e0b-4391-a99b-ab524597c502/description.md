@@ -1,1 +1,0 @@
-A repository or relevant Knowledge change after preview requires fresh review. Failed or cancelled migration cannot remove unpreserved requirements. An insufficient approved instruction change produces the warning again on the next check.

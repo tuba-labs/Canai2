@@ -1,1 +1,0 @@
-An optional lookup returns the full entry from the invocation’s pinned knowledge revision.

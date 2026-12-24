@@ -1,2 +1,0 @@
-RemoteYoloTest exercised plan revisions, rejection, approval and replay. BoardTicketEngineTest recorded harness permissions across planning and execution.
-Observed: Planning and revisions used read-only access. Rejection returned the ticket to To do. Approval allowed one unrestricted run and a repeated approval was rejected.

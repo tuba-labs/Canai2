@@ -1,1 +1,0 @@
-Resource history remains readable on desktop and narrow screens. Failures in historical collection or storage leave agent execution and normal board operations available.

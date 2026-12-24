@@ -1,7 +1,0 @@
-ticketId: "CA-261224-N98D3C"
-id: "d29617c1-4274-4e20-aff8-0edacb38843d"
-type: "IMPLEMENTATION_RESUME"
-requestedEngine:
-  harness: "codex"
-timestamp: "2026-12-24T19:47:12.1206203Z"
-contextRevision: "fefe151b9a0b6d68d0aa3cd68b3a49ebd64ef60a"

@@ -1,1 +1,0 @@
-If another window retries the attempt or starts a different turn, the pending draft cannot be sent to the new attempt without confirmation.

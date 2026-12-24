@@ -1,2 +1,0 @@
-Reassessed the keyboard, option refresh and board polling coverage. Reran editor reset and keyboard checks on the merged revision.
-Observed: Ready for RC retained selection and focus through polling. Available selections survived refresh. Reset restored defaults, unanswered controls remained unanswered where applicable and locked or disabled choices stayed unavailable.

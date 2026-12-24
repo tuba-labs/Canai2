@@ -1,2 +1,0 @@
-PublicationCacheTest inserted a manual Lesson edit after validation. BoardTicketEngineTest interleaved two AI rewrites and reopened the catalog.
-Observed: In both cases the later publication became current under the same Lesson ID and survived reload.

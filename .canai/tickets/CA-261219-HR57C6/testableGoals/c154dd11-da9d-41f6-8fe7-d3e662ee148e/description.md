@@ -1,1 +1,0 @@
-Recommendations never populate or submit the user's answer automatically.

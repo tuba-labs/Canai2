@@ -1,1 +1,0 @@
-Merge and deletion reviews expose affected records and preserve existing confirmation, alias, instruction-conflict, entry-movement and ticket-link safeguards.

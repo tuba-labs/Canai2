@@ -1,2 +1,0 @@
-Recorded browser POSTs, reloaded accepted drafts, explicitly saved a category and cancelled a skill review. Checked the simulated Git publisher.
-Observed: Reload restored the saved originals until explicit save. The category change persisted after save. Skill review showed the testing branch and proposed file without any Git publication.

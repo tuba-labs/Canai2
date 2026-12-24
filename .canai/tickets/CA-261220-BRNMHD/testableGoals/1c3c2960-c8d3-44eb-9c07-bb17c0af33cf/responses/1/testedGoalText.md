@@ -1,1 +1,0 @@
-Both observed scenarios involving CA-261219-NNJYFG and CA-261219-ZKMQ8C are covered by reproducible regression fixtures using local Git repositories.

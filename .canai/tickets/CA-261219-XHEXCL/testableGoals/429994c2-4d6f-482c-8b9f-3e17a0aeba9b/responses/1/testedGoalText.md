@@ -1,1 +1,0 @@
-A custom Matrix homeserver and dedicated sender can be configured, with actionable validation for invalid authentication, missing membership and insufficient posting permissions.

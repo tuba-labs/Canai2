@@ -1,2 +1,0 @@
-InvestigationControllerTest submitted four answers, simulated a disconnected exchange and retried it.
-Observed: Two matches, one skip and one excluded answer produced identical totals before and after retry.

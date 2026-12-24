@@ -1,1 +1,0 @@
-Unknown category names, malformed responses, timeouts and classifier unavailability leave existing selections unchanged and allow the normal work step to proceed.

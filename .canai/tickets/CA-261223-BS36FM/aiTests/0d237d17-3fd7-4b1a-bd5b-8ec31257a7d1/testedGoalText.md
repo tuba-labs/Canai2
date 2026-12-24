@@ -1,1 +1,0 @@
-Whipping causes no additional AI invocation, interruption, ticket mutation or persisted feedback record. Reactions from previous attempts cannot appear after completion, cancellation or retry.

@@ -1,2 +1,0 @@
-Ran direct Ready, message, interruption, recovery and retry tests and Chrome Send and run.
-Observed: Each explicit action authorized one attempt. Consumed or interrupted attempts could not run again without fresh consent.

@@ -1,2 +1,0 @@
-Checked rendered cells in light and dark Chrome from 320 to 1320 pixels and reviewed both screenshots.
-Observed: Desktop columns and stacked mobile labels fit without clipping. Only board and workflow aggregates appeared.

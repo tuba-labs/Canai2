@@ -1,1 +1,0 @@
-A homeserver without password login can be configured with a valid dedicated access token and matching device ID. Mismatched identity is rejected.

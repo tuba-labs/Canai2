@@ -1,1 +1,0 @@
-Cancellation and execution deadlines remain effective across application replacement. Restarting Canai does not reset the original timeout or prematurely release resources held by a running process.

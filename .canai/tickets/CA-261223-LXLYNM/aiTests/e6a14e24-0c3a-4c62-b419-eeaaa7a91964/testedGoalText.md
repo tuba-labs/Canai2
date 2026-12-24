@@ -1,1 +1,0 @@
-Deep Dream still offers a qualifying repository-specific Lesson for human review.

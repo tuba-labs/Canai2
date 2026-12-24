@@ -1,2 +1,0 @@
-Saved every theme through MockMvc and exercised each palette on a rendered board in Chrome in both modes.
-Observed: Each save returned the selected value. Background, lane, card, control fill and control text each had ten distinct computed colors per mode.

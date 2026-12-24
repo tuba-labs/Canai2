@@ -1,1 +1,0 @@
-Verify that existing standalone gh-pages publications continue to work without an automatic migration or changes to previously published URLs.

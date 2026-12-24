@@ -1,2 +1,0 @@
-Reran keyboard, reset, context picker and settings scenarios. Reused the unchanged board polling, Ready for RC and dynamic option refresh checks.
-Observed: Focus and available selections survived refresh and polling. Ready for RC retained its active choice. Reset restored defaults, applicable unanswered groups stayed unanswered and disabled or locked choices remained unavailable.

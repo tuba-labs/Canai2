@@ -1,1 +1,0 @@
-The final subtask response of a batch can include verification image references.

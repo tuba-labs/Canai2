@@ -1,1 +1,0 @@
-With automated draft editing enabled and a compatible template, the ordered list contains exactly the requested items in their original order. Extra template requirements remain in the shared instructions.

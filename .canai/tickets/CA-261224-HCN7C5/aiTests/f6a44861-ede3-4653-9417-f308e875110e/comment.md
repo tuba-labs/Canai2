@@ -1,2 +1,0 @@
-TicketEventsTest added, edited and deleted a comment, then reopened the repository.
-Observed: The edited value appeared immediately, deletion removed the current comment, and both earlier text values remained in the log.

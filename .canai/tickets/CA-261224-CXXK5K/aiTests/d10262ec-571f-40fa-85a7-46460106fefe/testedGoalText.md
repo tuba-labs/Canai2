@@ -1,1 +1,0 @@
-The hamburger button and menu follow existing UI design conventions in both light and dark themes.

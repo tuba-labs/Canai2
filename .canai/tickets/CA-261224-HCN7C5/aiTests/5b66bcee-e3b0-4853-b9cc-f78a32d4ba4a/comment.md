@@ -1,2 +1,0 @@
-TicketEventsTest simulated a truncated append. TicketFilesystemIT and InputFilesystemIT interrupted actual Windows writes and exercised recovery.
-Observed: Incomplete mutations were blocked, staged evidence remained available and recovery restored the previously committed state.

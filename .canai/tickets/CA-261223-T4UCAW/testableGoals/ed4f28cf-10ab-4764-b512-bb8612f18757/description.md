@@ -1,1 +1,0 @@
-A failed feature check leaves repository files and Git history unchanged.

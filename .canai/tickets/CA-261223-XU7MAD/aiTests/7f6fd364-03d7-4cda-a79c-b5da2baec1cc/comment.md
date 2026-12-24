@@ -1,2 +1,0 @@
-Ran BoardSynchronizationTest.waitingCheckpointSeesOnlyTheCompletedCategoryMerge with a queued synchronization and a mock history boundary.
-Observed: Synchronization completed within the timeout. At checkpoint the journal was gone and a reopened catalog contained the final alias, survivor and instructions.

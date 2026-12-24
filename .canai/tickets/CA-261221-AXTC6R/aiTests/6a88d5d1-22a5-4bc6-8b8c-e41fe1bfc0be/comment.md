@@ -1,2 +1,0 @@
-Reloaded board and settings after every save and read the YAML with a fresh service and mapper.
-Observed: Every board and checked radio matched the saved theme. A fresh service restored Firefly and the existing image.

@@ -1,1 +1,0 @@
-Existing recovery actions remain available under the same conditions as before.

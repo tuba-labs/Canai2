@@ -1,1 +1,0 @@
-An upgraded board keeps its existing settings, appearance, prompt overrides and review state without manual re-entry. The originals remain available for recovery. Reopening the board does not undo a subsequent edit or reset. Resets survive an application restart.

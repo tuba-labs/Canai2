@@ -1,2 +1,0 @@
-Changed YOLO enablement and planning in Chrome, reloaded settings, saved and reset a board prompt and reopened history. InvestigationControllerTest also disabled YOLO between submission and worker startup.
-Observed: Both toggles persisted in each state. Reset restored the bundled prompt. Disabled history remained readable, Send was unavailable and the pending worker never started the harness.

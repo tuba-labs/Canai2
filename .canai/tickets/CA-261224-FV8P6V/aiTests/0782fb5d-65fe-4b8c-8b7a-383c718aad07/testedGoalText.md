@@ -1,1 +1,0 @@
-`Run now` performs fresh discovery even when a reusable assessment exists.

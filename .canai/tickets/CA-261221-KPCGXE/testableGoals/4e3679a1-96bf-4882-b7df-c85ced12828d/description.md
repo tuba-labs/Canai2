@@ -1,1 +1,0 @@
-Users can select periods from 15 minutes through one year, including the current hour and custom ranges. Combined category, harness, model, effort and work-type filters consistently update totals, charts, rankings and breakdowns.

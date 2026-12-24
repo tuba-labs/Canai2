@@ -1,9 +1,0 @@
-Canai already prepares an isolated workspace for each ticket, creates the ticket branch from the fetched testing revision and preserves the checkout across resumptions. The implementation prompts still ask the AI to verify the branch and HEAD before editing. Move these mechanical checks into Canai so the AI can start working on the ticket immediately.
-
-Validate the prepared workspace immediately before launching a new implementation agent, after any Begin implementation hook has completed. Cover standard implementation, resumed implementation and Micro implementation. Verify the expected ticket branch, pinned base and HEAD against the prepared checkout. For rework, validate the expected pending merge or confirm that the expected testing revision is already included. Preserve legitimate existing edits and pending conflict resolutions.
-
-Reuse the existing Git workspace contracts and checkout failure handling. A failed check must prevent the implementation agent from starting, retain the workspace for recovery and provide actionable diagnostics. Preserve existing recovery behaviour when reattaching to an active agent or consuming a saved reply.
-
-Simplify the bundled implementation prompts so the AI can trust the prepared workspace. Keep conflict resolution, assessment of intervening changes, verification and publication requests with the AI. Canai continues to control Git writes and publication destinations through `refresh_testing` and `publish_testing`. Preserve the existing publication safeguards and prompt override mechanism.
-
-Keep the existing per-ticket workspace architecture. Workspace pooling, dependency caching, automatic compilation and changes to release, cancellation or separate merge workflows are outside this ticket.

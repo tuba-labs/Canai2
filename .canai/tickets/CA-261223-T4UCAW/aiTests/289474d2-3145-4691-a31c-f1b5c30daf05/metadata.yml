@@ -1,8 +1,0 @@
-ticketId: "CA-261223-T4UCAW"
-id: "289474d2-3145-4691-a31c-f1b5c30daf05"
-goalId: "a047681a-b267-4021-b0f8-2ab6e76bc68b"
-implementation:
-  exchange: "5310e4af-e195-4188-bac1-e39e38415d7a"
-  source: "f05cad3ee03f0eac36791c50bacf096fb596a8d1"
-created: "2026-12-23T16:05:57.3405953Z"
-verdict: "PASSED"

@@ -1,1 +1,0 @@
-Existing ticket-driven Product knowledge reviews, automatic Lesson publication and ticket scheduling continue to operate normally when Dreaming is disabled.

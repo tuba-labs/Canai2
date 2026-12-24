@@ -1,2 +1,0 @@
-Tested temporary installation discovery, missing-to-available recovery, failure invalidation, and disabling in Chrome and CodebaseMemoryTest.
-Observed: Detection allowed indexing. Failed refreshes exposed recovery advice and withheld stale results. Disabling stopped further indexing, rejected queries and returned 503 for Lens.

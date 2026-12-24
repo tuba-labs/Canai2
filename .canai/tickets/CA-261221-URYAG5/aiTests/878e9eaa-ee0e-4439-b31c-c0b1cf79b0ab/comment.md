@@ -1,2 +1,0 @@
-BoardDeploymentTest advanced the Git tip and clock during a build and reopened the deployment records.
-Observed: The original test commit and 10:10 UTC completion persisted. The next check built the later merge once.

@@ -1,2 +1,0 @@
-Compared the original ticket contract and the shorter example against temporary copies of the fake that allowed stale writes or overwrote state before throwing.
-Observed: Both checks caught each fault and passed the clean control. The original also checks snapshots and iteration changes, so it was retained.

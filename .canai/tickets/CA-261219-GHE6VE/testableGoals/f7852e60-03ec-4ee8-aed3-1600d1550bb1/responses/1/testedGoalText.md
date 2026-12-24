@@ -1,1 +1,0 @@
-Application defaults and board overrides support multiple independently enabled destinations with individual event subscriptions and a test notification action.

@@ -1,9 +1,0 @@
-ticketId: "CA-261223-TDNBDK"
-id: "7786ac07-e2a9-4337-8f9f-1c74dd3f7321"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-23T02:10:23.6193478Z"

@@ -1,1 +1,0 @@
-{"outcome":"escalate","reason":"All/None controls introduce bulk checkbox selection behavior, which exceeds Micro scope. Standard implementation should preserve individual selections, scheduling settings, explicit saving and existing validation requiring at least one check. Checkout unchanged. No tests or publication performed.","usedKnowledge":[]}

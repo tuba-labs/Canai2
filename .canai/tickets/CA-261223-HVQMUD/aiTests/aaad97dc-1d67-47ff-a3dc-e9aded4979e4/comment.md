@@ -1,2 +1,0 @@
-Observed consecutive live Metrics requests in Chrome and reloaded the page without changing the application.
-Observed: Uptime advanced from 19s to 24s in 5,009 ms and showed 25s after reload. All readings agreed on startup within one second.

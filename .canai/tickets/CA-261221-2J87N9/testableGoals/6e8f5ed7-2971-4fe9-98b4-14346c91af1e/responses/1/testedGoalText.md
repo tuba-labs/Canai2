@@ -1,1 +1,0 @@
-Concurrent tickets publishing from the same initial testing revision automatically incorporate intervening changes and complete without losing any ticket's work or requiring routine human intervention.

@@ -1,2 +1,0 @@
-Reused the passing mixed-findings controller fixture and alternate-name checks. The integration changed no discovery logic or prompt inputs.
-Observed: The read-only request included Enemy-OrcDrummer, Percussion, War Drummer, saved guidance and approved knowledge. Only the relevant new rule entered review. Unrelated, duplicate, technical and unsupported findings were excluded.

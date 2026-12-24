@@ -1,1 +1,0 @@
-Manual Lesson edits and deletions retain their existing revision precedence when a newer Lesson revision is published.

@@ -1,1 +1,0 @@
-A user can find and configure a board-specific Matrix, Discord or Slack destination directly from Board settings without visiting App settings.

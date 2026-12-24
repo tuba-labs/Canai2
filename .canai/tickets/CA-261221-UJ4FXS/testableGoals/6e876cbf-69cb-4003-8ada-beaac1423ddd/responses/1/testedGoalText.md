@@ -1,1 +1,0 @@
-Existing competing-update retry limits, dependency checks, release approval requirements and revert protections remain effective.

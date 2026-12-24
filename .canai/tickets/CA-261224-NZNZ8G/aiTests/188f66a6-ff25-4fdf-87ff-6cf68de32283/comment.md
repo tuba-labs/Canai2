@@ -1,2 +1,0 @@
-Archived the conversation, reopened its store independently and retrieved each selected attachment through the investigation controller.
-Observed: The archived investigation retained both images and the video with working inline and download responses.

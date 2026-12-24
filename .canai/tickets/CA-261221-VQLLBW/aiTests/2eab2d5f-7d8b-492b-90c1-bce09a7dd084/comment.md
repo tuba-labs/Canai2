@@ -1,2 +1,0 @@
-InstructionReviewTest used a mixed shop document with equivalent, conflicting, ambiguous and technical material. Chrome reviewed the shop migration.
-Observed: The preview separated purchasing policy from implementation guidance. Equivalent content referred to the approved entry and disputed or technical excerpts stayed outside the selected migration.

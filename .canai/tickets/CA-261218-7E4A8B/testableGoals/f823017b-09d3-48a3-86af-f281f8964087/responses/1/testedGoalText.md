@@ -1,1 +1,0 @@
-An investigation, follow-up and investigation-to-ticket fork retain access to the same board's tools.

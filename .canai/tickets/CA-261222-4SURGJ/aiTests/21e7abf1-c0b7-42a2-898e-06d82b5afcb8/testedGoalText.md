@@ -1,1 +1,0 @@
-Concurrent category removal and board synchronization complete without deadlock or publication of a partially applied removal.

@@ -1,1 +1,0 @@
-Saved secrets remain absent from rendered forms, validation responses, logs and Git-tracked files. Invalid edits leave previously working credentials intact.

@@ -1,2 +1,0 @@
-Checked rendered Board defaults headings, General controls and the direct MCP link in Chrome and controller tests.
-Observed: Board defaults grouped Board layout, Ticket defaults, YOLO tickets and Suggested engines. General retained the repository path, branches, MCP and Product knowledge.

@@ -1,2 +1,0 @@
-Reused the unchanged GitBoardHistoryIT sentinel fixture and ran citation and Codex invocation tests.
-Observed: Only the pinned example reached the source snapshot. Root and nested AGENTS.md and override sentinels were absent. Excluded citations failed. Dreaming disabled project instructions while ordinary coding kept its normal command.

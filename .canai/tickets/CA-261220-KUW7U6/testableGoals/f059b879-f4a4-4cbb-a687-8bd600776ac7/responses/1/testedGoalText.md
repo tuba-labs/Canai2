@@ -1,1 +1,0 @@
-Selecting a provider immediately displays its relevant connection fields above the subscription controls. Switching providers clears unsaved credentials and prevents hidden fields from being submitted.

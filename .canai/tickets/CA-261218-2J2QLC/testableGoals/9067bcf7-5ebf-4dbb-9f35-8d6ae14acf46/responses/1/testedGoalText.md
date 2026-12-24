@@ -1,1 +1,0 @@
-Ticket suggestions and breakdowns can still fork from a completed streamed conversation without altering its thread. Automated ticket execution retains its existing behaviour.

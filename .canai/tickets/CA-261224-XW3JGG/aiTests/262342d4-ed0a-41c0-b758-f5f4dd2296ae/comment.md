@@ -1,2 +1,0 @@
-Ran all 223 engine cases including the six evidence inputs, persisted superseded merge and publication restart.
-Observed: All passed in 62.73 s. Legacy, superseded, missing, invalid, failed and question replies supplied no verification. The persisted workflow verified and published without obsolete evidence and restart handed off once.

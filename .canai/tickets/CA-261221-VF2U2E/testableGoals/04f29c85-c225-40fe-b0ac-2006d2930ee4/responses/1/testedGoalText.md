@@ -1,1 +1,0 @@
-Automatic approval cannot resolve a regression or silently rewrite its approved requirement. Existing non-regression reviews and Lesson handling retain their behaviour.

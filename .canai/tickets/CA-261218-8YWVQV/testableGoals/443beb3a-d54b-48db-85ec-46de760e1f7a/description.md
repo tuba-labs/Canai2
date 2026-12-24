@@ -1,1 +1,0 @@
-A successful matching merge publishes its Lessons and makes its Product knowledge proposals available for review.

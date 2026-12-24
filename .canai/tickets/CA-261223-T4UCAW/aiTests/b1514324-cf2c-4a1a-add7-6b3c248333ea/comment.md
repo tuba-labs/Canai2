@@ -1,2 +1,0 @@
-Submitted two sets of template values through the investigation draft tool and registered both proposals.
-Observed: The first ticket used /settings and the second used /help in their titles, descriptions and goals.

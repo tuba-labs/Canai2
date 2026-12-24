@@ -1,1 +1,0 @@
-Opening an RC ticket exposes its goals, individual results, supporting AI evidence, human comments and relevant attachments.

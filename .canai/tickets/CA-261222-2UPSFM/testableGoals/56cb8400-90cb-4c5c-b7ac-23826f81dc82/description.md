@@ -1,1 +1,0 @@
-Individual retry controls, recovery confirmation requirements and retry history continue to behave as before.

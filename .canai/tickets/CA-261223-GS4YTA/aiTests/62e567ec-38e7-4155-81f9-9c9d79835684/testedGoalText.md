@@ -1,1 +1,0 @@
-Each subtask starts in the same checkout on the branch containing the previous successful commit.

@@ -1,1 +1,0 @@
-References to unverified files or files from another attempt are rejected.

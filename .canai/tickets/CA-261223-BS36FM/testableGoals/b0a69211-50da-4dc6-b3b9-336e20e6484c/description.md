@@ -1,1 +1,0 @@
-Humorous responses appear only through the whip interaction and never replace the factual progress description.

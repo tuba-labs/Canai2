@@ -1,1 +1,0 @@
-Board-wide statistics correctly show three agreements and one disagreement as 75% agreement and 25% disagreement, even when additional questions were skipped or excluded. A board with no comparable decisions displays a clear empty state.

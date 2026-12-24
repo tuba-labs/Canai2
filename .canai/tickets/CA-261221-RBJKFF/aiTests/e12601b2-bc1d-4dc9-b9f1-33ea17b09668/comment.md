@@ -1,2 +1,0 @@
-Advanced a local testing remote and reopened a ticket with distinct committed, staged, unstaged and untracked content in GitMergeIT.
-Observed: Validation accepted the original base and ticket commit. The index, working file and untracked draft retained their distinct contents.

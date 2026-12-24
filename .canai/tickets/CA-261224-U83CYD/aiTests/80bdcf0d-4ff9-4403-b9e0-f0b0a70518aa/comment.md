@@ -1,2 +1,0 @@
-The Windows fixture placed unrelated JARs, logs, a receipt, a release-root JAR and a directory junction alongside an obsolete release.
-Observed: Cleanup removed the recognized obsolete JAR while preserving the unrelated files byte-for-byte and leaving the junction target untouched.

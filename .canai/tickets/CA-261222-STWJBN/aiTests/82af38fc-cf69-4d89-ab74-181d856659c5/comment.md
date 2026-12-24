@@ -1,2 +1,0 @@
-Captured the confirmation text in Chrome, cancelled, checked focus and confirmed on retry.
-Observed: The warning explained both services would update to the latest testing revision and Canai would be temporarily unavailable across all boards. Cancel left the action usable.

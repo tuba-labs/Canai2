@@ -1,2 +1,0 @@
-Checked the Chrome board and details plus an empty-goal controller fixture.
-Observed: Goals, verdicts and evidence remained visible without human counters, verdict forms, response fields, uploads or first-goal entry. Ordinary comments remained available.

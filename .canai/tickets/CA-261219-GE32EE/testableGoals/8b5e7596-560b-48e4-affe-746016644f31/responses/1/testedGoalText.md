@@ -1,1 +1,0 @@
-Operational alerts are standalone messages and respect destination subscriptions.

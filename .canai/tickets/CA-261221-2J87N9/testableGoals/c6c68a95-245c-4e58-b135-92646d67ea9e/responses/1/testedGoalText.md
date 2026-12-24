@@ -1,1 +1,0 @@
-A push reporting failure when the remote already contains the verified result completes successfully without an unnecessary retry or Needs input state.

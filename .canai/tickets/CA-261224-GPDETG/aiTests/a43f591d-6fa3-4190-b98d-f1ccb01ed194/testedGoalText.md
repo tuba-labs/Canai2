@@ -1,1 +1,0 @@
-Users can paste, save and reopen a 30,000-item list and navigate to its last row.

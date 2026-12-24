@@ -1,1 +1,0 @@
-A genuinely outdated checkout retains its existing safe refresh and recovery behavior without losing committed work or interview history.

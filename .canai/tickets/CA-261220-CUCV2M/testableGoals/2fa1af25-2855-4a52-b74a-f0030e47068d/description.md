@@ -1,1 +1,0 @@
-Disabling the option restores strict verification on the next send while preserving previously verified fingerprints.

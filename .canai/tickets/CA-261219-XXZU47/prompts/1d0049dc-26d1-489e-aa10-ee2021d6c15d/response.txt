@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Verified merge refs and conflict-free staged changes. App settings show Canai and harness log locations. Unit tests passed 425, skipped 1 due to symlink permissions. Checkstyle passed. PowerShellDeploymentIT passed on retry after a JMX shutdown failure. Git denied index.lock creation. Merge staged for Canai to commit.","commits":[]}

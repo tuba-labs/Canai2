@@ -1,9 +1,0 @@
-ticketId: "CA-261216-NA5K8G"
-id: "9189f782-0034-38bd-b213-de48345dc52e"
-source: "2cae95ca0144327223ef056793ef2c9b162c5210"
-inputs:
-  sourceBranch: "canai/CA-261216-NA5K8G"
-  source: "2cae95ca0144327223ef056793ef2c9b162c5210"
-  targetBranch: "test"
-  target: "002ffcb1a6d3c25070ecb729ef683c9fe326feb0"
-verified: "ed7de24814c60f637d8a9158d1f0ff30937e4ffc"

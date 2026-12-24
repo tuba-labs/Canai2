@@ -1,8 +1,0 @@
-ticketId: "CA-261222-SSHKX4"
-id: "7a8bb12d-23d4-41b5-be30-feb530e66a81"
-goalId: "a453bc13-7fa5-4e1c-abbe-ddfc9a2deacd"
-implementation:
-  exchange: "221b1071-b5da-4064-84af-3500b647cb12"
-  source: "b109e455d3bcdd8e3811429255ac034baa9324d7"
-created: "2026-12-22T11:44:47.0251848Z"
-verdict: "PASSED"

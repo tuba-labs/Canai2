@@ -1,1 +1,0 @@
-For measurements of 60, 1, 2, 3, 4 and 5 seconds in chronological order, the row shows 5 runs, a 3 s average, a 5 s maximum and a 15 s total.

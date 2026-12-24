@@ -1,2 +1,0 @@
-Examined the Chrome accessibility tree, field bounds and interactive descendants across five read-only fixtures. The controller suite also checked read-only YOLO details.
-Observed: Each visible choice had a semantic term and definition pair. The read-only editors contained no selects, radio buttons, segmented groups or focusable choice values.

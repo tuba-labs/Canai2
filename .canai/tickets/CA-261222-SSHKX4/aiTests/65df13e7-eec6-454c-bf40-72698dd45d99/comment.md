@@ -1,2 +1,0 @@
-Enabled indexing in Chrome and invoked the scheduler with a testing fixture and native Windows 0.13.0.
-Observed: The native index completed. Refresh status showed Indexed, branch test and the full fixture commit. MCP reported the same revision.

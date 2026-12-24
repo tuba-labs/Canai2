@@ -1,2 +1,0 @@
-Ran the native choice, settings, investigation, engine and ticket editor browser scenarios. Checked group names and label associations.
-Observed: Choice-count rules, native selects, checkboxes, accessible labels, prompts, disabled options and reset defaults remained intact.

@@ -1,2 +1,0 @@
-Switched between preset and custom periods in Chrome and tested adjacent millisecond ranges in MockMvc.
-Observed: The interval ending at resume included only the three submitted Investigation approvals. Starting at resume included only the Needs input disagreement.

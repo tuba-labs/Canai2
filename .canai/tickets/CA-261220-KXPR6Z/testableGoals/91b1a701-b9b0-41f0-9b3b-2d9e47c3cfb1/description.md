@@ -1,1 +1,0 @@
-A successful installation is confirmed by independently loading the pinned SDK and its native binary before displaying success and offering Retry connection.

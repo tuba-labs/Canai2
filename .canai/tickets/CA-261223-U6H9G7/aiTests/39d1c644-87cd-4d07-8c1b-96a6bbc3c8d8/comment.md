@@ -1,2 +1,0 @@
-Exercised three edit and review rounds followed by an investigator resolution using a simulated harness.
-Observed: The seventh call forked the original investigator and produced Filtered CSV with the agreed header detail. The chat thread was unchanged and no further call ran.

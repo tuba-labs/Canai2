@@ -1,1 +1,0 @@
-It does the same as it would just clicking new investigation. nothing is remembered from preivous investigation

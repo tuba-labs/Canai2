@@ -1,1 +1,0 @@
-Invalid or oversized media is rejected, and existing export limits are enforced.

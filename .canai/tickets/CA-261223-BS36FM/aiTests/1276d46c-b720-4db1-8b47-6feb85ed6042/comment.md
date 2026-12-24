@@ -1,2 +1,0 @@
-CodexProgressTest submitted identical reports twice. Chrome polled a new report ID at 55 percent.
-Observed: The reports received distinct sequence numbers. The old bubble disappeared and the next strike started at line one.

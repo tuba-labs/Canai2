@@ -1,2 +1,0 @@
-Chrome and CategoryIdentityTest tried blank, multiline, comma, overlength, conflicting name, legacy alias and stale submissions.
-Observed: Invalid or conflicting writes were rejected. Chrome retained the draft, proposed name and focus with an explanatory error. No categories merged.

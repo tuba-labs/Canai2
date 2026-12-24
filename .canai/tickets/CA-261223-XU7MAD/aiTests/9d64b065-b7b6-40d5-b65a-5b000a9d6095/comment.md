@@ -1,2 +1,0 @@
-Ran stale-decision tests with changed instructions, new knowledge, archived link removal and active link addition, plus concurrent publication coverage.
-Observed: Stale approvals failed before alias or instruction changes. The final review saw changed records and newly added membership.

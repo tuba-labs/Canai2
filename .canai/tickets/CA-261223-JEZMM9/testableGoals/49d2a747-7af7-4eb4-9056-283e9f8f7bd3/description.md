@@ -1,1 +1,0 @@
-Blank or invalid names leave the catalog unchanged and show a helpful error with the name available for correction. Switching categories through Create never silently discards unsaved edits.

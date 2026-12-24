@@ -1,2 +1,0 @@
-Checked the rendered dialog and submitted form data in Chrome at desktop and mobile widths, plus InvestigationControllerTest.
-Observed: One ticket and breakdown supported instructions, interview or immediate planning, automatic registration, a breakdown limit, readiness, design stage, AI tests and separate engine, model and effort choices.

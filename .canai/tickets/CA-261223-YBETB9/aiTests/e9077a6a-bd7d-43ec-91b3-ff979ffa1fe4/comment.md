@@ -1,2 +1,0 @@
-Sent the supplied example in the isolated Chrome demo. Compared the text and measured the rendered height under You immediately and after reopening.
-Observed: The introduction and the three literal hyphenated options occupied four lines both times, including at 360 px.

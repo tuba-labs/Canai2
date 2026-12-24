@@ -1,1 +1,0 @@
-In boardsettings / Board appearance

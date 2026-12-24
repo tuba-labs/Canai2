@@ -1,9 +1,0 @@
-ticketId: "CA-261221-Z78VRB"
-id: "70d5b2d7-1f08-4894-a52a-af94722c3eba"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-21T00:55:10.2744579Z"

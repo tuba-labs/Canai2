@@ -1,1 +1,0 @@
-Board settings, ticket creation, ticket details and Agent permissions consistently explain remote operation, server-side execution and unrestricted access. Existing local operation and unrelated access restrictions continue to work.

@@ -1,1 +1,0 @@
-Following `nextOffset` at a pinned revision retrieves every matching entry exactly once in deterministic order, with or without filters.

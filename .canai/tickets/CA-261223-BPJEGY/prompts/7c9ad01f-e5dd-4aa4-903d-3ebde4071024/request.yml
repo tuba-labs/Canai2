@@ -1,9 +1,0 @@
-ticketId: "CA-261223-BPJEGY"
-id: "7c9ad01f-e5dd-4aa4-903d-3ebde4071024"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-23T19:46:51.825195Z"

@@ -1,1 +1,0 @@
-While modal progress is active, users cannot accidentally activate underlying navigation, dismiss the busy modal or submit the same operation again.

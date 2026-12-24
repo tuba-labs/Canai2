@@ -1,2 +1,0 @@
-The integration scenario kept an offline agent task running across application replacements and verified both hook and managed agent upgrades.
-Observed: The persistent agent and its task survived ordinary replacements with their original JAR intact. Verified upgrades removed the previous release after its consumers exited.

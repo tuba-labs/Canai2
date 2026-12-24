@@ -1,1 +1,0 @@
-References belonging to another attempt or ticket are rejected.

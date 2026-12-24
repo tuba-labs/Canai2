@@ -1,2 +1,0 @@
-BoardConfigurationIT inspected the reset commit and advanced the receiver. BoardPromptManagerTest exercised separate boards.
-Observed: Both Markdown files disappeared together. After review the receiver rendered Local Design from its own app default. Other boards retained their own inheritance.

@@ -1,1 +1,0 @@
-Pending synchronization survives a restart and eventually publishes successfully without duplicate changes.

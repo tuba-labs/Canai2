@@ -1,1 +1,0 @@
-The skill explains how to establish equivalent coverage before removing a duplicate.

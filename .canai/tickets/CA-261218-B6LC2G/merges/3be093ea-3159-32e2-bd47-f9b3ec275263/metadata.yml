@@ -1,9 +1,0 @@
-ticketId: "CA-261218-B6LC2G"
-id: "3be093ea-3159-32e2-bd47-f9b3ec275263"
-source: "a003efd4bd2a64946af0348620aca069002384cd"
-inputs:
-  sourceBranch: "canai/CA-261218-B6LC2G"
-  source: "a003efd4bd2a64946af0348620aca069002384cd"
-  targetBranch: "test"
-  target: "c9748e0f9c0d66bafee08b818af22678b8fee719"
-verified: "d8fcbea5fc930becb98215e100c222b92165b3b7"

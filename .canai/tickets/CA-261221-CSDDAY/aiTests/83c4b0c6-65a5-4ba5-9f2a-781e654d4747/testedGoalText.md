@@ -1,1 +1,0 @@
-Users can answer conversationally, correct earlier decisions and request explanations, with subsequent questions and drafts reflecting the latest decisions.

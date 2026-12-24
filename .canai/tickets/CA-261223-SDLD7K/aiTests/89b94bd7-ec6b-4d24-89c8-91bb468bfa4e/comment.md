@@ -1,2 +1,0 @@
-Exercised manual and discovery reviews in Chrome and MVC, investigation approval in MVC, and conflict handling in CategoryConsolidationTest. Reviewed all three confirmation texts.
-Observed: Merges required an explicit decision. Unresolved conflicts blocked approval. Reviewed instructions and color were applied, manual merge kept destination settings and confirmations explained UUID resolution.

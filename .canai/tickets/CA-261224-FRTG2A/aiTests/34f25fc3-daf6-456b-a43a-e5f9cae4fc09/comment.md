@@ -1,2 +1,0 @@
-Reran ObservationMigrationTest before-and-after comparisons, KnowledgeStatisticsTest, both MemoryControllerTest selections and the dashboard and knowledge review browser checks.
-Observed: Migration and reopening preserved complete version statistics, observation identities, timestamps, engines, workflows and associations. Used, omitted, unknown and discovered results stayed distinct. The earlier version retained its 50% usage rate and rating of 4. Dashboard and review interactions passed.

@@ -1,2 +1,0 @@
-Compared baseline and integrated test names and assertion changes, then ran the mapped cases. Recorded equivalents in docs/test-inventory.md and subtask evidence.
-Observed: All baseline Java names survived except the upstream merge split, covered by six direct inputs and a persisted workflow. Nine Node children passed independently with local write counts and diagnostics. The typed input split, controller model checks, queue observations and RPC counts passed.

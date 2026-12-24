@@ -1,1 +1,0 @@
-Multiple destinations on one board can share a managed device session without creating conflicting encryption stores.

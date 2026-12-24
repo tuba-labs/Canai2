@@ -1,1 +1,0 @@
-Connecting a repository without a board branch establishes separate source and board checkouts with independent histories.

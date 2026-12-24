@@ -1,1 +1,0 @@
-Existing board toolbar shortcuts remain available and work as before.

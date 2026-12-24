@@ -1,2 +1,0 @@
-Submitted focused check evidence per item and exercised the real Git adapter separately.
-Observed: Each success advanced the head independently. The scripted batch recorded 102 item commits and one correction.

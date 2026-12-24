@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Markdown table support staged without conflicts. Verified merge refs and content. Git denied index.lock creation, leaving commit for Canai. Unit suite reported 411 passed, 1 skipped, 1 temporary file-lock error. All 12 CodexServerRunTest cases passed on retry. Checkstyle passed.","commits":[]}

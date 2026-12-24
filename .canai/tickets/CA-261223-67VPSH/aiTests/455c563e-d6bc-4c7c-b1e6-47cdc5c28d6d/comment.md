@@ -1,2 +1,0 @@
-BoardStatusToolsTest, ResourceLeaseManagerTest and InvestigationControllerTest exercised paged status, Problems and dependency queries through the board tools.
-Observed: Results showed priority, readiness, dependencies and waiting blockers. An idle queued ticket was distinct from an active worker at 45% waiting in resource position 3. Both ticket versions stayed unchanged.

@@ -1,1 +1,0 @@
-Each displayed permission explains its purpose and identifies whether enforcement comes from the sandbox, Canai, automatic review or prompt instructions.

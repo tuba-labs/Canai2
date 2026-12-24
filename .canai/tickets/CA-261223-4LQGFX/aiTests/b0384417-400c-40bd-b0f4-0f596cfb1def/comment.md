@@ -1,2 +1,0 @@
-Exercised all 15 inclusion controls, saved and reopened templates in Chrome, and tested rename and deletion through MockMvc.
-Observed: All fields started unchecked and disabled. Included values persisted across edits, including both engines, color, goals and Maintenance access. Rename and deletion succeeded.

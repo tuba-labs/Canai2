@@ -1,1 +1,0 @@
-After restart, open pages reconnect automatically, preserve unsaved form input and allow new submissions without duplicate mutations or stale-session errors.

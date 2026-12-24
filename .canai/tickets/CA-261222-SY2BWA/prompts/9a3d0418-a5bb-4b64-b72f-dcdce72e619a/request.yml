@@ -1,9 +1,0 @@
-ticketId: "CA-261222-SY2BWA"
-id: "9a3d0418-a5bb-4b64-b72f-dcdce72e619a"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-22T19:32:28.4638446Z"

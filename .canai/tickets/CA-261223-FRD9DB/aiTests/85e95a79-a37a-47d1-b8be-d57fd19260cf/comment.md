@@ -1,2 +1,0 @@
-InvestigationPromptTest rendered the redundant Title question on initial and resumed turns and validated an answer-only fixture. DreamWorkflowTest recorded the same example with no findings.
-Observed: Both turns explicitly said removing Title alone cannot justify a rule for all persisted fields. The reply required no save request and the discovery created no reviews.

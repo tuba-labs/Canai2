@@ -1,1 +1,0 @@
-A change discovered to affect application behaviour or have uncertain impact escalates to standard implementation with the existing ticket identity, work and history preserved.

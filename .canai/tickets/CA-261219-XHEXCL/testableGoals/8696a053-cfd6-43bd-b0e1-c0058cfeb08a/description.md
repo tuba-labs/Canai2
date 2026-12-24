@@ -1,1 +1,0 @@
-A blog update references the original Matrix event. A confirmed missing or redacted parent produces a standalone replacement used by subsequent updates.

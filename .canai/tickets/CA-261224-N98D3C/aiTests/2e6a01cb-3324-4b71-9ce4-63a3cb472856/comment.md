@@ -1,2 +1,0 @@
-Replayed the supplied parent and review counters in independentReviewsChargeOnlyProcessingAfterTheSameDraft and independently recalculated the documented differences.
-Observed: The review recorded exactly 250,074 input tokens, zero additional cached input tokens and 130 output tokens.

@@ -1,9 +1,0 @@
-ticketId: "CA-261223-RDCDB2"
-id: "d3bd9b7b-be92-4039-96e6-85e1686c0fad"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-23T02:35:57.5091854Z"

@@ -1,2 +1,0 @@
-BoardPromptServiceTest rendered the AI-off contract. BoardMcpDrainTest used a managed connection and fresh Surefire XML with a pass, failure, skip and untimed case.
-Observed: The AI-off prompt included timing instructions. The importer recorded the 1 ms pass and 2.25 s failure, excluding stale, skipped and untimed cases, arguments and output.

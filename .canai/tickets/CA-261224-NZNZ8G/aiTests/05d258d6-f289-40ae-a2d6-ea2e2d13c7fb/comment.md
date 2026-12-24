@@ -1,2 +1,0 @@
-Exercised cancellation, invalid replies, completed turns and subsequent attempts that consumed the full shared export allocation.
-Observed: Temporary export capacity was reusable and earlier file IDs became inaccessible. Canai retained only selected persistent attachments.

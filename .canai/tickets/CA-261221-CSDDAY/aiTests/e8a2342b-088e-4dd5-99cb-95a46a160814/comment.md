@@ -1,2 +1,0 @@
-Contract tests accepted four distinct questions and rejected five, blanks and duplicates. Retry worked and Chrome rendered two scripted questions with trade-offs. Offline fixtures cannot judge a live model's focus or recommendations.
-Manual check: Suggest a breakdown for an ambiguous export request. Check each round for at most four material choices, clear trade-offs and recommendations supported by evidence.

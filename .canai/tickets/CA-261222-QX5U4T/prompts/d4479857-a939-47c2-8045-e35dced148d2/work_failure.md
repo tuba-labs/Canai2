@@ -1,3 +1,0 @@
-Canai refresh_testing remained unavailable after the required 60-second wait and reconciliation attempt. Integration and publication are unconfirmed.
-
-Implemented bold, theme-aware amber save requests and preserved earlier reviews while new replies arrive. Added a controller regression test. Reviewed all six modified files and passed git diff --check. Changes remain uncommitted on the ticket branch at ce641c228e6b39d94b6fd1c44f82f3f99e82537d. Resume with refresh_testing, then run the investigation controller tests, Checkstyle and browser checks before publication. No automated or browser tests have run yet.

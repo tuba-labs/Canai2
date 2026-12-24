@@ -1,2 +1,0 @@
-Ran plan rendering in Chrome, the approval and MCP controller scenario, and ledger rejection cases.
-Observed: One approval displayed the numbered assignment. Omitted, additional, substituted and retitled assignments and premature completion were rejected. The approved link persisted.

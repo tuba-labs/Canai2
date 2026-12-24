@@ -1,1 +1,0 @@
-Changing the board default preserves existing ticket selections. Disabling AI tests skips per-goal AI verification while retaining ordinary implementation checks.

@@ -1,2 +1,0 @@
-Ran BoardTicketEngineTest.sequentialBatchResumesAndCorrectsOnlyAffectedWork in combined verification.
-Observed: Passed in 0.671 s. The workflow reopened after 101 items, corrected item 2, finished item 102 and recorded 103 commits with unchanged history for item 3.

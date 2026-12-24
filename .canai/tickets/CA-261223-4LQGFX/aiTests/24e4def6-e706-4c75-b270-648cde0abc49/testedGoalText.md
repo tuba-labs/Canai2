@@ -1,1 +1,0 @@
-With no templates, every ordinary Create Ticket action retains its existing appearance and behavior without a dropdown or feature setting.

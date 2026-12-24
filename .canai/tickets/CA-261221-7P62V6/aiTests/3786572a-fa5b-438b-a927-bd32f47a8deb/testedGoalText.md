@@ -1,1 +1,0 @@
-Manual deployment leaves ticket selections, approvals, test responses, Statistics and Release Candidate behaviour intact.

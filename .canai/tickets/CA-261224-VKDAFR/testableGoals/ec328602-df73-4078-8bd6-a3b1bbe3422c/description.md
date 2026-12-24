@@ -1,1 +1,0 @@
-Concurrent edits, interrupted multi-file saves and divergent histories cannot silently overwrite either copy. Conflicts preserve both copies and show resolution steps in Problems.

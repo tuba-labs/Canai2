@@ -1,2 +1,0 @@
-Selected Testing with Release Expertise in Chrome and checked saved categories in the controller fixture.
-Observed: Release stayed selected in Chrome. The fixture retained only its original Writing Expertise.

@@ -1,9 +1,0 @@
-ticketId: "CA-261223-4SMWBE"
-id: "2e8f1317-f4d0-4150-a026-631f3d27c97b"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-23T16:21:46.6680223Z"

@@ -1,1 +1,0 @@
-New knowledge usage observations share files by stable category identity instead of creating a file per observation.

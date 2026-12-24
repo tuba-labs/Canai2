@@ -1,2 +1,0 @@
-Reused the file-preservation probe and Windows junction integration scenario. Verified that the final bundled cleanup script matches the tested source byte for byte.
-Observed: Cleanup removed only recognized obsolete release JARs. Logs, receipts, unrelated JARs, files at the release root and the external junction target remained unchanged.

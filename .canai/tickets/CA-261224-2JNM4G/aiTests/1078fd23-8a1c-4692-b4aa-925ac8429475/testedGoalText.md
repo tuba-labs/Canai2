@@ -1,1 +1,0 @@
-Canai rejects backlog edits to unapproved targets or with unapproved values.

@@ -1,2 +1,0 @@
-Ran recoversFilledRequirementsOnceForEachTicket with a reopened store and a new creation ledger.
-Observed: Both registered tickets contained their filled reload goal once and the fixed keyboard goal once. No placeholder copy remained.

@@ -1,1 +1,0 @@
-The first AI call contains both the predefined task and discovery question and the user's reply.

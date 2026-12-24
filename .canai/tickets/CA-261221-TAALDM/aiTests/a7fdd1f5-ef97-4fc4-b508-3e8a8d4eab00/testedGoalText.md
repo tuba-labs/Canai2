@@ -1,1 +1,0 @@
-Unavailable CPU or memory counters, application downtime and periods before collection began produce identifiable gaps or incomplete coverage without introducing artificial zero measurements.

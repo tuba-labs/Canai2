@@ -1,1 +1,0 @@
-Keyboard navigation, refresh and polling retain the appropriate focus and selection, including the Ready for RC filter. Reset restores defaults, initially unanswered fields remain unanswered where applicable, and disabled and locked states are respected.

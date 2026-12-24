@@ -1,1 +1,0 @@
-Opening a ticket with recorded token usage shows uncached input, cached input, output and total token counts alongside their estimated USD costs in Agent time.

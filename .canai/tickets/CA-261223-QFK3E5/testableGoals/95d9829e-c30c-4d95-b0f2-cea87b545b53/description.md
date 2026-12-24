@@ -1,1 +1,0 @@
-Ticket creation, backlog, YOLO and maintenance reviews separate Reject from Request changes and put approval last. Category reviews show Reject before Approve merge. Enter never unintentionally rejects, deletes, publishes or approves.

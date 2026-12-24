@@ -1,1 +1,0 @@
-Skip subtask leaves the next failure subject to the same five choices.

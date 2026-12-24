@@ -1,1 +1,0 @@
-Board Settings → Jobs lists repository instruction compatibility, Git branch access, MCP configuration, ticket and knowledge integrity, manual test hook coverage and Dreaming. Each row exposes its schedule, last execution, status, last result, history, result link and manual execution control. AI-consuming jobs are clearly identified.

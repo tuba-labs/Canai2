@@ -1,1 +1,0 @@
-With planning disabled, an explicit local Ready action queues autonomous execution without an intervening planning or approval step.

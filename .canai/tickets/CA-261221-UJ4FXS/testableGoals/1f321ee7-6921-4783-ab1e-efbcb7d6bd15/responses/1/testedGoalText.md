@@ -1,1 +1,0 @@
-A missing, altered or invalid verified checkpoint cannot be published through the direct retry path.

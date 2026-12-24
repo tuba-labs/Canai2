@@ -1,1 +1,0 @@
-Selecting a thumbnail opens the full-resolution image.

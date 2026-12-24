@@ -1,9 +1,0 @@
-ticketId: "CA-261220-RG273K"
-id: "de5e817c-76ed-476d-84e6-e8f751b5ae60"
-type: "IMPLEMENTATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-timestamp: "2026-12-20T23:10:30.1995096Z"
-contextRevision: "99dd43334714ab64c5e7cb5855c3d44e4fb0f7f4"

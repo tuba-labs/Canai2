@@ -1,1 +1,0 @@
-Browser regression tests verify that each bulk action submits to the intended To do endpoint with the chosen action and selected ticket IDs and versions.

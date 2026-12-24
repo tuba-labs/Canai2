@@ -1,1 +1,0 @@
-A user can create, edit, identify and queue a Maintenance ticket with testable goals, priority, execution scope and engine selections. The selected type and settings survive a restart.

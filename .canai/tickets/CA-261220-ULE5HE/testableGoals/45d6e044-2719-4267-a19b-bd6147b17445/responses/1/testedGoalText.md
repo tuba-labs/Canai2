@@ -1,1 +1,0 @@
-Board and application notification settings contain no dependency installer, installation status, progress, obsolete retry guidance or empty installer layout space.

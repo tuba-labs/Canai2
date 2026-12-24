@@ -1,2 +1,0 @@
-Triggered missing instructions and an invalid parent title, then waited for the form to unlock.
-Observed: Both client and server validation retained ordered titles. Correcting the title allowed saving.

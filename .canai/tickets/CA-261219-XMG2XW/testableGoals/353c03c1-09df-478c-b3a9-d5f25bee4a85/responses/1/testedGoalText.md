@@ -1,1 +1,0 @@
-Older investigations and engines lacking reliable context telemetry remain readable without misleading percentages or fabricated capacities.

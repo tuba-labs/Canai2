@@ -1,9 +1,0 @@
-ticketId: "CA-261216-XVHEEZ"
-id: "275a6b90-76c5-40a0-a547-c092a6143a21"
-type: "MERGE"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6.3-astra"
-  effort: "HIGH"
-timestamp: "2026-12-16T22:10:22.1757446Z"

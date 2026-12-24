@@ -1,2 +1,0 @@
-Ran operationalJustification to check the rule and example together.
-Observed: Each operational call needs an explicit explanation of the intermediate result and why it is needed to continue. The example requires a lease grant before expensive work.

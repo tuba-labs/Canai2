@@ -1,1 +1,0 @@
-Canai applies approved backlog edits from the reply through existing services without requiring `edit_backlog_ticket`.

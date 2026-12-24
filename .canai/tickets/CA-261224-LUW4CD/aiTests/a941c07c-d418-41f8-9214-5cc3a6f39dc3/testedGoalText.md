@@ -1,1 +1,0 @@
-A corrected attempt can show new images without replacing the original attempt’s images.

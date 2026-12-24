@@ -1,1 +1,0 @@
-Leaf durations sum to total elapsed time, subject to display rounding.

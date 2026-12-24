@@ -1,1 +1,0 @@
-Queued work resumes after a successful upgrade according to existing scheduling limits and application-wide pause settings. Explicit work-pause messages and genuine connection or deployment failures remain visible.

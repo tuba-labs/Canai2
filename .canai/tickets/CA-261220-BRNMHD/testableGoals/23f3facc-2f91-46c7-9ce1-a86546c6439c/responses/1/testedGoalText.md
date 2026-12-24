@@ -1,1 +1,0 @@
-A newer required dependency revision permits a new automatic recovery attempt when necessary.

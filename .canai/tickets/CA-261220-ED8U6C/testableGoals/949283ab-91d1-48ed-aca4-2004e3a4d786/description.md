@@ -1,1 +1,0 @@
-Obsolete dependency approval and correction controls are removed while previously recorded review history remains readable and existing correction attempts remain recoverable.

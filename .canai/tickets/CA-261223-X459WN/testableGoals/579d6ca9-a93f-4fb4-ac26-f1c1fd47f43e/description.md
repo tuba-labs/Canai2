@@ -1,1 +1,0 @@
-Skip interview goes directly to drafting without an interview call.

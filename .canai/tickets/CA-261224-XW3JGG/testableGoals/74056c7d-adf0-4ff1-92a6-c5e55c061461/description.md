@@ -1,1 +1,0 @@
-Real integration scenarios retain their original boundary assertions.

@@ -1,2 +1,0 @@
-PowerShellDeploymentIT used the real agent service and an offline Codex fixture. RestartAdmissionTest, WorkDrainTest and BoardTicketEngineTest covered both policies.
-Observed: The same agent and harness survived manual and timed replacements and rollback. The owner collected the original result once. A held write finished safely, interactive work drained and Drain all work respected the queue.

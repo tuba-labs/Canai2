@@ -1,2 +1,0 @@
-Returned an incomplete manual assessment after a completed warning, checked usage totals and reopened the review service.
-Observed: The incomplete reply counted as failed. The completed warning remained available in memory and was restored from disk without another AI invocation.

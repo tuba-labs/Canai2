@@ -1,1 +1,0 @@
-Measured test commands override overlapping reported activities, resource waits remain separate, and unreported intervals remain visible. Activity durations reconcile with total agent work without double counting.

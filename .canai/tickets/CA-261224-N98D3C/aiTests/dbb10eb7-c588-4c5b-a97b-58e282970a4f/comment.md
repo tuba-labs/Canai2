@@ -1,2 +1,0 @@
-Confirmed 195 passing offline Maven cases in the saved Surefire results and verified that all relevant production code and fixtures are unchanged in the combined revision.
-Observed: The fixtures covered the observed regression, fresh and resumed conversations, warmed repositories, sibling and nested forks, repeated and partial samples, missing telemetry, contradictions and resets. No live AI calls were required.

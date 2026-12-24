@@ -1,2 +1,0 @@
-Exercised remote ticket controllers, simulated engine execution and Chrome registration, editing and Ready.
-Observed: Remote users downloaded an attachment, reviewed and revised plans, recorded a passing verdict and accepted into the local archive.

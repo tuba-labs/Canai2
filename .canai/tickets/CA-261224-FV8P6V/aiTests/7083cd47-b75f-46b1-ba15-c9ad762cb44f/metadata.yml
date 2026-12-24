@@ -1,8 +1,0 @@
-ticketId: "CA-261224-FV8P6V"
-id: "7083cd47-b75f-46b1-ba15-c9ad762cb44f"
-goalId: "3b93a213-c5a5-4433-87b8-6c3a6e82d042"
-implementation:
-  exchange: "7eced768-fa7f-432a-b45a-2bcdebe78760"
-  source: "c99a47a5e4d6352cdf9e95b3d40c1e3f911aaa70"
-created: "2026-12-24T19:57:12.1866735Z"
-verdict: "PASSED"

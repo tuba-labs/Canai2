@@ -1,1 +1,0 @@
-At 375px and 768px viewport widths, affected pages retain their existing responsive behavior and gutters without introducing horizontal page scrolling or clipping controls.

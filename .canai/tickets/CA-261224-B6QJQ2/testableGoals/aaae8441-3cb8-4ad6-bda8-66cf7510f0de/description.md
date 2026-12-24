@@ -1,1 +1,0 @@
-An investigation follow-up continues its own conversation without forking the baseline again.

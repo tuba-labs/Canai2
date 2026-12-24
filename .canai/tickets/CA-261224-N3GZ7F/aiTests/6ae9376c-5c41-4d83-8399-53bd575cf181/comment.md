@@ -1,2 +1,0 @@
-Exercised proposal persistence, reload, review rendering, rejection, acceptance and history using the real catalog and review services.
-Observed: The quote, source and decision explanation remained reviewable. Rejection preserved the catalog. Acceptance added the selected rule to the existing category. No Lessons, categories or instruction edits were created.

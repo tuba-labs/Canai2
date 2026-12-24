@@ -1,1 +1,0 @@
-A human can create and edit Product knowledge and review, accept or reject an AI suggestion.

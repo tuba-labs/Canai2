@@ -1,1 +1,0 @@
-Approved backlog operations support ticket creation and changes to priorities, categories and dependencies while enforcing existing lifecycle, dependency and concurrent-edit validation.

@@ -1,2 +1,0 @@
-Reused production-renderer Chrome checks with High temporarily disabled, covering clicks, keyboard navigation and submitted form data in both themes and widths.
-Observed: High remained visible and unavailable. Clicking it preserved Medium, and arrow navigation skipped it to Emergency. Locked ticket-type choices remained visible and disabled.

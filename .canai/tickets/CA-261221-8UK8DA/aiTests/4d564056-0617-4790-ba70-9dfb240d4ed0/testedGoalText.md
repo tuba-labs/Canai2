@@ -1,1 +1,0 @@
-Implementation, Merge and Revert show workspace write access and automatic approval review. Additional writable report directories appear only for activities that receive them.

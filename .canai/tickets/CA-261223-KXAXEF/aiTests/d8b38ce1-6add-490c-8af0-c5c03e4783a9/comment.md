@@ -1,2 +1,0 @@
-Ran batch prompt assertions, mixed template registration and two-batch restart scenarios.
-Observed: Direct earlier numbers resolved to allocated tickets within and across batches. The recovered second batch also kept its existing prerequisite.

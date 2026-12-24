@@ -1,1 +1,0 @@
-Open publishing settings for standalone and integrated boards and verify that homepage setup is discoverable with clear availability requirements.

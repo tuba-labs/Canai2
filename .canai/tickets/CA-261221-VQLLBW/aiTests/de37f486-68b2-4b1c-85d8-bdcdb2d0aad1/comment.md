@@ -1,2 +1,0 @@
-InstructionReviewTest checked saved entries at the publication boundary and simulated missing replacement data. Chrome approved a migration. GitSkillsIT checked exact deletion.
-Observed: A new entry and one reused equivalent existed before publication. The preview repaired the removed document link, retained technical and unselected text and updated AGENTS.md. Missing preservation prevented publication.

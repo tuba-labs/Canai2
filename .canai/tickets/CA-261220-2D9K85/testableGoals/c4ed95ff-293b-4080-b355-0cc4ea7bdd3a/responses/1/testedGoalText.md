@@ -1,1 +1,0 @@
-A recovery invocation receives the current failure evidence, relevant ticket and workspace context, and previous recovery outcomes without exposing credentials.

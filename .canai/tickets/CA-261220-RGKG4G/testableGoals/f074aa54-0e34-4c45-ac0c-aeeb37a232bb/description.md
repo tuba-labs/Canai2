@@ -1,1 +1,0 @@
-Archived ticket listings and searches preserve their existing results, ordering and pagination. Archive initialization cannot cause duplicate ticket allocation, missing-history claims or incorrect workflow decisions.

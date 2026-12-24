@@ -1,1 +1,0 @@
-A ticket with one implementation run has no redundant grouping or duplicated statistics.

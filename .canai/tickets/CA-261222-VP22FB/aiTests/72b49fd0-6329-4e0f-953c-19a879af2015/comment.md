@@ -1,2 +1,0 @@
-Ran BoardSettingsManagerTest, BlogReceiptsTest and the Chrome settings fixture.
-Observed: Source was selected by default. Legacy preferences, standalone paths and prior publication receipts survived reload.

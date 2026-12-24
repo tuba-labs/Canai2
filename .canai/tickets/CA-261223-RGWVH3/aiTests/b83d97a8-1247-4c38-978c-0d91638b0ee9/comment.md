@@ -1,2 +1,0 @@
-Ran InterviewResultsTest and the combined controller scenario with matching and different answers.
-Observed: A matching choice added one agreement and a different choice added one disagreement. Equivalent integers and RGB values matched.

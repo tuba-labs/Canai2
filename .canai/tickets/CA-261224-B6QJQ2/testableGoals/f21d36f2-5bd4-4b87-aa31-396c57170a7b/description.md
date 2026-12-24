@@ -1,1 +1,0 @@
-An interrupted forked implementation can use the existing ticket recovery flow.

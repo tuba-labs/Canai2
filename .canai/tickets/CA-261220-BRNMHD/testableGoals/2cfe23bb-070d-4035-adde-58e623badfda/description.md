@@ -1,1 +1,0 @@
-Repeated scans, concurrent workers, unrelated testing commits and application restarts do not repeat an automatic refresh for the same required dependency revision.

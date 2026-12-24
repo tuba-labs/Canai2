@@ -1,2 +1,0 @@
-Ran real Git revert and release scenarios after cleanup plus the BoardTicketEngineTest release archive scenario.
-Observed: The retained revisions supported reverting both iterations and tagging the release candidate at the tested commit. Release archiving passed.

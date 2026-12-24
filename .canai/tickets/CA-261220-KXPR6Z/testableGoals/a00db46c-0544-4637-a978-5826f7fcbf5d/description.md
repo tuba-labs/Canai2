@@ -1,1 +1,0 @@
-The settings page displays live progress and prevents concurrent installations, including requests from another board.

@@ -1,2 +1,0 @@
-Exercised the browser checklist at 320 px in both themes with a long label. Ran the cited Dashboard filter and ticket statistics examples and checked the complete testing diff.
-Observed: All six labels fit without group scrolling. Tab, arrows and Space worked with visible focus and one submitted Source value. Dashboard restored focus and selection after rebuilding options. Statistics submitted the arrow-selected value. Only the skill and catalog test changed.

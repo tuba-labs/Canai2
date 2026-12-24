@@ -1,1 +1,0 @@
-Successful recovery advances the ticket to TEST exactly once, preserves knowledge publication and executes the normal manual testing handoff without duplication.

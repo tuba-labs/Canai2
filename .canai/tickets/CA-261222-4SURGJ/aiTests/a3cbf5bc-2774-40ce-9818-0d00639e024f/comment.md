@@ -1,2 +1,0 @@
-CategoryRemovalTest deleted a reviewed product and lesson during a separate ticket read and reopened the catalog.
-Observed: The category and both entries were gone. The unrelated product and earlier snapshot were intact.

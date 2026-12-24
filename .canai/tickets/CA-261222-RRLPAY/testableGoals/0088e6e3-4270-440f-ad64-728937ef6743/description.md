@@ -1,1 +1,0 @@
-A reviewer can edit proposed knowledge directly, preview and revise an AI rewrite, move a finding without accepting it, and accept or reject individual findings. Acceptance saves exactly the displayed result and destination.

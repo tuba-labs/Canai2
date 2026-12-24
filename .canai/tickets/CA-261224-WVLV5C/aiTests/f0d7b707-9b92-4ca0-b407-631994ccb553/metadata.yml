@@ -1,8 +1,0 @@
-ticketId: "CA-261224-WVLV5C"
-id: "f0d7b707-9b92-4ca0-b407-631994ccb553"
-goalId: "b3150920-0b87-4b23-b3d3-434c3652dcdb"
-implementation:
-  exchange: "28503eaf-c68a-4398-8ad0-b866d9a66e4e"
-  source: "f821ba574b7b3dc8e42d42440e46d85946a8cfaa"
-created: "2026-12-24T11:44:21.6152832Z"
-verdict: "PASSED"

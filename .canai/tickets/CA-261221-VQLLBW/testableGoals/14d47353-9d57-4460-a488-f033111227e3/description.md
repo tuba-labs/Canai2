@@ -1,1 +1,0 @@
-With Knowledge disabled, design, implementation, resumed work, Micro implementation and investigations continue without injected Knowledge or required Knowledge lookups, including through custom templates and legacy placeholders. Category-specific AI instructions still reach applicable agents, and ticket categorization and repository skills remain usable.

@@ -1,1 +1,0 @@
-Every removed case or assertion has an identified equivalent check.

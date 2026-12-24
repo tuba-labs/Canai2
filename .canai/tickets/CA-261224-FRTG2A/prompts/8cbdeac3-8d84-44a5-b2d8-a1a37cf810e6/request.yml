@@ -1,7 +1,0 @@
-ticketId: "CA-261224-FRTG2A"
-id: "8cbdeac3-8d84-44a5-b2d8-a1a37cf810e6"
-type: "IMPLEMENTATION_RESUME"
-requestedEngine:
-  harness: "codex"
-timestamp: "2026-12-24T19:25:49.0227905Z"
-contextRevision: "fefe151b9a0b6d68d0aa3cd68b3a49ebd64ef60a"

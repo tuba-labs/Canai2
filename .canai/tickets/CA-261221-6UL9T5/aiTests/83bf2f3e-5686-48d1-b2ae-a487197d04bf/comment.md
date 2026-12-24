@@ -1,2 +1,0 @@
-Ran missing, mention-only, competing and explicit authority fixture replies and reassessed after approval in Chrome.
-Observed: Missing, mention-only and separate requirements produced warnings. Explicit Knowledge authority produced Instructions compatible.

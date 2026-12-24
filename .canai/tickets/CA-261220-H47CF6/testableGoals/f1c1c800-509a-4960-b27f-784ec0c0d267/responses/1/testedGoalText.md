@@ -1,1 +1,0 @@
-A user can reconnect or replace credentials, restart Canai and continue sending without re-entering the account password.

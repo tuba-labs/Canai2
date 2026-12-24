@@ -1,1 +1,0 @@
-With a refresh paused, `get_board_problems` returns the previous completed results before the refresh resumes.

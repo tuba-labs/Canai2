@@ -1,2 +1,0 @@
-Raced two local Git claims with a barrier and exercised other board, changed repository and unusable entry cases.
-Observed: Exactly one claimant inherited the file timestamp. Both obtained separate working directories. Other scopes left the idle entry untouched and a corrupt entry allowed fresh setup.

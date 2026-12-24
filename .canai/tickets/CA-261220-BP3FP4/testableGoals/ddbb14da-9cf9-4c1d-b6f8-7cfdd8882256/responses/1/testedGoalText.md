@@ -1,1 +1,0 @@
-Enable publishing for a new GitHub board with no eligible articles and verify that the generated blog branch appears with a working empty development log before any ticket activity.

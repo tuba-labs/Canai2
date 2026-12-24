@@ -1,2 +1,0 @@
-Started a YOLO investigation in Chrome, observed live progress, approved a plan, reopened history from the board card, sent a follow-up, rejected its plan and used Send and run after disabling planning.
-Observed: The browser received live progress and results. The simulated harness recorded two read-only plans and two executions, one from approval and one from Send and run.

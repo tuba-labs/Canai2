@@ -1,1 +1,0 @@
-Active ticket changes made externally during restart preparation become visible through scheduled reconciliation, and archive reconciliation continues when due.

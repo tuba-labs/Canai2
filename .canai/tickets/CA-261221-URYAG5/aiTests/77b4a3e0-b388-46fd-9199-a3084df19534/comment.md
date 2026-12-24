@@ -1,2 +1,0 @@
-BoardDeploymentScheduleTest held a worker across ten one-minute ticks with a controlled clock and executor.
-Observed: Another board ran independently. The busy board queued no work, started nothing on completion and admitted one job at the next tick.

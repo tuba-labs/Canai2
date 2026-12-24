@@ -1,1 +1,0 @@
-Failure, cancellation, deletion, revert and stale retries show an actionable reason. Eligibility is correct after restart.

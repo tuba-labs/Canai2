@@ -1,1 +1,0 @@
-{"outcome":"merged","summary":"Verified merge refs and staged content. No conflicts. Separate write and read-only parallelism included, with read-only default 5. Unit tests passed 313, skipped 1 due to symlink permissions. Checkstyle clean. Design resume integration test passed. Git denied index.lock creation. Merge left staged for Canai to commit.","commits":[]}

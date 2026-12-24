@@ -1,2 +1,0 @@
-Ran the shared ticket contract against memory and temporary file storage, and PublicationContract against OfflineGit and local GitMergeIT.
-Observed: Both storage adapters agreed on batch blocking, snapshots, child edits, iteration and stale writes. Both Git adapters reported the moved tip and preserved it.

@@ -1,1 +1,0 @@
-On a supported machine where Codex is available but Node.js or npm is missing or incompatible, installation provisions usable prerequisites and completes without manual dependency setup.

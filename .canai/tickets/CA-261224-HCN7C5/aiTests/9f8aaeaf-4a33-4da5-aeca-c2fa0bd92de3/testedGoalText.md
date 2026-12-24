@@ -1,1 +1,0 @@
-A ticket remains readable and writable as its event file grows beyond 50 MiB, without creating continuation files.

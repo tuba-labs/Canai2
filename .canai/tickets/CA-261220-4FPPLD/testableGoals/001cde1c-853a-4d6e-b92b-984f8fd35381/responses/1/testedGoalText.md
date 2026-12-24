@@ -1,1 +1,0 @@
-Concurrent deliveries, device refreshes and session edits cannot corrupt a device store or silently replace an active identity.

@@ -1,8 +1,0 @@
-ticketId: "CA-261221-RBJKFF"
-id: "3e0caf6b-e060-44ac-bd0d-470265c7c0f4"
-goalId: "12f85845-5d6b-4e7c-be1a-f6abd8e3a10b"
-implementation:
-  exchange: "5a7c52b2-3288-439f-8342-e6784f5fd325"
-  source: "1bdabe787f80196b6bd1b40abdb0844d268ce027"
-created: "2026-12-21T14:15:47.9571198Z"
-verdict: "PASSED"

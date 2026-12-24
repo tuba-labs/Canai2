@@ -1,1 +1,0 @@
-Requesting or accepting a suggestion makes no persistent instruction or repository changes until the user explicitly saves.

@@ -1,9 +1,0 @@
-ticketId: "CA-261222-RW23Y9"
-id: "83b004fe-2269-4f93-84e8-d5c261629dda"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-22T19:57:35.2798709Z"

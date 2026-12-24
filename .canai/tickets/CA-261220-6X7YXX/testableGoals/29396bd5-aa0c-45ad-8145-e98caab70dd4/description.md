@@ -1,1 +1,0 @@
-Matrix, Discord and Slack destinations retain their existing configuration, inheritance, override and test-message behavior. Private operational alerts continue to work with blog publishing disabled.

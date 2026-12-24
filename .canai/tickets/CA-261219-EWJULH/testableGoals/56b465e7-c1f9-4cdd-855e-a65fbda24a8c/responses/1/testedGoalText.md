@@ -1,1 +1,0 @@
-A failure recorded after Codex completed includes the subsequent Canai failure evidence in the advice prompt.

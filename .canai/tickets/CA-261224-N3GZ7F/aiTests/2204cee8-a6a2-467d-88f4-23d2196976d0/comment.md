@@ -1,2 +1,0 @@
-Reran the empty-category MockMvc scenario and isolated Chrome checks at 320 and 1120 pixels in light and dark themes.
-Observed: The discovery button appeared for an empty category, wrapped within the narrow viewport and remained outside the editor form. Requests contained only the category identity and session token. Unsaved instructions and color survived discovery.

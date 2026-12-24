@@ -1,9 +1,0 @@
-ticketId: "CA-261224-FRTG2A"
-id: "cfe8237d-a22c-4f1b-9759-b837954f4b14"
-type: "TICKET_CLASSIFICATION"
-requestedEngine:
-  harness: "codex"
-  mode:
-    modelName: "gpt-6-luna"
-  effort: "LOW"
-timestamp: "2026-12-24T18:49:03.60748Z"

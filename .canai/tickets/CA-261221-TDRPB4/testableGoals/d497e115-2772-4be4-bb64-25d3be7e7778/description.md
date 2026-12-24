@@ -1,1 +1,0 @@
-Choosing Unready clears readiness on the selected eligible tickets without changing unselected tickets or displaying the generic error.

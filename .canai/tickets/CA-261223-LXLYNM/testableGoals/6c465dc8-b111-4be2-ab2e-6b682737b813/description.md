@@ -1,1 +1,0 @@
-An investigation or follow-up cannot stage Product knowledge if the quote, source reference or justification is missing or blank.
