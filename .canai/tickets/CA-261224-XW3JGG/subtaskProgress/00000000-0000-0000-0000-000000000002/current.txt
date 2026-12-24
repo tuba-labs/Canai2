@@ -1,1 +1,1 @@
-board/prompts/BoardPromptServiceTest.java — Render prompt variants from in-memory facts. Keep real template inheritance and upgrade checks.
+board/ticket/recovery/TicketRecoveriesTest.java — Exercise recovery eligibility with seeded states. Keep concurrent publication and restart checks.
