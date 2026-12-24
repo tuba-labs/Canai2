@@ -1,0 +1,8 @@
+ticketId: "CA-261224-H8WMV3"
+id: "57cb8922-56cc-4068-a66a-28aedcc654e3"
+goalId: "9d34d983-cd18-4edb-abb9-dc781d1f4763"
+implementation:
+  exchange: "b1050ca9-e7c5-4e4d-b1cd-d26dbb10810f"
+  source: "813869a092984cf893b1b8a55fad6efcf13eb5aa"
+created: "2026-12-24T12:06:15.6711181Z"
+verdict: "PASSED"

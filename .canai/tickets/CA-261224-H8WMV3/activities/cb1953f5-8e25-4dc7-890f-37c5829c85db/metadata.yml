@@ -1,0 +1,10 @@
+ticketId: "CA-261224-H8WMV3"
+id: "cb1953f5-8e25-4dc7-890f-37c5829c85db"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "b1050ca9-e7c5-4e4d-b1cd-d26dbb10810f"
+interval:
+  startMs: 460589
+  endMs: 461335
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

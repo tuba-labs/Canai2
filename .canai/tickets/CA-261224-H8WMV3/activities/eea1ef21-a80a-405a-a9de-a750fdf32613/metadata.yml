@@ -1,0 +1,10 @@
+ticketId: "CA-261224-H8WMV3"
+id: "eea1ef21-a80a-405a-a9de-a750fdf32613"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "b1050ca9-e7c5-4e4d-b1cd-d26dbb10810f"
+interval:
+  startMs: 1498835
+  endMs: 1576947
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

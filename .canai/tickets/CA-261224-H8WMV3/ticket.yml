@@ -1,9 +1,8 @@
 id: "CA-261224-H8WMV3"
-version: 3
+version: 5
 title: "Retry individual failures directly from Needs input cards"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T12:05:39.7265479Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,1 @@
+After a board refresh, a queued retry cannot be submitted again.
