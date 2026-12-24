@@ -1,1 +1,1 @@
-Update board filters, quick registration, board connection and setup
+Unify engine and pricing choices across settings, editors and chat
