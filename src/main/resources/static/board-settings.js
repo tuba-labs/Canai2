@@ -54,6 +54,33 @@ function enhanceParallelism(group) {
 enhanceModelPickers();
 document.querySelectorAll("[data-parallelism-slider]").forEach(enhanceParallelism);
 
+function enhanceHealthChecks(group) {
+  const actions = group.querySelector("[data-check-actions]");
+  const error = group.querySelector("#health-checks-error");
+  const checks = [...group.querySelectorAll('input[name="checks"]:enabled')];
+  if (!checks.length) return;
+
+  function validate() {
+    const selected = checks.some(check => check.checked);
+    error.hidden = selected;
+    checks[0].setCustomValidity(selected ? "" : error.textContent.trim());
+    if (selected) checks[0].removeAttribute("aria-describedby");
+    else checks[0].setAttribute("aria-describedby", error.id);
+  }
+
+  for (const button of actions.querySelectorAll("[data-select-checks]")) {
+    button.addEventListener("click", () => {
+      for (const check of checks) check.checked = button.dataset.selectChecks === "all";
+      validate();
+    });
+  }
+  group.addEventListener("change", validate);
+  actions.hidden = false;
+  validate();
+}
+
+document.querySelectorAll("[data-health-checks]").forEach(enhanceHealthChecks);
+
 function enhanceWorkSettings(form) {
   const toggle = document.getElementById("work-toggle");
   const update = document.getElementById("work-update");

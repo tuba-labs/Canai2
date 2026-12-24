@@ -43,11 +43,28 @@
   <p id="board-poll-warning" class="board-form-error" role="status" hidden>
     Could not refresh the board. Retrying every 5 seconds.
   </p>
+  <p th:replace="~{fragments/tickets :: actionError}"></p>
+  <p id="ticket-load-error" class="board-form-error" role="alert" th:if="${ticketLoadError}">
+    Could not load tickets for this board.
+  </p>
   <p class="ticket-notice" role="status" th:if="${releaseNotice != null}" th:text="${releaseNotice}"></p>
   <div id="board-overview">
     <p class="board-form-error" role="status" th:if="${ticketDataStale}">
       Ticket refresh delayed. Showing the last available data. Retrying automatically.
     </p>
+    <p th:if="${investigationError}" id="investigation-load-error" class="board-form-error" role="alert">
+      Could not load investigations.
+    </p>
+    <p th:replace="~{layout :: promptUpdates}"></p>
+    <section class="branch-warning" th:unless="${#lists.isEmpty(branchProblems)}"
+             role="status" aria-labelledby="branch-warning-title">
+      <div>
+        <h2 id="branch-warning-title">Ticket starts paused</h2>
+        <p th:each="reason : ${branchProblems}" th:text="${reason}"></p>
+        <p class="settings-note">Ready tickets stay queued and start automatically when the testing branch is available.</p>
+      </div>
+      <a class="secondary-action" th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check branches</a>
+    </section>
     <section class="active-release" th:if="${activeRelease != null}" aria-label="Active release"
              th:with="release=${activeRelease.releaseCandidate.orElseThrow()},
                       phase=${activeRelease.ticketSubState.orElseThrow().name()}">
@@ -142,16 +159,6 @@
            th:title="${board.gitPath}">Board settings</a>
       </div>
     </div>
-    <p th:replace="~{layout :: promptUpdates}"></p>
-    <section class="branch-warning" th:unless="${#lists.isEmpty(branchProblems)}"
-             role="status" aria-labelledby="branch-warning-title">
-      <div>
-        <h2 id="branch-warning-title">Ticket starts paused</h2>
-        <p th:each="reason : ${branchProblems}" th:text="${reason}"></p>
-        <p class="settings-note">Ready tickets stay queued and start automatically when the testing branch is available.</p>
-      </div>
-      <a class="secondary-action" th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check branches</a>
-    </section>
   </div>
   <p class="ticket-notice" th:if="${creation != null}">
     Showing generated tickets from this order · <a th:href="@{/r/{id}/(id=${board.id})}">Show full board</a>
@@ -166,10 +173,6 @@
     <span id="filter-status" role="status"></span>
   </search>
   <p th:replace="~{fragments/tickets :: registered}"></p>
-  <p th:replace="~{fragments/tickets :: actionError}"></p>
-  <p id="ticket-load-error" class="board-form-error" role="alert" th:if="${ticketLoadError}">
-    Could not load tickets for this board.
-  </p>
   <th:block th:unless="${ticketLoadError}"
             th:with="placement=${runningPlacement.name()}, running=${runningTickets.tickets}">
     <!-- Keep the swimlane poll target separate from .lanes when Running is a column. -->
@@ -223,7 +226,6 @@
             </details>
           </div>
         </div>
-        <p th:if="${investigationError}" id="investigation-load-error" class="board-form-error">Could not load investigations.</p>
         <span hidden th:each="entry : ${investigations}"
               th:if="${entry.item.archived && !entry.answers.isEmpty()}"
               th:attr="data-archived-chat=${entry.item.id},data-answer-count=${entry.answers.size()}"></span>
