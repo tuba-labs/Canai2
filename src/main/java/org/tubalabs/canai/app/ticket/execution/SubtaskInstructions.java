@@ -28,14 +28,14 @@ final class SubtaskInstructions {
     final String summary = previous.orElse("") + "\n" + state.label()
         + "\nLast checked changes: " + state.summary();
     if (state.finished()) {
-      return Optional.of(summary + "\nVerify combined changes from refs/canai/base. Report "
+      return Optional.of(summary + "\nVerify the combined result. Report "
           + "completed, skipped and unattempted items separately.");
     }
     return Optional.of(summary + "\nCurrent sequence " + state.sequence()
         + (state.pending().isPresent() ? ". Before editing, reconcile an interrupted checkpoint "
             + "with refresh_testing subtask status (sequence 0, item 0, empty evidence). "
             + "Include the recovered action for item " + state.affected() : "")
-        + ". Inspect git log and diff from refs/canai/base. Intermediate checkpoints "
+        + ". Intermediate checkpoints "
         + run.store().subtasks().checkpoints(state).stream()
             .map(event -> event.item() + " " + event.outcome()).toList());
   }

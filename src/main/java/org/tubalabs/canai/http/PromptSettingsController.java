@@ -46,10 +46,13 @@ class PromptSettingsController {
   @GetMapping("/permissions")
   ModelAndView permissions(@PathVariable(required = false) String id,
       @RequestParam(required = false) PromptType type, HttpSession session) throws IOException {
-    final PromptType selected = type == null ? catalog.types().getFirst() : type;
-    requireRegistered(selected);
+    final List<PromptType> operations = catalog.operations();
+    final PromptType selected = type == null ? operations.getFirst() : type;
+    if (!operations.contains(selected)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "A fragment has no permissions");
+    }
     final Scope scope = scope(id);
-    final ModelAndView page = page("agent-permissions", scope, selected);
+    final ModelAndView page = page("agent-permissions", scope, selected, operations);
     if (scope.board() != null) {
       page.addObject("settingsToken", FormToken.forSession(session));
       try {
@@ -104,26 +107,32 @@ class PromptSettingsController {
         : (updates.isEmpty() ? catalog.types() : updates).getFirst();
     requireRegistered(type);
     final PromptReview review = templates.review(type);
-    return page("prompt-settings", scope, type)
+    final ModelAndView page = page("prompt-settings", scope, type, catalog.types())
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("placeholders", placeholderHelp.forType(type))
-        .addObject("sharedInstructions", catalog.instructions(type,
-            scope.board() == null || settings.boardOverrides(scope.board()).showWhip()))
-        .addObject("answerPreview", contracts.preview(catalog.definition(type).reply()))
         .addObject("updates", updates)
         .addObject("review", review)
         .addObject("hasOverride", review.overrideText().isPresent())
         .addObject("reviewedDefault", review.reviewedDefault().orElse(null))
         .addObject("editorText", review.editorText());
+    if (catalog.definition(type).replyKind().isPresent()) {
+      page.addObject("sharedInstructions", catalog.instructions(type,
+          scope.board() == null || settings.boardOverrides(scope.board()).showWhip()))
+          .addObject("answerPreview", contracts.preview(catalog.definition(type).reply()));
+    }
+    return page;
   }
 
-  private ModelAndView page(String view, Scope scope, PromptType type) {
-    return new ModelAndView(view)
+  private ModelAndView page(String view, Scope scope, PromptType type, List<PromptType> types) {
+    final ModelAndView page = new ModelAndView(view)
         .addObject("board", scope.board())
         .addObject("settingsPath", scope.settingsPath())
-        .addObject("prompts", catalog.types().stream().map(catalog::definition).toList())
-        .addObject("activity", type)
-        .addObject("permissions", permissions.describe(type, scope.board()));
+        .addObject("prompts", types.stream().map(catalog::definition).toList())
+        .addObject("activity", type);
+    if (catalog.definition(type).replyKind().isPresent()) {
+      page.addObject("permissions", permissions.describe(type, scope.board()));
+    }
+    return page;
   }
 
   private PromptTemplates templates(Scope scope) throws IOException {

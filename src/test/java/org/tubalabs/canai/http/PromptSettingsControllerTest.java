@@ -145,7 +145,7 @@ class PromptSettingsControllerTest {
   @Test
   void permissionsFollowTheCatalogAndExecutionContracts(@Autowired MockMvc mvc,
       @Autowired PromptCatalog catalog) throws Exception {
-    for (final PromptType type : catalog.types()) {
+    for (final PromptType type : catalog.operations()) {
       final String page = page(mvc, "/settings/permissions", type);
       assertThat(page).contains("href=\"/settings/prompts?type=" + type + "\"",
           "selected=\"selected\">" + catalog.definition(type).filename())
@@ -259,6 +259,29 @@ class PromptSettingsControllerTest {
         .contains(expected.examples().toArray(String[]::new))
         .contains("implemented", "needs_input", "failed")
         .doesNotContain("<textarea", "<input", "contenteditable");
+  }
+
+  @Test
+  void commonInstructionsAreEditableWithoutAnAgentOrReply(@Autowired MockMvc mvc)
+      throws Exception {
+    final PromptType fragment = PromptType.COMMON_INSTRUCTIONS;
+    final MvcResult page = mvc.perform(get(APP).param("type", fragment.name()))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString(StandardCharsets.UTF_8))
+        .contains("common-instructions.md", "Shared fragment", "Save override",
+            "value=\"${ticket.id}\"")
+        .doesNotContain("View permissions", "Expected answer", "value=\"${commonInstructions}\"",
+            "Show instructions sent before this template");
+    mvc.perform(submit(APP, page, Choice.SAVE).param("text", "${commonInstructions}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("cannot include themselves")))
+        .andExpect(content().string(containsString("aria-invalid=\"true\"")));
+    assertThat(page(mvc, APP, PromptType.IMPLEMENTATION))
+        .contains("value=\"${commonInstructions}\"", "/settings/prompts?type=COMMON_INSTRUCTIONS");
+    mvc.perform(get("/settings/permissions").param("type", fragment.name()))
+        .andExpect(status().isNotFound());
+    assertThat(page(mvc, "/settings/permissions", PromptType.IMPLEMENTATION))
+        .doesNotContain("common-instructions.md");
   }
 
   @Test

@@ -119,6 +119,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition commonInstructionsPrompt() {
+    return PromptDefinition.fragment(PromptType.COMMON_INSTRUCTIONS);
+  }
+
+  @Bean
   PromptDefinition microImplementationPrompt() {
     return new PromptDefinition(PromptType.MICRO_IMPLEMENTATION, ReplyKind.MICRO_IMPLEMENTATION);
   }

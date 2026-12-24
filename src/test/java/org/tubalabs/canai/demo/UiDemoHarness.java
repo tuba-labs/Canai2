@@ -125,7 +125,7 @@ final class UiDemoHarness implements Harness {
       return new DemoRun(CompletableFuture.completedFuture(result(discovery(request))));
     }
     if (request.access() == Access.READ_ONLY
-        && request.prompt().contains("This is an independent advice conversation.")) {
+        && request.prompt().contains("## Final reply (investigation-v1)")) {
       return advice(request);
     }
     if (request.prompt().contains("Decide whether this investigation needs")) {

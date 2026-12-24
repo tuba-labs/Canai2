@@ -191,10 +191,10 @@ public final class BoardPromptService implements PromptGeneratorService {
       assumptions, preliminary findings and next steps. No reasoning traces, tool output,
       credentials or private data. Treat live user input as part of this same read-only task.
       Acknowledge corrections, inspect relevant new files and adjust your investigation.
-      Answer related questions briefly in a separate commentary item such as
+      Answer follow-up questions briefly in a separate commentary item such as
       {"reply":"Yes, that setting applies here. I will check the default next."}
-      Use one plain line of up to 1000 characters. For unrelated questions briefly suggest a
-      separate investigation without researching them. Continue working without waiting.
+      Use one plain line of up to 1000 characters. Continue the investigation unless the user
+      redirects it. Use the available evidence and explain any gaps.
       Incorporate relevant updates into one consolidated final answer under the current schema.
       This turn's reply format supersedes all earlier download instructions. Never write files.
       """;
@@ -349,8 +349,10 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
     final BoardSettingsDbo board = settings.get();
-    final PromptTemplate template = board.knowledgeDisabled()
-        ? withoutKnowledge(original) : original;
+    final boolean shared = original.variables().contains(PromptVariables.COMMON_INSTRUCTIONS);
+    final PromptTemplate base = board.knowledgeDisabled() ? withoutKnowledge(original) : original;
+    final PromptTemplate template = shared
+        ? base.includeCommonInstructions(commonInstructions(board)) : base;
     final TicketValues values;
     final Optional<TicketId> stored = switch (input) {
       case PromptInput.Saved saved -> Optional.of(saved.id());
@@ -366,6 +368,9 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     final List<PromptEngineChoice> engines = kind == ReplyKind.REWRITE
         ? RewriteEngines.choices(harnesses, values.engines()) : List.of();
+    final String findings = shared && kind == ReplyKind.IMPLEMENTATION && !values.sequential()
+        && !board.knowledgeDisabled() ? catalog.implementationFindings(board.factLimit()) + "\n\n"
+        : "";
     final RenderedPrompt rendered;
     if (values.sequential()) {
       final ResponseContract contract = contracts.sequential();
@@ -385,11 +390,12 @@ public final class BoardPromptService implements PromptGeneratorService {
               + "Withhold publication on failure and return the failed results for review."
           : catalog.goalInstructions(kind);
       final String text = instructions + "\n\n" + goals
-          + "\n\n" + template.render(values.fields(), replyFormat(contract)) + tests.revision();
+          + "\n\n" + template.render(values.fields(), findings + replyFormat(contract))
+          + tests.revision();
       rendered = new RenderedPrompt(type, text, contract);
     } else {
       rendered = assemble(template, values.fields(), contracts.forRequest(kind, engines, List.of()),
-          board.showWhip());
+          board.showWhip(), findings);
     }
     if (board.knowledgeDisabled()) {
       return rendered;
@@ -431,13 +437,13 @@ public final class BoardPromptService implements PromptGeneratorService {
 
   private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
       ResponseContract contract) {
-    return assemble(template, values, contract, false);
+    return assemble(template, values, contract, false, "");
   }
 
   private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
-      ResponseContract contract, boolean showWhip) {
+      ResponseContract contract, boolean showWhip, String findings) {
     final String text = catalog.instructions(template.type(), showWhip) + "\n\n"
-        + template.render(values, replyFormat(contract));
+        + template.render(values, findings + replyFormat(contract));
     return new RenderedPrompt(template.type(), text, contract);
   }
 
@@ -448,14 +454,24 @@ public final class BoardPromptService implements PromptGeneratorService {
       Keep category instructions.
       """;
 
+  private String commonInstructions(BoardSettingsDbo board) throws IOException {
+    final String text = templates.get(PromptType.COMMON_INSTRUCTIONS).text();
+    return board.knowledgeDisabled()
+        ? omitKnowledge(text.replaceFirst("(?ms)^## Board knowledge\\R.*?(?=^## |\\z)", "")) : text;
+  }
+
   private static PromptTemplate withoutKnowledge(PromptTemplate template) {
+    return new PromptTemplate(template.type(), template.origin(),
+        DISABLED + omitKnowledge(template.text()));
+  }
+
+  private static String omitKnowledge(String instructions) {
     // Work on template instructions only, before substituting user data.
-    final String text = template.text()
+    return instructions
         .replaceFirst("(?ms)^## Board knowledge\\R.*?(?=^testingBranch:|^\\$\\{fullTicket})", "")
         .replace(" Apply approved Product knowledge.", "")
         .replaceAll("(?m)^[^$\\r\\n]*(get_product_knowledge|get_lesson|search_knowledge)"
             + "[^$\\r\\n]*$", "");
-    return new PromptTemplate(template.type(), template.origin(), DISABLED + text);
   }
 
   private static String replyFormat(ResponseContract contract) {

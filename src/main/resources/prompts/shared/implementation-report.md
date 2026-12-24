@@ -1,3 +1,9 @@
+## Tester summary
+For the tester, report changes, open issues and each check or command,
+its result and scope. Separate checks covering the final content from checks run before
+later edits. Explain what changed, which checks you reran, remaining verification gaps
+and reasons for skips. Canai links the summary to the published revision.
+
 ## Public development report
 For implemented, write 2–4 short plain-text paragraphs now. Show product users what changed
 and how to use it. Keep tester notes in summary. Exclude credentials, private data, internal

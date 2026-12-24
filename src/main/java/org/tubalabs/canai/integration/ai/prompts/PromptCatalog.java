@@ -28,6 +28,7 @@ public final class PromptCatalog {
   private final String testTimings;
   private final String mediaCapture;
   private final String implementationReport;
+  private final PromptTemplate implementationFindings;
   private final String testing;
   private final String publication;
   private final String aiTests;
@@ -47,6 +48,8 @@ public final class PromptCatalog {
     testTimings = shared("test-timings");
     mediaCapture = shared("media-capture");
     implementationReport = shared("implementation-report");
+    implementationFindings = new PromptTemplate(PromptType.IMPLEMENTATION, Origin.BUNDLED,
+        shared("implementation-findings"));
     testing = shared("testing");
     publication = shared("publication");
     aiTests = shared("ai-tests");
@@ -72,6 +75,10 @@ public final class PromptCatalog {
     return kind == ReplyKind.MERGE ? mergeTests : aiTests;
   }
 
+  public String implementationFindings(int factLimit) {
+    return implementationFindings.render(Map.of("maxFactCharacters", Integer.toString(factLimit)));
+  }
+
   public String investigationProgress() {
     return investigationProgress;
   }
@@ -93,6 +100,9 @@ public final class PromptCatalog {
   }
 
   private String instructions(PromptType type, boolean showWhip, boolean batch, boolean review) {
+    if (type == PromptType.COMMON_INSTRUCTIONS) {
+      return "";
+    }
     if (type == PromptType.ADVICE) {
       return investigation + "\n\n" + advice + "\n\n" + investigationProgress;
     }
@@ -120,8 +130,7 @@ public final class PromptCatalog {
       return verification + "\n\n" + mediaCapture + """
 
 
-          ## Sequential implementation
-          Only process ordered items this turn. Defer testing integration, goal verification,
+          Work through the items in order. Defer testing integration, goal verification,
           report and knowledge proposals to the combined verification turn, even on the last item.
           Include usedKnowledge for entries actually used. Never write Git directly.
           Review each item's changes and give focused check results in evidence.
@@ -138,8 +147,7 @@ public final class PromptCatalog {
           """;
     }
     final String integration = testing + "\n" + (review
-        ? "4. Return the reviewed revisions and evidence. Canai handles publication.\n"
-        + "On BLOCKED return failed with safe diagnostics." : publication);
+        ? "Canai publishes the verified revisions from your reply." : publication);
     final String workflow = type.integratesTesting()
         ? verification + "\n\n" + integration : verification;
     final String guidance = switch (definition(type).reply()) {
@@ -168,6 +176,11 @@ public final class PromptCatalog {
 
   public List<PromptType> types() {
     return List.copyOf(definitions.keySet());
+  }
+
+  public List<PromptType> operations() {
+    return definitions.values().stream().filter(entry -> entry.replyKind().isPresent())
+        .map(PromptDefinition::type).toList();
   }
 
   public PromptDefinition definition(PromptType type) {
