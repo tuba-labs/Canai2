@@ -1,1 +1,1 @@
-app/board/data/BoardSynchronizationTest.java — Script incoming Git changes and retries. Coordinate checkpoints explicitly and keep real index refresh.
+app/board/data/ManualTestHookCoverageTest.java — Use fake ancestry and merge records for coverage, retry and invalidation.
