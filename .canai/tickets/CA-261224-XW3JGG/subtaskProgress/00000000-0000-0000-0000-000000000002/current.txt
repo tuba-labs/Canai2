@@ -1,1 +1,1 @@
-app/agent/AgentRunsTest.java — Trigger agent expiry and shutdown explicitly. Preserve the drain across handover.
+app/ai/HarnessRunManagerTest.java — Use queue admission and release signals instead of timed negative assertions.
