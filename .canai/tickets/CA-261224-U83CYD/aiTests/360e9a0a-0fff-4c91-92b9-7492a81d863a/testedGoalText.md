@@ -1,0 +1,1 @@
+Cleanup deletes only recognized release JARs inside the managed release directory, preserving application logs, service logs, receipts and unrelated files.

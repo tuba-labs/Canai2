@@ -1,0 +1,2 @@
+Added the historical assessment in docs/codex-token-usage.md and checked its arithmetic, recovery criteria, documentation link and repository diff.
+Observed: The documented regression reproduces the verified differences. The assessment explains the 37-review estimate and the evidence required for reconciliation. No historical board records were rewritten.

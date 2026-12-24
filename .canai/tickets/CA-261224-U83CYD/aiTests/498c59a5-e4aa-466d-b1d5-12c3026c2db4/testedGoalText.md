@@ -1,0 +1,1 @@
+Failed activations and interrupted handovers or upgrades preserve every artifact required for recovery.

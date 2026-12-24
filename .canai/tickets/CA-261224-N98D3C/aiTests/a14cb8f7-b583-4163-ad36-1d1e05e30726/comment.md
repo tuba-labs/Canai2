@@ -1,0 +1,2 @@
+Ran CodexUsageTest through the harness with verified parent and child session fixtures.
+Observed: The harness deducted inherited cumulative counters once and retained all newly processed input, including uncached context.

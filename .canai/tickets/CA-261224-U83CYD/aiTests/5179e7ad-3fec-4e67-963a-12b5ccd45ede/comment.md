@@ -1,0 +1,2 @@
+Reused overlapping deployment, competing upgrade and stale-owner integration scenarios. The combined-revision probe checked an incorrect public route, mismatched agent identity and invalid service release path.
+Observed: Competing or stale requests could not clean releases. Each uncertain ownership scenario preserved all 298 fixture JARs.

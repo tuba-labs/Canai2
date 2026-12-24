@@ -1,0 +1,2 @@
+Ran CodexHarnessTest, CodexServerRunTest, CodexRepositoryTest, CodexUsageTest and investigation conversion scenarios.
+Observed: Fresh and warmed executions retained their full new usage. Resumes and conversions deducted inherited totals. Already scoped completion counts were accepted without another deduction.

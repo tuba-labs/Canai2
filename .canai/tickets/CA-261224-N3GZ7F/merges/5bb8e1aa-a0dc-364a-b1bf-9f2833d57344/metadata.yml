@@ -1,8 +1,9 @@
 ticketId: "CA-261224-N3GZ7F"
 id: "5bb8e1aa-a0dc-364a-b1bf-9f2833d57344"
-source: "3f5e8e839d33172b117d3ca3589a66fff11ae6d1"
-reportExchange: "2ecddb01-1b22-4232-b49d-b626c7eb932e"
-implementation:
-  exchange: "2ecddb01-1b22-4232-b49d-b626c7eb932e"
-  source: "3f5e8e839d33172b117d3ca3589a66fff11ae6d1"
+source: "3f4341321cdeb496f809d09bf69639c54423fffc"
+inputs:
+  sourceBranch: "canai/CA-261224-N3GZ7F"
+  source: "3f4341321cdeb496f809d09bf69639c54423fffc"
+  targetBranch: "test"
+  target: "7718c1abbe7b985942836ebd0092f7282a417fd7"
 publicationIteration: 1

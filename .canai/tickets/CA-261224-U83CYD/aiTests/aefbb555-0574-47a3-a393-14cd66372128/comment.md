@@ -1,0 +1,2 @@
+Reused the Windows standby and interrupted-publication integration scenarios. The combined-revision probe separately exercised pending and retiring receipts.
+Observed: Required releases remained available throughout handover. Either outstanding receipt deferred deletion, and reconciliation retired the previous JVM before cleanup.

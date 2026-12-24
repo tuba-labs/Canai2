@@ -1,0 +1,2 @@
+Ran duplicate-update, partial-stream, completion remainder and late-cache-split checks through RunCounters and UsageCollector.
+Observed: Repeated samples added nothing. Partial streaming and completion reconciled to 150 input, 80 cached and 20 output tokens exactly once. Late cache information produced one correctly priced total.

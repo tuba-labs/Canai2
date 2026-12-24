@@ -1,0 +1,2 @@
+Reused the Windows integration covering ordinary, overlapping, same-revision and scheduled deployments. Repeated cleanup with 298 fixture JARs on the combined revision.
+Observed: Obsolete JARs were removed. Repeated cleanup retained the active application and distinct live agent release, with no rollback-only copy.

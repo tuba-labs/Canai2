@@ -1,0 +1,2 @@
+Ran the nested conversion, review and resume sequence in CodexUsageTest.
+Observed: The conversion recorded 50 input, 20 cached and five output tokens. Its nested review recorded 20 input, ten cached and five output tokens using the immediate parent's cumulative baseline.

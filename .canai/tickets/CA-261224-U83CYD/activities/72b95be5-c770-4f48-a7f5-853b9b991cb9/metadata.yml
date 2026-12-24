@@ -1,0 +1,10 @@
+ticketId: "CA-261224-U83CYD"
+id: "72b95be5-c770-4f48-a7f5-853b9b991cb9"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "65aaf602-adb6-43fd-8d1e-4901ba5ce5ee"
+interval:
+  startMs: 7193
+  endMs: 40352
+  activity: "RESEARCHING"
+  source: "REPORTED"

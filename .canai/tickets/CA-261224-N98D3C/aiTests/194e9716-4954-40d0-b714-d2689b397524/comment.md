@@ -1,0 +1,2 @@
+Replayed the 14-second review and its verified parent counters in independentReviewsChargeOnlyProcessingAfterTheSameDraft.
+Observed: Recorded exactly 250,074 input tokens, zero cached input tokens and 130 output tokens.
