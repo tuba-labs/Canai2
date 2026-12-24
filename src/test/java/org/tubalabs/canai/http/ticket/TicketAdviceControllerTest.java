@@ -118,7 +118,8 @@ class TicketAdviceControllerTest {
     when(harness.enabled()).thenReturn(true);
     when(harness.runTimeout()).thenReturn(Duration.ofSeconds(20));
     when(harness.start(any())).thenAnswer(call -> {
-      final Pending pending = new Pending(call.getArgument(0), new CompletableFuture<>());
+      final Pending pending = new Pending(call.getArgument(0), new CompletableFuture<>(),
+          Thread.currentThread());
       requests.add(pending);
       return pending;
     });
@@ -164,7 +165,8 @@ class TicketAdviceControllerTest {
     assertThat(first.input().prompt()).contains("Which format?", "Export game scores",
         "Recommend an answer", "Skip question", "Checking callers")
         .doesNotContain("Who receives the export?", "acquire_resource_lease(");
-    await().untilAsserted(() -> mvc.perform(get(url)).andExpect(jsonPath("$.percent").value(20)));
+    await().pollDelay(Duration.ZERO).untilAsserted(() ->
+        mvc.perform(get(url)).andExpect(jsonPath("$.percent").value(20)));
     first.input().progress().accept(new HarnessProgress(OptionalInt.of(35), "Checking formats"));
     mvc.perform(get(url)).andExpect(jsonPath("$.percent").value(35))
         .andExpect(jsonPath("$.status").value("Checking formats"));
@@ -303,7 +305,7 @@ class TicketAdviceControllerTest {
     ask(url, interrupted.id() + "-finished", "What now?").andExpect(status().isOk());
     final Pending pending = requests.poll(5, TimeUnit.SECONDS);
     assertThat(pending.input().thread()).isEmpty();
-    pending.completion().completeExceptionally(new AgentException("Private failure details"));
+    pending.fail(new AgentException("Private failure details"));
     assertThat(finished(subject).attempt().error()).isPresent();
     mvc.perform(get(url)).andExpect(jsonPath("$.running").value(false))
         .andExpect(jsonPath("$.history[1].error", containsString("Advice failed")))
@@ -346,21 +348,35 @@ class TicketAdviceControllerTest {
     return request.id();
   }
 
-  private Conversation.Turn finished(AdviceSubject subject) {
-    return await().until(() -> advice.history(board, subject.topic()).orElseThrow()
-        .latest().orElseThrow(), turn -> turn.attempt().status() != Status.RUNNING);
+  private Conversation.Turn finished(AdviceSubject subject) throws IOException {
+    final Conversation.Turn turn = advice.history(board, subject.topic()).orElseThrow()
+        .latest().orElseThrow();
+    assertThat(turn.attempt().status()).isNotEqualTo(Status.RUNNING);
+    return turn;
   }
 
-  private record Pending(HarnessRequest input, CompletableFuture<HarnessResult> completion)
+  private record Pending(HarnessRequest input, CompletableFuture<HarnessResult> completion,
+                         Thread worker)
       implements HarnessRun {
     @Override
     public OptionalInt progress() {
       return OptionalInt.of(20);
     }
 
-    void reply(String body, UUID thread) {
-      completion.complete(new HarnessResult(body, Optional.empty(), Optional.empty(),
-          Optional.of(thread)));
+    void reply(String body, UUID thread) throws InterruptedException {
+      assertThat(completion.complete(new HarnessResult(body, Optional.empty(), Optional.empty(),
+          Optional.of(thread)))).isTrue();
+      awaitExit();
+    }
+
+    void fail(AgentException failure) throws InterruptedException {
+      assertThat(completion.completeExceptionally(failure)).isTrue();
+      awaitExit();
+    }
+
+    private void awaitExit() throws InterruptedException {
+      // BlockerChat runs one virtual thread per turn. It persists the reply after harness exit.
+      assertThat(worker.join(Duration.ofSeconds(10))).isTrue();
     }
 
     @Override
