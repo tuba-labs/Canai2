@@ -247,6 +247,19 @@
                   formtarget="_blank" hidden>Write with AI</button>
         </div>
       </form>
+      <div class="product-discovery" th:unless="${knowledgeDisabled == true}" hidden>
+        <button class="secondary-action" id="discover-products" type="button"
+                aria-describedby="discovery-help"
+                th:data-url="@{/r/{id}/knowledge/categories/discover(id=${board.id})}">
+          Discover domain knowledge about this category
+        </button>
+        <p class="settings-note" id="discovery-help">Uses saved instructions. You review each finding before adding it.</p>
+        <div role="status">
+          <span></span>
+          <a target="_blank" rel="noopener" hidden
+             th:href="@{/r/{id}/knowledge/proposals(id=${board.id})}">Review Proposed in a new tab</a>
+        </div>
+      </div>
       <div class="category-removal" th:unless="${knowledgeDisabled == true}">
         <button th:if="${categories.size() > 1}" id="merge-category" type="button"
                 class="secondary-action" aria-haspopup="dialog" hidden>Merge and delete…</button>
