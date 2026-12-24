@@ -1,5 +1,5 @@
 id: "CA-261224-XW3JGG"
-version: 9
+version: 11
 title: "Apply the Canai testing skill to remove unnecessary setup and waits across\
   \ all suites"
 priority: "MEDIUM"
