@@ -26,6 +26,7 @@ public final class PromptContracts {
   private final ResponseContract mergeV1;
   private final List<ResponseContract> previousMicro;
   private final ResponseContract discovery;
+  private final ResponseContract sequential;
   private final ReplySchema categoryChange;
 
   public PromptContracts() throws IOException {
@@ -35,6 +36,9 @@ public final class PromptContracts {
     final ReplySchema typed = questions.withQuestionItems(ReplySchema.read("question-v2"));
     final ReplySchema items = ReplySchema.read("question-v3");
     final ReplySchema recommended = questions.withQuestionItems(items);
+    sequential = new ResponseContract(ReplyKind.IMPLEMENTATION, "sequential-v1",
+        ReplySchema.read("sequential-v1").withWorkflowOutcomes(recommended, failure)
+            .withUsage().json());
     previousDreams = List.of(dreamContract("dreaming-v1"), dreamContract("dreaming-v2"),
         dreamContract("dreaming-v3"), dreamContract("deep-dream-v1"),
         dreamContract("deep-dream-v2"));
@@ -68,7 +72,8 @@ public final class PromptContracts {
     mergeV1 = new ResponseContract(ReplyKind.MERGE, "merge-v1",
         ReplySchema.read("merge-v1").withWorkflowOutcomes(questions, failure).json());
     for (final ReplyKind kind : ReplyKind.values()) {
-      final ReplySchema bundled = ReplySchema.read(version(kind));
+      final ReplySchema bundled = kind == ReplyKind.TICKET_DRAFTS
+          ? ReplySchema.read("ticket-drafts") : ReplySchema.read(version(kind));
       if (bundled.json().has("oneOf") && kind != ReplyKind.CANCEL) {
         textOnly.put(kind, bundled.withWorkflowOutcomes(questions, failure));
       }
@@ -94,8 +99,19 @@ public final class PromptContracts {
     }
   }
 
+  public ResponseContract sequential() {
+    return sequential;
+  }
+
+  public ResponseContract priorPublication(Map<UUID, String> goals) {
+    return GoalContract.build(ReplyKind.IMPLEMENTATION,
+        schemas.get(ReplyKind.IMPLEMENTATION).json().deepCopy(), goals);
+  }
+
   public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
-    return GoalContract.build(kind, schemas.get(kind).json().deepCopy(), goals);
+    final ObjectNode schema = schemas.get(kind).json().deepCopy();
+    return kind == ReplyKind.IMPLEMENTATION ? GoalContract.review(schema, goals)
+        : GoalContract.build(kind, schema, goals);
   }
 
   public ResponseContract categoryDiscussion(boolean knowledge) {
@@ -123,6 +139,39 @@ public final class PromptContracts {
         exports ? "category-discussion-v4" : "category-discussion-basic-v1", schema);
   }
 
+  public ResponseContract execution(boolean creating, boolean editing, int maximum) {
+    if (!editing) {
+      return forRequest(ReplyKind.CREATION_BATCH, List.of(), List.of());
+    }
+    final ObjectNode schema = schemas.get(ReplyKind.BACKLOG_EDITS).json().deepCopy();
+    schema.withObject("/properties/edits").put("maxItems", maximum);
+    if (creating) {
+      final ObjectNode batch = schemas.get(ReplyKind.CREATION_BATCH).json();
+      schema.withObject("/$defs").setAll(batch.withObject("/$defs"));
+      schema.withObject("/properties").set("batch", batch.at("/properties/batch"));
+      schema.withObject("/properties/edits").remove("minItems");
+      schema.withObject("/if/properties/edits").put("maxItems", 0);
+      schema.withObject("/then").putArray("required").add("batch");
+      return new ResponseContract(ReplyKind.BACKLOG_EDITS, "mixed-backlog-v1", schema);
+    }
+    return contract(ReplyKind.BACKLOG_EDITS, schema);
+  }
+
+  public ResponseContract withProposals(ResponseContract chat,
+      List<PromptEngineChoice> engines) {
+    final ObjectNode drafts = TicketDraftSchema.input(engines);
+    final ObjectNode schema = chat.definition();
+    schema.set("$defs", drafts.required("$defs"));
+    schema.withObject("/properties").set("tickets", drafts.at("/properties/tickets"));
+    final ObjectNode plan = schemas.get(ReplyKind.BACKLOG_PLAN).json();
+    schema.withObject("/$defs").setAll(plan.withObject("/$defs"));
+    schema.withObject("/properties").set("plan", plan.at("/properties/plan"));
+    schema.putObject("not").putArray("required").add("tickets").add("plan");
+    final String version = schema.at("/properties").has("categoryChange")
+        ? "category-discussion-v6" : "investigation-chat-v5";
+    return new ResponseContract(ReplyKind.INVESTIGATION_CHAT, version, schema);
+  }
+
   public ResponseContract discovery() {
     return discovery;
   }
@@ -140,6 +189,9 @@ public final class PromptContracts {
 
   public ResponseContract forRequest(ReplyKind kind, List<PromptEngineChoice> engines,
       List<String> categories, boolean yolo) {
+    if (kind == ReplyKind.TICKET_DRAFTS) {
+      return contract(kind, TicketDraftSchema.input(engines));
+    }
     if (fixed.containsKey(kind)) {
       return fixed.get(kind);
     }
@@ -166,6 +218,9 @@ public final class PromptContracts {
 
   /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
+    if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, sequential)) {
+      return sequential;
+    }
     if (kind == ReplyKind.DREAMING) {
       for (final ResponseContract saved : previousDreams) {
         if (matches(prompt, saved)) {
@@ -204,6 +259,10 @@ public final class PromptContracts {
         return contract;
       }
       if (kind == ReplyKind.IMPLEMENTATION && !legacy) {
+        final ResponseContract published = priorPublication(goals);
+        if (matches(prompt, published)) {
+          return published;
+        }
         for (final ReplySchema schema : publicationSchemas) {
           final ResponseContract historical = GoalContract.build(kind, schema.json().deepCopy(),
               goals);

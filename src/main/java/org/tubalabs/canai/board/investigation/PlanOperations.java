@@ -5,14 +5,19 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.investigation.PlanOperationDbo.Outcome;
 import org.tubalabs.canai.board.ticket.BacklogChange;
 import org.tubalabs.canai.board.ticket.PlanReceiptDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -72,29 +77,59 @@ final class PlanOperations {
     return results;
   }
 
-  PlanOperationDbo apply(TicketGitRepoStorage tickets, CreationStateDbo state, BacklogChange change)
-      throws IOException {
-    final BacklogPlan plan = creation.plan().orElseThrow();
-    final PlanTargetDbo target = plan.candidates().stream()
-        .filter(item -> item.id().equals(change.ticket())).findFirst()
+  // Check the entire reply before reserving the first ticket. Replays consume no new slots.
+  record Checked(int remaining, Map<TicketId, PlanOperationDbo> prior) {
+  }
+
+  Checked validate(CreationStateDbo state, List<BacklogChange> edits) throws IOException {
+    final BacklogPlan plan = creation.plan().filter(value -> value.scope().edits())
         .orElseThrow(PlanOperations::outside);
-    requireValues(plan.scope(), change);
-    final List<PlanOperationDbo> entries = settled();
-    for (final PlanOperationDbo item : entries) {
-      if (item.change().ticket().equals(change.ticket())) {
-        if (item.change().equals(change)) {
-          return item;
-        }
+    final Map<TicketId, PlanOperationDbo> reserved = new HashMap<>();
+    for (final PlanOperationDbo entry : settled()) {
+      reserved.put(entry.change().ticket(), entry);
+    }
+    int added = 0;
+    final Set<TicketId> seen = new HashSet<>();
+    for (final BacklogChange change : edits) {
+      target(plan, change);
+      if (!seen.add(change.ticket())) {
+        throw new InvestigationConflict("Combine all changes for each ticket.");
+      }
+      final PlanOperationDbo prior = reserved.get(change.ticket());
+      if (prior == null) {
+        added++;
+      } else if (!prior.change().equals(change)) {
         throw new InvestigationConflict("A different change already reserved this ticket.");
       }
     }
-    if (entries.size() >= creation.maximum() - state.registered()) {
+    final int available = creation.maximum() - reserved.size() - added;
+    if (available < state.registered()) {
       throw new InvestigationConflict("Maximum reached for this plan.");
     }
-    final int available = creation.maximum() - entries.size() - 1;
     if (plan.assignments().stream().anyMatch(item -> item.number() > available)) {
       throw new InvestigationConflict("Keep enough slots for approved prerequisite assignments.");
     }
+    return new Checked(available - state.registered(), Map.copyOf(reserved));
+  }
+
+  private static PlanTargetDbo target(BacklogPlan plan, BacklogChange change) {
+    requireValues(plan.scope(), change);
+    return plan.candidates().stream().filter(item -> item.id().equals(change.ticket())).findFirst()
+        .orElseThrow(PlanOperations::outside);
+  }
+
+  PlanOperationDbo apply(TicketGitRepoStorage tickets, CreationStateDbo state, BacklogChange change)
+      throws IOException {
+    return apply(tickets, state, change, validate(state, List.of(change)));
+  }
+
+  PlanOperationDbo apply(TicketGitRepoStorage tickets, CreationStateDbo state, BacklogChange change,
+      Checked checked) throws IOException {
+    if (checked.prior().containsKey(change.ticket())) {
+      return checked.prior().get(change.ticket());
+    }
+    final BacklogPlan plan = creation.plan().orElseThrow();
+    final PlanTargetDbo target = target(plan, change);
     final PlanOperationDbo item = new PlanOperationDbo(plan.exchange(), UUID.randomUUID(),
         Instant.now(), change, target.version(), Outcome.PENDING, "Checking ticket");
     record(item, Outcome.PENDING, item.detail());

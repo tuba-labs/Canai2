@@ -13,7 +13,6 @@ import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -32,7 +31,9 @@ import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TicketCreation;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.prompts.InvestigationPrompt;
+import org.tubalabs.canai.board.prompts.context.CreationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -132,9 +133,6 @@ public class InvestigationRunner {
         .map(id -> new HarnessThread(id, fork));
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
-    if (fork && !harness.supportsBoardMcp()) {
-      throw new AgentException("Ticket drafts require an MCP investigation engine.");
-    }
     final Path checkout = boards.sourceCheckoutDirectory(board);
     final Path directory = logs.directory(board, turn.investigationId())
         .resolve(latest.attempt().id().toString());
@@ -163,15 +161,23 @@ public class InvestigationRunner {
       final Investigation input = new Investigation(branch, commit,
           previous.flatMap(ExchangeDbo::commit), store.references(chat, fork || interview),
           guidance + InvestigationContext.message(chat, previous), yolo);
+      final Optional<String> revision = turn.sequence() == 1 && !memories.disabled(board)
+          ? store.firstKnowledgeRevision(chat.header().id()) : Optional.empty();
+      final List<String> included = turn.sequence() == 1
+          ? store.contextCategories(turn) : List.of();
+      final Optional<KnowledgeVersion> pinned = revision.isPresent()
+          && !included.containsAll(chat.categories())
+          ? Optional.of(memories.revision(board, revision.get())) : Optional.empty();
       final InvestigationPrompt prompt = InvestigationPrompt.render(prompts.forBoard(board),
           input, chat, previous, harness.supportsBoardMcp(),
-          turn.sequence() == 1 ? store.contextCategories(turn) : List.of());
+          included, pinned);
       final RenderedPrompt linked = thread.isPresent() ? prompt.rendered()
           : prompt.withSource(chat.header().sourceDream().isPresent()
               ? "Dreaming finding" : "ticket", store.sourceContext(chat.header()));
       rendered = turn.sequence() == 1
           ? new InvestigationPrompt(linked, prompt.guidance()).withSelection(
-              store.firstContext(chat.header().id()), !references.isEmpty()) : linked;
+              store.firstContext(chat.header().id()), !references.isEmpty(), revision,
+              harness.supportsBoardMcp()) : linked;
       store.exchanges().prepare(turn, branch, commit, choice, rendered.text(), prompt.guidance());
     }
     updates.progress().accept(new HarnessProgress(OptionalInt.empty(),
@@ -183,14 +189,19 @@ public class InvestigationRunner {
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()))
         .toBuilder().timer(Optional.of(updates.timer())).build();
     final HarnessResult result;
-    if (!interview && harness.supportsBoardMcp()) {
+    if (!interview && (harness.supportsBoardMcp() || fork || chat.discovering())) {
       try (final ProposalSession session = new ProposalSession(board, chat, tickets, settings,
           memories, choice, store, references, outputs)) {
-        result = runs.propose(board, harness, request, updates.discard(), started,
-            rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
-                choice, rendered.type().name(), chat.categories()), session);
+        final Attempt attempt = Attempt.interactive(board.id(), latest.attempt().id(),
+            choice, rendered.type().name(), chat.categories());
+        result = harness.supportsBoardMcp()
+            ? runs.propose(board, harness, request, updates.discard(), started,
+                rendered.contextRevision(), attempt, session)
+            : runs.converse(board, harness, request, updates.discard(), started,
+                rendered.contextRevision(), attempt);
         session.close();
-        final UUID id = record(store, latest, rendered, result, thread, fork, outputs);
+        final UUID id = record(store, latest, rendered, result, thread, fork, outputs,
+            Optional.of(session));
         outputs.close();
         if (!session.downloadsOnly()) {
           session.save(editing, result);
@@ -206,12 +217,12 @@ public class InvestigationRunner {
           rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
               choice, rendered.type().name(), chat.categories()));
     }
-    return record(store, latest, rendered, result, thread, fork, outputs);
+    return record(store, latest, rendered, result, thread, fork, outputs, Optional.empty());
   }
 
   private UUID record(InvestigationStore store, Conversation.Turn latest, RenderedPrompt rendered,
-      HarnessResult result, Optional<HarnessThread> thread, boolean fork, AttemptExports outputs)
-      throws IOException {
+      HarnessResult result, Optional<HarnessThread> thread, boolean fork, AttemptExports outputs,
+      Optional<ProposalSession> session) throws IOException {
     final TurnDbo turn = latest.message();
     final PromptReply reply;
     try {
@@ -227,6 +238,9 @@ public class InvestigationRunner {
     }
     if (reply instanceof PromptReply.Answer answer && !answer.files().isEmpty()) {
       store.answerFiles(latest, answer.files(), outputs);
+    }
+    if (session.isPresent()) {
+      session.get().accept(reply);
     }
     return id;
   }
@@ -249,25 +263,28 @@ public class InvestigationRunner {
         plan.commit().orElseThrow(), Optional.empty(), store.references(context, true),
         InvestigationContext.ticketInstructions(context, settings.yolo(board).enabled())
             + InvestigationContext.transcript(context));
-    final String prompt = prompts.forBoard(board).creationBatch(input, state, creation.maximum(),
-        creation.plan().map(planScope -> AgentJson.encode(planScope.scope())));
+    final RenderedPrompt prompt = prompts.forBoard(board).creationBatch(input,
+        new CreationContext(state, creation.maximum(), creation.plan(), session.registered(),
+            session.edits()));
     final UUID batch = UUID.randomUUID();
     final Path directory = logs.directory(board, context.header().id()).resolve(batch.toString());
-    final HarnessRequest request = new HarnessRequest(choice, prompt,
+    final HarnessRequest request = new HarnessRequest(choice, prompt.text(),
         boards.sourceCheckoutDirectory(board), directory, HarnessRequest.Access.READ_ONLY);
-    session.prepareEditing(settings.boardOverrides(board).editTicketDrafts());
-    final HarnessResult result = runs.createTickets(board, harness, request, session,
-        Attempt.interactive(board.id(), batch, choice, "INVESTIGATION_TO_TICKETS",
-            context.categories()));
+    session.prepareStructuredReply(settings.boardOverrides(board).editTicketDrafts());
+    final Attempt attempt = Attempt.interactive(board.id(), batch, choice,
+        "INVESTIGATION_TO_TICKETS", context.categories());
+    final HarnessResult result = harness.supportsBoardMcp()
+        ? runs.createTickets(board, harness, request, session, attempt)
+        : runs.converse(board, harness, request, session::close, ignored -> {}, Optional.empty(),
+            attempt);
+    session.accept((PromptReply.Batch) prompt.validateReply(result.response()));
     session.editDrafts(editing, store, context, choice, result.threadId(), result.response());
   }
 
   void requireCreationEngine(BoardBaseDbo board, Conversation chat) throws IOException {
     final EngineChoice choice = engine(board, chat);
-    if (harnesses.find(choice.harness()).filter(Harness::enabled)
-        .filter(Harness::supportsBoardMcp).isEmpty()) {
-      throw new IllegalArgumentException("Drafting needs an investigation engine "
-          + "with board MCP access.");
+    if (harnesses.find(choice.harness()).filter(Harness::enabled).isEmpty()) {
+      throw new IllegalArgumentException("Drafting needs an enabled investigation engine.");
     }
   }
 

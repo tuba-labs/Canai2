@@ -21,7 +21,8 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 final class UiDemoMemories {
   static final String IMPLEMENTATION = """
-      {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+      {"source":"cccccccccccccccccccccccccccccccccccccccc",
+       "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
        "outcome":"implemented","summary":"Saved filter preferences. One goal needs a larger board.",
        "goalResults":[
          {"goalId":"%%s","verdict":"PASSED","comment":"Reloaded the board.",

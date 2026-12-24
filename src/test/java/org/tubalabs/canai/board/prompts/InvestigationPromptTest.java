@@ -61,7 +61,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
   }
 
   @Test
-  void distinguishesOrderedWorkFromIndependentTicketsOnlyWhenStagingIsAvailable()
+  void distinguishesOrderedWorkFromIndependentTicketsWhenDraftsAreAvailable()
       throws IOException {
     final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
         List.of(), "Draft the work we discussed.");
@@ -71,7 +71,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
     final String resumed = prompts.discussion(input, ChatTools.BOARD, true, false,
         Optional.empty()).text();
     assertThat(List.of(first, resumed, reviewed))
-        .allSatisfy(text -> assertThat(text).contains("stage_ticket_drafts",
+        .allSatisfy(text -> assertThat(text).doesNotContain("stage_ticket_drafts").contains(
             "one parent with work.type SEQUENTIAL", "## Ordered subtasks",
             "one raw item per line", "Never encode the sequence as ticket dependencies",
             "Keep IMPLEMENTATION", "merely mention subtasks", "independent tickets"));

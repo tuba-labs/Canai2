@@ -34,6 +34,54 @@ class TicketPublication {
   private final TicketKnowledge knowledge;
   private final DependencyGate dependencies;
 
+  boolean reviewed(TicketMergePlan plan, MergeRefs refs, String head, boolean recovering)
+      throws IOException {
+    final TicketExecution execution = plan.execution();
+    TicketExecution.checkInterrupted();
+    synchronized (execution.store().dependencies()) {
+      if (!dependencies.allows(execution)) {
+        return false;
+      }
+      synchronized (execution.store().releases()) {
+        final TicketMergeDbo saved = plan.checked(refs, head);
+        if (recovering && published(plan, refs, head)) {
+          return true;
+        }
+        try {
+          plan.publish(settings.loadBranches(execution.board()), refs, head, List.of(), false);
+          return true;
+        } catch (final GitOperationException failure) {
+          if (failure.confirmedTargetChange(refs.target(), head)) {
+            // Keep the prior evidence in history. A fresh reply must cover the new inputs.
+            execution.owned(() -> {
+              if (!saved.equals(plan.checked(refs, head))) {
+                throw GitFailure.CHECKPOINT_CHANGED.failure();
+              }
+              return execution.store().beginIntegration(execution.ticket().toBuilder()
+                  .ready(true).build(), saved.toBuilder().verified(Optional.empty())
+                  .inputs(Optional.empty()).build());
+            });
+            return false;
+          }
+          if (failure.failure() == GitFailure.PUBLICATION_UNCONFIRMED
+              || failure.failure() == GitFailure.PUSH_FAILED
+              || failure.failure() == GitFailure.TRACKING_UPDATE_FAILED) {
+            if (published(plan, refs, head)) {
+              return true;
+            }
+          }
+          throw failure;
+        }
+      }
+    }
+  }
+
+  private boolean published(TicketMergePlan plan, MergeRefs refs, String head) {
+    final String tip = plan.git().fetch(plan.board(),
+        plan.boards().remote(plan.execution().board()), refs.targetBranch());
+    return head.equals(tip) || plan.git().includes(plan.board(), tip, head);
+  }
+
   void complete(TicketMergePlan plan, Path workspace, MergeRefs refs, String head,
       List<String> reverts, AttemptDiagnostics attempt, boolean confirmOnly) throws IOException {
     final TicketExecution execution = plan.execution();

@@ -39,6 +39,14 @@ public final class ResponseContract {
     validator = FACTORY.getSchema(schema);
   }
 
+  public boolean sequential() {
+    return version.equals("sequential-v1");
+  }
+
+  ObjectNode definition() {
+    return requirements.deepCopy();
+  }
+
   /** Check the same goal IDs and evidence before allowing a testing branch write. */
   public boolean permitsPublication(List<?> results) {
     final JsonNode properties = requirements.at("/oneOf/0/properties");
@@ -106,7 +114,9 @@ public final class ResponseContract {
         case CATEGORY_DISCOVERY -> PromptReply.Discovery.class;
         case INSTRUCTION_DRAFT -> PromptReply.Instructions.class;
         case CLASSIFICATION -> PromptReply.Classification.class;
-        case INVESTIGATION, INVESTIGATION_CHAT -> PromptReply.Answer.class;
+        case INVESTIGATION, INVESTIGATION_CHAT, TICKET_DRAFTS, BACKLOG_PLAN ->
+            PromptReply.Answer.class;
+        case CREATION_BATCH, BACKLOG_EDITS -> PromptReply.Batch.class;
         case INVESTIGATION_INTERVIEW -> PromptReply.Interview.class;
         case YOLO_PLAN -> PromptReply.YoloPlan.class;
         case YOLO_EXECUTE -> PromptReply.YoloResult.class;
@@ -117,7 +127,8 @@ public final class ResponseContract {
         case TEST_FEATURE -> PromptReply.FeatureReport.class;
         case MICRO_IMPLEMENTATION -> outcome.equals("escalate")
             ? PromptReply.Escalation.class : PromptReply.MicroImplementation.class;
-        case IMPLEMENTATION -> PromptReply.Implementation.class;
+        case IMPLEMENTATION -> sequential()
+            ? PromptReply.Sequential.class : PromptReply.Implementation.class;
         case MERGE, REVERT -> PromptReply.GitChange.class;
         case CANCEL -> PromptReply.Cancellation.class;
         case REPAIR -> PromptReply.Repair.class;

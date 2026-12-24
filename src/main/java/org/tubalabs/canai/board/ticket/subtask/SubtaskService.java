@@ -48,6 +48,15 @@ public final class SubtaskService {
     return plans.find(id, SubtaskPlanDbo.KEY);
   }
 
+  public List<SubtaskAttemptDbo> checkpoints(SubtaskProgressDbo state) {
+    if (state.batchStart().isEmpty()) {
+      return List.of();
+    }
+    return attempts.requireAll(state.ticketId()).stream()
+        .filter(event -> event.sequence() > state.batchStart().orElseThrow())
+        .sorted(java.util.Comparator.comparingLong(SubtaskAttemptDbo::sequence)).toList();
+  }
+
   public List<SubtaskAttemptDbo> history(TicketId id, int item) {
     final List<SubtaskAttemptDbo> events = new ArrayList<>();
     while (true) {
