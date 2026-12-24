@@ -139,6 +139,26 @@ or recovery of blocked work. Blog publishing and notification delivery, includin
   `proxy.json` and `running.json` intact for reconciliation. Check `deploy-*.log`,
   `deploy-*.err`, `proxy-*.err` and the app logs in the release directory.
 
+## Release JAR retention
+
+Rerun `-Action install` in the same mode and state directory to update an existing
+launcher. After a successful deployment, the launcher keeps the activated application
+JAR and the JAR used by the live agent. These may be different builds, even at the
+same commit. A verified agent upgrade can free the older JAR once both processes
+have stopped using it. There is no extra rollback copy.
+
+Cleanup runs under the deployment lock after handover and retirement. A failed
+deployment leaves the JARs in place. Cleanup waits for confirmed process receipts
+and a working public route. Resolve an interrupted handover with the normal
+deployment procedure above. After a failed or interrupted agent upgrade, check the
+service and retry the upgrade. Cleanup waits for a verified upgrade.
+
+Only recognized Canai JARs directly in launcher build folders under `releases`
+are removed. The folders, application and agent logs, receipts and unrelated files
+stay in place. A locked file produces a warning in the launcher output without
+failing deployment. The next successful deployment or check, even at an unchanged
+revision, checks ownership again and retries obsolete files.
+
 ## Agent service
 
 Reinstall the launcher when upgrading from an application-only installation. The first
@@ -290,6 +310,8 @@ An offline Codex executable holds a resource lease through all replacements and
 rollback probes. The test checks the original process, pinned MCP scope, lease
 release and response collection with timing and usage. A managed upgrade then
 waits for active work and includes a commit published during that wait.
+It also checks JAR retention across interrupted publication, agent upgrades,
+activation failures and a Windows file lock.
 
 ```powershell
 .\mvnw.cmd -Pmanual-integration '-Dtest=PowerShellDeploymentIT#waitsForWorkAndDeploysTheRevisionPublishedDuringDrain' test
