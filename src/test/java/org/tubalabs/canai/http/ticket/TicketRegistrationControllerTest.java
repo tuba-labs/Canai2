@@ -181,6 +181,7 @@ import org.tubalabs.canai.integration.notification.Notification;
 
 @Tag("automated-integration")
 @SpringBootTest
+@DirtiesContext
 @AutoConfigureMockMvc
 class TicketRegistrationControllerTest {
   private static final long STEP_START_MS = 1797768000000L;
@@ -503,10 +504,10 @@ class TicketRegistrationControllerTest {
     store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true,
         "Plan", request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
     store.input().reviewYolo(id, running.version(), "Open spreadsheet", request.id());
-    mvc.perform(localRequest(get(detail))).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Approve unrestricted execution")))
-        .andExpect(content().string(containsString("Request changes")))
-        .andExpect(content().string(containsString("Reject</button>")));
+    final String plan = mvc.perform(localRequest(get(detail))).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(plan).containsSubsequence("Review plan", "hidden disabled", "Reject</button>",
+        "Request changes", "Approve unrestricted execution");
     final TicketDbo test = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
         .toBuilder().status(TicketStatus.TEST).ticketSubState(Optional.empty()).build());
     final UUID goal = store.goals().list(id, false).getFirst().id();
@@ -864,10 +865,11 @@ class TicketRegistrationControllerTest {
     final MvcResult review = mvc.perform(get(detail).header("Host", "board.test"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("survives restarts and expires one hour")))
-        .andExpect(content().string(containsString("Request changes")))
-        .andExpect(content().string(containsString("Reject</button>")))
         .andExpect(content().string(not(containsString("Draft recovery ticket"))))
         .andExpect(content().string(containsString("name=\"destructive\""))).andReturn();
+    assertThat(review.getResponse().getContentAsString()).containsSubsequence(
+        "Review maintenance plan", "hidden disabled", "Reject</button>", "Request changes",
+        "Approve maintenance plan");
     final String digest = (String) review.getModelAndView().getModel().get("planDigest");
     final String action = detail + "/maintenance/review";
     final MockHttpServletRequestBuilder submit = withToken(post(action), review)

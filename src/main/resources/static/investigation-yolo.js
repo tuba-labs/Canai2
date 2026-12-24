@@ -48,11 +48,12 @@ export function planReview(page, chat, post) {
     }
     post("review", { decision, digest: chat.planDigest, feedback: feedback.value });
   };
-  if (page.dataset.enabled === "true" && page.dataset.planning === "true") {
-    const approve = button("Approve", () => decide("APPROVE"));
-    approve.className = "primary-action";
-    area.append(feedback, approve, button("Request changes", () => decide("REQUEST_CHANGES")));
+  const enabled = page.dataset.enabled === "true" && page.dataset.planning === "true";
+  if (enabled) area.append(feedback);
+  area.append(button("Reject", () => decide("REJECT"), "secondary-action review-reject"));
+  if (enabled) {
+    area.append(button("Request changes", () => decide("REQUEST_CHANGES"), "secondary-action"),
+      button("Approve unrestricted execution", () => decide("APPROVE"), "primary-action"));
   }
-  area.append(button("Reject", () => decide("REJECT")));
   return area;
 }

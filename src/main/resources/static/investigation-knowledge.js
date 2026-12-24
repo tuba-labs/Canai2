@@ -38,10 +38,9 @@ export function knowledgeRequest({ exchange, saveRequest }, post) {
     const alert = element("p", "", "board-form-error");
     alert.setAttribute("role", "alert");
     const actions = element("div", "", "chat-actions");
-    const approve = button("Approve", () => decide("APPROVE"));
-    approve.className = "primary-action";
-    const propose = button("Add to proposed", () => decide("PROPOSE"));
-    propose.className = "secondary-action";
+    const approve = button(lesson ? "Save Lesson" : "Save Product knowledge",
+      () => decide("APPROVE"), "primary-action");
+    const propose = button("Add to proposed", () => decide("PROPOSE"), "secondary-action");
     const overwrite = button("Overwrite…", async () => {
       overwrite.disabled = true;
       alert.textContent = "";
@@ -71,8 +70,9 @@ export function knowledgeRequest({ exchange, saveRequest }, post) {
         finish();
         overwrite.disabled = false;
       }
-    });
-    actions.append(button("Reject", () => decide("REJECT")), overwrite, propose, approve);
+    }, "secondary-action");
+    actions.append(button("Reject", () => decide("REJECT"), "secondary-action review-reject"),
+      overwrite, propose, approve);
     const hint = element("p",
       "Add to proposed sends this entry to Knowledge → Proposed for later review.", "chat-info");
     dialog.append(header, note, details, replacement, hint, alert, actions);
@@ -125,6 +125,6 @@ function chooseTarget(section, entries, decide, back) {
     current.append(element("h3", entry.summary), element("pre", entry.content),
       element("p", "The saved summary, category and text will be replaced.", "chat-info"));
   };
-  actions.append(button("Back", back), confirm);
+  actions.append(button("Back", back, "secondary-action"), confirm);
   section.replaceChildren(label, current, actions);
 }

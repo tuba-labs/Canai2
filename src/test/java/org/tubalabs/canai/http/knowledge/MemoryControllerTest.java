@@ -32,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -80,6 +81,7 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Tag("automated-integration")
 @SpringBootTest
+@DirtiesContext
 @AutoConfigureMockMvc
 class MemoryControllerTest {
   private static final String KNOWLEDGE = "/r/team/knowledge";
@@ -252,7 +254,9 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("Preview a template")))
         .andExpect(content().string(containsString("Existing UUID references stay in place")))
         .andExpect(content().string(containsString("permanently deleted")))
-        .andExpect(content().string(containsString("Final instructions")));
+        .andExpect(content().string(containsString("Final instructions")))
+        .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+            .containsSubsequence("hidden disabled", "Reject</button>", "Approve merge"));
     doReturn(answer("{\"proposals\":[]}")).when(harness).start(any());
     mvc.perform(post(path + "/discover").session(session).param("token", token))
         .andExpect(redirectedUrl(path))

@@ -685,8 +685,8 @@ h1 {
   padding: .55rem;
   min-width: 0;
 }
-.yolo-review .primary-action { background: #a03530; color: white; border-color: #a03530; }
-.yolo-review .primary-action:hover { background: #782520; }
+.yolo-review .primary-action { background: var(--error); border-color: var(--error); }
+.yolo-review .primary-action:hover:enabled { background: light-dark(#79251e, #ffc1b8); }
 .investigation .board-back-link { align-self: start; margin: 0; }
 .chat-heading, .chat-actions, .composer-actions, .message-heading {
   display: flex;
@@ -1178,7 +1178,7 @@ details .context-filters { margin-top: .65rem; }
 .save-review select { display: block; margin-block: .5rem; width: 100%; }
 .save-review [role=alert]:empty { display: none; }
 .save-review .chat-actions { border-top: 1px solid var(--line); padding-top: .9rem; }
-.save-review .chat-actions > :first-child { margin-right: auto; }
+.save-review .chat-actions > :first-child:not(.review-reject) { margin-inline-end: auto; }
 .investigation dialog textarea, .proposal-details input[type=text] {
   display: block;
   width: 100%;

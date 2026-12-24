@@ -35,6 +35,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -75,6 +76,7 @@ import org.tubalabs.canai.integration.git.GitInvestigation;
 
 @Tag("automated-integration")
 @SpringBootTest
+@DirtiesContext
 @AutoConfigureMockMvc
 class BoardSetupControllerTest {
   private static final String HEAD = "a".repeat(40);
@@ -246,7 +248,8 @@ class BoardSetupControllerTest {
     Files.writeString(boards.sourceCheckoutDirectory(board).resolveSibling("blog-settings.yml"),
         "repository: " + board.gitPath() + "\npublish: true\ndetails: false\n");
     final String reviewPage = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
-    assertThat(reviewPage).contains("Create", "Accept and publish", "Public summary");
+    assertThat(reviewPage).containsSubsequence("hidden disabled", "Public summary",
+        "Accept and publish", "Create privately");
     for (final DreamReviewDbo row : report.reviews()) {
       final String action = path + "/" + row.run() + "/" + row.id();
       mvc.perform(post(action).session(session)

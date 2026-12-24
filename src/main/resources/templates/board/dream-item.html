@@ -77,6 +77,7 @@
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <input type="hidden" name="revision" th:value="${revision}">
         <input type="hidden" name="advance" value="true">
+        <button th:replace="~{layout :: explicitDecision}"></button>
         <div th:if="${item.proposal()}" class="settings-row">
           <label class="settings-label" th:for="|name-${item.id}|">New name</label>
           <div class="settings-control">
@@ -158,15 +159,8 @@
           </div>
         </div>
         <div class="board-actions knowledge-review-actions">
-          <button th:if="${state == 'PENDING' and !blocked}" type="submit" name="choice" value="ACCEPT"
-                  formnovalidate class="primary-action"
-                  th:text="${item.proposal() ? 'Create' : f.removal() ? (publishing ? 'Confirm removal privately' : 'Confirm removal')
-                    : (publishing ? 'Accept privately' : 'Accept')}"></button>
-          <button th:if="${publishing and state == 'PENDING' and !blocked}" type="submit" name="choice"
-                  value="PUBLISH" class="secondary-action"
-                  th:text="${f.removal() ? 'Confirm removal and publish' : 'Accept and publish'}"></button>
           <button th:if="${state == 'PENDING' and !blocked and !item.proposal()}" type="submit" name="choice" value="REJECT"
-                  class="secondary-action" formnovalidate>Reject</button>
+                  class="secondary-action review-reject" formnovalidate>Reject</button>
           <th:block th:if="${state == 'REGRESSION'}">
             <button type="submit" name="choice" value="UPDATE_KNOWLEDGE"
                     class="secondary-action">Update knowledge</button>
@@ -176,11 +170,20 @@
           <button type="submit" name="choice" value="INVESTIGATE" class="secondary-action" formnovalidate>
             Start investigation
           </button>
+          <button th:if="${publishing and state == 'PENDING' and !blocked}" type="submit" name="choice"
+                  value="PUBLISH" class="secondary-action"
+                  th:text="${f.removal() ? 'Confirm removal and publish' : 'Accept and publish'}"></button>
+          <button th:if="${state == 'PENDING' and !blocked}" type="submit" name="choice" value="ACCEPT"
+                  formnovalidate class="primary-action"
+                  th:text="${item.proposal() ? (publishing ? 'Create privately' : 'Create')
+                    : f.removal() ? (publishing ? 'Confirm removal privately' : 'Confirm removal')
+                    : (publishing ? 'Accept privately' : 'Accept')}"></button>
         </div>
       </form>
       <form method="post" th:if="${canEdit and state == 'REGRESSION'}" class="board-actions knowledge-review-actions"
             th:action="@{/r/{id}/dreams/{run}/{review}(id=${board.id},run=${item.run},review=${item.id})}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <button th:replace="~{layout :: explicitDecision}"></button>
         <label th:for="|reason-${item.id}|">Dismissal reason</label>
         <select name="reason" required th:id="|reason-${item.id}|">
           <option value="">Select a reason</option>

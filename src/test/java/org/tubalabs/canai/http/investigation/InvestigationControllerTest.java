@@ -158,6 +158,7 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Tag("automated-integration")
 @SpringBootTest
+@DirtiesContext
 @AutoConfigureMockMvc
 class InvestigationControllerTest {
   @MockitoBean

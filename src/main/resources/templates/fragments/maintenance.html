@@ -116,11 +116,8 @@
     <label class="ticket-feedback-form-field">Feedback for changes or rejection
       <textarea name="feedback" rows="2"></textarea>
     </label>
-    <div class="ticket-feedback-actions">
-      <button type="submit" class="primary-action" name="decision" value="APPROVE">Approve</button>
-      <button type="submit" class="secondary-action" name="decision" value="REQUEST_CHANGES" formnovalidate>Request changes</button>
-      <button type="submit" class="secondary-action" name="decision" value="REJECT" formnovalidate>Reject</button>
-    </div>
+    <button th:replace="~{layout :: explicitDecision}"></button>
+    <div th:replace="~{layout :: planActions('Approve maintenance plan', true)}"></div>
   </form>
 </section>
 

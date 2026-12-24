@@ -8,8 +8,8 @@ export function element(tag, text = "", style = "") {
   return node;
 }
 
-export function button(label, action) {
-  const control = element("button", label, "chat-text-button");
+export function button(label, action, style = "chat-text-button") {
+  const control = element("button", label, style);
   control.type = "button";
   control.onclick = action;
   return control;

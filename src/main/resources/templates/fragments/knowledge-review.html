@@ -53,6 +53,7 @@
     <input type="hidden" name="token" th:value="${token}">
     <input type="hidden" name="ticket" th:if="${returnTicket != null}" th:value="${returnTicket}">
     <input type="hidden" name="revision" th:value="${review.revision()}">
+    <button th:replace="~{layout :: explicitDecision}"></button>
     <th:block th:if="${publication == null}">
       <div class="settings-row" th:if="${saved != null}">
         <label class="settings-label" th:for="|knowledge-mode-${suggestion.id()}|">Apply text</label>
@@ -94,7 +95,7 @@
       <span th:text="${publication.result().memory()}"></span>
     </p>
     <div class="settings-actions knowledge-review-actions">
-      <button th:if="${publication == null}" class="secondary-action" type="submit"
+      <button th:if="${publication == null}" class="secondary-action review-reject" type="submit"
               formnovalidate
               th:formaction="@{/r/{id}/knowledge/proposals/{proposal}/reject(id=${board.id},proposal=${suggestion.id()})}">Reject</button>
       <button class="primary-action" type="submit"
@@ -106,7 +107,8 @@
         class="settings-actions">
     <input type="hidden" name="token" th:value="${token}">
     <input type="hidden" name="ticket" th:if="${returnTicket != null}" th:value="${returnTicket}">
-    <button class="secondary-action" type="submit">Reject</button>
+    <button th:replace="~{layout :: explicitDecision}"></button>
+    <button class="secondary-action review-reject" type="submit">Reject</button>
   </form>
 </section>
 <section class="settings-group" th:fragment="history(item)"

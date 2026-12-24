@@ -41,9 +41,10 @@
       </div>
     </div>
     <div class="settings-actions">
-      <button type="submit" class="primary-action">Approve merge</button>
-      <button type="submit" class="secondary-action" formnovalidate
+      <button th:replace="~{layout :: explicitDecision}"></button>
+      <button type="submit" class="secondary-action review-reject" formnovalidate
               th:formaction="@{/r/{id}/knowledge/merges/{key}/reject(id=${board.id},key=${item.id()})}">Reject</button>
+      <button type="submit" class="primary-action">Approve merge</button>
     </div>
   </form>
 </section>

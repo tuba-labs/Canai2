@@ -226,7 +226,13 @@
   }
   const firstVisit = reopen();
   await wait(100);
-  const approve = panel.querySelector("button");
+  const approve = panel.querySelector(".primary-action");
+  const [reject, changes, last] = panel.querySelectorAll("button");
+  check(reject.classList.contains("review-reject") && changes.textContent === "Request changes"
+    && last === approve && approve.textContent === "Approve ticket creation", "Review order");
+  changes.click();
+  check(changes.textContent === "Send changes" && document.activeElement === panel.querySelector("textarea"),
+    "Request changes opens feedback before sending");
   approve.click();
   approve.click();
   await wait(300);

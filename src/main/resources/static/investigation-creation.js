@@ -247,6 +247,7 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
       }
     });
     control.className = primary ? "primary-action" : "secondary-action";
+    if (command === "REJECT") control.classList.add("review-reject");
     controls.append(control);
   }
 
@@ -288,9 +289,9 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
     controls.replaceChildren();
     if (!archived) {
       if (state.status === "PLAN") {
-        action("Approve", "APPROVE", true);
         action("Reject", "REJECT");
         action(feedback.hidden ? "Request changes" : "Send changes", "REQUEST_CHANGES");
+        action(hasEdits ? "Approve backlog plan" : "Approve ticket creation", "APPROVE", true);
       }
       if (state.status === "RUNNING") action("Pause", "PAUSE");
       if (state.status === "PAUSED") action("Resume", "RESUME", true);
