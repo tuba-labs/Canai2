@@ -41,6 +41,7 @@ $agentReceipt = Join-Path $state 'agent.json'
 $caddy = Join-Path $state 'caddy.exe'
 . (Join-Path $PSScriptRoot 'canai-proxy.ps1')
 . (Join-Path $PSScriptRoot 'canai-process.ps1')
+. (Join-Path $PSScriptRoot 'canai-releases.ps1')
 $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } else { 'java.exe' }
 
@@ -369,7 +370,7 @@ try {
         Install-Caddy
         if ($PSCommandPath -ne $installed) {
             Copy-Item -LiteralPath $PSCommandPath -Destination $installed -Force
-            foreach ($file in 'StopCanai.java','canai-proxy.ps1','canai-process.ps1') {
+            foreach ($file in 'StopCanai.java','canai-proxy.ps1','canai-process.ps1','canai-releases.ps1') {
                 Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $state -Force
             }
         }
@@ -426,8 +427,12 @@ try {
     }
     try {
         if ($Action -eq 'stop') { Stop-Deployment }
-        elseif ($Action -eq 'upgrade-agent') { Upgrade-Agent }
-        else { Deploy }
+        else {
+            if ($Action -eq 'upgrade-agent') { Upgrade-Agent }
+            else { Deploy }
+            # Only after all verification and retirement, still under deploy.lock.
+            Remove-ObsoleteReleaseJars
+        }
     } finally { $lock.Dispose() }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
