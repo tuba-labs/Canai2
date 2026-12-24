@@ -1,0 +1,2 @@
+Ran suggestion browser scenarios, proposal-order JavaScript tests and Investigation controller tests.
+Observed: Editor links retained reviewed flags and dependencies. Single and bulk registration included prerequisites once in order. Rejection and undo waited for confirmation, and historical cards remained read-only.

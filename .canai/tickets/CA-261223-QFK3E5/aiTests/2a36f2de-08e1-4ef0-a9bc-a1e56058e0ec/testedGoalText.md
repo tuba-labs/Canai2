@@ -1,0 +1,1 @@
+Destructive confirmations identify affected items, explain consequences, preserve applicable counts and warnings and initially focus the safe choice. Investigation deletion includes the title and focuses Keep investigation.

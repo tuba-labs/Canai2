@@ -1,0 +1,2 @@
+Verified release draft actions and RC confirmations, then measured action spacing for templates, notification destinations and YouTube in both themes.
+Observed: Editing emphasized Save changes and creation emphasized Start release. RC rejection was separated from approval. Removal, restoration and disconnection had distinct spacing from their alternatives.

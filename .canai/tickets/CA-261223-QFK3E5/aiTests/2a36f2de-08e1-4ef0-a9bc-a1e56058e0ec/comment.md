@@ -1,0 +1,2 @@
+Exercised investigation, suggestion, template, category, Dreaming bulk and integration removal confirmations.
+Observed: Confirmations named their targets, retained applicable consequences, counts and warnings, and initially focused safe actions. Investigation deletion included its title and focused Keep investigation.

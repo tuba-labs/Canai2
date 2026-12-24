@@ -1,0 +1,2 @@
+Exercised keyboard navigation, replacement of dynamic options, board polling, reset and locked controls in Chrome.
+Observed: The RC filter retained selection and focus through polling. Refreshed choices preserved available values. Reset restored defaults, unanswered fields stayed unanswered and disabled choices remained unavailable.

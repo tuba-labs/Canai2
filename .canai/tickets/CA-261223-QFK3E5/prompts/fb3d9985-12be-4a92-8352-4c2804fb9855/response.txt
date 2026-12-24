@@ -1,0 +1,149 @@
+{
+  "outcome": "implemented",
+  "summary": "Completed 18 subtasks. Skipped 0. Unattempted 0.\n\nIntegrated the advanced testing revision and resolved nine conflicted files. Preserved newer settings, subtask editing, retry and Knowledge audit behavior while applying the shared UI rules.\n\nFinal verification passed. Maven wrapper verify completed with 980 unit tests passed, two filesystem-dependent symlink skips, 797 automated integration tests passed and zero Checkstyle violations. The full Node JavaScript suite passed 136/136, including 18 Chrome scenarios. Isolated Chrome passed 102/102 cross-view checks and eight additional action-spacing, navigation and color checks. Both themes were exercised at 320 and 1440 pixels, with intermediate widths for responsive layouts. Git diff --check passed and the checkout is clean.\n\nEarlier verification exposed a duplicate Spring annotation, two outdated controller expectations, a field-mapping defect and stale browser fixtures. These were corrected and the affected suites rerun. The initial sandboxed Maven startup failure was resolved using the local Maven environment.\n\nVerification used offline fixtures and isolated browser profiles. Manual integration suites, live external services and physical screen-reader testing were not run. Human acceptance remains separate. No known goal failures remain.",
+  "report": {
+    "excitement": "EXCITING",
+    "paragraphs": [
+      "Canai now uses more consistent controls across boards, tickets, investigations, settings and releases. Small choice lists show their options directly, and action rows adapt to narrower screens.",
+      "Investigation suggestions put registration options first, followed by Reject suggestion, Edit ticket and Register ticket. The Ready for RC column also has direct All, RC and Non-RC filters.",
+      "Validation now brings you to the affected field and preserves recoverable edits. Destructive actions have clearer confirmations, and progress indicators protect submissions until Canai confirms the result."
+    ],
+    "images": [
+      {
+        "file": "ticket-suggestion.png",
+        "alt": "Dark-theme Investigation suggestion with Mark ready, Skip design and AI tests on the left and separated rejection, editing and registration actions on the right."
+      }
+    ]
+  },
+  "proposedProductKnowledge": [
+    {
+      "operation": "update",
+      "entryId": "867b0e51-c75e-3761-bbbe-815b71731036",
+      "summary": "Protect Investigation submissions until the server confirms the handoff.",
+      "content": "Investigation Send, live steering and plan approvals use one modal through session checks and response completion. Show inline progress only after a confirmed recoverable handoff.",
+      "category": "workflow",
+      "quote": "Show exactly one modal indicator for unconfirmed writes, including ordinary Investigation Send, live steering and plan approvals, from session checks through completion of the response body.",
+      "source": "CA-261223-QFK3E5 description, subtask 17",
+      "justification": "The explicit submission-safety requirement supersedes the earlier exception for ordinary Investigation messages and prevents navigation before delivery is confirmed."
+    }
+  ],
+  "lessons": [],
+  "usedKnowledge": [
+    "867b0e51-c75e-3761-bbbe-815b71731036",
+    "b9e25bdd-d770-33b1-b835-a3b0c648a041",
+    "0e0bd3ad-ee86-36ce-8f0c-3ff12d316c5c",
+    "ea4fa2ab-7dc7-3e31-9fbf-4bfc19c00000"
+  ],
+  "source": "2e2875879690c24b6905d37f31f301dd8b34ff05",
+  "target": "536e5f20ce20ac9b381f012214ddcf0240baa588",
+  "goalResults": [
+    {
+      "goalId": "2e8772aa-f811-4767-9014-acca75bbff6d",
+      "verdict": "PASSED",
+      "comment": "Measured suggestion cards in Chrome at wide and narrow widths in both themes. Exercised Tab, Space, Enter and Escape.",
+      "observed": "Wide cards kept options and actions on one row with extra space after rejection. Narrow cards wrapped options first. Register ticket was the sole primary action and keyboard order matched the layout."
+    },
+    {
+      "goalId": "cf3d6d77-bf2e-448d-80f9-40930645198e",
+      "verdict": "PASSED",
+      "comment": "Ran suggestion browser scenarios, proposal-order JavaScript tests and Investigation controller tests.",
+      "observed": "Editor links retained reviewed flags and dependencies. Single and bulk registration included prerequisites once in order. Rejection and undo waited for confirmation, and historical cards remained read-only."
+    },
+    {
+      "goalId": "95d9829e-c30c-4d95-b0f2-cea87b545b53",
+      "verdict": "PASSED",
+      "comment": "Exercised review actions and implicit Enter submissions in both themes and verified rendered controller responses.",
+      "observed": "Reject preceded the separated change request and approval actions. Category reviews placed approval last. Enter in editable fields did not cause an unintended decision."
+    },
+    {
+      "goalId": "741a416d-2a57-4c51-87a4-6044215e6814",
+      "verdict": "PASSED",
+      "comment": "Ran native-choice, interview, engine, setup, integration and Knowledge browser scenarios covering the option-count boundaries.",
+      "observed": "Two through six meaningful choices rendered as labelled native radios. Five plus Other produced six radios and six plus Other retained a select. Empty defaults counted, prompts did not, and independent flags remained checkboxes."
+    },
+    {
+      "goalId": "e562248f-96ba-4aac-b63f-bb6d8d304bc9",
+      "verdict": "PASSED",
+      "comment": "Exercised keyboard navigation, replacement of dynamic options, board polling, reset and locked controls in Chrome.",
+      "observed": "The RC filter retained selection and focus through polling. Refreshed choices preserved available values. Reset restored defaults, unanswered fields stayed unanswered and disabled choices remained unavailable."
+    },
+    {
+      "goalId": "0d8b021d-3684-487f-971e-38bf286a5a33",
+      "verdict": "PASSED",
+      "comment": "Inspected submitted FormData in browser scenarios and exercised all four arrow keys on priority and verdict commands.",
+      "observed": "Single choices produced one expected name/value. Arrow navigation changed local selections without submitting. Priority and verdict commands wrote only after explicit activation."
+    },
+    {
+      "goalId": "bbf3b3c8-b261-4447-af1f-9da3005b2a2a",
+      "verdict": "PASSED",
+      "comment": "Ran native validation, streamed board connection, server response mapping, grouped checkbox and settings recovery scenarios.",
+      "observed": "Invalid sections opened and the first affected control received focus after unlocking. Help references remained alongside error IDs. Correction cleared stale errors, and unrelated alerts stayed separate."
+    },
+    {
+      "goalId": "54d0afc9-b970-483d-86ff-e66bf556e4bf",
+      "verdict": "PASSED",
+      "comment": "Ran Board setup, ticket feedback, registration, integration settings and Investigation recovery tests, including multipart rejection and stale feedback versions.",
+      "observed": "Safe branch, discovery, ticket creation, interview, comment and goal edits survived recoverable failures. Stale drafts were excluded. Credentials and sensitive upload details were absent from restored feedback, and required file re-entry was explained."
+    },
+    {
+      "goalId": "aaedd348-1e22-4535-92f4-225900a117d3",
+      "verdict": "PASSED",
+      "comment": "Held a Dreaming submission pending, rejected it, corrected the draft and completed a successful submission in Chrome.",
+      "observed": "The current finding and draft remained active during submission and after rejection. The next finding became active only after acceptance."
+    },
+    {
+      "goalId": "e10d72e0-7db6-4798-bf47-0f2ffaddd889",
+      "verdict": "PASSED",
+      "comment": "Exercised category field rejection, general rejection, successful merge, destination correction and uncertain delivery.",
+      "observed": "Apply reflected current validity and focus returned after confirmed rejection. Success focused the named Categories merged heading with Close available. Uncertain delivery instructed the user to check the latest conversation."
+    },
+    {
+      "goalId": "d00a5b40-d91e-4341-a990-593ff0943bdf",
+      "verdict": "PASSED",
+      "comment": "Checked accessible heading references, initial focus, Escape and focus restoration across browser dialogs, including refreshed cards and both context picker entry points.",
+      "observed": "Dialogs used visible headings and appropriate initial focus. Closing restored the opener or its replacement. Context picking returned to Add context or the composer according to the opening method."
+    },
+    {
+      "goalId": "54c06cba-83fb-4243-9f8c-a132d17ef175",
+      "verdict": "PASSED",
+      "comment": "Exercised investigation, suggestion, template, category, Dreaming bulk and integration removal confirmations.",
+      "observed": "Confirmations named their targets, retained applicable consequences, counts and warnings, and initially focused safe actions. Investigation deletion included its title and focused Keep investigation."
+    },
+    {
+      "goalId": "60ce2117-c10b-44de-b02c-cf8c12b3d092",
+      "verdict": "PASSED",
+      "comment": "Verified release draft actions and RC confirmations, then measured action spacing for templates, notification destinations and YouTube in both themes.",
+      "observed": "Editing emphasized Save changes and creation emphasized Start release. RC rejection was separated from approval. Removal, restoration and disconnection had distinct spacing from their alternatives."
+    },
+    {
+      "goalId": "0dc337ae-ca50-4f1f-ad94-4beed03dc8a5",
+      "verdict": "PASSED",
+      "comment": "Held session checks and response bodies pending for Send, steering and creation approval. Attempted duplicate activation and dismissal, then tested acceptance and rejection.",
+      "observed": "One modal protected each unconfirmed operation. Duplicate writes and unsafe dismissal were blocked. Inline progress appeared after confirmed handoff, while rejected submissions retained drafts."
+    },
+    {
+      "goalId": "2c9bf4e5-ac08-43f8-ae87-213bad129723",
+      "verdict": "PASSED",
+      "comment": "Ran delayed-read, statistics cancellation, stream, download, offline transport and interrupted-write scenarios.",
+      "observed": "Slow disposable reads showed delayed progress and polling stayed quiet. Streams and downloads remained guarded until completion. Cancellation and failure restored controls and focus without automatically replaying writes."
+    },
+    {
+      "goalId": "0ab98817-605c-40d7-aeb8-01e08120a482",
+      "verdict": "PASSED",
+      "comment": "Measured native progress dimensions, accessible names, theme colors and reduced-motion behavior. Exercised estimated, indeterminate and activity-only changes.",
+      "observed": "Ask AI and release indicators were full-width, green and 0.8rem high. Known values remained available and unknown values were omitted. Activity changes were announced without timer-only updates."
+    },
+    {
+      "goalId": "09b4b476-4e75-41a5-b74b-023a810eb3f7",
+      "verdict": "PASSED",
+      "comment": "Ran responsive Chrome checks with long labels and data in both themes at 320 and 1440 pixels, with intermediate widths of 481, 676 and 826 pixels for layout stress checks.",
+      "observed": "Settings, action groups and small segments remained within their available widths. Focus stayed visible and small groups avoided internal scrolling. Wide history costs and similar content scrolled within their wrappers."
+    },
+    {
+      "goalId": "8f6d9a11-94c6-4348-8771-25d80d174910",
+      "verdict": "PASSED",
+      "comment": "Measured navigation and centered page bounds, checked Back to board ordering, and exercised the category color picker in both themes and screen sizes.",
+      "observed": "Navigation remained full-width and the back link preceded and aligned with the heading. No color blanked the swatch and displayed value. Unchecking restored the selected color."
+    }
+  ]
+}

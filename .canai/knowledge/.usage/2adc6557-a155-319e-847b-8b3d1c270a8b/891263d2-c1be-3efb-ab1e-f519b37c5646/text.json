@@ -1,0 +1,1 @@
+{"entry":"2adc6557-a155-319e-847b-8b3d1c270a8b","summary":"Keep release candidate attachments independent of their source tickets.","content":"Release candidate attachments remain downloadable with their captured bytes after source changes. A failed transfer must leave no partially published candidate attachment.","recorded":"2026-12-24T16:25:10.666106500Z"}

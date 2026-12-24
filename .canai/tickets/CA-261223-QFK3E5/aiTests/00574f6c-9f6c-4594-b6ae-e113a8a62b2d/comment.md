@@ -1,0 +1,2 @@
+Exercised review actions and implicit Enter submissions in both themes and verified rendered controller responses.
+Observed: Reject preceded the separated change request and approval actions. Category reviews placed approval last. Enter in editable fields did not cause an unintended decision.

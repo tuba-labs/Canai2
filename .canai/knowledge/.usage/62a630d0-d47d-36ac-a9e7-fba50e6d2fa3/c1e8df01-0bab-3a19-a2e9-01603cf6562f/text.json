@@ -1,0 +1,1 @@
+{"entry":"62a630d0-d47d-36ac-a9e7-fba50e6d2fa3","summary":"Fill named ticket-template placeholders separately for each draft.","content":"Create Ticket asks once per distinct placeholder and accepts blanks. Investigations fill values per ticket without asking people. Preserve filled requirements and goals through review and recovery.","recorded":"2026-12-24T16:25:09.999166300Z"}

@@ -1,0 +1,7 @@
+ticketId: "CA-261223-QFK3E5"
+id: "923f92e1-dfca-4e8f-bb67-7c72b89b1812"
+type: "IMPLEMENTATION_RESUME"
+requestedEngine:
+  harness: "codex"
+timestamp: "2026-12-24T16:25:08.3441163Z"
+contextRevision: "fefe151b9a0b6d68d0aa3cd68b3a49ebd64ef60a"

@@ -1,0 +1,16 @@
+ticketId: "CA-261223-QFK3E5"
+id: "923f92e1-dfca-4e8f-bb67-7c72b89b1812"
+timing:
+  started: "2026-12-24T16:25:03.165180800Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    INVOCATION: 6532
+    CLASSIFICATION: 323
+    WORKSPACE: 320
+    CHECKOUT: 508
+    PROMPT: 1103
+    FETCH: 1993
+    SCHEDULING: 0
+    LAUNCH: 9
+    FIRST_INVOCATION: 6532

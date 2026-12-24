@@ -1,0 +1,2 @@
+Ran responsive Chrome checks with long labels and data in both themes at 320 and 1440 pixels, with intermediate widths of 481, 676 and 826 pixels for layout stress checks.
+Observed: Settings, action groups and small segments remained within their available widths. Focus stayed visible and small groups avoided internal scrolling. Wide history costs and similar content scrolled within their wrappers.

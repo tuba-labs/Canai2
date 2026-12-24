@@ -1,0 +1,1 @@
+{"entry":"61f965ce-4123-3356-ac65-16d907805ca1","summary":"Preserve original user text in investigation chat by default.","content":"Investigation chat displays original user messages as plain text because Markdown can discard whitespace. Keep Markdown preview explicit and assistant replies formatted.","recorded":"2026-12-24T16:25:11.056143500Z"}
