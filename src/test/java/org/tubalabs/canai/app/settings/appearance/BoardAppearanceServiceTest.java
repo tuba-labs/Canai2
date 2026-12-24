@@ -36,13 +36,14 @@ class BoardAppearanceServiceTest {
     final Path file = root.resolve("appearance.yml");
     Files.writeString(file, "background: '#aa22ff'\niconBase64: 'YWJj'\n");
     assertThat(service().load(board))
-        .isEqualTo(new BoardAppearanceDbo(BoardTheme.HOME_BASE, "YWJj", false));
-    service().save(board, BoardTheme.FIREFLY, true, false, InputStream.nullInputStream());
+        .isEqualTo(new BoardAppearanceDbo(BoardTheme.HOME_BASE, "YWJj", false, false));
+    service().save(board, BoardTheme.FIREFLY, true, true, false, InputStream.nullInputStream(),
+        Optional.empty());
     assertThat(Files.readString(file)).contains("background");
     assertThat(Files.readString(root.resolve("board/.canai/appearance.yml")))
-        .doesNotContain("background");
+        .contains("autoHideRunning: true").doesNotContain("background");
     assertThat(service().load(board))
-        .isEqualTo(new BoardAppearanceDbo(BoardTheme.FIREFLY, "YWJj", true));
+        .isEqualTo(new BoardAppearanceDbo(BoardTheme.FIREFLY, "YWJj", true, true));
   }
 
   @Test
@@ -50,7 +51,8 @@ class BoardAppearanceServiceTest {
     prepare(root);
     final BoardAppearanceService service = service();
     assertThat(service.load(board)).isEqualTo(BoardAppearanceDbo.DEFAULT);
-    service.save(board, BoardTheme.HAPPY, true, false, InputStream.nullInputStream());
+    service.save(board, BoardTheme.HAPPY, true, false, false, InputStream.nullInputStream(),
+        Optional.empty());
     final BoardAppearanceDbo original = service.load(board);
     final BoardSettingsDbo layout = BoardSettingsDbo.builder()
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN)).build();
@@ -59,7 +61,8 @@ class BoardAppearanceServiceTest {
         .saveBoardSettings(eq(board), eq(layout), eq(Section.LAYOUT), any());
 
     assertThatIOException().isThrownBy(() -> service.save(board, BoardTheme.FIREFLY, false,
-        true, InputStream.nullInputStream(), Optional.of(layout))).withMessage("Write failed");
+        true, true, InputStream.nullInputStream(), Optional.of(layout)))
+        .withMessage("Write failed");
     assertThat(service.load(board)).isEqualTo(original);
   }
 

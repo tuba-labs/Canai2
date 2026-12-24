@@ -53,6 +53,8 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -291,24 +293,26 @@ class BoardSettingsControllerTest {
     }
   }
 
-  @Test
-  void autoHideNeedsInputUpdatesAnOpenBoardAndCanBeCleared(@Autowired MockMvc mvc)
-      throws Exception {
+  @ParameterizedTest
+  @CsvSource({"autoHideNeedsInput, NEEDS_INPUT, Needs input, RUNNING",
+      "autoHideRunning, RUNNING, Running, NEEDS_INPUT"})
+  void autoHideUpdatesAnOpenBoardAndCanBeCleared(String field, String stage, String label,
+      String other, @Autowired MockMvc mvc) throws Exception {
     when(startup.ready()).thenReturn(true);
     registerBoard();
     final String save = BOARD_SETTINGS + "/appearance";
-    final String checked = "name=\"autoHideNeedsInput\"[^>]*checked";
-    final String hidden = "<section(?=[^>]*data-stage=\"NEEDS_INPUT\")[^>]*\\bhidden\\b";
+    final String checked = "name=\"" + field + "\"[^>]*checked";
+    final String hidden = "<section(?=[^>]*data-stage=\"%s\")[^>]*\\bhidden\\b";
     final MvcResult page = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString())
-        .containsSubsequence("Board appearance", "name=\"autoHideNeedsInput\"", "Save appearance")
+        .containsSubsequence("Board appearance", "name=\"" + field + "\"", "Save appearance")
         .doesNotContainPattern(checked);
     final MockHttpSession session = new MockHttpSession();
     final MvcResult initial = mvc.perform(get("/r/team/").session(session))
         .andExpect(status().isOk()).andReturn();
-    assertThat(initial.getResponse().getContentAsString()).contains("Needs input (0)")
-        .doesNotContainPattern(hidden);
-    mvc.perform(submit(page, save).param("theme", "HAPPY").param("autoHideNeedsInput", "on"))
+    assertThat(initial.getResponse().getContentAsString()).contains(label + " (0)")
+        .doesNotContainPattern(hidden.formatted(stage));
+    mvc.perform(submit(page, save).param("theme", "HAPPY").param(field, "on"))
         .andExpect(redirectedUrl(BOARD_SETTINGS + "#appearance"));
     assertThat(mvc.perform(get(BOARD_SETTINGS)).andReturn().getResponse().getContentAsString())
         .containsPattern(checked);
@@ -316,7 +320,8 @@ class BoardSettingsControllerTest {
     final MvcResult updated = mvc.perform(get("/r/team/").session(session).header(header,
         initial.getModelAndView().getModel().get("boardRevision")))
         .andExpect(status().isOk()).andReturn();
-    assertThat(updated.getResponse().getContentAsString()).containsPattern(hidden);
+    assertThat(updated.getResponse().getContentAsString())
+        .containsPattern(hidden.formatted(stage)).doesNotContainPattern(hidden.formatted(other));
     final Object revision = updated.getModelAndView().getModel().get("boardRevision");
     mvc.perform(get("/r/team/").session(session).header(header, revision))
         .andExpect(status().isNoContent());
@@ -324,8 +329,8 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(BOARD_SETTINGS + "#appearance"));
     final MvcResult restored = mvc.perform(get("/r/team/").session(session).header(header, revision))
         .andExpect(status().isOk()).andReturn();
-    assertThat(restored.getResponse().getContentAsString()).contains("Needs input (0)")
-        .doesNotContainPattern(hidden);
+    assertThat(restored.getResponse().getContentAsString()).contains(label + " (0)")
+        .doesNotContainPattern(hidden.formatted(stage));
   }
 
   @Test
@@ -579,11 +584,13 @@ class BoardSettingsControllerTest {
         html.indexOf("data-settings-panel=\"jobs\""));
     assertThat(html)
         .containsOnlyOnce("name=\"runningPlacement\"").containsOnlyOnce("name=\"showWhip\"")
+        .containsOnlyOnce("name=\"autoHideRunning\"")
         .containsOnlyOnce("name=\"autoHideNeedsInput\"").doesNotContain("Save board layout");
     assertThat(panel).containsOnlyOnce("<form ").containsOnlyOnce("type=\"submit\"")
         .containsSubsequence("multipart/form-data", "Board appearance", "name=\"theme\"",
             "name=\"tabImage\"", "Board layout", "name=\"runningPlacement\"",
-            "value=\"FIRST_COLUMN\" selected", "name=\"autoHideNeedsInput\"", "name=\"showWhip\"",
+            "value=\"FIRST_COLUMN\" selected", "name=\"autoHideRunning\"",
+            "name=\"autoHideNeedsInput\"", "name=\"showWhip\"",
             "Save appearance", "</form>");
 
     final String save = path + "/appearance";
@@ -604,11 +611,13 @@ class BoardSettingsControllerTest {
     assertThat(settings.boardOverrides(board)).isEqualTo(original);
     mvc.perform(multipart(save).session(session).param("settingsToken", token)
             .param("theme", "FIREFLY").param("autoHideNeedsInput", "on")
+            .param("autoHideRunning", "on")
             .param("runningPlacement", "LAST_COLUMN").param("_showWhip", "on"))
         .andExpect(redirectedUrl(path + "#appearance"));
     final String saved = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
     assertThat(saved).containsPattern("name=\"theme\"[^>]*value=\"FIREFLY\"[^>]*checked")
         .containsPattern("name=\"autoHideNeedsInput\"[^>]*checked")
+        .containsPattern("name=\"autoHideRunning\"[^>]*checked")
         .contains("value=\"LAST_COLUMN\" selected")
         .doesNotContainPattern("name=\"showWhip\"[^>]*checked");
     final BoardSettingsDbo updated = original.toBuilder().showWhip(false)

@@ -59,6 +59,7 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
     }
     final BoardAppearanceDbo current = activeAppearance(page);
     page.addObject("autoHideNeedsInput", current.autoHideNeedsInput());
+    page.addObject("autoHideRunning", current.autoHideRunning());
     if (view.equals("board/index") && page.getModel().containsKey("board")) {
       if (request.getHeader("X-Canai-Board-Revision") == null
           && page.getModel().get("board") instanceof BoardBaseDbo board) {

@@ -35,21 +35,16 @@ public class BoardAppearanceService {
   }
 
   public void save(BoardBaseDbo board, BoardTheme theme, boolean autoHideNeedsInput,
-      boolean removeImage, InputStream image) throws IOException {
-    save(board, theme, autoHideNeedsInput, removeImage, image, Optional.empty());
-  }
-
-  public void save(BoardBaseDbo board, BoardTheme theme, boolean autoHideNeedsInput,
-      boolean removeImage, InputStream image, Optional<BoardSettingsDbo> layout)
-      throws IOException {
+      boolean autoHideRunning, boolean removeImage, InputStream image,
+      Optional<BoardSettingsDbo> layout) throws IOException {
     final byte[] upload = image.readNBytes(TabImage.MAX_BYTES + 1);
     final Optional<String> icon = upload.length > 0 ? Optional.of(TabImage.encode(upload))
         : removeImage ? Optional.of("") : Optional.empty();
     synchronized (settings.branchLock(board)) {
       final BoardAppearanceDbo previous = load(board);
       final BoardAppearanceDbo next = previous.toBuilder().theme(theme)
-          .autoHideNeedsInput(autoHideNeedsInput).iconBase64(icon.orElse(previous.iconBase64()))
-          .build();
+          .autoHideNeedsInput(autoHideNeedsInput).autoHideRunning(autoHideRunning)
+          .iconBase64(icon.orElse(previous.iconBase64())).build();
       if (layout.isEmpty() || !layoutChanged(settings.boardOverrides(board), layout.get())) {
         settings.configuration(board).saveAppearance(next);
         events.publishEvent(new BoardLayoutChanged(board));
