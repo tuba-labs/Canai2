@@ -46,6 +46,7 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.mcp.McpUsage;
 import org.tubalabs.canai.app.restart.RestartAdmission;
@@ -86,6 +87,17 @@ class AgentMcpRelayTest {
     server.close();
     route.close();
     run.close();
+  }
+
+  @Test
+  void pagesKnowledgeThroughManagedDiscoveryAndValidation() throws Exception {
+    final BoardMemoryManager catalogs = mock(BoardMemoryManager.class);
+    when(catalogs.revision(board, "pinned")).thenReturn(KnowledgeSearchContract.version());
+    bind(application(new KnowledgeTools(catalogs)));
+    final ListToolsResult listed = (ListToolsResult) send(write, "tools/list", Map.of()).result();
+    new KnowledgeSearchContract(args -> call(write, "search_knowledge", args))
+        .check(listed.tools());
+    assertThat(call(write, "search_knowledge", Map.of("revision", "different")).isError()).isTrue();
   }
 
   @Test
@@ -200,6 +212,10 @@ class AgentMcpRelayTest {
             .build(), BoardTool.Access.PROPOSAL, (context, request) -> {
               throw new AssertionError("Private tool reached from managed ticket");
             }));
+    return application(tools);
+  }
+
+  private AgentBoard application(BoardToolSet tools) {
     final McpUsage usage = mock(McpUsage.class);
     return new AgentBoard(new RestartAdmission(), id -> Optional.of(board),
         new BoardTools(List.of(tools, new TestingTools(operations)), usage), usage, operations);

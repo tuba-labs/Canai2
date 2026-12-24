@@ -81,7 +81,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
       final RenderedPrompt bundled = prompts.render(type, input);
       assertThat(bundled.text()).contains("Lookups are optional", "Keep the filter.",
-          reference.entryId().toString(), "Long", "get_product_knowledge", "get_lesson")
+          reference.entryId().toString(), "Long", "get_product_knowledge", "get_lesson",
+          "search_knowledge", "at most 50", "nextOffset")
           .doesNotContain("read every reference", "Fail on any required read", "x".repeat(250));
       assertThat(bundled.contextRevision()).isPresent();
       prompts.templates().save(type, "${productKnowledge.facts} ${memories.facts}");
@@ -224,8 +225,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(result.knowledgeRevisions()).isEmpty();
       assertThat(result.suppliedKnowledge()).isEmpty();
       assertThat(result.text()).contains("Knowledge is disabled", "operation.boardCheckout")
-          .doesNotContain("get_product_knowledge", "get_lesson", "## Board knowledge",
-              "Apply approved Product knowledge", "Lookups are optional",
+          .doesNotContain("get_product_knowledge", "get_lesson", "search_knowledge", "nextOffset",
+              "## Board knowledge", "Apply approved Product knowledge", "Lookups are optional",
               "incidental implementation choices", "Default to no Lesson");
     }
     for (final boolean discovery : List.of(false, true)) {
