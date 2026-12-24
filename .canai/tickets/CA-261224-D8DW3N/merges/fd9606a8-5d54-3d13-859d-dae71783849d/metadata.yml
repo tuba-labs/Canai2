@@ -1,0 +1,9 @@
+ticketId: "CA-261224-D8DW3N"
+id: "fd9606a8-5d54-3d13-859d-dae71783849d"
+source: "fbcb9f5a916fce5344ca1a527ee197f993b62306"
+inputs:
+  sourceBranch: "canai/CA-261224-D8DW3N"
+  source: "fbcb9f5a916fce5344ca1a527ee197f993b62306"
+  targetBranch: "test"
+  target: "b6b48479a7cb2fb8971f5e063025ee2be5832d02"
+publicationIteration: 1
