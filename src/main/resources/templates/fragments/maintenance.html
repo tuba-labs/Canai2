@@ -2,7 +2,17 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <th:block th:fragment="settings" th:with="maintenance=${form.ticketType == 'MAINTENANCE'}">
-  <div class="settings-row">
+  <dl class="settings-row" th:if="${writeProtected}">
+    <dt class="settings-label">Ticket type</dt>
+    <dd class="settings-control ticket-wide-control">
+      <span th:text="${ {'IMPLEMENTATION':'Implementation', 'SEQUENTIAL':'Sequential subtasks',
+                       'MICRO_IMPLEMENTATION':'Micro implementation', 'MAINTENANCE':'Maintenance',
+                       'YOLO':'YOLO', 'DREAMING':'Dreaming',
+                       'TEST_FEATURE':'Test feature', 'CODE_HEALTH':'Code health'}.get(form.ticketType) }"></span>
+      <th:block th:replace="~{fragments/maintenance :: typeNotes}"></th:block>
+    </dd>
+  </dl>
+  <div class="settings-row" th:unless="${writeProtected}">
     <label class="settings-label" for="ticket-type">Ticket type</label>
     <div class="settings-control ticket-wide-control">
       <select id="ticket-type" name="ticketType" th:disabled="${editorTicket != null}">
@@ -52,30 +62,43 @@
         <p>Saving creates a To do ticket. Anyone with board access can mark it Ready.
           With planning off, Ready authorizes one unrestricted attempt.</p>
       </div>
+      <th:block th:fragment="typeNotes">
       <p class="settings-note" data-feature-only th:hidden="${form.ticketType != 'TEST_FEATURE'}">
         Checks the requested behavior read-only on testing. Review the report in Test.</p>
       <p class="settings-note" data-micro-only th:hidden="${form.ticketType != 'MICRO_IMPLEMENTATION'}">
         For small cosmetic changes. Skips design and automated tests. After browser checks,
         Canai merges clean changes into testing for manual review. Broader changes use standard implementation.</p>
+      </th:block>
       <input type="hidden" th:if="${editorTicket != null}" name="ticketType" th:value="${editorTicket.type.name()}">
       <p class="settings-note field-error" th:if="${#fields.hasErrors('ticketType')}"
          th:text="${form.ticketType == 'YOLO' ? 'YOLO is unavailable for this registration. Check Board settings.' : 'Choose a ticket type.'}"></p>
     </div>
   </div>
-  <div class="settings-row" data-maintenance-only th:hidden="${!maintenance}">
+  <dl class="settings-row" th:if="${writeProtected == true && maintenance}">
+    <dt class="settings-label">Permitted access</dt>
+    <dd class="settings-control ticket-wide-control">
+      <th:block th:replace="~{fragments/maintenance :: accessOptions}"></th:block>
+      <p th:replace="~{fragments/maintenance :: accessHelp}"></p>
+    </dd>
+  </dl>
+  <div class="settings-row" data-maintenance-only th:unless="${writeProtected}" th:hidden="${!maintenance}">
     <label class="settings-label" for="maintenance-scope">Permitted access</label>
     <div class="settings-control ticket-wide-control">
       <select id="maintenance-scope" aria-describedby="access-help" name="scope" th:field="*{scope}">
-        <th:block th:fragment="accessOptions">
-          <option value="READ_ONLY">Read-only inspection</option>
-          <option value="CODEBASE_MEMORY">Host · install Codebase Memory 0.13.0 for this user</option>
-          <option value="REPOSITORY">Repository · verify a file checksum</option>
-          <option value="LOCAL_FILESYSTEM">Local filesystem · delete one file</option>
-          <option value="HOST">Host · install Maven 3.9.11 for this user</option>
-          <option value="ADMINISTRATOR">Administrator · install Maven 3.9.11 for all users</option>
+        <th:block th:fragment="accessOptions" th:with="access=${ {
+            'READ_ONLY':'Read-only inspection',
+            'CODEBASE_MEMORY':'Host · install Codebase Memory 0.13.0 for this user',
+            'REPOSITORY':'Repository · verify a file checksum',
+            'LOCAL_FILESYSTEM':'Local filesystem · delete one file',
+            'HOST':'Host · install Maven 3.9.11 for this user',
+            'ADMINISTRATOR':'Administrator · install Maven 3.9.11 for all users'} }">
+          <span th:if="${writeProtected}" th:text="${access.get(form.scope)}"></span>
+          <th:block th:unless="${writeProtected}">
+            <option th:each="item : ${access}" th:value="${item.key}" th:text="${item.value}"></option>
+          </th:block>
         </th:block>
       </select>
-      <p id="access-help" class="settings-note">Design inspects and plans. Implementation checks execution and verifies
+      <p th:fragment="accessHelp" id="access-help" class="settings-note">Design inspects and plans. Implementation checks execution and verifies
         results. Review each plan before Canai acts. No branch or release required.</p>
       <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('scope')}">
         Choose a scope and supply the exact file when required.</p>

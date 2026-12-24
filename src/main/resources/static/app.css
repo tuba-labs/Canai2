@@ -3138,7 +3138,8 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   .history-exchange table { font-size: .85rem; }
 }
 .ticket-editor-readonly { background: light-dark(#eef0ef, #1a2422); }
-.ticket-editor-readonly :is(input, select, textarea):is(:disabled, [readonly]) {
+.ticket-editor-readonly .settings-row > dd { padding-block: .37rem; }
+.ticket-editor-readonly :is(input, textarea):is(:disabled, [readonly]) {
   background: light-dark(#e2e6e3, #263330);
   color: var(--muted);
   opacity: 1;
