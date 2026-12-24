@@ -1,9 +1,9 @@
 ticketId: "CA-261224-469VSL"
 id: "43c98646-7327-38e0-b37e-1fdf5084acd8"
-source: "ade9098ff891ccfd1daed54dde91f37a80c08352"
-knowledgeExchange: "03b04db5-51b5-47e9-bb51-229d97233cfc"
-reportExchange: "03b04db5-51b5-47e9-bb51-229d97233cfc"
-implementation:
-  exchange: "03b04db5-51b5-47e9-bb51-229d97233cfc"
-  source: "ade9098ff891ccfd1daed54dde91f37a80c08352"
+source: "b6c127a4df37d9f27bbb20ccc32d258c39ae6b59"
+inputs:
+  sourceBranch: "canai/CA-261224-469VSL"
+  source: "b6c127a4df37d9f27bbb20ccc32d258c39ae6b59"
+  targetBranch: "test"
+  target: "a9769a3e805a1e94a6d5b40ae7711a6e26d18422"
 publicationIteration: 1
