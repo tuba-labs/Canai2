@@ -1,0 +1,2 @@
+Reused Chrome layout measurements at 320px and 1152px in light and dark themes, including a long model value. Reviewed the dark-theme screenshots.
+Observed: Labels and values remained legible without overlap. Long values wrapped within the available width, and native radio circles were absent.

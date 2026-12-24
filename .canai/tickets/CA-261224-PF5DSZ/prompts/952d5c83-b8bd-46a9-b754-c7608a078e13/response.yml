@@ -1,0 +1,20 @@
+ticketId: "CA-261224-PF5DSZ"
+id: "952d5c83-b8bd-46a9-b754-c7608a078e13"
+successfullyCalled: true
+timestamp: "2026-12-24T19:53:19.2011154Z"
+tokenUse:
+  inputTokens: 1895133
+  cachedInputTokens: 1837292
+  outputTokens: 4658
+sessionId: "01a2a999-101a-7140-b2a3-6a90482415fc"
+timing:
+  elapsedMs: 289177
+  testMs: 596
+  commandMs: 95373
+  modelMs: 148701
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.38396480"

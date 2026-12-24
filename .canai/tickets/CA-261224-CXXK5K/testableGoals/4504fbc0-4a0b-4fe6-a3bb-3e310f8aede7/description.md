@@ -1,0 +1,1 @@
+Show dashboard opens the selected board’s dashboard in a new tab.

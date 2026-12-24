@@ -1,5 +1,5 @@
 id: "CA-261224-N98D3C"
-version: 9
+version: 12
 title: "Prevent double-counting inherited tokens in forked and resumed Codex conversations"
 priority: "MEDIUM"
 status: "RUNNING"

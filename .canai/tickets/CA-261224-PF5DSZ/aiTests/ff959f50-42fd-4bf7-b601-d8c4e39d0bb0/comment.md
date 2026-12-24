@@ -1,0 +1,2 @@
+Reused browser creation checks with and without YOLO and the existing single-choice and engine browser regressions.
+Observed: Ticket type retained five or six segments, priority retained four and maintenance access retained six. The two-choice and six-choice boundaries remained covered.

@@ -1,0 +1,2 @@
+Interrupted scheduled checks during handover, agent upgrade and shutdown, then reopened successive owners and exercised interval expiry.
+Observed: Successive owners retained the original interruption time without immediately invoking AI. Automatic discovery resumed when the interval expired.

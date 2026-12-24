@@ -1,0 +1,1 @@
+Conversation forking, isolation, repository warming and agent behavior remain unchanged.

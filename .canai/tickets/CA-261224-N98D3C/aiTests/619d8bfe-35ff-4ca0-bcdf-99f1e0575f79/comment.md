@@ -1,0 +1,2 @@
+Ran missing and inconsistent baseline fixtures, parent and child reset sequences, conflicting notifications and contradictory completions. Added and reran regression cases for parent resets.
+Observed: Unverified totals remained absent. Parent counter decreases could no longer inflate a fork. Cache contradictions preserved confirmed input and output while leaving the split unknown. Answers remained available.

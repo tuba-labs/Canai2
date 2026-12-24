@@ -1,0 +1,1 @@
+Register ticket opens the selected board’s full ticket registration form in a new tab.

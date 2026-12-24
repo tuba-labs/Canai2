@@ -1,0 +1,9 @@
+ticketId: "CA-261224-CXXK5K"
+id: "4a099014-81a0-3c29-8ca2-427728934d8f"
+source: "1dfcdf47b0cfb64cd025fcc0d6a4ac72deab8a33"
+inputs:
+  sourceBranch: "canai/CA-261224-CXXK5K"
+  source: "1dfcdf47b0cfb64cd025fcc0d6a4ac72deab8a33"
+  targetBranch: "test"
+  target: "4a8d4a7984c34fedc22fa97b439c6b8a31b8c234"
+publicationIteration: 1

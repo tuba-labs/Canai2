@@ -1,0 +1,2 @@
+Ran the sibling review fixture and the investigation workflow with three independent review rounds.
+Observed: Each sibling contributed its own usage. The second recorded 300 input, 80 cached input and 20 output tokens. The original conversation remained unchanged.

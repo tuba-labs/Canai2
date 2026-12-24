@@ -1,0 +1,2 @@
+Reran the maintenance review controller scenario and reused the rendered maintenance ticket browser check.
+Observed: Permitted access displayed Local filesystem · delete one file without alternative access choices.

@@ -1,0 +1,2 @@
+Executed the focused offline unit and automated integration checks on the final combined revision.
+Observed: All 171 selected tests passed, including fresh, resumed, warmed, sibling, nested, partial, duplicate, missing and reset sequences and the observed regression. No live AI calls were required.

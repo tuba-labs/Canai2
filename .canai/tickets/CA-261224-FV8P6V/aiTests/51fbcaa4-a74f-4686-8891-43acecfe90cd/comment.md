@@ -1,0 +1,2 @@
+Exercised examined file changes, nested instructions, monitored documentation additions and removals, approved Product additions and an outdated criteria fingerprint.
+Observed: Each relevant change triggered fresh discovery. Unchanged inputs allowed subsequent reuse.

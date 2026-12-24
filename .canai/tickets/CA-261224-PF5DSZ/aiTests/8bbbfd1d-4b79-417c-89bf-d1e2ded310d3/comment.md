@@ -1,0 +1,2 @@
+Reused the passing documentation contract check and confirmed the UI design skill was unchanged by integration.
+Observed: Choice controls limits selected-value-only presentation to read-only ticket details, retains segmented controls for 2–6 choices elsewhere and requires temporarily disabled editable options to remain visible and unselectable.

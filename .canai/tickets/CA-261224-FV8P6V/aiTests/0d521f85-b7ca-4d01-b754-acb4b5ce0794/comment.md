@@ -1,0 +1,2 @@
+Reopened saved assessments after changing the repository, testing branch and design model independently.
+Observed: Each changed input required fresh discovery. Reopening again with unchanged inputs reused the new assessment.

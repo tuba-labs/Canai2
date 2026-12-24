@@ -1,0 +1,7 @@
+ticketId: "CA-261224-FV8P6V"
+id: "7eced768-fa7f-432a-b45a-2bcdebe78760"
+type: "IMPLEMENTATION_RESUME"
+requestedEngine:
+  harness: "codex"
+timestamp: "2026-12-24T19:57:12.1866735Z"
+contextRevision: "fefe151b9a0b6d68d0aa3cd68b3a49ebd64ef60a"

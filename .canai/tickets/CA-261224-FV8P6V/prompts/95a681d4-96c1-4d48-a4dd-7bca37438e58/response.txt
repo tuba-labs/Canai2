@@ -1,0 +1,94 @@
+{
+  "outcome": "implemented",
+  "summary": "Integrated the updated testing branch without conflicts. Each board retains its latest completed compatibility assessment and validates its inputs before reuse. Restart interruptions are recorded separately from failures, with automatic retries delayed until the configured background interval. Manual discovery and migration approval remain separate.\n\nFinal revision checks passed. Maven offline unit tests covering architecture, jobs, controllers, restart admission, deployment and usage passed 37/37. Maven automated integration tests covering InstructionReviewTest, InstructionReviewRestartTest, WorkDrainTest and UsageYearTest passed 26/26. The isolated Chrome review fixture passed in dark and light themes at desktop and narrow widths. The Dashboard browser test passed, including separate interruption and failure counters. Git diff checks passed and the working tree is clean.\n\nThe initial Maven wrapper and direct Maven attempts stopped before tests because the sandbox could not resolve the local cache. The normal cache resolved both issues. Reused the earlier passing GitSkillsIT publication and stale-revision check because the intervening deployment cleanup changes did not affect Git publication. No manual integration tests or full verification suite were rerun during this clean merge. No known outstanding defects.",
+  "report": {
+    "excitement": "AVERAGE",
+    "paragraphs": [
+      "Canai now remembers each board’s completed repository instruction compatibility check across application restarts. Unrelated commits can advance the testing branch without consuming another AI review.",
+      "Open Problems → Repository instruction compatibility to inspect restored warnings, supporting excerpts and monitored files. Changes to relevant instructions, documentation, approved Product knowledge or assessment criteria trigger a fresh check.",
+      "Run now still requests fresh discovery. Interrupted automatic checks wait for the next scheduled interval, and the Dashboard distinguishes restart interruptions from AI failures. Detailed Knowledge migration remains optional and requires your approval."
+    ],
+    "images": [
+      {
+        "file": "reused-assessment.png",
+        "alt": "Restored compatibility warning in dark theme showing conflicting instructions, related approved Knowledge and the expanded review scope."
+      }
+    ]
+  },
+  "proposedProductKnowledge": [],
+  "lessons": [],
+  "usedKnowledge": [
+    "75f05198-ab96-3b3e-a36a-f7a1ce171a0a",
+    "1820136e-2492-3fe1-bd5c-75801a774d4e"
+  ],
+  "source": "6ce856c455aec83673343607876d3ea7bb7472e0",
+  "target": "a8af1b32ffe55ae3a69239a2d805242392c3fb62",
+  "goalResults": [
+    {
+      "goalId": "60014a37-02fa-43d2-939d-2059f0f30110",
+      "verdict": "PASSED",
+      "comment": "Reopened persisted reviews for two boards, simulated ownership reacquisition and inspected the restored warning in Chrome.",
+      "observed": "Each board recovered its own latest completed assessment without another AI invocation. Excerpts, explanations, linked Knowledge and review scope remained inspectable."
+    },
+    {
+      "goalId": "3a6dc4de-cc54-4c5e-a9ef-db61f196977b",
+      "verdict": "PASSED",
+      "comment": "Advanced the testing revision and added an unrelated source file before reopening the review service.",
+      "observed": "The assessment was reused without another AI invocation and displayed the current testing revision."
+    },
+    {
+      "goalId": "44a68728-1c40-4803-aa93-d79fa32ed380",
+      "verdict": "PASSED",
+      "comment": "Reopened saved assessments after changing the repository, testing branch and design model independently.",
+      "observed": "Each changed input required fresh discovery. Reopening again with unchanged inputs reused the new assessment."
+    },
+    {
+      "goalId": "e03b8600-d2d4-47ad-9ef5-ed59a38f91ca",
+      "verdict": "PASSED",
+      "comment": "Exercised examined file changes, nested instructions, monitored documentation additions and removals, approved Product additions and an outdated criteria fingerprint.",
+      "observed": "Each relevant change triggered fresh discovery. Unchanged inputs allowed subsequent reuse."
+    },
+    {
+      "goalId": "ca9bfa98-bcd6-4c5c-a8ec-72b33b74ed15",
+      "verdict": "PASSED",
+      "comment": "Tested absent records, truncated JSON, trailing content, altered findings, invalid citations, incompatible versions and incomplete assessments.",
+      "observed": "Unusable records triggered fresh discovery safely. A successful replacement was reusable on the next restart."
+    },
+    {
+      "goalId": "64cea1f2-d04a-42f8-8fc7-d4b1b10b500f",
+      "verdict": "PASSED",
+      "comment": "Interrupted scheduled checks during handover, agent upgrade and shutdown, then reopened successive owners and exercised interval expiry.",
+      "observed": "Successive owners retained the original interruption time without immediately invoking AI. Automatic discovery resumed when the interval expired."
+    },
+    {
+      "goalId": "fc5b98ed-c910-4de6-9471-08805ef5728a",
+      "verdict": "PASSED",
+      "comment": "Exercised manual discovery against reusable assessments and interrupted schedules, then clicked Run now in Board settings using Chrome.",
+      "observed": "Manual requests started fresh discovery, bypassed the interruption delay and replaced the reused indication with a fresh result."
+    },
+    {
+      "goalId": "11409cac-d20f-44f9-b00b-123f66a3b5dc",
+      "verdict": "PASSED",
+      "comment": "Compared confirmed restart cancellation, late cancellation completion, genuine engine failure and an unrelated thread interrupt. Verified Dashboard counters and execution labels in Chrome.",
+      "observed": "Confirmed restart cancellations counted as interrupted with zero failed attempts. Genuine failures remained failed. The Dashboard distinguished interrupted, failed and completed executions."
+    },
+    {
+      "goalId": "688fd180-5fd7-453c-9992-02ac7eee3ef7",
+      "verdict": "PASSED",
+      "comment": "Returned an incomplete manual assessment after a completed warning, checked usage totals and reopened the review service.",
+      "observed": "The incomplete reply counted as failed. The completed warning remained available in memory and was restored from disk without another AI invocation."
+    },
+    {
+      "goalId": "3d2f2d93-8c0a-4141-b9ea-b4450526dc2c",
+      "verdict": "PASSED",
+      "comment": "Checked discovery requests, restricted board access, pinned evidence reads, approved Knowledge contents and Git publication calls with offline fixtures.",
+      "observed": "Discovery used read-only access, requested compatibility findings only and performed no detailed migration or publication."
+    },
+    {
+      "goalId": "3b93a213-c5a5-4433-87b8-6c3a6e82d042",
+      "verdict": "PASSED",
+      "comment": "Tested explicit migration from a restored warning, stale revision and Knowledge rejection, controller approval gating and browser preview cancellation. Reused unchanged local Git publication evidence.",
+      "observed": "Detailed analysis started only on request. Stale inputs blocked migration or publication. Preview and cancellation produced no publication. Explicit approval permitted the reviewed changes."
+    }
+  ]
+}

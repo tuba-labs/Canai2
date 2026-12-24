@@ -1,0 +1,2 @@
+Reused Chrome comparisons of Implementation, Maintenance, Micro and Code health, the controller suite and conditional editor regression.
+Observed: Maintenance access and applicable file visibility remained conditional. Branch visibility was preserved. Micro omitted the design engine, and Code health displayed Investigation and Implementation.

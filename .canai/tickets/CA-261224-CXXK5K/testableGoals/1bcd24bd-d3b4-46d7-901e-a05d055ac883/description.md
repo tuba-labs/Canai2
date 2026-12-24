@@ -1,0 +1,1 @@
+Every board in the shared top navigation has a hamburger menu beside its name containing Begin investigation, Register ticket, Board settings and Show dashboard in that order.

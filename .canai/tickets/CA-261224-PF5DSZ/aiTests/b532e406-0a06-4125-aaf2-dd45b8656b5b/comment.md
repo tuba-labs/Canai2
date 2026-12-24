@@ -1,0 +1,2 @@
+Reused Chrome checks on two Implementation fixtures in both themes and widths, plus the controller regression. The relevant files are unchanged.
+Observed: Ticket type displayed only Implementation, with no alternative types or radio buttons.

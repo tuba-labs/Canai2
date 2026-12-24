@@ -1,0 +1,2 @@
+Reran engine controller assertions and reused Chrome checks of expanded Technicals with explicit settings, defaults and Code health.
+Observed: Engine groups displayed their selected harness, model and effort. Unspecified values displayed Tool default. Code health used the Investigation label.

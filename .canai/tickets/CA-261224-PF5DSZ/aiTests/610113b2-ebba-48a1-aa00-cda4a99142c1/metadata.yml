@@ -1,0 +1,8 @@
+ticketId: "CA-261224-PF5DSZ"
+id: "610113b2-ebba-48a1-aa00-cda4a99142c1"
+goalId: "1135caa4-60f0-4f87-8031-dd88ae7200e7"
+implementation:
+  exchange: "952d5c83-b8bd-46a9-b754-c7608a078e13"
+  source: "3547c65b1deed313911781afd427158d43fd74dd"
+created: "2026-12-24T19:48:28.5441769Z"
+verdict: "PASSED"
