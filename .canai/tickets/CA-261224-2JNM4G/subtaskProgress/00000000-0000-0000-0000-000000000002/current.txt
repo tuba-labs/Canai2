@@ -1,1 +1,1 @@
-Inline selected Product facts in full. Supply IDs and summaries for all other selected Product entries and Lessons. Let the AI decide whether to fetch full text at the pinned revision across ticket and investigation prompts.
+Give Sequential item outcomes and batch continuation explicit structured results. Replace the failed SUBTASK_BATCH convention and reliance on refresh_testing for final decisions. Preserve multiple items per run, per-item checkpoints, no-change handling, corrections, retries and skips.

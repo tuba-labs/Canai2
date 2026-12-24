@@ -1,0 +1,20 @@
+ticketId: "CA-261224-2JNM4G"
+id: "738a423b-725a-4ffb-aeec-21e42578af0e"
+successfullyCalled: true
+timestamp: "2026-12-24T12:48:00.5292224Z"
+tokenUse:
+  inputTokens: 18633247
+  cachedInputTokens: 18439238
+  outputTokens: 30220
+sessionId: "01a2a7fe-305f-7641-aae7-1a59f0852d3c"
+timing:
+  elapsedMs: 1697496
+  testMs: 553586
+  commandMs: 24863
+  modelMs: 838103
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "10.13656720"
