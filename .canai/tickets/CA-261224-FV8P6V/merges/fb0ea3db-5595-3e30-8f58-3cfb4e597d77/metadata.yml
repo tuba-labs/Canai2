@@ -1,8 +1,9 @@
 ticketId: "CA-261224-FV8P6V"
 id: "fb0ea3db-5595-3e30-8f58-3cfb4e597d77"
-source: "4ece010bd8bd0e9a0e725fd2132e77767c4f4dea"
-reportExchange: "20419009-d595-42bd-8bdd-7c585268d9c3"
-implementation:
-  exchange: "20419009-d595-42bd-8bdd-7c585268d9c3"
-  source: "4ece010bd8bd0e9a0e725fd2132e77767c4f4dea"
+source: "6ce856c455aec83673343607876d3ea7bb7472e0"
+inputs:
+  sourceBranch: "canai/CA-261224-FV8P6V"
+  source: "6ce856c455aec83673343607876d3ea7bb7472e0"
+  targetBranch: "test"
+  target: "a8af1b32ffe55ae3a69239a2d805242392c3fb62"
 publicationIteration: 1
