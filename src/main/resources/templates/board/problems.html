@@ -12,6 +12,41 @@
     </div>
   </div>
   <div class="settings-shell settings-pane">
+    <section id="ticket-problems" th:fragment="ticketProblems" class="settings-group"
+             aria-labelledby="board-issues" th:data-results="${scanning} ? @{/r/{id}/problems/results(id=${board.id})}">
+      <h2 id="board-issues">Tickets and knowledge</h2>
+      <div class="settings-row">
+        <div class="settings-label">
+          Last check
+          <p class="settings-note" th:if="${checkedAt == null}">No saved results</p>
+          <p class="settings-note" th:if="${checkedAt != null}">
+            <time th:datetime="${checkedAt}" th:text="${#temporals.format(checkedAt, 'd MMM yyyy HH:mm:ss z', 'UTC')}"></time>
+          </p>
+        </div>
+        <div class="settings-control">
+          <form class="ticket-feedback-actions" method="post" data-submit-progress="Starting check…"
+                th:action="@{/r/{id}/problems/check(id=${board.id})}">
+            <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+            <button class="primary-action" type="submit" th:disabled="${scanning}">Check now</button>
+            <a th:href="@{/r/{id}/settings#caching(id=${board.id})}">Cache settings</a>
+          </form>
+          <p class="settings-note" th:text="${intervals.manualProblems} ? 'Manual checks only' :
+             |Automatic checks every ${intervals.problems} seconds|"></p>
+          <p role="status" th:if="${scanning}">Checking in the background. You can leave this page.</p>
+          <p role="alert" class="field-error" th:if="${checkPaused}">Checks are paused. Try again after the restart.</p>
+          <p role="alert" class="field-error" th:if="${problemCheck.failed}">Could not load or update the saved results. Try again.</p>
+          <p role="alert" class="field-error" th:if="${problemCheck.unavailable}">The last check could not read tickets and knowledge.</p>
+          <p class="settings-note" th:if="${checkedAt != null and !problemCheck.unavailable and problemCheck.items.empty}">No problems found at the last check.</p>
+        </div>
+      </div>
+      <div class="settings-row" th:each="issue : ${problemCheck.items}">
+        <span class="settings-label" th:text="${issue.level}"></span>
+        <div class="settings-control">
+          <span th:text="${issue.name}"></span>
+          <p class="settings-note" th:text="${issue.problemId}"></p>
+        </div>
+      </div>
+    </section>
     <section id="compatibility" class="settings-group">
       <h2>Repository instruction compatibility</h2>
       <p role="alert" class="field-error" th:if="${reviewError}" th:text="${reviewError}"></p>
@@ -146,17 +181,6 @@
         </div>
       </div>
     </section>
-    <section class="settings-group" aria-labelledby="board-issues">
-      <h2 id="board-issues">Tickets and knowledge</h2>
-      <p class="settings-note" th:if="${#lists.isEmpty(ticketProblems)}">No current problems.</p>
-      <div class="settings-row" th:each="issue : ${ticketProblems}">
-        <span class="settings-label" th:text="${issue.level}"></span>
-        <div class="settings-control">
-          <span th:text="${issue.name}"></span>
-          <p class="settings-note" th:text="${issue.problemId}"></p>
-        </div>
-      </div>
-    </section>
     <section class="settings-group" aria-labelledby="notification-issues">
       <h2 id="notification-issues">Notifications</h2>
       <div class="settings-row">
@@ -212,5 +236,6 @@
     </section>
   </div>
 </main>
+<script type="module" th:src="@{/board-problems.js}"></script>
 </body>
 </html>

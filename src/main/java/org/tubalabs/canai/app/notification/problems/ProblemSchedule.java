@@ -9,7 +9,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.event.EventListener;
@@ -25,9 +24,8 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 
-/** Dispatch one integrity pass per board, sharing results with the minute alert checks. */
+/** The alert timer and subscription changes only replay completed checks. */
 @Component
-@Slf4j
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "canai.engine.enabled", matchIfMissing = true)
 final class ProblemSchedule {
@@ -37,7 +35,7 @@ final class ProblemSchedule {
   private final NotificationProblems problems;
   private final RestartAdmission admission;
   private final BoardSettingsManager settings;
-  private final BoardProblemCache cache;
+  private final ProblemChecks checks;
   private final Clock clock;
   private final Executor executor;
   private final Map<BoardBaseDbo, Monitor> monitors = new ConcurrentHashMap<>();
@@ -45,8 +43,8 @@ final class ProblemSchedule {
   @Autowired
   ProblemSchedule(RestartAdmission admission, BoardBaseService boards, BoardProblemAlerts alerts,
       ProblemWatchRepository watches, NotificationProblems problems, BoardSettingsManager settings,
-      BoardProblemCache cache) {
-    this(boards, alerts, watches, problems, admission, settings, cache, Clock.systemUTC(),
+      ProblemChecks checks) {
+    this(boards, alerts, watches, problems, admission, settings, checks, Clock.systemUTC(),
         Thread::startVirtualThread);
   }
 
@@ -82,9 +80,10 @@ final class ProblemSchedule {
     try (final Permit permit = dispatch.orElseThrow()) {
       for (final BoardBaseDbo board : boards.list()) {
         final Monitor monitor = monitors.computeIfAbsent(board, Monitor::new);
-        if (monitor.alertDue() || monitor.cacheDue()) {
+        if (monitor.alertDue()) {
           monitor.task.request();
         }
+        checks.scheduled(board, settings.cacheLifetimes(board));
       }
       problems.monitor("", false);
     } catch (final IOException | RuntimeException failure) {
@@ -107,10 +106,6 @@ final class ProblemSchedule {
       return changed.get() || !clock.instant().isBefore(nextAlert);
     }
 
-    boolean cacheDue() {
-      return cache.due(board, settings.cacheLifetimes(board).problems());
-    }
-
     void check() {
       if (alertDue()) {
         changed.set(false);
@@ -121,15 +116,6 @@ final class ProblemSchedule {
           problems.monitor(board.id(), true);
         } finally {
           nextAlert = clock.instant().plusSeconds(60);
-        }
-      }
-      // Subscribers already refreshed the cache. A missing or unreadable subscription
-      // must never prevent background discovery.
-      if (cacheDue()) {
-        try {
-          cache.refresh(board);
-        } catch (final RuntimeException failure) {
-          log.warn("Could not refresh board Problems for {}", board.id(), failure);
         }
       }
     }

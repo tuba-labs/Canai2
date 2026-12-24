@@ -30,8 +30,10 @@ final class BoardProblemSource {
     if (!tickets.historyChecked(board)) {
       unknown.add(Area.HISTORY);
     }
+    List<Problem> details = List.of();
     try {
-      for (final Problem problem : tickets.forBoard(board)) {
+      details = tickets.forBoard(board);
+      for (final Problem problem : details) {
         if (BoardTicketProblems.KNOWLEDGE_UNAVAILABLE.equals(problem.problemId())) {
           unknown.add(Area.KNOWLEDGE_LINKS);
         }
@@ -59,9 +61,14 @@ final class BoardProblemSource {
       issues.add(new BoardIssue(Area.MCP, "installation", "Codex MCP", state == State.MISSING
           ? "Repository configuration missing" : "Could not verify repository configuration"));
     }
-    return new Snapshot(issues, unknown);
+    return new Snapshot(issues, unknown, details);
   }
 
-  record Snapshot(List<BoardIssue> issues, Set<Area> unknown) {
+  record Snapshot(List<BoardIssue> issues, Set<Area> unknown, List<Problem> details) {
+    Snapshot {
+      issues = List.copyOf(issues);
+      unknown = Set.copyOf(unknown);
+      details = List.copyOf(details);
+    }
   }
 }

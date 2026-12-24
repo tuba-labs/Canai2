@@ -29,7 +29,11 @@ final class BoardProblemAlerts {
     if (subscribers.isEmpty()) {
       return;
     }
-    final Snapshot snapshot = cache.refresh(board);
+    final Optional<Snapshot> current = cache.snapshot(board);
+    if (current.isEmpty()) {
+      return;
+    }
+    final Snapshot snapshot = current.orElseThrow();
     IOException firstFailure = null;
     for (final View view : subscribers) {
       try {

@@ -706,12 +706,13 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(path));
     mvc.perform(submit(page, caching).param("backgroundStatus", "12").param("tickets", "120")
             .param("lessons", "45").param("knowledge", "60").param("reviews", "")
-            .param("skills", "90").param("problems", "600"))
+            .param("skills", "90").param("problems", "600").param("manualProblems", "true"))
         .andExpect(redirectedUrl(path + "#caching"));
     final CacheLifetimesDbo expected = CacheLifetimesDbo.builder().backgroundStatus(12).tickets(120)
-        .lessons(45).knowledge(60).skills(90).problems(600).build();
+        .lessons(45).knowledge(60).skills(90).problems(600).manualProblems(true).build();
     assertThat(mvc.perform(get(path)).andReturn().getResponse().getContentAsString())
-        .containsSubsequence("name=\"problems\"", "value=\"600\"");
+        .containsSubsequence("name=\"problems\"", "value=\"600\"", "name=\"manualProblems\"",
+            "checked", "Manual checks only", "/r/library/problems#ticket-problems");
     assertThat(settings.boardOverrides(board).testingBranch()).contains("test");
     assertThat(settings.cacheLifetimes(board)).isEqualTo(expected);
     final String empty = caching + "/empty";
@@ -780,6 +781,7 @@ class BoardSettingsControllerTest {
     assertThat(mvc.perform(get(path)).andReturn().getResponse().getContentAsString())
         .containsSubsequence("name=\"problems\"", "value=\"300\"");
     assertThat(settings.cacheLifetimes(board).skills()).isEqualTo(3600);
+    assertThat(settings.cacheLifetimes(board).manualProblems()).isFalse();
   }
 
   @Test

@@ -56,6 +56,7 @@ class BoardProblemAlertsTest {
   @TempDir
   Path root;
   private BoardProblemAlerts alerts;
+  private BoardProblemCache cache;
   private NotificationSettings settings;
 
   @BeforeEach
@@ -66,7 +67,8 @@ class BoardProblemAlertsTest {
     final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
     settings = NotificationFixture.settings(runtime, yaml, provider);
     final BoardProblemSource source = new BoardProblemSource(tickets, branches, mcp);
-    alerts = new BoardProblemAlerts(settings, new BoardProblemCache(source),
+    cache = new BoardProblemCache(source, new ProblemCacheRepository(runtime));
+    alerts = new BoardProblemAlerts(settings, cache,
         new ProblemWatchRepository(runtime, yaml), queue);
     when(mcp.cached(BOARD)).thenReturn(new Status("test",
         new Result("private", State.CURRENT, "")));
@@ -76,10 +78,32 @@ class BoardProblemAlertsTest {
     return new Problem(key, "private diagnostics", ProblemLevel.WARN);
   }
 
+  private void check() throws IOException {
+    cache.refresh(BOARD);
+    alerts.scan(BOARD);
+  }
+
   private void subscribe(String name) throws IOException {
     settings.save("", new Destination(UUID.randomUUID(), name, "fixture", true,
         Subscriptions.builder().boardProblem(true).build(), "https://host.example"),
         Optional.empty(), access, false);
+  }
+
+  @Test
+  void subscriptionsAndAlertRetriesReadTheSavedCheckWithoutScanning() throws IOException {
+    subscribe("One");
+    alerts.scan(BOARD);
+    verifyNoInteractions(tickets, queue);
+    when(tickets.forBoard(BOARD)).thenReturn(List.of(ISSUE));
+    check();
+    restart();
+    subscribe("Two");
+    alerts.scan(BOARD);
+    alerts.scan(BOARD);
+    verify(tickets).forBoard(BOARD);
+    verifyNoInteractions(queue);
+    assertThat(cache.report(BOARD).items()).containsExactly(ISSUE);
+    assertThat(cache.latest(BOARD).orElseThrow().toString()).doesNotContain("private");
   }
 
   @Test
@@ -88,24 +112,24 @@ class BoardProblemAlertsTest {
     verifyNoInteractions(tickets);
     subscribe("One");
     when(tickets.forBoard(BOARD)).thenReturn(List.of(problem("historic")));
-    alerts.scan(BOARD);
+    check();
     restart();
     when(tickets.forBoard(BOARD)).thenReturn(List.of(problem("historic"),
         problem("notification/private"), problem("notifications/storage")));
-    alerts.scan(BOARD);
+    check();
     verifyNoInteractions(queue);
     when(tickets.forBoard(BOARD)).thenReturn(List.of(ISSUE, ISSUE));
-    alerts.scan(BOARD);
+    check();
     subscribe("Two");
-    alerts.scan(BOARD);
+    check();
     restart();
-    alerts.scan(BOARD);
+    check();
     verify(queue).standalone(eq("team"), any(), any(), any());
     when(tickets.forBoard(BOARD)).thenReturn(List.of());
-    alerts.scan(BOARD);
+    check();
     restart();
     when(tickets.forBoard(BOARD)).thenReturn(List.of(ISSUE));
-    alerts.scan(BOARD);
+    check();
     final ArgumentCaptor<String> keys = ArgumentCaptor.forClass(String.class);
     final ArgumentCaptor<Notification> messages = ArgumentCaptor.forClass(Notification.class);
     verify(queue, times(3)).standalone(eq("team"), any(), keys.capture(), messages.capture());
@@ -121,15 +145,15 @@ class BoardProblemAlertsTest {
   @Test
   void reenableStartsANewBaselineAndOrdinaryEditsKeepIt() throws IOException {
     subscribe("One");
-    alerts.scan(BOARD);
+    check();
     edit(false);
     when(tickets.forBoard(BOARD)).thenReturn(List.of(ISSUE));
     edit(true);
-    alerts.scan(BOARD);
+    check();
     verifyNoInteractions(queue);
     edit(true);
     when(tickets.forBoard(BOARD)).thenReturn(List.of(ISSUE, problem("another")));
-    alerts.scan(BOARD);
+    check();
     verify(queue).standalone(eq("team"), any(), any(), any());
   }
 
@@ -145,11 +169,11 @@ class BoardProblemAlertsTest {
     when(tickets.forBoard(BOARD)).thenThrow(new IOException("private data"))
         .thenReturn(List.of(ISSUE)).thenThrow(new IOException("private data"))
         .thenReturn(List.of(ISSUE));
-    alerts.scan(BOARD);
-    alerts.scan(BOARD);
+    check();
+    check();
     verifyNoInteractions(queue);
-    alerts.scan(BOARD);
-    alerts.scan(BOARD);
+    check();
+    check();
     final ArgumentCaptor<Notification> message = ArgumentCaptor.forClass(Notification.class);
     verify(queue).standalone(eq("team"), any(), any(), message.capture());
     assertThat(message.getValue().status()).isEqualTo("Cannot read tickets and knowledge");
@@ -161,17 +185,17 @@ class BoardProblemAlertsTest {
     final Problem missing = problem("CA-261219-ABC234/memory/private");
     final Problem unavailable = problem(BoardTicketProblems.KNOWLEDGE_UNAVAILABLE);
     when(tickets.forBoard(BOARD)).thenReturn(List.of(unavailable));
-    alerts.scan(BOARD);
+    check();
     restart();
     when(tickets.forBoard(BOARD)).thenReturn(List.of(missing));
-    alerts.scan(BOARD);
+    check();
     verifyNoInteractions(queue);
     when(tickets.forBoard(BOARD)).thenReturn(List.of(unavailable)).thenReturn(List.of(missing))
         .thenReturn(List.of()).thenReturn(List.of(missing));
-    alerts.scan(BOARD);
-    alerts.scan(BOARD);
-    alerts.scan(BOARD);
-    alerts.scan(BOARD);
+    check();
+    check();
+    check();
+    check();
     final ArgumentCaptor<Notification> messages = ArgumentCaptor.forClass(Notification.class);
     verify(queue, times(2)).standalone(eq("team"), any(), any(), messages.capture());
     assertThat(messages.getAllValues()).extracting(Notification::status)
@@ -182,9 +206,9 @@ class BoardProblemAlertsTest {
   void failedTicketBaselineDoesNotHideNewBranchProblems() throws IOException {
     subscribe("One");
     when(tickets.forBoard(BOARD)).thenThrow(new IOException());
-    alerts.scan(BOARD);
+    check();
     when(branches.problems(BOARD)).thenReturn(List.of("private remote"));
-    alerts.scan(BOARD);
+    check();
     final ArgumentCaptor<Notification> message = ArgumentCaptor.forClass(Notification.class);
     verify(queue).standalone(eq("team"), any(), any(), message.capture());
     assertThat(message.getValue().title()).contains("Git branches");
@@ -193,15 +217,15 @@ class BoardProblemAlertsTest {
   @Test
   void recoversPendingEnqueueAfterResolutionWithoutLeakingTheProblem() throws IOException {
     subscribe("One");
-    alerts.scan(BOARD);
+    check();
     when(tickets.forBoard(BOARD)).thenReturn(List.of(ISSUE));
     doThrow(new IOException()).doNothing().when(queue).standalone(any(), any(), any(), any());
-    assertThatThrownBy(() -> alerts.scan(BOARD)).isInstanceOf(IOException.class);
+    assertThatThrownBy(() -> check()).isInstanceOf(IOException.class);
     restart();
     when(tickets.forBoard(BOARD)).thenReturn(List.of());
-    alerts.scan(BOARD);
+    check();
     when(tickets.forBoard(BOARD)).thenReturn(List.of(ISSUE));
-    alerts.scan(BOARD);
+    check();
     final ArgumentCaptor<String> keys = ArgumentCaptor.forClass(String.class);
     final ArgumentCaptor<Notification> messages = ArgumentCaptor.forClass(Notification.class);
     verify(queue, times(3)).standalone(eq("team"), any(), keys.capture(), messages.capture());
@@ -214,13 +238,13 @@ class BoardProblemAlertsTest {
   @Test
   void lostAcknowledgementOfEnqueueReusesOccurrenceAfterRestart() throws IOException {
     subscribe("One");
-    alerts.scan(BOARD);
+    check();
     when(tickets.forBoard(BOARD)).thenReturn(List.of(ISSUE));
     doThrow(new IOException()).doNothing().when(queue).standalone(any(), any(), any(), any());
-    assertThatThrownBy(() -> alerts.scan(BOARD)).isInstanceOf(IOException.class);
+    assertThatThrownBy(() -> check()).isInstanceOf(IOException.class);
     restart();
-    alerts.scan(BOARD);
-    alerts.scan(BOARD);
+    check();
+    check();
     final ArgumentCaptor<String> keys = ArgumentCaptor.forClass(String.class);
     verify(queue, times(2)).standalone(eq("team"), any(), keys.capture(), any());
     assertThat(keys.getAllValues()).containsOnly(keys.getValue());
@@ -229,20 +253,20 @@ class BoardProblemAlertsTest {
   @Test
   void uninitializedRemoteChecksCannotResolveAnIssueOnRestart() throws IOException {
     subscribe("One");
-    alerts.scan(BOARD);
+    check();
     when(tickets.forBoard(BOARD)).thenReturn(List.of(problem("board-history")));
     when(branches.problems(BOARD)).thenReturn(List.of("private branch failure"));
     when(mcp.cached(BOARD)).thenReturn(new Status("test",
         Result.attention("revision", "private details")));
-    alerts.scan(BOARD);
+    check();
     when(tickets.forBoard(BOARD)).thenReturn(List.of());
     when(branches.problems(BOARD)).thenReturn(List.of());
-    alerts.scan(BOARD);
+    check();
     when(tickets.forBoard(BOARD)).thenReturn(List.of(problem("board-history")));
     when(branches.problems(BOARD)).thenReturn(List.of("private branch failure"));
     when(tickets.historyChecked(BOARD)).thenReturn(true);
     when(branches.checked(BOARD)).thenReturn(true);
-    alerts.scan(BOARD);
+    check();
     final ArgumentCaptor<Notification> messages = ArgumentCaptor.forClass(Notification.class);
     verify(queue, times(3)).standalone(eq("team"), any(), any(), messages.capture());
     assertThat(messages.getAllValues().toString()).doesNotContain("private");

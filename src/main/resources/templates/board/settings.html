@@ -406,7 +406,17 @@
           <div th:replace="~{fragments/cache-interval :: row('investigations', 'Investigations',
               'Rebuild conversation summaries when the list is next opened.')}"></div>
           <div th:replace="~{fragments/cache-interval :: row('problems', 'Problems',
-              'Refresh board Problems in the background for investigations. Alert checks can update results sooner.')}"></div>
+              'Wait this long after each check. Saved results survive restarts.')}"></div>
+          <div class="settings-row">
+            <span class="settings-label">Problem checks</span>
+            <div class="settings-control">
+              <label><input type="checkbox" th:field="*{manualProblems}" aria-describedby="manual-problems-help">
+                Manual checks only</label>
+              <p class="settings-note" id="manual-problems-help">Keep the interval for later.
+                <a th:href="@{/r/{id}/problems#ticket-problems(id=${board.id})}">Check now on the Problems page</a>.
+                Alerts and investigations use the last saved results.</p>
+            </div>
+          </div>
           <div th:replace="~{fragments/cache-interval :: row('backgroundStatus', 'Background status checks',
               'Check Codex MCP configuration and manual test hook coverage. Check status runs immediately.')}"></div>
         </section>

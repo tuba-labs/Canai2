@@ -23,7 +23,11 @@ leaves the ticket version unchanged. Workers obtain fresh Git evidence before
 acting. The board reads the pending review count and per-ticket totals from
 the same snapshot, independently of ticket scans.
 
-A successful ticket journal close publishes that ticket under the writer lock.
+The [event log](ticket-events.md) is authoritative. A cold read replays it
+in order. A commit applies just the new transaction to the in-memory projection.
+Record revisions let the display cache reuse decoded children whose metadata
+and text are unchanged. A successful journal close publishes that ticket under
+the writer lock.
 Release pointers and batch receipts have separate publication hooks. Each
 background scan remembers its starting publication and skips entries superseded
 by commits, including deletions. Explicit refresh and incoming fast-forward
@@ -34,7 +38,7 @@ remote publication consent.
 
 Run `.\mvnw.cmd -Pmanual-integration '-Dtest=TicketCacheScaleIT#measure' '-DargLine=-Xmx3g' test`
 on Windows. The opt-in fixture uses 300 active and 10,000 completed tickets,
-with 16 and 26 files respectively. It includes category links, comments, two
+with one event log and Git attributes per ticket. It includes category links, comments, two
 goals, prompt and reply text, timing, transitions and archived test responses.
 The generated tickets average about 28 KiB of text each. Fixture creation and
 cleanup are outside the measurements. The test delays starting the archive
@@ -43,6 +47,7 @@ second during loading, both scans and search, checking for a 204 within the
 4.5-second browser timeout. A separate concurrency test holds an archive
 reader inside legacy ticket parsing while editing and archiving active tickets.
 
+These historical measurements used separate record files before JSONL.
 On Windows with Temurin 21.0.13, local disk and four scan readers, cold open
 through first active cards took 3.396 seconds. The table shows one run of the
 controller and session comparison with unrelated services stubbed, including
@@ -76,10 +81,24 @@ positive whole seconds under `cacheSeconds` in the board data checkout's
 Clear a field and save to restore its default. Shortening an interval applies
 to elapsed time since the last pass. Open requests retain their pinned data.
 
-The five lifetimes default to 3600 seconds. Entire ticket cache controls full
+The Problems interval defaults to 300 seconds. Other lifetimes default to
+3600 seconds. Entire ticket cache controls full
 reloads of both active and archived tickets, including content whose timestamps
 are unchanged. Product knowledge, Lessons and Knowledge reviews expire
 independently. Investigations reload on the next list read after expiry.
+
+The **Problems** interval starts when automatic checking is first scheduled,
+when you select **Empty now**, or when a check finishes. The board registration
+keeps the timestamp and completed results in a private `.problems.jsonl` file
+outside Git. A restart reuses the remaining interval. An overdue scan can
+start when the board is active again.
+
+Select **Manual checks only** (`cacheSeconds.manualProblems`) to suspend
+automatic scans while keeping the saved interval (`cacheSeconds.problems`).
+Use **Problems → Tickets and knowledge → Check now** to start a background
+check in either mode. Repeated requests share the current check. Opening
+Problems, reading the board through MCP and checking alert subscriptions use
+saved results. An empty cache shows that no results are available.
 
 The `backgroundStatus` field (Background status checks) also defaults to 3600
 seconds. It controls passive
