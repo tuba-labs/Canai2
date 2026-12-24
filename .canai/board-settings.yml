@@ -1,4 +1,5 @@
 testingBranch: "test"
+workspacePoolSize: 5
 runningPlacement: "BEFORE_NEEDS_INPUT"
 showWhip: true
 markReadyByDefault: true
