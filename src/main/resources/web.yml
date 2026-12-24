@@ -1,5 +1,8 @@
 server:
   port: 8081
+  jetty:
+    # Sequential tickets submit up to 30,000 titles in one multipart text field.
+    max-http-form-post-size: 8MB
   servlet:
     session:
       # Open forms and module URLs must remain usable with the replacement session.
