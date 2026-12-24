@@ -1,1 +1,1 @@
-src/test/js/restart-forms.test.mjs — Replace incidental fixed delays in progress fixtures with observable events. Keep real browser navigation and streaming.
+scripts/devlog/prepare.test.mjs — Exercise catalog validation without rebuilding Git trees per invalid input. Keep real history and conflict checks.
