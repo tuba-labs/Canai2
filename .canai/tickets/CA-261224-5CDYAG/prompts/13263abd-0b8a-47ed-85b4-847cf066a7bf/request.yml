@@ -1,0 +1,10 @@
+ticketId: "CA-261224-5CDYAG"
+id: "13263abd-0b8a-47ed-85b4-847cf066a7bf"
+type: "MICRO_IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-24T00:14:06.5974214Z"
+contextRevision: "1b80e3f68a1eb4bceed2496ec143404fb10d15b8"

@@ -1,0 +1,15 @@
+ticketId: "CA-261224-5CDYAG"
+id: "13263abd-0b8a-47ed-85b4-847cf066a7bf"
+timing:
+  started: "2026-12-24T00:13:58.014820Z"
+  operation: "MICRO_IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 9010
+    INVOCATION: 9010
+    SCHEDULING: 0
+    LAUNCH: 25
+    WORKSPACE: 5463
+    FETCH: 1969
+    CHECKOUT: 560
+    PROMPT: 357
