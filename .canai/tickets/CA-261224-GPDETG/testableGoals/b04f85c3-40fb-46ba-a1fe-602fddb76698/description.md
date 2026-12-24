@@ -1,0 +1,1 @@
+Pasting Delta, Alpha and Delta on separate lines with surrounding whitespace and an intervening blank line yields exactly those three trimmed titles in order.

@@ -1,0 +1,1 @@
+A new Sequential ticket in Git view uses numbered, expandable rows as the primary subtask editor, with the title as the only editable subtask field.
