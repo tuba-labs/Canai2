@@ -652,8 +652,9 @@ class BoardSettingsControllerTest {
       @Autowired RestartAdmission admission) throws Exception {
     final String path = "/settings/work";
     final MvcResult page = mvc.perform(get("/settings")).andReturn();
-    assertThat(page.getResponse().getContentAsString()).containsSubsequence("Scheduling",
-        "Do not accept work", "Enable work again on start", "Reason", "Write parallelism");
+    assertThat(page.getResponse().getContentAsString()).containsSubsequence(
+        "Ticket processing</h2>", "Do not accept work", "Enable work again on start", "Reason",
+        "Scheduling</h2>", "Write parallelism");
     mvc.perform(post(path).param("paused", "true")).andExpect(status().isForbidden());
     mvc.perform(submit(page, path).param("paused", "true").param("reason", "x".repeat(251)))
         .andExpect(status().isBadRequest());

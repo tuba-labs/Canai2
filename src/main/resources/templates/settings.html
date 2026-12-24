@@ -3,7 +3,7 @@
 <head th:replace="~{layout :: head('App settings')}"></head>
 <body>
 <header th:replace="~{layout :: nav('settings')}"></header>
-<main class="settings-page">
+<main class="settings-page app-settings">
   <div class="board-heading">
     <h1>App settings</h1>
     <div class="board-actions">
@@ -48,8 +48,8 @@
         <script type="module" th:src="@{/agent-upgrade.js}"></script>
       </section>
       <form id="work-settings" method="post" th:action="@{/settings/work}" data-refresh-status
-            class="settings-group" aria-labelledby="scheduling-title">
-        <h2 id="scheduling-title">Scheduling</h2>
+            class="settings-group" aria-labelledby="work-title">
+        <h2 id="work-title">Ticket processing</h2>
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <p class="board-form-error" role="alert" th:if="${workError}" th:text="${workError}"></p>
         <div class="settings-row">

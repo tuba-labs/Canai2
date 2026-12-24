@@ -796,7 +796,8 @@ class MemoryControllerTest {
     final MvcResult page = mvc.perform(get(path).param("category", "UI")).andExpect(status().isOk())
         .andExpect(model().attribute("destinations", List.of("Other"))).andReturn();
     assertThat(page.getResponse().getContentAsString())
-        .contains("Product knowledge (1)", "Lessons (1)", "Rule", "Advice", "Move all entries");
+        .contains("Product knowledge (1)", "Lessons (1)", "Rule", "Advice", "Move all entries")
+        .containsSubsequence("class=\"secondary-action\"", editor + "?category=UI", ">Cancel</a>");
     final String revision = page.getModelAndView().getModel().get("revision").toString();
     mvc.perform(post(path + "/delete").session(session).param("token", "bad")
         .param("category", "UI").param("revision", revision).param("confirm", "true"))

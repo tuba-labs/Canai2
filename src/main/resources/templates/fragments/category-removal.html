@@ -6,7 +6,8 @@
   <th:block th:if="${contents != null}">
     <div class="board-heading">
       <h2 th:text="|Delete “${contents.name()}”?|"></h2>
-      <a th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${contents.name()})}">Cancel</a>
+      <a class="secondary-action"
+         th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${contents.name()})}">Cancel</a>
     </div>
     <p>Deleting this category removes its color and instructions. Tickets keep their links.
       Problems lists any links that no longer resolve.</p>

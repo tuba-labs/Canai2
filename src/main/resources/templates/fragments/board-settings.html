@@ -179,7 +179,8 @@
         </div>
       </div>
     </section>
-    <section class="settings-group" aria-label="Scheduling" th:if="${part == 'app'}">
+    <section class="settings-group" aria-labelledby="scheduling-title" th:if="${part == 'app'}">
+      <h2 id="scheduling-title">Scheduling</h2>
       <th:block
                 th:with="workerMax=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_PARALLELISM},
                          leaseMax=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_RESOURCE_LEASES},
