@@ -1,1 +1,1 @@
-http/BoardSettingsControllerTest.java — Move settings combinations out of full MVC setup. Keep session, rendering and reload checks.
+http/knowledge/MemoryControllerTest.java — Exercise proposal conflicts and filters on fixtures. Keep HTTP review and archive history.
