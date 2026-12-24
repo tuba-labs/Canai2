@@ -46,6 +46,13 @@ public final class SubtaskWorkflow {
     return state.affected() == state.item() ? advance(saved, false) : saved;
   }
 
+  public SubtaskProgressDbo unchanged(SubtaskProgressDbo state, String head, String evidence,
+      UUID exchange) {
+    final SubtaskProgressDbo saved = state.toBuilder().head(head).summary(evidence)
+        .lastExchange(Optional.of(exchange)).sequence(state.sequence() + 1).build();
+    return advance(saved, false);
+  }
+
   private SubtaskProgressDbo advance(SubtaskProgressDbo state, boolean skip) {
     return state.toBuilder().attempts(0)
         .completed(state.completed() + (skip ? 0 : 1)).skipped(state.skipped() + (skip ? 1 : 0))

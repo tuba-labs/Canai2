@@ -43,11 +43,13 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
         "pattern", "^[0-9a-f]{40}([0-9a-f]{24})?$");
     return List.of(
         tool("refresh_testing", "Commit reviewed edits and integrate testing. Implement first "
-            + "unless reconciling a possible publication. On NO_CHANGES, continue implementing.",
+            + "unless reconciling a possible publication. On NO_CHANGES, continue implementing "
+            + "or use subtask action no_change for an already satisfied item.",
             Map.of("subtask", Map.of("type", "object", "additionalProperties", false,
                 "required", List.of("action", "sequence", "item", "evidence"),
                 "properties", Map.of("action", Map.of("type", "string",
-                    "enum", List.of("status", "complete", "correct", "fail", "inspect")),
+                    "enum", List.of("status", "complete", "no_change", "correct", "fail",
+                        "inspect")),
                     "sequence", Map.of("type", "integer"), "item", Map.of("type", "integer"),
                     "evidence", Map.of("type", "string")))), execute),
         tool("publish_testing", "Publish the READY source against its exact target. "
