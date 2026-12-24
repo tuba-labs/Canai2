@@ -63,7 +63,7 @@ class BoardConfigurationIT {
     first.settings().saveBoardSettings(first.board(), BoardSettingsDbo.builder()
         .testingBranch(Optional.of("test")).quickRegister(true).build());
     first.settings().configuration(first.board()).saveAppearance(
-        new BoardAppearanceDbo(BoardTheme.FIREFLY, "", true));
+        new BoardAppearanceDbo(BoardTheme.FIREFLY, "", true, true));
     first.prompts().templates().save(TYPE, "Team ${categoryText}");
     first.confirm(false);
     final Path root = first.data().resolve(CanaiDirectory.NAME);
@@ -86,6 +86,8 @@ class BoardConfigurationIT {
     assertThat(second.settings().loadBranches(second.board()).testingBranch()).contains("test");
     assertThat(second.settings().configuration(second.board()).appearance().theme())
         .isEqualTo(BoardTheme.FIREFLY);
+    assertThat(second.settings().configuration(second.board()).appearance().autoHideRunning())
+        .isTrue();
     first.prompts().templates().reset(TYPE);
     final String reset = publish(first, remote);
     assertThat(run(server, "ls-tree", "-r", "--name-only", reset).output())

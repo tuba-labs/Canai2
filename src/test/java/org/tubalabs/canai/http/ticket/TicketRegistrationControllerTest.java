@@ -4255,7 +4255,9 @@ class TicketRegistrationControllerTest {
     admission.request();
     registerBoard("waiting", "Waiting", true);
     final BoardBaseDbo board = boards.find("waiting").orElseThrow();
-    appearance.save(board, BoardTheme.HOME_BASE, true, false, InputStream.nullInputStream());
+    appearance.save(board, BoardTheme.HOME_BASE, true, true, false, InputStream.nullInputStream(),
+        Optional.empty());
+    final String runningHidden = "(?s).*<section(?=[^>]*data-stage=\"RUNNING\")[^>]*\\bhidden\\b.*";
     final String hidden = "(?s).*<section(?=[^>]*data-stage=\"NEEDS_INPUT\")[^>]*\\bhidden\\b.*";
     final TicketGitRepoStorage store = all.forBoard(board);
     final EngineChoice engine = new EngineChoice("codex", null, null);
@@ -4267,6 +4269,7 @@ class TicketRegistrationControllerTest {
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
         .andExpect(content().string(matchesPattern(hidden)))
+        .andExpect(content().string(not(matchesPattern(runningHidden))))
         .andExpect(content().string(containsString("Waiting for design")))
         .andExpect(content().string(containsString("Running: 0 · Queued: 1")))
         .andExpect(content().string(not(containsString("<progress"))))
@@ -4286,6 +4289,7 @@ class TicketRegistrationControllerTest {
     final TicketInputDbo request = store.input().request(running.id(), running.version(),
         "Which regions should be supported?");
     final String parkedBoard = mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
+        .andExpect(content().string(matchesPattern(runningHidden)))
         .andExpect(content().string(not(matchesPattern(hidden))))
         .andExpect(content().string(containsString("No tickets running")))
         .andExpect(content().string(containsString("Which regions should be supported?")))
@@ -4330,7 +4334,8 @@ class TicketRegistrationControllerTest {
     assertThat(store.input().current(running.id())).isEmpty();
     assertThat(store.metadata(running.id()).ready()).isFalse();
     mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
-        .andExpect(content().string(matchesPattern(hidden)));
+        .andExpect(content().string(matchesPattern(hidden)))
+        .andExpect(content().string(not(matchesPattern(runningHidden))));
   }
 
   @Test

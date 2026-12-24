@@ -12,9 +12,9 @@ export function setupRunningToggle(board) {
     const toggle = root.querySelector("#running-toggle");
     const running = root.querySelector("#running-tickets");
     if (!toggle || !running) return;
-    running.hidden = hidden;
-    toggle.setAttribute("aria-expanded", String(!hidden));
-    toggle.hidden = false;
+    toggle.hidden = running.hasAttribute("data-auto-hide");
+    running.hidden = toggle.hidden || hidden;
+    toggle.setAttribute("aria-expanded", String(!running.hidden));
   }
 
   applyVisibility(board);

@@ -28,6 +28,8 @@
     </details>
 </th:block>
 <section class="board-running" id="running-tickets" th:fragment="running(tickets)"
+         th:with="autoHidden=${autoHideRunning and #lists.isEmpty(tickets)}"
+         th:hidden="${autoHidden}" th:attr="data-auto-hide=${autoHidden ? 'true' : null}"
          aria-labelledby="running-title" data-stage="RUNNING">
   <div class="running-heading">
     <h2 id="running-title" th:text="|Running (${#lists.size(tickets)})|"></h2>

@@ -122,6 +122,7 @@ class BoardSettingsController {
       @RequestParam Optional<String> configurationRevision,
       @RequestParam(defaultValue = "") String theme,
       @RequestParam(defaultValue = "false") boolean autoHideNeedsInput,
+      @RequestParam(defaultValue = "false") boolean autoHideRunning,
       @RequestParam(defaultValue = "false") boolean removeImage,
       @RequestParam(required = false) MultipartFile tabImage,
       HttpSession session, RedirectAttributes redirect) throws IOException {
@@ -145,8 +146,8 @@ class BoardSettingsController {
               .showWhip(Boolean.TRUE.equals(form.showWhip())).build());
       synchronized (settings.branchLock(board)) {
         checkRevision(board, configurationRevision);
-        appearance.save(board, BoardTheme.parse(theme), autoHideNeedsInput, removeImage, input,
-            layout);
+        appearance.save(board, BoardTheme.parse(theme), autoHideNeedsInput, autoHideRunning,
+            removeImage, input, layout);
       }
     } catch (final IllegalArgumentException e) {
       return appearanceError(id, session, HttpStatus.BAD_REQUEST, e.getMessage());
