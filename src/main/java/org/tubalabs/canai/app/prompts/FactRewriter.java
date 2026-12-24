@@ -32,7 +32,8 @@ public class FactRewriter {
   private final CanaiRuntimeDirectory runtime;
   private final HarnessRunManager runs;
 
-  public PromptReply.Fact suggest(BoardBaseDbo board, String text) throws IOException {
+  public PromptReply.Fact suggest(BoardBaseDbo board, String text, String instruction)
+      throws IOException {
     final BoardSettingsDbo defaults = settings.loadTicketDefaults(board);
     final EngineChoice choice = defaults.suggestedDesignEngine()
         .orElseThrow(() -> new AgentException("Choose a design engine."));
@@ -44,8 +45,10 @@ public class FactRewriter {
         .resolve(UUID.randomUUID().toString());
     final Path workspace = Files.createDirectories(directory.resolve("workspace"));
     final Duration timeout = harness.runTimeout();
-    final HarnessRequest request = new HarnessRequest(choice, prompt.text(), workspace, directory,
-        HarnessRequest.Access.READ_ONLY);
+    final String guidance = instruction.isBlank() ? "" : "Reviewer wording request (preserve "
+        + "the rule and fact limit):\n" + instruction.strip() + "\n\n";
+    final HarnessRequest request = new HarnessRequest(choice, guidance + prompt.text(),
+        workspace, directory, HarnessRequest.Access.READ_ONLY);
     final HarnessRun run = runs.isolated(harness, request, board,
         PromptType.FACT_REWRITE);
     final String reply;

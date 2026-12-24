@@ -1,0 +1,272 @@
+import { mutate } from "./restart.js";
+import { openDialog } from "./dialogs.js";
+import { bindKnowledgeText } from "./knowledge-text.js";
+import { rewriteSelection } from "./proposal-rewrite.js";
+
+const queue = document.getElementById("proposal-queue");
+if (queue) bindQueue(queue);
+
+function bindQueue(queue) {
+  const { base, token, disabled } = queue.dataset;
+  const writable = disabled !== "true";
+  const find = selector => queue.querySelector(selector);
+  const search = document.getElementById("proposal-search");
+  const categories = [...queue.querySelectorAll(".proposal-categories button")];
+  const groups = [...queue.querySelectorAll(".proposal-table tbody")];
+  // Thymeleaf omits empty data attributes on uncategorized legacy proposals.
+  groups.forEach((group, index) => {
+    group.dataset.category ??= "";
+    categories[index + 1].dataset.category ??= "";
+  });
+  const toggle = find("#toggle-matching");
+  const notice = find("#proposal-notice");
+  const decisions = new Map();
+  const undo = [];
+  const rows = [...queue.querySelectorAll("tr[data-id]")].map(element => ({
+    element, box: element.querySelector("input"), category: element.parentElement.dataset.category,
+    original: element.querySelector(".proposal-text").textContent,
+    id: element.dataset.id, revision: element.dataset.revision || "",
+    missing: element.dataset.missing === "true", finish: element.dataset.finish === "true"
+  }));
+  let current = categories[0];
+  let matches;
+  let anchor;
+
+  function filter() {
+    const query = search.value.trim().toLowerCase();
+    const category = current.dataset.category;
+    anchor = null;
+    matches = rows.filter(row => {
+      const visible = (category === undefined || category === row.category)
+        && row.original.toLowerCase().includes(query);
+      row.element.hidden = !visible;
+      if (!visible) row.box.checked = false;
+      return visible;
+    });
+    const visible = new Set(matches.map(row => row.category));
+    groups.forEach(group => {
+      group.hidden = !visible.has(group.dataset.category);
+      group.firstElementChild.hidden = category !== undefined;
+    });
+    find("#proposal-heading").textContent = category === undefined ? "All proposals"
+      : current.firstElementChild.textContent;
+    find("#match-count").textContent = matches.length + (matches.length === 1 ? " proposal" : " proposals");
+    find("#proposal-empty").hidden = matches.length > 0;
+    find(".proposal-table").hidden = !matches.length;
+    selection();
+  }
+
+  function navigate(button) {
+    current.removeAttribute("aria-current");
+    current = button;
+    current.setAttribute("aria-current", "true");
+    current.scrollIntoView({ block: "nearest", container: "nearest" });
+    filter();
+    find(".proposal-review").scrollIntoView({ block: "nearest" });
+  }
+
+  categories.forEach(button => button.onclick = () => navigate(button));
+  find("#next-category").onclick = () => {
+    const available = categories.filter(button => !button.hidden && button.dataset.category !== undefined);
+    navigate(available[(available.indexOf(current) + 1) % available.length]);
+  };
+  search.oninput = filter;
+
+  const selected = () => matches.filter(row => row.box.checked);
+  function selection() {
+    if (!writable) return;
+    const count = selected().length;
+    toggle.checked = count > 0 && count === matches.length;
+    toggle.indeterminate = count > 0 && count < matches.length;
+    find("#selection-count").textContent = count + " selected";
+    for (const action of ["accept", "rewrite", "reject", "clear"]) {
+      find("#" + action + "-selection").disabled = !count;
+    }
+    find("#select-matching").disabled = !matches.length;
+    find("#select-remaining").disabled = !matches.some(row => !decisions.has(row) && !row.finish);
+  }
+
+  function select(predicate) {
+    anchor = null;
+    matches.forEach(row => row.box.checked = predicate(row));
+    selection();
+  }
+
+  for (const row of rows) {
+    row.box.onclick = event => {
+      if (event.shiftKey && anchor) {
+        const start = matches.indexOf(anchor);
+        const end = matches.indexOf(row);
+        for (const item of matches.slice(Math.min(start, end), Math.max(start, end) + 1)) {
+          item.box.checked = row.box.checked;
+        }
+      }
+      anchor = row;
+      selection();
+    };
+    row.element.querySelector(".proposal-edit").onclick = event => {
+      editProposal(find("#proposal-detail"), event.currentTarget, row, decisions.get(row),
+        decision => stage([[row, decision]]));
+    };
+  }
+
+  function render(row) {
+    const decision = decisions.get(row);
+    const state = row.element.querySelector(".proposal-state");
+    const draft = row.element.querySelector(".proposal-draft");
+    const edit = decision?.edit;
+    state.dataset.action = decision?.action || "";
+    state.textContent = { ACCEPT: "✓ Accept", REJECT: "× Reject", REVIEW: "Review", REWRITE: "Rewrite" }
+      [decision?.action] || (row.finish ? "Finish saving" : row.missing ? "Missing entry" : "—");
+    draft.hidden = !edit || (edit.body === row.original && !row.revision);
+    draft.textContent = draft.hidden ? "" : (edit.mode === "NEW" ? "Draft" : edit.mode) + " · " + edit.body
+      + (edit.applyCategories ? " · Change category" : "");
+    row.element.querySelector(".proposal-error").textContent = decision?.error || "";
+  }
+
+  function totals() {
+    const staged = [...decisions.values()];
+    const accepts = staged.filter(item => item.action === "ACCEPT").length;
+    const rejects = staged.filter(item => item.action === "REJECT").length;
+    const count = accepts + rejects;
+    find("#decision-count").textContent = accepts + " to accept · " + rejects + " to reject"
+      + (staged.length > count ? " · " + (staged.length - count) + " need review" : "");
+    find("#undo-decision").disabled = !undo.length;
+    const apply = find("#apply-decisions");
+    apply.disabled = !count;
+    apply.textContent = count ? "Apply " + count + (count === 1 ? " decision" : " decisions") : "Apply decisions";
+  }
+
+  function update(changes) {
+    for (const [row, value] of changes) {
+      if (value) decisions.set(row, value);
+      else decisions.delete(row);
+      render(row);
+    }
+    notice.textContent = "";
+    select(() => false);
+    totals();
+  }
+
+  function stage(changes) {
+    if (!writable || !changes.length) return;
+    undo.push(changes.map(([row]) => [row, decisions.get(row)]));
+    update(changes);
+  }
+
+  rows.forEach(render);
+  filter();
+  if (!writable) return;
+  totals();
+  toggle.onchange = () => select(() => toggle.checked);
+  find("#select-matching").onclick = () => select(() => true);
+  find("#select-remaining").onclick = () => select(row => !decisions.has(row) && !row.finish);
+  find("#clear-selection").onclick = () => select(() => false);
+  find("#undo-decision").onclick = () => update(undo.pop());
+  find("#reject-selection").onclick = () => stage(selected().map(row => [row, row.finish
+    ? { action: "REVIEW", error: "Open the editor to finish saving." } : { action: "REJECT" }]));
+  find("#accept-selection").onclick = () => stage(selected().map(row => {
+    const previous = decisions.get(row);
+    if (previous?.action === "ACCEPT") return [row, previous];
+    if (row.revision || row.missing || row.finish) {
+      return [row, { action: "REVIEW", edit: previous?.edit,
+        error: "Open the pencil to review this entry individually." }];
+    }
+    return [row, { action: "ACCEPT", edit: previous?.edit || { mode: "NEW", body: row.original } }];
+  }));
+  find("#rewrite-selection").onclick = event => rewriteSelection(queue, selected(),
+    find("#proposal-heading").textContent, event.currentTarget, stage);
+
+  find("#apply-decisions").onclick = async event => {
+    const batch = [...decisions].filter(([, value]) => ["ACCEPT", "REJECT"].includes(value.action));
+    const results = await applyBatch(base, token, batch, event.currentTarget);
+    undo.length = 0;
+    let applied = 0;
+    for (const [row, decision] of batch) {
+      const result = results.get(row.id);
+      if (result?.applied === true) {
+        applied++;
+        decisions.delete(row);
+        rows.splice(rows.indexOf(row), 1);
+        row.element.remove();
+      } else {
+        decisions.set(row, { action: "REVIEW", edit: decision.edit,
+          error: result?.error || "Could not confirm this decision. Check History before retrying." });
+        render(row);
+      }
+    }
+    notice.textContent = applied + " applied." + (applied < batch.length
+      ? " Check the highlighted proposals and refresh before retrying conflicts." : "");
+    refreshCounts();
+    totals();
+    if (applied < batch.length) {
+      search.value = "";
+      navigate(categories[0]);
+      find(".proposal-error:not(:empty)")?.scrollIntoView({ block: "center" });
+    }
+  };
+
+  function refreshCounts() {
+    for (const button of categories) {
+      const category = button.dataset.category;
+      const count = category === undefined ? rows.length : rows.filter(row => row.category === category).length;
+      button.lastElementChild.textContent = count;
+      button.hidden = category !== undefined && !count;
+    }
+    document.querySelector(".knowledge-sections [aria-current]").textContent =
+      rows.length ? "Proposed (" + rows.length + ")" : "Proposed";
+    find("#category-count").textContent = categories.filter(button => !button.hidden).length - 1;
+    find("#next-category").disabled = !rows.length;
+    if (!rows.length) find("#proposal-empty").textContent = "No pending proposals.";
+    if (current.hidden) navigate(categories[0]);
+    else filter();
+  }
+}
+
+async function applyBatch(base, token, batch, trigger) {
+  try {
+    const response = await mutate(base + "/apply", {
+      method: "POST", trigger, progress: "Applying decisions…",
+      headers: { "Content-Type": "application/json", "X-Canai-Token": token },
+      body: JSON.stringify(batch.map(([{ id, revision }, { action, edit }]) => ({ id, revision, action, edit })))
+    });
+    if (response.ok) return new Map((await response.json()).map(result => [result.id, result]));
+  } catch {
+    // An interrupted response may include committed reviews. Never retry automatically.
+  }
+  return new Map();
+}
+
+function editProposal(dialog, opener, row, decision, stage) {
+  const fields = dialog.querySelector("fieldset");
+  fields.replaceChildren(row.element.querySelector("template").content.cloneNode(true));
+  const form = fields.querySelector("form");
+  const { mode, body, applyCategories } = form.elements;
+  if (body) {
+    if (decision?.edit) {
+      if (mode) mode.value = decision.edit.mode;
+      body.value = decision.edit.body;
+      if (applyCategories) applyCategories.checked = decision.edit.applyCategories;
+    }
+    bindKnowledgeText(body, mutate);
+  }
+  dialog.querySelector(".proposal-close").onclick = () => dialog.close();
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (fields.disabled || !event.submitter || event.submitter.hidden) return;
+    if (event.submitter.classList.contains("review-reject")) {
+      stage({ action: "REJECT" });
+    } else {
+      if (body && !body.value.trim()) {
+        body.setCustomValidity("Enter the resulting entry text.");
+        body.oninput = () => body.setCustomValidity("");
+        body.reportValidity();
+        return;
+      }
+      stage({ action: "ACCEPT", edit: { mode: mode?.value || "NEW", body: body?.value || "",
+        applyCategories: !!applyCategories?.checked } });
+    }
+    dialog.close();
+  };
+  openDialog(dialog, { opener, focus: "heading" });
+}

@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
+     data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
+<main class="knowledge-page">
+  <nav class="knowledge-sections"><a aria-current="page">Proposed (5)</a></nav>
+  <input id="proposal-search">
+  <!-- queue -->
+  <output></output>
+  <img hidden src="/wait-for-dialogs" alt="">
+</main>
+<script type="module">
+  const q = selector => document.querySelector(selector);
+  const click = selector => q(selector).click();
+  const queue = q("#proposal-queue");
+  Object.assign(queue.dataset, { base: "/proposals", token: "token", limit: "199" });
+  const group = q(".proposal-table tbody");
+  group.dataset.category = q(".proposal-categories button:last-child").dataset.category = "UI";
+  const sample = group.lastElementChild;
+  sample.remove();
+  const boxes = Array.from({length: 5}, (_, index) => {
+    const row = sample.cloneNode(true);
+    row.dataset.id = String(index);
+    row.querySelector(".proposal-text").textContent = "Rule " + index;
+    group.append(row);
+    return row.querySelector("input");
+  });
+
+  const original = window.fetch;
+  const requests = [];
+  const batches = [];
+  window.fetch = (url, options) => {
+    if (options?.method !== "POST") return original(url, options);
+    if (url.endsWith("/rewrite")) {
+      requests.push(options.body.get("instruction"));
+      return Promise.resolve(Response.json({ fact: "Draft " + requests.length }));
+    }
+    const batch = JSON.parse(options.body);
+    batches.push(batch);
+    return Promise.resolve(Response.json(batch.map(({ id }) =>
+      id === "3" ? { id, applied: false, error: "Stale" } : { id, applied: true })));
+  };
+
+  function check(ok, message) {
+    if (!ok) throw Error(message);
+  }
+  async function finished() {
+    for (let i = 0; i < 100; i++) {
+      if (!q(".modal-progress")) return;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    throw Error("Progress did not finish");
+  }
+  try {
+    await import("/proposal-queue.js");
+    boxes[3].click();
+    boxes[4].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    click("#reject-selection");
+    check(q("#decision-count").textContent.includes("2 to reject"), "Shift range");
+    boxes[0].click();
+    boxes[1].click();
+    click("#rewrite-selection");
+    q("#rewrite-instruction").value = "Shorter";
+    click("#generate-drafts");
+    await finished();
+    check(requests.join() === "Shorter,Shorter" && q(".draft-table mark"), "Shared instruction");
+    click(".draft-table .proposal-edit");
+    q(".draft-table textarea").value = "Manual draft";
+    click(".draft-table tbody tr:last-child input");
+    click("#stage-drafts");
+    click("#select-remaining");
+    check(boxes.map(box => +box.checked).join("") === "01100", "Only remaining");
+    click("#accept-selection");
+    click("#undo-decision");
+    check(!batches.length && q(".proposal-draft").textContent.includes("Manual draft"), "Staging");
+    click("#apply-decisions");
+    await finished();
+    const accepted = batches[0].find(item => item.action === "ACCEPT");
+    check(accepted.edit.body === "Manual draft" && batches[0].length === 3, "Reviewed text");
+    check(!boxes[0].isConnected && !boxes[4].isConnected && boxes[3].isConnected, "Partial result");
+    check(q("#apply-decisions").disabled && group.innerText.includes("Stale"), "No replay");
+    q("output").textContent = "Passed";
+  } catch (error) {
+    q("output").textContent = error.message;
+  } finally {
+    await original("/dialogs-finished");
+  }
+</script>
