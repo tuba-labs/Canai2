@@ -7,17 +7,22 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.CardColor;
@@ -37,6 +42,7 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.MemoryTickets;
 import org.tubalabs.canai.board.ticket.persistence.MemoryTickets.Failure;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Origin;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
@@ -57,10 +63,31 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
       false, ENGINE, ENGINE);
   private final Selection first = selection(1, List.of());
   private final Selection second = selection(2, List.of(1));
+  private final Random candidates = new Random(1);
+  private FileSystem files;
+
+  private void memoryCheckout() throws IOException {
+    files = Jimfs.newFileSystem(Configuration.unix());
+    checkout = Files.createDirectory(files.getPath("/board"));
+  }
+
+  // Keep production origin and dependency validation, including across a reopened index.
+  private void openLinks() throws IOException {
+    store = new TicketGitRepoStorage(checkout, at -> TicketId.generate(at, candidates),
+        CLOCK, () -> DEFAULTS);
+  }
+
+  @AfterEach
+  void closeCheckout() throws IOException {
+    if (files != null) {
+      files.close();
+    }
+  }
 
   @Test
   @Tag("automated-integration")
   void recoversRegistrationBeforeTheInvestigationReceivedItsAcknowledgement() throws IOException {
+    memoryCheckout();
     final MemoryTickets memory = new MemoryTickets(CLOCK, DEFAULTS);
     final InvestigationStore chat = new InvestigationStore(checkout);
     final InvestigationPromotion promotion = new InvestigationPromotion(chat, memory.store);
@@ -223,6 +250,8 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
 
   @Test
   void createsOnlyTheMissingChainInOrderAndStopsAtPublishedReceipts() throws IOException {
+    memoryCheckout();
+    openLinks();
     final InvestigationStore chat = new InvestigationStore(checkout);
     final InvestigationPromotion promotion = new InvestigationPromotion(chat, store);
     final Selection third = selection(3, List.of(2));
@@ -233,7 +262,7 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
     assertThat(store.dependencies().list(chain.get(1))).containsExactly(chain.getFirst());
     assertThat(store.dependencies().list(chain.getLast())).containsExactly(chain.get(1));
     assertThat(chain).allSatisfy(id -> assertThat(store.description(id)).isEqualTo("Description"));
-    open();
+    openLinks();
     final InvestigationStore restarted = new InvestigationStore(checkout);
     final InvestigationPromotion next = new InvestigationPromotion(restarted, store);
     final List<PromotionDbo> original = restarted.receipts.list(message);
@@ -248,6 +277,8 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
 
   @Test
   void validatesAllNumbersAndPermitsRemovingAnEdgeBeforePromotion() throws IOException {
+    memoryCheckout();
+    store = new MemoryTickets(CLOCK, DEFAULTS).store;
     final InvestigationStore chat = new InvestigationStore(checkout);
     final InvestigationPromotion promotion = new InvestigationPromotion(chat, store);
     final Conversation conversation = conversation(List.of(), List.of());
@@ -264,7 +295,9 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
   }
 
   @Test
-  void previewsLegacyLinksOnlyForMatchingPublishedOrigins() {
+  void previewsLegacyLinksOnlyForMatchingPublishedOrigins() throws IOException {
+    memoryCheckout();
+    openLinks();
     final PromotionDbo a = legacy(1);
     final PromotionDbo b = legacy(2);
     assertThat(LegacyDependencies.review(store, store.origins().list(b.ticketId()).getFirst(),
