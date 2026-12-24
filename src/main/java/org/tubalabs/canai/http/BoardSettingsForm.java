@@ -2,6 +2,7 @@ package org.tubalabs.canai.http;
 
 import java.util.Objects;
 import java.util.Optional;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.RunningPlacement;
 
@@ -68,7 +69,7 @@ record BoardSettingsForm(
         values.editTicketDrafts(),
         values.quickRegister(),
         values.testingBranch().orElse(""),
-        values.idleWorkspaceLimit(),
+        Math.min(values.idleWorkspaceLimit(), BoardSettingsManager.MAX_PARALLELISM),
         values.runningPlacement().orElse(RunningPlacement.SWIMLANE),
         values.showWhip());
   }

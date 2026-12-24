@@ -16,7 +16,9 @@ public final class WorkspacePools {
   private final BoardSettingsManager settings;
 
   public WorkspacePool forBoard(BoardBaseDbo board, Path source) throws IOException {
+    final int saved = settings.boardOverrides(board).idleWorkspaceLimit();
+    final int parallelTickets = settings.loadScheduling().writeParallelism().orElseThrow();
     return new WorkspacePool(runtime.runs().resolve(board.id()), source, board.gitPath(),
-        settings.boardOverrides(board).idleWorkspaceLimit());
+        Math.min(saved, parallelTickets));
   }
 }
