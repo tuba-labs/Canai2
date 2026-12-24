@@ -1,1 +1,1 @@
-board/ticket/diagnostic/TicketDiagnosticsTest.java — Seed diagnostic inputs directly. Keep unreadable evidence and redaction coverage.
+board/ticket/evidence/TicketHistoryTest.java — Derive history from seeded attempts and events. Keep archive and restart checks.
