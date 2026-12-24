@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -19,12 +20,14 @@ import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.usage.QueueChange;
+import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
 import org.tubalabs.canai.board.ticket.TicketIdGenerator;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class BoardTicketManager {
   private final BoardBaseService boards;
   private final BoardMemoryManager memories;
@@ -73,6 +76,7 @@ public class BoardTicketManager {
     if (!memories.disabled(board)) {
       memories.suggestionsForBoard(board).recover(opened);
     }
+    migrateUsage(opened);
     stores.put(checkout, opened);
     this.opened.put(board, opened);
     return opened;
@@ -83,6 +87,15 @@ public class BoardTicketManager {
     final TicketGitRepoStorage store = forBoard(board);
     store.refresh();
     memories.suggestionsForBoard(board).refresh(store);
+    migrateUsage(store);
   }
 
+  static void migrateUsage(TicketGitRepoStorage store) {
+    try {
+      KnowledgeStatistics.migrate(store);
+    } catch (final IOException | RuntimeException failure) {
+      log.warn("Knowledge usage migration paused. Check the history and refresh the board.",
+          failure);
+    }
+  }
 }
