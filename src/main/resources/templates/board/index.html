@@ -8,6 +8,8 @@
   <a class="primary-action" th:href="@{/boards/new}">Setup first board</a>
 </main>
 <main th:if="${board != null}" th:attr="data-board-id=${board.id},data-board-revision=${boardRevision}">
+  <button type="button" class="secondary-action" id="cancel-statistics" hidden>Cancel loading statistics</button>
+  <span id="board-activity" role="status" aria-atomic="true"></span>
   <span hidden th:each="chat : ${trashedInvestigations}" th:attr="data-trashed-chat=${chat}"></span>
   <dialog id="test-approval" aria-labelledby="approval-title" aria-describedby="approval-status">
     <h2 id="approval-title">Approve all goals?</h2>
@@ -50,7 +52,7 @@
         <details th:replace="~{fragments/tickets :: ticketMenu(${activeRelease})}"></details>
         <h2><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${activeRelease.id.value})}"
                th:text="${activeRelease.title}"></a></h2>
-        <p id="release-phase" th:switch="${phase}">
+        <p id="release-phase" role="status" th:switch="${phase}">
           <strong th:case="'PREPARING_RELEASE'"
                   th:text="${releaseRunning ? 'Preparing candidate branch' : 'Waiting for candidate preparation'}"></strong>
           <strong th:case="'PREPARATION_FAILED'">Preparation failed</strong>
@@ -66,7 +68,7 @@
         <p class="settings-note">
           <code th:text="${release.sourceBranch}"></code> &rarr; <code th:text="${release.targetBranch}"></code>
           &middot; <code th:text="${release.commitId}"></code>
-          <a th:href="@{/r/{id}/(id=${board.id})}">Refresh status</a>
+          <a data-refresh th:href="@{/r/{id}/(id=${board.id})}">Refresh status</a>
         </p>
         <p class="board-form-error" th:if="${!#strings.isEmpty(releaseMessage)}"
            th:text="${releaseMessage}"></p>
@@ -245,6 +247,8 @@
               <div class="ticket-card-progress" th:if="${working}"
                    th:with="percent=${activity.percent.isPresent() ? activity.percent.getAsInt() : null}">
                 <b th:text="${percent == null ? 'Working…' : 'Working… · ~' + percent + '%'}"></b>
+                <span class="activity-status" th:unless="${#strings.isEmpty(activity.message)}"
+                      th:text="${activity.message}"></span>
                 <progress max="100" th:attr="value=${percent},
                           aria-label=|${entry.item.title} investigation progress|"
                           th:title="${percent != null ? 'Estimated ' + percent + '%' : null}"></progress>

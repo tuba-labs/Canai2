@@ -48,7 +48,8 @@ test("announcement warnings use saved publishing consent and keep destination ed
   });
   globalThis.document = {
     querySelector: selector => ({
-      "#publishing": form, "#homepage": homepage, "#homepage-download": {}, "#saved-announcements": saved,
+      "#publishing": form, "#homepage": homepage, "#homepage-download": new EventTarget(),
+      "#saved-announcements": saved,
       "#announcement-choices": choices, "#announcement-warning": warning, "#announcement-levels": levels
     })[selector]
   };

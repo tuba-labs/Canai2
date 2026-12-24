@@ -13,10 +13,10 @@
     <a class="secondary-action" th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${key})}">Release history</a>
   </header>
   <p class="board-form-error" th:if="${candidateError}" th:text="${candidateError}" role="alert"></p>
-  <p class="ticket-notice" th:if="${!editable}">
+  <p class="ticket-notice" role="status" th:if="${!editable}">
     <strong th:text="${done ? (decision == null ? 'Closed' : (decision.kind.name() == 'APPROVE' ? 'Approved · ' + release.tagName : 'Rejected')) : (running ? 'AI testing in progress' : rc.ticket.ticketSubState.get().name().replace('_',' '))}"></strong>
     <span th:if="${decision != null}" th:text="|${decision.at} · ${decision.comment}|"></span>
-    <a th:unless="${done}" href="">Refresh status</a>
+    <a th:unless="${done}" data-refresh href="">Refresh status</a>
     <a th:if="${!done && decision != null}" th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${key})}">Review publication</a>
   </p>
   <p class="board-form-error" th:if="${editable && !rc.events.isEmpty() && (rc.events.getLast().kind.name() == 'RUN' || rc.events.getLast().kind.name() == 'INTERRUPTED')}">
@@ -74,12 +74,14 @@
         <dt>Without goals</dt><dd th:text="${rc.noGoals()}"></dd>
       </dl>
       <progress th:if="${rc.goals() > 0}" aria-label="Goals approved" th:max="${rc.goals()}" th:value="${rc.passed()}"></progress>
-      <dl>
-        <dt>Goals</dt><dd th:text="${rc.goals()}"></dd>
-        <dt>Passed</dt><dd th:text="${rc.passed()}"></dd>
-        <dt>Failed</dt><dd th:text="${rc.failed()}"></dd>
-        <dt>Incomplete</dt><dd th:text="${rc.outstanding()}"></dd>
-      </dl>
+      <div role="status">
+        <dl>
+          <dt>Goals</dt><dd th:text="${rc.goals()}"></dd>
+          <dt>Passed</dt><dd th:text="${rc.passed()}"></dd>
+          <dt>Failed</dt><dd th:text="${rc.failed()}"></dd>
+          <dt>Incomplete</dt><dd th:text="${rc.outstanding()}"></dd>
+        </dl>
+      </div>
       <p class="rc-warning" th:unless="${rc.warning().isEmpty()}" th:text="${rc.warning()}"></p>
       <th:block th:if="${editable}">
         <div class="ticket-feedback-actions">

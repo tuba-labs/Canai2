@@ -76,8 +76,7 @@ export function bindAdvice(panel, mutate) {
     clearTimeout(timer);
     for (const control of buttons) control.disabled = true;
     reload.hidden = error.hidden = true;
-    if (button) status.textContent = "Sending…";
-    else if (!revision) status.textContent = "Loading advice…";
+    if (!button && !revision) status.textContent = "Loading advice…";
     try {
       const signal = AbortSignal.timeout(15000);
       const response = button
@@ -103,6 +102,10 @@ export function bindAdvice(panel, mutate) {
         : "Could not load advice. Check the connection and try again.");
     } finally {
       pending = false;
+      if (button && panel.open && document.activeElement === document.body) {
+        if (!reload.hidden) reload.focus?.();
+        else input.focus?.();
+      }
     }
   }
 

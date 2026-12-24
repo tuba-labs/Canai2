@@ -154,7 +154,16 @@ code { font-family: "IBM Plex Mono", Consolas, monospace; }
 }
 .modal-progress::backdrop { background: var(--backdrop); }
 .modal-progress progress { margin-top: .75rem; }
-body:has(.modal-progress[open]) :is(.request-progress, #chat-progress, .creation-progress progress) {
+progress:not([hidden]) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: .8rem;
+  accent-color: var(--green);
+}
+[role="status"] { overflow-wrap: anywhere; }
+body:has(dialog[open][closedby="none"]) .request-progress,
+body:has(.modal-progress[open]) :is(#chat-progress, .creation-progress progress) {
   visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -458,6 +467,7 @@ h1 {
   overflow-wrap: anywhere;
 }
 .active-release h2 { margin: 0 0 .15rem; font-size: 1.05rem; }
+.active-release > div:first-child { flex: 1 1 28rem; min-width: 0; }
 .active-release progress { margin-block: .25rem; }
 .active-release code { font-size: .86rem; }
 .active-release .ticket-feedback-actions { margin: 0; }
@@ -644,6 +654,20 @@ h1 {
 .investigation-card .ongoing-interview { color: var(--interview-accent); font-weight: 600; }
 .investigation-card span, .chat-info, #typing { color: var(--muted); font-size: .86rem; }
 .investigation-card b { color: var(--green); font-size: .85rem; }
+.investigation-card .activity-status { display: block; }
+#board-activity {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#cancel-statistics {
+  position: fixed;
+  inset: .6rem var(--gutter) auto auto;
+  z-index: 9;
+  max-width: calc(100% - 2 * var(--gutter));
+}
 .investigation {
   display: flex;
   flex-direction: column;
@@ -941,7 +965,6 @@ textarea#interview-answer, .interview-comment textarea {
   .plan-fields dd { margin-bottom: .4rem; }
 }
 .creation-progress .board-form-error:empty { display: none; }
-.creation-progress progress { width: 100%; height: .8rem; accent-color: var(--green); }
 .creation-progress .chat-actions a { margin-inline-start: auto; }
 @media (max-width: 620px) {
   #ticket-options .settings-row { grid-template-columns: minmax(0, 1fr); }
@@ -1062,7 +1085,6 @@ textarea#interview-answer, .interview-comment textarea {
 #quick-ticket .ticket-feedback-actions { margin-top: .35rem; }
 #test-approval [hidden] { display: none; }
 :is(#test-approval, #delete-ticket, #quick-ticket, .removal-confirmation) h2 { font-size: 1.2rem; }
-#test-approval progress { width: 100%; height: .8rem; accent-color: var(--green); }
 #test-approval ul, .removal-confirmation ul {
   margin: 0;
   padding-left: 1.7rem;
@@ -1667,13 +1689,6 @@ details.dependency-review { margin-block: .6rem; }
   font-size: .85rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-.active-release progress, .ticket-card-progress progress, #chat-progress:not([hidden]),
-.modal-progress progress {
-  display: block;
-  width: 100%;
-  height: .8rem;
-  accent-color: var(--green);
 }
 .ticket-ready, .ticket-delete-request button {
   min-height: 1.9rem;
@@ -3233,7 +3248,6 @@ form :is(input, textarea, select)[aria-invalid="true"] { border-color: var(--err
 }
 .ticket-advice textarea { min-width: 0; }
 .ticket-advice .ticket-feedback-form-field button { justify-self: start; }
-.ticket-advice progress { width: 6rem; accent-color: var(--green); }
 .ticket-advice .advice-history {
   position: relative;
   gap: .65rem;
@@ -3450,12 +3464,7 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 }
 .ticket-rewrite-review::backdrop { background: var(--backdrop); }
 .ticket-rewrite-review h2 { font-size: 1.2rem; }
-.ticket-rewrite-review [data-rewrite-progress] {
-  width: 100%;
-  height: .8rem;
-  margin-top: .5rem;
-  accent-color: var(--green);
-}
+.ticket-rewrite-review [data-rewrite-progress] { margin-top: .5rem; }
 .ticket-rewrite-review [data-rewrite-status] { margin-bottom: .75rem; overflow-wrap: anywhere; }
 .rewrite-change { border-top: 1px solid var(--line); padding-block: .4rem .7rem; }
 .rewrite-comparison {
@@ -3567,8 +3576,7 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 .rc-summary { align-self: start; padding: 1.2rem; }
 .rc-summary dl { display: grid; grid-template-columns: 1fr auto; gap: .36rem; margin-block: 1rem; }
 .rc-summary dd { text-align: right; margin: 0; font-weight: 700; }
-.rc-summary .ticket-feedback-actions button, .rc-summary progress, .rc textarea { width: 100%; }
-.rc-summary progress { accent-color: var(--green); }
+.rc-summary .ticket-feedback-actions button, .rc textarea { width: 100%; }
 .rc dialog { width: min(40rem, 95vw); padding: 1.5rem; }
 .rc dialog::backdrop { background: var(--backdrop); }
 .rc dialog [hidden] { display: none; }

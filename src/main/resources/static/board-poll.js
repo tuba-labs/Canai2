@@ -2,7 +2,7 @@ import { restarting, observeRestart, mutate, MutationBlocked } from "./restart.j
 import { connectionDiagnostics } from "./connection-diagnostics.js";
 import { setupBoardActions } from "./board-actions.js";
 import { setupRunningToggle } from "./board-layout.js";
-import { updateProgressTitles } from "./board-progress.js";
+import { announceActivity, updateProgressTitles } from "./board-progress.js";
 import { setupWhip } from "./board-whip.js";
 import { setupTicketSelection } from "./board-selection.js";
 import { setupTicketFilter } from "./board-filter.js";
@@ -124,6 +124,7 @@ async function updateBoard(html, current) {
     if (replacement) replacement.open = true;
   }
   column.render(next);
+  announceActivity(board, next);
   notifyChanges(next);
   board.querySelector("#ticket-load-error")?.remove();
   for (const selector of regions) {

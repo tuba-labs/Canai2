@@ -30,10 +30,11 @@ export function investigationMode(page, text) {
   };
 }
 
-export function planReview(page, chat, post) {
+export function planReview(page, chat, post, draft = "") {
   const area = element("div", "", "chat-actions yolo-review");
   const feedback = element("textarea");
   feedback.rows = 2;
+  feedback.value = draft;
   feedback.maxLength = 100000;
   feedback.placeholder = "What should change in this plan?";
   feedback.setAttribute("aria-label", "Requested plan changes");

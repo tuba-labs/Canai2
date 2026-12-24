@@ -257,19 +257,21 @@ export async function mutate(url, {
   localProgress, disposable, progress = "Submitting changes…", trigger, ...options
 }, ai = false) {
   if (localProgress) return sendMutation(url, options, ai);
-  if (disposable) return withProgress(sendMutation(url, options, ai));
+  if (disposable) return withProgress(bufferedMutation(url, options, ai));
   const { finish } = beginModal(progress, trigger);
   try {
-    const response = await sendMutation(url, options, ai);
-    // Chrome can expose an empty stream for a network 204. Rebuilding a bodyless
-    // response with a Blob throws and makes a confirmed write look unconfirmed.
-    if (!response.body || [204, 205, 304].includes(response.status)) return response;
-    // Fetch resolves at headers. Buffer ordinary JSON/text replies before unlocking.
-    // Streams and attachments own their modal through the terminal event instead.
-    return new Response(await response.blob(), response);
+    return await bufferedMutation(url, options, ai);
   } finally {
     finish();
   }
+}
+
+// Fetch resolves at headers. Streams and attachments own their progress separately.
+async function bufferedMutation(url, options, ai) {
+  const response = await sendMutation(url, options, ai);
+  // Chrome can expose an empty stream for a network 204. Rebuilding such a response throws.
+  if (!response.body || [204, 205, 304].includes(response.status)) return response;
+  return new Response(await response.blob(), response);
 }
 
 // Only GETs reconnect. An uncertain POST must never be sent a second time.
@@ -285,6 +287,8 @@ async function sendMutation(url, options, ai) {
     throw new MutationBlocked("restart", notice.querySelector("span").textContent ||
       "New AI requests are paused. Try again when Canai is ready.");
   }
+  // Explicit cancellation can arrive while the shared session check is pending.
+  options.signal?.throwIfAborted();
   const body = options.body;
   if (body instanceof FormData || body instanceof URLSearchParams) {
     for (const name of tokens) {

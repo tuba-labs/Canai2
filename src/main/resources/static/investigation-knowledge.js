@@ -95,6 +95,7 @@ export function knowledgeRequest({ exchange, saveRequest }, post) {
     openReview(dialog, line);
 
     async function decide(action, target = {}) {
+      const trigger = document.activeElement;
       dialog.inert = true;
       try {
         if (await post("knowledge", { exchange, action, ...target }, message => {
@@ -102,6 +103,7 @@ export function knowledgeRequest({ exchange, saveRequest }, post) {
         }) || !alert.textContent) dialog.close();
       } finally {
         dialog.inert = false;
+        if (dialog.open) trigger.focus({ preventScroll: true });
       }
     }
   }

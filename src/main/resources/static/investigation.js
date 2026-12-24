@@ -119,6 +119,9 @@ function updateActions() {
     request.disabled = locked || resuming;
   }
   if (latestReview) latestReview.area.inert = locked || busy;
+  for (const panel of history.querySelectorAll(".creation-progress")) {
+    panel.inert = !warning.hidden || refreshing;
+  }
   if (!warning.hidden) warning.querySelector("button").disabled = refreshing;
   if (rejected) {
     const state = refreshing ? "Refreshing the conversation…"
@@ -140,6 +143,8 @@ function reconcile(action, conflict) {
       button("I’ve checked", () => {
         warning.hidden = true;
         updateActions();
+        if (message && !composer.hidden) text.focus();
+        else transcript.focus({ preventScroll: true });
       }));
     warning.hidden = false;
   } else {
@@ -157,13 +162,14 @@ async function post(action, data, report, progressOptions) {
     return false;
   }
   const before = chat.revision;
+  const trigger = document.activeElement;
   const live = action === "steer";
-  if (!live) posting = true;
+  posting = true;
   rejected = null;
   error();
   updateActions();
   try {
-    const accepted = await submit(action, data, report, progressOptions);
+    const accepted = await submit(action, data, report, { trigger, ...progressOptions });
     // Until a receipt or a new turn arrives, the displayed actions are still the old ones.
     if (accepted && live) {
       if (!chat.history.at(-1)?.live?.some(item => item.id === data.get("submission"))) {
@@ -175,7 +181,7 @@ async function post(action, data, report, progressOptions) {
     }
     return accepted;
   } finally {
-    if (!live) posting = false;
+    posting = false;
     updateActions();
   }
 }
@@ -269,11 +275,8 @@ composer.onsubmit = async event => {
   byId("files").inert = true;
   const engine = byId("investigation-engine");
   if (engine) engine.disabled = true;
-  // Ticket requests also post to messages. Only the ordinary Send button uses the chat bar.
-  const localProgress = !replying && !form.has("yolo");
-  if (localProgress) renderProgress({ message: "Sending message…", submitting: true });
   try {
-    if (!await post(live ? "steer" : "messages", form, error, { localProgress })) return;
+    if (!await post(live ? "steer" : "messages", form)) return;
     if (!events) {
       window.history.replaceState(null, "", base);
       showProgress({ message: "Connecting…" });
@@ -509,10 +512,10 @@ function showProgress(update) {
   if (!sending) renderProgress(update);
 }
 
-function renderProgress({ message, percent, attempt, submitting }) {
+function renderProgress({ message, percent, attempt }) {
   const bar = byId("chat-progress");
   const estimated = attempt && Number.isInteger(percent) && percent >= 0 && percent < 100;
-  bar.hidden = !attempt && !submitting;
+  bar.hidden = !attempt;
   if (estimated) {
     bar.value = percent;
     bar.title = "Estimated " + percent + "%";
@@ -521,7 +524,9 @@ function renderProgress({ message, percent, attempt, submitting }) {
     bar.removeAttribute("title");
   }
   byId("typing").hidden = !message && bar.hidden;
-  byId("chat-status").textContent = message + (estimated ? " · ~" + percent + "%" : "");
+  const status = byId("chat-status");
+  const label = message + (estimated ? " · ~" + percent + "%" : "");
+  if (status.textContent !== label) status.textContent = label;
 }
 
 function show(next) {
@@ -543,6 +548,8 @@ function show(next) {
     showPreview(chat.preview);
     return;
   }
+  const planFeedback = next.planDigest && chat?.planDigest === next.planDigest
+    ? history.querySelector(".yolo-review textarea")?.value : "";
   chat = next;
   const latest = chat.history.at(-1);
   if (latest) {
@@ -613,7 +620,7 @@ function show(next) {
           answer.append(knowledgeRequest(turn, post));
         }
       } else if (turn === latest && chat.planDigest && !chat.archived) {
-        answer.append(planReview(page, chat, post));
+        answer.append(planReview(page, chat, post, planFeedback));
       }
     } else if (!chat.yolo) {
       preparation(user, turn);

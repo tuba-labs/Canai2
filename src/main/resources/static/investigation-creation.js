@@ -207,6 +207,7 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
   const hasEdits = Boolean(plan?.candidates.length);
   const title = element("strong", "Checking plan…");
   title.setAttribute("role", "status");
+  title.tabIndex = -1;
   const bar = element("progress");
   bar.setAttribute("aria-label", hasEdits ? "Operations against approved limit" : "Tickets registered");
   bar.hidden = true;
@@ -279,13 +280,15 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
         if (command === "REQUEST_CHANGES") data.feedback = feedback.value.trim();
         const starting = command === "APPROVE" || command === "RESUME";
         const progress = hasEdits && starting ? "Starting backlog plan…" : undefined;
-        const accepted = await submit(path, data, text => error.textContent = text, { progress });
+        const accepted = await submit(path, data, text => error.textContent = text,
+          { progress, trigger: control });
         if (accepted) {
           feedbackDrafts.delete(turn.id);
           version = null;
           bar.hidden = !starting;
           title.textContent = command === "PAUSE" || command === "STOP"
             ? "Finishing the current batch…" : "Refreshing plan…";
+          title.focus({ preventScroll: true });
         }
       } finally {
         sending = false;
@@ -306,8 +309,9 @@ export function creationProgress(panel, page, turn, archived, submit, signal) {
     const done = count("COMPLETED") + state.registered;
     const total = state.registered + edits.length;
     const summary = done + " completed · " + count("SKIPPED") + " skipped · " + count("FAILED") + " failed";
-    title.textContent = labels[state.status] + (state.status === "PLAN"
+    const message = labels[state.status] + (state.status === "PLAN"
       ? state.estimate ? " · About " + state.estimate + " tickets" : "" : " · " + summary);
+    if (title.textContent !== message) title.textContent = message;
     bar.hidden = state.status !== "RUNNING" && state.status !== "PAUSED";
     if (hasEdits || state.estimate) {
       bar.max = hasEdits ? order.maximum : Math.max(total, state.estimate);

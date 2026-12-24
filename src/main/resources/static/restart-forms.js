@@ -1,6 +1,7 @@
 import { watchFields } from "./field-errors.js";
 import { clearSubmission, initialErrors, showFailure, submissionFailure } from "./form-errors.js";
 import { beginModal } from "./modal-progress.js";
+import { trackNavigation } from "./request-progress.js";
 
 // Run after validation, attachment handling and editor-specific submit handlers.
 export function guardForms(mutate, refresh) {
@@ -15,8 +16,15 @@ export function guardForms(mutate, refresh) {
   if (document.readyState === "complete") initialErrors();
   else document.addEventListener("DOMContentLoaded", initialErrors);
   let submitting = false;
+  window.addEventListener("click", event => {
+    if (!event.defaultPrevented && !event.button && !event.metaKey && !event.ctrlKey
+        && !event.shiftKey && !event.altKey && event.target.closest("a[data-refresh]")) {
+      trackNavigation();
+    }
+  });
   window.addEventListener("submit", async event => {
     const form = event.target;
+    if (!event.defaultPrevented && form.method === "get") return trackNavigation();
     if (event.defaultPrevented || form.method !== "post") return;
     const download = form.hasAttribute("data-download");
     // Preserve native submissions targeting another browsing context.
@@ -30,7 +38,8 @@ export function guardForms(mutate, refresh) {
       ? button.formAction : form.getAttribute("action") || location.href;
     const data = new FormData(form, button);
     const body = form.enctype === "multipart/form-data" ? data : new URLSearchParams(data);
-    const { finish } = beginModal(submissionMessage(form, button, download), button);
+    const trigger = button ?? document.activeElement;
+    const { finish } = beginModal(submissionMessage(form, button, download), trigger);
     form.inert = true;
     let failure;
     try {
@@ -44,6 +53,7 @@ export function guardForms(mutate, refresh) {
       }
       const next = response.headers.get("X-Canai-Location");
       if (response.ok && next) {
+        await response.text();
         if (form.hasAttribute("data-save-in-place")) {
           clearSubmission(form);
           form.dispatchEvent(new CustomEvent("canai-saved", { detail: data }));
@@ -87,13 +97,14 @@ function submissionMessage(form, button, download) {
 
 // Native attachment submissions have no completion event. Track preparation until the
 // report arrives, then hand the original bytes and server filename to the browser.
-async function saveAttachment(response) {
+export async function saveAttachment(response) {
   const disposition = response.headers.get("Content-Disposition");
-  const match = /^attachment;\s*filename="([^"]+)"$/i.exec(disposition);
-  if (!match) throw new Error("Expected a report attachment");
+  const match = /^attachment;\s*filename=(?:"([^"]+)"|([\w.-]+))$/i.exec(disposition);
+  const blob = await response.blob();
+  if (!response.ok || !match) throw new Error("Expected a report attachment");
   const link = document.createElement("a");
-  link.download = match[1];
-  link.href = URL.createObjectURL(await response.blob());
+  link.download = match[1] ?? match[2];
+  link.href = URL.createObjectURL(blob);
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

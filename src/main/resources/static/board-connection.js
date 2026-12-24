@@ -76,6 +76,7 @@ async function connect(event) {
     });
     if (response.headers.has("X-Canai-Restart")) throw new OperationFailure(await response.text());
     if (response.status === 403) {
+      await response.text();
       throw new OperationFailure(response.headers.get("X-Canai-Forbidden")
         || "Your session changed. Submit again.");
     }

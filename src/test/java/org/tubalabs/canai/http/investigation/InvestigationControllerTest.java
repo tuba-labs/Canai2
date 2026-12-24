@@ -3797,7 +3797,8 @@ class InvestigationControllerTest {
       for (final int percent : List.of(0, 99)) {
         run.request().progress().accept(new HarnessProgress(OptionalInt.of(percent), "Reading"));
         assertThat(body(mvc.perform(get(home)).andReturn())).contains(bar, "~" + percent + "%",
-            "title=\"Estimated " + percent + "%\"")
+            "title=\"Estimated " + percent + "%\"", "id=\"board-activity\" role=\"status\"",
+            "class=\"activity-status\">Reading</span>")
             .containsPattern("<progress[^>]*value=\"" + percent + "\"");
       }
       run.request().progress().accept(new HarnessProgress(OptionalInt.empty(), "Reading"));

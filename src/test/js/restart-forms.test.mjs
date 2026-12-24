@@ -19,6 +19,12 @@ const endpoint = "/r/fixture/tickets/todo-actions";
 
 function fixture(posts, file) {
   let html = readFileSync(new URL(file, import.meta.url), "utf8");
+  if (file === "investigation-progress.html") {
+    const template = new URL("../../main/resources/templates/board/investigation.html", import.meta.url);
+    const view = readFileSync(template, "utf8");
+    html = html.replace("<!-- conversation -->", view.slice(view.indexOf('<header class="chat-heading">'),
+      view.indexOf('<dialog th:if="${canAddContext}"')));
+  }
   if (file === "dashboard.html") {
     const template = new URL("../../main/resources/templates/board/dashboard.html", import.meta.url);
     const view = readFileSync(template, "utf8");
@@ -179,6 +185,11 @@ test("validation restores field focus and retains help and draft values", option
   assert.deepEqual(posts.map(post => post.url), ["/validation", "/conflict"]);
   assert.equal(posts[0].data.get("limit"), "18");
   assert.equal(posts[0].data.get("branch"), "draft");
+});
+
+test("Send and live steering guard delivery and preserve unconfirmed drafts", options, async t => {
+  const stdout = await runBrowser(t, "investigation-progress.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
 });
 
 test("unsafe submissions lock navigation until completion or confirmed background execution", options, async t => {

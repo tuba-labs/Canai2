@@ -2125,7 +2125,7 @@ class TicketRegistrationControllerTest {
       if (step == steps.PREPARATION_FAILED || step == steps.AWAITING_ACCEPTANCE) {
         assertThat(html).contains("Open release candidate").doesNotContain("<progress");
       } else {
-        assertThat(html).containsSubsequence("id=\"release-phase\"",
+        assertThat(html).containsSubsequence("id=\"release-phase\" role=\"status\"",
             "<progress aria-labelledby=\"release-phase\"></progress>", "Refresh status");
       }
     }

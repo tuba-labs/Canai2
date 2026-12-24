@@ -81,6 +81,8 @@
     connect.click();
     await wait(50);
     send({type: "error", field, message: "Correct this field."});
+    await wait(50);
+    check(connect.disabled && document.querySelector(":modal"), "Stream unlocked before EOF");
     stream.close();
     for (let i = 0; connect.disabled && i < 20; i++) await wait(10);
     const error = document.getElementById(input.id + "-error");

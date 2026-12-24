@@ -61,10 +61,10 @@ function setupPricing(form) {
         status.textContent = "Preview only. Edit rates or save to apply them.";
       } else {
         const response = await mutate(form.action, { method: "POST", body, localProgress: true });
-        if (!response.headers.get("Content-Type")?.startsWith("text/plain")) {
-          throw new Error("Could not save rates. Reopen App settings.");
-        }
         const message = await response.text();
+        if (!response.headers.get("Content-Type")?.startsWith("text/plain")) {
+          throw new Error("Could not confirm the save. Check pricing before retrying.");
+        }
         if (!response.ok) {
           const name = response.headers.get("X-Canai-Field");
           const field = name && [...controls].find(control => control.name === name);
@@ -81,7 +81,8 @@ function setupPricing(form) {
       }
     } catch (error) {
       status.classList.add("field-error");
-      status.textContent = error.message;
+      status.textContent = !preview && error instanceof TypeError
+        ? "Could not confirm the save. Check pricing before retrying." : error.message;
     } finally {
       for (const control of controls) control.disabled = false;
       finish();
