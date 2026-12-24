@@ -1,0 +1,10 @@
+ticketId: "CA-261224-9MNPTA"
+id: "71d251b7-5c98-48a0-9b7c-47a85f5c60a7"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9c4b2a92-399c-44a9-a9f6-4ce4325e7c55"
+interval:
+  startMs: 293639
+  endMs: 309084
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"
