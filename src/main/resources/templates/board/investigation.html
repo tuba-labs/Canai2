@@ -326,16 +326,20 @@
       <footer class="ticket-card-footer">
         <p class="chat-info" hidden></p>
         <p class="board-form-error" role="alert" hidden></p>
-        <a class="secondary-action" target="_blank" rel="noopener" data-review>Edit ticket</a>
-        <button type="button" class="primary-action" data-register>Register ticket</button>
         <div class="chat-actions proposal-options">
-          <button type="button" class="primary-action reject-suggestion">Reject</button>
           <label><input type="checkbox" name="ready"
                         th:checked="${ticketDefaults.markReadyByDefault}"> Mark ready</label>
           <label><input type="checkbox" name="skipDesign"
                         th:checked="${ticketDefaults.skipDesignByDefault}"> Skip design</label>
           <label><input type="checkbox" name="aiTests"
                         th:checked="${ticketDefaults.aiTestsByDefault}"> AI tests</label>
+        </div>
+        <div class="chat-actions proposal-actions">
+          <button type="button" class="secondary-action review-reject reject-suggestion">
+            Reject suggestion
+          </button>
+          <a class="secondary-action" target="_blank" rel="noopener" data-review>Edit ticket</a>
+          <button type="button" class="primary-action" data-register>Register ticket</button>
         </div>
       </footer>
       <dialog class="proposal-details" aria-label="Ticket suggestion">

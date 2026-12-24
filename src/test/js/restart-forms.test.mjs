@@ -18,7 +18,12 @@ const page = "/r/fixture/?filter=open";
 const endpoint = "/r/fixture/tickets/todo-actions";
 
 function fixture(posts, file) {
-  const html = readFileSync(new URL(file, import.meta.url));
+  let html = readFileSync(new URL(file, import.meta.url), "utf8");
+  if (file === "suggestions.html") {
+    const template = new URL("../../main/resources/templates/board/investigation.html", import.meta.url);
+    const card = readFileSync(template, "utf8").match(/<template id="ticket-proposal"[\s\S]*?<\/template>/);
+    html = html.replace("<!-- card -->", card[0]);
+  }
   const finished = Promise.withResolvers();
   return createServer(async (request, response) => {
     const url = request.url;
@@ -82,13 +87,19 @@ async function runBrowser(t, file, posts) {
   const { stdout } = await promisify(execFile)(browser, [
     "--headless=new", "--no-first-run", "--disable-background-networking", "--disable-extensions",
     "--user-data-dir=" + profile, "--dump-dom",
-    ...(["dialogs.html", "restart-forms.html"].includes(file) ? [] : ["--virtual-time-budget=5000"]),
+    ...(["dialogs.html", "restart-forms.html", "suggestions.html"].includes(file)
+      ? [] : ["--virtual-time-budget=5000"]),
     "http://127.0.0.1:" + server.address().port + page
   ], { windowsHide: true, timeout: 30000 });
   return stdout;
 }
 
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
+
+test("suggestion decisions preserve per-type flags and wait for confirmation", options, async t => {
+  const stdout = await runBrowser(t, "suggestions.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
 
 test("deletion confirmations retain interview warnings and focus across polls", options, async t => {
   const posts = [];

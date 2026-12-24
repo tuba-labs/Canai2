@@ -2183,9 +2183,10 @@ class InvestigationControllerTest {
     assertThat(html).containsSubsequence("id=\"ticket-proposal\"", "class=\"ticket-card\"",
         "aria-haspopup=\"dialog\"", "data-priority=\"MEDIUM\"", "<code></code>",
         "class=\"ticket-category-labels\"", "class=\"ticket-card-footer\"",
-        "Edit ticket", "Register ticket", "Reject",
         "name=\"ready\" checked=\"checked\"", "Mark ready", "name=\"skipDesign\"",
-        "Skip design", "name=\"aiTests\"", "AI tests", "<dialog class=\"proposal-details\"")
+        "Skip design", "name=\"aiTests\"", "AI tests", "secondary-action review-reject",
+        "Reject suggestion", "secondary-action", "Edit ticket", "primary-action",
+        "Register ticket", "<dialog class=\"proposal-details\"")
         .doesNotContain("name=\"skipDesign\" checked");
   }
 

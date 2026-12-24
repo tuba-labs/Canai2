@@ -1,3 +1,4 @@
+import { confirmRemoval } from "./dialogs.js";
 import { proposalOrder } from "./proposal-order.js";
 
 export function element(tag, text = "", style = "") {
@@ -147,8 +148,8 @@ function suggestion(card, draft, files, url, register, reject, number, titles, b
   };
   submit.onclick = () => register([number], report);
   const decline = actions.querySelector(".reject-suggestion");
-  decline.onclick = () => reject(number, report);
-  decline.setAttribute("aria-label", "Reject " + title.textContent);
+  decline.onclick = () => reject(number, report, decline);
+  decline.setAttribute("aria-label", "Reject suggestion " + title.textContent);
   function checkEditor(event) {
     if (!existing.validate()) event.preventDefault();
   }
@@ -244,11 +245,22 @@ export function review(turn, files, board, post, source) {
     area.inert = true;
     if (!await post("promote", { turn: turn.id, selected }, report)) area.inert = false;
   }
-  async function reject(number, report) {
+  async function reject(number, report, opener) {
+    const reviewed = revision;
     const linked = [...rows.values()].some(row =>
       row.edges.some(edge => edge.target === number && edge.input.checked));
     const effect = linked ? " This will remove it as a prerequisite from other suggestions." : "";
-    if (!confirm("Reject “" + titles[number - 1] + "”?" + effect)) return;
+    if (!await confirmRemoval({
+      title: "Reject “" + titles[number - 1] + "”?",
+      message: "This suggestion will be excluded from registration." + effect
+        + " You can undo the rejection.",
+      keep: "Keep suggestion", action: "Reject suggestion", opener
+    })) return;
+    if (!rows.has(number) || !area.isConnected) return;
+    if (revision !== reviewed) {
+      report("Suggestions changed. Review the current prerequisites before rejecting.");
+      return;
+    }
     area.inert = true;
     if (!await post("reject-suggestion", { turn: turn.id, number }, report)) area.inert = false;
   }

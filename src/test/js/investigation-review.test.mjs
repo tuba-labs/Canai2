@@ -46,7 +46,7 @@ function card() {
     "[data-review]": new Element("a"), "[data-register]": new Element("button"),
     ".reject-suggestion": new Element("button"), "[name=ready]": new Element("input"),
     "[name=skipDesign]": new Element("input"), "[name=aiTests]": new Element("input") };
-  footer.fields[".reject-suggestion"].textContent = "Reject";
+  footer.fields[".reject-suggestion"].textContent = "Reject suggestion";
   item.append(...Object.values(item.fields));
   footer.append(...Object.values(footer.fields));
   return item;
@@ -76,19 +76,8 @@ function preview(promotions = [], accepted = true, existing = []) {
     save: async () => { await submit.onclick(); return saved; } };
 }
 
-test("reject waits for confirmation and the saved review before excluding a prerequisite", async () => {
-  const { form, request, update, save } = preview();
-  const reject = form.find("button").find(item => item.textContent === "Reject");
-  globalThis.confirm = message => {
-    assert.match(message, /Base.*prerequisite/);
-    return false;
-  };
-  await reject.onclick();
-  assert.equal(request(), undefined);
-  globalThis.confirm = () => true;
-  await reject.onclick();
-  assert.equal(request().action, "reject-suggestion");
-  assert.equal(request().data.number, 1);
+test("a confirmed rejection excludes the prerequisite from editor links and registration", async () => {
+  const { form, update, save } = preview();
   assert.equal(form.find("footer").length, 4);
   update([], "changed", [1]);
   assert.equal(form.find("footer").length, 3);

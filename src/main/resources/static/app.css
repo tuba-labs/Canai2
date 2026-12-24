@@ -1215,7 +1215,9 @@ details .context-filters { margin-top: .65rem; }
 }
 .proposal-summary :is(button, a)::after { content: ""; position: absolute; inset: 0; }
 .proposal-summary :is(button, a):hover { text-decoration: underline; }
-.proposal-options { margin-inline-start: auto; justify-content: end; }
+.proposal-actions { margin-inline-start: auto; justify-content: end; }
+.proposal-options, .proposal-actions { min-inline-size: 0; }
+.proposal-options:not(:has(label:not([hidden]))) { display: none; }
 .proposal-options label:not([hidden]) { display: flex; align-items: center; gap: .35rem; }
 .ticket-proposals .ticket-card-footer p { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 .ticket-proposals [data-register]:disabled { opacity: .6; cursor: default; }
@@ -1446,8 +1448,9 @@ details .context-filters { margin-top: .65rem; }
 .ticket-delete { max-inline-size: 38rem; }
 .ticket-delete h1 { overflow-wrap: anywhere; }
 .ticket-delete .board-form-error, .ticket-delete .ticket-feedback-actions { margin-top: .75rem; }
-.ticket-delete-submit, .reject-suggestion { border-color: var(--error); background: var(--error); }
-.ticket-delete-submit:hover:enabled, .reject-suggestion:hover { background: light-dark(#79251e, #ffc1b8); }
+.ticket-delete-submit { border-color: var(--error); background: var(--error); }
+.ticket-delete-submit:hover:enabled { background: light-dark(#79251e, #ffc1b8); }
+.review-reject { color: var(--error); margin-inline-end: 1rem; }
 .ticket-invalid-reply details { margin-top: .65rem; }
 .ticket-invalid-reply h3 { margin-bottom: .3rem; font-size: .95rem; }
 .ticket-invalid-reply pre {
