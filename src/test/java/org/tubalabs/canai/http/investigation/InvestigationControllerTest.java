@@ -1249,7 +1249,7 @@ class InvestigationControllerTest {
     assertThat(run.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
     final byte[] png = png(64);
     final byte[] video = VideoFixture.clip();
-    MediaEvents.produce(run.request(), registration, png, video);
+    MediaEvents.produce(run.request(), Files.createTempDirectory(runtime, "images"), png, video);
     run.request().media().orElseThrow().accept("image/png", new ByteArrayInputStream(png));
     final JsonNode media = media(run);
     final String reply = """
