@@ -1,0 +1,9 @@
+ticketId: "CA-261224-WVLV5C"
+id: "ccdfbca4-56fc-3cb8-9337-4954690b8763"
+source: "f821ba574b7b3dc8e42d42440e46d85946a8cfaa"
+inputs:
+  sourceBranch: "canai/CA-261224-WVLV5C"
+  source: "f821ba574b7b3dc8e42d42440e46d85946a8cfaa"
+  targetBranch: "test"
+  target: "9cb1b59e8a3b310bc05db984f91ab9db6f468780"
+publicationIteration: 1
