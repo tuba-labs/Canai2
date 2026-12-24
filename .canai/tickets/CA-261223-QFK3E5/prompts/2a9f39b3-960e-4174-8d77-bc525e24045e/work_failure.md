@@ -1,0 +1,3 @@
+The live Canai refresh_testing tool rejects the required subtask argument. Both status attempts failed schema validation before reaching the workflow handler. Sequential implementation cannot proceed without a confirmed cursor.
+
+0 completed, 0 skipped, 18 unattempted. Read the UI skill and required knowledge references. Confirmed a clean checkout at 4ad986601f966114f29ffcea511d7ad14b809365 with no changes since the base. The checkout includes subtask support from 7a5bf481, but the live MCP schema lacks it. Resume with the subtask status call once the managed MCP server supports that schema. No edits, tests or publication.
