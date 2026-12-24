@@ -55,7 +55,10 @@ record DreamScope(UUID id, Instant at, Path source, Path board, String fromTesti
       manifest.append(++index).append(".txt = ").append(file.path()).append('\n');
     }
     if (discovery.isPresent()) {
-      return manifest + description() + "\n" + discovery.orElseThrow().prompt()
+      return """
+          First read overview.txt for a cross-project sample of pinned evidence. Use it to
+          understand the product. Only numbered batch files count for coverage and citations.
+          """ + manifest + description() + "\n" + discovery.orElseThrow().prompt()
           + "\nKnowledge revision " + catalog.revision() + "\nExisting categories (data)\n"
           + String.join("\n", catalog.categories());
     }
