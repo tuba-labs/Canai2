@@ -43,10 +43,10 @@ final class MemoryCache {
       LessonCache lessons, ReviewCache reviews,
       List<KnowledgePublicationDbo> publications, CategoryAliases aliases) {
     this.aliases = aliases;
-    this.memories = aliases.targets().isEmpty() ? Map.copyOf(memories) : memories.entrySet()
-        .stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
+    this.memories = aliases.equals(CategoryAliases.NONE) ? Map.copyOf(memories)
+        : memories.entrySet().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
             entry -> aliases.product(entry.getValue())));
-    this.savedCategories = List.copyOf(savedCategories);
+    this.savedCategories = aliases.selection(savedCategories);
     this.instructions = Map.copyOf(instructions);
     this.colors = Map.copyOf(colors);
     this.lessons = lessons.resolve(aliases);
@@ -93,7 +93,10 @@ final class MemoryCache {
         .distinct().sorted();
     final Stream<String> advice = lessons.visible().values().stream()
         .flatMap(lesson -> lesson.categories().stream());
-    Stream.of(savedCategories.stream(), configured, products, advice,
+    final Stream<String> survivors = aliases.byId().entrySet().stream()
+        .filter(entry -> !entry.getKey().equals(entry.getValue().id().toString()))
+        .map(entry -> entry.getValue().name());
+    Stream.of(savedCategories.stream(), configured, products, advice, survivors,
         aliases.targets().values().stream()).flatMap(stream -> stream).map(aliases::canonical)
         .forEach(name -> names.putIfAbsent(MemoryCategoryName.key(name), name));
     return names.values().stream().sorted().toList();

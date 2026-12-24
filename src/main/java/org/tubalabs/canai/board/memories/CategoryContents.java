@@ -11,8 +11,9 @@ import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 
 /** One category as reviewed, including entries filed under earlier merged names. */
-public record CategoryContents(String name, List<MemoryDbo> products, List<LessonDbo> lessons,
-                               List<String> aliases, String instructions, CardTint color) {
+public record CategoryContents(UUID id, String name, List<MemoryDbo> products,
+                               List<LessonDbo> lessons, List<String> aliases,
+                               String instructions, CardTint color) {
   private static final ObjectMapper JSON = new ObjectMapper();
 
   static CategoryContents from(MemoryCache cache, String name) {
@@ -28,7 +29,8 @@ public record CategoryContents(String name, List<MemoryDbo> products, List<Lesso
         .filter(item -> includes(item.categories(), key)).toList();
     final CategoryInstructionsDbo document = cache.instructions().getOrDefault(key,
         new CategoryInstructionsDbo(name, ""));
-    return new CategoryContents(name, products, lessons, aliases, document.markdown(),
+    return new CategoryContents(cache.aliases().primary(name).orElse(null), name,
+        products, lessons, aliases, document.markdown(),
         cache.colors().get(key));
   }
 

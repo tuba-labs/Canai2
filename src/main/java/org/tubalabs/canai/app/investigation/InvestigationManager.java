@@ -15,6 +15,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -33,6 +34,7 @@ import org.tubalabs.canai.integration.ai.preparation.Preparation;
 public class InvestigationManager {
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
+  private final BoardMemoryManager memories;
   private final BoardSettingsManager settings;
   private final InvestigationRunner runner;
   private final InvestigationLogs logs;
@@ -46,6 +48,7 @@ public class InvestigationManager {
     final Path path = boards.sourceCheckoutDirectory(board);
     if (!stores.containsKey(path)) {
       final InvestigationStore opened = new InvestigationStore(path);
+      opened.resolveCategoriesWith(() -> memories.aliases(board));
       opened.exchanges().onAnswer(turn -> alerts.answer(board, turn));
       stores.put(path, new InvestigationStores(opened,
           new InvestigationStore(path.getParent(), true)));

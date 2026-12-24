@@ -6,7 +6,9 @@ export function bindCategory(label) {
   label.setAttribute("aria-expanded", "false");
   label.onclick = () => {
     const draft = label.dataset;
-    open(label, "Category details", "?draft=" + encodeURIComponent(draft.name), (dialog, data) => {
+    const reference = draft.categoryId || draft.name;
+    open(label, "Category details", "?draft=" + encodeURIComponent(reference), (dialog, data) => {
+      label.textContent = "Category · " + data.selected.name;
       const compare = element("div", "", "category-compare");
       compare.append(values("Saved · " + data.selected.name, data.selected.instructions, data.color));
       if (draft.instructions !== data.selected.instructions || draft.color !== data.color) {
@@ -33,8 +35,8 @@ export function categoryRequest(turn, post) {
         if (await post("category", fields, message => error.textContent = message)) {
           if (change.action === "MERGE") {
             const retired = fields.survivor === data.selected.name ? data.other.name : data.selected.name;
-            const message = element("p", "Moved entries and ticket links to " + fields.survivor +
-              ". Permanently deleted " + retired + " and its aliases.", "chat-info");
+            const message = element("p", "Existing links now resolve to " + fields.survivor +
+              ". Permanently deleted " + retired + " and its name aliases.", "chat-info");
             message.setAttribute("role", "status");
             dialog.replaceChildren(message, button("Close", () => dialog.close()));
           } else {
@@ -141,8 +143,8 @@ function compare(dialog, data, change, apply, fields) {
   }
   columns.append(values("Saved · " + other.name, other.instructions, otherColor));
   dialog.append(contents(selected), contents(other),
-    element("p", "All entries and ticket links move to the surviving category. " +
-      "The other category and its aliases are permanently deleted."));
+    element("p", "Existing UUID references stay in place and resolve to the surviving category. " +
+      "The other category and its name aliases are permanently deleted."));
   const label = element("label", "Surviving name");
   const survivor = element("select");
   for (const item of [selected, other]) survivor.add(new Option(item.name, item.name));

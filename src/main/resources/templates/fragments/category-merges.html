@@ -29,8 +29,8 @@
           <option th:value="${item.recommended()}" th:text="${item.recommended()}"></option>
           <option th:value="${item.other()}" th:text="${item.other()}"></option>
         </select>
-        <p class="settings-note">All entries and ticket links move to the category you keep.
-          The other category and its aliases are permanently deleted.</p>
+        <p class="settings-note">Existing UUID references stay in place and resolve to the category you keep.
+          The other category and its name aliases are permanently deleted.</p>
       </div>
     </div>
     <div class="settings-row" th:if="${review.conflict()}">

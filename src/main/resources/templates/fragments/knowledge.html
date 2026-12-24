@@ -186,13 +186,37 @@
         </a>
       </nav>
     </div>
-    <div th:if="${selected != null}">
-      <h2 th:text="${selected.category()}"></h2>
+    <div th:if="${selected != null}" th:with="categoryId=${identities.reference(selected.category())}">
+      <div class="category-heading">
+        <h2 th:text="${selected.category()}"></h2>
+        <button id="rename-category" th:unless="${knowledgeDisabled == true}" type="button"
+                class="secondary-action" aria-haspopup="dialog" hidden>Rename</button>
+      </div>
+      <dialog th:unless="${knowledgeDisabled == true}" id="category-rename" aria-labelledby="rename-category-title">
+        <form method="post" th:action="@{/r/{id}/knowledge/categories/rename(id=${board.id})}">
+          <input type="hidden" name="token" th:value="${token}">
+          <input type="hidden" name="category" th:value="${selected.category()}">
+          <input type="hidden" name="categoryId" th:value="${categoryId}">
+          <h2 id="rename-category-title">Rename category</h2>
+          <label class="settings-label" for="rename-name">Category name</label>
+          <div class="settings-control">
+            <input id="rename-name" type="text" name="name" required autofocus
+                   pattern="[^,]*[^,\s][^,]*" th:value="${selected.category()}"
+                   aria-describedby="rename-error">
+            <p id="rename-error" class="settings-note field-error" role="alert" hidden></p>
+          </div>
+          <div class="settings-actions">
+            <button type="button" class="secondary-action">Cancel</button>
+            <button type="submit" class="primary-action">Rename</button>
+          </div>
+        </form>
+      </dialog>
       <form class="settings-editor knowledge-editor" id="category-editor" method="post"
             th:action="@{/r/{id}/knowledge/categories(id=${board.id})}"
             th:attr="data-investigations=@{/r/{id}/investigations(id=${board.id})}">
         <input type="hidden" name="token" th:value="${token}">
         <input type="hidden" name="ticketToken" th:value="${token}">
+        <input type="hidden" name="categoryId" th:value="${categoryId}">
         <input type="hidden" name="category" th:value="${selected.category()}">
         <a class="category-current" target="_blank" rel="noopener"
            th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${selected.category()})}">Compare saved values in a new tab</a>
@@ -248,6 +272,8 @@
           <input type="hidden" name="category" th:value="${selected.category()}">
           <input type="hidden" name="revision" th:value="${selected.revision()}">
           <input type="hidden" name="expectedColor" th:value="${expectedColor}">
+          <input type="hidden" name="categoryId" th:value="${categoryId}">
+          <input type="hidden" name="destinationId">
           <h2 id="merge-title" th:text="|Merge and delete “${selected.category()}”?|"></h2>
           <div class="settings-row">
             <label class="settings-label" for="merge-target">Merge into</label>
@@ -256,12 +282,13 @@
                       aria-describedby="merge-help">
                 <option value="">Choose a category</option>
                 <option th:each="item : ${categories}" th:unless="${item == selected}"
-                        th:value="${item.category()}" th:text="${item.category()}"></option>
+                        th:value="${item.category()}" th:text="${item.category()}"
+                        th:attr="data-id=${identities.reference(item.category())}"></option>
               </select>
             </div>
           </div>
-          <p id="merge-help">All entries and ticket links move to the chosen category, which keeps
-            its settings. The current category and its aliases are permanently deleted.</p>
+          <p id="merge-help">The chosen category keeps its settings. Existing UUID references stay
+            in place and resolve to it. The current category and its name aliases are permanently deleted.</p>
           <div class="settings-actions">
             <button type="button" class="secondary-action">Cancel</button>
             <button type="submit" class="primary-action">Merge and delete</button>

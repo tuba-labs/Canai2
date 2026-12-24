@@ -22,12 +22,90 @@ if (merge) {
     merge.querySelector("form").reset();
     merge.showModal();
   };
+  merge.querySelector("form").onsubmit = event => {
+    const { destination, destinationId } = event.target.elements;
+    destinationId.value = destination.selectedOptions[0].dataset.id;
+  };
   merge.querySelector("button[type=button]").onclick = () => merge.close();
 }
 
 const editor = document.getElementById("category-editor");
 const create = document.getElementById("category-create");
 if (create) bindCategoryCreation(create);
+const rename = document.getElementById("category-rename");
+if (rename) bindRename(rename);
+
+function bindRename(dialog) {
+  const open = document.getElementById("rename-category");
+  const input = dialog.querySelector("#rename-name");
+  const error = dialog.querySelector("#rename-error");
+  const form = input.form;
+  function message(text) {
+    error.textContent = text;
+    error.hidden = !text;
+    input.setAttribute("aria-invalid", String(!!text));
+    if (text) input.focus();
+  }
+  open.hidden = false;
+  open.onclick = () => {
+    input.value = form.elements.category.value;
+    message("");
+    dialog.showModal();
+    input.select();
+  };
+  dialog.querySelector("button[type=button]").onclick = () => dialog.close();
+  dialog.onclose = () => open.focus();
+  input.oninput = () => message("");
+  input.oninvalid = event => {
+    event.preventDefault();
+    message(input.value.includes(",") ? "Enter one name without commas." : "Enter a category name.");
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (form.inert) return;
+    form.inert = true;
+    const uncertain = "Could not confirm the rename. Check the category list before trying again.";
+    try {
+      const response = await mutate(form.getAttribute("action"), {
+        method: "POST", body: new URLSearchParams(new FormData(form)),
+        progress: "Renaming category...", trigger: input
+      });
+      const name = await response.text();
+      if (!response.ok || !response.headers.get("content-type")?.startsWith("text/plain")) {
+        message([400, 409].includes(response.status) && name ? name : uncertain);
+        return;
+      }
+      updateCategory(name);
+      dialog.close();
+    } catch {
+      message(uncertain);
+    } finally {
+      form.inert = false;
+      if (dialog.open) input.focus();
+    }
+  };
+}
+
+function updateCategory(name) {
+  const selected = document.querySelector(".knowledge-list [aria-current]");
+  selected.querySelector("span").textContent = name;
+  document.querySelector(".category-heading h2").textContent = name;
+  for (const form of [editor, rename.querySelector("form"), merge?.querySelector("form")]) {
+    if (form) form.elements.category.value = name;
+  }
+  if (merge) merge.querySelector("h2").textContent = "Merge and delete “" + name + "”?";
+  for (const link of [selected, ...document.querySelectorAll(".category-current, .category-delete")]) {
+    const url = new URL(link.href);
+    url.searchParams.set("category", name);
+    link.href = url;
+  }
+  const list = selected.parentElement;
+  const items = Array.from(list.children);
+  items.sort((a, b) => a.firstElementChild.textContent.localeCompare(b.firstElementChild.textContent));
+  list.append(...items);
+  selected.scrollIntoView({ block: "nearest", container: "nearest" });
+  history.replaceState(history.state, "", selected.href);
+}
 
 function categoryChanged() {
   if (!editor) return !!document.getElementById("unsaved-category");

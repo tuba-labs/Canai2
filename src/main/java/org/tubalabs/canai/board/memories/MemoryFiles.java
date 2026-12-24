@@ -164,6 +164,10 @@ final class MemoryFiles {
     physical.put(file, target);
   }
 
+  CategoryRegistry registry() throws IOException {
+    return new CategoryRegistry(new RepositoryFiles(root), directory.resolve(".categories"));
+  }
+
   CategoryRemovalFiles removals() throws IOException {
     return new CategoryRemovalFiles(new RepositoryFiles(root),
         directory.resolve(".categories/removal.yml"), this);

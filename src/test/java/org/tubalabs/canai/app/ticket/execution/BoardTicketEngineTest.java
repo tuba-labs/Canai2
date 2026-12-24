@@ -3518,6 +3518,15 @@ class BoardTicketEngineTest {
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void continuesImplementationWhenACategoryIsMergedDuringTheCall(boolean empty) throws IOException {
+    changedDuringCall(empty, false);
+  }
+
+  @Test
+  void keepsThePromptIdentityAfterRenameAndNameReuse() throws IOException {
+    changedDuringCall(true, true);
+  }
+
+  private void changedDuringCall(boolean empty, boolean rename) throws IOException {
     currentContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
@@ -3529,13 +3538,22 @@ class BoardTicketEngineTest {
     }
     catalog.createCategory("Testing");
     store.categories().add(id, "Testing", "Tester");
-    catalog.createCategory("Locations");
+    final UUID original = catalog.aliases().primary("Regions").orElseThrow();
+    if (!rename) {
+      catalog.createCategory("Locations");
+    }
     store.categories().add(id, "Regions", "Tester");
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.prompt()).contains("Regions");
       final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
-      catalog.mergeCategory("Regions", "", "", "Locations");
+      if (rename) {
+        catalog.renameCategory(original, "Regions", "Locations");
+        catalog.createCategory("Regions");
+        assertThat(catalog.aliases().reference("Regions")).isNotEqualTo(original.toString());
+      } else {
+        catalog.mergeCategory("Regions", "", "", "Locations");
+      }
       assertThat(refresh(exchange)).startsWith("READY");
       assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
       return completed(published(SUPPORTED, HEAD));
@@ -3549,7 +3567,9 @@ class BoardTicketEngineTest {
     assertThat(memories.suggestionsForBoard(board).pending(id).getFirst().categories(true))
         .containsExactly("Locations");
     catalog.refresh();
-    assertThat(catalog.listCategories()).containsExactly("Locations", "Testing");
+    assertThat(catalog.listCategories()).containsExactlyElementsOf(rename
+        ? List.of("Locations", "Regions", "Testing") : List.of("Locations", "Testing"));
+    assertThat(store.categories().find(id, "Regions")).isEmpty();
     assertThat(memories.lessonsForBoard(board).byCategory("Locations")).hasSize(1);
   }
 

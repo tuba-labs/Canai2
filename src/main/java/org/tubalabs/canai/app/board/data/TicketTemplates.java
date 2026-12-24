@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.template.TemplateSnapshot;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
@@ -78,7 +79,17 @@ public class TicketTemplates {
     if (!snapshot.files().regular(snapshot.header())) {
       throw new IllegalArgumentException("Template unavailable. Refresh the list.");
     }
-    return snapshot.read();
+    final TicketTemplate saved = snapshot.read();
+    if (saved.categories().isEmpty()) {
+      return saved;
+    }
+    final CategoryAliases index = memories.forBoard(board).aliases();
+    final List<String> ids = saved.categories().stream().map(index::original)
+        .map(value -> index.byId().containsKey(value) ? value : index.reference(value)).toList();
+    if (!ids.equals(saved.categories())) {
+      snapshot.bindCategories(saved.fields().revision(), ids);
+    }
+    return categories(saved, index.selection(ids));
   }
 
   public TicketTemplate available(BoardBaseDbo board, UUID id) throws IOException {
@@ -113,9 +124,16 @@ public class TicketTemplates {
       throw new IllegalArgumentException("Use a different template name.");
     }
     final TemplateSnapshot snapshot = checked(board, fields.id(), previous);
-    snapshot.save(template);
+    snapshot.save(template.categories().isEmpty() ? template
+        : categories(template, memories.forBoard(board).aliases()
+            .references(template.categories())));
     cached.remove(board.id());
     previous.ifPresent(revision -> discard(snapshot, revision));
+  }
+
+  private static TicketTemplate categories(TicketTemplate template, List<String> values) {
+    return new TicketTemplate(template.fields().toBuilder().categories(values.size()).build(),
+        template.goals(), values);
   }
 
   public synchronized void delete(BoardBaseDbo board, UUID id, UUID revision) throws IOException {

@@ -40,7 +40,7 @@ final class MemoryFile {
   }
 
   static String write(MemoryDbo memory) {
-    return MemoryCategoryName.single(memory.category()) + "\n" + memory.memory();
+    return String.join(", ", memory.category()) + "\n" + memory.memory();
   }
 
   private static String category(String category) {
