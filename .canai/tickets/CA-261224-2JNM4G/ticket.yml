@@ -1,9 +1,8 @@
 id: "CA-261224-2JNM4G"
-version: 7
+version: 9
 title: "Require schema-validated AI results and make knowledge lookups optional"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T11:57:49.2019323Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "SEQUENTIAL"

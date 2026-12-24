@@ -1,0 +1,14 @@
+ticketId: "CA-261224-2JNM4G"
+id: "f7056a1f-31d4-3a27-981b-c58f712d5559"
+source: "859974884ec245ba5fe55dbed8347ce4b2c2643d"
+inputs:
+  sourceBranch: "canai/CA-261224-2JNM4G"
+  source: "859974884ec245ba5fe55dbed8347ce4b2c2643d"
+  targetBranch: "test"
+  target: "3458e016d445ecfa2761311a604d9377dda8c2e8"
+verified: "6c2956eecfe5fe4314d624793e1bac60d859dc44"
+reportExchange: "14562ba6-28e3-406e-bc08-4318146096bf"
+implementation:
+  exchange: "14562ba6-28e3-406e-bc08-4318146096bf"
+  source: "859974884ec245ba5fe55dbed8347ce4b2c2643d"
+publicationIteration: 1

@@ -1,0 +1,1 @@
+When testing advances to a new revision, Canai requires reassessment: affected goal results must be rechecked, and still-valid evidence may be reused.

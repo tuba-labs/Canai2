@@ -1,0 +1,10 @@
+ticketId: "CA-261224-2JNM4G"
+id: "4b08c9e3-7903-40ae-a9fc-5685856bb0f5"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "14562ba6-28e3-406e-bc08-4318146096bf"
+interval:
+  startMs: 1110044
+  endMs: 1133442
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

@@ -1,0 +1,1 @@
+A successful Sequential batch can queue the next batch from its structured result without reporting a failure.
