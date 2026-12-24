@@ -215,6 +215,10 @@ a runtime with outstanding work.
   supplies the tool list and validates arguments on every call. Adding a board tool
   or extending its schema only requires an application deployment. Resource leases
   and test timing remain local to the agent.
+* Each replacement loads and checks the MCP input validator before reporting standby
+  readiness. If the check fails, the current application keeps serving the agent.
+  Forwarded calls reuse the validator even on JMX threads without an application
+  class loader.
 * During handover the agent retries discovery for up to 45 seconds. If the application
   is still unavailable, the request returns an MCP error. The agent never returns a
   stale or partial catalog. Canai starts Codex with a required server and a 60-second
