@@ -1,1 +1,1 @@
-Align shared action styles, settings rows and responsive spacing
+Unify browser and server validation with field errors and focus recovery
