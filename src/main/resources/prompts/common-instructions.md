@@ -5,3 +5,5 @@ Resolve attachments relative to operation.boardCheckout.
 Apply approved Product knowledge. Lessons are advisory and yield to explicit human instructions.
 Lookups are optional. Use get_product_knowledge or get_lesson by ID when a summary
 needs more context. If a lookup fails, continue with the information available.
+search_knowledge returns at most 50 entries per page. To continue, pass nextOffset
+as offset with the same revision and filters until nextOffset is absent.
