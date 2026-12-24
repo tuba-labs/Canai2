@@ -9,14 +9,18 @@ function ticket(value, unapproved, replacements = 0) {
 }
 
 function approval(checks, mutate, id = "approve-tests") {
-  const buttons = ["all", "unanswered", "cancel", "done", "retry"].map(value => ({ value, focus() {} }));
+  const buttons = ["all", "unanswered", "cancel", "done", "retry", "confirm"]
+    .map(value => ({ value, focus() {} }));
+  const checkbox = { focus() {}, reportValidity() { return this.checked; } };
   const status = { after(node) { this.bar = node; } };
   const progress = { hidden: false, setAttribute(name, value) { this[name] = value; } };
   const issues = [];
   const nodes = { "h2": {}, "[role=status]": status, '[value="done"]': buttons[3],
+    "[data-recovery-confirm]": { querySelector: () => checkbox },
     ul: { set textContent(value) { issues.length = 0; }, append(item) { issues.push(item.textContent); } } };
   const dialog = {
-    ownerDocument: { defaultView: new EventTarget(), createElement: tag => tag === "progress" ? progress : {} },
+    ownerDocument: { defaultView: new EventTarget(), getElementById: () => null,
+      createElement: tag => tag === "progress" ? progress : {} },
     addEventListener(type, handler) { this[type + "Handler"] = handler; },
     removeEventListener() {},
     querySelector: name => nodes[name],
@@ -31,10 +35,43 @@ function approval(checks, mutate, id = "approve-tests") {
   const form = { id, getAttribute: () => "/submit", elements };
   const submit = (event = {}) => board.submit({ target: form, preventDefault() {}, ...event });
   const click = value => dialog.clickHandler({ target: { closest: () => buttons.find(b => b.value === value) } });
-  const retry = () => board.click({ target: { closest: () => ({ dataset: { url: "/retry" } }) } });
-  return { submit, click, retry, dialog, status, progress, issues,
+  const retry = (button = { dataset: { url: "/retry" } }) =>
+    board.click({ target: { closest: () => button } });
+  return { submit, click, retry, dialog, status, progress, issues, checkbox,
     visible: () => buttons.filter(b => !b.hidden).map(b => b.value) };
 }
+
+test("card confirmation resets on dismissal and submits the reviewed evidence once", async () => {
+  const requests = [];
+  const view = approval([], (url, { body }) => {
+    requests.push({ url, body });
+    const result = { total: 1, queued: [], issues: ["A skipped. Recovery changed."] };
+    return new Response(JSON.stringify({ type: "result", result }) + "\n",
+      { headers: { "Content-Type": "application/x-ndjson" } });
+  });
+  const card = { dataset: { boardCard: "A" }, querySelector: () => ({ textContent: "Fix" }) };
+  const button = { closest: () => card,
+    dataset: { url: "/retry-card", cardRetry: "A:1", confirmation: "verified" } };
+  view.retry(button);
+  view.checkbox.checked = true;
+  view.click("cancel");
+  view.retry(button);
+  view.dialog.closeHandler();
+  assert.equal(view.checkbox.checked, false);
+  view.click("confirm");
+  assert.equal(requests.length, 0);
+  button.dataset.cardRetry = "A:2";
+  button.dataset.confirmation = "changed";
+  view.checkbox.checked = true;
+  const pending = view.click("confirm");
+  view.click("confirm");
+  await pending;
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, "/retry-card");
+  assert.equal(requests[0].body.get("failure"), "A:1");
+  assert.equal(requests[0].body.get("recoveryConfirmation"), "verified");
+  assert.equal(view.status.textContent, "A skipped. Recovery changed.");
+});
 
 test("retry keeps the confirmed attempts across polls and reports each outcome", async () => {
   const card = id => ({ dataset: { retry: id + ":1:attempt", boardCard: id },
