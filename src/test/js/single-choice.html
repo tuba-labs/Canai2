@@ -34,16 +34,16 @@
     <select aria-label="Local filter"><option>A</option><option>B</option></select>
   </form>
   <form id="selection">
-    <div class="segments" role="radiogroup" id="category" aria-label="Category"></div>
+    <select id="category" name="Category" aria-label="Category"></select>
     <div class="segments" role="radiogroup" id="model" aria-label="Model"></div>
     <div class="segments" role="radiogroup" id="harness" aria-label="Harness"></div>
-    <div class="segments" role="radiogroup" id="work" aria-label="Work type"></div>
+    <select id="work" name="Work type" aria-label="Work type"></select>
     <div class="segments" role="radiogroup" id="effort" aria-label="Effort"></div>
   </form>
   <output></output>
 </main>
 <script type="module">
-  import { choiceInput, choiceValue, renderChoice } from "/single-choice.js";
+  import { choiceInput, choiceValue, renderAdaptiveChoice, renderChoice } from "/single-choice.js";
   import { filters } from "/dashboard-filters.js";
 
   const editor = document.getElementById("editor");
@@ -69,11 +69,18 @@
   let changes = 0;
   editor.onchange = () => changes++;
   source.options[4].textContent = "Long label " + "x".repeat(130);
-  let answer = renderChoice(source);
+  for (let count = 2; count <= 6; count++) {
+    const dropdown = source.cloneNode(true);
+    dropdown.length = count + 1;
+    check(renderChoice(dropdown) === dropdown && !choiceValue(dropdown)
+      && dropdown.validity.valueMissing, "Keep dropdown with " + count + " choices");
+  }
+  const segmented = (select, previous) => renderChoice(select, { previous, segmented: true });
+  let answer = segmented(source);
   checkSegments(answer);
-  const defaults = renderChoice(origin);
-  const lock = renderChoice(locked);
-  renderChoice(local);
+  const defaults = segmented(origin);
+  const lock = segmented(locked);
+  segmented(local);
   check(answer.querySelectorAll("label > input[type=radio][name=answer]").length === 6
     && answer.matches(".segments[role=radiogroup]")
     && document.getElementById(answer.getAttribute("aria-labelledby")).textContent === "Answer",
@@ -82,10 +89,10 @@
     "Unanswered prompt");
   check(choiceValue(defaults) === "" && defaults.querySelectorAll("input").length === 2,
     "Count inherited empty value");
-  check(renderChoice(large) === large, "Count hidden and disabled choices before filtering");
+  check(renderAdaptiveChoice(large) === large, "Count hidden and disabled choices before filtering");
   const filtered = large.cloneNode(true);
   filtered.length = 2;
-  check(renderChoice(filtered, large, 7).matches("select"), "Keep larger list");
+  check(renderAdaptiveChoice(filtered, large, 7).matches("select"), "Keep larger list");
   check(lock.querySelectorAll("input:disabled").length === 2 && choiceValue(lock) === "B",
     "Locked group");
   check([...new FormData(editor).keys()].join() === "origin,large", "Only submitted fields");
@@ -96,37 +103,41 @@
   checkSegments(answer);
   check(third.dataset.note === "third" && third.getAttribute("aria-describedby") === "help",
     "Choice metadata and help");
-  answer = renderChoice(source, answer);
+  answer = segmented(source, answer);
   checkSegments(answer);
   check(choiceInput(answer) === document.activeElement && choiceValue(answer) === "three",
     "Keep selection and keyboard focus on refresh");
   source.add(new Option("Six", "six"), source.options[6]);
-  answer = renderChoice(source, answer);
+  answer = segmented(source, answer);
+  check(answer.elements.length === 7 && choiceInput(answer) === document.activeElement,
+    "Explicit segments stay segmented as options change");
+  answer = renderChoice(source, { previous: answer });
   check(answer.matches("select") && answer.value === "three" && answer === document.activeElement,
     "Six choices plus Other");
   source.remove(6);
-  answer = renderChoice(source);
+  check(renderChoice(source) === answer, "Keep dropdown after removal");
+  answer = segmented(source);
   check(editor.checkValidity() && changes === 1 && choiceInput(answer) === document.activeElement
     && new FormData(editor).getAll("answer").join() === "three", "One value and one change");
   defaults.querySelector('[value="custom"]').click();
   editor.reset();
   check(choiceValue(answer) === null && new FormData(editor).getAll("origin").length === 1
     && choiceValue(defaults) === "", "Reset prompt and default");
-  answer = renderChoice(source, answer);
+  answer = segmented(source, answer);
   check(choiceValue(answer) === null, "Refresh must not resurrect a previous answer");
-  const selected = new Map([["Category", "Second"]]);
-  filters({Category: ["First", "Second"]}, selected);
-  const category = document.getElementById("category");
-  checkSegments(category);
-  category.style.width = "220px";
-  choiceInput(category).focus();
-  filters({Category: ["Second", "Third", "Fourth", "Fifth", "Sixth", "x".repeat(70)]}, selected);
-  checkSegments(category);
-  check(category.lastElementChild.offsetTop > category.firstElementChild.offsetTop,
+  const selected = new Map([["Harness", "Second"]]);
+  filters({Harness: ["First", "Second"]}, selected);
+  const harness = document.getElementById("harness");
+  checkSegments(harness);
+  harness.style.width = "220px";
+  choiceInput(harness).focus();
+  filters({Harness: ["Second", "Third", "Fourth", "Fifth", "Sixth", "x".repeat(70)]}, selected);
+  checkSegments(harness);
+  check(harness.lastElementChild.offsetTop > harness.firstElementChild.offsetTop,
     "Exercise multiple rows");
-  check(choiceInput(category) === document.activeElement
-    && new FormData(category.closest("form")).getAll("Category").join() === "Second",
-    "Preserve Dashboard selection");
+  check(choiceInput(harness) === document.activeElement
+    && new FormData(harness.closest("form")).getAll("Harness").join() === "Second",
+    "Preserve segmented Dashboard selection");
   checkSegments(answer);
   result.textContent = "Passed";
 </script>

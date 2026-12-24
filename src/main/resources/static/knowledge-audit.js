@@ -1,6 +1,6 @@
 import { clearSubmission } from "./form-errors.js";
 import { defaultKnowledgeSummary } from "./knowledge-text.js";
-import { choiceValue, renderChoice } from "./single-choice.js";
+import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 const audit = document.querySelector(".knowledge-audit");
 const progress = audit?.querySelector("[data-progress]");
@@ -153,7 +153,7 @@ function bindDecisions() {
       candidates.sort((a, b) => a.label.localeCompare(b.label));
       for (const item of candidates) select.add(new Option(item.label, item.id));
       if (targets.has(row.dataset.merge)) select.value = row.dataset.merge;
-      destination = renderChoice(select, destination, candidates.length, select.value);
+      destination = renderAdaptiveChoice(select, destination, candidates.length, select.value);
     }
     edit();
     const focus = dialog.querySelector(removing ? "[data-cancel]" : "h2");

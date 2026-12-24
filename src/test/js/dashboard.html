@@ -16,8 +16,12 @@
     id: "review-" + i, start: hour, end: hour + 1000, ...result,
     dimensions: {work: "INSTRUCTION_COMPATIBILITY", model: "Example"}
   }));
+  const choices = {
+    Category: ["First", "Second"], "Work type": ["IMPLEMENTATION", "TEST_FEATURE"],
+    Harness: ["Local"], Model: ["Example"], Effort: ["HIGH"]
+  };
   const snapshot = {
-    from: 0, to: 7 * hour, at: 7 * hour, executions: [0, hour], choices: {},
+    from: 0, to: 7 * hour, at: 7 * hour, executions: [0, hour], choices,
     groups: {Category: {First: totals}, Model: {Second: totals}}, totals,
     dreaming: [], resources: {}, trend: {}, tools: {}, internal: {}, skills: {}
   };
@@ -39,6 +43,39 @@
       && $("#group").querySelectorAll("label > input[name=group]").length === 5, "Group defaults");
   $('#group [value="Model"]').click();
   check(calls.length === 1 && $("#breakdown").textContent.includes("Second"), "Local grouping");
+  check($("#selection .segments [name=range]:checked").value === "7d"
+    && ["harness", "model", "effort"].every(id => $("#" + id + ".segments input:checked").value === ""),
+    "Segmented period and engine filters");
+  const category = $("select#category");
+  const work = $("select#work");
+  for (const filter of [category, work]) {
+    check(filter.labels[0].textContent === filter.name && filter.options.length === 3
+      && filter.selectedOptions[0].text === "All" && filter.value === "", "Named dropdown with All");
+  }
+  const change = async (filter, value) => {
+    const before = calls.length;
+    filter.focus();
+    filter.value = value;
+    filter.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    const params = calls.at(-1).searchParams;
+    check(calls.length === before + 1 && params.getAll(filter.name).length === 1
+      && params.get(filter.name) === value && filter === document.activeElement
+      && filter.value === value, "Refresh " + filter.name);
+    return params;
+  };
+  choices.Category = ["Second", "Third", "Fourth", "Fifth", "Sixth", "x".repeat(100)];
+  await change(category, "Second");
+  check(category.options.length === 7 && work.options[2].text === "Test feature", "Labels and growth");
+  choices.Category = [];
+  choices["Work type"] = ["SEQUENTIAL", "MAINTENANCE"];
+  const params = await change(work, "TEST_FEATURE");
+  check(category.options.length === 2 && category.value === "Second"
+    && params.get("Category") === "Second"
+    && [...work.options].map(option => option.value).join() === ",SEQUENTIAL,MAINTENANCE,TEST_FEATURE",
+    "Keep selected filters missing from refreshed choices");
+  await change(category, "");
+  check(category.options.length === 1 && work.value === "TEST_FEATURE", "Clear one filter");
   $("#inspect").focus();
   $("#inspect").click();
   check(document.activeElement === $("#execution-title")
@@ -92,6 +129,8 @@
   $("#selection").reset();
   await tick();
   check($("#from").disabled && !$("#to").ariaInvalid
-      && !calls.at(-1).searchParams.has("from"), "Reset");
+      && !calls.at(-1).searchParams.has("from") && !work.value
+      && calls.at(-1).searchParams.get("Work type") === ""
+      && calls.at(-1).searchParams.get("Category") === "", "Reset");
   $("output").textContent = "Passed";
 </script>

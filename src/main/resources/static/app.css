@@ -3194,8 +3194,6 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   border-inline-start: 1px solid var(--line);
 }
 .ticket-editor-sidebar .settings-control { width: 100%; }
-#ticket-type.segments label, #ticket-priority.segments label { gap: .45rem; }
-#ticket-priority.segments label:has(:checked) .ticket-priority-icon { color: inherit; }
 @supports (appearance: base-select) {
   select:is(#ticket-priority, #ticket-type),
   select:is(#ticket-priority, #ticket-type)::picker(select),

@@ -1,7 +1,7 @@
 import { confirmRemoval } from "./dialogs.js";
-import { renderChoice } from "./single-choice.js";
+import { renderAdaptiveChoice } from "./single-choice.js";
 
-for (const list of document.querySelectorAll("select[data-choice]")) renderChoice(list);
+for (const list of document.querySelectorAll("select[data-choice]")) renderAdaptiveChoice(list);
 
 // An implicit submit from the title must never enable automatic publication.
 for (const form of document.querySelectorAll("[data-explicit-submit]")) {

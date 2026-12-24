@@ -1,7 +1,7 @@
 import { button, element } from "./investigation-review.js";
 import { beginRequest } from "./request-progress.js";
 import { openReview } from "./investigation-knowledge.js";
-import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+import { choiceInput, choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 import { moveDestination } from "./category-destination.js";
 import { clearFieldError, revealError, showFieldError } from "./field-errors.js";
 
@@ -171,7 +171,7 @@ function compare(dialog, data, change, apply, fields) {
     select.add(new Option(name, name, name === change.survivor, name === change.survivor));
   }
   dialog.append(label, select);
-  const survivor = renderChoice(select);
+  const survivor = renderAdaptiveChoice(select);
   const resolution = element("textarea");
   resolution.rows = 5;
   resolution.value = change.instructions ?? "";

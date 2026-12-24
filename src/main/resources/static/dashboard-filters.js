@@ -1,6 +1,6 @@
-import { renderSegments } from "./single-choice.js";
+import { choiceValue, renderSegments } from "./single-choice.js";
 
-const segments = {
+const controls = {
   Category: document.getElementById("category"),
   Harness: document.getElementById("harness"),
   Model: document.getElementById("model"),
@@ -8,28 +8,30 @@ const segments = {
   "Work type": document.getElementById("work")
 };
 
-export const dimensions = Object.keys(segments);
+export const dimensions = Object.keys(controls);
 export const pretty = value => /^[A-Z_]+$/.test(value)
     ? value.replaceAll("_", " ").toLowerCase().replace(/^./, c => c.toUpperCase()) : value;
 
-function buttons(group, name, values, chosen) {
-  const current = [...group.querySelectorAll("input")];
-  if (current.length === values.length && current.every((input, i) =>
-      input.value === values[i] && input.checked === (chosen === input.value))) {
+function update(control, name, values, chosen) {
+  const dropdown = control.matches("select");
+  const current = [...control.querySelectorAll(dropdown ? "option" : "input")];
+  if (choiceValue(control) === chosen && current.length === values.length
+      && current.every((item, i) => item.value === values[i])) {
     return;
   }
   const options = values.map(value => {
     const text = ["Effort", "Work type"].includes(name) ? pretty(value) : value;
     return new Option(text || "All", value, value === "", chosen === value);
   });
-  renderSegments(group, name, options);
+  if (dropdown) control.replaceChildren(...options);
+  else renderSegments(control, name, options);
 }
 
 export function filters(choices, selection) {
   for (const name of dimensions) {
     const chosen = selection.get(name) || "";
-    const values = new Set(choices[name]);
+    const values = new Set(["", ...(choices[name] ?? [])]);
     if (chosen) values.add(chosen);
-    buttons(segments[name], name, ["", ...values], chosen);
+    update(controls[name], name, [...values], chosen);
   }
 }

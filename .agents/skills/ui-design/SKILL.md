@@ -47,27 +47,31 @@ scrolls horizontally.
 
 ## Choice controls
 
-- For independent flags or multiple selections, keep checkboxes.
-- For a single choice, count the full option set before temporary filtering or
-  disabling. Count meaningful choices like **All** even with an empty value.
-  Exclude prompts like **Choose…**.
-- Only in read-only ticket details, pair each single-choice label with just
-  its selected value as accessible, non-interactive text. This exception to
-  the 2–6 option rule excludes radios, disabled segments and alternative choices.
-- Otherwise, with 2–6 choices, show all options in a `.segments` group. Keep
-  temporarily disabled options visible and unselectable in editable groups. Wrap each
-  native `<input type="radio">` in a label and give the radios the same `name`.
-  With 7 or more, choose the control that fits the task.
-  For example, the Investigation picker calls for six Source segments including
-  **All sources**. Field can stay a seven-choice select. Results use checkboxes.
-- Preserve the accessible group label, submitted names and values, defaults,
-  disabled states, validation and when filtering or saving runs. Keep selection
-  and keyboard focus on refresh while the choice remains available.
+- Use checkboxes for independent flags and multiple selections.
+- For a single choice, consider the task, available space and label length.
+  Never choose by option count alone. Keep the control type stable as options change.
+- Prefer native dropdowns when the selected value matters most. This includes
+  ordinary form fields, interview answers, compact layouts and filters with
+  variable or potentially long options.
+- Choose segmented radios when seeing alternatives together helps people
+  switch views frequently or compare short, meaningful options. Dashboard
+  period and the board's **All / RC / Non-RC** filter are examples. Prefer a
+  dropdown if segments wrap awkwardly, take disproportionate space or
+  distract from surrounding content.
+- In read-only ticket details, pair each label with only its selected value
+  as accessible, non-interactive text.
+- For a `.segments` group, wrap each native `<input type="radio">` in a label
+  and give the radios the same `name`. Keep temporarily disabled options
+  visible and unselectable. Support Tab, arrow keys and Space.
+- Preserve accessible labels for controls and groups, submitted names and
+  values, defaults, disabled states, validation and when filtering or saving
+  runs. Keep selection and keyboard focus on refresh while the choice remains
+  available.
 - Give every visible segment in a radio group the same width and height,
   including selected and disabled options. Size each group independently for
   its longest label. On narrow screens, let labels wrap and segments wrap
   or stack. Keep dimensions equal across rows without clipping or scrolling
-  inside the group. See the Dashboard filters
+  inside the group. See the Dashboard Harness filter
   (`board/dashboard.html`, `dashboard-filters.js`) and ticket statistics
   (`fragments/ticket-statistics.html`) for dynamic and static groups.
 

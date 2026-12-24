@@ -3,7 +3,7 @@ import { filterContext } from "./investigation-filter.js";
 import { withProgress } from "./request-progress.js";
 import { openDialog } from "./dialogs.js";
 import { clearFieldError, revealError, showFieldError } from "./field-errors.js";
-import { renderChoice } from "./single-choice.js";
+import { renderAdaptiveChoice } from "./single-choice.js";
 
 const kinds = { ticket: "Ticket", product: "Product knowledge", lesson: "Lesson",
   category: "Category", investigation: "Investigation" };
@@ -36,9 +36,9 @@ export function contextPicker(page, text) {
   const form = dialog.querySelector("form");
   const { category, source, query } = form.elements;
   for (const option of source.options) option.disabled = !!option.value;
-  const sources = renderChoice(source);
-  renderChoice(form.elements.status);
-  renderChoice(form.elements.archive);
+  const sources = renderAdaptiveChoice(source);
+  renderAdaptiveChoice(form.elements.status);
+  renderAdaptiveChoice(form.elements.archive);
   let invalid;
   let selected = new Map();
   let pending;
@@ -55,7 +55,7 @@ export function contextPicker(page, text) {
     for (const row of rows.filter(item => item.kind === "category")) {
       category.add(new Option(row.title, row.keys[0]));
     }
-    renderChoice(category);
+    renderAdaptiveChoice(category);
     for (const option of sources.querySelectorAll("input, option")) {
       option.disabled = !!option.value && !rows.some(row => row.kind === option.value);
     }

@@ -1,6 +1,6 @@
 import { engineChoices } from "./engine-choices.js";
 import { openDialog } from "./dialogs.js";
-import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+import { choiceInput, choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 import { clearFieldError } from "./field-errors.js";
 import { element, button } from "./investigation-review.js";
 
@@ -25,7 +25,7 @@ export function setupOrder(dialog, suggest, submit) {
       skip.checked ? (auto ? "Plan now" : "Draft now")
         : auto ? "Prepare plan" : single ? "Prepare draft" : "Prepare drafts";
   }
-  const selector = form.elements.template && renderChoice(form.elements.template);
+  const selector = form.elements.template && renderAdaptiveChoice(form.elements.template);
   const selectedTemplate = () => selector?.selectedOptions?.[0]?.dataset
     ?? selector?.querySelector("input:checked")?.dataset ?? {};
   const warning = dialog.querySelector("#order-yolo-warning");

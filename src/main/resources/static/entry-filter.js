@@ -1,5 +1,5 @@
 import { beginRequest } from "./request-progress.js";
-import { choiceValue, renderChoice } from "./single-choice.js";
+import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 export function bindEntryFilter(form, bindEditors) {
   const search = form.elements.text;
@@ -66,7 +66,7 @@ export function bindEntryFilter(form, bindEditors) {
   function showResults(page) {
     const filter = page.querySelector(".entry-filter");
     const categories = filter.querySelector("#knowledge-filter-category");
-    renderChoice(categories, form.querySelector("#knowledge-filter-category"),
+    renderAdaptiveChoice(categories, form.querySelector("#knowledge-filter-category"),
       undefined, choiceValue(categories));
     search.defaultValue = search.value;
     clear.hidden = filter.querySelector("a").hidden;

@@ -1,7 +1,7 @@
 import { clearFieldError } from "./field-errors.js";
-import { choiceValue, renderChoice } from "./single-choice.js";
+import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
-const provider = renderChoice(document.querySelector("#bot-provider"));
+const provider = renderAdaptiveChoice(document.querySelector("#bot-provider"));
 const token = document.querySelector("#token");
 
 function showSetup() {

@@ -42,7 +42,7 @@
 </template>
 <output></output>
 <script type="module">
-  import { renderChoice } from "/single-choice.js";
+  import { renderAdaptiveChoice } from "/single-choice.js";
 
   const result = document.querySelector("output");
   const frame = document.createElement("iframe");
@@ -60,7 +60,7 @@
   for (const node of doc.querySelectorAll("[data-long], .rewrite-comparison dd")) {
     node.textContent = "LongUnbrokenName".repeat(12);
   }
-  const model = renderChoice(q("#model"));
+  const model = renderAdaptiveChoice(q("#model"));
   const style = element => frame.contentWindow.getComputedStyle(element);
   const probe = doc.createElement("span");
   probe.style.color = "var(--green)";

@@ -1,5 +1,5 @@
 import { openDialog } from "./dialogs.js";
-import { choiceValue, renderChoice } from "./single-choice.js";
+import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 const openMenu = ".ticket-menu[open], .ticket-priority-menu[open], .selection-menu[open]";
 
@@ -10,7 +10,7 @@ document.addEventListener("click", event => {
   const dialog = template.content.querySelector("dialog").cloneNode(true);
   document.body.append(dialog);
   const form = dialog.querySelector("form");
-  const type = renderChoice(form.elements.ticketType);
+  const type = renderAdaptiveChoice(form.elements.ticketType);
   const warning = dialog.querySelector("[data-yolo-only]");
   const ready = dialog.querySelector("[data-quick-ready]");
   function showType() {

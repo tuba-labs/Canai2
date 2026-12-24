@@ -2,11 +2,11 @@ import { clearFieldError, revealError, showFieldError } from "./field-errors.js"
 import { beginModal } from "./modal-progress.js";
 import { mutate } from "./restart.js";
 import { readOperation } from "./operation-stream.js";
-import { choiceValue, renderChoice } from "./single-choice.js";
+import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 function setupPricing(form) {
   const { model: sourceList, input, cached, output } = form.elements;
-  const harness = renderChoice(form.elements.harness);
+  const harness = renderAdaptiveChoice(form.elements.harness);
   const options = Array.from(sourceList.options);
   let model = sourceList;
   let selected;
@@ -33,7 +33,7 @@ function setupPricing(form) {
     const list = sourceList.cloneNode(false);
     list.append(...options.filter(option => option.dataset.harness === choiceValue(harness)));
     list.selectedIndex = 0;
-    model = renderChoice(list, model, undefined, list.value);
+    model = renderAdaptiveChoice(list, model, undefined, list.value);
     model.addEventListener("change", selectModel);
     selectModel();
   }

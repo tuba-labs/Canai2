@@ -86,13 +86,18 @@ function segments(select, options, previous) {
   return group;
 }
 
-// Use a native select as the option source for templates and generated fields.
-// Mark only prompts with data-prompt. Hidden and disabled options still count.
-// Pass the old control on refresh and the full count when replacing a filtered list.
-export function renderChoice(select, previous = select, count, value = choiceValue(previous)) {
+// Keep the existing adaptive fields compatible, including filtered lists with a full count.
+export function renderAdaptiveChoice(select, previous = select, count, value) {
+  const total = count ?? select.querySelectorAll("option:not([data-prompt])").length;
+  return renderChoice(select, { previous, value, segmented: total >= 2 && total <= 6 });
+}
+
+// Keep native selects unless the caller explicitly requests segments. Mark prompts with data-prompt.
+export function renderChoice(select, {
+  previous = select, value = choiceValue(previous), segmented = false
+} = {}) {
   if (select.multiple) return select;
   const options = [...select.options].filter(option => !option.hasAttribute("data-prompt"));
-  const total = count ?? options.length;
   const focus = previous.contains(document.activeElement) ? document.activeElement.value : null;
   if (previous !== select) {
     if (value === null && previous.matches(".segments")) {
@@ -102,7 +107,7 @@ export function renderChoice(select, previous = select, count, value = choiceVal
       if (selected) selected.selected = true;
     }
   }
-  const control = total >= 2 && total <= 6 ? segments(select, options, previous) : select;
+  const control = segmented ? segments(select, options, previous) : select;
   if (control !== previous) {
     for (const field of previous.matches(".segments") ? previous.elements : [previous]) {
       clearFieldError(field);
