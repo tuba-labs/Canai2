@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -32,7 +33,7 @@ class CodebaseToolsTest {
         .isTrue();
     org.mockito.Mockito.verify(memory).query(board, query);
     verifyNoMoreInteractions(memory);
-    assertThat(new AgentBoardRoute().tools(board)).extracting(BoardTool::definition)
+    assertThat(new BoardTools(List.of(tools), null).tools(board)).extracting(BoardTool::definition)
         .contains(CodebaseTools.DEFINITION);
   }
 }

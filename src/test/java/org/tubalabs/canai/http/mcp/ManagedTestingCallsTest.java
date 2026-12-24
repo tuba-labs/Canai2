@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -22,13 +23,16 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.ticket.execution.TestingOperations;
+import org.tubalabs.canai.http.mcp.AgentBoardMBean.Execution;
+import org.tubalabs.canai.http.mcp.AgentBoardMBean.Request;
 
 @Timeout(10)
 class ManagedTestingCallsTest {
   private final BoardBaseDbo board = new BoardBaseDbo("demo", "Demo", "fixture", null);
   private final UUID exchange = UUID.randomUUID();
-  private final TestingTools.Call publish = new TestingTools.Call(board, exchange,
-      Optional.of("a".repeat(40)), Optional.of("b".repeat(40)), List.of(), List.of());
+  private final Execution publish = new Execution(new Request(board, Optional.empty(),
+      "publish_testing", Map.of("source", "a".repeat(40), "target", "b".repeat(40),
+          "reviewedFiles", List.of()), null), exchange);
   private final Run run = ResourceLeaseManager.service().open(board.id(), exchange,
       Duration.ofHours(1), Instant.now().plusSeconds(3600));
   private final AgentBoardMBean first = mock(AgentBoardMBean.class);
@@ -40,40 +44,40 @@ class ManagedTestingCallsTest {
   void publicationWaitsForBothTheReplacementBoardAndItsWorker() {
     final String request = AgentJson.encode(publish);
     final String receipt = "PUBLISHED " + "c".repeat(40);
-    when(first.integrate(request)).thenReturn("");
-    when(replacement.integrate(request)).thenReturn("", receipt);
+    when(first.execute(request)).thenReturn("");
+    when(replacement.execute(request)).thenReturn("", receipt);
     final ManagedTestingCalls calls = calls(millis -> {
       elapsed += millis;
       owner = elapsed < 440_000 ? Optional.empty() : Optional.of(replacement);
     });
     assertThat(calls.invoke(publish, run)).isEqualTo(receipt);
     assertThat(elapsed).isBetween(440_000L, 442_000L);
-    verify(first).integrate(request);
-    verify(replacement, times(2)).integrate(request);
+    verify(first).execute(request);
+    verify(replacement, times(2)).execute(request);
   }
 
   @Test
   void refreshCanResumeOnTheSameBoardWithoutHoldingAWritePermit() {
-    final TestingTools.Call refresh = new TestingTools.Call(board, exchange,
-        Optional.empty(), Optional.empty(), List.of(), List.of());
+    final Execution refresh = new Execution(new Request(board, Optional.empty(),
+        "refresh_testing", Map.of(), null), exchange);
     final RestartAdmission gate = new RestartAdmission();
     final TestingOperations operations = mock(TestingOperations.class);
     final AgentBoard listener = new AgentBoard(gate, id -> Optional.of(board),
-        null, null, null, operations, null, null);
+        new BoardTools(List.of(new TestingTools(operations)), null), null, operations);
     owner = Optional.of(listener);
-    when(operations.invoke(board, exchange, refresh.source(), refresh.target(), List.of(),
+    when(operations.invoke(board, exchange, Optional.empty(), Optional.empty(), List.of(),
         List.of())).thenReturn(Optional.empty(), Optional.of("READY"));
     final ManagedTestingCalls calls = calls(millis -> {
       gate.prepare();
       elapsed += millis;
     });
-    assertThat(calls.invoke(refresh, run)).isEqualTo("READY");
+    assertThat(calls.invoke(refresh, run)).contains("READY");
     assertThat(elapsed).isEqualTo(100);
   }
 
   @Test
   void lostAcknowledgementNeverReplaysTheWriteOnANewOwner() {
-    when(first.integrate(AgentJson.encode(publish))).thenAnswer(invocation -> {
+    when(first.execute(AgentJson.encode(publish))).thenAnswer(invocation -> {
       owner = Optional.of(replacement);
       throw new IllegalStateException("Disconnected after publishing");
     });
@@ -85,7 +89,7 @@ class ManagedTestingCallsTest {
   @ParameterizedTest
   @ValueSource(strings = {"PUBLISHED", "ADVANCED", "BLOCKED", "NOT_AUTHORIZED", "UNAVAILABLE"})
   void terminalRepliesReturnImmediately(String reply) {
-    when(first.integrate(AgentJson.encode(publish))).thenReturn(reply);
+    when(first.execute(AgentJson.encode(publish))).thenReturn(reply);
     assertThat(calls(millis -> elapsed += millis).invoke(publish, run)).isEqualTo(reply);
     assertThat(elapsed).isZero();
   }

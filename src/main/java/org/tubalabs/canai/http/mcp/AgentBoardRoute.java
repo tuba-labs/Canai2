@@ -1,28 +1,28 @@
 package org.tubalabs.canai.http.mcp;
 
+import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import io.modelcontextprotocol.spec.McpSchema.ListToolsResult;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
-import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.http.mcp.AgentBoardMBean.Discovery;
+import org.tubalabs.canai.http.mcp.AgentBoardMBean.Execution;
 import org.tubalabs.canai.http.mcp.AgentBoardMBean.Observation;
 import org.tubalabs.canai.http.mcp.AgentBoardMBean.Request;
 
 /** Board reads wait through the sealed interval. Lease traffic never needs the application. */
 @Slf4j
-public final class AgentBoardRoute implements BoardToolSet, ToolUsage, AutoCloseable {
+public final class AgentBoardRoute implements ToolUsage, AutoCloseable {
   private static final Duration SHORT_WAIT = Duration.ofSeconds(45);
 
   private volatile BoardCallbackLink owner;
@@ -47,25 +47,51 @@ public final class AgentBoardRoute implements BoardToolSet, ToolUsage, AutoClose
     }
   }
 
-  @Override
-  public List<BoardTool> tools(BoardBaseDbo board) {
-    final Stream<BoardTool> reads = Stream.concat(
-        Arrays.stream(TicketTool.values()).map(TicketTool::definition),
-        Stream.concat(Arrays.stream(KnowledgeTool.values()).map(KnowledgeTool::definition),
-            Stream.of(CodebaseTools.DEFINITION, BoardStatusTools.STATUS, BoardStatusTools.PROBLEMS)))
-        .map(tool -> new BoardTool(tool, BoardTool.Access.AUTHENTICATED, (context, request) -> {
-          final Scope scope = BoardMcpController.scope(context).orElseThrow();
-          final String input = AgentJson.encode(new Request(board, scope.revision(), tool.name(),
-              request.arguments()));
-          final String result = await(api -> api.read(input), String::isEmpty, "",
-              () -> Instant.now().isBefore(scope.expires())
-                  && scope.run().map(Run::available).orElse(true),
-              scope.run().isPresent() ? ManagedTestingCalls.HANDOVER : SHORT_WAIT);
-          return result.isEmpty()
-              ? CallToolResult.builder().isError(true).addTextContent("UNAVAILABLE").build()
-              : AgentJson.decode(result, CallToolResult.class);
-        }));
-    return Stream.concat(reads, TestingTools.definitions(testing::invoke).stream()).toList();
+  Optional<ListToolsResult> tools(Scope scope) {
+    final String input = AgentJson.encode(new Discovery(scope.board(),
+        scope.implementation().isPresent() && scope.run().filter(Run::available).isPresent()));
+    final String result = await(api -> {
+      final String reply = api.tools(input);
+      // A late answer from a retired connection must never become the live catalog.
+      return api.link() == owner && api.link().active(api.board()) ? reply : "";
+    }, String::isEmpty, "", () -> active(scope), SHORT_WAIT);
+    return result.startsWith("{") && active(scope)
+        ? Optional.of(AgentJson.decode(result, ListToolsResult.class)) : Optional.empty();
+  }
+
+  CallToolResult call(Scope scope, CallToolRequest call) {
+    final Request request = new Request(scope.board(), scope.revision(), call.name(),
+        call.arguments(), call.meta());
+    final String input = AgentJson.encode(request);
+    final Instant start = Instant.now();
+    // The board alone classifies the tool. Read dispatch never starts a write.
+    String result = await(api -> api.read(input), String::isEmpty, "",
+        () -> active(scope), scope.run().isPresent() ? ManagedTestingCalls.HANDOVER : SHORT_WAIT);
+    if (AgentBoardMBean.IMPLEMENTATION.equals(result)) {
+      if (scope.implementation().isEmpty() || scope.run().isEmpty()) {
+        return error("NOT_AUTHORIZED");
+      }
+      final Execution write = new Execution(request, scope.implementation().orElseThrow());
+      result = testing.invoke(write, scope.run().orElseThrow());
+    }
+    if ("NOT_AUTHORIZED".equals(result)) {
+      return error(result);
+    }
+    final CallToolResult reply = result.startsWith("{")
+        ? AgentJson.decode(result, CallToolResult.class)
+        : error("RUN_CLOSED".equals(result) ? result : "UNAVAILABLE");
+    final boolean success = !Boolean.TRUE.equals(reply.isError());
+    scope.counters().ifPresent(counters -> counters.internal(call.name(), success));
+    record(scope.board().id(), call.name(), scope.origin(), start, success);
+    return reply;
+  }
+
+  private static boolean active(Scope scope) {
+    return Instant.now().isBefore(scope.expires()) && scope.run().map(Run::available).orElse(true);
+  }
+
+  private static CallToolResult error(String message) {
+    return CallToolResult.builder().isError(true).addTextContent(message).build();
   }
 
   @Override
@@ -77,7 +103,7 @@ public final class AgentBoardRoute implements BoardToolSet, ToolUsage, AutoClose
         await(api -> api.report(event), pending -> !pending, false, () -> true, SHORT_WAIT));
   }
 
-  private <T> T await(Function<AgentBoardMBean, T> call, Predicate<T> pending, T unavailable,
+  private <T> T await(Function<BoardCallback, T> call, Predicate<T> pending, T unavailable,
       BooleanSupplier available, Duration timeout) {
     final long start = System.nanoTime();
     while (!Thread.currentThread().isInterrupted() && System.nanoTime() - start < timeout.toNanos()

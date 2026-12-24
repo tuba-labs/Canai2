@@ -63,10 +63,10 @@ public final class AgentClient {
     }
   }
 
-  /** A retained pre-upgrade service lacks the implementation tools on its MCP listener. */
+  /** Older services can advertise testing tools while still enforcing obsolete schemas. */
   public boolean testingTools() {
     try {
-      return api.testingTools();
+      return api.forwardsBoardTools();
     } catch (final UndeclaredThrowableException failure) {
       if (failure.getCause() instanceof ReflectionException missing
           && missing.getCause() instanceof NoSuchMethodException) {
