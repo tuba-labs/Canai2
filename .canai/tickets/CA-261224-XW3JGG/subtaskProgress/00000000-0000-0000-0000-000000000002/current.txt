@@ -1,1 +1,1 @@
-app/ticket/execution/WorkDrainTest.java — Coordinate the admitted scan and shutdown without polling JVM thread state.
+board/ticket/persistence/TicketSnapshotTest.java — Signal writer admission and lock release to prove snapshot exclusion with real locking.
