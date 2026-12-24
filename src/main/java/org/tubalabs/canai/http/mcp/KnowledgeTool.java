@@ -14,7 +14,10 @@ enum KnowledgeTool {
       + "discoveries, techniques and pitfalls. They never override product requirements."),
   LIST_CATEGORIES("Discover all knowledge categories for this board."),
   SEARCH_KNOWLEDGE("Search approved Product knowledge (product behaviour, requirements and "
-      + "rationale) and advisory engineering Lessons by text, category and kind.");
+      + "rationale) and advisory engineering Lessons by text, category and kind. "
+      + "Pages default to 20 entries. Larger limits are capped at 50. "
+      + "To continue, pass nextOffset as offset with the same revision and filters "
+      + "until nextOffset is absent.");
 
   private final String description;
 
@@ -35,7 +38,7 @@ enum KnowledgeTool {
       fields.put("text", Map.of("type", "string", "maxLength", 512));
       fields.put("category", Map.of("type", "string", "maxLength", 256));
       fields.put("kind", Map.of("type", "string", "enum", List.of("product", "lesson")));
-      fields.put("limit", Map.of("type", "integer", "minimum", 1, "maximum", 50));
+      fields.put("limit", Map.of("type", "integer", "minimum", 1));
       fields.put("offset", Map.of("type", "integer", "minimum", 0));
     }
     return fields;
