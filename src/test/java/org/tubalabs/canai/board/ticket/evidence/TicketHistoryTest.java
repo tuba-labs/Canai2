@@ -2,13 +2,20 @@ package org.tubalabs.canai.board.ticket.evidence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -32,6 +39,23 @@ class TicketHistoryTest extends TicketRepositoryFixture {
   private static final String TARGET = "b".repeat(40);
   private static final String TESTED = "c".repeat(40);
   private static final String FIX = "d".repeat(40);
+
+  private FileSystem files;
+
+  @RegisterExtension
+  final BeforeEachCallback historyStore = test -> {
+    if (!test.getTags().contains("native-filesystem")) {
+      files = Jimfs.newFileSystem(Configuration.unix());
+      checkout = Files.createDirectory(files.getPath("/board"));
+    }
+  };
+
+  @AfterEach
+  void closeFiles() throws IOException {
+    if (files != null) {
+      files.close();
+    }
+  }
 
   @Test
   void recordsAttemptsSeparatelyFromCommittedRestarts() {
@@ -60,6 +84,7 @@ class TicketHistoryTest extends TicketRepositoryFixture {
   }
 
   @Test
+  @Tag("native-filesystem")
   void distinguishesVerificationTestingArchivalAndTagging() throws IOException {
     final TicketDbo merging = merge(create(), TESTED);
     final TicketId id = merging.id();
@@ -97,6 +122,11 @@ class TicketHistoryTest extends TicketRepositoryFixture {
         .extracting(TicketHistory.Release::tag).containsExactly("shipped");
     assertThat(history(candidate.id()).members()).containsExactly(
         new TicketHistory.Member(id, 1, TESTED));
+    assertThat(Files.readString(pointer)).isEqualTo(saved);
+    open();
+    final TicketHistory reopened = history(id);
+    assertThat(reopened.delivery()).isEqualTo(Delivery.RELEASED);
+    assertThat(reopened.releases()).containsExactlyInAnyOrderElementsOf(released.releases());
     assertThat(Files.readString(pointer)).isEqualTo(saved);
     store.merges().edit(id, TicketMergeDbo.testedKey(id, 1),
         checkpoint -> checkpoint.toBuilder().verified(Optional.of(FIX)).build());
