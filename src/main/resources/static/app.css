@@ -713,7 +713,15 @@ h1 {
 #chat-menu button:hover, .chat-text-button:hover { background: var(--selected); }
 #chat-menu #trash { color: var(--error); }
 .chat-scroll { flex: 1; min-height: 0; position: relative; }
-#transcript { height: 100%; overflow: auto; padding: .5rem .65rem .5rem 0; scrollbar-gutter: stable; }
+#transcript {
+  height: 100%;
+  overflow: auto;
+  padding: .5rem .65rem;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--lane);
+}
 #jump-bottom {
   position: absolute;
   bottom: .6rem;
