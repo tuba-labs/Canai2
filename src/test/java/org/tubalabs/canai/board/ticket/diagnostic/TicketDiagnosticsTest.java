@@ -55,7 +55,8 @@ class TicketDiagnosticsTest extends TicketRepositoryFixture {
     assertThat(unknown.problem()).contains("successful push", "could not confirm");
     assertThat(unknown.state()).contains("may already be on the testing branch");
     assertThat(unknown.next()).contains("Check the remote testing branch");
-    assertThat(unknown.shareText()).contains("Retry").doesNotContain("Cancel ticket", "Rework");
+    assertThat(unknown.shareText()).contains("Retry", "Cancel ticket archives this ticket",
+        "Published changes get a separate withdrawal ticket").doesNotContain("Rework");
 
     final TicketExplanation published =
         current(mergeFailure("TRACKING_UPDATE_FAILED", 1).ticketId());
