@@ -1,0 +1,15 @@
+ticketId: "CA-261224-VKDAFR"
+id: "ff689bc7-bf51-49d3-b6ce-dca44e151824"
+successfullyCalled: true
+timestamp: "2026-12-24T14:04:41.7037234Z"
+tokenUse:
+  inputTokens: 38005655
+  cachedInputTokens: 37692975
+  outputTokens: 54685
+sessionId: "01a2a82b-ee33-7201-a8fb-4cc980f084d6"
+timing:
+  elapsedMs: 3301099
+  testMs: 1217677
+  commandMs: 237563
+  modelMs: 1405836
+  resourceWaitMs: 0
