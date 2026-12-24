@@ -4,13 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,11 +34,8 @@ class RestartAdmissionTest {
     assertThat(admission.recovery()).isEmpty();
     assertThat(admission.background()).isEmpty();
     try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
-      final Future<?> drain = threads.submit(() -> {
-        admission.prepare(false);
-        return null;
-      });
-      await().until(() -> admission.status().phase() == Phase.TICKETS);
+      final Future<?> drain = blocked(threads, () -> admission.prepare(false));
+      assertThat(admission.status().phase()).isEqualTo(Phase.TICKETS);
       assertThat(admission.detaching()).isFalse();
       worker.close();
       assertThat(drain.isDone()).isFalse();
@@ -88,11 +86,8 @@ class RestartAdmissionTest {
     final Permit synchronization = admission.background().orElseThrow();
     final Permit first = admission.write().orElseThrow();
     try (final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-      final Future<?> preparing = executor.submit(() -> {
-        admission.prepare();
-        return null;
-      });
-      await().until(() -> admission.status().phase() == Phase.TICKETS);
+      final Future<?> preparing = blocked(executor, admission::prepare);
+      assertThat(admission.status().phase()).isEqualTo(Phase.TICKETS);
       assertThat(admission.worker()).isEmpty();
       assertThat(admission.background()).isEmpty();
       final Permit ai = admission.interactive(Operation.REWRITE);
@@ -115,14 +110,21 @@ class RestartAdmissionTest {
       final Permit read = admission.read().orElseThrow();
       admission.request();
       assertThat(admission.write()).isEmpty();
-      final Future<?> parked = executor.submit(() -> {
-        admission.seal();
-        return null;
-      });
-      assertThat(parked.isDone()).isFalse();
-      later.close();
-      assertThat(parked.isDone()).isFalse();
-      read.close();
+      final Future<?> parked = blocked(executor, admission::seal);
+      try {
+        admission.read().orElseThrow().close();
+        assertThat(parked.isDone()).isFalse();
+        later.close();
+        await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10)).until(() -> {
+          final Optional<Permit> probe = admission.read();
+          probe.ifPresent(Permit::close);
+          return probe.isEmpty();
+        });
+        assertThat(parked.isDone()).isFalse();
+      } finally {
+        later.close();
+        read.close();
+      }
       parked.get(2, TimeUnit.SECONDS);
       assertThat(admission.read()).isEmpty();
       admission.open();
@@ -137,12 +139,10 @@ class RestartAdmissionTest {
   void everyInteractiveOperationDrainsBeforeHandover(Operation operation) throws Exception {
     final Permit active = admission.interactive(operation);
     try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
-      final Future<?> preparing = threads.submit(() -> {
-        admission.prepare();
-        return null;
-      });
+      final Future<?> preparing;
       try {
-        await().until(admission::detaching);
+        preparing = blocked(threads, admission::prepare);
+        assertThat(admission.detaching()).isTrue();
         assertThat(preparing.isDone()).isFalse();
         assertThatThrownBy(() -> admission.interactive(operation))
             .isInstanceOf(RestartPendingException.class);
@@ -186,18 +186,40 @@ class RestartAdmissionTest {
     rewrite.close();
     assertThat(admission.write()).isEmpty();
     try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
-      final Future<?> ready = threads.submit(() -> {
-        admission.awaitIdle();
-        return null;
-      });
+      final Future<?> ready;
       try {
-        assertThatThrownBy(() -> ready.get(100, TimeUnit.MILLISECONDS))
-            .isInstanceOf(TimeoutException.class);
+        ready = blocked(threads, admission::awaitIdle);
+        assertThat(ready.isDone()).isFalse();
       } finally {
         write.close();
       }
       ready.get(2, TimeUnit.SECONDS);
     }
+  }
+
+  private static Future<?> blocked(ExecutorService executor, Drain drain) throws Exception {
+    final CompletableFuture<Thread> started = new CompletableFuture<>();
+    final Future<?> result = executor.submit(() -> {
+      started.complete(Thread.currentThread());
+      drain.run();
+      return null;
+    });
+    try {
+      final Thread worker = started.get(2, TimeUnit.SECONDS);
+      await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
+          .atMost(Duration.ofSeconds(2))
+          .until(() -> worker.getState() == Thread.State.WAITING || result.isDone());
+      assertThat(result.isDone()).isFalse();
+      return result;
+    } catch (final AssertionError | Exception failure) {
+      result.cancel(true);
+      throw failure;
+    }
+  }
+
+  @FunctionalInterface
+  private interface Drain {
+    void run() throws InterruptedException;
   }
 
   @Test
