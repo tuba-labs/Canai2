@@ -1,0 +1,9 @@
+ticketId: "CA-261224-2JNM4G"
+id: "74409cd4-5f73-342f-9f7f-c6320bbf2d05"
+source: "7aaafba25d2fe16357e8326d7fe0ea81190c5b59"
+inputs:
+  sourceBranch: "canai/CA-261224-2JNM4G"
+  source: "7aaafba25d2fe16357e8326d7fe0ea81190c5b59"
+  targetBranch: "test"
+  target: "7759c3f47fe082ea72ac9074ea6f421bacb2991b"
+publicationIteration: 1

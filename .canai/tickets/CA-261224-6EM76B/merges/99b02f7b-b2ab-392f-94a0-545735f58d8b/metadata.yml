@@ -1,0 +1,9 @@
+ticketId: "CA-261224-6EM76B"
+id: "99b02f7b-b2ab-392f-94a0-545735f58d8b"
+source: "fcbaad2ba6d106eb2910b6a2c38050b4faa39af1"
+inputs:
+  sourceBranch: "canai/CA-261224-6EM76B"
+  source: "fcbaad2ba6d106eb2910b6a2c38050b4faa39af1"
+  targetBranch: "test"
+  target: "7759c3f47fe082ea72ac9074ea6f421bacb2991b"
+publicationIteration: 1
