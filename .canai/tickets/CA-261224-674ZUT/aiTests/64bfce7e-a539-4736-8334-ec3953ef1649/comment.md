@@ -1,0 +1,2 @@
+Dispatched Tab, Space and arrow keys in Chrome at both widths and themes. Checked focused elements and computed focus outlines before and after refresh.
+Observed: Keyboard selection skipped disabled choices, retained focus through refresh and displayed a contrasting two-pixel focus ring. Tab exited the group.

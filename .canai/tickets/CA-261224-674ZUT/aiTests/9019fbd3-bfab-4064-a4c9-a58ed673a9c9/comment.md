@@ -1,0 +1,2 @@
+Compared label text bounds and scroll dimensions with rendered group and option bounds at both viewport widths, including long unbroken strings.
+Observed: Long labels wrapped completely. No tested label or group clipped content or required internal scrolling.

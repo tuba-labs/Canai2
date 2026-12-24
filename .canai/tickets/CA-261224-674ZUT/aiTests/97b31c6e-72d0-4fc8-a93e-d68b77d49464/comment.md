@@ -1,0 +1,2 @@
+Ran the single-choice regression fixture and measured both dynamic rendering paths before and after replacing their options.
+Observed: Generated fieldsets and Dashboard groups retained equal dimensions after refresh, including refreshed long labels and additional rows.

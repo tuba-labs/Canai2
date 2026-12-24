@@ -1,9 +1,9 @@
 ticketId: "CA-261224-674ZUT"
 id: "4ac5af9b-2c3c-3a55-931a-feaa0d6a1d3b"
-source: "4cff19293407b089d5baba5e4e5874c5bcc763bd"
+source: "0257e846abf04c86fbf9d922a79f7a08c41dd7f3"
 inputs:
   sourceBranch: "canai/CA-261224-674ZUT"
-  source: "4cff19293407b089d5baba5e4e5874c5bcc763bd"
+  source: "0257e846abf04c86fbf9d922a79f7a08c41dd7f3"
   targetBranch: "test"
-  target: "b5168aa5eb5586ab43079d10a8c3dc43f23a9c81"
+  target: "6da00237790ee1dee552943a187459f0917e110b"
 publicationIteration: 1

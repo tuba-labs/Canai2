@@ -1,0 +1,1 @@
+Read-only ticket details continue to display only the selected value as non-interactive text.

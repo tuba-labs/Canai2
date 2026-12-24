@@ -1,0 +1,2 @@
+Rendered production read-only ticket fragments with local Thymeleaf dependencies and inspected the resulting browser DOM in both themes.
+Observed: Ticket type, priority, card color, engine, model and effort displayed their selected values as text with no radio groups, selects or interactive controls.
