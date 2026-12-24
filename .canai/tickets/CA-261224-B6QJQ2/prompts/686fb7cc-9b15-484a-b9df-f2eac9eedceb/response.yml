@@ -1,0 +1,18 @@
+ticketId: "CA-261224-B6QJQ2"
+id: "686fb7cc-9b15-484a-b9df-f2eac9eedceb"
+successfullyCalled: true
+timestamp: "2026-12-24T13:05:39.0469892Z"
+tokenUse:
+  inputTokens: 5604
+  cachedInputTokens: 0
+  outputTokens: 16
+timing:
+  elapsedMs: 3080
+  testMs: 0
+  commandMs: 0
+  modelMs: 886
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00056840"

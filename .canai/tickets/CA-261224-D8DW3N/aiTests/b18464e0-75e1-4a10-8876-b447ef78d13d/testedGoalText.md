@@ -1,0 +1,1 @@
+Selecting a category shows the five newest matching measurements per test even when newer measurements exist in another category.

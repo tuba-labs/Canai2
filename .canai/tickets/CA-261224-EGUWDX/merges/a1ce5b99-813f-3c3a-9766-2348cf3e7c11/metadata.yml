@@ -1,0 +1,9 @@
+ticketId: "CA-261224-EGUWDX"
+id: "a1ce5b99-813f-3c3a-9766-2348cf3e7c11"
+source: "156f00dbff5983dcd43a489fe26ca67d422db502"
+inputs:
+  sourceBranch: "canai/CA-261224-EGUWDX"
+  source: "156f00dbff5983dcd43a489fe26ca67d422db502"
+  targetBranch: "test"
+  target: "7759c3f47fe082ea72ac9074ea6f421bacb2991b"
+publicationIteration: 1

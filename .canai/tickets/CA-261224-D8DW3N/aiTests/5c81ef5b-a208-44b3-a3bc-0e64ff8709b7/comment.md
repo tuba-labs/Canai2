@@ -1,0 +1,2 @@
+TestTimingHistoryTest saved 60, 1, 2, 3, 4 and 5 seconds across two dates written in reverse order. Chrome also checked the rendered values.
+Observed: The row showed 5 runs, 3 s average, 5 s maximum and 15 s total.

@@ -1,0 +1,2 @@
+TestTimingHistoryTest selected Web after six Web measurements and five newer Api measurements. Chrome also exercised category selection.
+Observed: The unfiltered average was 9 s. Selecting Web returned its latest 5 runs averaging 3 s.

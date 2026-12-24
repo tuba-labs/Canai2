@@ -1,0 +1,1 @@
+For a test reported without a source file, only the five most recent of six measurements contribute to its statistics.

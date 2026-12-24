@@ -1,0 +1,10 @@
+ticketId: "CA-261224-D8DW3N"
+id: "41d2f6a4-c7ec-461e-a129-673862bd6fe9"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "c97ea0a0-ba0b-41ea-b425-88dd0ba77037"
+interval:
+  startMs: 178285
+  endMs: 315442
+  activity: "CODING"
+  source: "REPORTED"

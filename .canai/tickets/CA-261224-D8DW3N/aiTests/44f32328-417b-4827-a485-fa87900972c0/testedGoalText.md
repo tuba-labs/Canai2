@@ -1,0 +1,1 @@
+A test measured twice still shows 2 runs after six newer measurements of a different test.

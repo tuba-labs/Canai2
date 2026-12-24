@@ -1,0 +1,7 @@
+ticketId: "CA-261224-VKDAFR"
+id: "eed694d7-e91b-47bb-9e18-85550454f240"
+type: "IMPLEMENTATION_RESUME"
+requestedEngine:
+  harness: "codex"
+timestamp: "2026-12-24T13:06:56.2598549Z"
+contextRevision: "a4b4bffcb117f8db0be769176127e5e4dd07e0a2"

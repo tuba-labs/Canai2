@@ -1,5 +1,5 @@
 id: "CA-261224-VKDAFR"
-version: 3
+version: 5
 title: "Save board settings and prompt templates in Git so reconnecting restores them"
 priority: "MEDIUM"
 status: "RUNNING"

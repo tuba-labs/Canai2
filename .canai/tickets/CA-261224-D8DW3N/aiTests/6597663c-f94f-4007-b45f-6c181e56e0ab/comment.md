@@ -1,0 +1,2 @@
+TestTimingSessionTest submitted four 1 s passes, a 6 s failure and a negative duration through the reporting session.
+Observed: The invalid case was excluded. The row had 5 runs, 2 s average, 6 s maximum and 10 s total.
