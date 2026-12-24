@@ -143,8 +143,11 @@
     && fields.text.value === "Keep this" && fields.maximum.value === "4", "Recoverable order");
   fields.text.form.reset();
   await Promise.resolve();
+  const reset = new FormData(fields.text.form);
   check(!fields.aiTests.disabled && fields.maximum.disabled && fields.interview.value === "SINGLE"
-    && q("#order-error").hidden, "Reset");
+    && reset.getAll("template").length === 1 && reset.get("template") === ""
+    && reset.get("designEngine.harness") === "test" && q("#order-yolo-warning").hidden
+    && q("#order-error").hidden, "Reset restores inherited engines and No template");
   await close(order);
 
   let attempt = 0;

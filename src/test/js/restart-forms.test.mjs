@@ -17,32 +17,42 @@ const browser = process.env.CHROME_BIN || [
 const page = "/r/fixture/?filter=open";
 const endpoint = "/r/fixture/tickets/todo-actions";
 
+function boardTemplate(name) {
+  const template = new URL("../../main/resources/templates/board/" + name + ".html", import.meta.url);
+  return readFileSync(template, "utf8");
+}
+
 function fixture(posts, file) {
   let html = readFileSync(new URL(file, import.meta.url), "utf8");
+  if (file === "responsive.html") {
+    const setup = boardTemplate("settings").match(/<dl class="settings-row">[\s\S]*?<\/dl>/);
+    html = html.replace("<!-- setup -->", setup[0]);
+  }
+  if (file === "engine-choices.html" || file === "responsive.html") {
+    const rewrite = boardTemplate("ticket/register")
+      .match(/<dialog id="ticket-rewrite-review"[\s\S]*?<\/dialog>/);
+    html = html.replace("<!-- rewrite -->", rewrite[0]);
+  }
   if (file === "investigation-progress.html") {
-    const template = new URL("../../main/resources/templates/board/investigation.html", import.meta.url);
-    const view = readFileSync(template, "utf8");
+    const view = boardTemplate("investigation");
     html = html.replace("<!-- conversation -->", view.slice(view.indexOf('<header class="chat-heading">'),
       view.indexOf('<dialog th:if="${canAddContext}"')));
   }
   if (file === "dashboard.html") {
-    const template = new URL("../../main/resources/templates/board/dashboard.html", import.meta.url);
-    const view = readFileSync(template, "utf8");
+    const view = boardTemplate("dashboard");
     html = html.replace("<!-- dashboard -->", view.slice(view.indexOf("<main"), view.indexOf("</main>") + 7));
   }
   if (file === "suggestions.html") {
-    const template = new URL("../../main/resources/templates/board/investigation.html", import.meta.url);
-    const card = readFileSync(template, "utf8").match(/<template id="ticket-proposal"[\s\S]*?<\/template>/);
+    const card = boardTemplate("investigation").match(/<template id="ticket-proposal"[\s\S]*?<\/template>/);
     html = html.replace("<!-- card -->", card[0]);
   }
   if (file === "investigation-controls.html") {
-    const template = new URL("../../main/resources/templates/board/investigation.html", import.meta.url);
-    const view = readFileSync(template, "utf8");
+    const view = boardTemplate("investigation");
     html = html.replace("<!-- dialogs -->", view.slice(view.indexOf('<dialog th:if="${canAddContext}"'),
       view.indexOf('<template id="ticket-proposal"')));
   }
   const finished = Promise.withResolvers();
-  return createServer(async (request, response) => {
+  const server = createServer(async (request, response) => {
     const url = request.url;
     if (url === "/wait-for-dialogs") {
       // Keep load pending through real animation frames. Virtual time can finish
@@ -93,10 +103,12 @@ function fixture(posts, file) {
       response.writeHead(404).end();
     }
   });
+  return { server, waitForDialogs: html.includes('src="/wait-for-dialogs"') };
 }
 
 async function runBrowser(t, file, posts) {
-  const server = fixture(posts, file).listen(0, "127.0.0.1");
+  const { server, waitForDialogs } = fixture(posts, file);
+  server.listen(0, "127.0.0.1");
   t.after(() => server.close());
   await once(server, "listening");
   const profile = mkdtempSync(join(tmpdir(), "canai-forms-"));
@@ -104,8 +116,7 @@ async function runBrowser(t, file, posts) {
   const { stdout } = await promisify(execFile)(browser, [
     "--headless=new", "--no-first-run", "--disable-background-networking", "--disable-extensions",
     "--user-data-dir=" + profile, "--dump-dom",
-    ...(["dialogs.html", "restart-forms.html", "suggestions.html", "investigation-controls.html"].includes(file)
-      ? [] : ["--virtual-time-budget=5000"]),
+    ...(waitForDialogs ? [] : ["--virtual-time-budget=5000"]),
     "http://127.0.0.1:" + server.address().port + page
   ], { windowsHide: true, timeout: 30000 });
   return stdout;
@@ -164,6 +175,11 @@ test("integration settings keep active choices and drafts on rejection", options
   const stdout = await runBrowser(t, "integration-settings.html", posts);
   assert.match(stdout, /<output>Passed<\/output>/);
   assert.deepEqual(posts, []);
+});
+
+test("long controls, actions, progress and rewrite previews fit both themes", options, async t => {
+  const stdout = await runBrowser(t, "responsive.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
 });
 
 test("engine choices preserve rewrites and independent pricing", options, async t => {

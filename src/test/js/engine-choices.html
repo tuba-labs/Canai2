@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="/app.css">
 <div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
      data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
-<main>
+<main class="settings-page ticket-registration">
   <template id="harness-model-options">
     <select data-harness="a"><option>Shared</option><option>Fast</option></select>
     <select data-harness="b">
@@ -18,17 +18,7 @@
     <div data-ticket-category-picker><div data-ticket-category-list></div></div>
     <button type="button" id="ticket-rewrite">AI Rewrite</button>
   </form>
-  <dialog class="ticket-rewrite-review" id="ticket-rewrite-review">
-    <h2>Review rewrite</h2>
-    <progress data-rewrite-progress max="100" hidden></progress>
-    <p data-rewrite-status role="status"></p>
-    <div data-rewrite-changes></div>
-    <template data-rewrite-change>
-      <label><input type="checkbox" checked><strong></strong><dl><dd></dd><dd></dd></dl></label>
-    </template>
-    <button data-rewrite-dismiss>Keep editing</button>
-    <button data-rewrite-apply hidden>Apply</button>
-  </dialog>
+  <!-- rewrite -->
   <form id="model-pricing" action="/pricing" data-suggest="/suggest">
     <label for="pricing-harness">Harness</label>
     <select name="harness" id="pricing-harness">
@@ -101,7 +91,7 @@
     }
     const result = url.endsWith("/suggest")
       ? {rates: {input: "11", cached: "7", output: "13"}, source: "https://example.invalid"}
-      : {title: "Draft", text: "Description", categories: [],
+      : {title: "Draft", text: "Description", categories: [], warning: "Review".repeat(80),
         designEngine: {harness: "b", model: "Custom", effort: "HIGH"},
         implementationEngine: {harness: "a", model: "Fast"}};
     return new Response(JSON.stringify({type: "result", result}) + "\n",
@@ -122,6 +112,10 @@
   const changes = document.querySelector("[data-rewrite-changes]");
   const apply = document.querySelector("[data-rewrite-apply]");
   await waitFor(() => !apply.hidden, "No rewrite preview");
+  const dialog = byId("ticket-rewrite-review");
+  check(dialog.ariaLabelledByElements[0] === document.activeElement
+    && dialog.scrollWidth <= dialog.clientWidth && dialog.querySelectorAll(".rewrite-comparison").length === 2,
+    "Read the complete rewrite before applying changes");
   check(single(calls[0], "designEngine.model", "Saved")
     && single(calls[0], "implementationEngine.harness", "")
     && changes.textContent.includes("Alpha · Saved · Tool default")

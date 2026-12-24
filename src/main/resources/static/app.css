@@ -1004,7 +1004,7 @@ textarea#interview-answer, .interview-comment textarea {
 .expertise-options .ticket-category-chip { max-width: 100%; }
 .expertise-options .ticket-category-chip:focus-within { outline: 2px solid var(--focus-ring); }
 #investigation-engine {
-  --settings-label-width: auto;
+  --settings-label-width: fit-content(35%);
   --settings-gap: .45rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 12rem;
@@ -1888,6 +1888,7 @@ details.dependency-review { margin-block: .6rem; }
 }
 
 .settings-control { width: min(100%, 24rem); min-width: 0; }
+.settings-row > dd.settings-control { margin: 0; }
 .appearance-input { display: flex; gap: .65rem; align-items: center; }
 .appearance-input input[type="file"] { min-width: 0; font: inherit; }
 .appearance-input img { flex: none; object-fit: contain; }

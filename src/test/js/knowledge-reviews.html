@@ -78,6 +78,7 @@
     <datalist id="destinations"><option value="UI"><option value="Build"></datalist>
   </form>
   <output></output>
+  <img hidden src="/wait-for-dialogs" alt="">
 </main>
 <script type="module">
   import "/knowledge-editor.js";
@@ -151,8 +152,10 @@
   check(dialog.ariaLabelledByElements[0].textContent.includes("2 pending suggestions")
     && dialog.textContent.includes("Other") && dialog.textContent.includes("First run")
     && document.activeElement.textContent === "Keep suggestions", "Named safe rejection");
+  const closed = new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
   document.activeElement.click();
-  await until(() => !q("dialog"));
+  await closed;
+  check(!q("dialog"), "Dismissed confirmation removed");
   check(writes.length === 1, "Cancelled");
   button.click();
   await until(() => current() === "review-two");
@@ -204,4 +207,5 @@
   check(filter().elements[0].checked && document.activeElement === q("#search")
     && reads === 2 && writes.length === 2, "Clear returns to All without writing");
   q("output").textContent = "Passed";
+  await original("/dialogs-finished");
 </script>

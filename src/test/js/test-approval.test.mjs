@@ -25,8 +25,10 @@ function approval(checks, mutate, id = "approve-tests") {
     close() { this.open = false; this.closeHandler(); }
   };
   const replacement = { focus() { this.focused = true; } };
+  const cancel = Object.assign(new EventTarget(), { hidden: true });
   const board = { addEventListener(type, handler) { this[type] = handler; },
-    querySelector: selector => selector === "#retry-failed" ? replacement : dialog,
+    querySelector: selector => selector === "#cancel-statistics" ? cancel
+      : selector === "#retry-failed" ? replacement : dialog,
     querySelectorAll: () => checks.filter(card => !card.hidden) };
   setupBoardActions(board, mutate);
   const elements = Object.assign(checks, { ticketToken: { value: "token" } });
@@ -36,7 +38,7 @@ function approval(checks, mutate, id = "approve-tests") {
   const retry = () => board.click({ target: { closest: () => ({
     dataset: { url: "/retry" }, isConnected: false
   }) } });
-  return { submit, click, retry, dialog, status, progress, issues, replacement,
+  return { submit, click, retry, dialog, status, progress, issues, replacement, cancel,
     visible: () => buttons.filter(b => !b.hidden).map(b => b.value) };
 }
 
@@ -71,21 +73,45 @@ test("retry keeps the confirmed attempts across polls and reports each outcome",
     "D skipped. The ticket changed or is no longer visible.", "A queued."]);
 });
 
-test("statistics shows indeterminate progress and submits to its own action", () => {
-  const view = approval([ticket("first:1", 2)], () => assert.fail("unexpected approval"));
+function navigateToStatistics(t, view, count) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let strip;
+  globalThis.window = Object.assign(new EventTarget(), { stop: t.mock.fn() });
+  globalThis.document = {
+    createElement: () => ({ setAttribute(name, value) { this[name] = value; },
+      remove() { strip = undefined; } }),
+    body: { append(node) { strip = node; } }
+  };
+  t.after(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    delete globalThis.window;
+    delete globalThis.document;
+  });
   let stopped = false;
   view.submit({ submitter: { value: "statistics" },
     preventDefault() { assert.fail("statistics blocked"); },
     stopPropagation() { stopped = true; } });
   assert.ok(stopped);
-  assert.ok(view.dialog.open);
-  assert.equal(view.status.bar, view.progress);
-  assert.equal(view.progress.value, undefined);
-  assert.equal(view.dialog.closedBy, "none");
-  assert.deepEqual(view.visible(), ["cancel"]);
+  assert.ok(!view.dialog.open);
+  assert.ok(view.cancel.hidden);
+  assert.equal(strip, undefined);
+  t.mock.timers.tick(200);
+  assert.equal(strip.role, "progressbar");
+  assert.equal(strip["aria-valuenow"], undefined);
+  assert.equal(view.cancel.hidden, false);
+  assert.equal(view.cancel.textContent, `Cancel loading statistics (${count} selected)`);
+  view.cancel.dispatchEvent(new Event("click"));
+  assert.equal(window.stop.mock.callCount(), 1);
+  assert.ok(view.cancel.hidden);
+  assert.equal(strip, undefined);
+}
+
+test("statistics uses delayed cancellable progress and submits to its own action", t => {
+  const view = approval([ticket("first:1", 2)], () => assert.fail("unexpected approval"));
+  navigateToStatistics(t, view, 1);
 });
 
-test("AI-only tickets stay selectable for statistics and never enter approval requests", async () => {
+test("AI-only tickets stay selectable for statistics and never enter approval requests", async t => {
   const ai = ticket("ai:1", 2);
   ai.dataset.aiOnly = "true";
   const checks = [ai];
@@ -103,21 +129,13 @@ test("AI-only tickets stay selectable for statistics and never enter approval re
   await view.click("all");
   assert.deepEqual(requests, [["manual:1:snapshot"]]);
   const statistics = approval([ai], () => assert.fail("unexpected approval"));
-  statistics.submit({ submitter: { value: "statistics" },
-    preventDefault() { assert.fail("statistics blocked"); }, stopPropagation() {} });
-  assert.ok(statistics.dialog.open);
+  navigateToStatistics(t, statistics, 1);
 });
 
-test("investigation statistics navigates without archiving the selection", () => {
+test("investigation statistics navigates without archiving the selection", t => {
   const view = approval([ticket("a"), ticket("b")], () => assert.fail("unexpected archive"),
     "investigation-actions");
-  let stopped = false;
-  view.submit({ submitter: { value: "statistics" },
-    preventDefault() { assert.fail("statistics blocked"); },
-    stopPropagation() { stopped = true; } });
-  assert.ok(stopped);
-  assert.equal(view.status.textContent, "2 selected investigations");
-  assert.equal(view.status.bar, view.progress);
+  navigateToStatistics(t, view, 2);
 });
 
 test("empty, complete and cancelled selections send no approval", async () => {
@@ -170,6 +188,10 @@ test("one confirmation captures checked revisions and shows streamed progress", 
   assert.equal(await update, 50);
   assert.equal(view.status.textContent, "1 of 2");
   stream.enqueue(new TextEncoder().encode('{"type":"result","result":{"total":2,"issues":[]}}\n'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(view.dialog.closedBy, "none");
+  assert.deepEqual(view.visible(), []);
+  stream.close();
   await work;
   assert.equal(view.dialog.closedBy, "closerequest");
   assert.deepEqual(view.visible(), ["done"]);
