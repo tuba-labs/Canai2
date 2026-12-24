@@ -236,7 +236,7 @@ body:has(> main[data-board-id], .board-settings-nav) .board-tabs {
   max-block-size: 40dvh;
   overflow: auto;
 }
-body:has(> main[data-board-id], .board-settings-nav) .board-tabs a:focus-visible {
+.board-tabs :focus-visible {
   outline-offset: -3px;
 }
 
@@ -360,12 +360,48 @@ button.nav-icon {
 #sounds :is(button, input):disabled { opacity: .65; cursor: default; }
 #sounds form { margin-top: .55rem; text-align: end; }
 
-.board-tabs a {
+.board-tab { display: flex; max-inline-size: 100%; }
+.board-tab > a {
   max-inline-size: min(100%, 14rem);
+  padding-inline-end: .35rem;
+  border-radius: 6px 0 0 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.board-tab > button.nav-icon {
+  flex: none;
+  width: 1.9rem;
+  height: auto;
+  border-radius: 0 6px 6px 0;
+}
+.board-tab > button svg { width: 1rem; height: 1rem; }
+.board-tab > a[aria-current] { border-inline-end: none; }
+.board-tab > a[aria-current] + button, .board-tab:has(:popover-open) > button {
+  background: var(--selected);
+  border-color: var(--line);
+  color: var(--green);
+}
+.board-tab > button.nav-icon:hover { border-color: var(--green); }
+.board-tab-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: .25rem;
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+}
+.board-tab-menu a {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.board-tab-menu a::after { content: "↗" / ""; color: var(--muted); }
+.board-tab-menu a:is(:hover, :focus-visible) { background: var(--selected); }
 
 .board-tabs img { vertical-align: middle; margin-inline-end: .4rem; }
 
@@ -2640,7 +2676,7 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   cursor: pointer;
 }
 .prompt-help:hover { background: var(--selected); }
-.placeholder-menu, .placeholder-reference {
+.placeholder-menu, .placeholder-reference, .board-tab-menu {
   border: 1px solid var(--control-line);
   border-radius: 8px;
   color: var(--ink);

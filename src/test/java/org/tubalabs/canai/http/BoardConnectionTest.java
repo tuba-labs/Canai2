@@ -188,6 +188,12 @@ class BoardConnectionTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("aria-current=\"page\">Team board")))
         .andExpect(content().string(containsString("href=\"/r/review/\"")))
+        .andExpect(content().string(containsString("aria-label=\"Actions for Review\"")))
+        .andExpect(content().string(containsString("popovertarget=\"actions-review\"")))
+        .andExpect(content().string(containsString("href=\"/r/review/investigations/new\"")))
+        .andExpect(content().string(containsString("href=\"/r/review/tickets/new\"")))
+        .andExpect(content().string(containsString("href=\"/r/review/settings\"")))
+        .andExpect(content().string(containsString("href=\"/r/review/dashboard\"")))
         .andExpect(content().string(containsString("href=\"/r/team-board/settings\"")))
         .andExpect(content().string(containsString(
             "title=\"" + repository.cloneUrl() + "\">Board settings</a>")))
