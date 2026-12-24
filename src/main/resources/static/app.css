@@ -1843,7 +1843,14 @@ details.dependency-review { margin-block: .6rem; }
   background: var(--surface);
 }
 
-:is(.app-settings, .board-settings-page) > .settings-shell {
+.app-settings > .settings-shell {
+  --settings-tabs-background: var(--lane);
+  background: var(--lane);
+}
+
+.app-settings .settings-tabs { border-radius: 9px 9px 0 0; }
+
+.board-settings-page > .settings-shell {
   --settings-inset: 0px;
   border: 0;
   border-radius: 0;
