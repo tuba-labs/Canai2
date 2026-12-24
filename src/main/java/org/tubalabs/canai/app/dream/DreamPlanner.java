@@ -66,6 +66,10 @@ final class DreamPlanner {
         Optional.empty(), batch(journal, source, from, testing));
   }
 
+  String overview(DreamScope full, Path workspace) throws IOException {
+    return DreamOverview.build(git, full, workspace);
+  }
+
   void export(DreamScope scope, Path workspace) throws IOException {
     git.export(scope.source(), scope.files(), workspace);
     if (!scope.checks().isEmpty() || !scope.archives().isEmpty()) {

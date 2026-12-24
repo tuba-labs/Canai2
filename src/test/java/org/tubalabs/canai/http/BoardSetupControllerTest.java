@@ -20,13 +20,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -48,6 +51,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.dream.DreamAgent;
+import org.tubalabs.canai.app.dream.DreamMaintenance;
 import org.tubalabs.canai.app.dream.DreamReports;
 import org.tubalabs.canai.app.dream.DreamReviewDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -58,6 +62,7 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
@@ -303,6 +308,109 @@ class BoardSetupControllerTest {
     assertThat(knowledge.lessonsForBoard(board).list()).hasSize(1);
     assertThat(catalog.categoryInstructions(catalog.listCategories()).getFirst().markdown())
         .contains("INSTRUCTIONS");
+  }
+
+  @Test
+  void emptyCatalogGetsCrossProjectEvidenceBeforeTheFirstBatch(@Autowired DreamAgent agent,
+      @Autowired DreamMaintenance maintenance) throws Exception {
+    final List<DreamFile> tree = combatProject();
+    final DreamAgent.Review first = agent.open(board, maintenance.reviewAll(board)).orElseThrow();
+    assertThat(Files.readString(first.source().resolve("overview.txt")))
+        .contains("Drummer skin", "rally nearby", "controls sand", "drumming stops");
+    final RenderedPrompt prompt = first.render();
+    assertThat(prompt.text()).contains("irrelevant to a similar one", "cosmetic variant",
+        "distinct purpose", "line references").doesNotContain("65.txt =");
+    final String files = tree.subList(0, 64).stream().map(file -> "\"" + file.path() + "\"")
+        .collect(Collectors.joining(","));
+    assertThat(first.stage(UUID.randomUUID(), (Dream) prompt.validateReply("""
+        {"examined":"Shared rules and individual roles.","checked":[],"tickets":[],"files":[%s],
+        "findings":[{"action":"CREATE","kind":"CATEGORY","category":"Combat","summary":"Combat",
+          "content":"How bonuses affect allies.","citation":"combat","evidence":"Line 1",
+          "reason":"Shared bonus rules."},
+         {"action":"CREATE","kind":"CATEGORY","category":"Drummer","summary":"Rally",
+          "content":"When drumming stops.","citation":"combat","evidence":"Line 1 and tests/drums",
+          "reason":"Only the drummer sustains rally."}]}
+        """.formatted(files)))).isTrue();
+    assertThat(first.render().text()).contains("Combat = How bonuses", "Drummer = When drumming")
+        .doesNotContain("skins/1 =");
+    assertThat(knowledge.forBoard(board).listCategories()).isEmpty();
+  }
+
+  @Test
+  void resumesWithPinnedNamesAndEarlierPurposes(@Autowired DreamAgent agent,
+      @Autowired DreamMaintenance maintenance, @Autowired DreamReports reports) throws Exception {
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createCategory("Enemy-SandMaster");
+    catalog.createCategory("Enemy-Orc");
+    catalog.saveCategoryInstructions("Enemy-SandMaster",
+        "Also known as Brukawearer. Private instructions.", "");
+    final List<DreamFile> tree = combatProject();
+    final TicketId id = maintenance.reviewAll(board);
+    final DreamAgent.Review review = agent.open(board, id).orElseThrow();
+    final String overview = Files.readString(review.source().resolve("overview.txt"));
+    assertThat(overview).contains("rally nearby", "controls sand", "drumming stops");
+    final RenderedPrompt prompt = review.render();
+    assertThat(prompt.text()).contains("overview.txt", "Enemy-SandMaster = Brukawearer",
+        "Enemy-Orc", "naming patterns", "cosmetic variant").doesNotContain("Private instructions");
+    final String files = tree.subList(0, 64).stream().map(file -> "\"" + file.path() + "\"")
+        .collect(Collectors.joining(","));
+    assertThat(review.stage(UUID.randomUUID(), (Dream) prompt.validateReply("""
+        {"examined":"Orcs have distinct combat roles.","checked":[],"tickets":[],"files":[%s],
+        "findings":[{"action":"CREATE","kind":"CATEGORY","category":"Enemy-Drummer",
+          "summary":"Drummer","content":"Rally mechanics for nearby allies.",
+          "citation":"combat","evidence":"Line 1 and combat guide","reason":"Unique rally."}]}
+        """.formatted(files)))).isTrue();
+    final String revision = catalog.categoryInstructions(List.of("Enemy-SandMaster"))
+        .getFirst().revision();
+    catalog.saveCategoryInstructions("Enemy-SandMaster", "AKA Sandman", revision);
+    final DreamAgent.Review resumed = agent.open(board, id).orElseThrow();
+    assertThat(Files.readString(resumed.source().resolve("overview.txt"))).isEqualTo(overview);
+    final RenderedPrompt next = resumed.render();
+    assertThat(next.text()).contains("Enemy-Drummer = Rally mechanics", "distinct combat roles",
+        "Enemy-SandMaster = Brukawearer").doesNotContain("Sandman", "1.txt = combat");
+    resumed.record((Dream) next.validateReply("""
+        {"examined":"Confirmed","checked":[],"tickets":[],
+        "files":["docs/combat.md","definitions.json","tests/drums"],"findings":[
+         {"action":"CREATE","kind":"CATEGORY","category":"Brukawearer","summary":"Sand",
+          "content":"Sand","citation":"definitions.json","evidence":"Line 1","reason":"Sand"},
+         {"action":"CREATE","kind":"CATEGORY","category":"enemy-drummer","summary":"Rally",
+          "content":"Drums","citation":"tests/drums","evidence":"Line 1","reason":"Rally"}]}
+        """));
+    assertThat(reports.history(board).getFirst().reviews()).singleElement().satisfies(item -> {
+      assertThat(item.category()).isEqualTo("Enemy-Drummer");
+      assertThat(item.state()).isEqualTo(DreamReviewDbo.State.PENDING);
+    });
+    assertThat(catalog.listCategories()).containsExactlyInAnyOrder("Enemy-SandMaster", "Enemy-Orc");
+  }
+
+  private List<DreamFile> combatProject() throws Exception {
+    doReturn(true).when(harness).enabled();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("qa"))
+        .suggestedInvestigationEngine(Optional.of(new EngineChoice("codex", null, null))).build());
+    when(source.refresh(any(), any(), eq("qa"))).thenReturn(HEAD);
+    final List<DreamFile> tree = new ArrayList<>();
+    tree.add(new DreamFile("combat", HEAD));
+    IntStream.range(1, 64).forEach(i -> tree.add(new DreamFile("skins/" + i, HEAD)));
+    tree.add(new DreamFile("docs/combat.md", HEAD));
+    tree.add(new DreamFile("definitions.json", HEAD));
+    tree.add(new DreamFile("tests/drums", HEAD));
+    when(evidence.tree(any(), eq(HEAD))).thenReturn(tree);
+    doAnswer(call -> {
+      final Path workspace = call.getArgument(2);
+      final List<DreamFile> files = call.getArgument(1);
+      int index = 0;
+      for (final DreamFile file : files) {
+        Files.writeString(workspace.resolve(++index + ".txt"), switch (file.path()) {
+          case "combat" -> "Drummer grants allies a bonus.";
+          case "docs/combat.md" -> "Drummers rally nearby allies.";
+          case "definitions.json" -> "Brukawearer controls sand.";
+          case "tests/drums" -> "Rally ends when drumming stops.";
+          default -> "Drummer skin changes colour only.";
+        });
+      }
+      return null;
+    }).when(evidence).export(any(), any(), any());
+    return tree;
   }
 
   @Test
