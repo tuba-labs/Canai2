@@ -11,7 +11,7 @@ if (engines) {
   }
 
   engines.open = engines.open || open || !!engines.querySelector("[aria-invalid=true]")
-    || Array.from(engines.querySelectorAll("select[required]")).some(select => !select.value);
+    || !!engines.querySelector("select:invalid, input:invalid");
   let current = engines.open;
 
   engines.addEventListener("toggle", () => {

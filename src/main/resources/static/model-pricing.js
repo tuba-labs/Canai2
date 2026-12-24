@@ -1,10 +1,14 @@
 import { beginModal } from "./modal-progress.js";
 import { mutate } from "./restart.js";
 import { readOperation } from "./operation-stream.js";
+import { choiceValue, renderChoice } from "./single-choice.js";
 
 function setupPricing(form) {
-  const { harness, model, input, cached, output } = form.elements;
-  const options = Array.from(model.options);
+  const { model: sourceList, input, cached, output } = form.elements;
+  const harness = renderChoice(form.elements.harness);
+  const options = Array.from(sourceList.options);
+  let model = sourceList;
+  let selected;
   const suggest = form.querySelector("button[type=button]");
   const status = form.querySelector('[role="status"]');
   const source = form.querySelector("a");
@@ -16,14 +20,19 @@ function setupPricing(form) {
   }
 
   function selectModel() {
-    showRates(model.selectedOptions[0].dataset);
+    selected = options.find(option => option.dataset.harness === choiceValue(harness)
+      && option.value === choiceValue(model));
+    showRates(selected.dataset);
     source.hidden = true;
     status.textContent = "";
   }
 
   function selectHarness() {
-    model.replaceChildren(...options.filter(option => option.dataset.harness === harness.value));
-    model.selectedIndex = 0;
+    const list = sourceList.cloneNode(false);
+    list.append(...options.filter(option => option.dataset.harness === choiceValue(harness)));
+    list.selectedIndex = 0;
+    model = renderChoice(list, model, undefined, list.value);
+    model.addEventListener("change", selectModel);
     selectModel();
   }
 
@@ -31,7 +40,7 @@ function setupPricing(form) {
     if (suggest.disabled) return;
     const body = new FormData(form);
     const { finish, update } = beginModal(preview ? "Checking subscription and rates…" : "Saving pricing…");
-    const controls = form.querySelectorAll("button, input, select");
+    const controls = form.querySelectorAll("button:enabled, input:enabled, select:enabled");
     for (const control of controls) control.disabled = true;
     source.hidden = true;
     status.classList.remove("field-error");
@@ -55,7 +64,7 @@ function setupPricing(form) {
         const message = await response.text();
         if (!response.ok) throw new Error(message);
         for (const field of [input, cached, output]) {
-          model.selectedOptions[0].dataset[field.name] = field.value;
+          selected.dataset[field.name] = field.value;
         }
         status.textContent = message;
       }
@@ -69,7 +78,7 @@ function setupPricing(form) {
   }
 
   harness.addEventListener("change", selectHarness);
-  model.addEventListener("change", selectModel);
+  form.addEventListener("reset", () => queueMicrotask(selectHarness));
   suggest.addEventListener("click", () => request(true));
   form.addEventListener("submit", event => {
     event.preventDefault();

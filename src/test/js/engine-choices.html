@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
+     data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
+<main>
+  <template id="harness-model-options">
+    <select data-harness="a"><option>Shared</option><option>Fast</option></select>
+    <select data-harness="b">
+      <option>Shared</option><option>One</option><option>Two</option>
+      <option>Three</option><option>Four</option><option>Five</option>
+    </select>
+  </template>
+  <form id="ticket-editor" data-rewrite-url="/rewrite">
+    <input name="title" value="Draft">
+    <textarea name="description">Description</textarea>
+    <div data-ticket-category-picker><div data-ticket-category-list></div></div>
+    <button type="button" id="ticket-rewrite">AI Rewrite</button>
+  </form>
+  <dialog class="ticket-rewrite-review" id="ticket-rewrite-review">
+    <h2>Review rewrite</h2>
+    <progress data-rewrite-progress max="100" hidden></progress>
+    <p data-rewrite-status role="status"></p>
+    <div data-rewrite-changes></div>
+    <template data-rewrite-change>
+      <label><input type="checkbox" checked><strong></strong><dl><dd></dd><dd></dd></dl></label>
+    </template>
+    <button data-rewrite-dismiss>Keep editing</button>
+    <button data-rewrite-apply hidden>Apply</button>
+  </dialog>
+  <form id="model-pricing" action="/pricing" data-suggest="/suggest">
+    <label for="pricing-harness">Harness</label>
+    <select name="harness" id="pricing-harness">
+      <option value="a">Alpha</option><option value="b">Beta</option>
+    </select>
+    <label for="pricing-model">Model</label>
+    <select name="model" id="pricing-model" aria-describedby="pricing-help"></select>
+    <p id="pricing-help">Prices per million tokens</p>
+    <input name="input" required><input name="cached" required><input name="output" required>
+    <button type="button">Suggest</button><button type="submit">Save</button>
+    <p role="status"></p><a hidden></a>
+  </form>
+  <output></output>
+</main>
+<script type="module">
+  const result = document.querySelector("output");
+  function check(condition, message) {
+    result.textContent = message;
+    if (!condition) throw new Error(message);
+  }
+  async function waitFor(condition, message) {
+    for (let i = 0; i < 50 && !condition(); i++) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    check(condition(), message);
+  }
+  const form = document.getElementById("ticket-editor");
+  const pricing = document.getElementById("model-pricing");
+  for (const list of document.getElementById("harness-model-options").content.children) {
+    const harness = list.dataset.harness;
+    for (const name of [...list.options].map(item => item.value).concat("")) {
+      const option = new Option(name || "Tool default", name);
+      Object.assign(option.dataset, {harness, input: harness === "a" ? "2" : "4", cached: "1", output: "5"});
+      pricing.elements.model.add(option);
+    }
+  }
+  for (const name of ["designEngine", "implementationEngine"]) {
+    const group = document.createElement("div");
+    group.className = "engine-inputs";
+    const required = name === "designEngine";
+    group.innerHTML = `
+      <label for="${name}.harness">Harness</label>
+      <select name="${name}.harness" id="${name}.harness" data-default-harness="a" ${required ? "required" : ""}>
+        <option value="" ${required ? "data-prompt" : ""}>${required ? "Choose" : "Inherit"}</option>
+        <option value="a" ${required ? "selected" : ""}>Alpha</option>
+        <option value="b">Beta</option>
+      </select>
+      <label for="${name}.model">Model</label>
+      <input data-engine-model id="${name}.model" name="${name}.model" value="${required ? "Saved" : ""}">
+      <label for="${name}.effort">Effort</label>
+      <select name="${name}.effort" id="${name}.effort">
+        <option value="">Tool default</option><option value="HIGH">High</option>
+      </select>`;
+    form.append(group);
+  }
+  window.BroadcastChannel = undefined;
+  Object.defineProperty(navigator, "locks", {value: undefined});
+  const calls = [];
+  window.fetch = async (url, options) => {
+    if (options.method !== "POST") {
+      return Response.json({status: {phase: "NORMAL", instance: "fixture"}, heading: "", detail: ""},
+        {headers: {"X-Canai-Token": "renewed"}});
+    }
+    calls.push(options.body);
+    if (url.endsWith("/pricing")) return new Response("Saved");
+    const result = url.endsWith("/suggest")
+      ? {rates: {input: "11", cached: "7", output: "13"}, source: "https://example.invalid"}
+      : {title: "Draft", text: "Description", categories: [],
+        designEngine: {harness: "b", model: "Custom", effort: "HIGH"},
+        implementationEngine: {harness: "a", model: "Fast"}};
+    return new Response(JSON.stringify({type: "result", result}) + "\n",
+      { headers: { "Content-Type": "application/x-ndjson" } });
+  };
+  await import("/board-settings.js");
+  await import("/ticket-rewrite.js");
+  await import("/model-pricing.js");
+  const byId = id => document.getElementById(id);
+  const single = (data, name, value) => data.getAll(name).length === 1 && data.get(name) === value;
+  check(byId("designEngine.harness").elements.length === 2
+    && byId("implementationEngine.harness").elements.length === 3
+    && byId("implementationEngine.model").elements.length === 3
+    && byId("designEngine.model").elements.length === 4, "Incorrect option count");
+  check([...document.querySelectorAll(".segments")].every(group =>
+    byId(group.getAttribute("aria-labelledby"))?.textContent), "Missing accessible label");
+  byId("ticket-rewrite").click();
+  const changes = document.querySelector("[data-rewrite-changes]");
+  const apply = document.querySelector("[data-rewrite-apply]");
+  await waitFor(() => !apply.hidden, "No rewrite preview");
+  check(single(calls[0], "designEngine.model", "Saved")
+    && single(calls[0], "implementationEngine.harness", "")
+    && changes.textContent.includes("Alpha · Saved · Tool default")
+    && changes.textContent.includes("Beta · Custom · High"), "Wrong original or suggested engine");
+  changes.querySelectorAll("input")[1].click();
+  apply.click();
+  const applied = new FormData(form);
+  check(single(applied, "designEngine.harness", "b") && single(applied, "designEngine.model", "Custom")
+    && single(applied, "designEngine.effort", "HIGH")
+    && byId("designEngine.model").options.length === 8
+    && single(applied, "implementationEngine.harness", ""), "Applied the wrong changes");
+  form.reset();
+  await Promise.resolve();
+  check(single(new FormData(form), "designEngine.model", "Saved")
+    && byId("designEngine.model").elements.length === 4, "Lost saved model on reset");
+
+  byId("pricing-model").querySelector('input[value=""]').click();
+  pricing.querySelector('[type="button"]').click();
+  await waitFor(() => !pricing.querySelector("a").hidden, "Missing pricing preview");
+  check(!calls[1].has("input") && single(calls[1], "model", "")
+    && pricing.elements.input.value === "11", "Price preview lost tool default");
+  pricing.querySelector('[type="submit"]').click();
+  await waitFor(() => pricing.querySelector("[role=status]").textContent === "Saved", "Save failed");
+  check(single(calls[2], "harness", "a") && single(calls[2], "model", "")
+    && single(calls[2], "cached", "7"), "Wrong rates submitted");
+  byId("pricing-harness").elements[1].click();
+  check(byId("pricing-model").options.length === 7
+    && pricing.elements.input.value === "4", "Wrong rates on second harness");
+  pricing.reset();
+  await Promise.resolve();
+  check(pricing.elements.input.value === "2", "Lost distinct prices for the same model");
+  byId("pricing-model").querySelector('input[value=""]').click();
+  check(pricing.elements.input.value === "11" && calls.length === 3, "Lost saved price or repeated a write");
+  result.textContent = "Passed";
+</script>
+</html>

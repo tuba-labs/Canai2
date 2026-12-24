@@ -131,17 +131,17 @@
     <div class="chat-actions">
       <span class="chat-info">Paste images or files · Markdown · Shift+Enter for a new line</span>
       <fieldset id="investigation-engine" th:if="${engine != null}">
-        <label class="settings-row">
-          <span class="settings-label">Model</span>
-          <span class="settings-control">
-            <select name="model">
+        <div class="settings-row">
+          <label for="investigation-model" class="settings-label">Model</label>
+          <div class="settings-control">
+            <select name="model" id="investigation-model">
               <option value="">Tool default</option>
               <option th:each="model : ${engine.models}" th:value="${model.modelName}"
                       th:text="${model.modelName}" th:selected="${model == engine.suggested.mode}">
               </option>
             </select>
-          </span>
-        </label>
+          </div>
+        </div>
         <label class="settings-row">
           <span class="settings-label">Effort</span>
           <span class="settings-control">

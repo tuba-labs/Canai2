@@ -2100,7 +2100,8 @@ class InvestigationControllerTest {
     final String html = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
     assertThat(html.replaceAll("\\s+", " ")).containsSubsequence(
         "id=\"composer\"", "name=\"text\"", "id=\"investigation-engine\"",
-        ">Model</span>", "<select name=\"model\">", "value=\"\">Tool default",
+        "for=\"investigation-model\"", ">Model</label>",
+        "<select name=\"model\" id=\"investigation-model\">", "value=\"\">Tool default",
         "value=\"fast\"", "value=\"saved\" selected", "</select>",
         ">Effort</span>", "<select name=\"effort\">", "value=\"\">Tool default",
         "value=\"HIGH\" selected", "</select>", "</fieldset>", "id=\"send\"")

@@ -108,6 +108,11 @@ test("deletion confirmations retain interview warnings and focus across polls", 
   assert.deepEqual(posts, []);
 });
 
+test("engine choices preserve rewrites and independent pricing", options, async t => {
+  const stdout = await runBrowser(t, "engine-choices.html", []);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
 test("single choices keep native form semantics when the options change", options, async t => {
   const posts = [];
   const stdout = await runBrowser(t, "single-choice.html", posts);

@@ -39,7 +39,7 @@ function updateScope() {
     row.querySelector("input").disabled = row.hidden;
   }
   for (const field of document.querySelectorAll('[name^="designEngine."]')) {
-    field.disabled = micro;
+    (field.closest(".segments") ?? field).disabled = micro;
   }
 }
 

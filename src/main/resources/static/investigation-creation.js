@@ -1,3 +1,4 @@
+import { engineChoices } from "./engine-choices.js";
 import { element, button } from "./investigation-review.js";
 
 export function setupOrder(dialog, suggest) {
@@ -5,7 +6,7 @@ export function setupOrder(dialog, suggest) {
   const engines = dialog.querySelector("details");
   const skip = dialog.querySelector("#skip-interview");
   skip.onchange = update;
-  if (engines.querySelector("select:invalid")) engines.open = true;
+  if (engines.querySelector("select:invalid, input:invalid")) engines.open = true;
   engines.addEventListener("invalid", () => { engines.open = true; }, true);
   function update() {
     const auto = automatic.checked;
@@ -41,38 +42,45 @@ export function setupOrder(dialog, suggest) {
     note.hidden = !selector?.value;
     note.textContent = (preset.type?.replaceAll("_", " ") || "Type suggested per ticket")
       + " · Template fields apply to every draft. Expertise stays unchanged.";
-    function set(input, value) {
+    function setFlag(input, value) {
       if (value != null) {
-        if (!previous.has(input)) previous.set(input, input.type === "checkbox" ? input.checked : input.value);
+        if (!previous.has(input)) previous.set(input, input.checked);
       } else {
         if (!previous.has(input)) return;
         value = previous.get(input);
         previous.delete(input);
       }
-      if (input.type === "checkbox") input.checked = String(value) === "true";
-      else {
-        if (value && !Array.from(input.options).some(o => o.value === value)) {
-          input.add(new Option(value, value));
-        }
-        input.value = value;
-        input.dispatchEvent(new Event("change"));
-      }
+      input.checked = String(value) === "true";
       input.disabled = previous.has(input);
     }
     for (const key of ["ready", "skipDesign", "aiTests"]) {
-      set(form.elements[key], key === "ready" && preset.type === "YOLO" ? "false" : preset[key]);
+      setFlag(form.elements[key], key === "ready" && preset.type === "YOLO" ? "false" : preset[key]);
     }
     for (const key of ["design", "implementation"]) {
-      const engine = part => form.elements[key + "Engine." + part];
-      const harness = engine("harness");
-      const model = engine("model");
-      if (preset[key] && !previous.has(model)) previous.set(model, model.value);
-      set(harness, preset[key]);
-      set(model, preset[key] ? preset[key + "Model"] || "" : null);
-      set(engine("effort"), preset[key] ? preset[key + "Effort"] || "" : null);
+      const engine = engineChoices(form, key + "Engine");
+      if (preset[key]) {
+        if (!previous.has(engine)) previous.set(engine, engine.read());
+        engine.apply({ harness: preset[key], model: preset[key + "Model"],
+          effort: preset[key + "Effort"] });
+        engine.disabled = true;
+      } else if (previous.has(engine)) {
+        engine.apply(previous.get(engine));
+        engine.disabled = false;
+        previous.delete(engine);
+      }
     }
   }
-  if (selector) selector.onchange = applyTemplate;
+  if (selector) {
+    selector.onchange = applyTemplate;
+    if (selector.value) applyTemplate();
+    form.addEventListener("reset", event => queueMicrotask(() => {
+      if (event.defaultPrevented) return;
+      for (const field of previous.keys()) field.disabled = false;
+      previous.clear();
+      applyTemplate();
+      update();
+    }));
+  }
   automatic.onchange = () => {
     if (previous.has(ready)) previous.set(ready, !automatic.checked && ready.defaultChecked);
     else ready.checked = !automatic.checked && ready.defaultChecked;

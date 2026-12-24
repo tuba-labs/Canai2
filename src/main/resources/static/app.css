@@ -998,6 +998,11 @@ textarea#interview-answer, .interview-comment textarea {
 #investigation-engine .settings-row { padding: 0; align-items: center; }
 #investigation-engine .settings-control { width: 100%; }
 #investigation-engine select { text-overflow: ellipsis; }
+#investigation-engine:has(.segments) {
+  flex-basis: 100%;
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr) 12rem auto;
+}
 @media (max-width: 640px) {
   #investigation-engine:has(.yolo-choice) {
     grid-template-columns: minmax(0, 1fr) 11rem auto;
@@ -1020,6 +1025,10 @@ textarea#interview-answer, .interview-comment textarea {
 }
 @media (max-width: 380px) {
   #investigation-engine { --settings-label-width: 3rem; grid-template-columns: 1fr; gap: .5rem; }
+}
+@media (max-width: 640px) {
+  #investigation-engine:has(.segments) { grid-template-columns: minmax(0, 1fr); }
+  #investigation-engine:has(.segments) .yolo-choice { grid-area: auto; }
 }
 #composer .markdown-workspace { border: 0; }
 #composer .markdown-toolbar { padding: 0 0 .5rem; min-height: 0; }
