@@ -1,7 +1,7 @@
 import { button, element } from "./investigation-review.js";
 import { beginRequest } from "./request-progress.js";
 import { openDialog } from "./dialogs.js";
-import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+import { choiceInput, choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 export function openReview(dialog, line) {
   dialog.dataset.request = line.id;
@@ -135,7 +135,7 @@ function chooseTarget(section, entries, decide, back) {
   confirm.disabled = true;
   actions.append(button("Back", back, "secondary-action"), confirm);
   section.replaceChildren(label, select, current, actions);
-  const targets = renderChoice(select);
+  const targets = renderAdaptiveChoice(select);
   targets.onchange = () => {
     const entry = selected();
     confirm.disabled = !entry;

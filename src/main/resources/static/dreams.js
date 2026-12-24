@@ -1,7 +1,7 @@
 import { mutate } from "./restart.js";
 import { confirmRemoval } from "./dialogs.js";
 import { revealError, showFieldError } from "./field-errors.js";
-import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+import { choiceInput, choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 function bindRejection(form, group, run) {
   const button = form.querySelector('[value="REJECT_ALL"]');
@@ -64,7 +64,7 @@ function validateReview(event) {
 function navigate(run) {
   const list = run.querySelector("[data-category]");
   if (!list) return;
-  const select = renderChoice(list);
+  const select = renderAdaptiveChoice(list);
   const groups = [...run.querySelectorAll("[data-group]")];
   const previous = run.querySelector("[data-prev]");
   const next = run.querySelector("[data-next]");
@@ -194,7 +194,7 @@ function rewrite(panel) {
   };
 }
 
-for (const select of document.querySelectorAll(".dream-run form select")) renderChoice(select);
+for (const select of document.querySelectorAll(".dream-run form select")) renderAdaptiveChoice(select);
 document.querySelectorAll(".dream-run").forEach(navigate);
 document.querySelectorAll("[data-rewrite]").forEach(rewrite);
 window.addEventListener("hashchange", reveal);

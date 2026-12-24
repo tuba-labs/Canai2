@@ -1,5 +1,5 @@
 import { bindPeriod, rejectedPeriod, selectionParams } from "./dashboard-period.js";
-import { choiceValue, renderChoice, renderSegments } from "./single-choice.js";
+import { choiceValue, renderAdaptiveChoice, renderSegments } from "./single-choice.js";
 import { charts, ranking } from "./dashboard-charts.js";
 import { dimensions, filters, pretty } from "./dashboard-filters.js";
 import { exportCsv } from "./dashboard-csv.js";
@@ -201,7 +201,7 @@ function showExecutions() {
     const end = stamp(Math.min(time + hour, snapshot.to)).slice(11);
     hours.add(new Option(start + " – " + end, time));
   }
-  renderChoice(hours, byId("hour"));
+  renderAdaptiveChoice(hours, byId("hour"));
   byId("executions").showModal();
   inspect();
 }

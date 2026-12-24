@@ -3,7 +3,7 @@ import { bindEntryFilter } from "./entry-filter.js";
 import { attachmentId } from "./ticket-attachments.js";
 import { mutate } from "./restart.js";
 import { confirmRemoval, openDialog } from "./dialogs.js";
-import { choiceInput, renderChoice } from "./single-choice.js";
+import { choiceInput, renderAdaptiveChoice } from "./single-choice.js";
 import { clearSubmission, showFailure } from "./form-errors.js";
 import { showFieldError } from "./field-errors.js";
 import { moveDestination } from "./category-destination.js";
@@ -14,7 +14,7 @@ function bindEditors() {
   }
 }
 
-for (const select of document.querySelectorAll("select[data-knowledge-choice]")) renderChoice(select);
+for (const select of document.querySelectorAll("select[data-knowledge-choice]")) renderAdaptiveChoice(select);
 const destination = document.querySelector("#category-move #destination");
 if (destination) moveDestination(destination);
 bindEditors();

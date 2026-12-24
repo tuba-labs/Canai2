@@ -1,5 +1,5 @@
 import { clearFieldError } from "./field-errors.js";
-import { renderChoice } from "./single-choice.js";
+import { renderAdaptiveChoice } from "./single-choice.js";
 
 // The free-text destination is a real alternative to the existing categories.
 // Only the selected radio contributes a value, including a newly typed name.
@@ -26,7 +26,7 @@ export function moveDestination(input) {
   }
   select.add(new Option("New category", "", custom, custom));
   input.before(select);
-  const group = renderChoice(select);
+  const group = renderAdaptiveChoice(select);
   const other = group.elements[group.elements.length - 1];
   input.removeAttribute("list");
   input.removeAttribute("name");

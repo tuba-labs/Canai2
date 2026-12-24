@@ -9,7 +9,7 @@ function openEditor(provider) {
   // Exercise the list path here. The browser fixture exercises the segmented controls.
   provider.matches = selector => selector === "select";
   runInNewContext(readFileSync(script, "utf8").replace(/^import .*;$/gm, ""), {
-    document: { querySelector: () => provider }, renderChoice: list => list, clearFieldError
+    document: { querySelector: () => provider }, renderAdaptiveChoice: list => list, clearFieldError
   });
 }
 

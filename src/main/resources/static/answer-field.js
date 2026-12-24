@@ -1,5 +1,4 @@
 import { clearFieldError } from "./field-errors.js";
-import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
 
 // Keep the original textarea for free text, including attachment insertion and shortcuts.
 export function answerField(source, { type, options, other }, value, comment, changed) {
@@ -55,7 +54,6 @@ export function answerField(source, { type, options, other }, value, comment, ch
     label.append(toggle, " " + other);
     group.append(label);
   }
-  const control = select ? renderChoice(field) : field;
   if (!select) {
     if (field !== source) field.defaultValue = toggle?.checked ? "" : value;
     field.value = toggle?.checked ? "" : value;
@@ -78,16 +76,15 @@ export function answerField(source, { type, options, other }, value, comment, ch
     field.value = text;
     field.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  const read = () => select ? choiceValue(control) ?? "" : toggle?.checked ? other : field.value;
-  const input = () => select ? choiceInput(control) : field;
+  const read = () => toggle?.checked ? other : field.value;
   function disable(skipped) {
     group.inert = skipped;
-    control.disabled = skipped || Boolean(toggle?.checked);
+    field.disabled = skipped || Boolean(toggle?.checked);
     if (toggle) toggle.disabled = skipped;
     for (const auxiliary of group.querySelectorAll("button, input[type=color]")) {
-      auxiliary.disabled = control.disabled;
+      auxiliary.disabled = field.disabled;
     }
-    if (control.disabled) group.querySelectorAll("input, textarea, select").forEach(clearFieldError);
+    if (field.disabled) group.querySelectorAll("input, textarea, select").forEach(clearFieldError);
     requireComment(comment, !skipped && (select ? read() === other : Boolean(toggle?.checked)));
   }
   group.oninput = () => {
@@ -96,8 +93,8 @@ export function answerField(source, { type, options, other }, value, comment, ch
   };
   disable(false);
   return {
-    group, disable, get field() { return input(); },
-    focus: () => (toggle?.checked ? toggle : input()).focus()
+    group, disable, field,
+    focus: () => (toggle?.checked ? toggle : field).focus()
   };
 }
 

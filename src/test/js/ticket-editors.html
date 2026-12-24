@@ -3,9 +3,12 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="/app.css">
 <main class="ticket-registration">
+  <button type="button" id="quick-register">Quick register ticket</button>
+  <!-- quick registration -->
   <form id="ticket-editor" class="settings-editor">
     <label for="ticket-type">Ticket type</label>
     <select id="ticket-type" name="ticketType">
+      <button type="button"><selectedcontent></selectedcontent></button>
       <option value="IMPLEMENTATION">Implementation</option>
       <option value="SEQUENTIAL">Sequential subtasks</option>
       <option value="MICRO_IMPLEMENTATION">Micro implementation<svg class="ticket-type-icon"></svg></option>
@@ -46,8 +49,9 @@
       </div>
     </div>
     <label for="ticket-priority">Priority</label>
-    <select id="ticket-priority" name="priority">
-      <option disabled selected data-prompt>Choose a priority</option>
+    <select id="ticket-priority" name="priority" required>
+      <button type="button"><selectedcontent></selectedcontent></button>
+      <option value="" disabled selected data-prompt>Choose a priority</option>
       <option value="LOW">Low<span class="ticket-priority-icon" aria-hidden="true">↓</span></option>
       <option>Medium</option><option>High</option><option>Emergency</option>
     </select>
@@ -96,16 +100,32 @@
   }
   await import("/ticket-maintenance.js");
   await import("/ticket-templates.js");
+  await import("/ticket-actions.js");
   const data = () => new FormData(form);
-  const choose = value => q('#ticket-type input[value="' + value + '"]').click();
-  check(q("#ticket-type").elements.length === 6 && q("#ticket-priority").elements.length === 4
-    && !data().has("priority") && q("#ticket-priority .ticket-priority-icon")
-    && q("#ticket-type .ticket-type-icon"), "Missing options or icons");
+  const type = q("select#ticket-type");
+  const priority = q("select#ticket-priority");
+  const choose = value => {
+    type.value = value;
+    type.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  check(type.options.length === 6 && priority.options.length === 5
+    && !data().has("priority") && priority.validity.valueMissing, "Missing options or prompt");
+  priority.value = "LOW";
   choose("MICRO_IMPLEMENTATION");
+  check(data().getAll("priority").join() === "LOW"
+    && data().getAll("ticketType").join() === "MICRO_IMPLEMENTATION", "Dropdown submission");
+  if (CSS.supports("appearance", "base-select")) {
+    check(q("#ticket-priority selectedcontent .ticket-priority-icon")
+      && q("#ticket-type selectedcontent .ticket-type-icon"), "Missing selected icons");
+  }
   check(!data().has("designEngine.harness") && !q("[data-micro-only]").hidden
     && q("[name=skipDesign]").disabled, "Micro restrictions lost");
   choose("YOLO");
-  check(q("[name=ready]").disabled && !q("[data-yolo-only]").hidden, "YOLO warning missing");
+  check(q("[name=ready]").disabled && !q("[data-yolo-only]").hidden
+    && type.getAttribute("aria-describedby") === "yolo-warning", "YOLO warning missing");
+  choose("TEST_FEATURE");
+  check(!q("[data-feature-only]").hidden && !type.hasAttribute("aria-describedby")
+    && !data().has("aiTests") && !q("[name=ready]").disabled, "Feature restrictions lost");
   choose("SEQUENTIAL");
   const add = q("[data-add-subtask]");
   const submit = () => form.dispatchEvent(new SubmitEvent("submit", { cancelable: true }));
@@ -125,7 +145,14 @@
   form.reset();
   await Promise.resolve();
   check(!data().has("resource") && !data().has("scope") && data().has("aiTests")
-    && !q(".subtask-list input"), "Reset failed");
+    && !q(".subtask-list input") && !data().has("priority")
+    && type.value === "IMPLEMENTATION", "Reset failed");
+  q("#quick-register").click();
+  const quick = q("#quick-ticket:modal form");
+  quick.querySelector('#quick-type.segments input[value="MAINTENANCE"]').click();
+  check(new FormData(quick).getAll("ticketType").join() === "MAINTENANCE"
+    && type.value === "IMPLEMENTATION", "Quick registration must stay segmented and independent");
+  quick.querySelector("button[type=button]").click();
   check(q("#starter").elements.length === 2 && editor.querySelectorAll(".segments").length === 6
     && !new FormData(editor).has("ready"), "Template inclusion lost");
   q('[name=included][value=ready]').click();

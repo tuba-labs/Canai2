@@ -64,27 +64,44 @@
   const composer = byId("composer");
   const values = form => new FormData(form).getAll("answer");
   function check(ok, message) {
+    document.querySelector("output").textContent = message;
     if (!ok) throw new Error(message);
+  }
+  function choose(select, value) {
+    select.value = value;
+    select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
   }
   watchFields();
   initialErrors();
   const comment = ticket.elements.comment;
   check(document.activeElement === comment && comment.required && comment.closest("details").open
     && comment.ariaDescribedByElements.length === 2, "Restored Other comment with error and help");
-  const radios = ticket.querySelectorAll(".segments label > input[type=radio][name=answer]");
-  check(radios.length === 3 && radios[2].checked && radios[2].getAttribute("aria-describedby") === "question"
-    && byId("answer").ariaLabelledByElements[0].textContent === "Answer", "Saved Boolean answer");
-  radios[1].click();
+  const answer = byId("answer");
+  check(answer.matches("select[name=answer]") && answer.value === "Other"
+    && [...answer.options].map(option => option.value).join() === ",Yes,No,Other"
+    && answer.getAttribute("aria-describedby") === "question"
+    && answer.labels[0].textContent === "Answer", "Saved Boolean answer");
+  choose(answer, "No");
   check(!comment.required && !comment.ariaInvalid && values(ticket).join() === "No", "Clear stale error");
   ticket.reset();
   await Promise.resolve();
   check(comment.required && values(ticket).join() === "Other", "Reset restores required comment");
-  const options = empty.querySelectorAll(".segments label > input[type=radio][name=answer]");
-  check(options.length === 6 && !values(empty).length, "Initially unanswered, prompt excluded");
-  options[3].click();
+  const format = byId("format");
+  check(format.matches("select[required]") && format.options.length === 7
+    && format.selectedOptions[0].disabled && !values(empty).length && !empty.checkValidity(),
+    "Initially unanswered, prompt excluded");
+  let skipped;
+  empty.onsubmit = event => {
+    event.preventDefault();
+    skipped = new FormData(empty, event.submitter);
+  };
+  empty.querySelector("[name=skip]").click();
+  check(skipped.get("skip") === "true" && !skipped.has("answer"), "Skip without an answer");
+  choose(format, "Other");
   check(empty.checkValidity() && values(empty).join() === "Other", "Supplied Other stays distinct");
-  options[5].click();
-  check(empty.elements.comment.required, "Built-in alternative");
+  choose(format, "Other (with comment)");
+  check(empty.elements.comment.required && !empty.checkValidity(), "Built-in alternative");
   empty.reset();
   await Promise.resolve();
   check(!values(empty).length && !empty.elements.comment.required, "Reset to unanswered");
@@ -96,7 +113,7 @@
   const data = {
     round: "one", questionsHtml: ["Enabled?", "Which format?", "Any details?"],
     usage: "", fields: [
-      { type: "BOOLEAN", options: [], other: "Other" },
+      { type: "BOOLEAN", options: [], other: "Other", recommendation: "Yes" },
       { type: "CHOICE", options: ["CSV", "JSON", "XML", "PDF", "TSV", "HTML"], other: "Other" },
       { type: "TEXT", options: ["Example"], recommendation: "Initial" }
     ]
@@ -104,15 +121,18 @@
   const show = () => { interview.show(data, false); update(); };
   const next = () => interview.submit(new FormData(composer));
   show();
-  const choices = composer.querySelectorAll(".segments input");
-  check(send.disabled && choices.length === 3 && !choices[0].checked, "No default");
-  choices[2].click();
+  const choices = byId("interview-answer");
+  check(send.disabled && choices.matches("select") && choices.options.length === 4
+    && !choices.value && choices.validity.valueMissing
+    && choices.ariaLabelledByElements[0] === byId("interview-question")
+    && byId("interview-recommendation").textContent === "Yes", "Recommendation without default");
+  choose(choices, "Other");
   check(send.disabled && interview.comment.required, "Explain Other");
   interview.comment.value = "Alternative";
   interview.comment.dispatchEvent(new Event("input", { bubbles: true }));
-  choices[2].focus();
+  choices.focus();
   show();
-  check(!send.disabled && choices[2] === document.activeElement && choices[2].checked, "Refresh");
+  check(!send.disabled && choices === document.activeElement && choices.value === "Other", "Refresh");
   check(!next(), "First step");
   const large = byId("interview-answer");
   check(large.matches("select") && large.options.length === 8 && !large.value, "Seven choices plus prompt");
@@ -121,7 +141,7 @@
   byId("previous-question").click();
   check(document.activeElement.value === "Other" && interview.comment.value === "Alternative", "Revisit");
   skip.click();
-  check(!interview.comment.required && composer.querySelector(".segments input:disabled"), "Disabled radios");
+  check(!interview.comment.required && byId("interview-answer").matches("select:disabled"), "Disabled answer");
   skip.click();
   check(interview.comment.required && document.activeElement.value === "Other", "Undo skip");
   next();
@@ -136,7 +156,18 @@
     && [...reply.keys()].every(key => !key.startsWith("choice-")), "One answer for each question");
   interview.show({ ...data, round: "two" }, false);
   update();
-  check(send.disabled && !interview.comment.value && composer.querySelector(".segments")
-    && !composer.querySelector("input:checked"), "New round starts unanswered");
+  check(send.disabled && !interview.comment.value && byId("interview-answer").validity.valueMissing
+    && !skip.checked, "New round starts unanswered");
+  interview.show({ round: "three", questionsHtml: ["Format?"], fields: [
+    { type: "CHOICE", options: ["CSV", "JSON"], recommendation: "JSON" }
+  ] }, false);
+  update();
+  const small = byId("interview-answer");
+  check(small.matches("select") && send.disabled && !small.value
+    && byId("interview-recommendation").textContent === "JSON", "Small choice starts unanswered");
+  choose(small, "CSV");
+  const single = new FormData(composer);
+  check(!send.disabled && interview.submit(single) && single.getAll("answer").join() === "CSV",
+    "Submit one selected value");
   document.querySelector("output").textContent = "Passed";
 </script>

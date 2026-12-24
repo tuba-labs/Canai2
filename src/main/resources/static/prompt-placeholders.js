@@ -1,11 +1,11 @@
-import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+import { choiceInput, choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 const editors = document.querySelectorAll("[data-placeholder-editor]");
 let editor = editors[0];
 const help = document.getElementById("placeholder-help");
 const reference = document.getElementById("placeholder-reference");
 const tokens = document.getElementById("reference-token");
-const selector = reference ? renderChoice(tokens) : tokens;
+const selector = reference ? renderAdaptiveChoice(tokens) : tokens;
 const menu = document.getElementById("placeholder-menu");
 const filter = document.getElementById("placeholder-filter");
 const options = document.getElementById("placeholder-options");

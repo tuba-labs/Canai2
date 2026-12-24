@@ -1,12 +1,12 @@
 import { confirmRemoval } from "./dialogs.js";
-import { choiceValue, renderChoice } from "./single-choice.js";
+import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 const starter = document.getElementById("starter");
-if (starter) renderChoice(starter);
+if (starter) renderAdaptiveChoice(starter);
 const form = document.getElementById("template-editor");
-const type = renderChoice(form.elements.ticketType);
+const type = renderAdaptiveChoice(form.elements.ticketType);
 for (const name of ["priority", "scope", "ready", "skipDesign", "aiTests"]) {
-  renderChoice(form.elements[name]);
+  renderAdaptiveChoice(form.elements[name]);
 }
 
 function inclusion(toggle) {

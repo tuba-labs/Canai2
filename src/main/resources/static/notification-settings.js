@@ -1,5 +1,5 @@
 import { clearFieldError } from "./field-errors.js";
-import { choiceValue, renderChoice } from "./single-choice.js";
+import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 const source = document.querySelector("#provider");
 const form = source.form;
@@ -7,7 +7,7 @@ const form = source.form;
 const access = form.querySelectorAll("[data-for] input");
 const matrix = [...form.querySelectorAll('[data-for="Matrix"] input')]
   .filter(input => input.name !== "trustAllDevices");
-const provider = source.matches("select") ? renderChoice(source) : source;
+const provider = source.matches("select") ? renderAdaptiveChoice(source) : source;
 const session = choice("#matrix-session");
 const bot = choice("#bot-connection");
 const connect = form.querySelector("#matrix-connect");
@@ -16,7 +16,7 @@ const initial = value(session);
 
 function choice(selector) {
   const list = form.querySelector(selector);
-  return list && renderChoice(list);
+  return list && renderAdaptiveChoice(list);
 }
 
 function value(control) {

@@ -1,16 +1,15 @@
-import { choiceValue, renderChoice } from "./single-choice.js";
+import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 import { setupSubtasks } from "./ticket-subtasks.js";
 
-const type = renderChoice(document.getElementById("ticket-type"));
-const scope = renderChoice(document.getElementById("maintenance-scope"));
-renderChoice(document.getElementById("ticket-priority"));
+const type = document.getElementById("ticket-type");
+const scope = renderAdaptiveChoice(document.getElementById("maintenance-scope"));
 document.getElementById("card-color")?.setAttribute("aria-describedby", "ticket-color-help");
 const file = document.getElementById("maintenance-file");
 const list = document.querySelector("[data-sequential]");
 if (list) setupSubtasks(list);
 
 function updateScope() {
-  const selected = choiceValue(type);
+  const selected = type.value;
   if (list) {
     list.hidden = selected !== "SEQUENTIAL";
     list.querySelector("#subtasks").disabled = list.hidden;
@@ -24,9 +23,8 @@ function updateScope() {
   const warning = document.querySelector("[data-yolo-only]");
   if (warning) {
     warning.hidden = !yolo;
-    const field = type.querySelector('input[value="YOLO"]') ?? type;
-    if (yolo) field.setAttribute("aria-describedby", warning.id);
-    else field.removeAttribute("aria-describedby");
+    if (yolo) type.setAttribute("aria-describedby", warning.id);
+    else type.removeAttribute("aria-describedby");
   }
   const ready = document.querySelector("[data-ticket-ready]");
   const dreaming = selected === "DREAMING";

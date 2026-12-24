@@ -1,10 +1,10 @@
 import { clearFieldError } from "./field-errors.js";
-import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+import { choiceInput, choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 const source = document.querySelector("[data-source]");
 if (source) {
-  const branch = renderChoice(document.getElementById("testing"));
-  const startingPoint = renderChoice(document.getElementById("source"));
+  const branch = renderAdaptiveChoice(document.getElementById("testing"));
+  const startingPoint = renderAdaptiveChoice(document.getElementById("source"));
   const name = document.querySelector("[name=newTesting]");
   function updateBranches() {
     const creating = choiceValue(branch) === "";

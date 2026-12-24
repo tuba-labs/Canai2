@@ -1,4 +1,4 @@
-import { choiceValue, renderChoice } from "./single-choice.js";
+import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 const engines = new WeakMap();
 
@@ -9,7 +9,7 @@ export function engineChoices(form, name) {
 
 export function setupEngines() {
   const chat = document.querySelector("#investigation-engine select[name=model]");
-  if (chat) renderChoice(chat);
+  if (chat) renderAdaptiveChoice(chat);
   const catalog = document.getElementById("harness-model-options");
   if (!catalog) return;
   const models = new Map(Array.from(catalog.content.querySelectorAll("select"), group => [
@@ -24,7 +24,7 @@ function setupEngine(group, models) {
   const source = group.querySelector("select[name$='.harness']");
   const field = group.querySelector("[data-engine-model]");
   const effort = group.querySelector("select[name$='.effort']");
-  let harness = renderChoice(source);
+  let harness = renderAdaptiveChoice(source);
   const help = group.querySelector("[data-search-description]");
   let model;
 
@@ -45,7 +45,7 @@ function setupEngine(group, models) {
     list.value = value || "";
     if (list.selectedIndex < 0) list.selectedIndex = 0;
     list.selectedOptions[0].defaultSelected = true;
-    model = renderChoice(list, model ?? field, undefined, list.value);
+    model = renderAdaptiveChoice(list, model ?? field, undefined, list.value);
   }
 
   showModels(field.value, true);
@@ -73,7 +73,7 @@ function setupEngine(group, models) {
       if (help) list.setAttribute("aria-describedby", help.id);
       else list.removeAttribute("aria-describedby");
       list.value = value.harness ?? "";
-      harness = renderChoice(list, harness, undefined, choiceValue(list));
+      harness = renderAdaptiveChoice(list, harness, undefined, choiceValue(list));
       showModels(value.model, true);
       effort.value = value.effort ?? "";
       group.dispatchEvent(new Event("change", { bubbles: true }));

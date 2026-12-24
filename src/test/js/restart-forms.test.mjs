@@ -42,6 +42,11 @@ function fixture(posts, file) {
     const view = boardTemplate("dashboard");
     html = html.replace("<!-- dashboard -->", view.slice(view.indexOf("<main"), view.indexOf("</main>") + 7));
   }
+  if (file === "ticket-editors.html") {
+    const quick = boardTemplate("../fragments/tickets")
+      .match(/<template id="quick-register-template">[\s\S]*?<\/template>/);
+    html = html.replace("<!-- quick registration -->", quick[0]);
+  }
   if (file === "knowledge-reviews.html") {
     const audit = boardTemplate("../fragments/knowledge-audit");
     html = html.replace("<!-- decision -->", audit.match(/<dialog id="audit-decision"[\s\S]*?<\/dialog>/)[0]);
