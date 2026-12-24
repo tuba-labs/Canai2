@@ -1,1 +1,1 @@
-CanaiApplicationTest.java — Use focused fixtures for setup and tooltip variants. Keep real startup, wiring and storage repair.
+demo/UiDemoApplicationTest.java — Seed dashboard period and board data directly. Keep rendered demo and timing checks.
