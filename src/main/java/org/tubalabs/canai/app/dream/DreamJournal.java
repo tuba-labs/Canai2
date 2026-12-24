@@ -28,9 +28,10 @@ final class DreamJournal {
     files = new RepositoryFiles(directory.getParent());
   }
 
-  void pin(TicketId ticket, DreamScope scope, boolean automatic) throws IOException {
+  void pin(TicketId ticket, DreamScope scope, boolean automatic,
+      Map<String, List<String>> alternateNames) throws IOException {
     write(planPath(ticket), new DreamPlanDbo(ticket, scope.id(), scope.at(), scope.testing(),
-        scope.history(), scope.catalog().revision(), automatic, scope.discovery()));
+        scope.history(), scope.catalog().revision(), automatic, scope.discovery(), alternateNames));
   }
 
   DreamPlanDbo plan(TicketId ticket) throws IOException {
