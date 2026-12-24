@@ -22,8 +22,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -100,6 +100,7 @@ import org.tubalabs.canai.integration.youtube.YouTubeApi.Channel;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Progress;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Upload;
 import org.tubalabs.canai.tools.IdGenerator;
+import org.tubalabs.canai.tools.ManualClock;
 
 @Tag("automated-integration")
 class ReportDeliveryTest {
@@ -142,8 +143,9 @@ class ReportDeliveryTest {
     configure(true, true);
     delivery = new ReportDelivery(tickets, settings, new ReportAssembler(prompts),
         new BlogDestination(), event -> events.add((ReportPublished) event), admission);
-    ticket = draft();
-    goal = store.goals().add(ticket.id(), 0, "private tester", "Open <menu>").id();
+    ticket = store.register(filters(), List.of(), List.of("Open <menu>"), List.of(),
+        "private tester");
+    goal = store.goals().list(ticket.id(), false).getFirst().id();
   }
 
   private final class BlogDestination implements ReportPublisher {
@@ -169,9 +171,13 @@ class ReportDeliveryTest {
         .publishBlog(enabled).includeBlogDetails(details).build());
   }
 
+  private static TicketDraft filters() {
+    return new TicketDraft("Better <filters>", "private description", TicketPriority.MEDIUM,
+        false, ENGINE, ENGINE);
+  }
+
   private TicketDbo draft() {
-    return store.tickets().createTicket(new TicketDraft("Better <filters>", "private description",
-        TicketPriority.MEDIUM, false, ENGINE, ENGINE));
+    return store.tickets().createTicket(filters());
   }
 
   private TicketDbo submit(TicketDbo input, String change) throws IOException {
@@ -231,7 +237,7 @@ class ReportDeliveryTest {
     final DiscordFixture discord = new DiscordFixture();
     final VideoDelivery videos = mock(VideoDelivery.class);
     final FutureTask<Void> preparing = new FutureTask<>(() -> {
-      admission.prepare();
+      admission.awaitPrepared();
       return null;
     });
     final AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
@@ -253,8 +259,9 @@ class ReportDeliveryTest {
       fixture.settings.save("team", new Destination(
           UUID.randomUUID(), "News", "Discord", true, subscriptions), Optional.empty(),
           new Access("123456789012345678", "fixture"), false);
-      Thread.startVirtualThread(preparing);
-      await().until(() -> admission.status().phase() == Phase.TICKETS);
+      admission.beginPreparation();
+      assertThat(admission.status().phase()).isEqualTo(Phase.TICKETS);
+      startAndAwaitBlock(preparing);
       schedule.publish();
       fixture.runJobs();
       verifyNoInteractions(videos);
@@ -309,9 +316,8 @@ class ReportDeliveryTest {
       assertThat(pushing.await(10, TimeUnit.SECONDS)).isTrue();
       schedule.ready(new ReportReady(BOARD));
       admission.request();
-      Thread.startVirtualThread(sealed);
+      startAndAwaitBlock(sealed);
       assertThat(journal.attempt()).isPresent();
-      assertThat(sealed.isDone()).isFalse();
     } finally {
       acknowledge.countDown();
     }
@@ -333,8 +339,8 @@ class ReportDeliveryTest {
     ticket = submit(ticket, "Pending article");
     admission.prepare();
     fail = true;
-    new ReportSchedule(boards, blog, videos, admission,
-        Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), Runnable::run).publish();
+    final ManualClock clock = new ManualClock(Instant.EPOCH);
+    new ReportSchedule(boards, blog, videos, admission, clock, Runnable::run).publish();
     final ReportJournal journal = new ReportJournal(store.checkout(), BOARD);
     assertThat(journal.retryAt()).contains(Instant.EPOCH.plusSeconds(60));
     admission.request();
@@ -343,12 +349,13 @@ class ReportDeliveryTest {
     final RestartAdmission replacement = new RestartAdmission();
     final ReportDelivery next = new ReportDelivery(tickets, settings, new ReportAssembler(prompts),
         new BlogDestination(), event -> events.add((ReportPublished) event), replacement);
-    final Clock clock = mock(Clock.class);
-    when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(59), Instant.EPOCH.plusSeconds(60));
     final ReportSchedule resumed = new ReportSchedule(boards,
         new BlogPublishing(boards, settings, next), videos, replacement, clock, Runnable::run);
+    clock.advance(Duration.ofSeconds(59));
     resumed.publish();
     assertThat(posts).isEmpty();
+    assertThat(journal.retryAt()).contains(Instant.EPOCH.plusSeconds(60));
+    clock.advance(Duration.ofSeconds(1));
     resumed.publish();
     assertThat(posts).hasSize(1);
     assertThat(journal.retryAt()).isEmpty();
@@ -373,7 +380,7 @@ class ReportDeliveryTest {
     final ReportPublisher publisher = mock(ReportPublisher.class);
     when(publisher.publish(eq(BOARD), any())).thenAnswer(call -> {
       publishing.countDown();
-      release.await(10, TimeUnit.SECONDS);
+      assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
       return URL;
     });
     final BlogPublishing blog = new BlogPublishing(boards, settings,
@@ -391,9 +398,7 @@ class ReportDeliveryTest {
       assertThat(publishing.await(5, TimeUnit.SECONDS)).isTrue();
       admission.awaitPrepared();
       admission.request();
-      final Thread waiter = Thread.startVirtualThread(seal);
-      await().until(() -> seal.isDone() || waiter.getState() == Thread.State.WAITING);
-      assertThat(seal.isDone()).isFalse();
+      startAndAwaitBlock(seal);
       schedule.publish();
     } finally {
       release.countDown();
@@ -410,6 +415,13 @@ class ReportDeliveryTest {
     replacement.deliver(BOARD);
     assertThat(events).hasSize(1);
     assertThat(posts).isEmpty();
+  }
+
+  private static void startAndAwaitBlock(FutureTask<?> task) {
+    final Thread waiter = Thread.startVirtualThread(task);
+    await().pollDelay(Duration.ZERO)
+        .until(() -> task.isDone() || waiter.getState() == Thread.State.WAITING);
+    assertThat(task.isDone()).isFalse();
   }
 
   @Test
