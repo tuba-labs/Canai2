@@ -1,1 +1,1 @@
-integration/notification/matrix/MatrixRoomTest.java — Isolate plain message formatting from device setup. Keep encrypted delivery and restart checks.
+app/dream/DreamWorkflowTest.java — Exercise 31 distinct findings in each of three modes without repeated disk setup. Keep journal recovery.
