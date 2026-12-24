@@ -1,0 +1,1 @@
+Every existing static segmented radio group displays equally sized options, including where page-specific overrides apply.

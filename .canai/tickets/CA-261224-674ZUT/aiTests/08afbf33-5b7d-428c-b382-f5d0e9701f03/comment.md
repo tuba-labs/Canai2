@@ -1,0 +1,2 @@
+Dispatched Tab, Space and arrow keys in Chrome in both themes and widths. Checked focus outlines and repeated navigation after opening and closing the board menu.
+Observed: Keyboard selection skipped disabled choices, retained focus through refresh and displayed a contrasting two-pixel focus ring. Tab exited the group.

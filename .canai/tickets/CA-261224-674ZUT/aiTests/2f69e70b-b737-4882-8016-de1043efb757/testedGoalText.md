@@ -1,0 +1,1 @@
+Each group accommodates its longest label. All labels remain fully readable without clipping or internal scrolling on wide and narrow screens.

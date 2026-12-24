@@ -1,0 +1,10 @@
+ticketId: "CA-261224-674ZUT"
+id: "eae99f92-1eb1-44ab-b516-cf3eec42b152"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9660b758-1cd4-4929-b3e7-af38d5814b6e"
+interval:
+  startMs: 202564
+  endMs: 233326
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

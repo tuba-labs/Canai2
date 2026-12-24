@@ -1,0 +1,1 @@
+The shared `.segments` styles enforce equal option widths and heights within each group.

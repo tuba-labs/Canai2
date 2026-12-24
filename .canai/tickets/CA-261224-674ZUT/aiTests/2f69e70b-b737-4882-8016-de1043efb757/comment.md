@@ -1,0 +1,2 @@
+Compared text bounds and scroll dimensions with group and option rectangles at both viewport widths, including long unbroken strings.
+Observed: Long labels wrapped fully without clipping or internal scrolling.

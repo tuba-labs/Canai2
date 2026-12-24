@@ -1,0 +1,10 @@
+ticketId: "CA-261224-674ZUT"
+id: "ea1cf787-e3ff-485c-8317-1ac8e1329c90"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9660b758-1cd4-4929-b3e7-af38d5814b6e"
+interval:
+  startMs: 152514
+  endMs: 169457
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

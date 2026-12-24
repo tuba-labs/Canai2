@@ -1,0 +1,2 @@
+Exercised all 14 static groups extracted from production templates with representative values and page styles in both themes at 320px and 1440px.
+Observed: Every static group displayed equal dimensions, including Ready for RC, knowledge audit, publishing, ticket statistics and Dashboard controls.

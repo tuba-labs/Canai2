@@ -1,0 +1,2 @@
+Reused the production Thymeleaf rendering from the unchanged read-only fragments and verified its browser DOM again in both themes and widths.
+Observed: Ticket type, priority, card color, engine, model and effort displayed only their selected values as text, with no interactive controls.

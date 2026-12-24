@@ -1,0 +1,2 @@
+Checked FormData, Dashboard selection parameters, Ready for RC filtering and the repository’s editor and settings browser scenarios.
+Observed: Selected values were submitted once, disabled fields stayed excluded, Dashboard changes refreshed filters and Ready for RC displayed the expected cards. Editor and settings scenarios passed.

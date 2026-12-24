@@ -1,0 +1,2 @@
+Ran the single-choice browser regression and measured generated fieldsets and Dashboard choices before and after option replacement.
+Observed: Both rendering paths retained equal dimensions after refresh, including longer labels and additional rows.

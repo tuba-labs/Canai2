@@ -1,0 +1,1 @@
+The UI design skill’s Choice controls section requires equal segment widths and heights within each radio group, and its browser verification checklist includes this rule.

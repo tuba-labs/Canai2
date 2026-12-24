@@ -1,10 +1,9 @@
 id: "CA-261224-674ZUT"
-version: 6
+version: 8
 title: "Require equal-sized radio segments in the UI design skill and fix all existing\
   \ uses"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -19,6 +18,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T20:05:56.5865723Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
