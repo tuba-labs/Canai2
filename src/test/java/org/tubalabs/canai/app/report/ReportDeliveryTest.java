@@ -845,7 +845,7 @@ class ReportDeliveryTest {
         root.resolve("media-1.png").toFile());
     final Verified image = new Verified(new SubtaskImage("media-1.png", UUID.randomUUID(),
         "private menu"), ReportScreenshot.read(root,
-        new ImplementationReport.Image("media-1.png", "private menu")));
+            new ImplementationReport.Image("media-1.png", "private menu")));
     store.subtasks().record(state, flow.committed(state.toBuilder().affected(1)
         .checks("private checks").build(), SOURCE), 1, "Completed", "private checks", SOURCE,
         List.of(image));

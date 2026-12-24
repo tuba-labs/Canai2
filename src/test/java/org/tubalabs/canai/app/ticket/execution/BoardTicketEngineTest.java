@@ -545,6 +545,40 @@ class BoardTicketEngineTest {
 
   @Test
   @Tag("native-runtime")
+  void sequentialRejectsAnotherTicketsImageEvenAtTheSamePosition() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId first = sequential(store, 2);
+    checkpointHistory(0);
+    final AtomicReference<SubtaskImage> previous = new AtomicReference<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      final SubtaskImage local = screenshot(request, 0, 1, 59);
+      if (previous.get() != null) {
+        assertThat(testing.subtask(board, exchange, new SubtaskCommand("no_change", 0, 1,
+            "Foreign", List.of(), List.of(previous.get()))).orElseThrow()).startsWith("BLOCKED");
+      }
+      previous.set(local);
+      assertThat(testing.subtask(board, exchange, new SubtaskCommand("no_change", 0, 1,
+          "Local", List.of(), List.of(local))).orElseThrow()).startsWith("CONTINUE");
+      return completed("""
+          {"outcome":"needs_input","questions":["Which label?"],"progress":"Checked first"}
+          """);
+    });
+    run(next(""));
+    final TicketId second = sequential(store, 2);
+    checkpointHistory(0);
+    run(next(""));
+    checkImage(first, 1, 0, 59);
+    checkImage(second, 1, 0, 59);
+    final UUID key = new UUID(1, 0);
+    final UUID other = store.subtasks().images().list(first, key).getFirst().id();
+    assertThatThrownBy(() -> store.subtasks().images().png(second, other, false))
+        .isInstanceOf(NoSuchElementException.class);
+  }
+
+  @Test
+  @Tag("native-runtime")
   void sequentialPendingImagesSurviveReconciliationAndClearOnNoChanges() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = sequential(store, 2);
