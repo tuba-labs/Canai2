@@ -125,11 +125,21 @@ class InvestigationController {
     return boards.find(id).orElseThrow();
   }
 
+  @GetMapping("/new")
+  String newDraft(HttpServletResponse response) {
+    response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+    return draftRedirect();
+  }
+
   @PostMapping
   String create(@ModelAttribute("board") BoardBaseDbo board, @RequestParam Optional<String> ticket)
       throws IOException {
     final String link = ticket.isEmpty() ? "" : "&ticket=" + access.source(board, ticket.get());
-    return "redirect:/r/{id}/investigations/" + UUID.randomUUID() + "?draft=true" + link;
+    return draftRedirect() + link;
+  }
+
+  private String draftRedirect() {
+    return "redirect:/r/{id}/investigations/" + UUID.randomUUID() + "?draft=true";
   }
 
   @GetMapping("/archive")

@@ -14,11 +14,30 @@
   <div class="top-inner">
     <a class="brand" th:href="@{/}">Canai</a>
     <nav class="board-tabs" aria-label="Boards" th:if="${boards != null && !boards.isEmpty()}">
-      <a th:each="entry : ${boards}" th:href="@{/r/{id}/(id=${entry.id})}"
-         th:title="${entry.name}"
-         th:attr="aria-current=${board != null && entry.id == board.id ? 'page' : null}"><img
-          th:if="${tabIcons[entry.id]}" th:src="${tabIcons[entry.id]}" alt=""
-          width="16" height="16">[[${entry.name}]]</a>
+      <div class="board-tab" th:each="entry : ${boards}">
+        <a th:href="@{/r/{id}/(id=${entry.id})}" th:title="${entry.name}"
+           th:attr="aria-current=${board != null && entry.id == board.id ? 'page' : null}"><img
+            th:if="${tabIcons[entry.id]}" th:src="${tabIcons[entry.id]}" alt=""
+            width="16" height="16">[[${entry.name}]]</a>
+        <button class="nav-icon" type="button" th:aria-label="|Actions for ${entry.name}|"
+                th:title="|Actions for ${entry.name}|" th:attr="popovertarget=|actions-${entry.id}|">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 5h18M3 12h18M3 19h18"/>
+          </svg>
+        </button>
+        <div class="board-tab-menu" popover th:id="|actions-${entry.id}|" role="group"
+             th:aria-label="|${entry.name} actions, open in a new tab|">
+          <a target="_blank" rel="noopener" autofocus
+             th:href="@{/r/{id}/investigations/new(id=${entry.id})}">Begin investigation</a>
+          <a target="_blank" rel="noopener"
+             th:href="@{/r/{id}/tickets/new(id=${entry.id})}">Register ticket</a>
+          <a target="_blank" rel="noopener"
+             th:href="@{/r/{id}/settings(id=${entry.id})}">Board settings</a>
+          <a target="_blank" rel="noopener"
+             th:href="@{/r/{id}/dashboard(id=${entry.id})}">Show dashboard</a>
+        </div>
+      </div>
       <a class="board-add" th:href="@{/boards/new}" aria-label="Add board" title="Add board">
         <span aria-hidden="true">+</span>
       </a>
@@ -94,6 +113,7 @@
   </div>
   <script type="module" th:unless="${active == 'dashboard' or active == 'metrics'}" th:src="@{/restart.js}"></script>
   <script type="module" th:src="@{/harness-quotas.js}"></script>
+  <script type="module" th:src="@{/board-tab-menu.js}"></script>
 </header>
 <!-- The first submit button is the implicit Enter target. Require an explicit decision. -->
 <button th:fragment="explicitDecision" type="submit" hidden disabled></button>
