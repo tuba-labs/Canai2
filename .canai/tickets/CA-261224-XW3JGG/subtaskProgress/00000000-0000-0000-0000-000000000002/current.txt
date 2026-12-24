@@ -1,1 +1,1 @@
-app/dream/RegressionDecisionsTest.java — Script decision outcomes outside repeated web setup. Keep simultaneous fixes and HTTP validation.
+app/notification/delivery/MatrixDeliveryTest.java — Signal receipt and handover phases directly. Preserve delivery ownership across restart.
