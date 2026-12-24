@@ -235,7 +235,7 @@
          id="execution-error" aria-labelledby="execution-error-title" data-tone="error"
          class="settings-shell settings-pane ticket-feedback-section ticket-attention-panel">
   <div class="ticket-attention-heading">
-    <h2 id="execution-error-title" th:text="${itemFailure == true ? 'Subtask failed' : feedback.attention.heading()}"></h2>
+    <h2 id="execution-error-title" th:text="${feedback.attention.heading()}"></h2>
     <a href="#ticket-editor">Ticket details</a>
   </div>
   <th:block th:unless="${itemFailure == true}">
