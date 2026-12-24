@@ -56,12 +56,17 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     lessons = new LessonService(checkout, catalog);
   }
 
+  private TicketDbo linked(String... categories) {
+    final TicketDraft draft = new TicketDraft("Ticket title", "First line\r\nSecond line.\n",
+        TicketPriority.HIGH, false, ENGINE, ENGINE);
+    return store.register(draft, List.of(categories), List.of(), List.of(), "Editor");
+  }
+
   @Test
   void directMergeKeepsRunningTicketAndDestinationSettings() throws IOException {
-    final TicketDbo running = store.tickets().saveTicket(create().toBuilder()
+    final TicketDbo running = store.tickets().saveTicket(linked("prompt").toBuilder()
         .status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
-    store.categories().add(running.id(), "prompt", "Editor");
     final List<TicketMemoryCategoryDbo> links = store.categoryLinks(running.id());
     catalog.saveCategory("prompt", "", "", "Discard", "#112233");
     catalog.saveCategory("prompts", "", "", "Keep", "#abcdef");
@@ -136,7 +141,7 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     final CategoryChange merge = new CategoryChange(CategoryChange.Action.MERGE,
         "Use examples.", "#21acbf", "prompts", "prompt", "Same usage");
     final String before = application.preview("prompt", merge).expected();
-    store.categories().add(create().id(), "prompts", "Editor");
+    linked("prompts");
     final UUID exchange = UUID.randomUUID();
     assertThatThrownBy(() -> application.apply("prompt", merge,
         new CategoryDecisionDbo(exchange, before, "prompt", "", "", false)))
@@ -176,10 +181,8 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
   @Test
   void approvesOnceDuringOpenReadAndMovesBothLinks() throws IOException {
     final TicketId unrelated = create().id();
-    final TicketDbo archived = create();
-    final TicketId active = create().id();
-    store.categories().add(active, "prompts", "Editor");
-    store.categories().add(archived.id(), "prompts", "Editor");
+    final TicketDbo archived = linked("prompts");
+    final TicketId active = linked("prompts").id();
     store.tickets().saveTicket(archived.toBuilder().status(TicketStatus.DONE).build());
     catalog.saveCategoryInstructions("prompt", "One", "");
     catalog.saveCategoryInstructions("prompts", "Two", "");
@@ -228,7 +231,7 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     });
     synchronized (catalog) {
       final Thread worker = Thread.ofPlatform().daemon().start(second);
-      await().until(() -> worker.getState() == Thread.State.BLOCKED);
+      await().pollDelay(Duration.ZERO).until(() -> worker.getState() == Thread.State.BLOCKED);
       queue.approve(first, "prompts", "");
     }
     assertThatThrownBy(() -> second.get(5, TimeUnit.SECONDS))
@@ -241,10 +244,7 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
   @Test
   void persistsLinksAndEntriesThroughChainedMerges() throws IOException {
     final TicketDbo archived = create();
-    final TicketId active = create().id();
-    for (final String name : List.of("prompt", "prompts", "workflow")) {
-      store.categories().add(active, name, "Editor");
-    }
+    final TicketId active = linked("prompt", "prompts", "workflow").id();
     store.categories().add(archived.id(), "Prompt", "Editor");
     store.tickets().saveTicket(archived.toBuilder().status(TicketStatus.DONE).build());
     final MemoryDbo product = catalog.createProduct("Title", List.of("prompt"), "Keep text.");
@@ -384,15 +384,14 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     other.createProduct("Unreviewed", List.of("prompt"), "New knowledge.");
     assertThatThrownBy(() -> queue.approve(next, "prompts", "Resolved"))
         .isInstanceOf(MemoryReviewConflict.class);
-    final TicketDbo archived = create();
-    store.categories().add(archived.id(), "prompt", "Editor");
+    final TicketDbo archived = linked("prompt");
     store.tickets().saveTicket(archived.toBuilder().status(TicketStatus.DONE).build());
     final UUID linked = propose().proposal().id();
     store.categories().remove(archived.id(), "prompt");
     assertThatThrownBy(() -> queue.approve(linked, "prompts", "Resolved"))
         .isInstanceOf(MemoryReviewConflict.class);
     final UUID unlinked = propose().proposal().id();
-    store.categories().add(create().id(), "prompt", "Editor");
+    linked("prompt");
     assertThatThrownBy(() -> queue.approve(unlinked, "prompts", "Resolved"))
         .isInstanceOf(MemoryReviewConflict.class);
     assertThat(catalog.aliases().targets()).isEmpty();
@@ -424,9 +423,8 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
     catalog.saveCategoryInstructions("prompt", "One", "");
     catalog.saveCategoryInstructions("prompts", "Two", "");
     final TicketId first = create().id();
-    final TicketId second = create().id();
+    final TicketId second = linked("prompt").id();
     store.categories().add(first, "prompts", "Already moved");
-    store.categories().add(second, "prompt", "Editor");
     final MemoryDbo product = catalog.createProduct("Rule", List.of("prompt"), "Keep");
     final LessonDbo lesson = lessons.create("Tip", "Advice", List.of("prompt"), Optional.empty());
     final CategoryInstructionFiles files = MemoryFiles.products(checkout).instructions();
