@@ -1,0 +1,1 @@
+Classification preserves manual selections and only returns current board categories. It receives concise naming hints without the full instruction documents, and changes to those hints are reflected on the next classification.
