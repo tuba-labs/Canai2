@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Document when to use response schemas and MCP in AGENTS.md</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-24T11:47:57.917624200Z">24 Dec 2026 · 11:47 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Document when to use response schemas and MCP in AGENTS.md</h1>
+    <div class="meta">
+      <span>CA-261224-WVLV5C</span>
+      <a href="CA-261224-WVLV5C-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>The engineering guide now explains when Canai workflows should use response schemas and MCP tools. Required AI decisions and deliverables belong in the final response schema, which Canai must validate.</p>
+      <p>The guide also distinguishes mandatory context from optional lookups and explains when an operational tool call is justified, using a resource lease as an example.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-24T11:47:55.500893400Z">24 Dec 2026 · 11:47 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The Board MCP section requires the final response schema to capture every mandatory AI decision and deliverable.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The guidance requires Canai to validate replies against the response schema and enforce workflow invariants in code.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The guidance explains why an MCP input schema cannot require a tool call and rules out relying on tool calls or parsing free-form prose for required final results.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The guidance distinguishes mandatory context supplied directly by Canai from optional read-only MCP lookups.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The guidance requires an explicit justification for operational MCP calls based on the agent’s need for an intermediate result to continue and gives a concrete example.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The diff changes only the root AGENTS.md and preserves existing tool compatibility, handover and testing instructions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
