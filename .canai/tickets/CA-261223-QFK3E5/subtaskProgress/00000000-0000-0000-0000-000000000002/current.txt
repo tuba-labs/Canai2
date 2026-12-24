@@ -1,1 +1,1 @@
-Unify browser and server validation with field errors and focus recovery
+Share accessible segmented controls for static and changing choices
