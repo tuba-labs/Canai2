@@ -1,0 +1,18 @@
+ticketId: "CA-261224-MJV4NF"
+id: "c58078d7-75e2-4ead-b918-166358869f0c"
+successfullyCalled: true
+timestamp: "2026-12-24T12:24:59.0589983Z"
+tokenUse:
+  inputTokens: 4510
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 2425
+  testMs: 0
+  commandMs: 0
+  modelMs: 859
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00045500"

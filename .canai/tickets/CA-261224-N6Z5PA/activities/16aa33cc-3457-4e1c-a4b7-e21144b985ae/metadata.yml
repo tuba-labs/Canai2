@@ -1,0 +1,10 @@
+ticketId: "CA-261224-N6Z5PA"
+id: "16aa33cc-3457-4e1c-a4b7-e21144b985ae"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "4bfd280b-3d2b-4895-b58e-7b7cda414334"
+interval:
+  startMs: 737670
+  endMs: 745646
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

@@ -1,0 +1,25 @@
+id: "CA-261224-MJV4NF"
+version: 2
+title: "Scrollbar on main view is too tall, it goes up to the canai app toolbar. This\
+  \ should be frozen at top always. It also causes weird ui because it doesn't follow\
+  \ the board colors"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-24T12:24:46.1512569Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
