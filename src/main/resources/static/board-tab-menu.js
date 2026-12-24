@@ -24,8 +24,13 @@ for (const menu of document.querySelectorAll(".board-tab-menu")) {
   menu.addEventListener("click", event => {
     if (event.target.closest("a")) menu.hidePopover();
   });
-  menu.addEventListener("focusout", event => {
-    if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.hidePopover();
+  menu.parentElement.addEventListener("focusout", event => {
+    const next = event.relatedTarget;
+    // Let the trigger's native click toggle the popover after it takes focus.
+    if (next && next !== menu.previousElementSibling && !menu.contains(next)
+        && menu.matches(":popover-open")) {
+      menu.hidePopover();
+    }
   });
   menu.addEventListener("keydown", event => {
     const item = event.target;
