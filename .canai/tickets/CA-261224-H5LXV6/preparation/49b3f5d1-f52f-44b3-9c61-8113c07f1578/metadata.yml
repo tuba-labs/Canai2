@@ -1,0 +1,13 @@
+ticketId: "CA-261224-H5LXV6"
+id: "49b3f5d1-f52f-44b3-9c61-8113c07f1578"
+timing:
+  started: "2026-12-24T18:56:26.268205600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 24940
+    INVOCATION: 23230
+    LAUNCH: 23
+    STARTUP: 1710
+    FIRST_INVOCATION: 23230
+    PROMPT: 192

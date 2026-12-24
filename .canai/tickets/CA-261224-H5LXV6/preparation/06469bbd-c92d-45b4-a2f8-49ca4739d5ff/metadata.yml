@@ -1,0 +1,16 @@
+ticketId: "CA-261224-H5LXV6"
+id: "06469bbd-c92d-45b4-a2f8-49ca4739d5ff"
+timing:
+  started: "2026-12-24T18:56:26.268205600Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CLASSIFICATION: 3281
+    SCHEDULING: 0
+    PROMPT: 586
+    INVOCATION: 28274
+    LAUNCH: 20
+    WORKSPACE: 8847
+    FIRST_INVOCATION: 23230
+    FETCH: 3051
+    CHECKOUT: 1163
