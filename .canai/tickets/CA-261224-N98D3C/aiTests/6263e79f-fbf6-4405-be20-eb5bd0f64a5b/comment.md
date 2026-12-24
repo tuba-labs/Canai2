@@ -1,0 +1,2 @@
+Executed the offline Codex counter fixtures and automated workflow scenarios on the combined source.
+Observed: Fresh, resumed, warmed, sibling, nested, partial, duplicate, missing and reset sequences passed alongside the observed regression. No live AI invocation was required.

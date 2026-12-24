@@ -1,0 +1,2 @@
+Checked docs/codex-token-usage.md, recalculated its three documented differences, verified the resource-history link and checked the repository diff for historical data changes.
+Observed: The arithmetic matched the regression fixture. The documentation explains the 37-review estimate, distinguishes recorded usage from provider billing and identifies the evidence required for reliable reconciliation. No historical records were rewritten.

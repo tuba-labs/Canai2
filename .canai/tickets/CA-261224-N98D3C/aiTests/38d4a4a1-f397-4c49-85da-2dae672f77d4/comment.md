@@ -1,0 +1,2 @@
+Replayed the recorded 14-second review and its parent in independentReviewsChargeOnlyProcessingAfterTheSameDraft.
+Observed: The fixture recorded exactly 250,074 input tokens, zero additional cached input tokens and 130 output tokens.

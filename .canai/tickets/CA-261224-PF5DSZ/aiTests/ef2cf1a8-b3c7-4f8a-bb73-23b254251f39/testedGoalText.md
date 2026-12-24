@@ -1,0 +1,1 @@
+Editable ticket creation retains segmented controls for single-choice fields with 2–6 options.

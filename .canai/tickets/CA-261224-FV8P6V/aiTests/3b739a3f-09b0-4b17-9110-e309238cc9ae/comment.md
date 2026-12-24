@@ -1,0 +1,2 @@
+Tested explicit migration from a restored warning, stale revision and Knowledge rejection, controller approval gating and preview cancellation in Chrome. Reused unchanged local Git publication evidence.
+Observed: Detailed analysis started only on request. Stale inputs blocked migration or publication. Preview and cancellation produced no publication, and explicit approval permitted the reviewed publication.

@@ -1,0 +1,10 @@
+ticketId: "CA-261224-FV8P6V"
+id: "b99e4aa5-8ea6-4afb-add3-a145faf8d53b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "20419009-d595-42bd-8bdd-7c585268d9c3"
+interval:
+  startMs: 6621
+  endMs: 14341
+  activity: "RESEARCHING"
+  source: "REPORTED"

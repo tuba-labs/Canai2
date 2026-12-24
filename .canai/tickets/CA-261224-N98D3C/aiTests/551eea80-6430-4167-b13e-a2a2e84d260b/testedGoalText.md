@@ -1,0 +1,1 @@
+A fork reporting cumulative counters contributes only usage incurred after its verified parent baseline, including any new processing of inherited context.

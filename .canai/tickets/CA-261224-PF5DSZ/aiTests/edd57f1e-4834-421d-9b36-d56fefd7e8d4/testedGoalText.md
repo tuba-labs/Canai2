@@ -1,0 +1,1 @@
+The UI design skill’s Choice controls section documents the selected-value-only exception to the 2–6 option rule and limits it to read-only ticket details.

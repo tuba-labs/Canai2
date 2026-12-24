@@ -1,0 +1,2 @@
+Ran CodexAccountingTest, BoardUsageTest, pricing and investigation tests, dashboard history aggregation and the ticket execution recovery scenario.
+Observed: Persisted investigation and dashboard records retained corrected usage. Dashboard, investigation and ticket estimates agreed at $0.000420 for the fixture. Recovery preserved the original execution measurement.

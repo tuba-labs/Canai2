@@ -1,0 +1,2 @@
+Reopened saved assessments after independently changing the registered repository, testing branch and design model.
+Observed: Each changed input caused fresh discovery. A subsequent restart with unchanged inputs reused the completed result.

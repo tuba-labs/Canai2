@@ -1,0 +1,1 @@
+Detailed knowledge migration requires an explicit request, retains existing freshness checks and cannot publish without human approval.

@@ -1,0 +1,2 @@
+Checked two rendered Implementation tickets in Chrome across both themes and widths and ran the controller regression.
+Observed: Ticket type displayed only Implementation, without alternative types or radio buttons.

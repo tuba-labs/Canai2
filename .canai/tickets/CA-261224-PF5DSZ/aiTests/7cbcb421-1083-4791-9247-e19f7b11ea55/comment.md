@@ -1,0 +1,2 @@
+Ran all 93 registration controller cases and checked creation defaults, editing, maintenance transitions, YOLO warnings, keyboard interaction, form data and reset in Chrome.
+Observed: Editable controls retained their names and selected values. Each active choice submitted one value, inactive scope was omitted, reset restored defaults and selecting YOLO displayed its warning. Registration and editing scenarios passed.

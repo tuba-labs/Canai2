@@ -1,0 +1,2 @@
+Ran repeated-update, late-cache, partial-stream and completion-remainder fixtures using RunCounters and UsageCollector.
+Observed: Duplicate samples added no usage. Partial streaming reconciled to 150 input, 80 cached input and 20 output tokens exactly once. Matching completion reports supplied missing cache counts.

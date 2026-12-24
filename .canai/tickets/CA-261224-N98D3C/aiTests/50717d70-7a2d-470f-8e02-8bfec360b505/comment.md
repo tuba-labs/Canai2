@@ -1,0 +1,2 @@
+Ran missing, malformed, mismatched and incomplete baseline fixtures, conflicting historical notifications, reset sequences and contradictory completion samples.
+Observed: Unverified totals remained absent. Cache contradictions retained confirmed input and output while leaving the split unknown. Missing intermediate measurements could no longer conceal resets. Answers remained available.
