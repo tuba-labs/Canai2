@@ -20,6 +20,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardConfiguration;
 import org.tubalabs.canai.app.settings.BoardConfigurations;
+import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -95,7 +96,8 @@ class BoardSynchronization {
           if (!store.checkpoint(() -> {
             synchronized (configuration) {
               configuration.requireCurrent();
-              local.set(history.checkpoint(data, board.gitPath()));
+              local.set(KnowledgeStatistics.checkpoint(data,
+                  () -> history.checkpoint(data, board.gitPath())));
             }
             return true;
           })) {
@@ -145,11 +147,15 @@ class BoardSynchronization {
               synchronized (configuration) {
                 configuration.requireCurrent();
                 products.invalidate();
-                history.advance(store.checkout(), refs.local(), refs.incoming());
+                KnowledgeStatistics.checkpoint(store.checkout(), () -> {
+                  history.advance(store.checkout(), refs.local(), refs.incoming());
+                  return null;
+                });
               }
             }
             store.refresh();
             reviews.refresh(store);
+            BoardTicketManager.migrateUsage(store);
             return true;
           });
         }
