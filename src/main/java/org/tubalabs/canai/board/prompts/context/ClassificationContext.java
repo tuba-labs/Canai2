@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.prompts.context;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.List;
 import java.util.Map;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -13,7 +14,8 @@ public final class ClassificationContext {
   private ClassificationContext() {
   }
 
-  public static Map<String, String> fields(TicketGitRepoStorage store, Classification input) {
+  public static Map<String, String> fields(TicketGitRepoStorage store, Classification input,
+      Map<String, List<String>> names) {
     final TicketId id = input.id();
     final TicketDbo ticket = store.tickets().find(id).orElseThrow();
     final ObjectNode scope = PromptYaml.NODES.objectNode()
@@ -33,6 +35,9 @@ public final class ClassificationContext {
       if (!interview.isEmpty()) {
         scope.set("interview", interview);
       }
+    }
+    if (!names.isEmpty()) {
+      scope.set("alternateNames", PromptYaml.YAML.valueToTree(names));
     }
     return Map.of("classificationScope", PromptYaml.render("classificationScope", scope),
         "allCategories", TicketPromptContext.allCategories(input.categories()));
