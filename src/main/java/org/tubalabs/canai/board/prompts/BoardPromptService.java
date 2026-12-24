@@ -130,7 +130,10 @@ public final class BoardPromptService implements PromptGeneratorService {
 
   private static final String DOWNLOADS = """
       For requested downloads use generate_attachment with compact parameters for binary
-      byte sequences or a visible discussion transcript. In files after answer return only
+      byte sequences or a visible discussion transcript. After generating requested images
+      or video with available tools, use list_media to get verified references for this turn
+      (PNG, JPEG, GIF or VP8 WebM). Select only requested outputs. In files after answer return
+      only
       {"name":"sample.bin","fileId":"<returned UUID>"} with the exact name and ID returned
       this turn. Use up to 10 unique portable names of at most 120 characters. Canai adds
       download links in that order. Never reuse earlier IDs or include paths, credentials,

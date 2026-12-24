@@ -19,13 +19,15 @@ final class CodexServerTurn {
   private final ObjectReader reader;
   private final CodexTurnUsage usage;
   private final CodexTools tools;
+  private final Optional<CodexMedia> media;
   private String active;
   private String commentary;
   private String response;
   private Optional<ContextUsage> context = Optional.empty();
 
   CodexServerTurn(UUID thread, String turn, HarnessRequest request, ObjectReader reader,
-      CodexTurnUsage usage) {
+      CodexTurnUsage usage, Optional<CodexMedia> media) {
+    this.media = media;
     this.thread = thread;
     this.turn = turn;
     this.reader = reader;
@@ -94,6 +96,7 @@ final class CodexServerTurn {
 
   private void complete(JsonNode item) {
     tools.completed(item);
+    media.ifPresent(collector -> collector.completed(thread, item));
     final String id = item.path("id").textValue();
     final String text = item.path("text").textValue();
     if (!"agentMessage".equals(item.path("type").textValue()) || id == null || text == null) {

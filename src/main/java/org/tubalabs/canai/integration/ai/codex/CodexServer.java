@@ -24,13 +24,16 @@ final class CodexServer {
   private final CodexStdio rpc;
   private final HarnessRequest request;
   private final CodexTurnUsage usage;
+  private final Optional<CodexMedia> media;
   private UUID thread;
   private String turn;
   private volatile boolean cancelled;
   private boolean submitted;
   private CodexSteering steering;
 
-  CodexServer(Process process, ObjectMapper json, HarnessRequest request, CodexTurnUsage usage) {
+  CodexServer(Process process, ObjectMapper json, HarnessRequest request,
+      CodexTurnUsage usage, Optional<CodexMedia> media) {
+    this.media = media;
     this.json = json;
     rpc = new CodexStdio(process, json);
     this.request = request;
@@ -79,7 +82,8 @@ final class CodexServer {
 
   private Optional<HarnessResult> listen(BufferedWriter log, String id, CodexSteering input)
       throws IOException {
-    final CodexServerTurn current = new CodexServerTurn(thread, id, request, rpc.reader(), usage);
+    final CodexServerTurn current = new CodexServerTurn(thread, id, request, rpc.reader(),
+        usage, media);
     while (true) {
       final JsonNode event = rpc.next();
       if (current.terminal(event)) {

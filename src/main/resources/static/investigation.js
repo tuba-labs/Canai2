@@ -432,6 +432,14 @@ function appendFiles(message, attachments, label = "") {
       image.alt = file.name;
       image.src = link.href + "?inline=true";
       message.append(image);
+    } else if (label && file.mediaType === "video/webm") {
+      const video = document.createElement("video");
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = "metadata";
+      video.setAttribute("aria-label", file.name);
+      video.src = link.href + "?inline=true";
+      message.append(video);
     }
   }
 }

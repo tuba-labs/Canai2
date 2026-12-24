@@ -9,9 +9,29 @@ If the engine cannot generate the requested file, it should explain the
 limitation and continue answering. New answers cannot attach inline content.
 
 Regular and category chats can generate downloads. A read-only conversation
-about a private ticket gets only the generator, with no board tools or
+about a private ticket gets only the generator and media lookup, with no board tools or
 publication access. Its files stay with the local conversation. YOLO execution,
-interviews and ticket requests do not receive the generator.
+interviews and ticket requests do not receive these tools.
+
+## Images and video
+
+Ask the chat to generate and attach an image or a short video. Availability
+depends on the engine and its tools under read-only permissions. Generation
+and image analysis still incur usage. The reply contains short references
+regardless of media size. Open the image preview or use the player controls
+below the reply. Each file has its own download link.
+
+Canai reads the saved PNG from a completed Codex image generation event
+in the current thread and turn. A completed MCP tool can also supply an
+image block or an embedded binary resource. Canai never follows tool URLs
+or paths from tool text. Supported images are PNG, JPEG and GIF up to 12 MP
+and 8192 pixels per side. Video uses VP8 WebM up to 30 seconds, 1280 by
+720, 30 fps and 16 MiB with optional Opus audio.
+
+After generation, the engine calls `list_media` without arguments to get the
+verified names, IDs and sizes in generation order. Only selected references
+are saved. An unavailable or invalid file is omitted from the completed
+answer. The engine's own file retention policy still applies to originals.
 
 ## Generation
 
