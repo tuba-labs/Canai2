@@ -1,1 +1,1 @@
-board/ticket/persistence/TicketDependenciesTest.java — Exercise cycle and traversal rules on in-memory graphs. Keep real concurrent edits and persistence.
+board/ticket/persistence/TicketTimeLogTest.java — Drive interval calculations with a controlled clock. Keep journal reload at the same instant.
