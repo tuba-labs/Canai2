@@ -224,7 +224,7 @@ body:has(.modal-progress[open]) :is(#chat-progress, .creation-progress progress)
   font-size: 1rem;
 }
 button[data-restart-blocked] { opacity: .55; cursor: not-allowed; }
-body:has(> .investigation), body:has(> main[data-board-id]) {
+body:has(> .investigation, > main[data-board-id], .board-settings-nav) {
   display: grid;
   height: 100dvh;
   grid-template-rows: auto minmax(0, 1fr);
@@ -232,11 +232,13 @@ body:has(> .investigation), body:has(> main[data-board-id]) {
 main[data-board-id] { overflow: auto; }
 
 /* Leave room for the board even when tabs wrap across many rows. */
-body:has(> main[data-board-id]) .board-tabs {
+body:has(> main[data-board-id], .board-settings-nav) .board-tabs {
   max-block-size: 40dvh;
   overflow: auto;
 }
-body:has(> main[data-board-id]) .board-tabs a:focus-visible { outline-offset: -3px; }
+body:has(> main[data-board-id], .board-settings-nav) .board-tabs a:focus-visible {
+  outline-offset: -3px;
+}
 
 .top-inner {
   display: flex;
@@ -1798,12 +1800,19 @@ details.dependency-review { margin-block: .6rem; }
   padding-block: clamp(1rem, 2vw, 1.65rem);
 }
 
-/* Keep the tab row the same width when only some sections need a scrollbar. */
-:root:has(.board-settings-nav) { scrollbar-gutter: stable; }
-
 .app-settings, .board-settings-page {
-  max-inline-size: 1200px;
+  --settings-width: 1200px;
+  max-inline-size: var(--settings-width);
   margin-inline: auto;
+}
+
+/* Scroll across the full viewport while keeping the settings column centered. */
+.board-settings-page:has(.board-settings-nav) {
+  max-inline-size: none;
+  margin-inline: 0;
+  padding-inline: calc(var(--gutter) + max(0px, (100% - var(--settings-width)) / 2));
+  overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .board-settings-nav h1 { margin-block-end: .75rem; }
@@ -1843,7 +1852,14 @@ details.dependency-review { margin-block: .6rem; }
   background: var(--surface);
 }
 
-:is(.app-settings, .board-settings-page) > .settings-shell {
+.app-settings > .settings-shell {
+  --settings-tabs-background: var(--lane);
+  background: var(--lane);
+}
+
+.app-settings .settings-tabs { border-radius: 9px 9px 0 0; }
+
+.board-settings-page > .settings-shell {
   --settings-inset: 0px;
   border: 0;
   border-radius: 0;
