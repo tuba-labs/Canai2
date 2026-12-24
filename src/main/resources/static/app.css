@@ -1235,7 +1235,7 @@ details .context-filters { margin-top: .65rem; }
   #composer > .chat-actions > .chat-info { display: none; }
   #composer .chat-actions { justify-content: space-between; }
 }
-[data-stage="RUNNING"] h2::before { background: var(--running-accent); }
+.board-running[data-stage="RUNNING"] h2::before { background: var(--running-accent); }
 [data-stage="NEEDS_INPUT"] h2::before { background: light-dark(#a76325, #efa764); }
 [data-stage="MANUAL_TEST"] h2::before { background: light-dark(#8c76a8, #bc9bdf); }
 
