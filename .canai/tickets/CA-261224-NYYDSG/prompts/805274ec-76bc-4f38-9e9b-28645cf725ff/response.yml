@@ -1,0 +1,20 @@
+ticketId: "CA-261224-NYYDSG"
+id: "805274ec-76bc-4f38-9e9b-28645cf725ff"
+successfullyCalled: true
+timestamp: "2026-12-24T15:17:00.1655244Z"
+tokenUse:
+  inputTokens: 10462066
+  cachedInputTokens: 10348378
+  outputTokens: 16420
+sessionId: "01a2a88c-bc23-7ad3-8449-039f19d9abdd"
+timing:
+  elapsedMs: 1295256
+  testMs: 531992
+  commandMs: 80089
+  modelMs: 554797
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "5.70565520"

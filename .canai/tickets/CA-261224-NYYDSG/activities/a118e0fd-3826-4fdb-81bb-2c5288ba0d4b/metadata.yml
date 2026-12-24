@@ -1,0 +1,10 @@
+ticketId: "CA-261224-NYYDSG"
+id: "a118e0fd-3826-4fdb-81bb-2c5288ba0d4b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "805274ec-76bc-4f38-9e9b-28645cf725ff"
+interval:
+  startMs: 558937
+  endMs: 694974
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
