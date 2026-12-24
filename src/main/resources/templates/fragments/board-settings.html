@@ -28,6 +28,23 @@
           </p>
         </div>
       </div>
+      <div class="settings-row">
+        <label class="settings-label" for="workspacePoolSize">Workspace pool size</label>
+        <div class="settings-control">
+          <input type="number" th:field="*{workspacePoolSize}" min="0" max="2147483647" step="1"
+                 placeholder="1" aria-describedby="workspace-pool-help workspace-pool-error"
+                 th:attr="aria-invalid=${#fields.hasErrors('workspacePoolSize')}"
+                 th:autofocus="${#fields.hasErrors('workspacePoolSize')}">
+          <p data-search-description class="settings-note" id="workspace-pool-help">
+            Keep up to this many idle checkouts for faster ticket starts. More checkouts use more
+            disk space. The default is 1. Set 0 to disable reuse. Worker limits stay the same.
+          </p>
+          <p class="settings-note field-error" id="workspace-pool-error"
+             th:if="${#fields.hasErrors('workspacePoolSize')}">
+            Enter a whole number from 0 to 2147483647.
+          </p>
+        </div>
+      </div>
       <div class="settings-row" id="codex-mcp">
         <label class="settings-label" for="mcp-install">Codex MCP</label>
         <div class="settings-control">

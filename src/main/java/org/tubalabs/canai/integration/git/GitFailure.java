@@ -13,6 +13,8 @@ public enum GitFailure {
   CHECKOUT_CREATE_FAILED("An isolated ticket workspace.", "Could not create the ticket checkout."),
   MERGE_CHECKOUT_FAILED("An isolated merge workspace.", "Could not open the merge workspace."),
   GIT_TIMEOUT("Local Git command completes within 30 seconds.", "The local Git command timed out."),
+  TRANSFER_STALLED("Progress during the local Git transfer.",
+      "The local Git transfer timed out waiting for progress."),
   LOCAL_GIT_FAILED("Local Git available.", "Could not run local Git."),
   CHECKOUT_EXISTS("A new branch and workspace.",
       "A checkout or branch already exists for this new ticket."),

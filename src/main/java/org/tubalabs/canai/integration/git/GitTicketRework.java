@@ -41,8 +41,8 @@ record GitTicketRework(Path board, Checkout checkout, MergeRefs previous) {
     if (includes(board, previous.source(), testingCommit)) {
       throw GitFailure.REWORK_ALREADY_MERGED.failure();
     }
-    run(directory, "fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head",
-        "--", board.toString(), testingCommit + ":" + ref).require("Pin testing for rework");
+    LocalGitCommand.transfer(directory, "fetch", "--no-tags", "--no-recurse-submodules",
+        "--no-write-fetch-head", "--", board.toString(), testingCommit + ":" + ref);
     return testingCommit;
   }
 
