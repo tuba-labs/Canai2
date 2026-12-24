@@ -1,1 +1,1 @@
-app/board/data/BoardTicketMaintenanceTest.java — Advance the clock across expiry boundaries and signal scan completion. Keep real index expiry.
+app/dream/RegressionDecisionsTest.java — Script decision outcomes outside repeated web setup. Keep simultaneous fixes and HTTP validation.
