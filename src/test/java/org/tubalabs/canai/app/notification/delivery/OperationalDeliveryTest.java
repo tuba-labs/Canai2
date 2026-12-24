@@ -4,16 +4,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.notification.delivery.RecordingProvider.Call;
 import org.tubalabs.canai.app.notification.settings.Destination;
@@ -62,6 +68,23 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
   private NotificationSettings settings;
   private OperationalAlerts alerts;
   private ManualDispatch schedule;
+  private FileSystem boardFiles;
+
+  // Only ticket setup moves to memory. Restart checks reload delivery receipts from disk.
+  @RegisterExtension
+  final BeforeEachCallback alertCheckout = context -> {
+    if (!context.getTags().contains("native-filesystem")) {
+      boardFiles = InMemoryBoards.boardFiles();
+      checkout = Files.createDirectory(boardFiles.getPath("/board"));
+    }
+  };
+
+  @AfterEach
+  void closeBoard() throws IOException {
+    if (boardFiles != null) {
+      boardFiles.close();
+    }
+  }
 
   @BeforeEach
   void restart() {
@@ -102,6 +125,7 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
   }
 
   @Test
+  @Tag("native-filesystem")
   void observesOnlyNewRoundsAcrossEditsReopeningAndRestart() throws IOException {
     final TicketDbo old = running();
     store.input().request(old.id(), old.version(), "private question");
@@ -272,6 +296,7 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
   }
 
   @Test
+  @Tag("native-filesystem")
   void onlyCompletedChatTurnsNotifyEvenAfterRetryAndArchive() throws IOException {
     final InvestigationStore chats = new InvestigationStore(checkout);
     final UUID id = chats.create("private investigation").id();
