@@ -4,15 +4,23 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -30,9 +38,34 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.tools.IdGenerator;
+import org.tubalabs.canai.tools.ManualClock;
 import org.tubalabs.canai.tools.RepositoryYaml;
 
 class TicketPromptContextTest extends BoardPromptFixture {
+  private final ManualClock clock = new ManualClock(CLOCK.instant());
+  private FileSystem files;
+
+  @RegisterExtension
+  final BeforeEachCallback promptCheckout = context -> {
+    if (!context.getTags().contains("native-filesystem")) {
+      files = Jimfs.newFileSystem(Configuration.unix());
+      checkout = Files.createDirectory(files.getPath("/board"));
+    }
+  };
+
+  @Override
+  @BeforeEach
+  protected void open() throws IOException {
+    store = new TicketGitRepoStorage(checkout, new IdGenerator(), clock, () -> DEFAULTS);
+  }
+
+  @AfterEach
+  void closeCheckout() throws IOException {
+    if (files != null) {
+      files.close();
+    }
+  }
+
   @Test
   void appliesTheCurrentBoardLimitToCachedProductsWithoutChangingTheirRevisions()
       throws IOException {
@@ -57,6 +90,7 @@ class TicketPromptContextTest extends BoardPromptFixture {
   }
 
   @Test
+  @Tag("native-filesystem")
   void fullTicketUsesIndependentRecordsAndKeepsHistoricalQuestionsAndAnswers() throws IOException {
     final TicketDbo ticket = create();
     final TicketId id = ticket.id();
@@ -130,6 +164,7 @@ class TicketPromptContextTest extends BoardPromptFixture {
   }
 
   @Test
+  @Tag("native-filesystem")
   void listsFilesOnceAndLinksFeedbackByOwnerWithoutCopyingPayloads() throws IOException {
     final TicketDbo ticket = create();
     final TicketId id = ticket.id();
@@ -183,10 +218,10 @@ class TicketPromptContextTest extends BoardPromptFixture {
   @Test
   void calculatesCreationAndLastEditAgesAtPromptGeneration() throws IOException {
     final TicketDbo ticket = create();
-    store = new TicketGitRepoStorage(checkout, new IdGenerator(),
-        Clock.offset(CLOCK, Duration.ofHours(70)), () -> DEFAULTS);
+    clock.advance(Duration.ofHours(70));
     store.comments().add(ticket.id(), "Editor", "Latest activity");
-    prompts = service(Clock.offset(CLOCK, Duration.ofDays(3)));
+    clock.advance(Duration.ofHours(2));
+    prompts = service(clock);
     prompts.templates().save(PromptType.DESIGN, "${ticket.createdAgo}|${ticket.lastEditedAgo}");
     assertThat(prompts.render(PromptType.DESIGN, new PromptInput.Saved(ticket.id())).text())
         .endsWith("3 days|2 hours");
@@ -212,6 +247,7 @@ class TicketPromptContextTest extends BoardPromptFixture {
   }
 
   @Test
+  @Tag("native-filesystem")
   void selectedScalarsReadOnlyTheRequestedTicketData() throws IOException {
     final TicketDbo ticket = create();
     Files.write(active(ticket.id()).resolve("description.md"), new byte[]{-1});
