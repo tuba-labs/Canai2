@@ -454,7 +454,8 @@ class BoardTicketEngineTest {
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
-      assertThat(request.prompt()).contains("action \"no_change\"", "clean checkout");
+      assertThat(request.prompt()).containsSubsequence("already satisfied", "no_change",
+          "clean checkout", "give check results");
       if (store.subtasks().progress(id).sequence() == 0) {
         assertThat(item(exchange, "no_change", 0, 2)).startsWith("BLOCKED");
         assertThat(testing.subtask(board, exchange, new SubtaskCommand("no_change", 0, 1, " ")))
