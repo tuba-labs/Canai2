@@ -1,1 +1,1 @@
-http/ticket/TicketRewriteControllerTest.java — Control timeout and late replies explicitly. Keep registration during a pending rewrite.
+app/usage/UsageYearTest.java — Seed daily summaries for the year view. Keep 365,000 attempts, real catch-up, restart and partial reads.
