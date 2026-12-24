@@ -1,1 +1,1 @@
-Arrange Investigation ticket suggestion options and actions in one responsive row
+Align plan decisions in ticket creation, backlog planning, YOLO and maintenance reviews

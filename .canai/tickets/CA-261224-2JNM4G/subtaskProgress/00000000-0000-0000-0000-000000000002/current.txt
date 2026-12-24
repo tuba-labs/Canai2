@@ -1,1 +1,1 @@
-Return each creation batch, remaining work and completion flag in the reply. Have Canai validate and register approved batches without submit_ticket_batch, preserving numbering and cross-batch dependencies.
+Return bounded backlog edits in the reply. Have Canai apply them through existing services within the approved targets, values and cumulative limit, without requiring edit_backlog_ticket.

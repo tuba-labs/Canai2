@@ -1,0 +1,10 @@
+ticketId: "CA-261224-MJV4NF"
+id: "168084e5-a0a6-42f1-8b2a-772f2580a1d6"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "0b50e415-6905-4672-8fd3-4741c0c88331"
+interval:
+  startMs: 155966
+  endMs: 192116
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
