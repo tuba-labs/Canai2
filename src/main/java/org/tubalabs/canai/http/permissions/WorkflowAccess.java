@@ -36,6 +36,11 @@ record WorkflowAccess(PromptType type, boolean boardTools) {
               + " to share CPU and memory capacity."));
     }
     if (type.usesResourceLeases()) {
+      if (boardTools && type.reportsTestTimings()) {
+        rows.add(new Permission("Test timings", "Report measured cases", CANAI,
+            "The active run can submit case timings or import fresh Surefire reports from its"
+                + " workspace. Canai stores measurements locally for this board’s Dashboard."));
+      }
       rows.add(new Permission("Intensive operations", "Request a lease first", INSTRUCTION,
           "The agent must wait for a grant before builds, test suites or app launches and"
               + " release it afterwards. Canai does not intercept commands to enforce this."));

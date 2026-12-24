@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.board.data;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,6 +25,8 @@ import org.tubalabs.canai.app.board.registration.BoardLookup;
 import org.tubalabs.canai.app.investigation.CreationSession;
 import org.tubalabs.canai.app.investigation.ProposalSession;
 import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.usage.tests.TestTimingSession;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.McpEndpoint;
 import org.tubalabs.canai.integration.ai.RunCounters;
@@ -65,7 +68,19 @@ public class BoardMcpAccess {
 
   public Optional<McpConnection> connectWrite(BoardBaseDbo board, Optional<String> revision,
       UUID exchange, Duration timeout, boolean testing) {
-    return connect(board, revision, Optional.of(new ManagedWrite(exchange, timeout, testing)),
+    return connect(board, revision, Optional.of(new ManagedWrite(exchange, timeout, testing,
+        Optional.empty())), Optional.empty(), Optional.empty());
+  }
+
+  public Optional<McpConnection> connectWorkspace(BoardBaseDbo board, TicketPromptRequestDbo request,
+      Path workspace, Duration timeout) {
+    if (!request.type().usesResourceLeases()) {
+      return Optional.empty();
+    }
+    final Optional<TestTimingSession> timings = request.type().reportsTestTimings()
+        ? Optional.of(new TestTimingSession(request.id(), workspace)) : Optional.empty();
+    return connect(board, request.contextRevision(), Optional.of(new ManagedWrite(
+        request.id(), timeout, request.type().integratesTesting(), timings)),
         Optional.empty(), Optional.empty());
   }
 
@@ -98,7 +113,8 @@ public class BoardMcpAccess {
         });
     tokens.put(token, new Scope(board, revision, expires, Origin.MANAGED, run,
         write.filter(ManagedWrite::testing).map(ManagedWrite::exchange),
-        Optional.of(connection.counters()), creation, proposals));
+        Optional.of(connection.counters()), creation, proposals,
+        write.flatMap(ManagedWrite::timings)));
     return Optional.of(connection);
   }
 
@@ -144,7 +160,8 @@ public class BoardMcpAccess {
     external.importGrants(encoded);
   }
 
-  private record ManagedWrite(UUID exchange, Duration timeout, boolean testing) {
+  private record ManagedWrite(UUID exchange, Duration timeout, boolean testing,
+                              Optional<TestTimingSession> timings) {
   }
 
   public enum Origin {
@@ -154,11 +171,12 @@ public class BoardMcpAccess {
   public record Scope(BoardBaseDbo board, Optional<String> revision, Instant expires,
                       Origin origin, Optional<Run> run, Optional<UUID> implementation,
                       Optional<RunCounters> counters, Optional<CreationSession> creation,
-                      Optional<ProposalSession> proposals) {
+                      Optional<ProposalSession> proposals, Optional<TestTimingSession> timings) {
     public Scope(BoardBaseDbo board, Optional<String> revision, Instant expires,
         Origin origin, Optional<Run> run, Optional<UUID> implementation,
         Optional<RunCounters> counters) {
-      this(board, revision, expires, origin, run, implementation, counters, Optional.empty(), Optional.empty());
+      this(board, revision, expires, origin, run, implementation, counters, Optional.empty(),
+          Optional.empty(), Optional.empty());
     }
 
     public Scope(BoardBaseDbo board, Optional<String> revision, Instant expires,

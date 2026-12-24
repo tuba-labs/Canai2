@@ -236,8 +236,7 @@ public class HarnessRunManager {
     }
     if (exchange.type().allowsResourceLeases(request.access())) {
       return launch(harness, request, access ->
-          access.connectWrite(board, exchange.contextRevision(), exchange.id(), timeout,
-              exchange.type().integratesTesting()));
+          access.connectWorkspace(board, exchange, request.workspace(), timeout));
     }
     if (exchange.type() == PromptType.DESIGN || exchange.type() == PromptType.REPAIR
         || exchange.type() == PromptType.CODE_HEALTH

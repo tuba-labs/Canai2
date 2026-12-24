@@ -12,6 +12,7 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -26,19 +27,22 @@ import javax.management.remote.JMXConnector;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.app.agent.LocalJmx;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.ai.McpConnection;
 
 @Tag("manual-integration")
 class AgentMcpHandoverIT {
   @Test
   @Timeout(90)
-  void holdsTheSameHttpCallPastTheReadTimeoutUntilTheTicketReattaches() throws Exception {
+  void holdsTheSameHttpCallPastTheReadTimeoutUntilTheTicketReattaches(@TempDir Path temp)
+      throws Exception {
     final BoardBaseDbo board = new BoardBaseDbo("demo", "Demo", "fixture", null);
     final UUID exchange = UUID.randomUUID();
     final BoardMcpAccess access = new BoardMcpAccess(id -> Optional.of(board),
@@ -62,7 +66,8 @@ class AgentMcpHandoverIT {
     when(next.integrate(request)).thenReturn("READY");
     when(next.report(anyString())).thenReturn(true);
     try (final AgentBoardRoute route = new AgentBoardRoute();
-         final AgentMcpListener listener = new AgentMcpListener(access, route);
+         final AgentMcpListener listener = new AgentMcpListener(access, route,
+             new CanaiRuntimeDirectory("", temp.toString()));
          final McpConnection connection = access.connectWrite(board, Optional.empty(), exchange,
              Duration.ofMinutes(3), true).orElseThrow();
          final HttpClient client = HttpClient.newHttpClient()) {

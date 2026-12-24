@@ -31,6 +31,7 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.ai.McpConnection;
 
 @Tag("manual-integration")
@@ -43,7 +44,8 @@ class BoardCallbackProcessIT {
         ResourceLeaseManager.service(), new RestartAdmission());
     try (final Child first = Child.start(temp.resolve("first"));
          final AgentBoardRoute route = new AgentBoardRoute();
-         final AgentMcpListener listener = new AgentMcpListener(access, route);
+         final AgentMcpListener listener = new AgentMcpListener(access, route,
+             new CanaiRuntimeDirectory("", temp.toString()));
          final McpConnection connection = access.connect(board, Optional.of("pinned")).orElseThrow();
          final HttpClient client = HttpClient.newHttpClient()) {
       final AtomicReference<LocalJmx<AgentBoardMBean>> attached = new AtomicReference<>();

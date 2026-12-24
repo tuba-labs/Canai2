@@ -105,4 +105,8 @@ public enum PromptType {
       default -> false;
     };
   }
+
+  public boolean reportsTestTimings() {
+    return usesResourceLeases() && this != MICRO_IMPLEMENTATION;
+  }
 }

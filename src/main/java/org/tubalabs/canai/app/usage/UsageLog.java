@@ -93,8 +93,8 @@ final class UsageLog {
     final long offset = previous.stamp() == null ? 0 : previous.stamp().length();
     final boolean damaged = scan(previous, offset);
     final UsageSummaryDbo next = new UsageSummaryDbo(UsageSummaryDbo.VERSION, current,
-        previous.hours(), previous.totals(), previous.seen(), previous.incomplete() || damaged,
-        boundary(current.length()));
+        previous.hours(), previous.totals(), previous.seen(), previous.verification(),
+        previous.incomplete() || damaged, boundary(current.length()));
     if (publish) {
       UsageFiles.save(summary, next);
     }
@@ -106,6 +106,7 @@ final class UsageLog {
       final UsageSummaryDbo day = UsageFiles.read(summary, UsageSummaryDbo.class);
       if (day.version() == UsageSummaryDbo.VERSION && day.stamp() != null
           && day.hours() != null && day.seen() != null && day.totals() != null
+          && day.verification() != null
           && (stamp.equals(day.stamp()) || stamp.identity().equals(day.stamp().identity())
           && stamp.length() > day.stamp().length()
           && boundary(day.stamp().length()) == day.boundary())) {

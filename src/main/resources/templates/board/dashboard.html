@@ -131,6 +131,31 @@
       <div><h2>Canai MCP</h2><ol id="internal"></ol></div>
       <div><h2>Skill activations</h2><ol id="skills"></ol></div>
     </section>
+    <section id="slowest-tests" aria-labelledby="test-title">
+      <div class="board-heading">
+        <h2 id="test-title">Slowest tests</h2>
+        <span id="test-coverage"></span>
+        <div id="test-pages" hidden>
+          <button type="button" class="secondary-action" id="test-previous">Previous</button>
+          <span id="test-range" aria-live="polite"></span>
+          <button type="button" class="secondary-action" id="test-next">Next</button>
+        </div>
+      </div>
+      <div class="scroll" id="test-scroll">
+        <table id="test-table" aria-labelledby="test-title" aria-describedby="test-coverage" hidden>
+          <thead>
+          <tr>
+            <th scope="col"><button type="button" data-key="name">Test</button></th>
+            <th scope="col"><button type="button" data-key="runs">Runs</button></th>
+            <th scope="col"><button type="button" data-key="averageMs">Average</button></th>
+            <th scope="col"><button type="button" data-key="maximumMs">Maximum</button></th>
+            <th scope="col"><button type="button" data-key="totalMs">Total</button></th>
+          </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
     <section>
       <div class="board-heading">
         <h2>Breakdown</h2>
