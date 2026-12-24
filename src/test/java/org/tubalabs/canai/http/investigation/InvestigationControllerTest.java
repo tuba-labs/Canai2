@@ -28,6 +28,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -54,6 +55,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -94,6 +96,7 @@ import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.investigation.LegacyCreation;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.report.BlogLocation;
+import org.tubalabs.canai.app.report.video.webm.VideoFixture;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -143,6 +146,7 @@ import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessMedia;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
@@ -153,6 +157,7 @@ import org.tubalabs.canai.integration.ai.HarnessThread;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.codex.MediaEvents;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
@@ -570,9 +575,8 @@ class InvestigationControllerTest {
     final String list = creationCall(mvc, first.request().mcp().orElseThrow().token(), """
         {"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}
         """);
-    assertThat(json.readTree(list).at("/result/tools")).hasSize(1);
-    assertThat(json.readTree(list).at("/result/tools/0/name").asText())
-        .isEqualTo("generate_attachment");
+    assertThat(json.readTree(list).at("/result/tools")).hasSize(2);
+    assertThat(list).contains("generate_attachment", "list_media");
     assertThat(tool(first.request(), "list_categories", "{}")).contains("error");
     final UUID export = generate(first, "private-notes.txt", "DISCUSSION", "");
     first.complete("""
@@ -1237,6 +1241,104 @@ class InvestigationControllerTest {
     mvc.perform(get(download)).andExpect(status().isOk()).andExpect(content().bytes(expected));
   }
 
+  @Test
+  void deliversSelectedNativeAndToolMediaAfterArchive(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards) throws Exception {
+    final Pending run = discussion(mvc, "Show the two images and animation.");
+    assertThat(run.request().prompt()).contains("list_media");
+    assertThat(run.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    final byte[] png = png(64);
+    final byte[] video = VideoFixture.clip();
+    MediaEvents.produce(run.request(), Files.createTempDirectory(runtime, "images"), png, video);
+    run.request().media().orElseThrow().accept("image/png", new ByteArrayInputStream(png));
+    final JsonNode media = media(run);
+    final String reply = """
+        {"answer":"Here are the results.","files":[{"name":"media-1.png","fileId":"%s"},
+        {"name":"media-2.png","fileId":"%s"},{"name":"media-3.webm","fileId":"%s"}]}
+        """.formatted(media.at("/0/fileId").asText(), media.at("/1/fileId").asText(),
+            media.at("/2/fileId").asText());
+    run.complete(reply, thread);
+    final Conversation saved = finished();
+    assertThat(media).hasSize(4);
+    assertThat(media.toString()).hasSizeLessThan(480).doesNotContain("savedPath", "blob");
+    room.archive(saved.revision());
+    final InvestigationStore reopened = new InvestigationStore(
+        boards.sourceCheckoutDirectory(board));
+    final Conversation archived = reopened.read(saved.header().id());
+    assertThat(archived.header().archived()).isTrue();
+    final List<InvestigationFileDbo> files = archived.latest().orElseThrow().answerFiles();
+    assertThat(files).extracting(InvestigationFileDbo::mediaType)
+        .containsExactly("image/png", "image/png", "video/webm");
+    for (final InvestigationFileDbo file : files) {
+      final String url = path + "/files/" + file.id();
+      final byte[] bytes = file == files.getLast() ? video : png;
+      mvc.perform(get(url)).andExpect(status().isOk()).andExpect(content().bytes(bytes))
+          .andExpect(header().string("Content-Disposition", containsString("attachment")));
+      mvc.perform(get(url).param("inline", "true")).andExpect(status().isOk())
+          .andExpect(content().contentType(file.mediaType())).andExpect(content().bytes(bytes));
+    }
+    mvc.perform(get(path + "/files/" + files.getLast().id()).param("inline", "true")
+        .header("Range", "bytes=1-3")).andExpect(status().isPartialContent())
+        .andExpect(content().bytes(new byte[]{video[1], video[2], video[3]}));
+  }
+
+  private static byte[] png(int width) throws IOException {
+    final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(width, width, BufferedImage.TYPE_INT_RGB), "png", bytes);
+    return bytes.toByteArray();
+  }
+
+  private JsonNode media(Pending run) throws Exception {
+    final JsonMapper json = new JsonMapper();
+    final String result = tool(run.request(), "list_media", "{}");
+    return json.readTree(json.readTree(result).at("/result/content/0/text").asText());
+  }
+
+  @Test
+  void mediaSizeDoesNotChangeReplyLength(@Autowired MockMvc mvc) throws Exception {
+    for (final int width : List.of(8, 2048)) {
+      final Pending run = discussion(mvc, "Attach a square.");
+      final byte[] bytes = png(width);
+      run.request().media().orElseThrow().accept("image/png", new ByteArrayInputStream(bytes));
+      final JsonNode reference = media(run).get(0);
+      final String answer = """
+          {"answer":"Square","files":[{"name":"%s","fileId":"%s"}]}""".formatted(
+          reference.get("name").asText(), reference.get("fileId").asText());
+      assertThat(answer).hasSize(100);
+      run.complete(answer, thread);
+      assertThat(finished().latest().orElseThrow().answerFiles().getFirst().size())
+          .isEqualTo(bytes.length);
+    }
+  }
+
+  @Test
+  void rejectsInvalidMediaAndReleasesVerifiedOutputs(@Autowired MockMvc mvc) throws Exception {
+    final Pending run = discussion(mvc, "Make a diagram.");
+    final HarnessMedia sink = run.request().media().orElseThrow();
+    sink.accept("video/webm", new ByteArrayInputStream(png(10)));
+    sink.accept("image/png", new ByteArrayInputStream(new byte[EXPORT_LIMIT + 1]));
+    sink.accept("image/jpeg", new ByteArrayInputStream(png(10)));
+    assertThat(media(run)).isEmpty();
+    sink.accept("image/png", new ByteArrayInputStream(png(10)));
+    final UUID previous = UUID.fromString(media(run).at("/0/fileId").asText());
+    room.stop(room.read().revision());
+    room.retry(finished().revision());
+    final Pending retry = pending.poll(5, TimeUnit.SECONDS);
+    retry.request().media().orElseThrow().accept("video/webm",
+        new ByteArrayInputStream(VideoFixture.clip()));
+    assertThat(media(retry)).hasSize(1);
+    retry.complete("invalid", thread);
+    room.retry(finished().revision());
+    final Pending next = pending.poll(5, TimeUnit.SECONDS);
+    generateSequence(next);
+    next.complete("""
+        {"answer":"The explanation.","files":[{"name":"media-1.png","fileId":"%s"}]}
+        """.formatted(previous), thread);
+    final Conversation saved = finished();
+    assertThat(saved.files()).isEmpty();
+    assertThat(saved.latest().orElseThrow().answer()).isEqualTo("The explanation.");
+  }
+
   private UUID generate(Pending run, String name, String format, String options) throws Exception {
     final String result = tool(run.request(), "generate_attachment", """
         {"name":"%s","format":"%s"%s}
@@ -1375,9 +1477,15 @@ class InvestigationControllerTest {
     assertThat(generateSequence(retry)).isNotEqualTo(old);
     retry.complete(generatedAnswer(old), thread);
     final Conversation rejected = finished();
-    assertThat(rejected.latest().orElseThrow().attempt().status()).isEqualTo(Status.FAILED);
+    assertThat(rejected.latest().orElseThrow().attempt().status()).isEqualTo(Status.COMPLETED);
+    assertThat(rejected.latest().orElseThrow().answer()).isEqualTo("Attached");
     assertThat(rejected.files()).isEmpty();
-    room.retry(rejected.revision());
+    final Pending broken = discussion(mvc, "Try again");
+    generateSequence(broken);
+    broken.complete("invalid", thread);
+    final Conversation failed = finished();
+    assertThat(failed.latest().orElseThrow().attempt().status()).isEqualTo(Status.FAILED);
+    room.retry(failed.revision());
     final Pending last = pending.poll(5, TimeUnit.SECONDS);
     final UUID fresh = generateSequence(last);
     last.complete(generatedAnswer(fresh), thread);

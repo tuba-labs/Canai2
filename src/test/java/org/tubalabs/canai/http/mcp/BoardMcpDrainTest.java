@@ -246,9 +246,9 @@ class BoardMcpDrainTest {
   void measuresOnlyAuthenticatedInvocationsAndShowsTheSameDefinitionsInSettings(
       @Autowired MockMvc mvc, @Autowired BoardMcpAccess access) throws Exception {
     final JsonNode before = catalog(mvc);
-    assertThat(before.path("totalTools").asInt()).isEqualTo(26);
+    assertThat(before.path("totalTools").asInt()).isEqualTo(27);
     assertThat(before.path("trackingStarted").asText()).isNotBlank();
-    assertThat(before.path("tools")).hasSize(26);
+    assertThat(before.path("tools")).hasSize(27);
     final String external = access.issue(board.id());
     try (final McpConnection reader = access.connect(board, Optional.empty()).orElseThrow()) {
       mvc.perform(request("initialize", """
@@ -271,7 +271,7 @@ class BoardMcpDrainTest {
           .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
       assertThat(page).contains("id=\"codex-mcp\"", "Install MCP configuration", "Tool catalog",
           "href=\"" + SETTINGS + "/mcp/tools\"",
-          "26 registered tools", "Approved investigation plans only", "Tracking started",
+          "27 registered tools", "Approved investigation plans only", "Tracking started",
           "Investigation chats only, including private ticket chats",
           "Investigation proposals for human review", "Eligible managed runs only", "Unused",
           "Implementation runs only",
@@ -290,7 +290,7 @@ class BoardMcpDrainTest {
                 "publish_testing",
                 "inspect_creation", "submit_ticket_batch", "edit_backlog_ticket",
                 "stage_ticket_drafts", "stage_knowledge", "propose_backlog_plan",
-                "read_investigation", "generate_attachment").contains(name));
+                "read_investigation", "generate_attachment", "list_media").contains(name));
       }
       assertUsage(after);
       try (final Stream<Path> files = Files.walk(runtime.resolve("mcp-usage"))) {

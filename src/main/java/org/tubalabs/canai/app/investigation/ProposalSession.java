@@ -44,7 +44,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 public final class ProposalSession implements AutoCloseable {
   public enum Tool {
     STAGE_TICKET_DRAFTS, STAGE_KNOWLEDGE, PROPOSE_BACKLOG_PLAN, READ_INVESTIGATION,
-    GENERATE_ATTACHMENT
+    GENERATE_ATTACHMENT, LIST_MEDIA
   }
 
   private final BoardBaseDbo board;
@@ -74,7 +74,7 @@ public final class ProposalSession implements AutoCloseable {
     if (chat.header().yolo() || turn.message().interview().isPresent()) {
       return false;
     }
-    if (tool == Tool.GENERATE_ATTACHMENT) {
+    if (tool == Tool.GENERATE_ATTACHMENT || tool == Tool.LIST_MEDIA) {
       return turn.message().kind() == Kind.CHAT && !turn.message().automatic()
           && store.local() == chat.header().privateTicket();
     }
@@ -93,6 +93,11 @@ public final class ProposalSession implements AutoCloseable {
     }
     return turn.message().automatic() ? tool == Tool.PROPOSE_BACKLOG_PLAN
         : tool == Tool.STAGE_TICKET_DRAFTS;
+  }
+
+  public synchronized List<AttemptExports.Metadata> media(BoardBaseDbo target) {
+    check(target, Tool.LIST_MEDIA, true);
+    return outputs.media();
   }
 
   public synchronized AttemptExports.Metadata generate(BoardBaseDbo target, ExportRequest request)

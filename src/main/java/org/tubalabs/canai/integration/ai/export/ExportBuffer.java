@@ -35,7 +35,7 @@ final class ExportBuffer extends OutputStream {
     if (Thread.currentThread().isInterrupted()) {
       throw new ExportException("Export interrupted.");
     }
-    // Both producers write buffered chunks. Charge only the bytes in the final chunk.
+    // Producers write buffered chunks. Charge only the bytes in the final chunk.
     storage.reserve(length);
     size += length;
     pages.add(Arrays.copyOfRange(source, offset, offset + length));

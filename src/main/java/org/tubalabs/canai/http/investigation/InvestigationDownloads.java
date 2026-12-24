@@ -2,10 +2,13 @@ package org.tubalabs.canai.http.investigation;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -19,8 +22,30 @@ final class InvestigationDownloads {
   private InvestigationDownloads() {
   }
 
-  static ResponseEntity<InputStreamResource> download(InvestigationRoom room,
+  static ResponseEntity<Resource> download(InvestigationRoom room,
       InvestigationFileDbo file, boolean inline) throws IOException {
+    if (inline && file.answerAttempt().isPresent() && "video/webm".equals(file.mediaType())) {
+      return ResponseEntity.ok().header("X-Content-Type-Options", "nosniff")
+          .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+              .filename(file.name(), StandardCharsets.UTF_8).build().toString())
+          .contentType(MediaType.parseMediaType(file.mediaType()))
+          .body(new AbstractResource() {
+            @Override
+            public String getDescription() {
+              return file.id().toString();
+            }
+
+            @Override
+            public long contentLength() {
+              return file.size();
+            }
+
+            @Override
+            public InputStream getInputStream() throws IOException {
+              return room.open(file);
+            }
+          });
+    }
     final BufferedInputStream input = new BufferedInputStream(room.open(file));
     final String type;
     try {

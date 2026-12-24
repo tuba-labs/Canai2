@@ -200,8 +200,11 @@ public class InvestigationRunner {
           memories, choice, store, references, outputs)) {
         final Attempt attempt = Attempt.interactive(board.id(), latest.attempt().id(),
             choice, rendered.type().name(), chat.categories());
+        final HarnessRequest proposal = session.permits(board, ProposalSession.Tool.LIST_MEDIA)
+            ? request.toBuilder().media(Optional.of(new InvestigationMedia(outputs,
+                Math.min(exports.fileBytes(), exports.runBytes())))).build() : request;
         result = harness.supportsBoardMcp()
-            ? runs.propose(board, harness, request, updates.discard(), started,
+            ? runs.propose(board, harness, proposal, updates.discard(), started,
                 rendered.contextRevision(), attempt, session)
             : runs.converse(board, harness, request, updates.discard(), started,
                 rendered.contextRevision(), attempt);

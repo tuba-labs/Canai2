@@ -171,7 +171,9 @@ public class CodexHarness implements Harness {
       final Binary binary = Binary.of(server);
       final Process process = server.directory(request.workspace().toFile())
           .redirectError(files.stderr().toFile()).start();
-      return new CodexServerRun(process, files, json, request, timing, telemetry, () -> {
+      final Optional<CodexMedia> media = request.media()
+          .map(sink -> new CodexMedia(models.home(), sink, files.prompt()));
+      return new CodexServerRun(process, files, json, request, timing, telemetry, media, () -> {
         withoutCompaction = binary;
         if (request.operation() == Operation.COMPACT) {
           throw new AgentException("This Codex version does not support native compaction.");
