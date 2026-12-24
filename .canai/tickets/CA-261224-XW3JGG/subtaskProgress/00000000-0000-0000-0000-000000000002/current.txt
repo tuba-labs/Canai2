@@ -1,1 +1,1 @@
-board/memories/CategoryConsolidationTest.java — Use seeded links for merge rules. Keep concurrent approval, interrupted writes and durable links.
+app/report/ReportDeliveryTest.java — Control publication and receipt events. Keep handover, lost acknowledgement and persisted retry coverage.
