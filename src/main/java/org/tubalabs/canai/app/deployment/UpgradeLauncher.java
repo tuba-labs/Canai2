@@ -16,7 +16,7 @@ class UpgradeLauncher {
   CompletableFuture<Integer> start(Target target) throws IOException {
     final Path directory = Files.createTempDirectory(target.state(), "upgrade-");
     for (final String file : List.of("restart-test.ps1", "canai-process.ps1",
-        "canai-proxy.ps1", "StopCanai.java")) {
+        "canai-proxy.ps1", "canai-releases.ps1", "StopCanai.java")) {
       try (final InputStream source = new ClassPathResource("launcher/" + file).getInputStream()) {
         Files.copy(source, directory.resolve(file));
       }
