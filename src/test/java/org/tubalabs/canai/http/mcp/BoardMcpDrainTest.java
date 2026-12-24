@@ -358,10 +358,11 @@ class BoardMcpDrainTest {
           .at("/structuredContent/leaseId").asText();
       final Future<JsonNode> queued = calls.submit(() ->
           call(mvc, waiting.token(), ACQUIRE, reason));
-      await().atMost(Duration.ofSeconds(2)).untilAsserted(() ->
-          assertThat(leases.positions(board.id())).containsEntry(exchange, 1));
+      await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
+          .atMost(Duration.ofSeconds(2)).untilAsserted(() ->
+              assertThat(leases.observePositions(board.id())).containsEntry(exchange, 1));
       try (final McpConnection brief = access.connectWrite(board, Optional.empty(),
-          UUID.randomUUID(), Duration.ofMillis(150)).orElseThrow()) {
+          UUID.randomUUID(), Duration.ZERO).orElseThrow()) {
         assertThat(call(mvc, brief.token(), ACQUIRE, reason).toString())
             .contains("RESOURCE_LEASE_TIMEOUT").doesNotContain("leaseId");
       }
@@ -370,7 +371,7 @@ class BoardMcpDrainTest {
           .at("/structuredContent/released").asBoolean()).isTrue();
       assertThat(queued.get(2, TimeUnit.SECONDS).at("/structuredContent/granted").asBoolean())
           .isTrue();
-      assertThat(leases.positions(board.id())).isEmpty();
+      assertThat(leases.observePositions(board.id())).isEmpty();
     }
   }
 
