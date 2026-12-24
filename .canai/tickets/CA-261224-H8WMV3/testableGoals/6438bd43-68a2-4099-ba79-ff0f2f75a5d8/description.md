@@ -1,0 +1,1 @@
+Completed subtasks retain their results after a retry.

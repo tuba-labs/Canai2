@@ -1,0 +1,1 @@
+The card shows linked recovery status and keeps Retry visible but disabled while verification is pending.

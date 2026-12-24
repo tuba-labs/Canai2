@@ -1,0 +1,1 @@
+Dismissing the recovery confirmation leaves the original ticket paused.

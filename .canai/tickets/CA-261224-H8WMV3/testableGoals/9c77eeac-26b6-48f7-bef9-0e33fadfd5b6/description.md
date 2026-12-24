@@ -1,0 +1,1 @@
+Every retryable execution error, invalid AI reply, merge failure and publication failure offers Retry directly on the card.

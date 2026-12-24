@@ -1,0 +1,1 @@
+Repeated clicks on the same failure produce only one queued retry.

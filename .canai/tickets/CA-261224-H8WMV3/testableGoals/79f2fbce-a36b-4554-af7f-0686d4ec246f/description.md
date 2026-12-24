@@ -1,0 +1,1 @@
+Cards waiting solely for answers, approvals or AI test decisions offer no Retry action.
