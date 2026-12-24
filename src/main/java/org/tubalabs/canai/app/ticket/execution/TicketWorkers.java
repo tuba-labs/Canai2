@@ -17,6 +17,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.agent.RunDetached;
 import org.tubalabs.canai.app.restart.RestartAdmission;
@@ -34,6 +35,7 @@ class TicketWorkers {
   private final BoardTicketWorkflow workflow;
   private final RestartAdmission admission;
   private final Optional<AgentClient> service;
+  private final ApplicationEventPublisher events;
   private boolean exclusive;
   private final UUID instance = UUID.randomUUID();
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -41,7 +43,7 @@ class TicketWorkers {
   private final Map<Key, Active> running = Collections.synchronizedMap(new HashMap<>());
 
   TicketWorkers(BoardTicketWorkflow workflow, RestartAdmission admission) {
-    this(workflow, admission, Optional.empty());
+    this(workflow, admission, Optional.empty(), event -> {});
   }
 
   Set<TicketId> activeTickets(String board) {
@@ -127,6 +129,10 @@ class TicketWorkers {
             task.run();
           } finally {
             finished(candidate.key());
+            if (candidate.ticket().type().implementation()) {
+              events.publishEvent(new TicketWorkerFinished(execution.board(), execution.store(),
+                  execution.id()));
+            }
           }
         }
       });

@@ -260,6 +260,9 @@ class BoardSettingsController {
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reopen Board settings.");
     final BoardBaseDbo board = findBoard(id);
+    if (form.workspacePoolSize() != null && form.workspacePoolSize() < 0) {
+      binding.rejectValue("workspacePoolSize", "negative");
+    }
     if (section == Section.LAYOUT && !binding.hasErrors() && form.runningPlacement() == null) {
       binding.rejectValue("runningPlacement", "required");
     }

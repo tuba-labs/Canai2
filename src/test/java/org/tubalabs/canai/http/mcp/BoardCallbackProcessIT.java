@@ -5,6 +5,8 @@ import static org.awaitility.Awaitility.await;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import io.modelcontextprotocol.spec.McpSchema.ListToolsResult;
+import io.modelcontextprotocol.spec.McpSchema.Tool;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.management.ManagementFactory;
@@ -14,6 +16,8 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -55,7 +59,14 @@ class BoardCallbackProcessIT {
         attached.set(link);
         return link;
       }));
-      final HttpRequest read = request(connection);
+      final HttpRequest discover = request(connection, """
+          {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
+          """);
+      assertTools(client.send(discover, HttpResponse.BodyHandlers.ofString()), "first");
+      final HttpRequest read = request(connection, """
+          {"jsonrpc":"2.0","id":1,"method":"tools/call",
+           "params":{"name":"list_categories","arguments":{}}}
+          """);
       assertReply(client.send(read, HttpResponse.BodyHandlers.ofString()), "first");
       final LocalJmx<AgentBoardMBean> broken = attached.get();
       broken.close();
@@ -68,23 +79,31 @@ class BoardCallbackProcessIT {
       await().atMost(Duration.ofSeconds(5)).until(() ->
           Files.exists(first.directory().resolve("reading")));
       first.stop();
+      final CompletableFuture<HttpResponse<String>> listing =
+          client.sendAsync(discover, HttpResponse.BodyHandlers.ofString());
       try (final Child replacement = Child.start(temp.resolve("next"))) {
         assertThat(pending).isNotDone();
+        assertThat(listing).isNotDone();
         route.bind(replacement.process().pid());
+        assertTools(listing.get(5, TimeUnit.SECONDS), "next");
         assertReply(pending.get(5, TimeUnit.SECONDS), "next");
       }
     }
   }
 
-  private static HttpRequest request(McpConnection connection) {
+  private static HttpRequest request(McpConnection connection, String body) {
     return HttpRequest.newBuilder(connection.endpoint())
         .header("Authorization", "Bearer " + connection.token())
         .header("Accept", "application/json, text/event-stream")
         .header("Content-Type", "application/json")
-        .timeout(Duration.ofSeconds(20)).POST(HttpRequest.BodyPublishers.ofString("""
-            {"jsonrpc":"2.0","id":1,"method":"tools/call",
-             "params":{"name":"list_categories","arguments":{}}}
-            """)).build();
+        .timeout(Duration.ofSeconds(20)).POST(HttpRequest.BodyPublishers.ofString(body)).build();
+  }
+
+  private static void assertTools(HttpResponse<String> response, String owner) throws IOException {
+    assertThat(response.statusCode()).isEqualTo(200);
+    final ObjectMapper json = new ObjectMapper();
+    assertThat(json.readTree(response.body()).at("/result/tools/0/description").asText())
+        .isEqualTo(owner);
   }
 
   private static void assertReply(HttpResponse<String> result, String owner) throws IOException {
@@ -148,6 +167,18 @@ class BoardCallbackProcessIT {
       }
       final String text = directory.getFileName() + " " + call.revision().orElseThrow();
       return AgentJson.encode(CallToolResult.builder().isError(false).addTextContent(text).build());
+    }
+
+    @Override
+    public String tools(String request) {
+      final Tool tool = Tool.builder("list_categories", Map.<String, Object>of("type", "object"))
+          .description(directory.getFileName().toString()).build();
+      return AgentJson.encode(ListToolsResult.builder(List.of(tool)).build());
+    }
+
+    @Override
+    public String execute(String request) {
+      throw new AssertionError("Unexpected write");
     }
 
     @Override

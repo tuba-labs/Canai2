@@ -4268,7 +4268,13 @@ class InvestigationControllerTest {
         return null;
       });
       try {
+        final String detail = "Finishing 1 investigation message on Investigation test. "
+            + "New AI requests are paused. New tickets will start after restart.";
+        mvc.perform(get(path)).andExpect(status().isOk())
+            .andExpect(content().string(containsString(detail)));
         mvc.perform(get("/restart/status")).andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.detail").value(detail))
+            .andExpect(jsonPath("$.status.pendingOperations").doesNotExist())
             .andExpect(jsonPath("$.status.phase").value("AI"))
             .andExpect(jsonPath("$.status.aiPaused").value(true))
             .andExpect(jsonPath("$.status.operations.INVESTIGATION").value(1));

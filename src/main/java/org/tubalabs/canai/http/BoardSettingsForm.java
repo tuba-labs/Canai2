@@ -28,6 +28,7 @@ record BoardSettingsForm(
     Boolean editTicketDrafts,
     Boolean quickRegister,
     String testingBranch,
+    Integer workspacePoolSize,
     RunningPlacement runningPlacement,
     Boolean showWhip) {
   BoardSettingsForm {
@@ -67,6 +68,7 @@ record BoardSettingsForm(
         values.editTicketDrafts(),
         values.quickRegister(),
         values.testingBranch().orElse(""),
+        values.idleWorkspaceLimit(),
         values.runningPlacement().orElse(RunningPlacement.SWIMLANE),
         values.showWhip());
   }
@@ -103,6 +105,8 @@ record BoardSettingsForm(
         .aiOnlyTesting(boardOverrides && Boolean.TRUE.equals(aiOnlyTesting))
         .editTicketDrafts(boardOverrides && Boolean.TRUE.equals(editTicketDrafts))
         .quickRegister(boardOverrides && Boolean.TRUE.equals(quickRegister))
+        .workspacePoolSize(boardOverrides ? Optional.ofNullable(workspacePoolSize)
+            : Optional.empty())
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
         .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())
         .showWhip(!boardOverrides || !Boolean.FALSE.equals(showWhip))

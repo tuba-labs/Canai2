@@ -129,6 +129,12 @@ Recover divergent board history manually, preserving both histories. Never force
 
 ## Board MCP
 
+- The running application supplies managed board tool definitions and validates calls.
+  The agent forwards tool names and arguments and owns resource leases and test timing.
+  Keep existing tool names, accepted arguments and meanings compatible across handovers.
+  Add optional fields for extensions. Give incompatible changes a new tool name and keep
+  the earlier tool available while runs using its instructions can still be active.
+  Discovery waits for the current owner. Never serve a cached or partial tool list.
 - Managed Codex runs receive a single `canai` server at launch. For a local
   repository-configured client, use the same server name, Streamable HTTP at
   `http://127.0.0.1:<port>/mcp/boards/<board-id>` and

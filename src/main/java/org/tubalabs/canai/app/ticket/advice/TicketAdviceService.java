@@ -110,7 +110,7 @@ public class TicketAdviceService {
             blocker -> origins.exchange(repository, topic.ticket(), blocker, topic.question()));
     final AdviceStore store = new AdviceStore(repository.checkout(), board.id(), topic);
     final UUID id = topic.conversation(board.id());
-    final Permit permit = admission.interactive(Operation.ADVICE);
+    final Permit permit = admission.interactive(Operation.ADVICE, board);
     try {
       synchronized (active) {
         if (active.containsKey(id)) {

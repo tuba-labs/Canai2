@@ -25,12 +25,12 @@ record GitTicketRefresh(Path board, Path directory, String branch) {
     final Optional<String> head = exists ? Optional.of(cleanHead(directory)) : published;
     final GitRefreshSwap swap = new GitRefreshSwap(board, directory, branch, request);
     final Path stage = swap.stage();
-    GitTicketCli.create(board, stage, branch, testing, testing);
+    new TicketCheckoutSetup(board, stage, branch, testing, testing).create(Optional.empty());
     if (head.isPresent()) {
       final String commit = head.get();
       final Path previous = exists ? directory : board;
-      run(stage, "fetch", "--no-tags", "--no-recurse-submodules", "--", previous.toString(),
-          commit + ":refs/canai/previous").require("Retain the previous ticket commit");
+      LocalGitCommand.transfer(stage, "fetch", "--no-tags", "--no-recurse-submodules", "--",
+          previous.toString(), commit + ":refs/canai/previous");
       published.ifPresent(saved -> run(stage, "merge-base", "--is-ancestor", saved, commit)
           .require("Check that the ticket branch did not diverge"));
       final Result included = run(stage, "merge-base", "--is-ancestor", commit, testing);

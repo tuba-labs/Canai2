@@ -26,7 +26,7 @@ import org.tubalabs.canai.integration.ai.McpEndpoint;
 
 @RestController
 final class BoardMcpController {
-  private static final String SCOPE = "boardMcpScope";
+  static final String SCOPE = "boardMcpScope";
   private final BoardMcpAccess access;
   private final Map<Client, Endpoint> endpoints = new ConcurrentHashMap<>();
   private final BiFunction<HttpServletStatelessServerTransport, Client,

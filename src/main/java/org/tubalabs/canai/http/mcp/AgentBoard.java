@@ -1,8 +1,10 @@
 package org.tubalabs.canai.http.mcp;
 
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import io.modelcontextprotocol.spec.McpSchema.ListToolsResult;
 import java.io.IOException;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jmx.export.annotation.ManagedOperation;
@@ -22,12 +24,30 @@ import org.tubalabs.canai.app.ticket.execution.TestingOperations;
 public class AgentBoard implements AgentBoardMBean {
   private final RestartAdmission admission;
   private final BoardLookup boards;
-  private final BoardTicketTools tickets;
-  private final KnowledgeTools knowledge;
+  private final BoardTools catalog;
   private final McpUsage usage;
   private final TestingOperations testing;
-  private final CodebaseTools codebase;
-  private final BoardStatusTools status;
+
+  @ManagedOperation
+  @Override
+  public String tools(String request) {
+    final Optional<RestartAdmission.Permit> permit = admission.read();
+    if (permit.isEmpty()) {
+      return "";
+    }
+    try (final RestartAdmission.Permit ignored = permit.orElseThrow()) {
+      final Discovery scope = AgentJson.decode(request, Discovery.class);
+      if (boards.find(scope.board().id()).filter(scope.board()::equals).isPresent()) {
+        return AgentJson.encode(new ListToolsResult(catalog.tools(scope.board())
+            .filter(tool -> tool.access() == BoardTool.Access.AUTHENTICATED
+                || scope.implementation() && tool.access() == BoardTool.Access.IMPLEMENTATION)
+            .map(BoardTool::definition).toList(), null));
+      }
+      return "NOT_AUTHORIZED";
+    } catch (final IOException unavailable) {
+      return "UNAVAILABLE";
+    }
+  }
 
   @ManagedOperation
   @Override
@@ -50,32 +70,39 @@ public class AgentBoard implements AgentBoardMBean {
   @ManagedOperation
   @Override
   public String read(String request) {
-    final Optional<RestartAdmission.Permit> permit = admission.read();
+    return dispatch(AgentJson.decode(request, Request.class), Optional.empty());
+  }
+
+  @ManagedOperation
+  @Override
+  public String execute(String request) {
+    final Execution call = AgentJson.decode(request, Execution.class);
+    return dispatch(call.request(), Optional.of(call.exchange()));
+  }
+
+  private String dispatch(Request call, Optional<UUID> exchange) {
+    final Optional<RestartAdmission.Permit> permit = exchange.isPresent()
+        ? admission.write() : admission.read();
     if (permit.isEmpty()) {
       return "";
     }
     try (final RestartAdmission.Permit ignored = permit.orElseThrow()) {
-      final Request call = AgentJson.decode(request, Request.class);
-      if (boards.find(call.board().id()).filter(call.board()::equals).isPresent()) {
-        if (BoardStatusTools.STATUS.name().equals(call.tool())
-            || BoardStatusTools.PROBLEMS.name().equals(call.tool())) {
-          return AgentJson.encode(status.call(call.board(), call.tool(), call.arguments()));
-        }
-        if (CodebaseTools.DEFINITION.name().equals(call.tool())) {
-          return AgentJson.encode(codebase.call(call.board(), call.arguments()));
-        }
-        for (final TicketTool tool : TicketTool.values()) {
-          if (tool.definition().name().equals(call.tool())) {
-            return AgentJson.encode(tickets.call(call.board(), tool, call.arguments()));
-          }
-        }
-        for (final KnowledgeTool tool : KnowledgeTool.values()) {
-          if (tool.definition().name().equals(call.tool())) {
-            return AgentJson.encode(knowledge.call(call.board(), tool, call.arguments(),
-                call.revision().orElse("")));
-          }
-        }
+      if (boards.find(call.board().id()).filter(call.board()::equals).isEmpty()) {
+        return "NOT_AUTHORIZED";
       }
+      final Optional<BoardTool> found = catalog.tools(call.board())
+          .filter(tool -> tool.definition().name().equals(call.tool())).findFirst();
+      if (found.isEmpty()) {
+        return "NOT_AUTHORIZED";
+      }
+      final BoardTool tool = found.orElseThrow();
+      if (tool.access() == BoardTool.Access.IMPLEMENTATION && exchange.isEmpty()) {
+        return IMPLEMENTATION;
+      }
+      final BoardTool.Access expected = exchange.isPresent()
+          ? BoardTool.Access.IMPLEMENTATION : BoardTool.Access.AUTHENTICATED;
+      return tool.access() == expected
+          ? new ManagedToolContext(call, exchange).invoke(tool) : "NOT_AUTHORIZED";
     } catch (final IOException unavailable) {
       // Do not forward repository details to an agent.
     }

@@ -18,7 +18,7 @@ final class GitTicketCli implements GitTicketWorkspace {
 
   @Override
   public Checkout open(Path board, Path directory, String branch, String testingCommit,
-      boolean starting) {
+      boolean starting, Optional<WorkspacePool> pool) {
     if (!GitRefNames.validBranch(branch) || !MergeRefs.validCommit(testingCommit)) {
       throw new GitCheckoutException("An exact testing commit and ticket branch are required.");
     }
@@ -36,42 +36,25 @@ final class GitTicketCli implements GitTicketWorkspace {
         LocalGitCommand.run(board, "update-ref", pin, initial, "0".repeat(initial.length()))
             .require("Pin the ticket's starting commit");
       }
-      final String head = ref(board, "refs/heads/" + branch).orElse(initial);
-      create(board, directory, branch, initial, head);
+      final String head = starting ? testingCommit : ref(board, "refs/heads/" + branch)
+          .orElse(initial);
+      new TicketCheckoutSetup(board, directory, branch, initial, head)
+          .create(pool.filter(value -> starting && value.accepts(board, directory.getParent())));
+      if (!ref(board, pin).equals(Optional.of(initial))) {
+        throw GitFailure.BASE_CHANGED.failure();
+      }
     }
     final String baseline = ref(directory, BASE)
         .orElseThrow(() -> GitFailure.BASE_MISSING.failure());
     if (pinned.isPresent() && !pinned.orElseThrow().equals(baseline)) {
       throw GitFailure.BASE_CHANGED.mismatch(pinned.orElseThrow(), baseline);
     }
-    return new Checkout(directory, branch, verifyBranch(directory, branch), baseline);
-  }
-
-  static void create(Path board, Path directory, String branch, String base, String head) {
-    try {
-      final Path parent = Files.createDirectories(directory.getParent());
-      final Path staging = Files.createTempDirectory(parent, ".preparing-");
-      final String format = base.length() == 64 ? "sha256" : "sha1";
-      LocalGitCommand.run(staging, "init", "--object-format=" + format)
-          .require("Initialize the ticket checkout");
-      LocalGitCommand.run(staging, "fetch", "--no-tags", "--no-recurse-submodules", "--",
-          board.toString(), head)
-          .require("Read the ticket's starting commit");
-      LocalGitCommand.run(staging, "update-ref", BASE, base)
-          .require("Record the ticket's starting commit");
-      for (final String field : List.of("user.name", "user.email")) {
-        final Result identity = LocalGitCommand.run(board, "config", "--get", field);
-        if (identity.ok()) {
-          LocalGitCommand.run(staging, "config", "--local", field, identity.output())
-              .require("Configure the ticket checkout identity");
-        }
-      }
-      LocalGitCommand.run(staging, "switch", "-c", branch, "FETCH_HEAD")
-          .require("Open the ticket branch");
-      Files.move(staging, directory);
-    } catch (final IOException e) {
-      throw GitFailure.CHECKOUT_CREATE_FAILED.causedBy(e);
+    final Checkout checkout = new Checkout(directory, branch, verifyBranch(directory, branch),
+        baseline);
+    if (starting && (!checkout.head().equals(testingCommit) || !baseline.equals(testingCommit))) {
+      throw GitFailure.HEAD_MISMATCH.mismatch(testingCommit, checkout.head());
     }
+    return checkout;
   }
 
   @Override
@@ -305,9 +288,8 @@ final class GitTicketCli implements GitTicketWorkspace {
     LocalGitCommand.run(directory, "merge-base", "--is-ancestor", checkout.head(), branchRef)
         .require("Verify the ticket checkout retained its saved checkpoint");
     try {
-      LocalGitCommand.run(board, "fetch", "--no-tags", "--no-recurse-submodules",
-          "--no-write-fetch-head", "--", directory.toString(), saved + ":" + branchRef)
-          .require("Publish the ticket branch");
+      LocalGitCommand.transfer(board, "fetch", "--no-tags", "--no-recurse-submodules",
+          "--no-write-fetch-head", "--", directory.toString(), saved + ":" + branchRef);
     } catch (final GitCheckoutException e) {
       throw GitFailure.TICKET_PUBLICATION_FAILED.causedBy(e, saved, null);
     }

@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -43,17 +44,23 @@ class BoardTicketEngine implements TicketWorkerActivity {
     this(startup, settings, queue, workflow, admission, Optional.empty(), Optional.empty());
   }
 
-  @Autowired
   BoardTicketEngine(StartupChecks startup, BoardSettingsManager settings, BoardTicketQueue queue,
       BoardTicketWorkflow workflow, RestartAdmission admission, Optional<DreamWorker> dreams,
       Optional<AgentClient> service) {
+    this(startup, settings, queue, workflow, admission, dreams, service, event -> {});
+  }
+
+  @Autowired
+  BoardTicketEngine(StartupChecks startup, BoardSettingsManager settings, BoardTicketQueue queue,
+      BoardTicketWorkflow workflow, RestartAdmission admission, Optional<DreamWorker> dreams,
+      Optional<AgentClient> service, ApplicationEventPublisher events) {
     this.service = service;
     this.dreams = dreams;
     this.startup = startup;
     this.settings = settings;
     this.queue = queue;
     this.admission = admission;
-    this.workers = new TicketWorkers(workflow, admission, service);
+    this.workers = new TicketWorkers(workflow, admission, service, events);
   }
 
   @Override

@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.git;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -11,6 +12,28 @@ import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 class RetiredWorkspaceTest {
+  @Test
+  void failedCleanupPreservesThePrimaryErrorAndSweepRecoversTheStage(@TempDir Path root)
+      throws IOException {
+    final RetiredWorkspace storage = new RetiredWorkspace(root, new RepositoryFiles(root));
+    final RetiredWorkspace.Stage stage = storage.stage();
+    Files.createDirectory(stage.tree());
+    storage.purge();
+    assertThat(stage.tree()).isDirectory();
+    final Path receipt = stage.bin().resolve("owner");
+    final String owner = Files.readString(receipt);
+    Files.delete(receipt);
+    assertThatThrownBy(() -> {
+      try (stage) {
+        throw GitFailure.GIT_TIMEOUT.failure();
+      }
+    }).isInstanceOf(GitOperationException.class).hasMessageContaining("timed out")
+        .satisfies(failure -> assertThat(failure.getSuppressed()).hasSize(1));
+    Files.writeString(receipt, owner);
+    new GitWorkspaceCleanupCli().purge(root);
+    assertThat(root).isEmptyDirectory();
+  }
+
   @Test
   void retriesOnlyTheRetiredGenerationEvenAfterGitMetadataIsGone(@TempDir Path root)
       throws IOException {

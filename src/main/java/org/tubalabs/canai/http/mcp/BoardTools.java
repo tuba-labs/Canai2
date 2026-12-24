@@ -61,7 +61,7 @@ public final class BoardTools {
         complete ? counts.stream().mapToLong(McpToolUsage::calls).sum() : null, entries);
   }
 
-  private Stream<BoardTool> tools(BoardBaseDbo board) {
+  Stream<BoardTool> tools(BoardBaseDbo board) {
     return sets.stream().flatMap(set -> set.tools(board).stream());
   }
 

@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
+import org.tubalabs.canai.http.mcp.AgentBoardMBean.Execution;
 
 /** Wait on the agent side, outside the board's write permits, until the exchange reattaches. */
 @RequiredArgsConstructor
@@ -22,7 +23,7 @@ final class ManagedTestingCalls {
     this(owner, System::nanoTime, Thread::sleep);
   }
 
-  String invoke(TestingTools.Call call, Run run) {
+  String invoke(Execution call, Run run) {
     final String request = AgentJson.encode(call);
     final long start = nanoTime.getAsLong();
     long delayMillis = 100;
@@ -44,7 +45,7 @@ final class ManagedTestingCalls {
           break;
         }
         try {
-          final String result = current.orElseThrow().integrate(request);
+          final String result = current.orElseThrow().execute(request);
           if (!result.isEmpty()) {
             return result;
           }

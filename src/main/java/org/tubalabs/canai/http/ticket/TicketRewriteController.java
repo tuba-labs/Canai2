@@ -88,21 +88,22 @@ class TicketRewriteController {
       @RequestHeader HttpHeaders headers, HttpServletResponse response)
       throws IOException {
     FormToken.require(session, ticketToken, "Reopen the ticket form.");
-    try (final Permit permit = admission.interactive(Operation.REWRITE)) {
-      return prepare(id, ticketId, form, binding, fields, version, childrenRevision, session,
-          headers, response);
-    }
-  }
-
-  private ResponseEntity<?> prepare(String id, String ticketId, TicketRegistrationForm form,
-      BindingResult binding, MultiValueMap<String, String> fields, long version,
-      String childrenRevision, HttpSession session, HttpHeaders headers,
-      HttpServletResponse response) throws IOException {
     if (!startup.ready()) {
       return error(HttpStatus.SERVICE_UNAVAILABLE, "Board setup is incomplete.");
     }
     final BoardBaseDbo board = boards.find(id).orElseThrow(
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
+    try (final Permit permit = admission.interactive(Operation.REWRITE, board)) {
+      return prepare(board, ticketId, form, binding, fields, version, childrenRevision, session,
+          headers, response);
+    }
+  }
+
+  private ResponseEntity<?> prepare(BoardBaseDbo board, String ticketId,
+      TicketRegistrationForm form, BindingResult binding, MultiValueMap<String, String> fields,
+      long version, String childrenRevision, HttpSession session, HttpHeaders headers,
+      HttpServletResponse response) {
+    final String id = board.id();
     final RewriteAction action;
     try {
       final TicketGitRepoStorage store = tickets.forBoard(board);
