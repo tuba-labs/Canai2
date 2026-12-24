@@ -1,0 +1,1 @@
+Nonpositive limits and negative offsets remain invalid.

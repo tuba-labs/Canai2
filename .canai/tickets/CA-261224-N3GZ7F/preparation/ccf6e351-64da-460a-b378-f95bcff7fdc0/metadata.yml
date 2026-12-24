@@ -1,0 +1,13 @@
+ticketId: "CA-261224-N3GZ7F"
+id: "ccf6e351-64da-460a-b378-f95bcff7fdc0"
+timing:
+  started: "2026-12-24T18:48:13.584780100Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 9767
+    INVOCATION: 8395
+    LAUNCH: 11
+    STARTUP: 1372
+    FIRST_INVOCATION: 8395
+    PROMPT: 81

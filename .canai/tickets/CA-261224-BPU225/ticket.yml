@@ -1,0 +1,17 @@
+id: "CA-261224-BPU225"
+version: 3
+title: "Cap MCP knowledge search pages at 50 results instead of rejecting larger limits"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-24T18:48:43.3529572Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

@@ -1,0 +1,17 @@
+id: "CA-261224-FRTG2A"
+version: 3
+title: "Consolidate knowledge usage observations into category files"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-24T18:48:47.2334789Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

@@ -1,0 +1,13 @@
+ticketId: "CA-261224-U83CYD"
+id: "2b43504e-0b34-4bee-a3b5-7b00f58f0657"
+timing:
+  started: "2026-12-24T18:48:30.841279Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 8856
+    INVOCATION: 7205
+    LAUNCH: 13
+    STARTUP: 1651
+    FIRST_INVOCATION: 7205
+    PROMPT: 113

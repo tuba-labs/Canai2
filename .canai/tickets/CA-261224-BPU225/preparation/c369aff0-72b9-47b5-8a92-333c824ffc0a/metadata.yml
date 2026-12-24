@@ -1,0 +1,16 @@
+ticketId: "CA-261224-BPU225"
+id: "c369aff0-72b9-47b5-8a92-333c824ffc0a"
+timing:
+  started: "2026-12-24T18:48:45.101226100Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CLASSIFICATION: 2671
+    SCHEDULING: 0
+    PROMPT: 222
+    INVOCATION: 13095
+    LAUNCH: 12
+    WORKSPACE: 4390
+    FIRST_INVOCATION: 9021
+    FETCH: 1782
+    CHECKOUT: 1152

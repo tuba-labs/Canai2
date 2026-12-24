@@ -1,9 +1,10 @@
 id: "CA-261224-469VSL"
-version: 1
+version: 3
 title: "Discover knowledge categories from the product domain and match tickets by\
   \ alternate names"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

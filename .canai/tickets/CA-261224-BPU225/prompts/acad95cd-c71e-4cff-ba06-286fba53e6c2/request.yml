@@ -1,0 +1,9 @@
+ticketId: "CA-261224-BPU225"
+id: "acad95cd-c71e-4cff-ba06-286fba53e6c2"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-24T18:48:54.0809421Z"

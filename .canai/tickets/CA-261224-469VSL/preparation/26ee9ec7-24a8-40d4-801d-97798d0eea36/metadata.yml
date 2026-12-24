@@ -1,0 +1,13 @@
+ticketId: "CA-261224-469VSL"
+id: "26ee9ec7-24a8-40d4-801d-97798d0eea36"
+timing:
+  started: "2026-12-24T18:48:21.806042500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 7483
+    INVOCATION: 5985
+    LAUNCH: 15
+    STARTUP: 1498
+    FIRST_INVOCATION: 5985
+    PROMPT: 126

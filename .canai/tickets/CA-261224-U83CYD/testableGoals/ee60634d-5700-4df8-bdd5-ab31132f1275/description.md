@@ -1,0 +1,1 @@
+Cleanup preserves JARs needed by running or retiring applications and pending handovers.

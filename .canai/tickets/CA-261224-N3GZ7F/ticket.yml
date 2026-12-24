@@ -1,8 +1,9 @@
 id: "CA-261224-N3GZ7F"
-version: 1
+version: 3
 title: "Add “Discover domain knowledge about this category” to the category editor"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

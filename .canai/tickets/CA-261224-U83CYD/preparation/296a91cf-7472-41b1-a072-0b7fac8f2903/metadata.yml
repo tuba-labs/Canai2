@@ -1,0 +1,16 @@
+ticketId: "CA-261224-U83CYD"
+id: "296a91cf-7472-41b1-a072-0b7fac8f2903"
+timing:
+  started: "2026-12-24T18:48:30.841279Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CLASSIFICATION: 3166
+    SCHEDULING: 0
+    PROMPT: 233
+    INVOCATION: 11149
+    LAUNCH: 11
+    WORKSPACE: 4788
+    FIRST_INVOCATION: 7205
+    FETCH: 1996
+    CHECKOUT: 563

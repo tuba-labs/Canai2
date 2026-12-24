@@ -1,0 +1,1 @@
+Ordinary and repeated successful deployments remove obsolete release JARs while retaining the latest activated application JAR, with no extra JARs kept solely for rollback.

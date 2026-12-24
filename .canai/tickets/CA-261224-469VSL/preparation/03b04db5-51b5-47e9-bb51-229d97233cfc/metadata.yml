@@ -1,0 +1,16 @@
+ticketId: "CA-261224-469VSL"
+id: "03b04db5-51b5-47e9-bb51-229d97233cfc"
+timing:
+  started: "2026-12-24T18:48:21.806042500Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CLASSIFICATION: 2807
+    SCHEDULING: 0
+    PROMPT: 240
+    INVOCATION: 9358
+    LAUNCH: 10
+    WORKSPACE: 3560
+    FIRST_INVOCATION: 5985
+    FETCH: 2047
+    CHECKOUT: 388
