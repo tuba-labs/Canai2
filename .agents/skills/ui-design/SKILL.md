@@ -63,8 +63,11 @@ scrolls horizontally.
 - Preserve the accessible group label, submitted names and values, defaults,
   disabled states, validation and when filtering or saving runs. Keep selection
   and keyboard focus on refresh while the choice remains available.
-- Let long labels wrap and segments stack on narrow screens. Remove the group's
-  height cap locally if it hides choices. See the Dashboard filters
+- Give every visible segment in a radio group the same width and height,
+  including selected and disabled options. Size each group independently for
+  its longest label. On narrow screens, let labels wrap and segments wrap
+  or stack. Keep dimensions equal across rows without clipping or scrolling
+  inside the group. See the Dashboard filters
   (`board/dashboard.html`, `dashboard-filters.js`) and ticket statistics
   (`fragments/ticket-statistics.html`) for dynamic and static groups.
 
@@ -127,8 +130,10 @@ and what a user can recover after reopening the page.
 ## Check the affected flow
 
 - Walk through the task in a browser in light and dark themes. Try a narrow
-  screen and long text. Check that all segments, their labels, selection and
-  focus ring stay visible without clipping or scrolling within the group.
+  screen and long text. Compare segment widths and heights within each radio
+  group, including across rows. Verify they stay equal after selection,
+  disabling and refresh. Check that all labels, selection and focus rings
+  stay visible without clipping or scrolling within the group.
 - Tab into and out of the group, use arrow keys and Space to choose, then
   refresh the options and repeat. Check focus, selection and disabled choices.
   Inspect the submitted data for the expected single name and value, including
