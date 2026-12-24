@@ -1,0 +1,9 @@
+ticketId: "CA-261224-N6Z5PA"
+id: "6540abb5-01c2-3352-88b7-03face630f72"
+source: "38c1b7f36006995b9464acc2181d7aaeb69802a5"
+inputs:
+  sourceBranch: "canai/CA-261224-N6Z5PA"
+  source: "38c1b7f36006995b9464acc2181d7aaeb69802a5"
+  targetBranch: "test"
+  target: "a73f0f4b245a4dc3adef55bee986172f0f08b8a0"
+publicationIteration: 1

@@ -1,1 +1,1 @@
-Share accessible segmented controls for static and changing choices
+Standardise dialog titles, keyboard focus and destructive confirmations
