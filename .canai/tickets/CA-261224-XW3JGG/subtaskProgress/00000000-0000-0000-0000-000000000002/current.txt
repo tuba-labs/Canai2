@@ -1,1 +1,1 @@
-demo/UiDemoApplicationTest.java — Seed dashboard period and board data directly. Keep rendered demo and timing checks.
+integration/notification/matrix/MatrixRoomTest.java — Isolate plain message formatting from device setup. Keep encrypted delivery and restart checks.
