@@ -114,12 +114,15 @@ public sealed interface PromptReply {
   }
 
   record Answer(String answer, KnowledgeRequest saveRequest,
-                CategoryChange categoryChange, List<AnswerFile> files) implements PromptReply {
+                CategoryChange categoryChange, List<AnswerFile> files,
+                List<Proposal> tickets) implements PromptReply {
     public Answer(String answer) {
-      this(answer, null, null, List.of());
+      this(answer, null, null, List.of(), List.of());
     }
 
     public Answer {
+      answer = answer == null ? "" : answer;
+      tickets = tickets == null ? List.of() : new Proposals(tickets).tickets();
       files = files == null ? List.of() : List.copyOf(files);
       final Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
       for (final AnswerFile file : files) {

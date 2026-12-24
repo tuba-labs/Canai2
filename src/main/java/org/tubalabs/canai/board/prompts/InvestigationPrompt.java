@@ -38,7 +38,7 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
     if (current.message().automatic()) {
       return new InvestigationPrompt(service.creationPlan(input), Optional.empty());
     }
-    if (current.message().kind() != Kind.CHAT) {
+    if (current.message().kind() != Kind.CHAT || chat.discovering()) {
       final RenderedPrompt draft = service.render(PromptType.INVESTIGATION_TO_TICKETS, input);
       final String note = chat.categories().isEmpty() ? "" : CONVERT;
       return new InvestigationPrompt(withContext(draft, note, Optional.empty()), Optional.empty());

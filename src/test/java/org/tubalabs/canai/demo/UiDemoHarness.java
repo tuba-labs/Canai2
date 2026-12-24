@@ -230,8 +230,9 @@ final class UiDemoHarness implements Harness {
            "categories":[],"dependencies":[],"assignments":[]}
           """.formatted(limit.group(1)));
     } else {
-      stage(request, "stage_ticket_drafts", "{\"tickets\":[" + REWRITE.strip().replaceFirst("}$",
-          ", \"attachmentIds\":[], \"dependsOn\":[], \"dependsOnTicketIds\":[]}") + "]}");
+      return new HarnessResult("{\"tickets\":[" + REWRITE.strip().replaceFirst("}$",
+          ", \"attachmentIds\":[], \"dependsOn\":[], \"dependsOnTicketIds\":[]}") + "]}",
+          Optional.of(ENGINE), Optional.empty(), Optional.of(UUID.randomUUID()));
     }
     return new HarnessResult("{\"answer\":\"Ready for review.\"}", Optional.of(ENGINE),
         Optional.empty(), Optional.of(UUID.randomUUID()));

@@ -39,6 +39,10 @@ public final class ResponseContract {
     validator = FACTORY.getSchema(schema);
   }
 
+  ObjectNode definition() {
+    return requirements.deepCopy();
+  }
+
   /** Check the same goal IDs and evidence before allowing a testing branch write. */
   public boolean permitsPublication(List<?> results) {
     final JsonNode properties = requirements.at("/oneOf/0/properties");
@@ -105,7 +109,7 @@ public final class ResponseContract {
         case CATEGORY_DISCOVERY -> PromptReply.Discovery.class;
         case INSTRUCTION_DRAFT -> PromptReply.Instructions.class;
         case CLASSIFICATION -> PromptReply.Classification.class;
-        case INVESTIGATION, INVESTIGATION_CHAT -> PromptReply.Answer.class;
+        case INVESTIGATION, INVESTIGATION_CHAT, TICKET_DRAFTS -> PromptReply.Answer.class;
         case INVESTIGATION_INTERVIEW -> PromptReply.Interview.class;
         case YOLO_PLAN -> PromptReply.YoloPlan.class;
         case YOLO_EXECUTE -> PromptReply.YoloResult.class;

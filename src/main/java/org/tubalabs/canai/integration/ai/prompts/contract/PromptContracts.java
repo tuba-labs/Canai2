@@ -68,7 +68,8 @@ public final class PromptContracts {
     mergeV1 = new ResponseContract(ReplyKind.MERGE, "merge-v1",
         ReplySchema.read("merge-v1").withWorkflowOutcomes(questions, failure).json());
     for (final ReplyKind kind : ReplyKind.values()) {
-      final ReplySchema bundled = ReplySchema.read(version(kind));
+      final ReplySchema bundled = kind == ReplyKind.TICKET_DRAFTS
+          ? ReplySchema.read("ticket-drafts") : ReplySchema.read(version(kind));
       if (bundled.json().has("oneOf") && kind != ReplyKind.CANCEL) {
         textOnly.put(kind, bundled.withWorkflowOutcomes(questions, failure));
       }
@@ -123,6 +124,16 @@ public final class PromptContracts {
         exports ? "category-discussion-v4" : "category-discussion-basic-v1", schema);
   }
 
+  public ResponseContract withDrafts(ResponseContract chat, List<PromptEngineChoice> engines) {
+    final ObjectNode drafts = TicketDraftSchema.input(engines);
+    final ObjectNode schema = chat.definition();
+    schema.set("$defs", drafts.required("$defs"));
+    schema.withObject("/properties").set("tickets", drafts.at("/properties/tickets"));
+    final String version = schema.at("/properties").has("categoryChange")
+        ? "category-discussion-v5" : "investigation-chat-v4";
+    return new ResponseContract(ReplyKind.INVESTIGATION_CHAT, version, schema);
+  }
+
   public ResponseContract discovery() {
     return discovery;
   }
@@ -140,6 +151,9 @@ public final class PromptContracts {
 
   public ResponseContract forRequest(ReplyKind kind, List<PromptEngineChoice> engines,
       List<String> categories, boolean yolo) {
+    if (kind == ReplyKind.TICKET_DRAFTS) {
+      return contract(kind, TicketDraftSchema.input(engines));
+    }
     if (fixed.containsKey(kind)) {
       return fixed.get(kind);
     }

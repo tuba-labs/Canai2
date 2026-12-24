@@ -132,8 +132,8 @@ public class InvestigationRunner {
         .map(id -> new HarnessThread(id, fork));
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
-    if (fork && !harness.supportsBoardMcp()) {
-      throw new AgentException("Ticket drafts require an MCP investigation engine.");
+    if (turn.automatic() && !harness.supportsBoardMcp()) {
+      throw new AgentException("Automatic orders require an MCP investigation engine.");
     }
     final Path checkout = boards.sourceCheckoutDirectory(board);
     final Path directory = logs.directory(board, turn.investigationId())
@@ -183,14 +183,19 @@ public class InvestigationRunner {
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()))
         .toBuilder().timer(Optional.of(updates.timer())).build();
     final HarnessResult result;
-    if (!interview && harness.supportsBoardMcp()) {
+    if (!interview && (harness.supportsBoardMcp() || fork || chat.discovering())) {
       try (final ProposalSession session = new ProposalSession(board, chat, tickets, settings,
           memories, choice, store, references, outputs)) {
-        result = runs.propose(board, harness, request, updates.discard(), started,
-            rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
-                choice, rendered.type().name(), chat.categories()), session);
+        final Attempt attempt = Attempt.interactive(board.id(), latest.attempt().id(),
+            choice, rendered.type().name(), chat.categories());
+        result = harness.supportsBoardMcp()
+            ? runs.propose(board, harness, request, updates.discard(), started,
+                rendered.contextRevision(), attempt, session)
+            : runs.converse(board, harness, request, updates.discard(), started,
+                rendered.contextRevision(), attempt);
         session.close();
-        final UUID id = record(store, latest, rendered, result, thread, fork, outputs);
+        final UUID id = record(store, latest, rendered, result, thread, fork, outputs,
+            Optional.of(session));
         outputs.close();
         if (!session.downloadsOnly()) {
           session.save(editing, result);
@@ -206,12 +211,12 @@ public class InvestigationRunner {
           rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
               choice, rendered.type().name(), chat.categories()));
     }
-    return record(store, latest, rendered, result, thread, fork, outputs);
+    return record(store, latest, rendered, result, thread, fork, outputs, Optional.empty());
   }
 
   private UUID record(InvestigationStore store, Conversation.Turn latest, RenderedPrompt rendered,
-      HarnessResult result, Optional<HarnessThread> thread, boolean fork, AttemptExports outputs)
-      throws IOException {
+      HarnessResult result, Optional<HarnessThread> thread, boolean fork, AttemptExports outputs,
+      Optional<ProposalSession> session) throws IOException {
     final TurnDbo turn = latest.message();
     final PromptReply reply;
     try {
@@ -227,6 +232,9 @@ public class InvestigationRunner {
     }
     if (reply instanceof PromptReply.Answer answer && !answer.files().isEmpty()) {
       store.answerFiles(latest, answer.files(), outputs);
+    }
+    if (session.isPresent()) {
+      session.get().accept(reply);
     }
     return id;
   }
@@ -264,10 +272,8 @@ public class InvestigationRunner {
 
   void requireCreationEngine(BoardBaseDbo board, Conversation chat) throws IOException {
     final EngineChoice choice = engine(board, chat);
-    if (harnesses.find(choice.harness()).filter(Harness::enabled)
-        .filter(Harness::supportsBoardMcp).isEmpty()) {
-      throw new IllegalArgumentException("Drafting needs an investigation engine "
-          + "with board MCP access.");
+    if (harnesses.find(choice.harness()).filter(Harness::enabled).isEmpty()) {
+      throw new IllegalArgumentException("Drafting needs an enabled investigation engine.");
     }
   }
 

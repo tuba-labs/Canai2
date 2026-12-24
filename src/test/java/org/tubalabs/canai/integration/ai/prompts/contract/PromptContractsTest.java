@@ -41,7 +41,7 @@ class PromptContractsTest {
         List.of(new PromptEngineChoice("codex", null, null)), List.of("Interface"), true);
     final PromptContracts.Preview preview = contracts.preview(kind);
     final ObjectNode schema = ResponseContract.JSON.readValue(contract.schema(), ObjectNode.class);
-    if (kind == ReplyKind.REWRITE) {
+    if (kind == ReplyKind.REWRITE || kind == ReplyKind.TICKET_DRAFTS) {
       assertThat(schema.withObject("/$defs/engine").remove("enum")).isNotNull();
     } else if (kind == ReplyKind.CLASSIFICATION) {
       assertThat(schema.withObject("/properties/categories/items").remove("enum")).isNotNull();
@@ -308,6 +308,16 @@ class PromptContractsTest {
         .assignments()).singleElement().satisfies(item -> assertThat(item.title())
             .isEqualTo("Storage"));
     rejects(contract(ReplyKind.INVESTIGATION), previous);
+  }
+
+  @Test
+  void draftRepliesRequireTicketsAndConstrainEngines() throws IOException {
+    final ResponseContract drafts = contracts.forRequest(ReplyKind.TICKET_DRAFTS,
+        List.of(new PromptEngineChoice("codex", null, null)), List.of());
+    final String valid = ReplySchema.read("ticket-drafts").examples().getFirst();
+    rejects(drafts, "{\"answer\":\"Done\"}", "{\"tickets\":[]}", valid.replace("codex", "other"));
+    assertThat(drafts.validate(valid)).isInstanceOfSatisfying(PromptReply.Answer.class,
+        answer -> assertThat(answer.tickets()).hasSize(1));
   }
 
   @Test
