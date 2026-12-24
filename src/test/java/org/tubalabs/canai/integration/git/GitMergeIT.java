@@ -65,6 +65,12 @@ class GitMergeIT {
   }
 
   @Test
+  void changedTestingTipMatchesOfflineContract() {
+    PublicationContract.changedTip(merges, new GitBranchCli(), board, remote, refs,
+        () -> git(board, "push", server.toString(), "canai/ticket:refs/heads/test"));
+  }
+
+  @Test
   void verifiesResumedWorkAgainstItsOriginalBaseWhenTestingAdvances() throws IOException {
     final GitTicketWorkspace tickets = new GitTicketCli();
     final Checkout start = tickets.open(board, workspace, "canai/resume", refs.target(), true);
