@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.compatibility;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
 import com.fasterxml.jackson.databind.json.JsonMapper;
@@ -21,7 +22,8 @@ import org.tubalabs.canai.integration.git.GitDocuments.Tree;
 import org.tubalabs.canai.integration.git.GitSkills.Target;
 
 record ReviewEvidence(Assessment assessment, Snapshot source) {
-  private static final ObjectMapper JSON = JsonMapper.builder()
+  static final ObjectMapper JSON = JsonMapper.builder()
+      .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
       .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
       .enable(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS)
@@ -35,7 +37,11 @@ record ReviewEvidence(Assessment assessment, Snapshot source) {
 
   static ReviewEvidence verify(String reply, GitDocuments git, Target target, Tree tree,
       Map<UUID, MemoryDbo> entries, boolean migration) throws IOException {
-    final Assessment result = JSON.readValue(reply, Assessment.class);
+    return verify(JSON.readValue(reply, Assessment.class), git, target, tree, entries, migration);
+  }
+
+  static ReviewEvidence verify(Assessment result, GitDocuments git, Target target, Tree tree,
+      Map<UUID, MemoryDbo> entries, boolean migration) {
     ReviewScope.validate(tree, result);
     final Set<String> cited = new HashSet<>();
     final Set<String> linkTargets = new HashSet<>();
@@ -59,8 +65,10 @@ record ReviewEvidence(Assessment assessment, Snapshot source) {
       DocumentChanges.validate(source.files(), result.sections());
     }
     if (source.files().getOrDefault("AGENTS.md", "").isBlank()) {
+      final String prefix = "Missing or empty AGENTS.md. ";
       return new ReviewEvidence(result.toBuilder().directs(false)
-          .explanation("Missing or empty AGENTS.md. " + result.explanation()).build(), source);
+          .explanation(result.explanation().startsWith(prefix) ? result.explanation()
+              : prefix + result.explanation()).build(), source);
     }
     if (result.sections().stream().noneMatch(part -> part.file().equals("AGENTS.md")
         && (part.kind() == Kind.INSTRUCTION

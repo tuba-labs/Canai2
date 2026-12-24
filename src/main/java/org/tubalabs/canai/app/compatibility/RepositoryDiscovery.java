@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
@@ -14,6 +15,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.restart.RestartPendingException;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.usage.Attempt;
+import org.tubalabs.canai.app.usage.Attempt.Outcome;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
@@ -55,26 +57,38 @@ public final class RepositoryDiscovery {
     final HarnessRequest request = new HarnessRequest(inputs.engine(),
         DiscoveryPrompt.render(tree.revision(), knowledge, migration), workspace, directory,
         HarnessRequest.Access.READ_ONLY);
+    final CompletableFuture<Outcome> validation = new CompletableFuture<>();
     final Attempt attempt = Attempt.interactive(inputs.board().id(), id, inputs.engine(),
-        purpose, List.of());
-    final String reply;
-    // Only scheduled AI work can yield during restart. Let Git and manual reviews finish.
-    try (final Permit ignored = mode == Mode.SCHEDULED ? admission.interruptibleBackground()
-        : null) {
-      reply = ask(inputs, harness, request, knowledge, attempt);
-    } catch (final RestartPendingException restart) {
-      throw restart;
-    } catch (final RuntimeException failure) {
-      if (mode == Mode.SCHEDULED && Thread.currentThread().isInterrupted()) {
-        throw new RestartPendingException(failure);
-      }
-      throw ReviewFailure.engine(failure);
-    }
+        purpose, List.of()).toBuilder().validation(validation).build();
     try {
-      return ReviewEvidence.verify(reply, git, target, tree, inputs.entries(), migration);
+      final String reply = execute(inputs, harness, request, knowledge, attempt, mode);
+      final ReviewEvidence evidence = ReviewEvidence.verify(reply, git, target, tree,
+          inputs.entries(), migration);
+      validation.complete(Outcome.ACCEPTED);
+      return evidence;
+    } catch (final RestartPendingException restart) {
+      validation.complete(Outcome.INTERRUPTED);
+      throw restart;
     } catch (final IOException | IllegalArgumentException | NullPointerException failure) {
       throw new ReviewFailure("Incomplete design response or invalid citations. Check Git and "
           + "Knowledge tool access and run again.", failure);
+    } finally {
+      validation.complete(Outcome.REJECTED);
+    }
+  }
+
+  private String execute(Inputs inputs, Harness harness, HarnessRequest request, String knowledge,
+      Attempt attempt, Mode mode) {
+    // Only scheduled AI work can yield during restart. Let Git and manual reviews finish.
+    final Permit permit = mode == Mode.SCHEDULED ? admission.interruptibleBackground() : null;
+    try (permit) {
+      return ask(inputs, harness, request, knowledge, attempt);
+    } catch (final RuntimeException failure) {
+      if (permit != null && permit.interruptedByRestart()
+          && failure.getCause() instanceof InterruptedException) {
+        throw new RestartPendingException(failure);
+      }
+      throw ReviewFailure.engine(failure);
     }
   }
 

@@ -1,7 +1,9 @@
 package org.tubalabs.canai.app.compatibility;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -34,6 +36,7 @@ public class InstructionReview {
   private final BoardMemoryManager memories;
   private final GitDocuments git;
   private final RepositoryDiscovery discovery;
+  private final ReviewStore store;
   private final Map<String, Result> results = new ConcurrentHashMap<>();
   private final Set<String> migrating = ConcurrentHashMap.newKeySet();
 
@@ -52,26 +55,27 @@ public class InstructionReview {
   }
 
   public Result latest(BoardBaseDbo board) {
-    return results.get(board.id());
+    final Result result = results.get(board.id());
+    return result != null && result.inputs().board().equals(board) ? result : null;
   }
 
   public void invalidate(BoardBaseDbo board) {
     results.remove(board.id());
+    store.invalidate(board);
   }
 
   public Result inspect(BoardBaseDbo board, boolean fresh) throws IOException {
     final Result previous = latest(board);
-    try {
-      final Result result = run(board, previous, fresh ? Mode.MANUAL : Mode.SCHEDULED);
-      memories.requireEnabled(board);
-      results.put(board.id(), result);
-      return result;
-    } catch (final RestartPendingException restart) {
-      throw restart;
-    } catch (final IOException | RuntimeException failure) {
-      invalidate(board);
-      throw failure;
+    final Result result = run(board, previous, fresh ? Mode.MANUAL : Mode.SCHEDULED);
+    memories.requireEnabled(board);
+    if (!result.reused()) {
+      store.save(result);
     }
+    if (!result.reused() || previous == null) {
+      store.resume(board);
+    }
+    results.put(board.id(), result);
+    return result;
   }
 
   public Result migrate(BoardBaseDbo board, UUID assessmentId) throws IOException {
@@ -101,7 +105,7 @@ public class InstructionReview {
     final Target target = skills.testing(board);
     final Tree tree = git.tree(target);
     final MemoryService products = memories.forBoard(board);
-    if (mode != Mode.SCHEDULED) {
+    if (mode != Mode.SCHEDULED || previous == null) {
       products.refreshProducts();
     }
     final KnowledgeVersion knowledge = products.current();
@@ -114,17 +118,49 @@ public class InstructionReview {
         && (!same || !previous.source().revision().equals(tree.revision()))) {
       throw stale();
     }
-    if (mode == Mode.SCHEDULED && same && previous.watched().equals(
-        ReviewScope.watched(tree, previous.assessment()))) {
-      final Snapshot old = previous.source();
-      return old.revision().equals(tree.revision()) ? previous.toBuilder().reused(true).build()
-          : previous.toBuilder().id(UUID.randomUUID()).reused(true)
-              .source(new Snapshot(tree.revision(), old.files(), old.modes())).build();
+    final boolean reusable = same && previous.watched().equals(
+        ReviewScope.watched(tree, previous.assessment()));
+    if (mode != Mode.MIGRATION && previous != null && !reusable) {
+      // Keep a prior completion on disk, but don't present known stale evidence as current.
+      results.remove(board.id(), previous);
     }
-    final ReviewEvidence evidence = discovery.inspect(inputs, target, tree, knowledge.revision(),
-        mode);
-    return new Result(UUID.randomUUID(), inputs, evidence.source(), evidence.assessment(),
-        ReviewScope.watched(tree, evidence.assessment()), false);
+    if (mode == Mode.SCHEDULED) {
+      if (reusable) {
+        return reuse(previous, tree);
+      }
+      final Optional<Result> saved = store.restore(inputs, target, tree);
+      if (saved.isPresent()) {
+        return saved.get();
+      }
+      checkInterruption(inputs);
+    }
+    try {
+      final ReviewEvidence evidence = discovery.inspect(inputs, target, tree, knowledge.revision(),
+          mode);
+      return new Result(UUID.randomUUID(), inputs, evidence.source(), evidence.assessment(),
+          ReviewScope.watched(tree, evidence.assessment()), false);
+    } catch (final RestartPendingException restart) {
+      if (mode == Mode.SCHEDULED) {
+        store.interrupted(inputs);
+      }
+      throw restart;
+    }
+  }
+
+  private static Result reuse(Result previous, Tree tree) {
+    final Snapshot old = previous.source();
+    return old.revision().equals(tree.revision()) ? previous.toBuilder().reused(true).build()
+        : previous.toBuilder().id(UUID.randomUUID()).reused(true)
+            .source(new Snapshot(tree.revision(), old.files(), old.modes())).build();
+  }
+
+  private void checkInterruption(Inputs inputs) throws IOException {
+    final Optional<Instant> interrupted = store.interruption(inputs);
+    if (interrupted.isPresent() && interrupted.get()
+        .plusSeconds(settings.cacheLifetimes(inputs.board()).backgroundStatus())
+        .isAfter(Instant.now())) {
+      throw new ReviewDeferred(interrupted.get());
+    }
   }
 
   private static ReviewFailure stale() {

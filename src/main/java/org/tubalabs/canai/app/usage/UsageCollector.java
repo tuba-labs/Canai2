@@ -14,6 +14,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.usage.Attempt.Outcome;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.PromptPricing;
@@ -93,16 +94,30 @@ public final class UsageCollector {
           .kind(UsageDbo.Kind.ATTEMPT).ticket(attempt.ticket().map(TicketId::value).orElse(null))
           .dimensions(Dimensions.of(attempt.categories(), engine, attempt.work()))
           .session(restricted ? null : reply.flatMap(HarnessResult::threadId).orElse(null))
-          .elapsed(timing.map(RunTiming::elapsedMs).orElse(null)).failed(result == null)
+          .elapsed(timing.map(RunTiming::elapsedMs).orElse(null))
           .resource(timing.filter(t -> t.resourceWaitMs().isPresent())
               .map(t -> t.resourceWaitMs().getAsLong()).orElse(null))
           .rates(new TicketCostEstimator(pricing)
               .estimate(attempt.engine(), actual, TokenUsage.ZERO)
               .map(PromptPricing::rates).orElse(null))
           .incremental(!live.samples().isEmpty()).usage(usage).build();
-      history.record(attempt.board(), item);
+      attempt.validation().thenAccept(outcome -> record(attempt.board(), item, outcome,
+          result == null));
     } catch (final RuntimeException unavailable) {
       history.missed(attempt.board());
+    } finally {
+      if (interrupted) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
+  private void record(String board, UsageDbo item, Outcome outcome, boolean missingReply) {
+    final boolean interrupted = Thread.interrupted();
+    try {
+      history.record(board, item.toBuilder().interrupted(outcome == Outcome.INTERRUPTED)
+          .failed(outcome == Outcome.REJECTED || missingReply && outcome != Outcome.INTERRUPTED)
+          .build());
     } finally {
       if (interrupted) {
         Thread.currentThread().interrupt();
