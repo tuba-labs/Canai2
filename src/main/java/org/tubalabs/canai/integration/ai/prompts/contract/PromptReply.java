@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.investigation.PlanScope;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.knowledge.audit.AuditFinding;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.ticket.BacklogChange;
@@ -35,6 +36,12 @@ public sealed interface PromptReply {
     public record Finding(String key, String check, String references, String severity,
                           String confidence, String evidence, String impact, String correction,
                           String tradeoffs) {
+    }
+  }
+
+  record Audit(List<AuditFinding> findings) implements PromptReply {
+    public Audit {
+      findings = List.copyOf(findings);
     }
   }
 

@@ -20,7 +20,6 @@ import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
-import org.tubalabs.canai.board.ticket.recovery.RecoveryFailure;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
 /** Cached ticket data. Live progress, reviews and dependency decisions stay separate. */
@@ -29,11 +28,11 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
                  Optional<TicketAttentionView> attention, Optional<ManualTestCard> manual,
                  Optional<TicketMergeDbo> tested,
                  Dependencies dependencies, TicketRepairView repair, Optional<String> mergeRetry,
-                 Optional<RetrySelection> retry, Optional<UUID> recoveryAttempt,
-                 String subtaskLabel) {
+                 Optional<RetrySelection> retry, boolean batchEligible, String subtaskLabel) {
   static BoardCard read(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketCostEstimator estimator) {
     final Optional<TicketAttentionView> attention = attention(store, ticket);
+    final Optional<RetrySelection> retry = attention.flatMap(view -> retry(store, ticket));
     return new BoardCard(ticket, store.lastActivity(ticket.id()).toInstant(),
         store.description(ticket.id()),
         store.categories().list(ticket.id()), attention,
@@ -41,18 +40,9 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
         ManualTestHookCoverage.tested(store, ticket), dependencies(store, ticket.id()),
         TicketRepairView.read(store, ticket, Optional.empty()),
         new MergeRetries(store).progress(ticket),
-        attention.flatMap(view -> retry(store, ticket)),
-        attention.flatMap(view -> recoveryAttempt(store, ticket)),
+        retry, retry.filter(item -> item.batchEligible(store, ticket)).isPresent(),
         ticket.type() == TicketType.SEQUENTIAL ? store.subtasks().progress(ticket.id()).label()
             : "");
-  }
-
-  private static Optional<UUID> recoveryAttempt(TicketGitRepoStorage store, TicketMetadata ticket) {
-    try {
-      return RecoveryFailure.executionAttempt(store, ticket);
-    } catch (final TicketDataException unavailable) {
-      return Optional.empty();
-    }
   }
 
   private static Optional<RetrySelection> retry(TicketGitRepoStorage store, TicketMetadata ticket) {

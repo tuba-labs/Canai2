@@ -12,7 +12,7 @@ import org.tubalabs.canai.board.ticket.recovery.RecoveryStatus;
 public record TicketRecoveryView(Optional<RecoveryStatus> status, Optional<String> request) {
   static Optional<TicketRecoveryView> onBoard(TicketGitRepoStorage store, BoardCard card) {
     try {
-      return card.recoveryAttempt().map(attempt -> read(store, card.ticket(), attempt));
+      return card.retry().map(item -> read(store, card.ticket(), item.attempt()));
     } catch (final TicketDataException unavailable) {
       return Optional.empty();
     }

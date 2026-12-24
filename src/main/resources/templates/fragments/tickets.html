@@ -196,6 +196,7 @@
                summary=${boardRows.tickets.get(ticket.id).card},
                dependency=${dependencyBlocks?.get(ticket.id)},
                repair=${ticketRepairs?.get(ticket.id)},
+               cardRetry=${summary.retry.orElse(null)},
                recovery=${boardRows.tickets.get(ticket.id).recovery},
                recoveryStatus=${recovery?.status?.orElse(null)},
                recoveryRequest=${recovery?.request?.orElse(null)},
@@ -261,10 +262,18 @@
       <p th:if="${recoveryStatus != null}">Paused for recovery
         <a th:replace="~{fragments/recovery :: linked}"></a>
       </p>
-      <p class="settings-note" th:if="${recoveryRequest != null && recoveryStatus == null}">
-        Select Inspect error for Retry or read-only advice from Ask AI.
-      </p>
+      <p class="settings-note recovery-status" th:if="${recoveryStatus != null}"
+         th:text="${recoveryStatus.message}"></p>
+      <p class="settings-note" th:if="${recoveryRequest != null && recoveryStatus == null}"
+         th:text="|Select ${attention.action} for read-only advice from Ask AI.|"></p>
       <div class="ticket-feedback-actions">
+        <button type="button" class="primary-action" th:if="${cardRetry != null}"
+                th:id="|retry-${ticket.id.value}|" th:text="${cardRetry.label()}"
+                th:disabled="${dependency != null || boardRows.tickets.get(ticket.id).busy
+                    || recovery == null || (recoveryStatus != null && recoveryStatus.confirmation.isEmpty())}"
+                th:attr="data-card-retry=${cardRetry.value()},
+                         data-url=@{/r/{id}/tickets/retry-card(id=${board.id})},
+                         data-confirmation=${recoveryStatus?.confirmation?.orElse(null)}"></button>
         <a class="secondary-action"
            th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})} + '#' + ${attention.anchor}"
            th:text="${attention.action}"></a>

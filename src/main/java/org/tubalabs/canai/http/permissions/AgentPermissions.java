@@ -42,6 +42,7 @@ public final class AgentPermissions {
       }
       final List<Permission> agent = new AgentAccess(type, harness).describe();
       final WorkflowAccess workflow = new WorkflowAccess(type, type != PromptType.FACT_REWRITE
+          && type != PromptType.KNOWLEDGE_AUDIT
           && type.connectsBoard(harness, type.access(), type.operation()));
       final List<Permission> rows = new ArrayList<>();
       local.ifPresent(rows::add);

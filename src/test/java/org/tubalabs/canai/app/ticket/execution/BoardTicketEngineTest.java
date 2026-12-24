@@ -908,7 +908,7 @@ class BoardTicketEngineTest {
           """);
       assertThat(times.report(home, 1, "surefire", null)).isEqualTo("MEASURED 0 PARTIAL");
       final TestRanking ranking = new TestRanking();
-      ranking.read(home, exchange, 0, Long.MAX_VALUE);
+      ranking.read(home, exchange);
       assertThat(ranking.rows()).isEmpty();
       assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
       return completed(published(SUPPORTED, HEAD));

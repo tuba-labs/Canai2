@@ -560,7 +560,7 @@ class BoardSettingsControllerTest {
   }
 
   @Test
-  void workspaceRetentionIsBoardLocalAndIndependentOfWorkerLimits(@Autowired MockMvc mvc,
+  void workspacePreferenceIsBoardLocalAndIndependentOfWorkerLimits(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings) throws Exception {
     final BoardSettingsDbo workers = settings.loadScheduling();
     for (final String id : List.of("poolone", "pooltwo")) {
@@ -574,24 +574,36 @@ class BoardSettingsControllerTest {
     settings.saveBoardSettings(second, BoardSettingsDbo.builder().quickRegister(true).build());
     final String path = "/r/poolone/settings";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
-    assertThat(page.getResponse().getContentAsString()).containsSubsequence(
-        "Testing branch", "Workspace pool size", "name=\"workspacePoolSize\"", "value=\"1\"");
+    final int maximum = BoardSettingsManager.MAX_PARALLELISM;
+    final String html = page.getResponse().getContentAsString();
+    assertSlider(html, "workspacePoolSize", 0, maximum);
+    assertThat(html).containsSubsequence("Testing branch", "Workspace pool size",
+        "<output for=\"workspacePoolSize\">1</output>", "disk space", "Write parallelism");
     assertThat(settings.boardOverrides(first).idleWorkspaceLimit()).isOne();
-    mvc.perform(submit(page, path).param("section", "GENERAL").param("workspacePoolSize", "3"))
+    settings.saveBoardSettings(first, BoardSettingsDbo.builder()
+        .workspacePoolSize(Optional.of(Integer.MAX_VALUE)).build());
+    mvc.perform(get(path)).andExpect(content().string(containsString(
+        "<output for=\"workspacePoolSize\">" + maximum + "</output>")));
+    assertThat(settings.boardOverrides(first).idleWorkspaceLimit()).isEqualTo(Integer.MAX_VALUE);
+    mvc.perform(submit(page, path).param("section", "GENERAL")
+            .param("workspacePoolSize", Integer.toString(maximum)))
         .andExpect(redirectedUrl(path));
-    for (final String invalid : List.of("-1", "1.5", "abc", "2147483648")) {
+    for (final String invalid : List.of("-1", "1.5", "abc", "2147483648",
+        Integer.toString(maximum + 1))) {
       mvc.perform(submit(page, path).param("section", "GENERAL")
               .param("workspacePoolSize", invalid))
           .andExpect(status().isBadRequest())
-          .andExpect(content().string(containsString("Enter a whole number from 0")));
+          .andExpect(content().string(containsString("Enter a whole number from 0 to " + maximum)));
     }
     mvc.perform(submit(page, path).param("section", "DEFAULTS").param("workspacePoolSize", "5"))
         .andExpect(redirectedUrl(path + "#board-defaults"));
-    assertThat(settings.loadTicketDefaults(first).idleWorkspaceLimit()).isEqualTo(3);
+    assertThat(settings.loadTicketDefaults(first).idleWorkspaceLimit()).isEqualTo(maximum);
     assertThat(settings.loadTicketDefaults(second).idleWorkspaceLimit()).isOne();
     mvc.perform(submit(page, path).param("section", "GENERAL").param("workspacePoolSize", "0"))
         .andExpect(redirectedUrl(path));
     assertThat(settings.boardOverrides(first).workspacePoolSize()).contains(0);
+    mvc.perform(get(path)).andExpect(content().string(containsString(
+        "<output for=\"workspacePoolSize\">0</output>")));
     assertThat(settings.loadScheduling()).isEqualTo(workers);
   }
 
@@ -1092,9 +1104,9 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("<output for=\"maxResourceLeases\">1</output>")))
         .andReturn();
     final String html = page.getResponse().getContentAsString();
-    assertSlider(html, "writeParallelism", 50);
-    assertSlider(html, "readOnlyParallelism", 50);
-    assertSlider(html, "maxResourceLeases", 10);
+    assertSlider(html, "writeParallelism", 1, 50);
+    assertSlider(html, "readOnlyParallelism", 1, 50);
+    assertSlider(html, "maxResourceLeases", 1, 10);
 
     mvc.perform(submit(page, APP_SAVE).param("writeParallelism", "51"))
         .andExpect(status().isBadRequest())
@@ -1116,15 +1128,15 @@ class BoardSettingsControllerTest {
             .param("designEngine.model", "entered-model")
             .param("designEngine.effort", "invalid"))
         .andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("Enter a whole number.")))
+        .andExpect(content().string(containsString("Enter a whole number from 1 to 50.")))
         .andExpect(content().string(containsString("Choose an effort from the list.")))
         .andExpect(content().string(containsString("value=\"entered-model\"")));
     assertThat(settings.loadAppSettings()).contains(defaults);
   }
 
-  private static void assertSlider(String html, String name, int maximum) {
+  private static void assertSlider(String html, String name, int minimum, int maximum) {
     assertThat(html).containsPattern("<input(?=[^>]*name=\"" + name + "\")"
-        + "(?=[^>]*type=\"range\")(?=[^>]*step=\"1\")(?=[^>]*min=\"1\")"
+        + "(?=[^>]*type=\"range\")(?=[^>]*step=\"1\")(?=[^>]*min=\"" + minimum + "\")"
         + "[^>]*max=\"" + maximum + "\"");
   }
 

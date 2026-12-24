@@ -35,18 +35,32 @@ class RetryFailedController {
   void retry(@PathVariable String id, @RequestParam List<String> selected,
       @RequestParam(name = "ticketToken", defaultValue = "") String token,
       HttpSession session, HttpServletResponse response) throws IOException {
+    final RetryFailedBatch batch = batch(id, token, session);
+    final List<RetrySelection> checks = RetrySelection.parse(selected);
+    if (checks.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a failure to retry.");
+    }
+    batches.stream(response, updates -> batch.run(checks, updates));
+  }
+
+  @PostMapping(value = "/r/{id}/tickets/retry-card",
+      produces = MediaType.APPLICATION_NDJSON_VALUE)
+  void retryCard(@PathVariable String id, @RequestParam String failure,
+      @RequestParam(defaultValue = "") String recoveryConfirmation,
+      @RequestParam(name = "ticketToken", defaultValue = "") String token,
+      HttpSession session, HttpServletResponse response) throws IOException {
+    final RetryFailedBatch batch = batch(id, token, session);
+    final RetrySelection check = RetrySelection.parse(List.of(failure)).getFirst();
+    batches.stream(response, updates -> batch.single(check, recoveryConfirmation, updates));
+  }
+
+  private RetryFailedBatch batch(String id, String token, HttpSession session) throws IOException {
     FormToken.require(session, token, "Reload the board before retrying.");
     if (!startup.ready()) {
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
     }
     final BoardBaseDbo board = boards.find(id).orElseThrow(
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
-    final List<RetrySelection> checks = RetrySelection.parse(selected);
-    if (checks.isEmpty()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a failure to retry.");
-    }
-    final RetryFailedBatch batch = new RetryFailedBatch(board, tickets.forBoard(board),
-        dependencies, activity);
-    batches.stream(response, updates -> batch.run(checks, updates));
+    return new RetryFailedBatch(board, tickets.forBoard(board), dependencies, activity);
   }
 }

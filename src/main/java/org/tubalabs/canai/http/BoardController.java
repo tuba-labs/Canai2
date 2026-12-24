@@ -190,6 +190,7 @@ class BoardController {
     final Set<TicketId> hookSucceeded = new HashSet<>();
     final Map<TicketId, String> mergeRetries = new HashMap<>();
     final Map<TicketId, String> retries = new HashMap<>();
+    final Set<TicketId> busy = new HashSet<>(workers);
     final Map<TicketId, TicketRecoveryView> recoveries = new HashMap<>();
     for (final BoardCard card : cards) {
       final TicketMetadata ticket = card.ticket();
@@ -204,8 +205,14 @@ class BoardController {
       if (workers.contains(ticket.id())) {
         continue;
       }
-      if (card.retry().isPresent() && repository.leases().current(ticket.id()).isEmpty()) {
-        retries.put(ticket.id(), card.retry().get().value());
+      if (card.retry().isPresent()) {
+        final RetrySelection retry = card.retry().orElseThrow();
+        final TicketRecoveryView recovery = recoveries.get(ticket.id());
+        if (repository.leases().current(ticket.id()).isPresent()) {
+          busy.add(ticket.id());
+        } else if (card.batchEligible() && recovery != null && recovery.status().isEmpty()) {
+          retries.put(ticket.id(), retry.value());
+        }
       }
       if (!card.dependencies().needsCheck()) {
         continue;
@@ -257,7 +264,7 @@ class BoardController {
     model.addAttribute("runningTickets", running);
     model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
         waiting, titles, promoting, hookSucceeded, included, memories.categoryColors(board),
-        retries, recoveries, aiOnlyTesting));
+        retries, recoveries, busy, aiOnlyTesting));
     model.addAttribute("ticketsByStatus", lanes);
   }
 
