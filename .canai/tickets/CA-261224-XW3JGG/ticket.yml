@@ -1,5 +1,5 @@
 id: "CA-261224-XW3JGG"
-version: 5
+version: 6
 title: "Apply the Canai testing skill to remove unnecessary setup and waits across\
   \ all suites"
 priority: "MEDIUM"
@@ -15,7 +15,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: false
+ready: true
 skipDesign: true
 aiTests: true
 created: "2026-12-24T00:41:10.7305533Z"
