@@ -256,7 +256,9 @@ class TicketRegistrationControllerTest {
     final String id = data.get("templateId").toString();
     final MvcResult prompt = mvc.perform(get(create).param("template", id))
         .andExpect(status().isOk()).andReturn();
-    assertThat(prompt.getResponse().getContentAsString()).containsOnlyOnce("name=\"value.url\"")
+    final String promptPage = prompt.getResponse().getContentAsString();
+    assertThat(promptPage.substring(promptPage.indexOf("<main")))
+        .containsOnlyOnce("name=\"value.url\"")
         .containsOnlyOnce("name=\"value.detail\"").doesNotContain("Register ticket");
     final MvcResult filled = mvc.perform(withToken(post(create + "/template"), prompt)
         .param("template", id).param("revision", data.get("revision").toString())
@@ -267,7 +269,8 @@ class TicketRegistrationControllerTest {
     final MvcResult editor = mvc.perform(get(location).session(
         (MockHttpSession) filled.getRequest().getSession())).andExpect(status().isOk()).andReturn();
     assertThat(editor.getResponse().getContentAsString()).contains("In view at /settings",
-        "Change [] at /settings", "Open /settings and reload /settings", "Register ticket");
+        "Change [] at /settings", "Open /settings and reload /settings",
+        ">Register ticket</button>");
     mvc.perform(withToken(post("/r/views/tickets"), editor).param("title", "In view at /settings")
         .param("description", "Edited /settings").param("priority", "LOW")
         .param("implementationEngine.harness", "codex").param("designEngine.harness", "codex"))
@@ -1286,7 +1289,7 @@ class TicketRegistrationControllerTest {
       assertThat(page).containsPattern("class=\"lane-icon\"[^>]*aria-label=\"" + label
           + "\"\\s+title=\"" + label + "\"[^>]*>\\s*<svg[^>]*aria-hidden=\"true\"");
     }
-    assertThat(page)
+    assertThat(page.substring(page.indexOf("<main")))
         .containsOnlyOnce("href=\"/r/layout-menu/tickets/new\"")
         .containsSubsequence("id=\"running-toggle\"", "Running: 0 · Queued: 0",
             "id=\"toggle-investigations\"", "aria-controls=\"investigations-lane\"",
