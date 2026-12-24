@@ -1,0 +1,1 @@
+The skill identifies an appropriate verification command for each test suite.

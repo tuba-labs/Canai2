@@ -1,0 +1,2 @@
+Resolved the AGENTS.md link, loaded the file through Canai SkillCatalog and compared the verification section with the testing target.
+Observed: Canai discovered and validated testing with writing, reviewing and speed triggers. The verification section matched exactly.

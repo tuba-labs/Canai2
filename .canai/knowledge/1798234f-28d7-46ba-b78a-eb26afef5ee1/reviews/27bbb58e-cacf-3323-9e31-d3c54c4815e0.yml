@@ -1,0 +1,17 @@
+id: "27bbb58e-cacf-3323-9e31-d3c54c4815e0"
+sequence: 105
+ticket: "CA-261224-GPDETG"
+proposal: !<create>
+  filename: "57220fdc-fa88-35cc-a6ab-c305139ebfd5.md"
+  categories:
+  - "workflow"
+  content: "Sequential subtasks with identical titles remain distinct ordered items.\
+    \ Preserve each row’s own execution history, including retries, verification evidence\
+    \ and commits."
+origin:
+  ticketId: "CA-261224-GPDETG"
+  exchange: "1798234f-28d7-46ba-b78a-eb26afef5ee1"
+  source: "8cd3fdea33d09739a4d83554af3e10a15163e019"
+summary: "Keep duplicate Sequential subtask histories separate."
+entryId: "1000195b-0ffa-340e-81a5-c52d851b77f4"
+lesson: false

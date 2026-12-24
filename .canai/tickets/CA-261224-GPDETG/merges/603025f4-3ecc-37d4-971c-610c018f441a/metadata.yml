@@ -1,9 +1,15 @@
 ticketId: "CA-261224-GPDETG"
 id: "603025f4-3ecc-37d4-971c-610c018f441a"
-source: "c4714b1465b4e3ce762a37fd70260f8ab4d8c9c7"
+source: "8cd3fdea33d09739a4d83554af3e10a15163e019"
 inputs:
   sourceBranch: "canai/CA-261224-GPDETG"
-  source: "c4714b1465b4e3ce762a37fd70260f8ab4d8c9c7"
+  source: "8cd3fdea33d09739a4d83554af3e10a15163e019"
   targetBranch: "test"
-  target: "5d8e3e77a0d03b245d1883830863016c198f5172"
+  target: "b3685f3525ca63c6e6d92d315ecb3b143e004126"
+verified: "707705e10db23ef6a5e48bcee4bc233ff6b0ceb3"
+knowledgeExchange: "1798234f-28d7-46ba-b78a-eb26afef5ee1"
+reportExchange: "1798234f-28d7-46ba-b78a-eb26afef5ee1"
+implementation:
+  exchange: "1798234f-28d7-46ba-b78a-eb26afef5ee1"
+  source: "8cd3fdea33d09739a4d83554af3e10a15163e019"
 publicationIteration: 1

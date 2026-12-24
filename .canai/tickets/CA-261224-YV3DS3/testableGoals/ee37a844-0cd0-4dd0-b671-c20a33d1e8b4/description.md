@@ -1,0 +1,1 @@
+Board settings persist independently per board. New and existing boards default to 1 when unset, invalid sizes are rejected and 0 disables retention.

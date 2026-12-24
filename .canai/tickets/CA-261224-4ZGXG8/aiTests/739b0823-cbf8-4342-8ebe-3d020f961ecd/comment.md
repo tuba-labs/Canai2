@@ -1,0 +1,2 @@
+Extracted, compiled and executed all five Java blocks in temporary copies of the named fixtures. Ran promotion retries and the Node transport test.
+Observed: The real services rejected a stale publication and ticket edit, reconciled board history, tracked cancellation through completion and distinguished retryable from unknown delivery. Both receipt failure points recovered one ticket.

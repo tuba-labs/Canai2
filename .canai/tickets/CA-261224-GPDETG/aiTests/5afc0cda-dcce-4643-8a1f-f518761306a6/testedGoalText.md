@@ -1,0 +1,1 @@
+Expanding a retried row shows each attempt’s outcome, verification evidence, any failure details and any associated Git commits.

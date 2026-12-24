@@ -1,0 +1,1 @@
+A progressing local transfer can finish after more than 30 seconds. A stalled transfer times out within a bounded interval, and cleanup failure does not mask the original error.

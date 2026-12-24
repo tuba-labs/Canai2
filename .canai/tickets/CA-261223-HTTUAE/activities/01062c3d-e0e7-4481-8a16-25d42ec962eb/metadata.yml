@@ -1,0 +1,10 @@
+ticketId: "CA-261223-HTTUAE"
+id: "01062c3d-e0e7-4481-8a16-25d42ec962eb"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "5a9d183c-fe32-45c6-adcc-5f56845a8992"
+interval:
+  startMs: 4079773
+  endMs: 4091731
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

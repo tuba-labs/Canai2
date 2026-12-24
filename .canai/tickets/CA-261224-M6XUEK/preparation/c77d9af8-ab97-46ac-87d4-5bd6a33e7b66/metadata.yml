@@ -1,0 +1,13 @@
+ticketId: "CA-261224-M6XUEK"
+id: "c77d9af8-ab97-46ac-87d4-5bd6a33e7b66"
+timing:
+  started: "2026-12-24T01:29:50.246322300Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 16
+    STARTUP: 1405
+    FIRST_INVOCATION: 35821
+    INVOCATION: 35821
+    MODEL_REQUEST: 37226
+    PROMPT: 145

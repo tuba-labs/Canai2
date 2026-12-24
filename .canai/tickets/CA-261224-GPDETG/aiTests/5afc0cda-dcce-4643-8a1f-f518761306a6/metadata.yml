@@ -1,0 +1,8 @@
+ticketId: "CA-261224-GPDETG"
+id: "5afc0cda-dcce-4643-8a1f-f518761306a6"
+goalId: "d701332c-778e-48ea-9820-d141363ebd88"
+implementation:
+  exchange: "1798234f-28d7-46ba-b78a-eb26afef5ee1"
+  source: "8cd3fdea33d09739a4d83554af3e10a15163e019"
+created: "2026-12-24T00:57:54.4649088Z"
+verdict: "PASSED"

@@ -1,0 +1,1 @@
+With size 1, an eligible workspace returns clean at the locally verified testing commit only after publication, handoff to TEST or DONE, completion of hooks and workers, and release of leases. The next ticket can reuse it before the maintenance sweep.

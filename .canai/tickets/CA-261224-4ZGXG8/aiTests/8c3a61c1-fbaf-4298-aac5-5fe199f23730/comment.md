@@ -1,0 +1,2 @@
+Reviewed measured Surefire case and class totals and simulated the shared timing protocol with 101 eligible cases, skipped and untimed inputs, and slow passing and failing samples. The live tool was unavailable.
+Observed: The dry run paired begin and surefire, kept one run across batches of 100 and 1, retained zero and a timed failure, and flagged slow cases and cumulative time without changing verdicts.

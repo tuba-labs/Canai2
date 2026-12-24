@@ -1,0 +1,13 @@
+entryId: "92b33223-970d-3a9c-9b7b-383d1e767bab"
+summary: "Exercise large multipart text fields through embedded Jetty."
+content: "MockMvc bypasses Jetty’s multipart text-field size check. Verify large form\
+  \ submissions through a real loopback connection and reopen the saved record. Check\
+  \ server.jetty.max-http-form-post-size independently of multipart file and request\
+  \ limits."
+categories:
+- "252351cd-2a82-473f-8bd3-3a1b05b93616"
+origin:
+  ticketId: "CA-261224-GPDETG"
+  exchange: "1798234f-28d7-46ba-b78a-eb26afef5ee1"
+  source: "8cd3fdea33d09739a4d83554af3e10a15163e019"
+revision: "1798234f-28d7-46ba-b78a-eb26afef5ee1"

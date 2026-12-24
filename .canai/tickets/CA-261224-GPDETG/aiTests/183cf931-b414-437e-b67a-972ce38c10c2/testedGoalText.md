@@ -1,0 +1,1 @@
+No testing merge is required when every item finishes with “No change required”.

@@ -1,0 +1,1 @@
+Opening an AI-generated Sequential draft in the editor shows its proposed titles in order.

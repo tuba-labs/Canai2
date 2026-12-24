@@ -1,0 +1,2 @@
+Pasted 30,000 numbered titles in Chrome, registered through Jetty, reopened and selected Last.
+Observed: Only 50 rows were mounted. Row 30000 showed Unit 30000 and moving row 29951 across pages preserved its neighbors.

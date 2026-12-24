@@ -1,0 +1,2 @@
+Ran the TicketIntegrityTest interrupted-write case and extended it in a temporary fixture with the documented rollback and second open.
+Observed: The first reopen isolated one ticket and preserved both generations. The next restored both listings, original ticket and activity with no problem, retaining the proposed bytes separately.

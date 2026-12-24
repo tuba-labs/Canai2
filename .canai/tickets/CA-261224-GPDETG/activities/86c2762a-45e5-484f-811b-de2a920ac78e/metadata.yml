@@ -1,0 +1,10 @@
+ticketId: "CA-261224-GPDETG"
+id: "86c2762a-45e5-484f-811b-de2a920ac78e"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "1798234f-28d7-46ba-b78a-eb26afef5ee1"
+interval:
+  startMs: 218758
+  endMs: 400048
+  activity: "CODING"
+  source: "REPORTED"

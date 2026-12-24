@@ -1,0 +1,2 @@
+Ran the 102-item batch and combined-check failure scenarios.
+Observed: Early integration was blocked. The final row triggered VERIFY on the accumulated work. Failed combined checks prevented publication.

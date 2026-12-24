@@ -1,0 +1,1 @@
+A “No change required” item counts as completed and shows its check results without a commit.

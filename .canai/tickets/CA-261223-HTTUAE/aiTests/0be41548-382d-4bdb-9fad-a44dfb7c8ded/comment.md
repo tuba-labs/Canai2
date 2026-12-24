@@ -1,0 +1,2 @@
+Compared saved method lists for the four suites and checked Maven results against the coverage summary.
+Observed: Only six old merge invocations disappeared. Six direct decision checks and one persisted merge replaced them. All other scenario names remained. Full verification passed with 933 unit passes, two skips, 759 integration passes and zero style violations. All 44 focused checks passed after testing advanced.

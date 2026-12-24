@@ -1,0 +1,13 @@
+Fetching about 1.05 GiB of Git history locally into an empty workspace for [Troggdog ticket CA-261224-QABJK8](https://tubalabs.servegame.com/r/troggdog/tickets/CA-261224-QABJK8) took about 68 seconds per attempt. Canai timed out after 30 seconds. On Windows, cleanup failed to delete Git’s open log and masked the timeout with “Could not run local Git.” Reuse clean checkouts to avoid transferring the same history and rewriting unchanged files between tickets.
+
+Add “Workspace pool size” to Board settings → General beside Testing branch. Use the existing section save, form validation and settings storage. The size limits idle checkouts retained per board, not concurrent tickets. Default new and existing boards to 1 when unset. Zero disables retention. Explain that more idle checkouts use more disk. Grow the pool on demand and trim only idle entries. Preserve global worker limits.
+
+Isolate checkouts by board and repository and ensure exclusive ownership through concurrent claims and restarts. If no usable checkout is free, prepare a fresh isolated workspace without waiting for another ticket. Keep the shared board checkout and separate merge, release and revert workspaces out of the pool.
+
+Use the existing tested-workspace retirement checks. Return an eligible workspace promptly after confirmed publication and handoff to TEST or DONE, once hooks and workers have finished and leases have been released. Keep the maintenance sweep for recovery. Leave paused, uncertain, dirty or unpublished work in place. Preserve the board’s ticket branch and base for later fixes.
+
+Park the eligible checkout clean at the verified testing commit available locally. Remove disposable build output and previous ticket state, including untracked artifacts, ticket-local Git references, configuration and hooks. Reject unsafe or uncertain entries.
+
+For a new ticket, use the exact commit Canai already fetched for the configured testing branch. Transfer missing objects locally and create the ticket branch at that commit. Before setup, verify the working tree is clean, the expected branch is checked out, and HEAD and the ticket base match the fetched SHA. Do not pull from the remote again or copy a live directory. Existing workspaces and retries retain their pinned state. Preserve existing hook and publication checks.
+
+Allow progressing workspace transfers to run beyond 30 seconds, with a bounded timeout for stalls. On failure, stop Git and its helpers before cleanup, preserve the original error even if cleanup fails and safely retire failed staging directories. Never pool a failed setup.

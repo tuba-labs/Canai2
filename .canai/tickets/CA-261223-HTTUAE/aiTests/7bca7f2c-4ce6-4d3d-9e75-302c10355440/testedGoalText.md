@@ -1,0 +1,1 @@
+The automated suite exercises a 1,000-ticket order across 40 batches with a lightweight fixture. The full on-disk scale check can still be run explicitly.

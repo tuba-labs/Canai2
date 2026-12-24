@@ -1,0 +1,18 @@
+ticketId: "CA-261224-YV3DS3"
+id: "265d33ec-aef2-478b-b883-f034b5308c5c"
+successfullyCalled: true
+timestamp: "2026-12-24T01:30:17.65177Z"
+tokenUse:
+  inputTokens: 5360
+  cachedInputTokens: 0
+  outputTokens: 18
+timing:
+  elapsedMs: 2566
+  testMs: 0
+  commandMs: 0
+  modelMs: 802
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00054500"

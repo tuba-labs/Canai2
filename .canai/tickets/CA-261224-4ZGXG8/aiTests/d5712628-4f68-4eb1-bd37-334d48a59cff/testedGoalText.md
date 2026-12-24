@@ -1,0 +1,1 @@
+The skill adapts and cites all four reference skills for Canai’s stack.

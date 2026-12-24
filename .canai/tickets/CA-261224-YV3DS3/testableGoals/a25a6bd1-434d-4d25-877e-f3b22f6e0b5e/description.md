@@ -1,0 +1,1 @@
+After a checkout has been reused, a fix to the original ticket restores its original history and base from the board.

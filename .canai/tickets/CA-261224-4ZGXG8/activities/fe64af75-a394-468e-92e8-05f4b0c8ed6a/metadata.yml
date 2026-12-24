@@ -1,0 +1,10 @@
+ticketId: "CA-261224-4ZGXG8"
+id: "fe64af75-a394-468e-92e8-05f4b0c8ed6a"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9c126bd0-d9b2-4e68-8cae-9d586ff8f36a"
+interval:
+  startMs: 600818
+  endMs: 601758
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

@@ -1,0 +1,2 @@
+Ran focused unit, tagged integration, Node and headless browser selections. Resolved the command table’s Maven selectors against compiled classes, including opt-in methods.
+Observed: 12 unit, 3 automated integration, 2 Node and 4 repository browser cases passed without skips. Both manual selectors resolved. Manual and disk-scale runs stayed opt-in.

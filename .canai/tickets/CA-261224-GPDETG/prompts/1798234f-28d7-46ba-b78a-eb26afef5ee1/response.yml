@@ -1,0 +1,20 @@
+ticketId: "CA-261224-GPDETG"
+id: "1798234f-28d7-46ba-b78a-eb26afef5ee1"
+successfullyCalled: true
+timestamp: "2026-12-24T01:26:41.9823487Z"
+tokenUse:
+  inputTokens: 19504709
+  cachedInputTokens: 19331158
+  outputTokens: 31201
+sessionId: "01a2a58d-faa7-72f0-b99e-f5bdb3de454d"
+timing:
+  elapsedMs: 1727269
+  testMs: 577956
+  commandMs: 328333
+  modelMs: 705341
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "10.36891120"

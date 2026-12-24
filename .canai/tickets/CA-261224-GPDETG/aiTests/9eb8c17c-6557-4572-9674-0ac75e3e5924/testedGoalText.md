@@ -1,0 +1,1 @@
+A sequence eligible under the existing rules has one final testing merge; an ineligible sequence has none.

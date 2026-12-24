@@ -1,0 +1,2 @@
+Ran CreationLedgerTest.thousandTicketsInFortyBatchesWithNoReviewGraph in verify and after the fixture merge. Ran the shared order separately with CreationLedgerScaleIT#thousandTicketsOnDisk.
+Observed: Both fixtures completed 40 batches of 25 with 1,000 receipts, distinct titles, defaults and cross-batch prerequisites. Jimfs took 2.939s in verify and the explicit disk test took 295.438s.

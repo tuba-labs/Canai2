@@ -1,9 +1,8 @@
 id: "CA-261223-HTTUAE"
-version: 3
+version: 5
 title: "Cut verification time by rewriting the slowest ticket and investigation tests"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -12,6 +11,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-23T23:40:50.0545665Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
