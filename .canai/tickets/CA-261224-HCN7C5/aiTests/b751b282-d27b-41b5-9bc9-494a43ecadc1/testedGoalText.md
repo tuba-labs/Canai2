@@ -1,0 +1,1 @@
+Editing a ticket appends ordered, versioned events without altering previously committed events.

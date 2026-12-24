@@ -1,0 +1,1 @@
+Archiving and reopening a ticket preserves its event history and attachment references.

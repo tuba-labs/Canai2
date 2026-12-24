@@ -1,0 +1,2 @@
+Replayed saved exchanges and workflow records through standalone storage instances and the offline converter without agent or publication adapters.
+Observed: Replay reconstructed existing records without executing exchanges, creating new workflow events or initiating publication.

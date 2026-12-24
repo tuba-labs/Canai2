@@ -1,0 +1,2 @@
+TicketEventsTest supplied mismatched report image metadata and an attachment with an incorrect length.
+Observed: Both conversions failed validation before retiring the original active layout. Corrected source records then converted successfully.

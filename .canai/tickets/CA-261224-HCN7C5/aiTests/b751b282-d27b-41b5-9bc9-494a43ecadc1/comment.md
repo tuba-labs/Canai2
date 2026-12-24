@@ -1,0 +1,2 @@
+TicketEventsTest compared the original log prefix after twelve transactions and checked event versions and sequence numbers.
+Observed: Earlier bytes remained unchanged and the log contained twelve ordered versioned events.

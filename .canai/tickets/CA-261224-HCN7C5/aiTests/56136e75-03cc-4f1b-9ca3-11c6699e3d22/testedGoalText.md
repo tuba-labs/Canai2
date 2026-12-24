@@ -1,0 +1,1 @@
+Migration preserves binary files byte-for-byte and verifies that their references resolve to the correct files.

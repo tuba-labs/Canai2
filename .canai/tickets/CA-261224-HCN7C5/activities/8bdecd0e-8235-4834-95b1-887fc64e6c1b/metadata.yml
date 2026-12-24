@@ -1,0 +1,10 @@
+ticketId: "CA-261224-HCN7C5"
+id: "8bdecd0e-8235-4834-95b1-887fc64e6c1b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "8fc5f144-9e6d-4623-8fd8-7ab84d5c0ac6"
+interval:
+  startMs: 1985550
+  endMs: 2097365
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

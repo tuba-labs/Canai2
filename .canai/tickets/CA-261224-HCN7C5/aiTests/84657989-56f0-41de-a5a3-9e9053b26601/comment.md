@@ -1,0 +1,2 @@
+TicketEventsTest and TicketMigrationIT converted active, archived, private and local maintenance records. The packaged migration script was also exercised.
+Observed: Existing records were imported as observed state with their available evidence. Each converted ticket began with one import event.

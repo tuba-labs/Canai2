@@ -1,0 +1,1 @@
+A committed ticket change updates the in-memory cache and displayed state without replaying the entire ticket history.

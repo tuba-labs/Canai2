@@ -1,0 +1,1 @@
+An interrupted write exposes no partial ticket mutation, and recovery preserves previously committed changes.

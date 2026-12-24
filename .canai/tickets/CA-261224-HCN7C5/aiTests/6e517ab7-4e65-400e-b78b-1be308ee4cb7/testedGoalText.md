@@ -1,0 +1,1 @@
+Private ticket records remain outside shared board history after migration and subsequent Git synchronization.

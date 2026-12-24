@@ -1,0 +1,2 @@
+TicketEventsTest submitted eight concurrent comment writes. TicketConcurrencyTest exercised competing edits, creation, deletion and archive locks.
+Observed: All eight comments survived replay, event sequences remained contiguous and conflicting operations respected ticket ownership.

@@ -1,0 +1,20 @@
+ticketId: "CA-261224-HCN7C5"
+id: "8fc5f144-9e6d-4623-8fd8-7ab84d5c0ac6"
+successfullyCalled: true
+timestamp: "2026-12-24T21:19:34.6491465Z"
+tokenUse:
+  inputTokens: 33140906
+  cachedInputTokens: 32929220
+  outputTokens: 53109
+sessionId: "01a2a9ca-345e-7541-b23a-6648302aa613"
+timing:
+  elapsedMs: 2243997
+  testMs: 1002855
+  commandMs: 311157
+  modelMs: 848501
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "16.98953600"

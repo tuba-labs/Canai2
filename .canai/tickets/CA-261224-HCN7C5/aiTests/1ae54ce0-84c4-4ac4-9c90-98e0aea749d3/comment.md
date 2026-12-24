@@ -1,0 +1,2 @@
+TicketEventsTest checked the unchanged core record identity across comment changes and compared current and previously pinned displays. TicketCacheTest exercised reconciliation.
+Observed: The current display reflected committed edits immediately, the pinned display retained its previous value and the unchanged core revision was reused.

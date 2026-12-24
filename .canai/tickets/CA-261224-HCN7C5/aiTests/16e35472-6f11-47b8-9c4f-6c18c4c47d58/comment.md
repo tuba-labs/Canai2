@@ -1,0 +1,2 @@
+GitBoardHistoryIT.onlyTicketLogsCanExceedBoardLimit exercised local file validation and committed Git tree validation with a 51 MiB fixture.
+Observed: Both validation paths accepted the oversized event file at its canonical ticket location.

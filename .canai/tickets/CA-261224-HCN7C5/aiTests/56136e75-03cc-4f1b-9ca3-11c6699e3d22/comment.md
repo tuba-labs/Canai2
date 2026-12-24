@@ -1,0 +1,2 @@
+TicketEventsTest migrated an attachment and report PNG, checked returned bytes and exercised incorrect binary metadata.
+Observed: The converted references resolved to the expected files and the retrieved binary contents matched the originals.

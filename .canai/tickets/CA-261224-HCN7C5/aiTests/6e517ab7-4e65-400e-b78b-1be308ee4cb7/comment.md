@@ -1,0 +1,2 @@
+TicketMigrationIT converted private YOLO and local maintenance records, checkpointed the board and synchronized with a temporary Git remote.
+Observed: Private tickets remained readable locally. The remote contained the shared event file and neither private ticket ID.

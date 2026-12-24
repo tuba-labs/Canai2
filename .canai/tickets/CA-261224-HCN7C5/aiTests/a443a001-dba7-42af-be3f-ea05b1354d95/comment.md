@@ -1,0 +1,2 @@
+TicketEventsTest and TicketFilesystemIT inspected newly created ticket directories and exercised subsequent writes.
+Observed: The authoritative textual records were stored in ticket.jsonl. The ticket without uploads contained only that log and Git attributes.

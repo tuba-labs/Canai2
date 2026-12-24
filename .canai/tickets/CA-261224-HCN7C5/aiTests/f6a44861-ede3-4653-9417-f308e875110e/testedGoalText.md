@@ -1,0 +1,1 @@
+Editing or deleting a comment updates its current state without removing earlier comment text from the event history.
