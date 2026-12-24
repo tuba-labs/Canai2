@@ -1,5 +1,5 @@
 id: "CA-261224-U83CYD"
-version: 15
+version: 18
 title: "Automatically remove obsolete deployment JARs after successful deployments"
 priority: "MEDIUM"
 status: "RUNNING"

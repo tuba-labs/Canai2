@@ -1,0 +1,1 @@
+Automatic scheduling continues without immediately retrying interrupted discovery during successive application handovers.

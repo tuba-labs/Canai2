@@ -1,0 +1,2 @@
+Reopened persisted assessments after independently changing the registered repository, testing branch and design model.
+Observed: Each change triggered fresh discovery. A subsequent unchanged restart reused the new assessment.

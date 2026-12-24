@@ -1,0 +1,2 @@
+Compared confirmed restart cancellation, late cancellation completion, genuine engine failure and an unrelated thread interrupt. Checked Dashboard counters and execution labels in Chrome.
+Observed: Confirmed restart cancellations were recorded as interrupted with zero failed attempts. Genuine failures remained failed. The Dashboard displayed distinct outcomes.

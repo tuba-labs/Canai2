@@ -1,0 +1,2 @@
+Exercised manual discovery against a reusable result and an interrupted schedule. Clicked Run now through Board settings in Chrome.
+Observed: Manual requests started fresh discovery, bypassed the interruption delay and replaced the reused indication with a fresh result.

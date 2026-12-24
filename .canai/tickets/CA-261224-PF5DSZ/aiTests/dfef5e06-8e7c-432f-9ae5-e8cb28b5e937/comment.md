@@ -1,0 +1,2 @@
+Executed a documentation contract check against the Choice controls section of the UI design skill.
+Observed: The section explicitly limits selected-value-only presentation to read-only ticket details, preserves the 2–6 segment rule elsewhere and requires temporarily disabled editable options to remain visible and unselectable.

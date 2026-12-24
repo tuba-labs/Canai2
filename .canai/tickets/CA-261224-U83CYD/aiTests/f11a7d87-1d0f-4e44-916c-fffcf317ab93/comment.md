@@ -1,0 +1,2 @@
+Reused the Windows integration with a running offline agent task across application replacements and explicit upgrades. Rechecked the final consumer moving releases with the combined script.
+Observed: Ordinary deployments preserved the persistent agent, its task and its older JAR. The older JAR was removed once both consumers had moved to the verified replacement.

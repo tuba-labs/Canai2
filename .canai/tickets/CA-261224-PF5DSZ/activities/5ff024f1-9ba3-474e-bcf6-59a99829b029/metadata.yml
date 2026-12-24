@@ -1,0 +1,10 @@
+ticketId: "CA-261224-PF5DSZ"
+id: "5ff024f1-9ba3-474e-bcf6-59a99829b029"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "71cfd28c-e8c1-431d-9318-557d33bc8d90"
+interval:
+  startMs: 207179
+  endMs: 213590
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

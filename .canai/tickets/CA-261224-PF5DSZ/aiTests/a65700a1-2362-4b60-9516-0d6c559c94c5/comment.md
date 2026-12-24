@@ -1,0 +1,2 @@
+Opened the rendered creation form in Chrome and ran the repository ticket editor, engine and single-choice browser regressions.
+Observed: Ticket type, priority and maintenance scope retained five, four and six radio segments respectively. The browser regressions also confirmed two-choice groups and the six-choice threshold.

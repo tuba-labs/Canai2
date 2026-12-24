@@ -1,0 +1,15 @@
+ticketId: "CA-261224-U83CYD"
+id: "575c2955-004a-468e-9b59-ebb49c4a5658"
+successfullyCalled: true
+timestamp: "2026-12-24T19:38:29.2245186Z"
+tokenUse:
+  inputTokens: 2061737
+  cachedInputTokens: 1996023
+  outputTokens: 6683
+sessionId: "01a2a989-e628-7241-9430-9ec9f34e1c7b"
+timing:
+  elapsedMs: 393114
+  testMs: 156612
+  commandMs: 11371
+  modelMs: 182629
+  resourceWaitMs: 0

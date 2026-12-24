@@ -1,0 +1,2 @@
+Expanded Technicals in Chrome for explicit engine selections, tool defaults and Code health. Ran the corresponding controller checks.
+Observed: Each visible engine group showed its selected harness, model and effort. Unspecified values displayed Tool default. Code health retained its Investigation label.

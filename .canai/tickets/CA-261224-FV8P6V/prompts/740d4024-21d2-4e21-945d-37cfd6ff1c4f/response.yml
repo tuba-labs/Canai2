@@ -1,0 +1,18 @@
+ticketId: "CA-261224-FV8P6V"
+id: "740d4024-21d2-4e21-945d-37cfd6ff1c4f"
+successfullyCalled: true
+timestamp: "2026-12-24T19:39:17.2996291Z"
+tokenUse:
+  inputTokens: 4988
+  cachedInputTokens: 3200
+  outputTokens: 10
+timing:
+  elapsedMs: 2863
+  testMs: 0
+  commandMs: 0
+  modelMs: 831
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00021580"

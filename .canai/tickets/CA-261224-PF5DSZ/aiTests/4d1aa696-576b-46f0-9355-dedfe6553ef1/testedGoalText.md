@@ -1,0 +1,1 @@
+Each visible single-choice field in read-only ticket details pairs its label with only the selected value in an accessible, non-interactive form, without radio buttons, disabled segments or alternative choices.

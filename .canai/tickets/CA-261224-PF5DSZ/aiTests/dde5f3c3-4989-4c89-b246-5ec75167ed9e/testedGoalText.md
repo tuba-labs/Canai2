@@ -1,0 +1,1 @@
+Read-only priority displays only the saved priority label.

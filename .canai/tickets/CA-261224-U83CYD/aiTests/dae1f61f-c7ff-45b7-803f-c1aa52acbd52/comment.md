@@ -1,0 +1,2 @@
+Checked application and agent logs, receipts, unrelated JAR names and a JAR at the release root with the final script. Reused the Windows junction integration check.
+Observed: Only recognized obsolete release JARs were removed. Unrelated files retained their original contents and the external junction target remained untouched.

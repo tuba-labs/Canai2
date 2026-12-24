@@ -1,0 +1,2 @@
+Ran all 93 ticket registration controller cases and focused browser regressions. Checked creation defaults, editing, maintenance transitions, keyboard interaction, form data and reset in Chrome.
+Observed: Editable controls preserved their names, selected values and conditional behavior. Each active choice submitted one value, inactive scope was omitted, and reset restored defaults. Registration and editing scenarios passed.

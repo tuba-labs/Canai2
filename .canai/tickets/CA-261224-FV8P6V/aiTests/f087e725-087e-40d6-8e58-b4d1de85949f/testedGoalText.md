@@ -1,0 +1,1 @@
+An unrelated commit on the testing branch permits reuse of an otherwise valid assessment.

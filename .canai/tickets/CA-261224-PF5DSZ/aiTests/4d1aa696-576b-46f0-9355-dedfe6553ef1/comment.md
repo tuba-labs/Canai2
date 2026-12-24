@@ -1,0 +1,2 @@
+Checked the Chrome accessibility tree, field geometry and interactive descendants across five read-only ticket fixtures.
+Observed: Every visible choice used a semantic term and definition pair. The read-only editors contained no selects, radio buttons, segmented groups or focusable choice values.

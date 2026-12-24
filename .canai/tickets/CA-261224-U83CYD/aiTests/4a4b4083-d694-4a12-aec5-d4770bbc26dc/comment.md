@@ -1,0 +1,2 @@
+Exercised pending and retiring receipts separately on the final script. Reused the standby and interrupted-publication integration scenarios.
+Observed: Both unfinished handover states deferred deletion and preserved all 298 fixture JARs. Integration recovery retired the previous JVM before removing its obsolete release.

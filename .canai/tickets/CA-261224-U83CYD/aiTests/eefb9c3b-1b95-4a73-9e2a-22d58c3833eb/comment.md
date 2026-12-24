@@ -1,0 +1,2 @@
+Held an exclusive Windows file lock during cleanup with the final bundled script, then released it and repeated cleanup. Reused the passing integration check for a locked JAR during handover recovery.
+Observed: Cleanup identified the locked release in a diagnostic and continued removing other obsolete JARs. The deployment remained successful, and the later cleanup removed the unlocked JAR after rechecking ownership.
