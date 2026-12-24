@@ -12,6 +12,7 @@ test("details refresh factual work independently of percentage and clear it on c
   let poll;
   let estimates = {};
   globalThis.document = {
+    getElementById: () => null,
     querySelectorAll: () => [element], querySelector: () => null, addEventListener() {}
   };
   t.after(() => { delete globalThis.document; });

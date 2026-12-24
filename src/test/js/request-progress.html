@@ -159,7 +159,7 @@
   const duplicate = new SubmitEvent("submit", {bubbles: true, cancelable: true, submitter: stats});
   stats.form.dispatchEvent(duplicate);
   check(duplicate.defaultPrevented, "Repeated statistics request");
-  await rendered(bar);
+  await rendered(() => bar() && !stop.hidden);
   check(bar() && !stop.hidden && !document.querySelector(":modal"), "Statistics should be disposable");
   let stopped = false;
   window.stop = () => { stopped = true; };

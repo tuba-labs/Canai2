@@ -37,7 +37,7 @@ function liveControl(field, form) {
   const controls = [...form.elements].filter(item =>
     item.matches(fields) && !item.matches(":disabled"));
   const byId = field.id && controls.find(item => item.id === field.id);
-  if (byId?.matches("#subtasks[hidden]")) {
+  if (byId && byId.matches("#subtasks[hidden]")) {
     return byId.closest("[data-sequential]")?.querySelector("[data-add-subtask]");
   }
   if (byId && byId.matches('input[type="file"][hidden]')) {

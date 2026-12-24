@@ -95,7 +95,8 @@
     await opened.promise;
     opened = Promise.withResolvers();
     send({type: "error", field, message: "Correct this field."});
-    await new Promise(requestAnimationFrame);
+    // Drain the stream's queued reads before checking protection with EOF withheld.
+    await new Promise(resolve => setTimeout(resolve, 0));
     check(connect.disabled && document.querySelector(":modal"), "Stream unlocked before EOF");
     const focused = new Promise(resolve => input.addEventListener("focus", resolve, {once: true}));
     stream.close();

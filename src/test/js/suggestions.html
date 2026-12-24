@@ -68,7 +68,7 @@
     && writes[2].data.selected[0].skipDesign, "Register prerequisites first");
   update([], "retry");
   for (const index of [0, 3, 4, 5]) cards[index].querySelector(".proposal-files input").click();
-  await area.querySelector(".chat-actions .primary-action").onclick();
+  await area.querySelector(":scope > .chat-actions .primary-action").onclick();
   check(writes[3].data.selected.map(item => item.number).join() === "1,2,3"
     && writes[3].data.selected[2].dependsOn.join() === "1", "Include a shared prerequisite once");
   update([], "current");
