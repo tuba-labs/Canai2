@@ -1,1 +1,1 @@
-app/restart/RestartAdmissionTest.java — Signal admission and drain directly to prove that permits delay handover.
+app/ticket/execution/WorkDrainTest.java — Coordinate the admitted scan and shutdown without polling JVM thread state.
