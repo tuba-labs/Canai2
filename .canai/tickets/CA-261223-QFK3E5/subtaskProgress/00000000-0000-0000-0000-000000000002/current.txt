@@ -1,1 +1,1 @@
-Standardise dialog titles, keyboard focus and destructive confirmations
+Arrange Investigation ticket suggestion options and actions in one responsive row
