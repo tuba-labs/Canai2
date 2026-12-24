@@ -1,1 +1,1 @@
-app/report/ReportDeliveryTest.java — Control publication and receipt events. Keep handover, lost acknowledgement and persisted retry coverage.
+http/BoardSettingsControllerTest.java — Move settings combinations out of full MVC setup. Keep session, rendering and reload checks.
