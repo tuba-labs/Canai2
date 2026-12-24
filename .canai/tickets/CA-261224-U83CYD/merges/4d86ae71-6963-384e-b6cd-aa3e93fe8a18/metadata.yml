@@ -1,0 +1,9 @@
+ticketId: "CA-261224-U83CYD"
+id: "4d86ae71-6963-384e-b6cd-aa3e93fe8a18"
+source: "b1315eb27c2d847b8e145054ea61c166ee8f210d"
+inputs:
+  sourceBranch: "canai/CA-261224-U83CYD"
+  source: "b1315eb27c2d847b8e145054ea61c166ee8f210d"
+  targetBranch: "test"
+  target: "a8d9c287e503c03521a9b90b00de351d39f4425e"
+publicationIteration: 1
