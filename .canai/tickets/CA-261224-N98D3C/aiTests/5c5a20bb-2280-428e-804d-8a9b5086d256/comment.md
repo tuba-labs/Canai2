@@ -1,0 +1,2 @@
+Reused passing accounting, persistence, statistics, prompt history, pricing and recovery tests. The dashboard browser scenario also passed on the combined revision.
+Observed: Investigation usage, dashboard aggregates and ticket estimates agreed. The fixture cost was $0.000420 with a known cache split and $0.000500 with an uncertain split. Recovery retained the original usage once.

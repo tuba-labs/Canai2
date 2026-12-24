@@ -1,0 +1,1 @@
+The impact on historical measurements and the feasibility of reliable reconciliation are documented without rewriting records from speculative estimates.

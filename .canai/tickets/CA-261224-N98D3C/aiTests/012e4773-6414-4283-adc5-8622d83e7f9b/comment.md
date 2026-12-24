@@ -1,0 +1,2 @@
+Reused passing adapter and collector fixtures for missing, conflicting, incomplete and reset measurements.
+Observed: Unreliable totals remained absent. Cache contradictions preserved verified input and output with an unknown cache split. No negative measurements were recorded, and answers remained available.

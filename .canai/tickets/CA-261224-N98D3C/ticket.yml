@@ -1,9 +1,8 @@
 id: "CA-261224-N98D3C"
-version: 21
+version: 23
 title: "Prevent double-counting inherited tokens in forked and resumed Codex conversations"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -12,6 +11,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T18:55:07.4491726Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

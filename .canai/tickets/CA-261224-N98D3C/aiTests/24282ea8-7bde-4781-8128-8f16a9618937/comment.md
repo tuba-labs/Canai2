@@ -1,0 +1,2 @@
+Verified the passing independentReviewsChargeOnlyProcessingAfterTheSameDraft fixture and independently recalculated all three differences from the documented counters.
+Observed: The 14-second review contributed 250,074 input tokens, zero additional cached input tokens and 130 output tokens.

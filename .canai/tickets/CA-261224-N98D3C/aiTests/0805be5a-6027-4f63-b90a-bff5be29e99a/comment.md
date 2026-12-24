@@ -1,0 +1,2 @@
+Reused passing CLI, repository preparation, streaming, compaction, cancellation, conversation isolation, review restart and agent recovery scenarios.
+Observed: Forks kept distinct identities, independent reviews preserved the original chat, and repository preparation injected context without submitting a model turn. Existing investigation creation and recovery behavior remained intact.

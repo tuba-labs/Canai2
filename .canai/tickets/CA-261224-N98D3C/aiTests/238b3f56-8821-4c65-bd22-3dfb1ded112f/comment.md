@@ -1,0 +1,2 @@
+Reused the passing sibling-review fixture and investigatorResolvesThreeDisagreementsWithoutChangingChat integration scenario.
+Observed: Both reviews used the unchanged parent's counters. The second review recorded 300 input, 80 cached input and 20 output tokens. The original conversation remained unchanged.

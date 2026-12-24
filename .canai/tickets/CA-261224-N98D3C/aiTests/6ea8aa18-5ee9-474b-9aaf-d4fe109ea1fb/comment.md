@@ -1,0 +1,2 @@
+Verified the passing nestedReviewUsesTheConversionsCumulativeTotalThenResumesAtItsOwnBoundary fixture against the unchanged implementation.
+Observed: The conversion recorded 50 input, 20 cached input and five output tokens. Its nested review recorded 20 input, ten cached input and five output tokens. Subsequent resumes used their own boundaries.

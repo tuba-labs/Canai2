@@ -1,0 +1,14 @@
+ticketId: "CA-261224-N98D3C"
+id: "027195b5-9965-35b6-bc1f-2e6e75c39956"
+source: "de52731ab495580320ebc3e3fe372e7f93a2b2d7"
+inputs:
+  sourceBranch: "canai/CA-261224-N98D3C"
+  source: "de52731ab495580320ebc3e3fe372e7f93a2b2d7"
+  targetBranch: "test"
+  target: "28e173d6ddb416aba9a2a2ad440f9207848fb350"
+verified: "e21b1c41a76acf11f8969238c1fbad84cb117e7a"
+reportExchange: "b2385e99-e306-4c7b-a115-7950292baa8d"
+implementation:
+  exchange: "b2385e99-e306-4c7b-a115-7950292baa8d"
+  source: "de52731ab495580320ebc3e3fe372e7f93a2b2d7"
+publicationIteration: 1
