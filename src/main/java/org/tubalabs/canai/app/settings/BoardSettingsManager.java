@@ -141,6 +141,9 @@ public class BoardSettingsManager {
           || !updated.runningPlacement().equals(previous.runningPlacement())) {
         events.publishEvent(new BoardLayoutChanged(board));
       }
+      if (updated.idleWorkspaceLimit() < previous.idleWorkspaceLimit()) {
+        events.publishEvent(new WorkspacePoolReduced(board));
+      }
       if (!updated.testingBranch().equals(previous.testingBranch())) {
         events.publishEvent(new HookCoverageChanged(board));
       }
@@ -150,6 +153,7 @@ public class BoardSettingsManager {
 
   private static BoardSettingsDbo generalFields(BoardSettingsDbo base, BoardSettingsDbo source) {
     return base.toBuilder().testingBranch(source.testingBranch())
+        .workspacePoolSize(source.workspacePoolSize())
         .aiOnlyTesting(source.aiOnlyTesting())
         .editTicketDrafts(source.editTicketDrafts())
         .quickRegister(source.quickRegister())

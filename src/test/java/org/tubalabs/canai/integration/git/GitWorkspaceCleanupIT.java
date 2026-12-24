@@ -10,12 +10,19 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -26,6 +33,8 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.ticket.cleanup.TicketWorkspaceCleanup;
+import org.tubalabs.canai.app.ticket.cleanup.WorkspacePools;
+import org.tubalabs.canai.app.ticket.execution.TicketWorkerFinished;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -46,6 +55,7 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
   private final Set<TicketId> workers = new HashSet<>();
   private final GitWorkspaceCleanup removal = spy(new GitWorkspaceCleanupCli());
   private TicketWorkspaceCleanup cleanup;
+  private WorkspacePool pool;
   private Path source;
   private Path server;
   private GitRemote remote;
@@ -61,8 +71,11 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     final BoardBaseService boards = mock(BoardBaseService.class);
     source = Files.createDirectory(checkout.resolve("source"));
     when(boards.sourceCheckoutDirectory(board)).thenReturn(source);
+    final WorkspacePools pools = mock(WorkspacePools.class);
+    pool = new WorkspacePool(runtime.runs().resolve(board.id()), source, board.gitPath(), 1);
+    when(pools.forBoard(board, source)).thenAnswer(invocation -> pool);
     cleanup = new TicketWorkspaceCleanup(runtime, boards, Optional.of(name -> workers),
-        new RestartAdmission(), removal);
+        new RestartAdmission(), removal, pools);
     server = Files.createDirectory(checkout.resolve("server.git"));
     git(server, "init", "--bare");
     remote = new GitRemote(server.toString(), Optional.empty(), Optional.empty());
@@ -120,7 +133,11 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     scan();
     assertThat(workspace).isDirectory();
     workers.clear();
-    scan();
+    cleanup.finished(new TicketWorkerFinished(board, store, id));
+    assertThat(idle()).hasSize(1);
+    final Path claimed = next("second", first, pool).directory();
+    assertThat(claimed.resolve("feature")).hasContent("first");
+    assertThat(idle()).isEmpty();
     assertThat(workspace).doesNotExist();
     assertThat(store.metadata(id)).isEqualTo(testing.metadata());
     store.testResponses().record(id, goal, 1, "Tester", TestResult.FAILED, "Fix");
@@ -149,6 +166,143 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     final String result = merges.verifyRevert(source, revert, undo, commits, List.of());
     merges.publishRevert(source, remote, undo, result, commits);
     assertThat(source.resolve("feature")).doesNotExist();
+  }
+
+  @Test
+  void exactLocalAdvanceReusesObjectsAndUnchangedFiles() throws IOException {
+    final FileTime stamp = FileTime.from(Instant.parse("2010-01-01T00:00:00Z"));
+    Files.setLastModifiedTime(workspace.resolve(".gitignore"), stamp);
+    git(workspace, "tag", "private-tag");
+    git(workspace, "config", "ticket.secret", "private-value");
+    Files.createDirectories(workspace.resolve(".git/hooks"));
+    Files.writeString(workspace.resolve(".git/hooks/post-checkout"), "exit 1");
+    final String result = handoff();
+    final Path parked = idle().getFirst();
+    assertThat(git(parked, "rev-parse", "HEAD")).isEqualTo(result);
+    assertThat(git(parked, "for-each-ref")).isEmpty();
+    assertThat(parked.resolve("target")).doesNotExist();
+    assertThat(parked.resolve(".git/hooks/post-checkout")).doesNotExist();
+    assertThat(git(parked, "config", "--local", "--list")).doesNotContain("private-value");
+    assertThat(git(parked, "status", "--porcelain", "--ignored")).isEmpty();
+    git(parked, "repack", "-ad");
+    final Path pack;
+    try (final Stream<Path> packs = Files.list(parked.resolve(".git/objects/pack"))) {
+      pack = packs.filter(path -> path.toString().endsWith(".pack")).findFirst().orElseThrow();
+    }
+    Files.setLastModifiedTime(pack, stamp);
+    Files.writeString(source.resolve("advance"), "next");
+    git(source, "add", "advance");
+    git(source, "commit", "-m", "Advance testing");
+    git(source, "push", server.toString(), "test");
+    final String fetched = merges.fetch(source, remote, "test");
+    git(source, "commit", "--allow-empty", "-m", "Later");
+    Files.move(server, server.resolveSibling("offline.git"));
+    final long start = System.nanoTime();
+    final Checkout reused = next("reuse", fetched, pool);
+    final long middle = System.nanoTime();
+    final Checkout fresh = next("fresh", fetched, pool);
+    final long end = System.nanoTime();
+    System.out.printf("Local fixture fresh %d ms, reused %d ms%n",
+        TimeUnit.NANOSECONDS.toMillis(end - middle), TimeUnit.NANOSECONDS.toMillis(middle - start));
+    assertThat(reused.head()).isEqualTo(fetched).isEqualTo(fresh.head());
+    assertThat(reused.base()).isEqualTo(fetched);
+    final Path path = reused.directory();
+    assertThat(git(path, "branch", "--show-current")).isEqualTo("canai/reuse");
+    assertThat(git(path, "for-each-ref", "--format=%(refname)")).isEqualTo(
+        "refs/canai/base\nrefs/heads/canai/reuse");
+    assertThat(git(path, "status", "--porcelain", "--ignored")).isEmpty();
+    assertThat(path.resolve("advance")).hasContent("next");
+    assertThat(Files.getLastModifiedTime(path.resolve(".gitignore"))).isEqualTo(stamp);
+    assertThat(Files.getLastModifiedTime(path.resolve(parked.relativize(pack)))).isEqualTo(stamp);
+    assertThat(git(path, "count-objects", "-v")).contains("count: 3\n", "packs: 1\n");
+    assertThat(idle()).isEmpty();
+  }
+
+  @Test
+  void concurrentClaimsAndTrimmingStayWithinTheRegistration() throws Exception {
+    final FileTime stamp = FileTime.from(Instant.EPOCH);
+    Files.setLastModifiedTime(workspace.resolve("feature"), stamp);
+    final String result = handoff();
+    final WorkspacePool other = new WorkspacePool(pool.runs(), source, "elsewhere", 1);
+    next("other", result, other);
+    final Path boardRuns = pool.runs().resolveSibling("other-board");
+    next("elsewhere", result, new WorkspacePool(boardRuns, source, board.gitPath(), 1));
+    assertThat(idle()).hasSize(1);
+    final CyclicBarrier gate = new CyclicBarrier(2);
+    try (final ExecutorService tasks = Executors.newVirtualThreadPerTaskExecutor()) {
+      final List<Future<Checkout>> claims = Stream.of("one", "two").map(name -> tasks.submit(() -> {
+        gate.await(5, TimeUnit.SECONDS);
+        return next(name, result, pool);
+      })).toList();
+      final Checkout one = claims.getFirst().get(30, TimeUnit.SECONDS);
+      final Checkout two = claims.getLast().get(30, TimeUnit.SECONDS);
+      assertThat(one.directory()).isNotEqualTo(two.directory());
+      assertThat(List.of(Files.getLastModifiedTime(one.directory().resolve("feature")),
+          Files.getLastModifiedTime(two.directory().resolve("feature"))))
+          .filteredOn(stamp::equals).hasSize(1);
+      assertThat(idle()).isEmpty();
+      Files.writeString(one.directory().resolve("draft"), "active");
+      pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 0);
+      scan();
+      assertThat(one.directory().resolve("draft")).hasContent("active");
+      assertThat(two.directory()).isDirectory();
+    }
+  }
+
+  @Test
+  void retentionGrowsOnDemandAndShrinksOnlyIdleTrees() throws IOException {
+    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 2);
+    final String result = handoff();
+    tickets.open(source, workspace, refs.sourceBranch(), result, false);
+    scan();
+    assertThat(idle()).hasSize(2);
+    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 1);
+    scan();
+    assertThat(idle()).hasSize(1);
+    final Path active = next("live", result, pool).directory();
+    tickets.open(source, workspace, refs.sourceBranch(), result, false);
+    scan();
+    assertThat(idle()).hasSize(1);
+    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 0);
+    scan();
+    assertThat(idle()).isEmpty();
+    assertThat(active.resolve("feature")).hasContent("first");
+  }
+
+  @Test
+  void corruptIdleCheckoutFallsBackAndZeroRetiresWithoutParking() throws IOException {
+    final String result = handoff();
+    Files.writeString(idle().getFirst().resolve("untracked"), "leftover");
+    final Checkout clean = next("fallback", result, pool);
+    assertThat(clean.directory().resolve("untracked")).doesNotExist();
+    assertThat(idle()).isEmpty();
+    tickets.open(source, workspace, refs.sourceBranch(), result, false);
+    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 0);
+    scan();
+    assertThat(workspace).doesNotExist();
+    assertThat(idle()).isEmpty();
+  }
+
+  private String handoff() throws IOException {
+    assertThat(pool.directory()).doesNotExist();
+    final String result = merges.integrated(source, refs);
+    merges.publish(source, remote, refs, result);
+    store.beginManualTest(checkpoint(refs, result));
+    cleanup.finished(new TicketWorkerFinished(board, store, id));
+    assertThat(workspace).doesNotExist();
+    assertThat(idle()).hasSize(1);
+    return result;
+  }
+
+  private Checkout next(String name, String commit, WorkspacePool scope) {
+    final Path path = scope.runs().resolve(name).resolve("workspace");
+    return new GitTicketCli().open(source, path, "canai/" + name, commit, true, Optional.of(scope));
+  }
+
+  private List<Path> idle() throws IOException {
+    try (final Stream<Path> entries = Files.list(pool.directory())) {
+      return entries.toList();
+    }
   }
 
   @Test

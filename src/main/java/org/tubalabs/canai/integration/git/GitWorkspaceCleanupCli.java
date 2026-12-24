@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
@@ -33,7 +34,13 @@ final class GitWorkspaceCleanupCli implements GitWorkspaceCleanup {
   }
 
   @Override
-  public void retire(Path board, Path root, List<Publication> history) throws IOException {
+  public void trim(WorkspacePool pool) throws IOException {
+    pool.trim();
+  }
+
+  @Override
+  public void retire(Path board, Path root, List<Publication> history, WorkspacePool pool)
+      throws IOException {
     final RepositoryFiles files = new RepositoryFiles(root);
     final Path workspace = root.resolve("workspace");
     final boolean implementation = files.directory(workspace);
@@ -54,7 +61,17 @@ final class GitWorkspaceCleanupCli implements GitWorkspaceCleanup {
     final RetiredWorkspace retired = new RetiredWorkspace(root, files);
     if (implementation && clean(files, workspace, latest.sourceBranch(), latest.source())
         && ref(workspace, GitTicketCli.BASE).equals(base)) {
-      retired.move(workspace);
+      if (pool.accepts(board, root) && independent(workspace)) {
+        final String result = history.getLast().result();
+        try (final RetiredWorkspace.Stage stage = retired.stage()) {
+          Files.move(workspace, stage.tree(), StandardCopyOption.ATOMIC_MOVE);
+          final ReusableCheckout checkout = new ReusableCheckout(stage.tree());
+          checkout.park(board, latest.source(), result);
+          pool.park(stage.tree(), result);
+        }
+      } else {
+        retired.move(workspace);
+      }
     }
     for (final Publication item : history) {
       for (final Path merge : item.merges()) {

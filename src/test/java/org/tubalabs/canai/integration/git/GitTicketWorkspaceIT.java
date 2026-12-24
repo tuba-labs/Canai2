@@ -29,6 +29,30 @@ class GitTicketWorkspaceIT {
   Path temporary;
 
   @Test
+  void failedSetupRetiresItsStageAndRetryKeepsThePin() throws IOException {
+    final Path board = repository("retry");
+    final Path root = Files.createDirectory(temporary.resolve("ticket"));
+    final String branch = "canai/retry";
+    final String head = git(board, "rev-parse", "HEAD");
+    final WorkspacePool pool = new WorkspacePool(temporary, board, "local", 1);
+    final Path workspace = root.resolve("workspace");
+    // Block installation after a valid pin, without changing the ticket's original revision.
+    final Path lock = Files.createFile(root.resolve("workspace"));
+    assertThatThrownBy(() -> new GitTicketCli().open(board, workspace, branch, head, true,
+        Optional.of(pool)))
+        .isInstanceOf(GitCheckoutException.class);
+    Files.delete(lock);
+    assertThat(root).isEmptyDirectory();
+    assertThat(pool.directory()).doesNotExist();
+    git(board, "-c", "user.name=Tester", "-c", "user.email=test@example.invalid", "commit",
+        "--allow-empty", "-m", "Advance");
+    final Checkout retry = new GitTicketCli().open(board, workspace, branch,
+        git(board, "rev-parse", "HEAD"), false);
+    assertThat(retry.base()).isEqualTo(head);
+    assertThat(retry.head()).isEqualTo(head);
+  }
+
+  @Test
   void checkpointsSequentialWorkAndShelvesFailedEdits() throws IOException {
     final Path board = repository("sequence");
     git(board, "config", "user.email", "tester@example.invalid");

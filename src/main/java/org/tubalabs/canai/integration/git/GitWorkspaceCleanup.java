@@ -9,7 +9,10 @@ public interface GitWorkspaceCleanup {
   record Publication(MergeRefs refs, String result, List<Path> merges) {
   }
 
-  void retire(Path board, Path root, List<Publication> history) throws IOException;
+  void retire(Path board, Path root, List<Publication> history, WorkspacePool pool)
+      throws IOException;
+
+  void trim(WorkspacePool pool) throws IOException;
 
   void purge(Path root) throws IOException;
 

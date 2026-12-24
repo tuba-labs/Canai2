@@ -558,6 +558,42 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void workspaceRetentionIsBoardLocalAndIndependentOfWorkerLimits(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardSettingsDbo workers = settings.loadScheduling();
+    for (final String id : List.of("poolone", "pooltwo")) {
+      final Path root = runtime.resolve("boards").resolve(id);
+      Files.createDirectories(root.resolve("checkout"));
+      Files.createDirectories(root.resolve("board"));
+      Files.writeString(root.resolve("settings.yml"), "id: " + id + "\nname: Pool\ngitPath: git\n");
+    }
+    final BoardBaseDbo first = new BoardBaseDbo("poolone", "Pool", "git", null);
+    final BoardBaseDbo second = new BoardBaseDbo("pooltwo", "Pool", "git", null);
+    settings.saveBoardSettings(second, BoardSettingsDbo.builder().quickRegister(true).build());
+    final String path = "/r/poolone/settings";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).containsSubsequence(
+        "Testing branch", "Workspace pool size", "name=\"workspacePoolSize\"", "value=\"1\"");
+    assertThat(settings.boardOverrides(first).idleWorkspaceLimit()).isOne();
+    mvc.perform(submit(page, path).param("section", "GENERAL").param("workspacePoolSize", "3"))
+        .andExpect(redirectedUrl(path));
+    for (final String invalid : List.of("-1", "1.5", "abc", "2147483648")) {
+      mvc.perform(submit(page, path).param("section", "GENERAL")
+              .param("workspacePoolSize", invalid))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("Enter a whole number from 0")));
+    }
+    mvc.perform(submit(page, path).param("section", "DEFAULTS").param("workspacePoolSize", "5"))
+        .andExpect(redirectedUrl(path + "#board-defaults"));
+    assertThat(settings.loadTicketDefaults(first).idleWorkspaceLimit()).isEqualTo(3);
+    assertThat(settings.loadTicketDefaults(second).idleWorkspaceLimit()).isOne();
+    mvc.perform(submit(page, path).param("section", "GENERAL").param("workspacePoolSize", "0"))
+        .andExpect(redirectedUrl(path));
+    assertThat(settings.boardOverrides(first).workspacePoolSize()).contains(0);
+    assertThat(settings.loadScheduling()).isEqualTo(workers);
+  }
+
+  @Test
   void savesCacheIntervalsIndependently(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings) throws Exception {
     final BoardBaseDbo board = new BoardBaseDbo("library", "Library", "git", null);
