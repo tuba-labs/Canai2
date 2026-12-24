@@ -36,6 +36,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -132,16 +134,17 @@ class BoardMcpDrainTest {
     mvc.perform(put(PATH)).andExpect(status().isServiceUnavailable());
   }
 
-  @Test
-  void sequentialCheckpointUsesTheBoundExchange(@Autowired MockMvc mvc,
+  @ParameterizedTest
+  @ValueSource(strings = {"complete", "no_change"})
+  void sequentialCheckpointUsesTheBoundExchange(String action, @Autowired MockMvc mvc,
       @Autowired BoardMcpAccess access) throws Exception {
     final UUID exchange = UUID.randomUUID();
     doReturn(Optional.of("CONTINUE")).when(testing).subtask(board, exchange,
-        new SubtaskCommand("complete", 111, 112, "Unit checks passed"));
+        new SubtaskCommand(action, 111, 112, "Unit checks passed"));
     try (final McpConnection writer = access.connectWrite(board, Optional.empty(),
         exchange, Duration.ofMinutes(1), true).orElseThrow()) {
       final JsonNode result = call(mvc, writer.token(), "refresh_testing", Map.of("subtask",
-          Map.of("action", "complete", "sequence", 111, "item", 112,
+          Map.of("action", action, "sequence", 111, "item", 112,
               "evidence", "Unit checks passed")));
       assertThat(result.at("/content/0/text").asText()).isEqualTo("CONTINUE");
     }

@@ -82,7 +82,7 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
     if (ticket.type() == TicketType.SEQUENTIAL && ticket.responseVersion() == 0
         && saved.isEmpty() && pending.isEmpty()) {
       final SubtaskProgressDbo state = execution().store().subtasks().progress(ticket.id());
-      if (state.completed() == 0) {
+      if (state.completed() == 0 || state.head().equals(checkout.base())) {
         return "BLOCKED No completed changes to merge. Leave testing unchanged.";
       }
       if (!checkout.head().equals(state.head())
