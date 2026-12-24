@@ -352,6 +352,7 @@ class TicketRegistrationControllerTest {
         .markReadyByDefault(true).build());
     settings.saveYolo(board, true, true);
     final MvcResult page = mvc.perform(get("/r/types/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("value=\"YOLO\">YOLO</option>")))
         .andExpect(content().string(containsString("unrestricted server access"))).andReturn();
     for (final TicketType type : List.of(TicketType.MAINTENANCE,
         TicketType.MICRO_IMPLEMENTATION, TicketType.TEST_FEATURE, TicketType.YOLO)) {
@@ -501,7 +502,8 @@ class TicketRegistrationControllerTest {
         .param("title", "Spreadsheet")).andExpect(status().isBadRequest());
     settings.saveYolo(board, true, true);
     final MvcResult form = mvc.perform(localRequest(get(path + "/new"))).andExpect(status().isOk())
-        .andExpect(content().string(containsString("unrestricted Codex access"))).andReturn();
+        .andExpect(content().string(containsString("<span>YOLO</span>")))
+        .andExpect(content().string(containsString("unrestricted server access"))).andReturn();
     final MvcResult saved = mvc.perform(localRequest(submit(form, board.id()))
         .param("priority", "HIGH")
         .param("ticketType", "YOLO").param("ready", "true").param("skipDesign", "true")
@@ -516,6 +518,7 @@ class TicketRegistrationControllerTest {
     assertThat(ticket.branchName()).isEmpty();
     final String detail = path + "/" + id;
     final MvcResult editor = mvc.perform(localRequest(get(detail))).andExpect(status().isOk())
+        .andExpect(content().string(containsString("<h2>YOLO</h2>")))
         .andExpect(content().string(containsString("Ready for read-only planning"))).andReturn();
     final MockHttpServletRequestBuilder ready = withToken(post(detail + "/yolo/ready"), editor)
         .param("version", "1").param("planning", "true");
@@ -529,6 +532,8 @@ class TicketRegistrationControllerTest {
     store.input().reviewYolo(id, running.version(), "Open spreadsheet", request.id());
     final String plan = mvc.perform(localRequest(get(detail))).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
+    assertThat(plan).containsSubsequence("Ticket type</dt>", ">YOLO</span>")
+        .doesNotContain("id=\"ticket-type\"");
     assertThat(plan).containsSubsequence("Review plan", "hidden disabled", "Reject</button>",
         "Request changes", "Approve unrestricted execution");
     final TicketDbo test = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()

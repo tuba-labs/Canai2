@@ -7,7 +7,7 @@
     <dd class="settings-control ticket-wide-control">
       <span th:text="${ {'IMPLEMENTATION':'Implementation', 'SEQUENTIAL':'Sequential subtasks',
                        'MICRO_IMPLEMENTATION':'Micro implementation', 'MAINTENANCE':'Maintenance',
-                       'YOLO':'YOLO · unrestricted Codex access', 'DREAMING':'Dreaming',
+                       'YOLO':'YOLO', 'DREAMING':'Dreaming',
                        'TEST_FEATURE':'Test feature', 'CODE_HEALTH':'Code health'}.get(form.ticketType) }"></span>
       <th:block th:replace="~{fragments/maintenance :: typeNotes}"></th:block>
     </dd>
@@ -38,7 +38,7 @@
         </option>
         <option value="YOLO" th:if="${(yolo != null && yolo.enabled && recoveryDraft == null) || form.ticketType == 'YOLO'}"
                 th:selected="${form.ticketType == 'YOLO'}">
-          <span>YOLO · unrestricted Codex access</span>
+          <span>YOLO</span>
           <svg th:replace="~{fragments/tickets :: typeIcon('YOLO')}"></svg>
         </option>
         <option th:if="${recoveryDraft == null}" value="TEST_FEATURE"
