@@ -11,7 +11,7 @@
   --selected: #e5eee6;
   --lane: #eef2ed;
   --error: #8f352b;
-  --running-accent: light-dark(#447d9b, #7cbede);
+  --lane-marker: light-dark(#72847c, #94a9a1);
   --running-background: light-dark(#e6e8eb, #19252c);
   --divider: #eaf0eb;
   --backdrop: #132c2366;
@@ -618,7 +618,7 @@ h1 {
   width: .6rem;
   height: .6rem;
   border-radius: 50%;
-  background: light-dark(#72847c, #94a9a1);
+  background: var(--lane-marker);
 }
 
 [data-stage="INVESTIGATIONS"] h2::before { background: light-dark(#288779, #5dccbc); }
@@ -1235,7 +1235,7 @@ details .context-filters { margin-top: .65rem; }
   #composer > .chat-actions > .chat-info { display: none; }
   #composer .chat-actions { justify-content: space-between; }
 }
-[data-stage="RUNNING"] h2::before { background: var(--running-accent); }
+[data-stage="RUNNING"] h2::before { background: light-dark(#447d9b, #7cbede); }
 [data-stage="NEEDS_INPUT"] h2::before { background: light-dark(#a76325, #efa764); }
 [data-stage="MANUAL_TEST"] h2::before { background: light-dark(#8c76a8, #bc9bdf); }
 
@@ -3519,7 +3519,7 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 }
 .subtask-row > summary:is([data-status="Current"], [data-status="Retrying"]) {
   --subtask-background: var(--running-background);
-  box-shadow: inset 3px 0 var(--running-accent);
+  box-shadow: inset 3px 0 var(--lane-marker);
 }
 .subtask-row > summary:hover {
   background: color-mix(in srgb, var(--selected) 35%, var(--subtask-background, var(--selected)));
