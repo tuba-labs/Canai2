@@ -1,1 +1,1 @@
-Return the automatic creation plan, numeric ticket estimate, proposed scope for approval and prerequisite assignments as structured data. Remove reliance on propose_backlog_plan and the first line of Markdown.
+Return each creation batch, remaining work and completion flag in the reply. Have Canai validate and register approved batches without submit_ticket_batch, preserving numbering and cross-batch dependencies.
