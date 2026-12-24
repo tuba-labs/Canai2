@@ -1,0 +1,2 @@
+Reran KnowledgeStatisticsTest, CategoryHistoryTest and ObservationMigrationTest for completion, migrated pending rows and repeated requests and replies.
+Observed: Pending rows were completed in place, including rows in older parts. Replaying requests and responses preserved completed results and unchanged counts.

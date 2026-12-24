@@ -1,0 +1,2 @@
+Reran CategoryHistoryTest with reversed category assignments, empty assignments and repeated observations.
+Observed: Both assignment orders selected the lowest UUID in Java UUID order. Uncategorized entries shared a deterministic owner. Each tested entry counted exactly three supplied observations across three exchanges.

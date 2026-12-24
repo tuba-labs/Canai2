@@ -1,0 +1,2 @@
+Reran ObservationMigrationTest with conflicting destination data, interrupted cleanup and missing snapshot restoration.
+Observed: Failed verification left originals intact. Overlapping layouts counted each observation once. Reopening and retrying removed verified originals without losing or duplicating records.

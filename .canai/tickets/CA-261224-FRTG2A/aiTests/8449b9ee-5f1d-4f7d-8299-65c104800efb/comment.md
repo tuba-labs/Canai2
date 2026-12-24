@@ -1,0 +1,2 @@
+Reran CategoryHistoryTest on the combined revision with Product knowledge and Lessons sharing a category.
+Observed: Both kinds shared the category UUID file across exchanges. No individual legacy observation files were created.

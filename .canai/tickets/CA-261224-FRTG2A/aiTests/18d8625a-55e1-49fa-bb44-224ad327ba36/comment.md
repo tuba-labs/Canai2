@@ -1,0 +1,2 @@
+Reran ObservationMigrationTest, CategoryIdentityTest, KnowledgeToolsTest and ticket workflow scenarios covering pinned revisions, renames and merges.
+Observed: Archived exchanges retained their original category ownership after renaming, merging, removal and name reuse. Missing snapshots preserved readable originals until restoration.
