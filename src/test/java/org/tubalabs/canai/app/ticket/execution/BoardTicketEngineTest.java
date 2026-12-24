@@ -518,6 +518,9 @@ class BoardTicketEngineTest {
     assertThat(commits.get()).isEqualTo(2);
     assertThat(store.subtasks().history(id, 1)).hasSize(2);
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    final String branch = TicketBranchName.forTicket(store.metadata(id));
+    verify(git, times(2)).checkpoint(any(), argThat(item -> item.branch().equals(branch)),
+        anyString());
     verify(merges).publish(any(), any(), any(), eq(HEAD));
   }
 

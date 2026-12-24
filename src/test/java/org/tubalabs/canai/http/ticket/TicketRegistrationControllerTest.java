@@ -644,6 +644,7 @@ class TicketRegistrationControllerTest {
     final String editor = mvc.perform(get(detail)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(editor).contains("Ordered subtasks", "Each changed item gets its own commit")
+        .contains("data-add-subtask", "data-page=\"last\"", "Move up", "Move down")
         .doesNotContain("id=\"subtasks-report\"");
     final Matcher field = Pattern.compile(
         "<textarea[^>]*name=\"subtasks\"[^>]*>\\R?([^<]*)</textarea>").matcher(editor);
@@ -670,6 +671,9 @@ class TicketRegistrationControllerTest {
         .getResponse().getContentAsString();
     assertThat(progress).containsSubsequence("1 completed", "1. Delta", "Completed",
         "No change required", evidence, "2. Alpha", "Current");
+    assertThat(progress).contains("aria-current=\"step\"", "Attempts 0", "Attempts 1");
+    mvc.perform(get(detail).param("item", "30000")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("30000. Beta")));
     store.subtasks().record(store.subtasks().progress(id),
         workflow.failed(store.subtasks().progress(id), work.id()), 2,
         "Failed", "Missing label", "");
@@ -687,6 +691,69 @@ class TicketRegistrationControllerTest {
         .andExpect(status().is3xxRedirection());
     assertThat(store.subtasks().progress(id).limit()).contains(2);
     assertThat(store.currentRetry(id)).isPresent();
+  }
+
+  @Test
+  void sequentialRowsKeepOrderAndSeparateAttemptHistory(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("rows", "Rows", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("rows").orElseThrow());
+    final String path = "/r/rows/tickets/";
+    final MvcResult form = mvc.perform(get(path + "new")).andReturn();
+    final String names = " Delta \r\n  \r\nAlpha\n Delta";
+    final MvcResult invalid = mvc.perform(submit(form, "rows").param("priority", "HIGH")
+        .param("ticketType", "SEQUENTIAL").param("title", "Catalog").param("subtasks", names))
+        .andExpect(status().isBadRequest()).andReturn();
+    assertThat(invalid.getResponse().getContentAsString())
+        .containsSubsequence("name=\"subtasks\"", "Delta", "Alpha", "Delta", "</textarea>");
+    final MvcResult saved = mvc.perform(submit(invalid, "rows").param("priority", "HIGH")
+        .param("ticketType", "SEQUENTIAL").param("title", "Catalog").param("subtasks", names)
+        .param("description", "Check each label")).andExpect(redirectedUrl("/r/rows/"))
+        .andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    assertThat(store.subtasks().names(id)).isEqualTo("Delta\nAlpha\nDelta");
+    final String detail = path + id;
+    final MvcResult editor = mvc.perform(get(detail)).andReturn();
+    mvc.perform(edit(post(detail + "/edit"), editor, store.metadata(id).version())
+        .param("ticketType", "SEQUENTIAL").param("subtasks", "Delta\nDelta"))
+        .andExpect(redirectedUrl(detail));
+    mvc.perform(get(detail)).andExpect(content().string(containsString("Delta\nDelta")));
+    final TicketDbo running = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
+        .toBuilder().status(TicketStatus.RUNNING).ticketSubState(Optional.of(
+            TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final SubtaskWorkflow flow = new SubtaskWorkflow(List.of("Delta", "Delta"));
+    final SubtaskProgressDbo first = store.subtasks().progress(id);
+    final UUID exchange = UUID.randomUUID();
+    final SubtaskProgressDbo failed = store.subtasks().record(first, flow.failed(first, exchange),
+        1, "Failed", "Missing label", "");
+    final SubtaskProgressDbo retry = store.subtasks().save(failed,
+        flow.decide(failed, SubtaskWorkflow.Decision.RETRY, 0));
+    final String commit = "c".repeat(40);
+    final SubtaskProgressDbo second = store.subtasks().record(retry,
+        flow.committed(retry.toBuilder().affected(1).checks("Label verified").build(), commit),
+        1, "Completed", "Label verified", commit);
+    store.subtasks().record(second, flow.unchanged(second, commit, "Already matches", exchange),
+        2, SubtaskAttemptDbo.NO_CHANGE, "Already matches", "");
+    assertSubtaskHistory(mvc, detail);
+    final TicketDbo testing = store.tickets().saveTicket(running.toBuilder()
+        .status(TicketStatus.TEST).ticketSubState(Optional.empty()).build());
+    assertSubtaskHistory(mvc, detail);
+    store.tickets().saveTicket(testing.toBuilder().status(TicketStatus.DONE).build());
+    assertSubtaskHistory(mvc, detail);
+  }
+
+  private static void assertSubtaskHistory(MockMvc mvc, String detail) throws Exception {
+    final String html = mvc.perform(get(detail)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("2 completed")
+        .doesNotContain("data-add-subtask", "name=\"subtasks\"");
+    final String[] rows = html.split("<details class=\"subtask-row\"");
+    assertThat(rows).hasSize(3);
+    assertThat(rows[1]).containsSubsequence("1. Delta", "Attempts 2", "Attempt 1", "Failed",
+        "Missing label", "Attempt 2", "Completed", "Label verified", "c".repeat(40))
+        .doesNotContain("Already matches");
+    assertThat(rows[2]).containsSubsequence("2. Delta", "Attempts 1", "No change required",
+        "Already matches").doesNotContain("Missing label", "c".repeat(40));
   }
 
   @Test

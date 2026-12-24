@@ -1,3 +1,9 @@
+const currentSubtask = document.getElementById("current-subtask");
+if (currentSubtask && !location.hash) {
+  const list = currentSubtask.parentElement;
+  list.scrollTop = currentSubtask.getBoundingClientRect().top - list.getBoundingClientRect().top;
+}
+
 const labels = {
   REPAIR: "Repairing",
   DESIGN: "Designing",
