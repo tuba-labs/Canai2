@@ -1,0 +1,9 @@
+ticketId: "CA-261224-DNB7HQ"
+id: "4563a01b-99db-30c1-a0f8-9cce5a7fd4d6"
+source: "3c87981b5b37924c6c572a49a6a4de85d5502f3f"
+inputs:
+  sourceBranch: "canai/CA-261224-DNB7HQ"
+  source: "3c87981b5b37924c6c572a49a6a4de85d5502f3f"
+  targetBranch: "test"
+  target: "343575e462354c5a400a211c579b3da1bca7e2b4"
+publicationIteration: 1

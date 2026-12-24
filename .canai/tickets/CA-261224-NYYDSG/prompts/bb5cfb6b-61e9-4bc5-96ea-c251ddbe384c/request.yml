@@ -1,0 +1,9 @@
+ticketId: "CA-261224-NYYDSG"
+id: "bb5cfb6b-61e9-4bc5-96ea-c251ddbe384c"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-24T14:55:20.4706663Z"

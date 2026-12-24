@@ -1,0 +1,9 @@
+ticketId: "CA-261224-V26VTU"
+id: "a9d785a4-17e2-3393-b262-5eb91c709b00"
+source: "8a35041d3634edae0c9b49fe6ebea9e8941ee828"
+inputs:
+  sourceBranch: "canai/CA-261224-V26VTU"
+  source: "8a35041d3634edae0c9b49fe6ebea9e8941ee828"
+  targetBranch: "test"
+  target: "343575e462354c5a400a211c579b3da1bca7e2b4"
+publicationIteration: 1

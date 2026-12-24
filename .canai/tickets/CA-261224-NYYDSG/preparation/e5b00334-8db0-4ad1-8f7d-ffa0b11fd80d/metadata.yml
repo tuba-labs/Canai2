@@ -1,0 +1,17 @@
+ticketId: "CA-261224-NYYDSG"
+id: "e5b00334-8db0-4ad1-8f7d-ffa0b11fd80d"
+timing:
+  started: "2026-12-24T14:54:20.334659200Z"
+  operation: "MICRO_IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    WORKSPACE: 8502
+    FETCH: 1954
+    MODEL_REQUEST: 29203
+    CHECKOUT: 354
+    LAUNCH: 12
+    FIRST_INVOCATION: 27239
+    PROMPT: 431
+    SCHEDULING: 0
+    STARTUP: 1964
+    INVOCATION: 27239
