@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -18,7 +20,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -93,10 +94,9 @@ class HarnessRunManagerTest {
     }
     runs.start(first, read).cancel();
     try (final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-      final Future<HarnessRun> queued = executor.submit(() -> runs.start(second, read));
+      final Future<HarnessRun> queued;
       try {
-        assertThatThrownBy(() -> queued.get(100, TimeUnit.MILLISECONDS))
-            .isInstanceOf(TimeoutException.class);
+        queued = waitingForCapacity(executor, second);
         verify(second, never()).start(read);
         for (final Access access : new Access[]{Access.WORKSPACE_WRITE, Access.REPOSITORY_CLEANUP}) {
           final HarnessRequest write = request(access);
@@ -150,16 +150,12 @@ class HarnessRunManagerTest {
     runs.start(first, read);
     try (final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
       try {
-        final Future<HarnessRun> queued = executor.submit(() -> runs.start(second, read));
-        assertThatThrownBy(() -> queued.get(100, TimeUnit.MILLISECONDS))
-            .isInstanceOf(TimeoutException.class);
+        final Future<HarnessRun> queued = waitingForCapacity(executor, second);
         limit(2);
         assertThat(queued.get(3, TimeUnit.SECONDS)).isSameAs(another);
         limit(1);
         completion.completeExceptionally(new AgentException("Failed"));
-        final Future<HarnessRun> next = executor.submit(() -> runs.start(first, read));
-        assertThatThrownBy(() -> next.get(100, TimeUnit.MILLISECONDS))
-            .isInstanceOf(TimeoutException.class);
+        final Future<HarnessRun> next = waitingForCapacity(executor, first);
         other.complete(new HarnessResult("Done", Optional.empty(), Optional.empty()));
         assertThat(next.get(2, TimeUnit.SECONDS)).isSameAs(active);
       } finally {
@@ -183,6 +179,24 @@ class HarnessRunManagerTest {
       completion.cancel(false);
     }
     verify(first).start(read);
+  }
+
+  private Future<HarnessRun> waitingForCapacity(ExecutorService executor, Harness harness)
+      throws Exception {
+    final CompletableFuture<Thread> caller = new CompletableFuture<>();
+    final BoardSettingsDbo current = settings.loadScheduling();
+    when(settings.loadScheduling()).thenAnswer(call -> {
+      caller.complete(Thread.currentThread());
+      return current;
+    });
+    final Future<HarnessRun> queued = executor.submit(() -> runs.start(harness, read));
+    final Thread worker = caller.get(2, TimeUnit.SECONDS);
+    // The capacity condition has a timed wait so a settings increase can wake a full queue.
+    await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
+        .atMost(Duration.ofSeconds(2))
+        .until(() -> worker.getState() == Thread.State.TIMED_WAITING || queued.isDone());
+    assertThat(queued.isDone()).isFalse();
+    return queued;
   }
 
   private void limit(int limit) throws IOException {

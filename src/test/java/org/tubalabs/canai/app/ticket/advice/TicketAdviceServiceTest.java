@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -21,7 +22,12 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.board.investigation.AdviceStore;
 import org.tubalabs.canai.board.investigation.Conversation;
@@ -33,6 +39,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.advice.AdviceTopic;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
@@ -44,8 +51,28 @@ import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessThread;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
+import org.tubalabs.canai.tools.IdGenerator;
 
 class TicketAdviceServiceTest extends AdviceFixture {
+  private FileSystem boardFiles;
+
+  @BeforeEach
+  void adviceBoard(TestInfo test) throws IOException {
+    // Keep the local session receipts and source native. Only the reopen case needs disk tickets.
+    if (!test.getTags().contains("native-filesystem")) {
+      boardFiles = InMemoryBoards.boardFiles();
+      store = new TicketGitRepoStorage(boardFiles.getPath("/"), new IdGenerator(), CLOCK,
+          () -> DEFAULTS);
+    }
+  }
+
+  @AfterEach
+  void closeBoard() throws IOException {
+    if (boardFiles != null) {
+      boardFiles.close();
+    }
+  }
+
   @Test
   void failedGoalAdviceKeepsTheDecisionAndRequirementsUntouched() throws IOException {
     final TicketDbo ticket = running().toBuilder().aiTests(true).ready(false).build();
@@ -88,6 +115,7 @@ class TicketAdviceServiceTest extends AdviceFixture {
   }
 
   @Test
+  @Tag("native-filesystem")
   void forksOnceAndResumesOnlyTheAdviceAcrossReopen() throws IOException {
     final List<AdviceTopic> topics = questions(Optional.of(original.toString()));
     final AdviceTopic topic = topics.getFirst();
@@ -254,7 +282,7 @@ class TicketAdviceServiceTest extends AdviceFixture {
   @Test
   void neverResendsUnknownAttemptsOrResumesAnUnvalidatedThread() throws IOException {
     final AdviceTopic topic = questions(Optional.of(original.toString())).getFirst();
-    final AdviceStore chats = new AdviceStore(checkout, board.id(), topic);
+    final AdviceStore chats = new AdviceStore(store.checkout(), board.id(), topic);
     chats.begin(Optional.empty(), "Interrupted by shutdown");
     final Conversation interrupted = advice.history(board, topic).orElseThrow();
     assertThat(interrupted.latest().orElseThrow().attempt().status()).isEqualTo(Status.STOPPED);

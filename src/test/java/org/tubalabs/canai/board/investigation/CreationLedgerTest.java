@@ -2,6 +2,14 @@ package org.tubalabs.canai.board.investigation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import com.google.common.jimfs.Configuration;
 import com.google.common.jimfs.Jimfs;
@@ -29,7 +37,11 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.TicketWork;
+import org.tubalabs.canai.board.ticket.persistence.MemoryTickets;
+import org.tubalabs.canai.board.ticket.persistence.TicketDependencies;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Origin;
+import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -265,8 +277,25 @@ class CreationLedgerTest extends CreationOrderFixture {
   void thousandTicketsInFortyBatchesWithNoReviewGraph() throws IOException {
     try (final FileSystem memory = Jimfs.newFileSystem(Configuration.unix())) {
       checkout = Files.createDirectory(memory.getPath("/checkout"));
-      open();
+      store = new MemoryTickets(CLOCK, DEFAULTS).store;
+      // Later batches only reference the published root of the first batch.
+      final TicketDependencies dependencies = store.dependencies();
+      doAnswer(call -> {
+        final List<TicketId> links = call.getArgument(0);
+        assertThat(links).hasSizeLessThanOrEqualTo(1).allSatisfy(id -> {
+          assertThat(store.metadata(id).title()).isEqualTo("Tree 1");
+          assertThat(store.batches().pending(id)).isEmpty();
+        });
+        return null;
+      }).when(dependencies).validateNew(anyList());
+      // MemoryTickets has no category store. Check the category at the registration boundary.
+      doAnswer(call -> store.register(call.getArgument(0), List.of(), call.getArgument(2),
+          call.getArgument(3), call.getArgument(4), call.getArgument(5), call.getArgument(6),
+          call.getArgument(7))).when(store).register(any(), eq(List.of("Trees")), anyList(),
+          anyList(), anyString(), anyList(), any(), anyList());
       checkThousandTickets();
+      verify(store, times(1000)).register(any(), eq(List.of("Trees")), anyList(), anyList(),
+          anyString(), anyList(), any(), anyList());
     }
   }
 
@@ -292,9 +321,25 @@ class CreationLedgerTest extends CreationOrderFixture {
 
     open();
     final TicketCreation restarted = new InvestigationStore(checkout).creation(chat, turn);
-    final CreationLedger recovery = restarted.ledger(store);
-    assertThat(recovery.recover(restarted.read())).isTrue();
-    final CreationStateDbo complete = restarted.read();
+    final TicketGitRepoStorage lost = spy(store);
+    doAnswer(call -> {
+      call.callRealMethod();
+      throw new TicketStorageException("Lost registration acknowledgement");
+    }).when(lost).register(any(), anyList(), anyList(), anyList(), anyString(), anyList(),
+        any(), anyList());
+    assertThatThrownBy(() -> restarted.ledger(lost).recover(restarted.read()))
+        .isInstanceOf(TicketStorageException.class).hasMessage("Lost registration acknowledgement");
+    assertThat(restarted.receipts()).hasSize(25);
+    assertThat(store.tickets().listActive()).hasSize(26);
+    final TicketId allocated = store.tickets().listActive().stream()
+        .filter(ticket -> ticket.title().equals("Tree 26")).findFirst().orElseThrow().id();
+    assertThat(store.batches().pending(allocated)).isPresent();
+
+    open();
+    final TicketCreation retry = new InvestigationStore(checkout).creation(chat, turn);
+    final CreationLedger recovery = retry.ledger(store);
+    assertThat(recovery.recover(retry.read())).isTrue();
+    final CreationStateDbo complete = retry.read();
     assertThat(complete.status()).isEqualTo(Status.COMPLETE);
     assertThat(complete.registered()).isEqualTo(26);
     assertThat(recovery.recover(complete)).isFalse();
@@ -310,6 +355,10 @@ class CreationLedgerTest extends CreationOrderFixture {
     assertThat(checked.page(1)).isEqualTo(first);
     assertThat(checked.page(26)).singleElement().satisfies(entry -> {
       assertThat(entry.number()).isEqualTo(26);
+      assertThat(entry.id()).isEqualTo(allocated);
+      assertThat(store.batches().pending(allocated)).isEmpty();
+      assertThat(store.children(allocated).categories()).extracting(item -> item.categoryId())
+          .containsExactly("Trees");
       assertThat(entry.prerequisites()).containsExactlyInAnyOrder(first.getFirst().id(),
           first.getLast().id());
     });

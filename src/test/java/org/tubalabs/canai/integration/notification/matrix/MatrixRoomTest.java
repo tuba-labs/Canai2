@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.notification.matrix;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.mockito.Mockito.mockConstruction;
 
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.IOException;
@@ -13,10 +14,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedConstruction;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
@@ -39,9 +42,9 @@ import org.tubalabs.canai.integration.notification.matrix.trixnity.RoomServer;
 class MatrixRoomTest {
   private static final String READER = "@reader:test";
   private static final String ROOM = "!news:test";
-  private final RoomServer server = new RoomServer();
-  private final RecipientDevice phone = server.getPhone();
-  private final RecipientDevice tablet = server.getTablet();
+  private RoomServer server;
+  private RecipientDevice phone;
+  private RecipientDevice tablet;
   @TempDir
   Path root;
   private MatrixSessions sessions;
@@ -49,11 +52,24 @@ class MatrixRoomTest {
   private MatrixRoute route;
 
   @BeforeEach
-  void create() throws IOException {
+  void create(TestInfo test) throws IOException {
+    server = test.getTags().contains("plain-room") ? plainRoom() : new RoomServer();
+    phone = server.getPhone();
+    tablet = server.getTablet();
     restart();
     final MatrixSessionInput input = new MatrixSessionInput("News", "https://chat.test/proxy/chat",
         "@bot:test", "BOT", "fixture-token", "", false, ROOM, false);
     route = new MatrixRoute("team", sessions.create("team", input), ROOM);
+  }
+
+  private static RoomServer plainRoom() {
+    // RoomServer eagerly provisions four native accounts even for a plain room.
+    try (final MockedConstruction<RecipientDevice> ignored =
+        mockConstruction(RecipientDevice.class)) {
+      final RoomServer room = new RoomServer();
+      room.setEncryption("");
+      return room;
+    }
   }
 
   private void restart() {
@@ -64,8 +80,12 @@ class MatrixRoomTest {
   }
 
   @AfterEach
-  void close() {
-    server.close();
+  void close(TestInfo test) {
+    try (final RoomServer room = server) {
+      if (test.getTags().contains("plain-room")) {
+        assertThat(room.getCalls()).noneMatch(path -> path.contains("/keys/"));
+      }
+    }
   }
 
   @Test
@@ -102,8 +122,8 @@ class MatrixRoomTest {
   }
 
   @Test
+  @Tag("plain-room")
   void plainRoomShowsCaptionAndUsesJustTextWhenThereIsNoMedia() {
-    server.setEncryption("");
     final MatrixProvider provider = new MatrixProvider(transport, sessions);
     final BlogPost post = new BlogPost("team", "One\n\nTwo", Optional.empty(),
         "CA-261219-ABC234-1-", 1, "digest");
@@ -125,8 +145,8 @@ class MatrixRoomTest {
   }
 
   @Test
+  @Tag("plain-room")
   void screenshotLinksReplaceAnUnavailableOrRefusedPreview() {
-    server.setEncryption("");
     final BlogPost post = new BlogPost("team", "One", Optional.empty(),
         "CA-261219-ABC234-1-", 2, "digest");
     final Notification lead = new Notification(Notification.Event.PUBLICATION, "Title",
@@ -353,8 +373,8 @@ class MatrixRoomTest {
   }
 
   @Test
+  @Tag("plain-room")
   void plainRequiresIndependentStateMissBeforeEachPost() {
-    server.setEncryption("");
     send(DeliveryFeedback.PLAIN);
     server.setIndependentState(true);
     send(DeliveryFeedback.ROOM);
@@ -365,8 +385,8 @@ class MatrixRoomTest {
   }
 
   @Test
+  @Tag("plain-room")
   void missingRequiresAnExplicitMatrixMissOrMatchingRedaction() {
-    server.setEncryption("");
     final UUID id = UUID.randomUUID();
     final String base = """
         {"room_id":"!news:test","event_id":"$article","type":"m.room.message",
@@ -415,8 +435,8 @@ class MatrixRoomTest {
   }
 
   @Test
+  @Tag("plain-room")
   void recoversConfirmedReplyAfterCrashBeforeQueueSaveWithoutInspectingParent() {
-    server.setEncryption("");
     final UUID id = UUID.randomUUID();
     server.intercept("/event/", 200, """
         {"event_id":"$article","room_id":"!news:test","sender":"@bot:test",
@@ -434,8 +454,8 @@ class MatrixRoomTest {
   }
 
   @Test
+  @Tag("plain-room")
   void rateLimitSurvivesRestartAcrossRoomsAndHonorsBothHints() {
-    server.setEncryption("");
     server.intercept("/send/", 429, "{\"retry_after_ms\":60000}");
     final long start = System.currentTimeMillis();
     final Result result = send();
@@ -449,8 +469,8 @@ class MatrixRoomTest {
   }
 
   @Test
+  @Tag("plain-room")
   void freshRefusalAllowsParentRecheckAndReflectedCredentialsCannotBecomeReceipts() {
-    server.setEncryption("");
     final UUID id = UUID.randomUUID();
     send(DeliveryFeedback.PLAIN);
     final Notification approval = new Notification(Notification.Event.APPROVAL, "Story",

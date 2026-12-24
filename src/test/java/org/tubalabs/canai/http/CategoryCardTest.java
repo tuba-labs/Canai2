@@ -4,32 +4,47 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.categories.CategoryReview;
 import org.tubalabs.canai.board.memories.CategoryConsolidation;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 
 class CategoryCardTest extends TicketRepositoryFixture {
   @Test
-  void automaticColorSkipsUncoloredLinksAndBreaksTimestampTiesByName() {
-    final TicketId id = create().id();
-    store.categories().add(id, "Analysis", "Editor");
-    store.categories().add(id, "Testing", "Editor");
-    store.categories().add(id, "design", "Editor");
+  void automaticColorSkipsUncoloredLinksAndBreaksTimestampTiesByName() throws IOException {
+    try (final FileSystem files = InMemoryBoards.boardFiles()) {
+      checkout = Files.createDirectory(files.getPath("/board"));
+      open();
+      checkTiedColors();
+    }
+  }
+
+  private void checkTiedColors() {
+    final TicketDraft draft = new TicketDraft("Colors", "", TicketPriority.HIGH, false,
+        ENGINE, ENGINE);
+    store.register(draft, List.of("Analysis", "Testing", "design"), List.of(), List.of(),
+        "Editor");
     final BoardCardCache cards = new BoardCardCache(mock(ModelPricingService.class));
     final BoardCard card = cards.active(store).getFirst();
     final Map<String, CardColor> colors = Map.of(
         "DESIGN", CardColor.BLUE, "TESTING", CardColor.PINK);
+    assertThat(card.categories()).extracting(TicketMemoryCategoryDbo::categoryId)
+        .containsExactlyInAnyOrder("Analysis", "Testing", "design");
     assertThat(card.color(colors)).contains(CardColor.BLUE);
     final TicketMemoryCategoryDbo testing = card.categories().stream()
         .filter(link -> link.categoryId().equals("Testing")).findFirst().orElseThrow();

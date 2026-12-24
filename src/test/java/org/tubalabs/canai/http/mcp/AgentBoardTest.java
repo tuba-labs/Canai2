@@ -1,7 +1,6 @@
 package org.tubalabs.canai.http.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -16,7 +15,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -51,18 +49,27 @@ class AgentBoardTest {
       final Future<String> result = tasks.submit(() -> listener.integrate(AgentJson.encode(call)));
       assertThat(publishing.await(5, TimeUnit.SECONDS)).isTrue();
       admission.beginPreparation();
+      final CountDownLatch preparing = new CountDownLatch(1);
       final Future<Void> prepared = tasks.submit(() -> {
-        admission.awaitPrepared();
+        synchronized (admission) {
+          preparing.countDown();
+          admission.awaitPrepared();
+          assertThat(finish.getCount()).isZero();
+        }
         return null;
       });
       try {
-        assertThatThrownBy(() -> prepared.get(100, TimeUnit.MILLISECONDS))
-            .isInstanceOf(TimeoutException.class);
+        assertThat(preparing.await(2, TimeUnit.SECONDS)).isTrue();
+        // Reading status takes the monitor released by awaitPrepared while the write is pending.
+        assertThat(admission.status().aiPaused()).isTrue();
+        assertThat(prepared.isDone()).isFalse();
+        assertThat(result.isDone()).isFalse();
       } finally {
         finish.countDown();
       }
       assertThat(result.get(2, TimeUnit.SECONDS)).isEqualTo("PUBLISHED");
       prepared.get(2, TimeUnit.SECONDS);
+      assertThat(admission.status().aiPaused()).isFalse();
     }
   }
 

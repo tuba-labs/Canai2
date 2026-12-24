@@ -3,7 +3,11 @@ package org.tubalabs.canai.board.ticket.recovery;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +15,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -40,6 +45,22 @@ class TicketRecoveriesTest extends TicketRepositoryFixture {
       TicketPriority.MEDIUM, false, ENGINE, ENGINE);
   private static final TicketDraft INSPECT = FIX.toBuilder()
       .maintenance(Optional.of(new Maintenance(Maintenance.Scope.READ_ONLY, ""))).build();
+
+  private FileSystem files;
+
+  private RecoveryRequest seededFailure(boolean aiOnly) throws IOException {
+    files = Jimfs.newFileSystem(Configuration.unix());
+    store = new TicketGitRepoStorage(Files.createDirectory(files.getPath("/board")),
+        new IdGenerator(), CLOCK, () -> DEFAULTS.toBuilder().aiOnlyTesting(aiOnly).build());
+    return failure();
+  }
+
+  @AfterEach
+  void closeBoard() throws IOException {
+    if (files != null) {
+      files.close();
+    }
+  }
 
   @Test
   void concurrentRequestsPublishOneLinkedTicketAndSurviveRestart() throws Exception {
@@ -89,9 +110,7 @@ class TicketRecoveriesTest extends TicketRepositoryFixture {
   @ValueSource(booleans = {true, false})
   void testedImplementationNeedsPassingGoalsAndCurrentEnvironmentConfirmation(boolean aiOnly)
       throws IOException {
-    store = new TicketGitRepoStorage(checkout, new IdGenerator(), CLOCK,
-        () -> DEFAULTS.toBuilder().aiOnlyTesting(aiOnly).build());
-    final RecoveryRequest request = failure();
+    final RecoveryRequest request = seededFailure(aiOnly);
     final RecoveryDraft draft = RecoveryDraft.open(store, request);
     assertThat(draft.type()).isEqualTo(TicketType.IMPLEMENTATION);
     assertThat(draft.description()).doesNotContain("secret", "ADMINISTRATOR");
@@ -106,8 +125,9 @@ class TicketRecoveriesTest extends TicketRepositoryFixture {
             Optional.of("c".repeat(40))));
     blocked(request, "");
     result(id, TestResult.PASSED);
-    final String proof = status(request).confirmation().orElseThrow();
-    assertThat(status(request).message()).contains("deployment", "c".repeat(40));
+    final RecoveryStatus passed = status(request);
+    final String proof = passed.confirmation().orElseThrow();
+    assertThat(passed.message()).contains("deployment", "c".repeat(40));
     blocked(request, "");
     result(id, TestResult.FAILED);
     blocked(request, proof);
@@ -117,8 +137,8 @@ class TicketRecoveriesTest extends TicketRepositoryFixture {
   }
 
   @Test
-  void canceledRecoveryAllowsOnlyADeliberatelyReviewedReplacement() {
-    final RecoveryRequest request = failure();
+  void canceledRecoveryAllowsOnlyADeliberatelyReviewedReplacement() throws IOException {
+    final RecoveryRequest request = seededFailure(false);
     final TicketDbo recovery = register(request, INSPECT);
     final TicketDbo running = store.tickets().saveTicket(recovery.toBuilder()
         .status(TicketStatus.RUNNING).ticketSubState(Optional.of(
@@ -136,8 +156,8 @@ class TicketRecoveriesTest extends TicketRepositoryFixture {
   }
 
   @Test
-  void retryInvalidatesOpenDraft() {
-    final RecoveryRequest request = failure();
+  void retryInvalidatesOpenDraft() throws IOException {
+    final RecoveryRequest request = seededFailure(false);
     RecoveryDraft.open(store, request);
     retry(request, "");
     assertThatThrownBy(() -> register(request, FIX))

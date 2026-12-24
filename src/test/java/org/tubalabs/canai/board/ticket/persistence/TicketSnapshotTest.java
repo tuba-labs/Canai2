@@ -2,15 +2,19 @@ package org.tubalabs.canai.board.ticket.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.AbstractQueuedSynchronizer;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -39,19 +43,25 @@ class TicketSnapshotTest extends TicketRepositoryFixture {
         final Future<String> second = workers.submit(() ->
             store.readSnapshot(id, () -> store.tickets().find(id).orElseThrow().title()));
         assertThat(second.get(2, TimeUnit.SECONDS)).isEqualTo(draft.title());
-        final CountDownLatch writing = new CountDownLatch(1);
+        final CompletableFuture<Thread> writing = new CompletableFuture<>();
         writer = workers.submit(() -> {
-          writing.countDown();
-          return store.tickets().saveTicket(draft.toBuilder().title("Revised").build());
+          final TicketDbo revised = draft.toBuilder().title("Revised").build();
+          writing.complete(Thread.currentThread());
+          return store.tickets().saveTicket(revised);
         });
-        assertThat(writing.await(2, TimeUnit.SECONDS)).isTrue();
-        assertThatThrownBy(() -> writer.get(100, TimeUnit.MILLISECONDS))
-            .isInstanceOf(TimeoutException.class);
+        final Thread saving = writing.get(2, TimeUnit.SECONDS);
+        await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
+            .atMost(Duration.ofSeconds(2)).until(() -> writer.isDone()
+                || LockSupport.getBlocker(saving) instanceof AbstractQueuedSynchronizer lock
+                && lock.isQueued(saving));
+        assertThat(writer.isDone()).isFalse();
       } finally {
         finish.countDown();
       }
-      assertThat(first.get()).isEqualTo(draft.title());
-      assertThat(writer.get().title()).isEqualTo("Revised");
+      assertThat(first.get(2, TimeUnit.SECONDS)).isEqualTo(draft.title());
+      final TicketDbo saved = writer.get(2, TimeUnit.SECONDS);
+      assertThat(saved.title()).isEqualTo("Revised");
+      assertThat(store.tickets().find(id)).contains(saved);
     }
     assertThatThrownBy(() -> store.readSnapshot(id, () ->
         store.goals().add(id, 0, "Test", "Cannot write")))

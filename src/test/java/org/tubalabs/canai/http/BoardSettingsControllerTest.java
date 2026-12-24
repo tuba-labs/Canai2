@@ -22,8 +22,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.awt.image.BufferedImage;
@@ -595,6 +597,7 @@ class BoardSettingsControllerTest {
 
   @Test
   void savesCacheIntervalsIndependently(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsController controller,
       @Autowired BoardSettingsManager settings) throws Exception {
     final BoardBaseDbo board = new BoardBaseDbo("library", "Library", "git", null);
     final Path root = runtime.resolve("boards/library");
@@ -651,28 +654,35 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadTicketDefaults(board).aiOnlyTesting()).isTrue();
     assertThat(settings.loadTicketDefaults(board).editTicketDrafts()).isTrue();
     assertThat(settings.loadTicketDefaults(board).quickRegister()).isTrue();
-    mvc.perform(get(path)).andExpect(content().string(
-        containsString("name=\"quickRegister\" value=\"true\" checked")));
-    mvc.perform(get(path)).andExpect(content().string(
-        containsString("name=\"editTicketDrafts\" value=\"true\" checked")));
     assertThat(settings.loadTicketDefaults(board).aiTestsByDefault()).isFalse();
-    mvc.perform(get(path)).andExpect(content().string(
-        containsString("name=\"aiOnlyTesting\" value=\"true\" checked")));
+    assertThat(mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString()).contains(
+            "name=\"quickRegister\" value=\"true\" checked",
+            "name=\"editTicketDrafts\" value=\"true\" checked",
+            "name=\"aiOnlyTesting\" value=\"true\" checked");
     assertThat(settings.boardOverrides(board).markReadyByDefault()).isTrue();
     mvc.perform(submit(page, path).param("section", "DEFAULTS").param("runningPlacement", "invalid"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("data-active-tab=\"board-defaults\"")))
         .andExpect(content().string(containsString("value=\"next\"")));
-    for (final String invalid : List.of("0", "-1", "1.5", "9999999999")) {
-      mvc.perform(submit(page, caching).param("lessons", invalid))
-          .andExpect(status().isBadRequest())
-          .andExpect(content().string(containsString("data-active-tab=\"caching\"")));
-      mvc.perform(submit(page, caching).param("skills", invalid))
-          .andExpect(status().isBadRequest())
-          .andExpect(content().string(containsString("data-active-tab=\"caching\"")));
-      mvc.perform(submit(page, caching).param("problems", invalid))
-          .andExpect(status().isBadRequest())
-          .andExpect(content().string(containsString("data-active-tab=\"caching\"")));
+    // Render both error paths once. The template selects the caching tab from cacheError.
+    final MockMvc binding = standaloneSetup(controller).build();
+    for (final String field : List.of("lessons", "skills", "problems")) {
+      for (final String invalid : List.of("0", "-1", "1.5", "9999999999")) {
+        final boolean range = invalid.equals("0") || invalid.equals("-1");
+        final boolean render = field.equals("lessons") && (invalid.equals("0")
+            || invalid.equals("1.5"));
+        final MockMvc client = render ? mvc : binding;
+        final MvcResult result = client.perform(submit(page, caching).param(field, invalid))
+            .andExpect(status().isBadRequest())
+            .andExpect(model().attribute("cacheError", range
+                ? "Cache intervals must be at least one second."
+                : "Enter whole seconds for each cache interval.")).andReturn();
+        if (render) {
+          assertThat(result.getResponse().getContentAsString())
+              .contains("data-active-tab=\"caching\"");
+        }
+      }
     }
     assertThat(settings.boardOverrides(board).cacheSeconds()).contains(expected);
     mvc.perform(get(path)).andExpect(content().string(containsString("value=\"120\"")));

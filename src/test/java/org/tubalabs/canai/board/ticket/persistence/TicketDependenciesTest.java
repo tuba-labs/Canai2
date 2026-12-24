@@ -3,10 +3,14 @@ package org.tubalabs.canai.board.ticket.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -81,21 +85,27 @@ class TicketDependenciesTest extends TicketRepositoryFixture {
 
   @Test
   void identifiesIndirectCyclesAndAllActiveDependants() throws IOException {
-    final TicketDbo a = create();
-    final TicketDbo b = create();
-    final TicketDbo c = create();
-    final TicketDbo d = create();
-    store.edit(b.id(), edit(b, a.id()));
-    store.edit(c.id(), edit(c, b.id()));
-    store.edit(d.id(), edit(d, a.id()));
-    assertThatThrownBy(() -> store.edit(a.id(), edit(a, c.id())))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContainingAll("cycle", a.id().value(), c.id().value(), b.id().value());
-    assertThatThrownBy(() -> store.edit(a.id(), edit(a, a.id())))
-        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("itself");
-    assertThat(store.deletion().inspect(a.id()).blocker().orElseThrow())
-        .contains(b.id().value(), d.id().value());
-    assertThat(store.dependencies().list(a.id())).isEmpty();
+    try (final FileSystem files = Jimfs.newFileSystem(Configuration.unix())) {
+      checkout = Files.createDirectory(files.getPath("/board"));
+      open();
+      final TicketDbo a = create();
+      final TicketDbo b = dependingOn(a);
+      final TicketDbo c = dependingOn(b);
+      final TicketDbo d = dependingOn(a);
+      assertThatThrownBy(() -> store.edit(a.id(), edit(a, c.id())))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContainingAll("cycle", a.id().value(), c.id().value(), b.id().value());
+      assertThatThrownBy(() -> store.edit(a.id(), edit(a, a.id())))
+          .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("itself");
+      assertThat(store.deletion().inspect(a.id()).blocker().orElseThrow())
+          .contains(b.id().value(), d.id().value());
+      assertThat(store.dependencies().list(a.id())).isEmpty();
+    }
+  }
+
+  private TicketDbo dependingOn(TicketDbo parent) {
+    return store.register(draft, List.of(), List.of(), List.of(), "Reviewer", List.of(),
+        Optional.empty(), List.of(parent.id()));
   }
 
   @Test

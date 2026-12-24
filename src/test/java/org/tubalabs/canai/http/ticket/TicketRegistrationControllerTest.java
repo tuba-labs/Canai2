@@ -157,6 +157,7 @@ import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
 import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
+import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
@@ -239,8 +240,7 @@ class TicketRegistrationControllerTest {
     registerBoard("views", "Views", true);
     final String catalog = "/r/views/ticket-templates";
     final String create = "/r/views/tickets/new";
-    final MvcResult empty = mvc.perform(get(catalog)).andReturn();
-    final String saved = mvc.perform(withToken(post(catalog), empty)
+    final String saved = mvc.perform(withToken(post(catalog))
         .param("templateName", "View change").param("included", "title", "description", "goals")
         .param("title", "In view at ${url}").param("description", "Change [${detail}] at ${url}")
         .param("goals", "Open ${url} and reload ${url}")).andExpect(status().is3xxRedirection())
@@ -699,9 +699,8 @@ class TicketRegistrationControllerTest {
     registerBoard("rows", "Rows", true);
     final TicketGitRepoStorage store = all.forBoard(boards.find("rows").orElseThrow());
     final String path = "/r/rows/tickets/";
-    final MvcResult form = mvc.perform(get(path + "new")).andReturn();
     final String names = " Delta \r\n  \r\nAlpha\n Delta";
-    final MvcResult invalid = mvc.perform(submit(form, "rows").param("priority", "HIGH")
+    final MvcResult invalid = mvc.perform(submit("rows").param("priority", "HIGH")
         .param("ticketType", "SEQUENTIAL").param("title", "Catalog").param("subtasks", names))
         .andExpect(status().isBadRequest()).andReturn();
     assertThat(invalid.getResponse().getContentAsString())
@@ -927,6 +926,9 @@ class TicketRegistrationControllerTest {
     final TicketGitRepoStorage store = all.forBoard(board);
     final TicketDbo ticket = store.tickets().find(id).orElseThrow();
     assertThat(ticket.type()).isEqualTo(TicketType.MAINTENANCE);
+    assertThat(ticket.maintenance()).contains(new Maintenance(Maintenance.Scope.READ_ONLY, ""));
+    assertThat(store.goals().list(id, false)).extracting(TicketTestableGoalDbo::text)
+        .containsExactly("Backup verified");
     final String detail = path + "/" + id;
     final MvcResult editor = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
     mvc.perform(edit(post(detail + "/edit"), editor, ticket.version()).param("ready", "true")
@@ -1005,15 +1007,17 @@ class TicketRegistrationControllerTest {
     registerBoard("verification", "Verification", true);
     final BoardBaseDbo board = boards.find("verification").orElseThrow();
     final String path = "/r/verification/tickets";
-    final MvcResult form = mvc.perform(get(path + "/new")).andReturn();
-    final MvcResult saved = mvc.perform(submit(form, board.id()).param("priority", "HIGH")
-        .param("ticketType", "MAINTENANCE").param("scope", "READ_ONLY")
-        .param("goals", "Backup verified").param("title", "Check backup")).andReturn();
-    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
     final TicketGitRepoStorage store = all.forBoard(board);
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDraft draft = new TicketDraft("Check backup", "", TicketPriority.HIGH, false,
+        engine, engine).toBuilder()
+        .maintenance(Optional.of(new Maintenance(Maintenance.Scope.READ_ONLY, ""))).build();
+    final TicketDbo ticket = store.register(draft, List.of(), List.of("Backup verified"),
+        List.of(), "Reviewer");
+    final TicketId id = ticket.id();
     final UUID plan = UUID.randomUUID();
-    final TicketDbo running = store.advanceMaintenance(store.tickets().find(id).orElseThrow()
-        .toBuilder().status(TicketStatus.RUNNING).ticketSubState(Optional.of(
+    final TicketDbo running = store.advanceMaintenance(ticket.toBuilder()
+        .status(TicketStatus.RUNNING).ticketSubState(Optional.of(
             TicketStatus.RUNNING.substate().MAINTENANCE_VERIFY)).build(), plan, Phase.APPLIED,
         "Read-only inspection");
     final TicketDbo test = store.advanceMaintenance(running.toBuilder().status(TicketStatus.TEST)
@@ -1069,8 +1073,8 @@ class TicketRegistrationControllerTest {
 
     settings.saveBoardSettings(board, BoardSettingsDbo.builder().markReadyByDefault(true)
         .aiTestsByDefault(false).build());
-    mvc.perform(get(path + "/new")).andExpect(content().string(not(containsString(tests))));
     mvc.perform(get(path + "/new"))
+        .andExpect(content().string(not(containsString(tests))))
         .andExpect(content().string(containsString(ready)))
         .andExpect(content().string(not(containsString(skip))));
     final String detail = path + "/" + id.value();
@@ -3582,9 +3586,8 @@ class TicketRegistrationControllerTest {
   @Test
   void rejectsAReferenceWithoutItsAttachment(@Autowired MockMvc mvc) throws Exception {
     registerBoard("missing-file", "Missing file", true);
-    final MvcResult page = mvc.perform(get("/r/missing-file/tickets/new")).andReturn();
     final String goal = "Verify ${attachment:" + UUID.randomUUID() + "}";
-    mvc.perform(submit(page, "missing-file").param("title", "Keep the reference")
+    mvc.perform(submit("missing-file").param("title", "Keep the reference")
             .param("priority", "MEDIUM").param("goals", goal))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString(goal)))
@@ -4335,8 +4338,7 @@ class TicketRegistrationControllerTest {
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
       throws Exception {
     registerBoard("unknown", "Unknown", true);
-    final MvcResult page = mvc.perform(get("/r/unknown/tickets/new")).andReturn();
-    mvc.perform(submit(page, "unknown").param("title", "Keep the draft")
+    mvc.perform(submit("unknown").param("title", "Keep the draft")
             .param("priority", "HIGH").param("categoryIds", "Other board category")
             .param("designEngine.harness", "unknown")
             .param("implementationEngine.effort", "unknown"))
@@ -4353,9 +4355,8 @@ class TicketRegistrationControllerTest {
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
       throws Exception {
     registerBoard("validation", "Validation", true);
-    final MvcResult page = mvc.perform(get("/r/validation/tickets/new")).andReturn();
     mvc.perform(withToken(multipart("/r/validation/tickets")
-            .file(new MockMultipartFile("attachments", "retry.txt", null, new byte[]{1})), page)
+            .file(new MockMultipartFile("attachments", "retry.txt", null, new byte[]{1})))
             .param("title", "Two\nlines").param("priority", "INVALID").param("ready", "true")
             .param("skipDesign", "true")
             .param("branchSuffix", "x".repeat(51))
@@ -4378,8 +4379,7 @@ class TicketRegistrationControllerTest {
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
       throws Exception {
     registerBoard("repeat", "Repeat", true);
-    final MvcResult page = mvc.perform(get("/r/repeat/tickets/new")).andReturn();
-    final MvcResult saved = mvc.perform(submit(page, "repeat").param("title", "Save as To do")
+    final MvcResult saved = mvc.perform(submit("repeat").param("title", "Save as To do")
             .param("priority", "LOW").param("skipDesign", "true").param("registerAnother", "true"))
         .andExpect(redirectedUrl("/r/repeat/tickets/new"))
         .andReturn();
@@ -4431,8 +4431,7 @@ class TicketRegistrationControllerTest {
   @Test
   void preservesTheDraftWhenStorageIsUnavailable(@Autowired MockMvc mvc) throws Exception {
     registerBoard("offline", "Offline", false);
-    final MvcResult page = mvc.perform(get("/r/offline/tickets/new")).andReturn();
-    mvc.perform(submit(page, "offline").param("title", "Keep this title").param("priority", "HIGH")
+    mvc.perform(submit("offline").param("title", "Keep this title").param("priority", "HIGH")
             .param("designEngine.harness", "codex").param("implementationEngine.harness", "codex")
             .param("description", "Keep this description."))
         .andExpect(status().isInternalServerError())
@@ -4452,6 +4451,10 @@ class TicketRegistrationControllerTest {
   private static TicketService services(BoardBaseService boards, BoardTicketManager all, String id)
       throws IOException {
     return all.forBoard(boards.find(id).orElseThrow()).tickets();
+  }
+
+  private static MockHttpServletRequestBuilder submit(String board) {
+    return withToken(post("/r/{id}/tickets", board));
   }
 
   private static MockHttpServletRequestBuilder submit(MvcResult page, String board) {
@@ -4482,6 +4485,11 @@ class TicketRegistrationControllerTest {
     return withToken(request, page)
         .param("version", Long.toString(version)).param("childrenRevision", revision)
         .param("title", "Edited title").param("description", "Edited text").param("priority", "HIGH");
+  }
+
+  private static MockHttpServletRequestBuilder withToken(MockHttpServletRequestBuilder request) {
+    final MockHttpSession session = new MockHttpSession();
+    return request.session(session).param("ticketToken", FormToken.forSession(session));
   }
 
   private static MockHttpServletRequestBuilder withToken(MockHttpServletRequestBuilder request,
