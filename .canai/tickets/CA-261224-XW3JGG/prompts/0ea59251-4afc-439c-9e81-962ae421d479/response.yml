@@ -1,0 +1,20 @@
+ticketId: "CA-261224-XW3JGG"
+id: "0ea59251-4afc-439c-9e81-962ae421d479"
+successfullyCalled: true
+timestamp: "2026-12-24T03:45:50.640114Z"
+tokenUse:
+  inputTokens: 11835769
+  cachedInputTokens: 11722470
+  outputTokens: 16698
+sessionId: "01a2a613-5831-7e23-bd50-ff43760c7659"
+timing:
+  elapsedMs: 1335656
+  testMs: 464606
+  commandMs: 45438
+  modelMs: 619607
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "6.26330000"
