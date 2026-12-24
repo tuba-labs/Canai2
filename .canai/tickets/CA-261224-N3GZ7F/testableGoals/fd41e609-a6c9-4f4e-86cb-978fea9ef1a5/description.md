@@ -1,0 +1,1 @@
+Each finding is reviewable with supporting evidence and the decision it clarifies. Only approval adds it to Product knowledge. Rejection leaves the catalog unchanged. No Lessons, categories or instruction edits are created.

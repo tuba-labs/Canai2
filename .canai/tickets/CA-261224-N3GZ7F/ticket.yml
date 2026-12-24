@@ -1,0 +1,22 @@
+id: "CA-261224-N3GZ7F"
+version: 1
+title: "Add “Discover domain knowledge about this category” to the category editor"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-24T18:43:51.6577096Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
