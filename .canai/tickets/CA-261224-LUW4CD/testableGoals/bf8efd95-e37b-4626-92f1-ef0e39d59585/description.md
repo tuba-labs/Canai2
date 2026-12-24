@@ -1,0 +1,1 @@
+Written verification is required even when images are supplied.

@@ -1,0 +1,1 @@
+Resuming an interrupted batch preserves previously recorded images without duplication.

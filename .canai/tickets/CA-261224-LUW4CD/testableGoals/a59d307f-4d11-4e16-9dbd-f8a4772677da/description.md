@@ -1,0 +1,1 @@
+Images are available as soon as the attempt is recorded, including while the parent ticket is running, paused or awaiting input.

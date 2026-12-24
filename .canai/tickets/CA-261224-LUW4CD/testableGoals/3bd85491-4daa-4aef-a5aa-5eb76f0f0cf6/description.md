@@ -1,0 +1,1 @@
+Archived tickets retain their subtask verification images.

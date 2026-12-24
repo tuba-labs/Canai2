@@ -1,0 +1,1 @@
+Subtask verification images are excluded from automatic development blog publication.
