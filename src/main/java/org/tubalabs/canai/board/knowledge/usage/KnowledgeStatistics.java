@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.knowledge.usage;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,6 +14,8 @@ import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 
@@ -22,6 +25,22 @@ public final class KnowledgeStatistics {
 
   public KnowledgeStatistics(Path board) throws IOException {
     files = new UsageFiles(board);
+  }
+
+  /** Finish interrupted exchanges before Git stages or replaces board history. */
+  public static <T> T checkpoint(Path board, IoSupplier<T> operation) throws IOException {
+    return new UsageFiles(board).exclusive(operation);
+  }
+
+  /** Always acquire ticket ownership before usage ownership when consulting prompt history. */
+  public static void migrate(TicketGitRepoStorage tickets) throws IOException {
+    final UsageFiles history = new UsageFiles(tickets.checkout());
+    if (!tickets.checkpoint(() -> history.exclusive(() -> {
+      history.migrate(tickets);
+      return true;
+    }))) {
+      throw new IOException("Board busy during knowledge usage migration.");
+    }
   }
 
   public void observe(KnowledgeVersion pin, Set<UUID> supplied, TicketPromptRequestDbo request,
@@ -37,20 +56,32 @@ public final class KnowledgeStatistics {
     final UsageReport report = new UsageReport(supplied, response
         .filter(TicketPromptResponseDbo::successfullyCalled)
         .flatMap(reply -> UsageReport.parse(reply.message(), pin.snapshot())));
-    for (final UUID entry : report.entries()) {
-      final EntryVersionDbo text = text(pin.snapshot(), entry);
-      files.record(text, new ObservationDbo(entry, text.version(), request.ticketId(),
-          request.id(), request.type(), response.flatMap(TicketPromptResponseDbo::usedEngine)
-              .orElse(request.requestedEngine()), request.timestamp(),
-          response.map(TicketPromptResponseDbo::timestamp), report.result(entry)));
-    }
+    files.exclusive(() -> {
+      final Map<UUID, List<ObservationDbo>> categories = new LinkedHashMap<>();
+      for (final UUID entry : report.entries()) {
+        final UsageCategory category = UsageCategory.resolve(pin, entry);
+        files.retain(category.text());
+        final ObservationDbo row = new ObservationDbo(entry, category.text().version(),
+            request.ticketId(), request.id(), request.type(),
+            response.flatMap(TicketPromptResponseDbo::usedEngine)
+                .orElse(request.requestedEngine()),
+            request.timestamp(), response.map(TicketPromptResponseDbo::timestamp),
+            report.result(entry));
+        categories.computeIfAbsent(category.owner(), ignored -> new ArrayList<>()).add(row);
+      }
+      files.record(new ObservationBatchDbo(categories));
+      return null;
+    });
   }
 
   public void rate(KnowledgeSnapshot snapshot, UUID review, Map<UUID, Integer> ratings)
       throws IOException {
-    for (final Map.Entry<UUID, Integer> rating : ratings.entrySet()) {
-      files.rate(text(snapshot, rating.getKey()), review, rating.getValue());
-    }
+    files.exclusive(() -> {
+      for (final Map.Entry<UUID, Integer> rating : ratings.entrySet()) {
+        files.rate(text(snapshot, rating.getKey()), review, rating.getValue());
+      }
+      return null;
+    });
   }
 
   private static EntryVersionDbo text(KnowledgeSnapshot snapshot, UUID entry) {
@@ -60,12 +91,7 @@ public final class KnowledgeStatistics {
   }
 
   public List<VersionStatistics> compare(EntryVersionDbo current) throws IOException {
-    final List<VersionStatistics> versions = new ArrayList<>();
-    versions.add(files.statistics(current));
-    for (final EntryVersionDbo previous : files.previous(current)) {
-      versions.add(files.statistics(previous));
-    }
-    return List.copyOf(versions);
+    return files.exclusive(() -> files.compare(current));
   }
 
   /** Keep superseded text even if it never reached a prompt or a review. */
