@@ -19,12 +19,17 @@ public record MemorySuggestionDbo(
     @NonNull Optional<KnowledgeOrigin> origin,
     @NonNull Optional<String> summary,
     UUID entryId,
-    boolean lesson) {
+    boolean lesson,
+    Optional<Evidence> evidence) {
+
+  public record Evidence(String category, String quote, String source, String justification) {
+  }
 
   public MemorySuggestionDbo(UUID id, long sequence, Optional<TicketId> ticket,
       MemoryProposal proposal, Optional<Publication> publication, Optional<Decision> decision,
       Optional<KnowledgeOrigin> origin, Optional<String> summary, UUID entryId) {
-    this(id, sequence, ticket, proposal, publication, decision, origin, summary, entryId, false);
+    this(id, sequence, ticket, proposal, publication, decision, origin, summary, entryId, false,
+        Optional.empty());
   }
 
   public MemorySuggestionDbo(UUID id, long sequence, Optional<TicketId> ticket,
@@ -34,6 +39,7 @@ public record MemorySuggestionDbo(
   }
 
   public MemorySuggestionDbo {
+    evidence = evidence == null ? Optional.empty() : evidence;
     if (entryId == null) {
       entryId = MemoryDbo.entryId(proposal.filename());
     }

@@ -52,6 +52,9 @@ public class PromptTemplates {
 
   public static PromptTemplate validate(PromptType type, Origin origin, String text) {
     final PromptTemplate template = new PromptTemplate(type, origin, text);
+    if (type == PromptType.PRODUCT_DISCOVERY && !template.variables().contains("productScope")) {
+      throw new IllegalArgumentException("Product discovery requires ${productScope}.");
+    }
     if (type == PromptType.KNOWLEDGE_AUDIT && !template.variables().contains("auditEntries")) {
       throw new IllegalArgumentException("Auditing knowledge requires ${auditEntries}.");
     }
