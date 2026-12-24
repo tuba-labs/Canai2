@@ -1,0 +1,9 @@
+ticketId: "CA-261224-HCN7C5"
+id: "e4a41873-3031-389c-8e95-51539ece2d9c"
+source: "e83cd5053589ab59d9c71b623c07a1e728c92381"
+inputs:
+  sourceBranch: "canai/CA-261224-HCN7C5"
+  source: "e83cd5053589ab59d9c71b623c07a1e728c92381"
+  targetBranch: "test"
+  target: "ca32bbab7b4893da4c489096c9946014de932af4"
+publicationIteration: 1
