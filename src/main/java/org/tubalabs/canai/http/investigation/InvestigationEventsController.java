@@ -1,5 +1,6 @@
 package org.tubalabs.canai.http.investigation;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -20,10 +21,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Signal;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.http.LiveViews;
 
 @RestController
 @RequiredArgsConstructor
@@ -34,6 +38,9 @@ class InvestigationEventsController {
   private final InvestigationAccess investigations;
   private final InvestigationStream stream;
   private final InvestigationView view;
+  private final RestartAdmission admission;
+  private final LiveViews views;
+  private final BoardTicketManager tickets;
 
   /** A short read for browsers that cannot share a worker. */
   @GetMapping("/r/{id}/investigations/{key}/snapshot")
@@ -53,17 +60,28 @@ class InvestigationEventsController {
   }
 
   @GetMapping(value = "/investigation-events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-  SseEmitter events(@RequestParam List<String> watch) throws IOException {
+  SseEmitter events(@RequestParam List<String> watch, HttpServletRequest request)
+      throws IOException {
     if (!startup.ready()) {
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
     }
     if (watch.isEmpty() || watch.size() > 64) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
-    final Map<String, InvestigationFeed> feeds = new LinkedHashMap<>();
+    final boolean live = "1".equals(request.getParameter("live"));
+    final Map<String, StreamFeed> feeds = new LinkedHashMap<>();
     final List<String> missing = new ArrayList<>();
     for (final String key : new LinkedHashSet<>(watch)) {
       final int split = key.indexOf('/');
+      if (live && split < 0 && key.indexOf(':') > 0 && !key.endsWith(":")) {
+        try {
+          feeds.put(key, new DisplayFeed(tickets.changes(), admission,
+              views.subscribe(key, request.getContextPath())));
+        } catch (final IOException | IllegalArgumentException | NoSuchElementException e) {
+          missing.add(key);
+        }
+        continue;
+      }
       if (split < 1) {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
       }
@@ -71,7 +89,7 @@ class InvestigationEventsController {
         final UUID chat = UUID.fromString(key.substring(split + 1));
         final BoardBaseDbo board = boards.find(key.substring(0, split)).orElseThrow();
         if (investigations.exists(board, chat)) {
-          feeds.put(key, investigations.feed(board, chat));
+          feeds.put(key, stream.conversation(investigations.feed(board, chat), live));
         } else {
           missing.add(key);
         }

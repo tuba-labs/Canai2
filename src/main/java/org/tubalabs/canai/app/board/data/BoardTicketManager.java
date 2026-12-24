@@ -5,6 +5,8 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +42,12 @@ public class BoardTicketManager {
   private final Map<Path, TicketGitRepoStorage> stores = new HashMap<>();
   private final Map<BoardBaseDbo, TicketGitRepoStorage> opened = new ConcurrentHashMap<>();
 
+  private final DisplayChanges changes = new DisplayChanges();
+
+  public DisplayChanges changes() {
+    return changes;
+  }
+
   @EventListener(OwnershipAcquired.class)
   synchronized void discardStores() {
     opened.clear();
@@ -48,6 +56,11 @@ public class BoardTicketManager {
 
   Map<BoardBaseDbo, TicketGitRepoStorage> opened() {
     return Map.copyOf(opened);
+  }
+
+  /** Check freshness without building a repository facade or opening an unseen board. */
+  public Optional<UUID> displayRevision(BoardBaseDbo board) {
+    return Optional.ofNullable(opened.get(board)).map(TicketGitRepoStorage::displayRevision);
   }
 
   public TicketGitRepoStorage display(BoardBaseDbo board) throws IOException {
@@ -66,6 +79,7 @@ public class BoardTicketManager {
     final TicketGitRepoStorage opened = new TicketGitRepoStorage(checkout, ids, Clock.systemUTC(),
         () -> settings.loadTicketDefaults(board), documents, (requested, actual, usage) ->
             new TicketCostEstimator(pricing).estimate(requested, actual, usage));
+    opened.onDisplayChange(changes::signal);
     opened.resolveCategoriesWith(memories.forBoard(board));
     opened.allowYoloWhen(() -> settings.yolo(board).enabled());
     opened.onTestingChange(new ReportCapture(board, settings, opened)::record,

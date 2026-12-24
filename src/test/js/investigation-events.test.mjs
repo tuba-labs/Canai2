@@ -18,7 +18,9 @@ function browser() {
       streams.push(this);
     }
     addEventListener(type, handler) { this.handlers[type] = handler; }
-    send(type, key, data) { this.handlers[type]({ data: JSON.stringify({ key, data }) }); }
+    send(type, key, data, revision) {
+      this.handlers[type]({ data: JSON.stringify({ key, data, revision }) });
+    }
     close() { this.closed = true; }
   }
   runInNewContext(readFileSync(script, "utf8"), {
@@ -254,4 +256,37 @@ test("a browser without shared workers reads a short snapshot and stops on page 
   const [url, options] = request.mock.calls[0].arguments;
   assert.ok(url.pathname.endsWith("/r/board/investigations/chat/snapshot"));
   assert.ok(options.signal.aborted);
+});
+
+test("all live views share a stream and require an ordered init on reconnect", () => {
+  const { tab, flush } = browser();
+  const keys = ["nav:all", "board:a", "progress:a", "repair:a:id", "review:a", "a/chat"];
+  const tabs = keys.map(tab);
+  const source = flush();
+  assert.deepEqual(source.keys, keys);
+  keys.forEach(key => source.send("init", key, "initial", 1));
+  source.send("update", "board:a", "new", 2);
+  source.send("update", "board:a", "stale", 2);
+  assert.deepEqual(tabs[1].messages.map(m => m.data), ["initial", "new"]);
+  assert.equal(tabs[5].messages[0].type, "conversation");
+  source.send("update", "board:a", "gap", 4);
+  const next = flush();
+  assert.ok(source.closed);
+  next.send("init", "board:a", "restored", 1);
+  source.send("update", "board:a", "old", 3);
+  assert.deepEqual(tabs[1].messages.map(m => m.data), ["initial", "new", undefined, "restored"]);
+});
+
+test("a transcript delta preserves the prefix and replaces revised turns for late joiners", () => {
+  const { tab, flush } = browser();
+  const key = "board/chat";
+  const first = tab(key);
+  const source = flush();
+  source.send("init", key, { revision: "a", history: ["first", "pending"] });
+  source.send("transcript", key, {
+    base: "a", prefix: 1, tail: { revision: "b", history: ["approved", "reply"] }
+  });
+  const expected = { revision: "b", history: ["first", "approved", "reply"] };
+  assert.deepEqual(first.messages.at(-1).data, expected);
+  assert.deepEqual(tab(key).messages[0].data, expected);
 });

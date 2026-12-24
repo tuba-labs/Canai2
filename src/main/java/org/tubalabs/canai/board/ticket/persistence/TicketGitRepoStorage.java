@@ -287,6 +287,14 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         pricing, new TicketBoard(board, defaults, documents, board.cache.view()), this);
   }
 
+  public void onDisplayChange(Runnable signal) {
+    board.cache.changed = signal;
+  }
+
+  public UUID displayRevision() {
+    return (board.view == null ? board.cache.view() : board.view).revision();
+  }
+
   public boolean historyLoaded() {
     return (board.view == null ? board.cache.view() : board.view).loaded();
   }

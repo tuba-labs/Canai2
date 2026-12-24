@@ -6,17 +6,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 
 /** One immutable publication. Only history queries need both indexes. */
 record PublishedTickets(Map<TicketId, CachedTicket> active, Map<TicketId, CachedTicket> archive,
-                        Set<TicketId> unavailable, TicketPointers pointers, boolean loaded) {
+                        Set<TicketId> unavailable, TicketPointers pointers, boolean loaded,
+                        UUID revision) {
   private static final Comparator<TicketId> ORDER = Comparator.comparing(TicketId::value);
 
   static PublishedTickets empty() {
-    return new PublishedTickets(Map.of(), Map.of(), Set.of(), TicketPointers.EMPTY, false);
+    return new PublishedTickets(Map.of(), Map.of(), Set.of(), TicketPointers.EMPTY, false,
+        UUID.randomUUID());
   }
 
   CachedTicket get(TicketId id) {

@@ -169,7 +169,8 @@ class BoardConnectionTest {
         .andExpect(content().string(containsString("name=\"ticket_goes_manual_test\"")))
         .andExpect(content().string(containsString("id=\"board-poll-warning\"")))
         .andExpect(content().string(containsString("No tickets running")))
-        .andExpect(content().string(containsString("aria-current=\"page\">Team board")))
+        .andExpect(content().string(containsString(
+            "aria-current=\"page\"><span class=\"board-name\">Team board")))
         .andExpect(content().string(containsString("aria-label=\"Add board\"")));
 
     final String stream = mvc.perform(post("/boards").session(session)
@@ -186,7 +187,8 @@ class BoardConnectionTest {
     assertThat(boards.find("review")).isPresent();
     mvc.perform(get("/r/team-board/"))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("aria-current=\"page\">Team board")))
+        .andExpect(content().string(containsString(
+            "aria-current=\"page\"><span class=\"board-name\">Team board")))
         .andExpect(content().string(containsString("href=\"/r/review/\"")))
         .andExpect(content().string(containsString("aria-label=\"Actions for Review\"")))
         .andExpect(content().string(containsString("popovertarget=\"actions-review\"")))

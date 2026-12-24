@@ -12,7 +12,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-/** One emitter per browser stream, with independently progressing investigation feeds. */
+/** One emitter per browser stream, with independently progressing subscriptions. */
 @Component
 @RequiredArgsConstructor
 final class InvestigationStream {
@@ -39,12 +39,16 @@ final class InvestigationStream {
       snapshot.complete();
       return snapshot;
     }
-    final SseEmitter emitter = open(Map.of("", feed), List.of());
+    final SseEmitter emitter = open(Map.of("", conversation(feed, false)), List.of());
     emitter.onCompletion(counter::release);
     return emitter;
   }
 
-  synchronized SseEmitter open(Map<String, InvestigationFeed> feeds, List<String> missing)
+  StreamFeed conversation(InvestigationFeed feed, boolean live) {
+    return (emitter, key, connected) -> feed.follow(view, emitter, key, connected, live);
+  }
+
+  synchronized SseEmitter open(Map<String, StreamFeed> feeds, List<String> missing)
       throws IOException {
     final SseEmitter emitter = new SseEmitter(0L);
     if (closing) {
@@ -64,7 +68,7 @@ final class InvestigationStream {
     final AtomicInteger remaining = new AtomicInteger(feeds.size());
     feeds.forEach((key, feed) -> Thread.startVirtualThread(() -> {
       try {
-        feed.follow(view, emitter, key, () -> clients.contains(emitter));
+        feed.follow(emitter, key, () -> clients.contains(emitter));
       } catch (final InterruptedException e) {
         Thread.currentThread().interrupt();
       } catch (final IOException | IllegalStateException disconnected) {

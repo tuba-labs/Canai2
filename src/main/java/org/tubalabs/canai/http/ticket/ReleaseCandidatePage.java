@@ -11,7 +11,7 @@ import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.http.FormToken;
 
-final class ReleaseCandidatePage {
+public final class ReleaseCandidatePage {
   private ReleaseCandidatePage() {
   }
 
@@ -35,7 +35,7 @@ final class ReleaseCandidatePage {
     return ticket.status() == TicketStatus.RUNNING ? captured(page, store, ticket.id()) : page;
   }
 
-  static ModelAndView captured(ModelAndView page, TicketGitRepoStorage store, TicketId id) {
+  public static ModelAndView captured(ModelAndView page, TicketGitRepoStorage store, TicketId id) {
     page.addObject("candidate", id.value());
     store.releases().active().filter(ticket -> ticket.id().equals(id))
         .flatMap(ticket -> new ReleaseReview(store).active(ticket, store.releases().members(id)))
@@ -43,7 +43,7 @@ final class ReleaseCandidatePage {
     return page;
   }
 
-  static ModelAndView pending(ModelAndView page, TicketGitRepoStorage store) {
+  public static ModelAndView pending(ModelAndView page, TicketGitRepoStorage store) {
     return page.addObject("releaseReview", new ReleaseReview(store).pending())
         .addObject("activeRelease", store.releases().active().orElse(null));
   }

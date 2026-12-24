@@ -8,11 +8,26 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Signal;
+import org.tubalabs.canai.http.investigation.InvestigationView.Snapshot;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 
 @Slf4j
 record InvestigationFeed(BoardBaseDbo board, InvestigationRoom room) {
   private record Update(String key, Object data) {
+  }
+
+  /** A retry or review can also change an earlier turn. Replace from the first difference. */
+  private record Transcript(String base, int prefix, Snapshot tail) {
+    static Transcript between(Snapshot previous, Snapshot current) {
+      int prefix = 0;
+      final int limit = Math.min(previous.history().size(), current.history().size());
+      while (prefix < limit
+          && previous.history().get(prefix).equals(current.history().get(prefix))) {
+        prefix++;
+      }
+      return new Transcript(previous.revision(), prefix, current.toBuilder()
+          .history(current.history().subList(prefix, current.history().size())).build());
+    }
   }
 
   static void unavailable(SseEmitter emitter, String key) throws IOException {
@@ -27,11 +42,13 @@ record InvestigationFeed(BoardBaseDbo board, InvestigationRoom room) {
   }
 
   /** Reconnect from a full transcript. Later events only carry what changed. */
-  void follow(InvestigationView view, SseEmitter emitter, String key, BooleanSupplier connected)
+  void follow(InvestigationView view, SseEmitter emitter, String key, BooleanSupplier connected,
+      boolean live)
       throws IOException, InterruptedException {
     long seen = -1;
     long snapshot = -1;
     long revision = -1;
+    Snapshot previous = null;
     HarnessProgress progress = null;
     while (connected.getAsBoolean()) {
       final Signal update;
@@ -52,7 +69,13 @@ record InvestigationFeed(BoardBaseDbo board, InvestigationRoom room) {
         emitter.send(SseEmitter.event().comment("keepalive"));
       } else if (update.chat().isPresent()) {
         snapshot = update.snapshot();
-        send(emitter, key, "conversation", view.snapshot(board, update));
+        final Snapshot current = view.snapshot(board, update);
+        if (live && previous != null) {
+          send(emitter, key, "transcript", Transcript.between(previous, current));
+        } else {
+          send(emitter, key, live ? "init" : "conversation", current);
+        }
+        previous = current;
       }
       // Preserve incremental events for existing consumers even when history also changed.
       if (update.version() != seen && (update.chat().isEmpty()

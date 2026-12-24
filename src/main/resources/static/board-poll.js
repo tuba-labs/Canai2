@@ -9,6 +9,7 @@ import { setupTicketFilter } from "./board-filter.js";
 import { investigationColumn } from "./investigation-visibility.js";
 import { boardNotifications } from "./notification-events.js";
 import { setupSounds } from "./notification-sounds.js";
+import { watchView } from "./live-view.js";
 
 const board = document.querySelector("main[data-board-id]");
 updateProgressTitles(board);
@@ -53,6 +54,7 @@ board.addEventListener("click", async event => {
     deploying = false;
     // Even a failed submission may have changed both the button and the server state.
     delete board.dataset.boardRevision;
+    live.reconnect();
   }
 });
 
@@ -98,9 +100,25 @@ function restoreCards(next) {
   }
 }
 
-async function updateBoard(html, current) {
+function replacementFocus(page) {
+  const active = document.activeElement;
+  if (!board.contains(active)) return;
+  if (active.id) return page.getElementById(active.id);
+  const card = active.closest("[data-board-card]");
+  const scope = card || active.closest("details[id], [id], [data-stage]");
+  if (!scope) return;
+  const next = card ? page.querySelector('[data-board-card="' + card.dataset.boardCard + '"]')
+    : scope.id ? page.getElementById(scope.id)
+    : page.querySelector('[data-stage="' + scope.dataset.stage + '"]');
+  return Array.from(next?.querySelectorAll(active.localName) || []).find(item =>
+    item.name === active.name && item.href === active.href && item.type === active.type &&
+    (item.type === "checkbox" || item.value === active.value) &&
+    item.getAttribute("aria-label") === active.getAttribute("aria-label"));
+}
+
+async function updateBoard(html, current, sourceInstance) {
   const page = new DOMParser().parseFromString(html, "text/html");
-  const instance = page.getElementById("restart-notice")?.dataset.instance;
+  const instance = sourceInstance ?? page.getElementById("restart-notice")?.dataset.instance;
   const currentInstance = () => current() &&
     instance === document.getElementById("restart-notice").dataset.instance;
   if (!currentInstance()) throw new Error("Board instance changed");
@@ -114,11 +132,21 @@ async function updateBoard(html, current) {
   }
 
   restoreCards(next);
-  if (!await applyTicketFilter(next, currentInstance) || !currentInstance()) return;
+  if (sourceInstance) {
+    const token = board.querySelector("[name=ticketToken]")?.value;
+    for (const field of next.querySelectorAll("[name=ticketToken]")) field.value = token || "";
+    const lens = board.querySelector('[aria-label="CBM Lens"]');
+    if (lens) next.querySelector(".board-project-actions")?.prepend(lens.cloneNode(true));
+  }
+  // A local keystroke can supersede a filter worker. Finish this delta with the new filter
+  // before applying the next one, which may reference cards introduced here.
+  while (currentInstance() && !await applyTicketFilter(next, currentInstance)) {
+    if (!sourceInstance) return;
+  }
+  if (!currentInstance()) return;
   applyRunningVisibility(next);
-  const focused = document.activeElement.id;
-  const candidateFocused = document.activeElement.matches("#candidate-filter input");
-  const ticketMenu = document.activeElement.closest(".ticket-menu");
+  const focused = document.activeElement;
+  const replacement = replacementFocus(page);
   for (const details of board.querySelectorAll("details[open]")) {
     const replacement = page.getElementById(details.id);
     if (replacement) replacement.open = true;
@@ -134,19 +162,13 @@ async function updateBoard(html, current) {
     else if (!current.isEqualNode(replacement)) current.replaceWith(replacement);
   }
   refreshWhip();
-  if (candidateFocused) {
-    board.querySelector("#candidate-filter input:checked")?.focus({ preventScroll: true });
-  } else if (ticketMenu || focused.startsWith("retry-") ||
-      ["running-toggle", "toggle-investigations", "whip-toggle", "deploy-now",
-        "quick-register"]
-        .includes(focused)) {
-    document.getElementById(focused)?.focus({ preventScroll: true });
-  }
+  if (!focused.isConnected) replacement?.focus({ preventScroll: true });
   board.dataset.boardRevision = next.dataset.boardRevision || "";
   successfulRead();
 }
 
 async function refresh() {
+  if (!live.polling()) return updateProgressTitles(board, Date.now());
   if (pending || restarting() || deploying) {
     updateWarning();
     return;
@@ -156,7 +178,8 @@ async function refresh() {
   pending = request;
   const timeout = setTimeout(() => request.abort(new DOMException("Board timeout", "TimeoutError")),
     interval - 500);
-  const current = () => pending === request && !restarting();
+  const polling = live.fallback();
+  const current = () => pending === request && !restarting() && polling();
   let response;
   try {
     const revision = board.dataset.boardRevision;
@@ -191,9 +214,24 @@ function cancelRead() {
   pending = null;
 }
 
+const creation = new URLSearchParams(window.location.search).get("creation");
+let rendering;
+const live = watchView("board:" + board.dataset.boardId + (creation ? ":" + creation : ""),
+  (data, init, current) => {
+    if (init) {
+      cancelRead();
+      rendering = Promise.resolve();
+    }
+    rendering = rendering.then(() => {
+      if (current() && !deploying && !restarting()) {
+        return updateBoard(data.html, () => current() && !deploying && !restarting(), data.instance);
+      }
+    });
+    return rendering;
+  });
 window.addEventListener("canai-restarting", cancelRead);
 window.addEventListener("canai-connected", () => {
   cancelRead();
-  refresh();
+  if (typeof SharedWorker !== "function") refresh();
 });
 window.setInterval(refresh, interval);

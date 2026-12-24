@@ -40,6 +40,7 @@ import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress.Estimate;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
 import org.tubalabs.canai.board.memories.MemorySuggestionService.Counts;
@@ -103,6 +104,40 @@ class BoardController {
         boards.find(id).orElseThrow(
             () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board")));
     final BoardBaseDbo board = overview.board();
+    describe(overview, model, creation);
+    try {
+      final BoardPlacement placement = placement(board);
+      final Optional<BoardSettingsDbo> preferences = overview.settings();
+      showTickets(board, placement, model, creation,
+          hooks.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch)),
+          preferences.map(BoardSettingsDbo::aiOnlyTesting).orElse(false),
+          progress.forBoard(id), reviewCounts(board, model), memories.categoryColors(board));
+      model.addAttribute("ticketToken", FormToken.forSession(session));
+    } catch (final IOException | TicketStorageException e) {
+      log.error("Could not list tickets for board {}", id, e);
+      model.addAttribute("ticketLoadError", true);
+    }
+    return "board/index";
+  }
+
+  boolean current(BoardBaseDbo board, BoardPlacement.Revision revision) {
+    return tickets.displayRevision(board).filter(revision.tickets()::equals).isPresent()
+        && dependencies.displayRevision(revision.checkout()).equals(revision.proofs())
+        && workers(board).equals(revision.workers());
+  }
+
+  private Set<TicketId> workers(BoardBaseDbo board) {
+    return activity.map(engine -> engine.activeTickets(board.id())).orElseGet(Set::of);
+  }
+
+  BoardPlacement placement(BoardBaseDbo board) throws IOException {
+    final TicketGitRepoStorage store = tickets.display(board);
+    return new BoardPlacement(store, dependencies.display(board, store), workers(board));
+  }
+
+  private void describe(Overview overview, Model model, Optional<UUID> creation) {
+    final BoardBaseDbo board = overview.board();
+    final String id = board.id();
     model.addAttribute("board", board);
     try {
       model.addAttribute("ticketTemplates", templates.list(board));
@@ -149,26 +184,42 @@ class BoardController {
         .orElse("testing"));
     model.addAttribute("intellijUrl", "jetbrains://open/project?git_url="
         + URLEncoder.encode(board.gitPath(), StandardCharsets.UTF_8));
-    try {
-      final TicketGitRepoStorage repository = tickets.display(board);
-      model.addAttribute("ticketDataStale", repository.displayStale());
-      showTickets(board, repository, model, creation,
-          hooks.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch)),
-          preferences.map(BoardSettingsDbo::aiOnlyTesting).orElse(false));
-      model.addAttribute("ticketActions", actions);
-      model.addAttribute("ticketToken", FormToken.forSession(session));
-      model.addAttribute("priorities", TicketPriority.values());
-    } catch (final IOException | TicketStorageException e) {
-      log.error("Could not list tickets for board {}", id, e);
-      model.addAttribute("ticketLoadError", true);
-    }
-    return "board/index";
   }
 
-  private void showTickets(BoardBaseDbo board, TicketGitRepoStorage repository, Model model,
-      Optional<UUID> creation, ManualTestHookCoverage.Display covered, boolean aiOnlyTesting) {
+  record Inputs(BoardPlacement.Revision placement, Map<String, Object> overview,
+                ManualTestHookCoverage.Display coverage, Map<String, Estimate> estimates,
+                Map<String, CardTint> colors, boolean aiOnly, long pricing) {
+  }
+
+  Inputs live(Overview overview, BoardPlacement placement, Model model, Optional<UUID> creation,
+      Inputs previous) {
+    final BoardBaseDbo board = overview.board();
+    describe(overview, model, creation);
+    model.addAttribute("autoHideNeedsInput", overview.appearance().autoHideNeedsInput());
+    model.addAttribute("autoHideRunning", overview.appearance().autoHideRunning());
+    model.addAttribute("ticketDataStale", placement.store().displayStale());
+    final Map<TicketId, Counts> reviews = reviewCounts(board, model);
+    final Optional<BoardSettingsDbo> preferences = overview.settings();
+    final Inputs inputs = new Inputs(placement.revision(), new HashMap<>(model.asMap()),
+        hooks.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch)),
+        progress.observe(board.id()), memories.categoryColors(board),
+        preferences.map(BoardSettingsDbo::aiOnlyTesting).orElse(false), cache.pricingRevision());
+    if (!inputs.equals(previous)) {
+      showTickets(board, placement, model, creation, inputs.coverage(), inputs.aiOnly(),
+          inputs.estimates(), reviews, inputs.colors());
+    }
+    return inputs;
+  }
+
+  private void showTickets(BoardBaseDbo board, BoardPlacement placement, Model model,
+      Optional<UUID> creation, ManualTestHookCoverage.Display covered, boolean aiOnlyTesting,
+      Map<String, Estimate> estimates, Map<TicketId, Counts> reviews,
+      Map<String, CardTint> colors) {
+    final TicketGitRepoStorage repository = placement.store();
+    model.addAttribute("ticketDataStale", repository.displayStale());
+    model.addAttribute("ticketActions", actions);
+    model.addAttribute("priorities", TicketPriority.values());
     model.addAttribute("deployed", covered.deployed());
-    final String id = board.id();
     final List<BoardCard> cards = cache.active(repository).stream()
         .filter(card -> creation.isEmpty() || creation.equals(card.dependencies().creation()))
         .toList();
@@ -178,14 +229,12 @@ class BoardController {
         .map(BoardCard::ticket).toList();
     model.addAttribute("ticketCategories", cards.stream().collect(Collectors.toMap(
         card -> card.ticket().id(), BoardCard::categories)));
-    final DependencyGate.Snapshot snapshot = dependencies.display(board, repository);
     final Map<TicketId, DependencyGate.Decision> waiting = new HashMap<>();
     final Map<TicketId, String> titles = new HashMap<>();
     active.forEach(ticket -> titles.put(ticket.id(), ticket.title()));
     final List<TicketId> promoting = new ArrayList<>();
     final Map<TicketId, TicketAttentionView> attention = new HashMap<>();
-    final Set<TicketId> workers = activity.map(engine -> engine.activeTickets(id))
-        .orElseGet(Set::of);
+    final Set<TicketId> workers = placement.workers();
     final Map<TicketId, ManualTestCard> manual = new HashMap<>();
     final Set<TicketId> hookSucceeded = new HashSet<>();
     final Map<TicketId, String> mergeRetries = new HashMap<>();
@@ -197,7 +246,8 @@ class BoardController {
       TicketRecoveryView.onBoard(repository, card)
           .ifPresent(recovery -> recoveries.put(ticket.id(), recovery));
       card.mergeRetry().ifPresent(label -> mergeRetries.put(ticket.id(), label));
-      card.attention().ifPresent(view -> attention.put(ticket.id(), view));
+      final Optional<DependencyGate.Decision> blocked = placement.blocked(card);
+      BoardPlacement.attention(card, blocked).ifPresent(view -> attention.put(ticket.id(), view));
       card.manual().ifPresent(summary -> manual.put(ticket.id(), summary));
       if (card.tested().filter(covered).isPresent()) {
         hookSucceeded.add(ticket.id());
@@ -214,16 +264,10 @@ class BoardController {
           retries.put(ticket.id(), retry.value());
         }
       }
-      if (!card.dependencies().needsCheck()) {
-        continue;
-      }
-      final DependencyGate.Decision decision = snapshot.forCard(ticket);
-      if (!decision.allowed()) {
+      if (blocked.isPresent()) {
+        final DependencyGate.Decision decision = blocked.orElseThrow();
         retries.remove(ticket.id());
         waiting.put(ticket.id(), decision);
-        if (ticket.status() == TicketStatus.RUNNING && decision.needsInput()) {
-          attention.putIfAbsent(ticket.id(), TicketAttentionView.dependency(ticket));
-        }
         for (final DependencyGate.Blocker blocker : decision.blockers()) {
           try {
             titles.computeIfAbsent(blocker.id(), key -> repository.metadata(key).title());
@@ -247,8 +291,6 @@ class BoardController {
     model.addAttribute("promoting", promoting);
     model.addAttribute("manualTests", manual);
     model.addAttribute("hookSucceeded", hookSucceeded);
-    final Map<TicketId, Counts> reviews = reviewCounts(board, model);
-    final Map<String, Estimate> estimates = progress.forBoard(id);
     model.addAttribute("estimates", estimates);
     final TicketMetadata release = creation.isPresent()
         ? null : repository.releases().active().orElse(null);
@@ -258,12 +300,12 @@ class BoardController {
     final Map<String, List<TicketMetadata>> lanes = active.stream()
         .filter(ticket -> release == null || !ticket.id().equals(release.id()))
         .collect(Collectors.groupingBy(ticket ->
-            attention.containsKey(ticket.id()) ? "NEEDS_INPUT" : ticket.status().name()));
+            BoardPlacement.lane(ticket, attention.containsKey(ticket.id()))));
     final RunningTickets running = RunningTickets.forLane(
         lanes.getOrDefault("RUNNING", List.of()), workers, waiting);
     model.addAttribute("runningTickets", running);
     model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
-        waiting, titles, promoting, hookSucceeded, included, memories.categoryColors(board),
+        waiting, titles, promoting, hookSucceeded, included, colors,
         retries, recoveries, busy, aiOnlyTesting));
     model.addAttribute("ticketsByStatus", lanes);
   }
@@ -301,6 +343,6 @@ class BoardController {
         .map(member -> store.metadata(member.included())).toList());
     review.active(release, members)
         .ifPresent(result -> model.addAttribute("releaseReview", result));
-    return members.stream().map(ReleaseMemberDbo::included).collect(Collectors.toSet());
+    return BoardPlacement.members(members);
   }
 }

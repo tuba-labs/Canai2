@@ -1,3 +1,5 @@
+import { watchView } from "./live-view.js";
+
 const currentSubtask = document.getElementById("current-subtask");
 if (currentSubtask && !location.hash) {
   const list = currentSubtask.parentElement;
@@ -47,16 +49,21 @@ function display(estimates) {
   }
 }
 
+let live;
 let pending = false;
 async function refresh() {
-  if (document.hidden || pending) return;
+  if (!live.polling() || document.hidden || pending) return;
+  const current = live.fallback();
   pending = true;
   try {
     const response = await fetch(tickets[0].element.dataset.progressUrl, {
       cache: "no-store",
       signal: AbortSignal.timeout(8000)
     });
-    if (response.ok) display(await response.json());
+    if (response.ok) {
+      const estimates = await response.json();
+      if (current()) display(estimates);
+    }
   } catch {
     // Keep the last confirmed progress until the next successful poll.
   } finally {
@@ -65,37 +72,51 @@ async function refresh() {
 }
 
 if (tickets.length) {
-  refresh();
+  const board = tickets[0].element.dataset.progressUrl.split("/").at(-2);
+  let estimates;
+  live = watchView("progress:" + board, (delta, init) => {
+    if (init) estimates = {};
+    display(Object.assign(estimates, delta));
+  });
+  if (typeof SharedWorker !== "function") refresh();
   document.addEventListener("visibilitychange", refresh);
   setInterval(refresh, 15000);
 }
 
 // Pending repairs have read-only details. Never replay the POST or replace an open history tab.
 const repair = document.querySelector("[data-repair-pending]");
-async function refreshRepair() {
-  if (!document.hidden && !repair.closest("[hidden]")) {
-    try {
-      const result = await fetch(location.pathname, {
-        cache: "no-store", signal: AbortSignal.timeout(8000)
-      });
-      if (result.ok && !result.redirected) {
-        const page = new DOMParser().parseFromString(await result.text(), "text/html");
-        const current = page.getElementById("ticket-repair");
-        if (current && current.dataset.repairPending !== repair.dataset.repairPending
-            && !document.querySelector("dialog:modal")) {
-          location.reload();
-          return;
+if (repair) {
+  const [board, , ticket] = location.pathname.split("/r/").pop().split("/");
+  function showRepair(html) {
+    const page = new DOMParser().parseFromString(html, "text/html");
+    const next = page.getElementById("ticket-repair");
+    if (!next) return;
+    const details = repair.querySelector("details");
+    const focused = details?.contains(document.activeElement);
+    if (details?.open && next.querySelector("details")) next.querySelector("details").open = true;
+    repair.replaceChildren(...next.childNodes);
+    if (focused) repair.querySelector("summary")?.focus({ preventScroll: true });
+    if (next.dataset.repairPending) repair.dataset.repairPending = next.dataset.repairPending;
+    else delete repair.dataset.repairPending;
+  }
+
+  const repairs = watchView("repair:" + board + ":" + ticket, showRepair);
+  async function refreshRepair() {
+    if (repairs.polling() && !document.hidden && !repair.closest("[hidden]")) {
+      const current = repairs.fallback();
+      try {
+        const result = await fetch(location.pathname, {
+          cache: "no-store", signal: AbortSignal.timeout(8000)
+        });
+        if (result.ok && !result.redirected) {
+          const html = await result.text();
+          if (current()) showRepair(html);
         }
-        if (current) {
-          repair.querySelector("[role=status]").textContent =
-              current.querySelector("[role=status]").textContent;
-        }
+      } catch {
+        // Keep the last confirmed state while reconnecting.
       }
-    } catch {
-      // Keep the last confirmed state while reconnecting.
     }
+    if (repair.dataset.repairPending) setTimeout(refreshRepair, 5000);
   }
   setTimeout(refreshRepair, 5000);
 }
-
-if (repair) setTimeout(refreshRepair, 5000);

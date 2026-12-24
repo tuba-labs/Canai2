@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.SessionScope;
 import org.springframework.web.servlet.ModelAndView;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 
 /** Keep a bounded set of recent views per session so tabs can poll independently. */
 @Component
@@ -32,21 +33,14 @@ class BoardPoll {
     if (!(model.get("boardRows") instanceof BoardRows rows)) {
       return;
     }
-    final BoardBaseDbo board = (BoardBaseDbo) model.get("board");
-    final View next = new View(board.id(), rows, model.containsKey("reviewCounts"),
-        Boolean.TRUE.equals(model.get("showWhip")), Boolean.TRUE.equals(model.get("deployed")),
-        OVERVIEW.stream().map(model::get).toList());
+    final View next = View.from(model, rows);
     final View previous = recent.get(request.getHeader("X-Canai-Board-Revision"));
     if (next.equals(previous)) {
       page.clear();
       response.setStatus(HttpServletResponse.SC_NO_CONTENT);
       return;
     }
-    final boolean reuse = previous != null && previous.board().equals(next.board())
-        && previous.reviewsAvailable() == next.reviewsAvailable()
-        && previous.deployed() == next.deployed()
-        && previous.showWhip() == next.showWhip();
-    page.addObject("reuseCards", reuse ? rows.reusable(previous.rows()) : Set.of());
+    page.addObject("reuseCards", next.reusable(previous));
     final String revision = UUID.randomUUID().toString();
     page.addObject("boardRevision", revision);
     recent.put(revision, next);
@@ -55,7 +49,20 @@ class BoardPoll {
     }
   }
 
-  private record View(String board, BoardRows rows, boolean reviewsAvailable,
-                      boolean showWhip, boolean deployed, List<Object> overview) {
+  record View(String board, BoardRows rows, boolean reviewsAvailable,
+              boolean showWhip, boolean deployed, List<Object> overview) {
+    static View from(Map<String, Object> model, BoardRows rows) {
+      final BoardBaseDbo board = (BoardBaseDbo) model.get("board");
+      return new View(board.id(), rows, model.containsKey("reviewCounts"),
+          Boolean.TRUE.equals(model.get("showWhip")), Boolean.TRUE.equals(model.get("deployed")),
+          OVERVIEW.stream().map(model::get).toList());
+    }
+
+    Set<TicketId> reusable(View previous) {
+      final boolean reuse = previous != null && previous.board().equals(board)
+          && previous.reviewsAvailable() == reviewsAvailable && previous.deployed() == deployed
+          && previous.showWhip() == showWhip;
+      return reuse ? rows.reusable(previous.rows()) : Set.of();
+    }
   }
 }

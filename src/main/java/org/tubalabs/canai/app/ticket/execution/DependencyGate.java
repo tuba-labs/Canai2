@@ -64,6 +64,10 @@ public final class DependencyGate {
     latest.clear();
   }
 
+  public UUID displayRevision(Path checkout) {
+    return latest.getOrDefault(checkout, Proofs.EMPTY).revision();
+  }
+
   public Snapshot display(BoardBaseDbo board, TicketGitRepoStorage view) {
     return new Snapshot(board, view, latest.getOrDefault(view.checkout(), Proofs.EMPTY));
   }
@@ -75,12 +79,15 @@ public final class DependencyGate {
     for (final TicketMetadata ticket : view.tickets().listActive()) {
       scan.forCard(ticket);
     }
-    latest.put(view.checkout(), new Proofs(Map.copyOf(scan.evidence), Map.copyOf(scan.checkouts)));
+    latest.compute(view.checkout(), (path, previous) -> previous != null
+        && previous.evidence().equals(scan.evidence) && previous.pins().equals(scan.checkouts)
+        ? previous : new Proofs(Map.copyOf(scan.evidence), Map.copyOf(scan.checkouts),
+            UUID.randomUUID()));
   }
 
   private record Proofs(Map<TicketMergeDbo, Membership> evidence,
-                        Map<TicketMetadata, Checkout> pins) {
-    static final Proofs EMPTY = new Proofs(Map.of(), Map.of());
+                        Map<TicketMetadata, Checkout> pins, UUID revision) {
+    static final Proofs EMPTY = new Proofs(Map.of(), Map.of(), UUID.randomUUID());
   }
 
   private record Checkout(Map<TicketId, TicketMergeDbo> required, List<TicketRefreshDbo> history,
@@ -176,6 +183,10 @@ public final class DependencyGate {
     private final Map<TicketId, Waiting> blocked = new HashMap<>();
     private Optional<Source> current;
     private Optional<PreparationTimer> timer = Optional.empty();
+
+    public UUID displayRevision() {
+      return cached.revision();
+    }
 
     Snapshot measuring(PreparationTimer preparation) {
       timer = Optional.of(preparation);

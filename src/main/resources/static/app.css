@@ -363,9 +363,33 @@ button.nav-icon {
 
 .board-tab { display: flex; max-inline-size: 100%; }
 .board-tab > a {
-  max-inline-size: min(100%, 14rem);
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
   padding-inline-end: .35rem;
   border-radius: 6px 0 0 6px;
+}
+.board-tab img, .board-counts { flex: none; }
+.board-counts {
+  margin-inline-start: .35rem;
+  font-size: .85em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.count-guide {
+  position: fixed;
+  z-index: 10;
+  inline-size: min(23rem, 90vw);
+  background: var(--surface);
+  color: var(--ink);
+  padding: .5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: .9rem;
+}
+.count-guide:not([data-visible]) { display: none; }
+.board-name {
+  max-inline-size: 14rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
