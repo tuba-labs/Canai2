@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskAttemptDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskService;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow;
@@ -51,6 +52,9 @@ final class SubtaskCheckpoints {
     if (command.action().equals("fail")) {
       return status(fail(state, command.evidence()));
     }
+    if (command.action().equals("no_change")) {
+      return status(unchanged(state, command.evidence()));
+    }
     if (!correction && !command.action().equals("complete")) {
       return "BLOCKED Unknown item action.";
     }
@@ -62,7 +66,16 @@ final class SubtaskCheckpoints {
 
   private boolean completed(SubtaskProgressDbo state, int item) {
     return item > 0 && item < state.item() && items.history(run.id(), item).stream()
-        .anyMatch(event -> !event.commit().isEmpty());
+        .anyMatch(SubtaskAttemptDbo::completed);
+  }
+
+  private SubtaskProgressDbo unchanged(SubtaskProgressDbo state, String evidence) {
+    final Checkout checkout = checkout(state);
+    session.git().verifyImplementation(session.plan().board(), checkout);
+    session.git().requireReviewed(checkout);
+    final SubtaskProgressDbo next = workflow.unchanged(state, checkout.head(), evidence,
+        session.attempt().exchange());
+    return items.record(state, next, state.item(), SubtaskAttemptDbo.NO_CHANGE, evidence, "");
   }
 
   private SubtaskProgressDbo fail(SubtaskProgressDbo state, String evidence) {
@@ -85,7 +98,8 @@ final class SubtaskCheckpoints {
         throw problem;
       }
       items.save(state, state.toBuilder().pending(Optional.empty()).affected(0).checks("").build());
-      return "NO_CHANGES No item commit. Review the work or report failure for this item.";
+      return correction ? "NO_CHANGES A correction requires a commit."
+          : "NO_CHANGES Review the item. If already satisfied, use no_change with evidence.";
     }
     final SubtaskProgressDbo next = workflow.committed(state, commit).toBuilder()
         .lastExchange(Optional.of(session.attempt().exchange())).build();

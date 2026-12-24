@@ -138,6 +138,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskAttemptDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
@@ -625,7 +627,8 @@ class TicketRegistrationControllerTest {
     final String detail = path + "/" + id;
     final String editor = mvc.perform(get(detail)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(editor).contains("Ordered subtasks").doesNotContain("id=\"subtasks-report\"");
+    assertThat(editor).contains("Ordered subtasks", "Each changed item gets its own commit")
+        .doesNotContain("id=\"subtasks-report\"");
     final Matcher field = Pattern.compile(
         "<textarea[^>]*name=\"subtasks\"[^>]*>\\R?([^<]*)</textarea>").matcher(editor);
     assertThat(field.find()).isTrue();
@@ -643,8 +646,16 @@ class TicketRegistrationControllerTest {
     store.promptResponses().record(new TicketPromptResponseDbo(id, work.id(), true,
         "Fixture", work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
     final SubtaskWorkflow workflow = new SubtaskWorkflow(names.lines().toList());
+    final SubtaskProgressDbo initial = store.subtasks().progress(id);
+    final String evidence = "All Delta labels already match the catalog.";
+    store.subtasks().record(initial, workflow.unchanged(initial, "a".repeat(40), evidence,
+        work.id()), 1, SubtaskAttemptDbo.NO_CHANGE, evidence, "");
+    final String progress = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(progress).containsSubsequence("1 completed", "1. Delta", "Completed",
+        "No change required", evidence, "2. Alpha", "Current");
     store.subtasks().record(store.subtasks().progress(id),
-        workflow.failed(store.subtasks().progress(id), work.id()), 1,
+        workflow.failed(store.subtasks().progress(id), work.id()), 2,
         "Failed", "Missing label", "");
     store.recordWorkFailure(new TicketWorkFailureDbo(id, work.id(), "Missing label",
         TicketWorkFailureDbo.Kind.AGENT));

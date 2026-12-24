@@ -29,7 +29,7 @@ record SubtaskPage(SubtaskProgressDbo state, List<Row> rows, int first, int last
   private static String status(SubtaskProgressDbo state, int index,
       List<SubtaskAttemptDbo> events) {
     if (index < state.item()) {
-      return events.stream().anyMatch(event -> !event.commit().isEmpty())
+      return events.stream().anyMatch(SubtaskAttemptDbo::completed)
           ? "Completed" : "Skipped";
     }
     if (index == state.item() && !events.isEmpty()) {
