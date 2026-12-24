@@ -75,6 +75,13 @@ class TicketDocumentTest extends TicketRepositoryFixture {
     assertThat(at(dir.resolve("translation.md")).exists()).isFalse();
     assertThat(document.read(files, dir)).isEqualTo(original);
     assertThat(Files.readString(log)).containsOnlyOnce("note.md");
+    // Replacing a pending child must keep identical fields after its removal is applied.
+    try (final TicketWrite write = transactions.begin(ticket.id(), ticketDir)) {
+      write.removeChild(document.folder(), id);
+      document.stage(write.child(document.folder(), id), translated, Optional.empty());
+      write.update();
+    }
+    assertThat(document.read(new TicketFiles(checkout), dir)).isEqualTo(translated);
   }
 
   @Test

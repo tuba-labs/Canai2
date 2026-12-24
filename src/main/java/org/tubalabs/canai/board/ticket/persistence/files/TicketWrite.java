@@ -145,8 +145,11 @@ public final class TicketWrite implements AutoCloseable {
       }
     }
     final TicketState current = files.events.load(root).state();
-    writes.entrySet().removeIf(
-        entry -> entry.getValue().equals(current.text().get(entry.getKey())));
+    // A removed child may be recreated with some of the same fields in this transaction.
+    if (removals.isEmpty()) {
+      writes.entrySet().removeIf(
+          entry -> entry.getValue().equals(current.text().get(entry.getKey())));
+    }
     if (!writes.isEmpty() || !removals.isEmpty() || !binaries.isEmpty()
         || !destination.equals(entity)) {
       publish(receipt.isPresent() ? "accept" : "update",

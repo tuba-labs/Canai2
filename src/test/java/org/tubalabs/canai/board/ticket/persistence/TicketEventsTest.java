@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -13,10 +14,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
@@ -26,6 +29,7 @@ import org.tubalabs.canai.board.ticket.persistence.files.TicketMigration;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 class TicketEventsTest extends TicketRepositoryFixture {
@@ -98,7 +102,21 @@ class TicketEventsTest extends TicketRepositoryFixture {
       Files.writeString(prompt.resolve(name + ".txt"), fields.remove("message").asText());
       Files.write(prompt.resolve(name + ".yml"), TicketYaml.bytes(fields));
     }
+    final UUID imageId = ReportImageDbo.key(request.id(), "example.png");
+    final Path image = Files.createDirectories(current.resolve("reportImages")
+        .resolve(imageId.toString()));
+    final ReportImageDbo metadata = new ReportImageDbo(active.id(), imageId, request.id(),
+        "example.png");
+    final ByteArrayOutputStream png = new ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(3, 2, BufferedImage.TYPE_INT_RGB), "png", png);
+    Files.write(image.resolve("image.png"), png.toByteArray());
+    Files.write(image.resolve("metadata.yml"), TicketYaml.bytes(new ReportImageDbo(
+        active.id(), imageId, request.id(), "mismatch.png")));
     final TicketMigration migration = new TicketMigration(checkout);
+    assertThatThrownBy(() -> migration.run("migrate")).isInstanceOf(IOException.class)
+        .hasMessageContaining("image reference mismatch");
+    assertThat(current.resolve("ticket.yml")).exists();
+    Files.write(image.resolve("metadata.yml"), TicketYaml.bytes(metadata));
     Files.write(attachment.resolve("test.bin"), new byte[1]);
     assertThatThrownBy(() -> migration.run("migrate")).isInstanceOf(IOException.class);
     assertThat(current.resolve("ticket.yml")).exists();
@@ -115,6 +133,8 @@ class TicketEventsTest extends TicketRepositoryFixture {
     open();
     assertThat(store.tickets().find(active.id())).contains(active);
     assertThat(store.tickets().find(done.id())).contains(done);
+    assertThat(store.reportImages().png(active.id(), request.id(), "example.png"))
+        .isEqualTo(png.toByteArray());
     assertThat(store.prompts().find(active.id(), request.id())).contains(request);
     assertThat(store.promptResponses().find(active.id(), request.id())).contains(response);
     final TicketDbo reopened = store.tickets().saveTicket(done.toBuilder()

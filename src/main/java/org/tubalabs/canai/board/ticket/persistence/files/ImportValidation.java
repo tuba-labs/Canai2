@@ -15,6 +15,8 @@ import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.persistence.input.LegacyInput;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
+import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImageDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 
 /** Validate the replay through the same record codecs used by ticket services. */
@@ -73,7 +75,7 @@ record ImportValidation(TicketFiles files, TicketProjection view) {
         if (folder.equals("prompts")) {
           files.requireFile(parent.resolve("request.yml"));
         }
-        checkPayloads(parent, folder, data, expected);
+        checkPayloads(parent, data, expected);
       }
     }
     if (!unclaimed.isEmpty()) {
@@ -108,7 +110,7 @@ record ImportValidation(TicketFiles files, TicketProjection view) {
     throw new IOException("Unknown ticket record " + file);
   }
 
-  private void checkPayloads(Path folder, String collection, Object data, Set<String> expected)
+  private void checkPayloads(Path folder, Object data, Set<String> expected)
       throws IOException {
     if (data instanceof TicketAttachmentDbo attachment) {
       final Path file = folder.resolve(attachment.storedFilename());
@@ -116,11 +118,19 @@ record ImportValidation(TicketFiles files, TicketProjection view) {
       if (files.fileAttributes(file).size() != attachment.size()) {
         throw new IOException("Incorrect attachment length at " + file);
       }
-    } else if (collection.equals("subtaskImages") || collection.equals("reportImages")) {
-      expected.add(view.key(folder.resolve("image.png")));
-      if (collection.equals("subtaskImages")) {
-        expected.add(view.key(folder.resolve("thumbnail.png")));
+    } else if (data instanceof ReportImageDbo image) {
+      if (!ReportImageDbo.key(image.exchange(), image.filename()).equals(image.id())) {
+        throw new IOException("Report image reference mismatch at " + folder);
       }
+      expected.add(view.key(folder.resolve("image.png")));
+    } else if (data instanceof SubtaskImageDbo image) {
+      if (!SubtaskImageDbo.key(image.ticketId(), image.attempt(), image.position())
+          .equals(image.id())) {
+        throw new IOException("Subtask image reference mismatch at " + folder);
+      }
+      // Pending evidence can precede publication of its attempt.
+      expected.add(view.key(folder.resolve("image.png")));
+      expected.add(view.key(folder.resolve("thumbnail.png")));
     }
   }
 }
