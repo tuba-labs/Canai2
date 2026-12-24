@@ -1,0 +1,10 @@
+ticketId: "CA-261224-V26VTU"
+id: "2ab1b3fd-5169-4827-8fe2-c629c510c8be"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "5d65b3b3-38cc-4bc1-9e04-4943a20d14e7"
+interval:
+  startMs: 126943
+  endMs: 136422
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
