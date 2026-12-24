@@ -192,6 +192,7 @@ import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.AgentExitException;
+import org.tubalabs.canai.integration.ai.ControlledHarness;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -293,6 +294,7 @@ class BoardTicketEngineTest {
   @TempDir
   Path home;
   private FileSystem boardFiles;
+  private CanaiRuntimeDirectory runtime;
   private BoardBaseService boards;
   private BoardBaseDbo board;
   private BoardTicketManager tickets;
@@ -353,16 +355,26 @@ class BoardTicketEngineTest {
 
   @BeforeEach
   void setUp(TestInfo test) throws IOException {
-    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
     // Keep native paths for host operations, cross-checkout copies and publication recovery.
     if (test.getTags().contains("native-filesystem")) {
+      runtime = new CanaiRuntimeDirectory(home.toString(), "");
       boards = registrations(runtime);
     } else {
-      Files.createDirectories(runtime.path());
       boardFiles = InMemoryBoards.boardFiles();
-      boards = registrations(InMemoryBoards.runtime(boardFiles));
+      final CanaiRuntimeDirectory memory = InMemoryBoards.runtime(boardFiles);
+      doReturn(memory.path().resolve("runs")).when(memory).runs();
+      boards = registrations(memory);
+      runtime = test.getTags().contains("native-runtime")
+          ? new CanaiRuntimeDirectory(home.toString(), "") : memory;
+      Files.createDirectories(runtime.path());
     }
     board = register(boards, "one", "checkout");
+    if (test.getTags().contains("native-source")) {
+      // Read-only permits restore the reviewed source with Path.of on the host filesystem.
+      boards = spy(boards);
+      doReturn(Files.createDirectory(home.resolve("source"))).when(boards)
+          .sourceCheckoutDirectory(board);
+    }
     harness = mock(Harness.class);
     when(harness.id()).thenReturn(ENGINE.harness());
     when(harness.enabled()).thenReturn(true);
@@ -383,6 +395,14 @@ class BoardTicketEngineTest {
         .forRequest(eq(ReplyKind.MICRO_IMPLEMENTATION), any(), any());
     prompts = new BoardPromptManager(boards, new AppPromptService(runtime, catalog), tickets,
         memories, settings, catalog, contracts, harnesses);
+    merges = mock(GitMerges.class);
+    if (test.getTags().contains("merge-evidence")) {
+      return;
+    }
+    setUpWorkers(harnesses);
+  }
+
+  private void setUpWorkers(HarnessRegistry harnesses) throws IOException {
     runs = new HarnessRunManager(settings, Optional.of(access));
     final TicketRunFiles files = new TicketRunFiles(runtime);
     git = mock(GitTicketWorkspace.class);
@@ -395,7 +415,6 @@ class BoardTicketEngineTest {
         new Checkout(Files.createDirectories(call.getArgument(1)), call.getArgument(2),
             BASE, BASE));
     when(git.publish(any(), any(), anyString())).thenReturn(SOURCE);
-    merges = mock(GitMerges.class);
     when(merges.includes(any(), eq(BASE), eq(HEAD))).thenReturn(true);
     when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE);
     when(merges.fetch(any(), any(), eq("main"))).thenReturn(SOURCE);
@@ -903,6 +922,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-runtime")
   void microScreenshotsStayOnTheTicketWithPublishingEnabled() throws IOException {
     currentContracts();
     settings.savePublishing(board, settings.blog(board).toBuilder().publish(true)
@@ -1509,8 +1529,8 @@ class BoardTicketEngineTest {
   void healthResumesPinnedBatchesAndPublishesOnlySelectedFixes() throws IOException {
     currentContracts();
     final HealthReviews health = healthReviews(2, false);
-    final BoardSettingsManager fresh = createSettings(new CanaiRuntimeDirectory(home.toString(), ""),
-        boards, new HarnessRegistry(List.of(harness)));
+    final BoardSettingsManager fresh = createSettings(runtime, boards,
+        new HarnessRegistry(List.of(harness)));
     assertThat(fresh.health(board).checks()).containsExactlyInAnyOrder(
         HealthCheck.SQL, HealthCheck.PRODUCT, HealthCheck.AUTH);
     assertThat(fresh.health(secondBoard()).checks()).hasSize(61);
@@ -1970,7 +1990,7 @@ class BoardTicketEngineTest {
       """;
 
   @Test
-  @Tag("native-filesystem")
+  @Tag("native-source")
   void maintenanceRequiresReviewedPlanAndHumanAcceptanceBeforeUnblocking() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2174,7 +2194,7 @@ class BoardTicketEngineTest {
       assertThat(store.metadata(id).ready()).isTrue();
       verify(operations, never()).execute(any(), any(), any());
       finish.countDown();
-      await().until(() -> engine.activeTickets(board.id()).isEmpty());
+      await().pollDelay(Duration.ZERO).until(() -> engine.activeTickets(board.id()).isEmpty());
       engine.poll();
       await().until(() -> store.metadata(id).ticketSubState()
           .filter(TicketStatus.RUNNING.substate().MAINTENANCE_VERIFY::equals).isPresent());
@@ -2388,7 +2408,6 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  @Tag("native-filesystem")
   void maintenanceBlocksConflictingWorkersAcrossBoards() throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2415,7 +2434,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  @Tag("native-filesystem")
+  @Tag("native-source")
   void maintenanceRejectsStalePrivilegesAndGenericInterviewAnswers() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2466,7 +2485,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  @Tag("native-filesystem")
+  @Tag("native-source")
   void maintenanceCannotUseAnApprovalForChangedTicketText() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -2751,7 +2770,7 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
     final UUID thread = UUID.randomUUID();
-    Files.createFile(home.resolve(CanaiDirectory.NAME).resolve("ticket-sessions"));
+    Files.createFile(runtime.path().resolve("ticket-sessions"));
     when(harness.start(any())).thenReturn(completed(QUESTION, Optional.of(thread)));
     run(next(""));
     final TicketInputDbo round = store.input().current(id).orElseThrow();
@@ -2930,7 +2949,6 @@ class BoardTicketEngineTest {
     when(harness.start(any())).thenReturn(completed(DESIGN), completed(IMPLEMENT),
         completed(MERGED));
     final GitWorkspaceCleanup removal = mock(GitWorkspaceCleanup.class);
-    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
     final TicketWorkspaceCleanup cleanup =
         new TicketWorkspaceCleanup(runtime, boards, Optional.empty(), admission, removal);
     doAnswer(call -> {
@@ -3389,6 +3407,7 @@ class BoardTicketEngineTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"legacy", "superseded", "missing", "invalid", "failed", "questions"})
+  @Tag("merge-evidence")
   void rejectsUnusableMergeEvidence(String scenario) throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketDbo ticket = withMergeEvidence(store, scenario);
@@ -4074,6 +4093,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-runtime")
   void importsOnlyReferencedScreenshotsWithTheVerifiedImplementation() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
@@ -4210,7 +4230,7 @@ class BoardTicketEngineTest {
       assertThat(engine.activeTickets(board.id())).containsExactly(first);
       assertThat(engine.activeTickets("other")).isEmpty();
       finishFirst.countDown();
-      await().until(() -> engine.activeTickets(board.id()).isEmpty());
+      await().pollDelay(Duration.ZERO).until(() -> engine.activeTickets(board.id()).isEmpty());
       ids.remove(first);
       final TicketId second = next("").ticket().id();
       engine.poll();
@@ -4262,8 +4282,7 @@ class BoardTicketEngineTest {
       assertThat(other.leases().current(second.id())).isEmpty();
       settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
           .writeParallelism(Optional.of(2)).build());
-      final WorkSettingsService work = new WorkSettingsService(
-          new CanaiRuntimeDirectory(home.toString(), ""),
+      final WorkSettingsService work = new WorkSettingsService(runtime,
           new YamlSettingsStore(RepositoryYaml.builder().build()), admission);
       final Instant heartbeat = store.leases().current(design.id()).orElseThrow().heartbeat();
       work.save(new WorkSettingsDbo(true, true, "Maintenance"));
@@ -4295,10 +4314,9 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId base = create(store, TicketPriority.HIGH).id();
     dependent(store, "Blocked", false, base);
-    final CompletableFuture<HarnessResult> reply = new CompletableFuture<>();
-    final HarnessRun run = mock(HarnessRun.class);
-    when(run.completion()).thenReturn(reply);
-    when(harness.start(any())).thenReturn(run);
+    final ControlledHarness agent = new ControlledHarness(ENGINE);
+    final ControlledHarness.Run reply = agent.expectRun();
+    when(harness.start(any())).thenAnswer(call -> agent.start(call.getArgument(0)));
     final StartupChecks startup = mock(StartupChecks.class);
     when(startup.ready()).thenReturn(true);
     final DreamWorker dreams = mock(DreamWorker.class);
@@ -4309,8 +4327,9 @@ class BoardTicketEngineTest {
       assertThat(engine.activeTickets(board.id())).containsExactly(base);
       engine.poll();
       verify(dreams, never()).idle(any());
-      reply.complete(new HarnessResult(QUESTION, Optional.empty(), Optional.empty()));
-      await().until(() -> admission.status().workers() == 0);
+      reply.reply(QUESTION);
+      await().pollDelay(Duration.ZERO).until(() -> admission.status().workers() == 0);
+      assertThat(agent.calls()).hasSize(1);
       engine.poll();
       verify(dreams).idle(any());
       engine.prepare();
@@ -4318,7 +4337,7 @@ class BoardTicketEngineTest {
       verify(dreams, times(1)).idle(any());
       assertThat(store.input().current(base)).isPresent();
     } finally {
-      reply.cancel(false);
+      reply.cancel();
       engine.stop();
     }
   }
@@ -4468,7 +4487,7 @@ class BoardTicketEngineTest {
     final WorkDrain drain = new WorkDrain(Optional.of(engine), admission, runs, List.of());
     try {
       if (managed) {
-        new WorkSettingsService(new CanaiRuntimeDirectory(home.toString(), ""),
+        new WorkSettingsService(runtime,
             new YamlSettingsStore(RepositoryYaml.builder().build()), admission)
             .save(new WorkSettingsDbo(true, true, "Maintenance"));
         drain.prepare();
@@ -4487,6 +4506,7 @@ class BoardTicketEngineTest {
 
   @Test
   @Timeout(20)
+  @Tag("native-runtime")
   void preparationLeavesQueuedWorkForTheReplacementAgentService() throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = create(store, TicketPriority.HIGH).id();
@@ -4509,6 +4529,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-runtime")
   void implementationFinishingInTheGapAdvancesOnceWithItsOriginalUsageAndReport()
       throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
@@ -4565,6 +4586,7 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-runtime")
   void handoverAdoptsBothBoardsBeforeSchedulingAndCollectsAnEarlyReply() throws Exception {
     settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
         .writeParallelism(Optional.of(2)).build());
@@ -4927,7 +4949,7 @@ class BoardTicketEngineTest {
         {"operation":"MERGE","summary":"Prepare the missing merge checkout.","replacements":[]}
         """), completed(MERGED));
     run(next(""));
-    Files.createDirectories(home.resolve(CanaiDirectory.NAME).resolve("runs/one")
+    Files.createDirectories(runtime.path().resolve("runs/one")
         .resolve(id.value()).resolve("workspace/.git"));
     final UUID blocker = store.blocker(id).orElseThrow().reference();
     store.repairs().queue(id, store.metadata(id).version(), blocker);
@@ -5019,7 +5041,7 @@ class BoardTicketEngineTest {
     doThrow(GitFailure.BASE_MISSING.failure()).when(git)
         .open(any(), any(), anyString(), anyString(), eq(true));
     run(next(""));
-    Files.createDirectories(home.resolve(CanaiDirectory.NAME).resolve("runs/one")
+    Files.createDirectories(runtime.path().resolve("runs/one")
         .resolve(id.value()).resolve("workspace/.git"));
     return id;
   }
@@ -5093,7 +5115,7 @@ class BoardTicketEngineTest {
     run(next(""));
     run(next(""));
     final UUID blocker = store.blocker(id).orElseThrow().reference();
-    final Path directory = home.resolve(CanaiDirectory.NAME).resolve("runs/one")
+    final Path directory = runtime.path().resolve("runs/one")
         .resolve(id.value()).resolve("workspace");
     Files.createDirectories(directory.resolve(".git"));
     final Path file = Files.createDirectories(directory.resolve("src")).resolve("Region.java");
@@ -5747,7 +5769,6 @@ class BoardTicketEngineTest {
   }
 
   private TicketConversationLookup conversations() {
-    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
     return new TicketConversationLookup(newManager(),
         new TicketSessionStore(runtime, RepositoryYaml.builder().build()), prompts);
   }
@@ -5840,7 +5861,6 @@ class BoardTicketEngineTest {
         new PromptInput.Saved(id, PromptWork.empty()));
     final TicketPromptRequestDbo request = store.cancellations().claim(
         store.cancellations().current(id).orElseThrow(), ENGINE, prompt).orElseThrow();
-    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
     new TicketSessionStore(runtime, RepositoryYaml.builder().build()).record(board.id(), request,
         new HarnessResult("raw trace /home/private", Optional.empty(), Optional.empty(),
             Optional.of(thread)));
@@ -5962,8 +5982,7 @@ class BoardTicketEngineTest {
     assertThat(initial.release().targetBranch()).isEqualTo("canai-rc/" + id);
     final ObjectMapper json = new ObjectMapper();
     final CandidateRegression regression = new CandidateRegression(boards, merges,
-        new HarnessRegistry(List.of(harness)), runs, new CanaiRuntimeDirectory(home.toString(), ""),
-        json);
+        new HarnessRegistry(List.of(harness)), runs, runtime, json);
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.prompt()).contains(BASE, first.value(), later.value());
@@ -6672,8 +6691,7 @@ class BoardTicketEngineTest {
     assertThat(store.prompts().history(id)).hasSize(1);
     final UUID exchange = store.prompts().history(id).getFirst().request().id();
     assertThat(saved.reportExchange()).contains(exchange);
-    final Path workspace = TicketWorkspace.directory(new CanaiRuntimeDirectory(home.toString(), ""),
-        board, id);
+    final Path workspace = TicketWorkspace.directory(runtime, board, id);
     final Path preserved = Files.writeString(workspace.resolve("work.txt"), "completed");
 
     final String advanced = "1359be2" + "0".repeat(33);
@@ -6739,7 +6757,7 @@ class BoardTicketEngineTest {
     assertThat(store.prompts().find(id, resume).orElseThrow().message())
         .contains(HEAD, INTERMEDIATE, "Restore rejection handling", "RequestDeclined.kt");
     verify(merges).open(any(), argThat(path -> path.endsWith(
-        Path.of("correction-" + review, "merge-" + BASE))), any());
+        path.getFileSystem().getPath("correction-" + review, "merge-" + BASE))), any());
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
     assertThat(store.reviews().history(id)).containsExactly(correction);
     assertThat(store.merges().find(id, review).orElseThrow().source()).isEqualTo(HEAD);
