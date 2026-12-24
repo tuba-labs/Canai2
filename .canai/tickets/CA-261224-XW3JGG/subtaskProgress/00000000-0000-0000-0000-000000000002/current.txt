@@ -1,1 +1,1 @@
-board/prompts/TicketPromptContextTest.java — Use fixed-time ticket snapshots for context variants. Keep attachment ownership and stored history.
+board/ticket/diagnostic/TicketDiagnosticsTest.java — Seed diagnostic inputs directly. Keep unreadable evidence and redaction coverage.
