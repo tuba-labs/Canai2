@@ -35,6 +35,11 @@ public final class PromptTemplate {
     final Matcher matcher = TOKEN.matcher(text);
     while (matcher.find()) {
       final String name = matcher.group(1);
+      if (type == PromptType.COMMON_INSTRUCTIONS
+          && PromptVariables.COMMON_INSTRUCTIONS.equals(name)) {
+        throw new IllegalArgumentException("Common instructions cannot include themselves. "
+            + "Remove ${commonInstructions} or use $${commonInstructions} for literal text.");
+      }
       if (name != null && (!"}".equals(matcher.group(2))
           || !PromptVariables.forType(type).contains(name))) {
         throw new IllegalArgumentException(origin + " prompt " + type
@@ -46,6 +51,19 @@ public final class PromptTemplate {
 
   public List<String> variables() {
     return tokens.stream().map(Token::name).filter(Objects::nonNull).distinct().toList();
+  }
+
+  /** Compose trusted templates before selecting context fields and placing the reply schema. */
+  public PromptTemplate includeCommonInstructions(String instructions) {
+    final StringBuilder expanded = new StringBuilder();
+    int at = 0;
+    for (final Token token : tokens) {
+      if (PromptVariables.COMMON_INSTRUCTIONS.equals(token.name())) {
+        expanded.append(text, at, token.start()).append(instructions.stripTrailing());
+        at = token.end();
+      }
+    }
+    return new PromptTemplate(type, origin, expanded.append(text, at, text.length()).toString());
   }
 
   public String render(Map<String, String> values) {

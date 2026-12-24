@@ -15,6 +15,23 @@ App defaults, registration, machine paths, credentials, authorizations, hook
 commands, permissions, private templates and investigations stay local.
 Changing a testing branch setting does not create a branch or move a Git ref.
 
+## Shared prompt instructions
+
+In **Prompt templates**, open `common-instructions.md` to edit the guidance shared by
+design, feature tests, implementation, resume and Micro. A board can override the app
+version independently of its other prompts. Use **Edit common instructions** from any
+of these templates to open the fragment in the same settings scope.
+
+Canai inserts the fragment at `${commonInstructions}`. Existing overrides opt in by
+adding that placeholder where the shared guidance belongs. Remove any local copy of
+the same guidance. Changes apply to the next rendered prompt.
+
+The fragment can use ticket placeholders. Canai places the reply schema before the
+first data placeholder in the combined text. Ticket contents stay literal. To show the
+placeholder itself, write `$${commonInstructions}`. The fragment has no separate agent,
+permissions or reply. On boards with knowledge disabled, Canai omits the fragment’s
+`## Board knowledge` section up to the next level-two heading.
+
 ## Upgrade and sharing
 
 On first use after upgrade, Canai imports the old source checkout's

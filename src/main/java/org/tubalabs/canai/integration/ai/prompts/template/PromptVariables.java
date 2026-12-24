@@ -2,21 +2,28 @@ package org.tubalabs.canai.integration.ai.prompts.template;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 /** Names in the prompt format. Dotted selections access explicitly published fields. */
 public final class PromptVariables {
+  public static final String COMMON_INSTRUCTIONS = "commonInstructions";
   public static final List<String> TICKET_FIELDS = ticketFields(List.of());
   public static final List<String> FULL_TICKET_FIELDS = ticketFields(
       List.of("productKnowledge", "lessons", "designDocument", "interviewRounds", "comments"));
   public static final List<String> BRANCH_VARIABLES = List.of("testingBranch", "deploymentBranch");
   private static final List<String> TICKET_VARIABLES = ticketVariables();
+  private static final List<String> GUIDED_VARIABLES = Stream.concat(
+      Stream.of(COMMON_INSTRUCTIONS), TICKET_VARIABLES.stream()).toList();
   private static final List<String> CATEGORY_VARIABLES = List.of("categoryText", "allCategories");
 
   private PromptVariables() {
   }
 
   public static List<String> forType(PromptType type) {
+    if (type.tracksKnowledge()) {
+      return GUIDED_VARIABLES;
+    }
     return switch (type) {
       case CATEGORY_CHECK -> CATEGORY_VARIABLES;
       case CATEGORY_DISCOVERY -> List.of("categoryEvidence");

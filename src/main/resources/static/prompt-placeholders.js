@@ -7,6 +7,22 @@ const menu = document.getElementById("placeholder-menu");
 const filter = document.getElementById("placeholder-filter");
 const options = document.getElementById("placeholder-options");
 const empty = document.getElementById("placeholder-empty");
+const error = document.getElementById("prompt-error");
+
+if (error) {
+  const field = document.getElementById("override");
+  // Guarded forms update the error in place, keeping the user's draft.
+  new MutationObserver(() => {
+    if (!error.hidden) {
+      field.setAttribute("aria-invalid", "true");
+      field.focus();
+    }
+  }).observe(error, { childList: true });
+  field.addEventListener("input", () => {
+    field.removeAttribute("aria-invalid");
+    error.hidden = true;
+  });
+}
 
 function insert(token) {
   const start = editor.selectionStart;

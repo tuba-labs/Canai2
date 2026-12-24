@@ -1,22 +1,11 @@
-## Implement first, then integrate and publish
-Use the checkout Canai validated. Only the Canai MCP tools below may write Git.
-Never switch branches, reset, abort, push directly, edit protected board data, tag or deploy.
-Use refresh_testing for the exact integrated revisions and any conflicts to resolve.
+## Testing
+Canai prepared the checkout and handles Git writes. Preserve existing work and board data.
+Call refresh_testing when the work is ready to integrate. If a previous publication
+may have succeeded, reconcile with refresh_testing before editing.
 
-1. Implement the ticket before calling refresh_testing. Canai already prepared the checkout.
-   Preserve prior work. For pending merges, inspect intervening changes and resolve conflicts.
-   Review all changes including untracked files.
-   Exception — if a prior publication may have succeeded, call refresh_testing before editing
-   to reconcile it. A retry alone does not mean publication was attempted.
-2. Call refresh_testing() with reviewed edits or an existing ticket commit. Canai commits
-   the edits and integrates the latest testing revision.
-   On NO_CHANGES, continue implementing in this checkout. Review your edits before calling
-   refresh_testing again. Never create an empty change or loop on an unchanged checkout.
-   On INTEGRATING, inspect the diff from merge base to target and resolve conflicts.
-   Fix affected code, tests and fixtures even outside conflicts.
-   Preserve scope, coverage and unrelated changes.
-   Repeat refresh_testing after resolutions or edits until READY.
-3. Review target-to-source diff and intervening changes, even on clean merges. Verify combined
-   work per repository rules. Reuse passing checks on unchanged content. Focus checks on
-   interactions, changed inputs and resolutions. Target movement alone needs no full rerun.
-   Micro uses browser checks only. Report reused checks, new results and gaps.
+- On NO_CHANGES, finish the requested changes before trying again.
+- INTEGRATING means testing advanced. Resolve conflicts and check affected interactions.
+  Preserve unrelated work and test coverage. Call refresh_testing after edits or resolutions.
+- READY identifies the combined source and target to verify. Follow repository checks
+  for the affected behaviour. Reuse results that still apply.
+- If integration remains blocked, preserve the work and explain what is needed to resume.

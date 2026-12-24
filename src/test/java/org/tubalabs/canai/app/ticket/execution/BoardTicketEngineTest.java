@@ -347,6 +347,7 @@ class BoardTicketEngineTest {
         new PromptDefinition(PromptType.REVERT, ReplyKind.REVERT),
         new PromptDefinition(PromptType.REVERT_RESUME, ReplyKind.REVERT),
         new PromptDefinition(PromptType.RELEASE_CANDIDATE, ReplyKind.RELEASE_CANDIDATE),
+        PromptDefinition.fragment(PromptType.COMMON_INSTRUCTIONS),
         new PromptDefinition(PromptType.MICRO_IMPLEMENTATION, ReplyKind.MICRO_IMPLEMENTATION),
         new PromptDefinition(PromptType.IMPLEMENTATION, ReplyKind.IMPLEMENTATION),
         new PromptDefinition(PromptType.IMPLEMENTATION_RESUME, ReplyKind.IMPLEMENTATION)));
@@ -631,7 +632,8 @@ class BoardTicketEngineTest {
         assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
         return completed(published(SUPPORTED, HEAD));
       }
-      assertThat(request.prompt()).contains("Sequential implementation", "no batch limit");
+      assertThat(request.prompt()).contains("Work through the items in order", "no batch limit")
+          .doesNotContain("## Knowledge suggestions", "Inspect git log and diff");
       assertThat(store.leases().current(id)).isPresent();
       if (commits.get() == 0) {
         assertThat(refresh(exchange)).startsWith("BLOCKED");
@@ -1298,10 +1300,10 @@ class BoardTicketEngineTest {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.access()).isEqualTo(Access.READ_ONLY);
       assertThat(request.workspace().getFileName().toString()).isEqualTo("feature");
-      if (!passed && request.prompt().contains("Design only.")) {
+      if (!passed && request.prompt().contains("## Final reply (design-v1)")) {
         return completed(DESIGN);
       }
-      assertThat(request.prompt()).contains("## Test feature", "testingBranch: `test`", BASE)
+      assertThat(request.prompt()).contains("test-feature-v1", "testingBranch: `test`", BASE)
           .doesNotContain("publish_testing", "refresh_testing");
       sent.add(request);
       return completed(sent.size() == 1 ? QUESTION : report);
@@ -5015,9 +5017,9 @@ class BoardTicketEngineTest {
         PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE);
     assertThat(store.prompts().find(id, history.get(3).request().id()).orElseThrow().message())
         .contains("Duplicate field.", "Checked build.", SOURCE, HEAD,
-            "production code, tests and fixtures outside Git's conflicted files",
+            "production code, tests and fixtures even outside conflicted files",
             "Preserve the intent and coverage of existing tests",
-            "Never weaken assertions merely to make tests pass");
+            "fix the underlying failure");
     assertThat(store.promptResponses().find(id, failed).orElseThrow().message())
         .isEqualTo(BUILD_CONFLICT);
     assertThat(store.promptResponses().find(id, history.get(4).request().id()).orElseThrow()
