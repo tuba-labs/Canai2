@@ -1,0 +1,1 @@
+Clicking a board name retains its existing navigation behavior.

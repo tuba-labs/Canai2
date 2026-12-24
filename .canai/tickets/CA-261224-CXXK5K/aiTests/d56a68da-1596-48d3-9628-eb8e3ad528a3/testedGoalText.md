@@ -1,0 +1,1 @@
+The menu stays fully visible and all four actions remain reachable when the boards bar wraps or scrolls.

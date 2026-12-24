@@ -1,0 +1,20 @@
+ticketId: "CA-261224-CXXK5K"
+id: "7c78164c-1475-444d-8b1d-266c228c6913"
+successfullyCalled: true
+timestamp: "2026-12-24T20:14:49.6901127Z"
+tokenUse:
+  inputTokens: 6138267
+  cachedInputTokens: 6041112
+  outputTokens: 15932
+sessionId: "01a2a9a3-a06d-7df1-b0fc-73c24ad0495b"
+timing:
+  elapsedMs: 887325
+  testMs: 233527
+  commandMs: 81623
+  modelMs: 400481
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "3.83096480"

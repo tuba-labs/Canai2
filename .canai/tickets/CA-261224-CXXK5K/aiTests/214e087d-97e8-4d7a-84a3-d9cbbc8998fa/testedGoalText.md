@@ -1,0 +1,1 @@
+The menu can be opened, operated and dismissed using the keyboard.

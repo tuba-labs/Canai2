@@ -1,0 +1,10 @@
+ticketId: "CA-261224-CXXK5K"
+id: "c7336431-e8b9-402b-9da9-94268f0cf7d7"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "7c78164c-1475-444d-8b1d-266c228c6913"
+interval:
+  startMs: 0
+  endMs: 5638
+  activity: "OTHER"
+  source: "UNREPORTED"

@@ -1,0 +1,2 @@
+Exercised Enter, Space, Tab, arrow keys, Home, End and Escape, along with outside clicks and repeated trigger clicks.
+Observed: Keyboard opening focused the first action. Navigation, activation and dismissal worked. Escape restored trigger focus, and tabbing beyond the last link closed the menu.

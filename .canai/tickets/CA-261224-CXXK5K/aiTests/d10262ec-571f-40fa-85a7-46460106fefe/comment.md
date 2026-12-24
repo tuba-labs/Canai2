@@ -1,0 +1,2 @@
+Opened the menu in both themes using Chrome's isolated application session and inspected the dark-theme screenshot.
+Observed: The hamburger matched the navigation controls. The menu used the corresponding light and dark surfaces, readable labels, theme focus styling and new-tab indicators.

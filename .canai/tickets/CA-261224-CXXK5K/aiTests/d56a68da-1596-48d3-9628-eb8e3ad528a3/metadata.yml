@@ -1,0 +1,8 @@
+ticketId: "CA-261224-CXXK5K"
+id: "d56a68da-1596-48d3-9628-eb8e3ad528a3"
+goalId: "59b8293c-470b-4a67-a8ae-f60d91347f86"
+implementation:
+  exchange: "7c78164c-1475-444d-8b1d-266c228c6913"
+  source: "8912569be877ec22a354bdbd234625b46503e780"
+created: "2026-12-24T20:00:01.6799643Z"
+verdict: "PASSED"

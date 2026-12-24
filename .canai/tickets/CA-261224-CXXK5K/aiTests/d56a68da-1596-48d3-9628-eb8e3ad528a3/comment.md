@@ -1,0 +1,2 @@
+Added long fixture board names to force wrapping and scrolling in Chrome. Checked menu bounds and hit targets at 336×460 and 320×300, including after scrolling and resizing.
+Observed: The entire menu and all four links remained inside the viewport and reachable above the scrolling boards bar.

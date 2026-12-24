@@ -1,0 +1,1 @@
+Using any menu action leaves the original tab and its unsaved input intact.

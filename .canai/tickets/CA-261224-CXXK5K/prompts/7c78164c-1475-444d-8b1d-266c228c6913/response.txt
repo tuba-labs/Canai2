@@ -1,0 +1,105 @@
+{
+  "outcome": "implemented",
+  "summary": "Added a keyboard-accessible hamburger menu beside every board name. All four actions open the selected board in a new tab. A read-only investigation entry point generates fresh draft IDs and preserves existing first-message persistence.\n\nFinal verification passed. The offline Maven test run selected RestartAdmissionTest, BoardUsageTest, BoardConnectionTest, InvestigationControllerTest#savesOnlyOnFirstAcceptedMessage and two affected TicketRegistrationControllerTest scenarios. All 32 tests passed with no skips. Headless Chrome verified both themes, new tabs, unsaved input, keyboard controls, dismissal, scrolling, wrapping and existing toolbar navigation. git diff --check passed and the checkout is clean.\n\nEarlier verification passed seven controller tests. Browser testing identified a repeat-click dismissal issue, which was fixed and retested. Registration assertions were scoped to the main content to distinguish existing controls from the new navigation links. Testing advanced with restart and dashboard changes, which integrated without conflicts. All affected checks were rerun on the combined revision.\n\nInitial Maven startup failures were resolved using the normal Maven cache. The isolated browser fixture emitted unrelated compatibility warnings for its empty example repositories. No outstanding goal failures. Browser verification covered Chrome only. Full-suite and manual integration runs were unnecessary for this focused change.",
+  "report": {
+    "paragraphs": [
+      "Every board in the top navigation now has a hamburger menu. Open it to begin an investigation, register a ticket, visit board settings or show the dashboard.",
+      "Each action opens in a new tab for the selected board, keeping your current page and unsaved work intact. Every new investigation starts with a fresh draft and is saved when you send your first message.",
+      "Use Tab or the arrow keys to move between actions, Enter to select one and Escape to close the menu. The menu also stays accessible when the boards bar wraps or scrolls."
+    ],
+    "images": [
+      {
+        "file": "board-menu.png",
+        "alt": "The Orchard board menu shows four new-tab actions above an open Atlas ticket registration form in dark mode."
+      }
+    ],
+    "excitement": "AVERAGE"
+  },
+  "proposedProductKnowledge": [],
+  "lessons": [],
+  "usedKnowledge": [
+    "23ab1030-2d2f-3c6c-959d-3dc9f5993feb"
+  ],
+  "source": "8912569be877ec22a354bdbd234625b46503e780",
+  "target": "b5168aa5eb5586ab43079d10a8c3dc43f23a9c81",
+  "goalResults": [
+    {
+      "goalId": "1bcd24bd-d3b4-46d7-901e-a05d055ac883",
+      "verdict": "PASSED",
+      "comment": "Checked the rendered shared navigation in Chrome with three fixture boards and ran BoardConnectionTest.",
+      "observed": "Every board had its own hamburger button with Begin investigation, Register ticket, Board settings and Show dashboard in the requested order."
+    },
+    {
+      "goalId": "47bead18-cc03-4e75-a256-e5fa087fab87",
+      "verdict": "PASSED",
+      "comment": "Selected Begin investigation twice in Chrome and exercised the new route through MockMvc.",
+      "observed": "Both selections opened separate draft pages for Orchard with distinct UUIDs and draft=true."
+    },
+    {
+      "goalId": "08062f60-c28a-487c-a712-92f7d5fd3193",
+      "verdict": "PASSED",
+      "comment": "Ran both variants of InvestigationControllerTest#savesOnlyOnFirstAcceptedMessage using the menu entry point and existing toolbar POST.",
+      "observed": "Opening and reloading drafts and submitting invalid messages left storage unchanged. The first accepted message persisted the investigation under its draft ID."
+    },
+    {
+      "goalId": "4939d8fa-171d-4e44-9355-db1867f05f1b",
+      "verdict": "PASSED",
+      "comment": "Selected Register ticket from Orchard while editing an Atlas ticket in Chrome.",
+      "observed": "A new tab opened Orchard's full ticket registration form with its description editor."
+    },
+    {
+      "goalId": "5b6b3ffd-eebc-4ec7-a8a8-f397780f188b",
+      "verdict": "PASSED",
+      "comment": "Selected Board settings from Orchard's menu in Chrome.",
+      "observed": "A new tab displayed Orchard's board settings page."
+    },
+    {
+      "goalId": "4504fbc0-4a0b-4fe6-a3bb-3e310f8aede7",
+      "verdict": "PASSED",
+      "comment": "Activated Show dashboard using the keyboard in Chrome.",
+      "observed": "A new tab displayed Orchard's dashboard at its board-specific address."
+    },
+    {
+      "goalId": "af87346b-578e-4a82-a28e-a07c66f5e41d",
+      "verdict": "PASSED",
+      "comment": "Checked every rendered board link and activated all four Orchard actions with Atlas active.",
+      "observed": "Every destination belonged to Orchard. Each rendered menu used its own board's address."
+    },
+    {
+      "goalId": "8cbfda54-85d6-46ce-a0ce-8595afe6e6ed",
+      "verdict": "PASSED",
+      "comment": "Entered an unsaved ticket title in Chrome, opened each action and checked the original tab after closing each destination.",
+      "observed": "The original registration address and entered title remained unchanged after every selection. New tabs had no opener reference."
+    },
+    {
+      "goalId": "b0f7fb66-2e66-421f-b821-b35f3c2a0c32",
+      "verdict": "PASSED",
+      "comment": "Clicked the Orchard board name from Metrics in Chrome.",
+      "observed": "The current tab navigated directly to the Orchard board."
+    },
+    {
+      "goalId": "818a4d7e-e855-4623-ac17-3e04693e9ed5",
+      "verdict": "PASSED",
+      "comment": "Used the existing Dashboard, Board settings, Create Ticket and New investigation shortcuts in Chrome and ran the affected registration layout test.",
+      "observed": "All four existing shortcuts remained available and opened their expected destinations in the current tab."
+    },
+    {
+      "goalId": "59b8293c-470b-4a67-a8ae-f60d91347f86",
+      "verdict": "PASSED",
+      "comment": "Added long fixture board names to force wrapping and scrolling in Chrome. Checked menu bounds and hit targets at 336×460 and 320×300, including after scrolling and resizing.",
+      "observed": "The entire menu and all four links remained inside the viewport and reachable above the scrolling boards bar."
+    },
+    {
+      "goalId": "0f40a9cb-8408-47c9-973f-801ad4dd4400",
+      "verdict": "PASSED",
+      "comment": "Exercised Enter, Space, Tab, arrow keys, Home, End and Escape, along with outside clicks and repeated trigger clicks.",
+      "observed": "Keyboard opening focused the first action. Navigation, activation and dismissal worked. Escape restored trigger focus, and tabbing beyond the last link closed the menu."
+    },
+    {
+      "goalId": "df1e3121-c3a7-45cc-a009-02ac9e05b133",
+      "verdict": "PASSED",
+      "comment": "Opened the menu in both themes using Chrome's isolated application session and inspected the dark-theme screenshot.",
+      "observed": "The hamburger matched the navigation controls. The menu used the corresponding light and dark surfaces, readable labels, theme focus styling and new-tab indicators."
+    }
+  ]
+}
