@@ -1,0 +1,20 @@
+ticketId: "CA-261224-NZNZ8G"
+id: "cc8d20aa-f6a3-45ef-bcd9-09ec4b72cf00"
+successfullyCalled: true
+timestamp: "2026-12-24T15:52:03.845259Z"
+tokenUse:
+  inputTokens: 20513990
+  cachedInputTokens: 20333015
+  outputTokens: 33763
+sessionId: "01a2a8a9-a8bf-7ee1-9187-815690e5b1ad"
+timing:
+  elapsedMs: 1503243
+  testMs: 737457
+  commandMs: 105244
+  modelMs: 598244
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "10.93152600"

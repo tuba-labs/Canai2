@@ -1,0 +1,2 @@
+Exercised completed native image and MCP image events through the real Codex turn listener and investigation controller. Verified inline previews in Chrome using rendered fixtures. Live provider generation was not invoked.
+Observed: Both selected PNGs were saved with image MIME types and displayed inline. Failed, foreign-turn and duplicate events were excluded.

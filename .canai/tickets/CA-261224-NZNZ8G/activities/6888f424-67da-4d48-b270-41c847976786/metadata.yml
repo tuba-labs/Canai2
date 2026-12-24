@@ -1,0 +1,10 @@
+ticketId: "CA-261224-NZNZ8G"
+id: "6888f424-67da-4d48-b270-41c847976786"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "cc8d20aa-f6a3-45ef-bcd9-09ec4b72cf00"
+interval:
+  startMs: 1150032
+  endMs: 1160847
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

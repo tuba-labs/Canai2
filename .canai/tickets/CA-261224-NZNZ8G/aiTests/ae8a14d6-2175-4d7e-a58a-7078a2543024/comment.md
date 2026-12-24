@@ -1,0 +1,2 @@
+Submitted unavailable media references alongside valid textual answers and exercised an oversized Codex tool event followed by an answer.
+Observed: The textual answers completed successfully without the unavailable attachments. The parser continued to the following answer.

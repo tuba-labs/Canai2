@@ -1,1 +1,0 @@
-Complete cross-view regression coverage and resolve remaining layout issues

@@ -1,0 +1,2 @@
+Ran malformed media, MIME mismatch, oversized input, parser overflow and existing per-file, per-attempt, count and shared-capacity tests.
+Observed: Invalid and oversized outputs received no usable reference. Existing export limits and allocation rollback remained effective.

@@ -1,0 +1,2 @@
+Registered four verified outputs, selected three and checked the harness access mode and reopened conversation.
+Observed: Only the three selected outputs became attachments. The investigation remained READ_ONLY and received no writable report directory.

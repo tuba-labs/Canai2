@@ -1,0 +1,2 @@
+Exercised list_media, the existing structured reply contract and rejection of inline file bodies.
+Observed: The completed reply selected each file using only name and fileId. Media lookup returned compact metadata without paths or binary bodies.

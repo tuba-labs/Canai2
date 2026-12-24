@@ -1,0 +1,2 @@
+Ran mediaSizeDoesNotChangeReplyLength with generated 8-by-8 and 2048-by-2048 PNGs.
+Observed: Both structured replies were exactly 100 characters despite different file sizes. Saved attachment sizes matched the original files.

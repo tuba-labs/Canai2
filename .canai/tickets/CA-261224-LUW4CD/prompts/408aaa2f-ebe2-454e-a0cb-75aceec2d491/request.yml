@@ -1,0 +1,9 @@
+ticketId: "CA-261224-LUW4CD"
+id: "408aaa2f-ebe2-454e-a0cb-75aceec2d491"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-24T15:52:49.016504Z"

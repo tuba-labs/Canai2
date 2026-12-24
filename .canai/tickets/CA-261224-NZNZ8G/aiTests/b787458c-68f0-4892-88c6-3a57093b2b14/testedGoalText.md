@@ -1,0 +1,1 @@
+Both images and videos have working download links.

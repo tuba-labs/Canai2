@@ -1,0 +1,13 @@
+ticketId: "CA-261224-LUW4CD"
+id: "408aaa2f-ebe2-454e-a0cb-75aceec2d491"
+timing:
+  started: "2026-12-24T15:52:41.688547600Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 9240
+    LAUNCH: 27
+    FIRST_INVOCATION: 7563
+    STARTUP: 1677
+    INVOCATION: 7563
+    PROMPT: 569

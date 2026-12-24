@@ -1,8 +1,9 @@
 id: "CA-261224-LUW4CD"
-version: 2
+version: 3
 title: "Show verification images for each sequential subtask attempt"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T15:30:35.2763275Z"

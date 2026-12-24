@@ -1,0 +1,18 @@
+ticketId: "CA-261224-LUW4CD"
+id: "408aaa2f-ebe2-454e-a0cb-75aceec2d491"
+successfullyCalled: true
+timestamp: "2026-12-24T15:52:52.1252751Z"
+tokenUse:
+  inputTokens: 5072
+  cachedInputTokens: 0
+  outputTokens: 12
+timing:
+  elapsedMs: 2612
+  testMs: 0
+  commandMs: 0
+  modelMs: 728
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00051320"

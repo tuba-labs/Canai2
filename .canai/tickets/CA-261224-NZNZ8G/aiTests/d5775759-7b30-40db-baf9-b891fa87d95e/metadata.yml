@@ -1,0 +1,8 @@
+ticketId: "CA-261224-NZNZ8G"
+id: "d5775759-7b30-40db-baf9-b891fa87d95e"
+goalId: "982710f0-a6fa-4994-bd23-749ec384f607"
+implementation:
+  exchange: "cc8d20aa-f6a3-45ef-bcd9-09ec4b72cf00"
+  source: "ec2b5e55c042c08c501df31fa323c9ba2a8eee70"
+created: "2026-12-24T15:27:00.3206721Z"
+verdict: "PASSED"
