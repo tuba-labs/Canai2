@@ -14,7 +14,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -51,19 +51,24 @@ class AgentMcpHandoverIT {
     final AgentBoardMBean next = mock(AgentBoardMBean.class);
     final CountDownLatch reading = new CountDownLatch(1);
     final CountDownLatch testing = new CountDownLatch(1);
-    final String request = AgentJson.encode(new TestingTools.Call(board, exchange,
-        Optional.empty(), Optional.empty(), List.of(), List.of()));
-    when(previous.integrate(request)).thenAnswer(invocation -> {
+    final AgentBoardMBean.Request refresh = new AgentBoardMBean.Request(board, Optional.empty(),
+        "refresh_testing", Map.of(), null);
+    final String request = AgentJson.encode(new AgentBoardMBean.Execution(refresh, exchange));
+    when(previous.execute(request)).thenAnswer(invocation -> {
       testing.countDown();
       return "";
     });
     when(previous.read(anyString())).thenAnswer(invocation -> {
+      if (AgentJson.encode(refresh).equals(invocation.getArgument(0))) {
+        return AgentBoardMBean.IMPLEMENTATION;
+      }
       reading.countDown();
       return "";
     });
     when(next.read(anyString())).thenReturn(AgentJson.encode(
         CallToolResult.builder().isError(false).addTextContent("Categories").build()));
-    when(next.integrate(request)).thenReturn("READY");
+    when(next.execute(request)).thenReturn(AgentJson.encode(
+        CallToolResult.builder().isError(false).addTextContent("READY").build()));
     when(next.report(anyString())).thenReturn(true);
     try (final AgentBoardRoute route = new AgentBoardRoute();
          final AgentMcpListener listener = new AgentMcpListener(access, route,
@@ -84,7 +89,7 @@ class AgentMcpHandoverIT {
       route.bind(link(next));
       assertReply(reply, "READY");
       assertReply(read, "Categories");
-      verify(next).integrate(request);
+      verify(next).execute(request);
       verify(next).read(anyString());
     }
   }

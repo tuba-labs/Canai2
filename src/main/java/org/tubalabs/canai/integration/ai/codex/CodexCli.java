@@ -121,7 +121,8 @@ class CodexCli {
         ",tool_timeout_sec=" + Math.max(1, timeout.toSeconds())
             + ",omit_tools_from=['code_mode','deferred']").orElse("");
     return "mcp_servers.canai={url='" + connection.endpoint()
-        + "',bearer_token_env_var='" + McpConnection.TOKEN_ENV + "',required=true" + leases + "}";
+        + "',bearer_token_env_var='" + McpConnection.TOKEN_ENV
+        + "',required=true,startup_timeout_sec=60" + leases + "}";
   }
 
   static String effort(AIEffort effort) {
