@@ -56,6 +56,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptOverrideDbo;
 import org.tubalabs.canai.integration.git.BoardHistory;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.OfflineBoardHistory;
@@ -118,6 +119,39 @@ class BoardSynchronizationTest {
     sync.synchronize(board);
     assertThat(sync.problem(board).orElseThrow().name()).contains("Finish or revert");
     verify(history, times(5)).checkpoint(data, board.gitPath());
+  }
+
+  @Test
+  void waitingCheckpointSeesBothHalvesOfThePromptEdit(@TempDir Path home) throws Exception {
+    final BoardBaseService boards = registrations(new CanaiRuntimeDirectory(home.toString(), ""));
+    final BoardBaseDbo board = register(boards, "team", "source");
+    final BoardMemoryManager knowledge = new BoardMemoryManager(boards);
+    final BoardTicketManager tickets = new BoardTicketManager(boards, knowledge, new IdGenerator(),
+        mock(BoardSettingsManager.class), new TicketDocuments(), mock(ModelPricingService.class),
+        mock(OperationalAlerts.class), ignored -> {});
+    final BoardConfigurations configs = configurations(boards);
+    final BoardConfiguration config = configs.forBoard(board);
+    final BoardHistory history = mock(BoardHistory.class);
+    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
+        new RestartAdmission(), configs);
+    final Path data = tickets.forBoard(board).checkout();
+    final Path prompts = data.resolve(CanaiDirectory.NAME).resolve("prompts");
+    final String name = "category-check.md";
+    config.save(name, new PromptOverrideDbo("Previous", "Old base"));
+    doAnswer(call -> {
+      assertThat(Thread.holdsLock(config)).isTrue();
+      assertThat(prompts.resolve(name)).hasContent("Updated");
+      assertThat(prompts.resolve(".baselines").resolve(name)).hasContent("New base");
+      return "complete";
+    }).when(history).checkpoint(data, board.gitPath());
+    final FutureTask<Void> checkpoint;
+    synchronized (config) {
+      checkpoint = waitingSync(sync, board, config);
+      config.save(name, new PromptOverrideDbo("Updated", "New base"));
+    }
+    checkpoint.get(5, TimeUnit.SECONDS);
+    verify(history).checkpoint(data, board.gitPath());
+    verify(history, never()).synchronize(any(), any(), any());
   }
 
   @Test
@@ -214,7 +248,7 @@ class BoardSynchronizationTest {
   }
 
   private FutureTask<Void> waitingSync(BoardSynchronization sync, BoardBaseDbo board,
-      MemoryService catalog) {
+      Object lock) {
     final FutureTask<Void> task = new FutureTask<>(() -> sync.synchronize(board), null);
     final Thread worker = Thread.ofPlatform().daemon().start(task);
     final ThreadMXBean threads = ManagementFactory.getThreadMXBean();
@@ -223,7 +257,7 @@ class BoardSynchronizationTest {
       final ThreadInfo info = threads.getThreadInfo(worker.threadId());
       return info != null && info.getThreadState() == Thread.State.BLOCKED
           && info.getLockOwnerId() == owner
-          && info.getLockInfo().getIdentityHashCode() == System.identityHashCode(catalog);
+          && info.getLockInfo().getIdentityHashCode() == System.identityHashCode(lock);
     });
     return task;
   }
