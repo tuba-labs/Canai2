@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Consolidate knowledge usage observations into category files</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-24T19:53:04.694120200Z">24 Dec 2026 · 19:53 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Consolidate knowledge usage observations into category files</h1>
+    <div class="meta">
+      <span>CA-261224-FRTG2A</span>
+      <a href="CA-261224-FRTG2A-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Canai now stores knowledge usage observations together by category, reducing the number of files written to board history. Large categories automatically roll over into additional files within the 50 MiB synchronization limit.</p>
+      <p>Existing observations migrate automatically when a board opens or refreshes. Canai verifies the migrated records before removing their originals and can resume interrupted updates.</p>
+      <p>Open an entry’s usage history as before to compare versions and review usage statistics. Historical observations retain the category identity from their original exchange, including after category renames or merges.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-24T19:53:00.460743300Z">24 Dec 2026 · 19:53 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>New knowledge usage observations share files by stable category identity instead of creating a file per observation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Category membership reflects each exchange&#39;s knowledge snapshot, including for categories later renamed, merged or removed.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Multi-category and uncategorized entries retain their observations under deterministic rules, with each observation counted exactly once.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Migration preserves observation identities, usage distinctions, timestamps and associations, leaving counts and statistics unchanged for every entry version.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Interrupted migration is recoverable without loss or duplication, and superseded files are removed only after their migrated records are verified.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Pending observations can be completed, and retries or replayed exchanges do not duplicate records or counts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Concurrent writes and recovery from interrupted updates preserve complete, unique records.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Rollover keeps each category file within the 50 MiB board synchronization limit and the complete history synchronizable.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
