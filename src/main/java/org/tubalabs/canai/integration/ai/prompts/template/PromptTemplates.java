@@ -13,14 +13,19 @@ import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
 /** One editable scope. Inherited text is always read from the next scope. */
 public class PromptTemplates {
   private final PromptCatalog catalog;
-  private final PromptOverrideFiles files;
+  private final PromptOverrides files;
   private final Origin origin;
   private final Lookup inherited;
 
   public PromptTemplates(PromptCatalog catalog, Path root, Path directory, Origin origin,
       Lookup inherited) {
+    this(catalog, new PromptOverrideFiles(root, directory), origin, inherited);
+  }
+
+  public PromptTemplates(PromptCatalog catalog, PromptOverrides files, Origin origin,
+      Lookup inherited) {
     this.catalog = catalog;
-    this.files = new PromptOverrideFiles(root, directory);
+    this.files = files;
     this.origin = origin;
     this.inherited = inherited;
   }
@@ -35,14 +40,17 @@ public class PromptTemplates {
     try {
       text = files.text(filename);
     } catch (final IOException e) {
-      throw new IOException("Cannot read " + origin + " prompt " + type + " at "
-          + files.path(filename), e);
+      throw new IOException("Cannot read " + origin + " prompt " + type + " at " + filename, e);
     }
     return text.isPresent() ? override(type, text.orElseThrow())
         : inherited.get(type);
   }
 
   private PromptTemplate override(PromptType type, String text) {
+    return validate(type, origin, text);
+  }
+
+  public static PromptTemplate validate(PromptType type, Origin origin, String text) {
     final PromptTemplate template = new PromptTemplate(type, origin, text);
     if (type == PromptType.KNOWLEDGE_AUDIT && !template.variables().contains("auditEntries")) {
       throw new IllegalArgumentException("Auditing knowledge requires ${auditEntries}.");
@@ -113,27 +121,34 @@ public class PromptTemplates {
       throws IOException {
     // Board services are reopened per request. All scopes of this prompt share this lock.
     synchronized (type) {
-      final PromptReview review = review(type);
-      if (!review.revision().equals(revision)) {
-        throw new StalePromptReviewException();
+      synchronized (files) {
+        applyReviewed(type, revision, choice, text);
       }
-      switch (choice) {
-        case KEEP -> {
-          if (review.overrideText().isEmpty()) {
-            throw new IllegalArgumentException("There is no override to keep.");
-          }
-          files.acknowledge(filename(type), review.bundled());
+    }
+  }
+
+  private void applyReviewed(PromptType type, String revision, Choice choice, String text)
+      throws IOException {
+    final PromptReview review = review(type);
+    if (!review.revision().equals(revision)) {
+      throw new StalePromptReviewException();
+    }
+    switch (choice) {
+      case KEEP -> {
+        if (review.overrideText().isEmpty()) {
+          throw new IllegalArgumentException("There is no override to keep.");
         }
-        case USE_BUNDLED -> {
-          if (review.hasCustomAppDefault()) {
-            save(type, review.bundled());
-          } else {
-            reset(type);
-          }
-        }
-        case INHERIT -> reset(type);
-        case SAVE -> save(type, text);
+        files.acknowledge(filename(type), review.bundled());
       }
+      case USE_BUNDLED -> {
+        if (review.hasCustomAppDefault()) {
+          save(type, review.bundled());
+        } else {
+          reset(type);
+        }
+      }
+      case INHERIT -> reset(type);
+      case SAVE -> save(type, text);
     }
   }
 

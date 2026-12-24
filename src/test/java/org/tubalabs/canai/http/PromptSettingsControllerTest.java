@@ -29,7 +29,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.util.HtmlUtils;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.AppPromptService;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -62,7 +65,8 @@ class PromptSettingsControllerTest {
 
   @Test
   void editsWithoutAWarningAndReviewsAppAndBoardUpgrades(@Autowired MockMvc mvc,
-      @Autowired AppPromptService app) throws Exception {
+      @Autowired AppPromptService app, @Autowired BoardBaseService boards,
+      @Autowired BoardSettingsManager settings) throws Exception {
     when(startup.ready()).thenReturn(true);
     final Path checkout = Files.createDirectories(runtime.resolve("boards/team/checkout"));
     Files.createDirectories(checkout.resolveSibling("board"));
@@ -100,7 +104,10 @@ class PromptSettingsControllerTest {
 
     final String previous = "Previous bundled wording";
     Files.writeString(runtime.resolve("prompts/.baselines/ticket-rewrite.md"), previous);
-    Files.writeString(checkout.resolve(".canai/prompts/.baselines/ticket-rewrite.md"), previous);
+    final Path data = checkout.resolveSibling("board");
+    Files.writeString(data.resolve(".canai/prompts/.baselines/ticket-rewrite.md"), previous);
+    final BoardBaseDbo team = boards.find("team").orElseThrow();
+    settings.confirmConfiguration(team, settings.configuration(team).review().revision(), true);
     mvc.perform(get("/r/team/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Review app prompt updates")))
         .andExpect(content().string(containsString("Review board prompt updates")));
@@ -121,7 +128,7 @@ class PromptSettingsControllerTest {
     mvc.perform(submit(BOARD, boardUpdate, Choice.USE_BUNDLED)).andExpect(status().isConflict());
     mvc.perform(get("/r/team/")).andExpect(content().string(
         not(containsString("Review board prompt updates"))));
-    assertThat(checkout.resolve(".canai/prompts/ticket-rewrite.md"))
+    assertThat(data.resolve(".canai/prompts/ticket-rewrite.md"))
         .hasContent(revised);
 
     final MvcResult appUpdate = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();

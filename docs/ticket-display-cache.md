@@ -71,7 +71,8 @@ response bodies of at least 65,536 Java characters use lossless compression
 in memory. Exchange listings use their headers without inflating the text.
 
 Board settings > Caching controls the intervals for one board. Values are
-positive whole seconds in `.canai/board-settings.yml` under `cacheSeconds`.
+positive whole seconds under `cacheSeconds` in the board data checkout's
+`.canai/board-settings.yml`. See [Board configuration](board-configuration.md).
 Clear a field and save to restore its default. Shortening an interval applies
 to elapsed time since the last pass. Open requests retain their pinned data.
 

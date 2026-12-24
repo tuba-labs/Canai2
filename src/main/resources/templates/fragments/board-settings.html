@@ -12,6 +12,7 @@
                  engines=${part == 'board-defaults' or part == 'app'}"
         th:unless="${settingsReadFailed}">
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+    <input th:if="${configuration != null}" type="hidden" name="configurationRevision" th:value="${configuration.revision}">
     <input th:if="${boardOverrides}" type="hidden" name="section"
            th:value="${part == 'general' ? 'GENERAL' : 'DEFAULTS'}">
     <th:block th:if="${engines}"><template th:replace="~{fragments/engine-choice :: models}"></template></th:block>

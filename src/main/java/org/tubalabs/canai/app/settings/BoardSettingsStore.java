@@ -1,8 +1,6 @@
 package org.tubalabs.canai.app.settings;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.Optional;
@@ -13,7 +11,6 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.health.HealthCheck;
-import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Component
 @RequiredArgsConstructor
@@ -24,6 +21,11 @@ class BoardSettingsStore {
   private final BoardBaseService boards;
   private final YamlSettingsStore yaml;
   private final BlogSettingsStore blogs;
+  private final BoardConfigurations configurations;
+
+  BoardConfiguration configuration(BoardBaseDbo board) throws IOException {
+    return configurations.forBoard(board);
+  }
 
   Optional<BoardSettingsDbo> loadApp() throws IOException {
     return yaml.load(runtimeDirectory.path().resolve(SETTINGS), BoardSettingsDbo.class);
@@ -34,8 +36,7 @@ class BoardSettingsStore {
   }
 
   Optional<BoardSettingsDbo> loadBoard(BoardBaseDbo board) throws IOException {
-    final Optional<BoardSettingsDbo> saved = yaml.load(boardSettingsFile(board),
-        BoardSettingsDbo.class);
+    final Optional<BoardSettingsDbo> saved = configuration(board).settings();
     // A checkout, including a cloned settings file, cannot opt a project into publication.
     final Optional<BlogSettingsDbo> blog = blogs.available(board);
     if (saved.isEmpty() && blog.isEmpty()) {
@@ -47,8 +48,7 @@ class BoardSettingsStore {
   }
 
   void saveBoard(BoardBaseDbo board, BoardSettingsDbo settings) throws IOException {
-    yaml.save(boardSettingsFile(board), settings.toBuilder()
-        .publishBlog(false).includeBlogDetails(false).build());
+    configuration(board).save(settings, Optional.empty());
   }
 
   ContextSettingsDbo context(BoardBaseDbo board) throws IOException {
@@ -120,16 +120,5 @@ class BoardSettingsStore {
 
   private Path yoloFile(BoardBaseDbo board) throws IOException {
     return boards.checkoutDirectory(board).resolveSibling("yolo-settings.yml");
-  }
-
-  private Path boardSettingsFile(BoardBaseDbo board) throws IOException {
-    final Path checkout = boards.checkoutDirectory(board);
-    final Path settingsDirectory = checkout.resolve(CanaiDirectory.NAME);
-    if (!Files.isDirectory(checkout, LinkOption.NOFOLLOW_LINKS)
-        || Files.isSymbolicLink(checkout.getParent())
-        || Files.isSymbolicLink(settingsDirectory)) {
-      throw new IOException("Board settings require a local checkout at " + checkout);
-    }
-    return settingsDirectory.resolve(SETTINGS);
   }
 }

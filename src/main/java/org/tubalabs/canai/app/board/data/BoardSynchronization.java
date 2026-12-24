@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -19,6 +18,8 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.settings.BoardConfiguration;
+import org.tubalabs.canai.app.settings.BoardConfigurations;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -36,6 +37,7 @@ class BoardSynchronization {
   private final BoardMemoryManager knowledge;
   private final BoardHistory history;
   private final RestartAdmission admission;
+  private final BoardConfigurations configurations;
   private final Set<String> running = ConcurrentHashMap.newKeySet();
   private final Map<String, Problem> failures = new ConcurrentHashMap<>();
   private final Set<String> checked = ConcurrentHashMap.newKeySet();
@@ -73,12 +75,14 @@ class BoardSynchronization {
 
   void synchronize(BoardBaseDbo board) {
     try {
+      final BoardConfiguration configuration = configurations.forBoard(board);
       final TicketGitRepoStorage store = tickets.forBoard(board);
       final MemoryService products = knowledge.forBoard(board);
       final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
       final Path data = store.checkout();
       // A prior advance may have moved HEAD even though loading the new catalog failed.
-      if (products.refreshRequired() && !refresh(store, products, reviews, Optional.empty())) {
+      if (products.refreshRequired()
+          && !refresh(store, products, reviews, configuration, Optional.empty())) {
         return;
       }
       final AtomicReference<String> local = new AtomicReference<>();
@@ -89,7 +93,10 @@ class BoardSynchronization {
             return;
           }
           if (!store.checkpoint(() -> {
-            local.set(history.checkpoint(data, board.gitPath()));
+            synchronized (configuration) {
+              configuration.requireCurrent();
+              local.set(history.checkpoint(data, board.gitPath()));
+            }
             return true;
           })) {
             return;
@@ -99,16 +106,23 @@ class BoardSynchronization {
       final Path consent = data.resolveSibling("share-board-history.txt");
       if (!Files.isRegularFile(consent, LinkOption.NOFOLLOW_LINKS)
           || !board.gitPath().equals(Files.readString(consent).strip())) {
-        warn(board, "Board history stays local. To share tickets, uploads and prompt history "
-            + "with repository readers, save the exact repository URL in " + consent);
+        warn(board, "Board history stays local. Repository readers can see tickets, uploads, "
+            + "settings, custom prompts and earlier revisions. To share, review Board settings "
+            + "and save the exact repository URL in " + consent);
+        return;
+      }
+      if (configuration.disclosureRequired()) {
+        warn(board, "Publication paused. Repository readers can see board settings, custom "
+            + "prompts and earlier revisions. Review sharing in Board settings before publishing.");
         return;
       }
       final Optional<String> next = history.synchronize(data, boards.publicationRemote(board),
           local.get());
       final Optional<Advance> advance = next.map(head -> new Advance(local.get(), head));
-      if (advance.isPresent() && !refresh(store, products, reviews, advance)) {
+      if (advance.isPresent() && !refresh(store, products, reviews, configuration, advance)) {
         return;
       }
+      configuration.requireCurrent();
       failures.remove(board.id());
       checked.add(board.id());
     } catch (final IOException | RuntimeException e) {
@@ -120,15 +134,19 @@ class BoardSynchronization {
   }
 
   private boolean refresh(TicketGitRepoStorage store, MemoryService products,
-      MemorySuggestionService reviews, Optional<Advance> advance) throws IOException {
+      MemorySuggestionService reviews, BoardConfiguration configuration, Optional<Advance> advance)
+      throws IOException {
     synchronized (store.dependencies()) {
       synchronized (reviews) {
         synchronized (products) {
           return store.checkpoint(() -> {
             if (advance.isPresent()) {
               final Advance refs = advance.orElseThrow();
-              products.invalidate();
-              history.advance(store.checkout(), refs.local(), refs.incoming());
+              synchronized (configuration) {
+                configuration.requireCurrent();
+                products.invalidate();
+                history.advance(store.checkout(), refs.local(), refs.incoming());
+              }
             }
             store.refresh();
             reviews.refresh(store);

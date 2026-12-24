@@ -58,9 +58,10 @@ record GitBoardCheckout(Path directory) {
     if (!actual.equals(parts[0])) {
       throw new GitCheckoutException("The board changed during setup. Retry the connection.");
     }
+    new BoardTree(temp).validate(actual);
     progress.stage("Opening board history");
     final ProcessBuilder checkout = LocalGitCommand.git(
-        "switch", "--progress", "-C", BOARD, actual);
+        "-c", "core.autocrlf=false", "switch", "--progress", "-C", BOARD, actual);
     GitTransfer.BOARD.run(LocalGitCommand.prepare(temp, checkout), progress);
   }
 

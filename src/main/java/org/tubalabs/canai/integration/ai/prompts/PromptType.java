@@ -1,5 +1,6 @@
 package org.tubalabs.canai.integration.ai.prompts;
 
+import java.util.Locale;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
@@ -37,6 +38,10 @@ public enum PromptType {
   REVERT_RESUME,
   CANCEL,
   RELEASE_CANDIDATE;
+
+  public String filename() {
+    return name().toLowerCase(Locale.ROOT).replace('_', '-') + ".md";
+  }
 
   boolean supportsBlockingQuestions() {
     return switch (this) {

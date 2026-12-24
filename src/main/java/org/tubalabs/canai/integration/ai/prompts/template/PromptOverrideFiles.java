@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 @RequiredArgsConstructor
-final class PromptOverrideFiles {
+final class PromptOverrideFiles implements PromptOverrides {
   private final Path root;
   private final Path directory;
 
@@ -18,15 +18,18 @@ final class PromptOverrideFiles {
     return directory.resolve(filename);
   }
 
-  boolean directoryExists() throws IOException {
+  @Override
+  public boolean directoryExists() throws IOException {
     return files().directory(directory);
   }
 
-  Optional<String> text(String filename) throws IOException {
+  @Override
+  public Optional<String> text(String filename) throws IOException {
     return read(files(), path(filename));
   }
 
-  Optional<PromptOverrideDbo> inspect(String filename, String bundled) throws IOException {
+  @Override
+  public Optional<PromptOverrideDbo> inspect(String filename, String bundled) throws IOException {
     final RepositoryFiles files = files();
     final Optional<String> text = read(files, path(filename));
     if (text.isEmpty()) {
@@ -44,7 +47,8 @@ final class PromptOverrideFiles {
     return Optional.of(new PromptOverrideDbo(override, previous.orElseThrow()));
   }
 
-  void save(String filename, PromptOverrideDbo override) throws IOException {
+  @Override
+  public void save(String filename, PromptOverrideDbo override) throws IOException {
     final RepositoryFiles files = files();
     final Path file = path(filename);
     final Path baseline = baseline(filename);
@@ -60,11 +64,13 @@ final class PromptOverrideFiles {
     }
   }
 
-  void acknowledge(String filename, String bundled) throws IOException {
+  @Override
+  public void acknowledge(String filename, String bundled) throws IOException {
     files().writeText(baseline(filename), bundled);
   }
 
-  void reset(String filename) throws IOException {
+  @Override
+  public void reset(String filename) throws IOException {
     final RepositoryFiles files = files();
     final Path file = path(filename);
     final Path baseline = baseline(filename);

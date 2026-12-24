@@ -88,7 +88,9 @@ class BoardSettingsManagerTest {
     Files.writeString(file, "testingBranch: test\nrestartBehaviour: " + policy + "\n");
     assertThat(settings.loadEffectiveSettings(first).testingBranch()).contains("test");
     settings.saveBoardSettings(first, settings.boardOverrides(first));
-    assertThat(Files.readString(file)).doesNotContain("restartBehaviour", policy);
+    assertThat(Files.readString(file)).contains("restartBehaviour", policy);
+    assertThat(Files.readString(boards.boardCheckoutDirectory(first)
+        .resolve(".canai/board-settings.yml"))).doesNotContain("restartBehaviour", policy);
     assertThat(settings.boardOverrides(first).testingBranch()).contains("test");
   }
 
@@ -117,7 +119,8 @@ class BoardSettingsManagerTest {
         .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("gh-pages");
     settings.saveBoardSettings(board, BoardSettingsDbo.builder().build());
     assertThat(settings.boardOverrides(board)).isEqualTo(enabled);
-    assertThat(Files.readString(file)).doesNotContain("publishBlog", "includeBlogDetails");
+    assertThat(Files.readString(boards.boardCheckoutDirectory(board)
+        .resolve(".canai/board-settings.yml"))).doesNotContain("publishBlog", "includeBlogDetails");
     assertThat(settings.boardOverrides(board.toBuilder()
         .gitPath("https://github.com/team/other.git").build()).publishBlog()).isFalse();
     settings.savePublishing(board, false, true);
@@ -201,13 +204,14 @@ class BoardSettingsManagerTest {
   void publishingDoesNotCreateOrRewriteCheckoutSettings() throws IOException {
     final BoardBaseDbo board = board("first").toBuilder()
         .gitPath("git@github.com:team/project.git").build();
-    final Path file = boards.checkoutDirectory(board).resolve(".canai/board-settings.yml");
+    final Path file = boards.boardCheckoutDirectory(board).resolve(".canai/board-settings.yml");
     settings.savePublishing(board, true, false);
     assertThat(file).doesNotExist();
     assertThat(settings.boardOverrides(board).publishBlog()).isTrue();
     Files.createDirectories(file.getParent());
     final String original = "# Local formatting\ntestingBranch: staging\nmaxFactCharacters: 123\n";
     Files.writeString(file, original);
+    settings.confirmConfiguration(board, settings.configuration(board).review().revision(), true);
     settings.savePublishing(board, true, true);
     assertThat(Files.readString(file)).isEqualTo(original);
     final BoardSettingsManager restarted =
@@ -263,7 +267,7 @@ class BoardSettingsManagerTest {
   @Test
   void overlaysBoardFieldsWithoutCopyingAppValuesIntoTheCheckout() throws IOException {
     final BoardBaseDbo board = BoardBaseDbo.builder().id("first").name("First")
-        .localFolder("boards/first/source").build();
+        .gitPath("fixture").localFolder("boards/first/source").build();
     Files.createDirectories(boards.checkoutDirectory(board));
     final BoardBaseDbo other = board("other");
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
@@ -292,7 +296,7 @@ class BoardSettingsManagerTest {
     settings.saveBoardSettings(board, overrides.toBuilder().maxResourceLeases(Optional.of(8))
         .build());
 
-    final Path file = runtime.path().resolve("boards/first/source/.canai/board-settings.yml");
+    final Path file = runtime.path().resolve("boards/first/board/.canai/board-settings.yml");
     assertThat(Files.readString(file)).contains("EXTRA_HIGH")
         .doesNotContain("writeParallelism", "readOnlyParallelism", "maxResourceLeases",
             "suggestedDesignEngine", "suggestedInvestigationEngine",
@@ -325,19 +329,25 @@ class BoardSettingsManagerTest {
     assertThat(reopened.cacheLifetimes(first)).isEqualTo(times);
     assertThat(reopened.cacheLifetimes(second)).isEqualTo(CacheLifetimesDbo.DEFAULTS);
     assertThat(reopened.cacheLifetimes(second).problems()).isEqualTo(300);
-    final Path file = boards.checkoutDirectory(first).resolve(".canai/board-settings.yml");
+    final Path file = boards.boardCheckoutDirectory(first).resolve(".canai/board-settings.yml");
     Files.writeString(file, "testingBranch: retained\nrecoveryTimeoutSeconds: 99\n"
         + "cacheSeconds:\n  lessons: 77\n  active: 7\n  archive: 0\n  mcp: -1\n");
+    assertThat(reopened.configuration(first).review().problem()).contains("Invalid");
+    Files.writeString(file, "testingBranch: retained\ncacheSeconds:\n  lessons: 77\n");
+    reopened.confirmConfiguration(first, reopened.configuration(first).review().revision(), true);
     final CacheLifetimesDbo edited = CacheLifetimesDbo.builder().lessons(77).build();
     assertThat(reopened.loadTicketDefaults(first).cacheSeconds()).contains(edited);
     assertThat(reopened.cacheLifetimes(first)).isEqualTo(edited);
     assertThat(edited.problems()).isEqualTo(300);
     reopened.saveCacheLifetimes(first, edited);
-    assertThat(settings.loadBranches(first).testingBranch()).contains("retained");
-    assertThat(settings.boardOverrides(first).cacheSeconds()).contains(edited);
+    assertThat(reopened.loadBranches(first).testingBranch()).contains("retained");
+    assertThat(reopened.boardOverrides(first).cacheSeconds()).contains(edited);
     assertThat(Files.readString(file)).doesNotContain("active:", "archive:", "recoveryTimeoutSeconds");
     Files.writeString(file, "cacheSeconds:\n  lessons: -1\n");
-    assertThatThrownBy(() -> reopened.loadActualSettings(first)).isInstanceOf(IOException.class);
+    assertThat(reopened.configuration(first).review().problem()).contains("Invalid");
+    assertThatThrownBy(() -> reopened.configuration(first).requireCurrent())
+        .isInstanceOf(IOException.class);
+    assertThat(reopened.boardOverrides(first).cacheSeconds()).contains(edited);
   }
 
   @Test
@@ -498,7 +508,7 @@ class BoardSettingsManagerTest {
   }
 
   private BoardBaseDbo board(String id) throws IOException {
-    final BoardBaseDbo board = BoardBaseDbo.builder().id(id).name(id).build();
+    final BoardBaseDbo board = BoardBaseDbo.builder().id(id).name(id).gitPath("fixture").build();
     Files.createDirectories(boards.checkoutDirectory(board));
     return board;
   }

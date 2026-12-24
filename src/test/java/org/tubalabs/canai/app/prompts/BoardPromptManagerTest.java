@@ -19,7 +19,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
-import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.BoardSettingsFixture;
 import org.tubalabs.canai.board.prompts.BoardPromptService;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
@@ -51,8 +51,9 @@ class BoardPromptManagerTest {
     final BoardBaseDbo first = register(boards, "first", "source");
     final BoardBaseDbo second = register(boards, "second", "source");
     final BoardTicketManager tickets = mock(BoardTicketManager.class);
-    final BoardPromptManager manager = new BoardPromptManager(boards, app, tickets,
-        new BoardMemoryManager(boards), mock(BoardSettingsManager.class), catalog,
+    final BoardPromptManager manager = new BoardPromptManager(app, tickets,
+        new BoardMemoryManager(boards), BoardSettingsFixture.createSettings(runtime, boards,
+            new HarnessRegistry(List.of())), catalog,
         new PromptContracts(),
         new HarnessRegistry(List.of()));
     final BoardPromptService one = manager.forBoard(first);

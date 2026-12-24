@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.report.ReportReady;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.app.settings.appearance.BoardAppearanceDbo;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
@@ -120,8 +121,34 @@ public class BoardSettingsManager {
     ALL, GENERAL, DEFAULTS, LAYOUT
   }
 
+  public BoardConfiguration configuration(BoardBaseDbo board) throws IOException {
+    return store.configuration(board);
+  }
+
+  public void confirmConfiguration(BoardBaseDbo board, String revision, boolean accept)
+      throws IOException {
+    synchronized (branchLock(board)) {
+      final BoardSettingsDbo previous = boardOverrides(board);
+      configuration(board).confirm(revision, accept);
+      if (accept) {
+        intervals.remove(board.id());
+        final BoardSettingsDbo current = boardOverrides(board);
+        events.publishEvent(new BoardLayoutChanged(board));
+        events.publishEvent(new HookCoverageChanged(board));
+        if (current.idleWorkspaceLimit() < previous.idleWorkspaceLimit()) {
+          events.publishEvent(new WorkspacePoolReduced(board));
+        }
+      }
+    }
+  }
+
   public void saveBoardSettings(BoardBaseDbo board, BoardSettingsDbo settings, Section section)
       throws IOException {
+    saveBoardSettings(board, settings, section, Optional.empty());
+  }
+
+  public void saveBoardSettings(BoardBaseDbo board, BoardSettingsDbo settings, Section section,
+      Optional<BoardAppearanceDbo> appearance) throws IOException {
     synchronized (branchLock(board)) {
       final BoardSettingsDbo previous = boardOverrides(board);
       final BoardSettingsDbo scoped = switch (section) {
@@ -134,7 +161,7 @@ public class BoardSettingsManager {
           .knowledgeDisabled(previous.knowledgeDisabled()).build());
       final BoardSettingsDbo updated = overrides.cacheSeconds().isPresent() ? overrides
           : overrides.toBuilder().cacheSeconds(previous.cacheSeconds()).build();
-      store.saveBoard(board, updated);
+      configuration(board).save(updated, appearance);
       if (updated.aiOnlyTesting() != previous.aiOnlyTesting()
           || updated.quickRegister() != previous.quickRegister()
           || !updated.showWhip().equals(previous.showWhip())
@@ -274,7 +301,7 @@ public class BoardSettingsManager {
     return overrides;
   }
 
-  private static void validateBranches(BoardSettingsDbo branches, BlogSettingsDbo blog) {
+  static void validateBranches(BoardSettingsDbo branches, BlogSettingsDbo blog) {
     if (blog.separateRepository().isEmpty()) {
       BoardSettingsResolver.validateBlogBranches(branches, "gh-pages");
       if (blog.integrated()) {

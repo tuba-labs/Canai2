@@ -19,6 +19,44 @@
           <p class="settings-note">Review Git branches or discover project knowledge with Deep Dream.</p>
         </dd>
       </dl>
+      <div th:if="${configuration != null}" class="settings-row">
+        <span class="settings-label" id="configuration-label">Board history</span>
+        <div class="settings-control" th:with="incoming=${!configuration.changes.isEmpty()}">
+          <p class="settings-note" data-search-description>
+            Anyone with repository read access can read shared board settings, custom prompts
+            and earlier revisions, even after a reset. Keep secrets out of prompts.
+            Sharing requires the registered repository URL in the local share-board-history.txt file.
+          </p>
+          <p class="settings-saved" role="status" th:if="${configurationSaved}"
+             th:text="${configurationSaved}"></p>
+          <p class="board-form-error" role="alert" th:if="${!configuration.problem.isEmpty()}"
+             th:text="${configuration.problem}"></p>
+          <th:block th:if="${configuration.problem.isEmpty()}">
+            <th:block th:if="${incoming}">
+              <p>Review incoming configuration before it can change agent instructions,
+                testing or automation. Your current configuration stays active until you accept.</p>
+              <details th:each="change : ${configuration.changes}">
+                <summary class="runtime-path" th:text="${change.file}"></summary>
+                <strong>Current</strong>
+                <pre class="configuration-text" th:text="${change.accepted ?: 'No override'}"></pre>
+                <strong>Incoming</strong>
+                <pre class="configuration-text" th:text="${change.incoming ?: 'No override'}"></pre>
+              </details>
+            </th:block>
+            <form method="post" th:if="${incoming or configuration.disclosure}"
+                  aria-labelledby="configuration-label"
+                  th:action="@{/r/{id}/settings/configuration(id=${board.id})}">
+              <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+              <input type="hidden" name="revision" th:value="${configuration.revision}">
+              <input type="hidden" name="accept" th:value="${incoming}">
+              <p th:unless="${incoming}">Publication is paused until you acknowledge this notice.
+                This includes existing local overrides and their history.</p>
+              <button class="primary-action" th:text="${incoming ? 'Accept reviewed configuration'
+                  : 'Acknowledge sharing notice'}"></button>
+            </form>
+          </th:block>
+        </div>
+      </div>
       <dl class="settings-row">
         <dt class="settings-label">Local repository path</dt>
         <dd class="runtime-value">
@@ -119,6 +157,7 @@
             th:unless="${settingsReadFailed}"
             th:object="${__${editedTab != null and editedTab != 'appearance' ? 'savedForm' : 'settingsForm'}__}"
             th:action="@{/r/{id}/settings/appearance(id=${board.id})}">
+        <input th:if="${configuration != null}" type="hidden" name="configurationRevision" th:value="${configuration.revision}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <p class="board-form-error" role="alert" th:if="${appearanceError}" th:text="${appearanceError}"></p>
         <p class="settings-saved" role="status" th:if="${appearanceSaved}">Appearance saved.</p>
@@ -332,6 +371,7 @@
       <form class="settings-editor" method="post" th:object="${cacheForm}"
             th:unless="${settingsReadFailed}"
             th:action="@{/r/{id}/settings/caching(id=${board.id})}">
+        <input th:if="${configuration != null}" type="hidden" name="configurationRevision" th:value="${configuration.revision}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <p class="board-form-error" role="alert" th:if="${cacheError}" th:text="${cacheError}"></p>
         <p class="settings-saved" role="status" th:if="${cachingSaved}">Cache settings saved.</p>

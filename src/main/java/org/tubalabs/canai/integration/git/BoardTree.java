@@ -6,14 +6,18 @@ import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
+import org.tubalabs.canai.board.configuration.ConfigurationFiles;
 import org.tubalabs.canai.tools.BoardFileSize;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
-/** Only the durable ticket and knowledge trees may enter board history. */
+/** Only durable records and exact configuration paths may enter board history. */
 record BoardTree(Path checkout, Set<String> folders) {
   private static final Set<String> DURABLE = Set.of("tickets", "tickets_done",
       "promotion-batches", "active-release.yml", "memories", "memory-suggestions",
@@ -51,7 +55,8 @@ record BoardTree(Path checkout, Set<String> folders) {
     }
   }
 
-  void validate(String tree) {
+  Map<String, String> validate(String tree) {
+    final Map<String, String> configuration = new HashMap<>();
     final String items = run(checkout, "ls-tree", "-rlz", tree).require("Inspect board snapshot");
     for (final String entry : items.split("\0")) {
       if (entry.isEmpty()) {
@@ -60,23 +65,73 @@ record BoardTree(Path checkout, Set<String> folders) {
       final String[] fields = entry.split("\t", 2);
       final String[] parts = fields[0].split(" +");
       final String[] path = fields.length == 2 ? fields[1].split("/") : new String[0];
-      if (path.length < 2 || !CanaiDirectory.NAME.equals(path[0]) || !folders.contains(path[1])
+      final String relative = path.length < 2 ? "" : fields[1].substring(path[0].length() + 1);
+      final boolean config = folders.equals(DURABLE) && ConfigurationFiles.known(relative);
+      if (path.length < 2 || !CanaiDirectory.NAME.equals(path[0])
+          || (!folders.contains(path[1]) && !config)
+          || (config && Long.parseLong(parts[3]) > 1024 * 1024)
           || List.of(path).contains(".tmp") || !parts[0].equals("100644")
           || !parts[1].equals("blob") || Long.parseLong(parts[3]) > BoardFileSize.MAX_BYTES) {
         throw new GitCheckoutException("Review unexpected or oversized ticket or board content.");
       }
+      if (config) {
+        configuration.put(relative, parts[2]);
+      }
     }
+    try {
+      ConfigurationFiles.requirePairs(configuration.keySet());
+    } catch (final IOException e) {
+      throw new GitCheckoutException(e.getMessage(), e);
+    }
+    return configuration;
   }
 
   void commit(String message) throws IOException {
+    final Map<String, String> expected = folders.equals(DURABLE)
+        ? new ConfigurationFiles(checkout).complete() : Map.of();
     stage();
-    validate(run(checkout, "write-tree").require("Check staged data"));
+    if (folders.equals(DURABLE)) {
+      stageConfiguration(expected);
+    }
+    final Map<String, String> staged = validate(run(checkout, "write-tree")
+        .require("Check staged data"));
+    if (!expected.keySet().equals(staged.keySet())) {
+      throw new IOException(ConfigurationFiles.REVIEW);
+    }
+    for (final Map.Entry<String, String> entry : staged.entrySet()) {
+      if (!LocalGitCommand.exact(checkout, "cat-file", "blob", entry.getValue())
+          .equals(expected.get(entry.getKey()))) {
+        throw new IOException(ConfigurationFiles.REVIEW);
+      }
+    }
     final LocalGitCommand.Result diff = run(checkout, "diff", "--cached", "--quiet");
     if (diff.exit() == 1) {
       run(checkout, "-c", "user.name=Canai", "-c", "user.email=canai@localhost", "commit",
           "--no-gpg-sign", "-m", message).require("Checkpoint board history");
     } else {
       diff.require("Compare board changes");
+    }
+  }
+
+  private void stageConfiguration(Map<String, String> expected) {
+    final String root = CanaiDirectory.NAME + "/";
+    final List<String> paths = new ArrayList<>();
+    for (final String name : expected.keySet()) {
+      paths.add(root + name);
+    }
+    for (final String path : run(checkout, "ls-files", "-z", "--", root + "prompts",
+        root + ConfigurationFiles.APPEARANCE, root + ConfigurationFiles.SETTINGS)
+        .require("Inspect tracked configuration").split("\0")) {
+      if (path.startsWith(root) && ConfigurationFiles.known(path.substring(root.length()))
+          && !paths.contains(path)) {
+        paths.add(path);
+      }
+    }
+    if (!paths.isEmpty()) {
+      final ProcessBuilder command = LocalGitCommand.git("-c", "core.autocrlf=false",
+          "add", "-f", "-A", "--");
+      command.command().addAll(paths);
+      run(checkout, command).require("Stage board configuration");
     }
   }
 

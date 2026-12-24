@@ -14,6 +14,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.board.configuration.ConfigurationFiles;
+import org.tubalabs.canai.board.configuration.ConfigurationReceiptDbo;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitRemote;
 import org.tubalabs.canai.integration.github.GitHubRepository;
@@ -141,6 +143,8 @@ public class BoardBaseService implements BoardLookup {
       if (Files.isDirectory(data, LinkOption.NOFOLLOW_LINKS)) {
         Files.createFile(staging.directory().resolve(".board-initialized"));
       }
+      // Neither a fresh source clone nor the data branch is a trusted legacy installation.
+      new ConfigurationFiles(data).remember(ConfigurationReceiptDbo.empty());
       store.publish(staging, connected);
       return connected;
     }

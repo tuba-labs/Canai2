@@ -123,8 +123,11 @@ When writing, reviewing or speeding up tests, use the [testing skill](.agents/sk
 Board synchronization checkpoints completed ticket and knowledge writes in the data
 checkout. The registration's optional `share-board-history.txt` must contain the exact
 registered repository URL to opt into remote publication. Every repository reader can
-then read historical tickets, uploads, exact exchanges, review decisions and paths in
-the prompts. Deletion leaves earlier commits intact. Keep this setting outside Git.
+then read historical tickets, uploads, exact exchanges, settings, custom prompts,
+review decisions and paths in the prompts. Deletion leaves earlier commits intact.
+Keep this setting outside Git. Local overrides also require acknowledgement of the
+sharing notice before publication. See [Board configuration](docs/board-configuration.md)
+for one-time migration, local review and interrupted save recovery.
 Recover divergent board history manually, preserving both histories. Never force push.
 
 ## Board MCP
