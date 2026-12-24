@@ -685,8 +685,9 @@ class TicketRegistrationControllerTest {
         TicketWorkFailureDbo.Kind.AGENT));
     final MvcResult failure = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
     final String html = failure.getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("id=\"current-subtask\"", "data-status=\"Failed\"",
+        "2. Alpha");
     assertThat(html).contains("id=\"subtasks-report\"", "Items 1 to 50 of 30000",
-        "data-status=\"Failed\"",
         "Subtask failed · 0 retries", "Attempt 1", "Missing label", "Ask AI", ">Retry<",
         "Skip subtask", "Skip all failing subtasks after N retries", "Cancel all",
         "Stop here and merge").doesNotContain(">Cancel ticket<", "name=\"subtasks\"");

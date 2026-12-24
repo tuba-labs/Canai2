@@ -10,9 +10,10 @@
   --focus-ring: #3e9276;
   --selected: #e5eee6;
   --lane: #eef2ed;
+  --error: #8f352b;
+  --lane-marker: light-dark(#72847c, #94a9a1);
   --running-background: light-dark(#e6e8eb, #19252c);
   --running-accent: light-dark(#447d9b, #7cbede);
-  --error: #8f352b;
   --divider: #eaf0eb;
   --backdrop: #132c2366;
   --shadow: #1c302c1a;
@@ -618,7 +619,7 @@ h1 {
   width: .6rem;
   height: .6rem;
   border-radius: 50%;
-  background: light-dark(#72847c, #94a9a1);
+  background: var(--lane-marker);
 }
 
 [data-stage="INVESTIGATIONS"] h2::before { background: light-dark(#288779, #5dccbc); }
@@ -3507,22 +3508,23 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   cursor: pointer;
   padding: .55rem;
   scroll-margin-block: 1rem;
-}
-.subtask-row > summary:hover {
-  background-color: var(--selected);
+  background: var(--subtask-background, transparent);
   box-shadow: inset 3px 0 var(--subtask-accent, transparent);
 }
 .subtask-row > summary[data-status="Completed"] {
-  background-color: light-dark(#eaf5ec, #203d30);
-  --subtask-accent: light-dark(#225442, #89dfba);
+  --subtask-background: light-dark(#eaf5ec, #203d30);
+  --subtask-accent: light-dark(#32734b, #89dfba);
 }
 .subtask-row > summary[data-status="Failed"] {
-  background-color: light-dark(#fff1f0, #2b1c1e);
+  --subtask-background: light-dark(#fceae6, #462a28);
   --subtask-accent: var(--error);
 }
 .subtask-row > summary:is([data-status="Current"], [data-status="Retrying"]) {
-  background-color: var(--running-background);
+  --subtask-background: var(--running-background);
   --subtask-accent: var(--running-accent);
+}
+.subtask-row > summary:hover {
+  background: color-mix(in srgb, var(--selected) 35%, var(--subtask-background, var(--selected)));
 }
 .subtask-row > summary::marker { color: var(--subtask-accent, currentColor); }
 .subtask-row > summary:focus-visible { outline-offset: -2px; }
