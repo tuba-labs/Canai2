@@ -22,15 +22,22 @@ public record HarnessRequest(
     @NonNull Optional<McpConnection> mcp,
     @NonNull Operation operation,
     Optional<PreparationTimer> timer,
-    RunCounters counters) {
+    RunCounters counters,
+    Optional<RepositoryFork> repositoryFork) {
   public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
       Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread,
       Optional<ResponseText> responseText, Optional<McpConnection> mcp, Operation operation) {
     this(choice, prompt, workspace, runDirectory, access, progress, thread, responseText, mcp,
-        operation, Optional.empty(), new RunCounters());
+        operation, Optional.empty(), new RunCounters(), Optional.empty());
   }
 
   public HarnessRequest {
+    repositoryFork = repositoryFork == null ? Optional.empty() : repositoryFork;
+    if (repositoryFork.isPresent() && (thread.isPresent()
+        || !(operation == Operation.IMPLEMENTATION
+        || operation == Operation.PROMPT && access == Access.READ_ONLY))) {
+      throw new IllegalArgumentException("Expected a fresh implementation or investigation.");
+    }
     counters = counters == null ? new RunCounters() : counters;
     timer = timer == null ? Optional.empty() : timer;
     if (operation == Operation.YOLO_PLAN && (access != Access.READ_ONLY || thread.isPresent())) {

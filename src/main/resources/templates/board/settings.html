@@ -31,6 +31,43 @@
     <section class="settings-pane" id="codebase" data-settings-panel="codebase" aria-label="Codebase Memory"
              th:if="${codebase != null}">
       <div class="settings-group">
+        <h2>Warmed repository context</h2>
+        <form method="post" th:action="@{/r/{id}/settings/context(id=${board.id})}">
+          <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+          <div class="settings-row">
+            <span class="settings-label" id="context-detail">Repository detail</span>
+            <div class="settings-control">
+              <div class="segments" role="radiogroup" aria-labelledby="context-detail">
+                <label><input type="radio" name="detail" value="OFF"
+                              th:checked="${contextDetail == 'OFF'}"><span>Off</span></label>
+                <label><input type="radio" name="detail" value="FILES"
+                              th:checked="${contextDetail == 'FILES'}"><span>Filenames</span></label>
+                <label><input type="radio" name="detail" value="MAXIMUM"
+                              th:checked="${contextDetail == 'MAXIMUM'}"><span>Maximum</span></label>
+              </div>
+              <p class="settings-note" data-search-description>New investigations and implementations,
+                including Micro, start with separate copies of the testing branch map. Off skips preparation and reuse.</p>
+              <p class="settings-note" th:unless="${codebase.ready()}">Only filenames are available.
+                Enable Codebase Memory and wait for indexing to include methods and relationships at Maximum.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="context-tokens">Maximum tokens</label>
+            <div class="settings-control">
+              <input id="context-tokens" name="tokens" type="number" required min="1" max="2147483647"
+                     th:value="${contextTokens}" th:autofocus="${contextError == true}"
+                     aria-describedby="context-budget">
+              <div id="context-budget">
+                <p class="board-form-error" role="alert" th:if="${contextError == true}">Enter a whole number from 1 to 2147483647.</p>
+                <p class="settings-note">The map and updates share this limit. Inherited context uses
+                  window space and may cost full price. Canai reserves room for the prompt and work.</p>
+              </div>
+              <button class="primary-action">Save context settings</button>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="settings-group">
         <h2>Codebase Memory</h2>
         <div class="settings-row">
           <span class="settings-label">Automatic indexing</span>

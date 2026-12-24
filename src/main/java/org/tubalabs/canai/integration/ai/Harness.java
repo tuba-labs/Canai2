@@ -27,6 +27,14 @@ public interface Harness {
   /** Starts an execution and reports launch failures through AgentException. */
   HarnessRun start(HarnessRequest request) throws AgentException;
 
+  default Optional<RepositoryBaseline> warm(EngineChoice choice, String map) {
+    return Optional.empty();
+  }
+
+  default int contextWindow(EngineChoice choice) {
+    return 0;
+  }
+
   /** Fresh text-only turns without file access, tools, project context or conversation reuse. */
   default boolean supportsTextOnly() {
     return false;
