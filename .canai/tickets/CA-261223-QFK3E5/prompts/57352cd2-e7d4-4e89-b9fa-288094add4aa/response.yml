@@ -1,0 +1,15 @@
+ticketId: "CA-261223-QFK3E5"
+id: "57352cd2-e7d4-4e89-b9fa-288094add4aa"
+successfullyCalled: true
+timestamp: "2026-12-24T14:22:48.4926265Z"
+tokenUse:
+  inputTokens: 20084759
+  cachedInputTokens: 19899461
+  outputTokens: 32534
+sessionId: "01a2a859-bc01-7751-bdcb-e53d508c0e46"
+timing:
+  elapsedMs: 1385879
+  testMs: 384700
+  commandMs: 38582
+  modelMs: 900823
+  resourceWaitMs: 0
