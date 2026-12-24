@@ -1,0 +1,2 @@
+Ran nestedReviewUsesTheConversionsCumulativeTotalThenResumesAtItsOwnBoundary.
+Observed: The conversion contributed 50 input, 20 cached input and five output tokens. Its nested review contributed 20 input, ten cached input and five output tokens. Later resumes used their own boundaries.

@@ -1,0 +1,2 @@
+Ran CodexTurnUsageTest, BoardUsageTest and CodexAccountingTest, including all three deferred validation outcomes.
+Observed: Repeated notifications added no usage. Partial streaming reconciled to 150 input, 80 cached input and 20 output tokens exactly once. Delayed validation retained one reconciled measurement for each outcome.

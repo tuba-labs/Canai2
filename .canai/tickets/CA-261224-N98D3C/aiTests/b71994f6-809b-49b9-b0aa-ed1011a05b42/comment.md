@@ -1,0 +1,2 @@
+Ran missing, mismatched, contradictory, incomplete and reset counter fixtures through the Codex adapter and usage collector.
+Observed: Unreliable totals remained absent. Cache-only contradictions preserved confirmed input and output with an unknown cache split. No negative counts were recorded and answers remained available.
