@@ -1,0 +1,15 @@
+ticketId: "CA-261224-FV8P6V"
+id: "7eced768-fa7f-432a-b45a-2bcdebe78760"
+successfullyCalled: true
+timestamp: "2026-12-24T20:06:57.8873292Z"
+tokenUse:
+  inputTokens: 5802599
+  cachedInputTokens: 5701880
+  outputTokens: 8416
+sessionId: "01a2a9a1-0e7a-7ff1-b2cc-f306d8411dc9"
+timing:
+  elapsedMs: 584108
+  testMs: 218829
+  commandMs: 50696
+  modelMs: 260363
+  resourceWaitMs: 0
