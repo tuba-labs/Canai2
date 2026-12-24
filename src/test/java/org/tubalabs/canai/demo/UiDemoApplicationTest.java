@@ -157,10 +157,10 @@ class UiDemoApplicationTest {
         .andExpect(content().string(not(containsString("Choose a deployment branch"))));
     mvc.perform(get("/r/ui-demo-access-denied/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("repository access")));
-    mvc.perform(get("/r/ui-demo/")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Ticket starts paused")))
-        .andExpect(content().string(containsString("preview")))
-        .andExpect(content().string(containsString("/r/ui-demo/problems#branches")));
+    final String board = mvc.perform(get("/r/ui-demo/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(board).containsSubsequence("Ticket starts paused", "preview",
+        "/r/ui-demo/problems#branches", "board-toolbar");
     final String path = "/r/ui-demo/problems";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("was not found on the remote"))).andReturn();

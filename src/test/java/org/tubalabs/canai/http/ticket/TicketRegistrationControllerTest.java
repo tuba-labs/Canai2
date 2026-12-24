@@ -1257,10 +1257,12 @@ class TicketRegistrationControllerTest {
         .matcher(page).results()).hasSize(3);
 
     registerBoard("layout-unavailable", "Unavailable layout", false);
-    mvc.perform(get("/r/layout-unavailable/")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Could not load tickets for this board.")))
-        .andExpect(content().string(containsString("href=\"/r/layout-unavailable/tickets/new\"")))
-        .andExpect(content().string(not(containsString("id=\"running-toggle\""))));
+    final String unavailable = mvc.perform(get("/r/layout-unavailable/")
+            .flashAttr("ticketActionError", "Selection changed."))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(unavailable).containsSubsequence("Selection changed.",
+        "Could not load tickets for this board.", "board-toolbar",
+        "href=\"/r/layout-unavailable/tickets/new\"").doesNotContain("id=\"running-toggle\"");
   }
 
   @ParameterizedTest

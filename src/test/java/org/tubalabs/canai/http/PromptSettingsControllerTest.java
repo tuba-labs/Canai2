@@ -108,9 +108,10 @@ class PromptSettingsControllerTest {
     Files.writeString(data.resolve(".canai/prompts/.baselines/ticket-rewrite.md"), previous);
     final BoardBaseDbo team = boards.find("team").orElseThrow();
     settings.confirmConfiguration(team, settings.configuration(team).review().revision(), true);
-    mvc.perform(get("/r/team/")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Review app prompt updates")))
-        .andExpect(content().string(containsString("Review board prompt updates")));
+    final String boardHtml = mvc.perform(get("/r/team/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(boardHtml).containsSubsequence("id=\"board-overview\"", "Review app prompt updates",
+        "Review board prompt updates", "board-toolbar", "href=\"/r/team/knowledge\"");
     final MvcResult boardUpdate = mvc.perform(get(BOARD)).andExpect(status().isOk())
         .andExpect(content().string(containsString(previous)))
         .andExpect(content().string(containsString("Board wording")))
