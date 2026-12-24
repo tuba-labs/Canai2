@@ -1,1 +1,1 @@
-app/ticket/advice/TicketAdviceServiceTest.java — Seed advice scenarios directly. Keep read-only decisions and thread continuity on reopen.
+board/prompts/BoardPromptServiceTest.java — Render prompt variants from in-memory facts. Keep real template inheritance and upgrade checks.
