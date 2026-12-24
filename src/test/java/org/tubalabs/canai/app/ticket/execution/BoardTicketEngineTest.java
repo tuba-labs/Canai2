@@ -548,6 +548,7 @@ class BoardTicketEngineTest {
   void sequentialRejectsAnotherTicketsImageEvenAtTheSamePosition() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId first = sequential(store, 2);
+    final TicketId second = sequential(store, 2);
     checkpointHistory(0);
     final AtomicReference<SubtaskImage> previous = new AtomicReference<>();
     when(harness.start(any())).thenAnswer(call -> {
@@ -566,8 +567,6 @@ class BoardTicketEngineTest {
           """);
     });
     run(next(""));
-    final TicketId second = sequential(store, 2);
-    checkpointHistory(0);
     run(next(""));
     checkImage(first, 1, 0, 59);
     checkImage(second, 1, 0, 59);
