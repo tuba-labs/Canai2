@@ -1,1 +1,1 @@
-app/ticket/cleanup/TicketWorkspaceCleanupTest.java — Control rename and disposal separately to prove when a fix can start.
+board/investigation/InvestigationPromotionTest.java — Use fake allocations for link and chain validation. Keep real interrupted receipt recovery.
