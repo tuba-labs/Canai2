@@ -134,7 +134,7 @@ final class UiDemoHarness implements Harness {
           "{\"answer\":\"The requirements are clear.\",\"questions\":[]}", Optional.of(ENGINE),
           Optional.empty(), Optional.of(thread))));
     }
-    if (request.prompt().startsWith("Approved scope (data)")) {
+    if (request.prompt().contains("## Final reply (creation-batch-v1)")) {
       return new DemoRun(CompletableFuture.supplyAsync(() -> {
         return result("""
             {"batch":{"tickets":[{"number":1,"title":"Restore board filters",

@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.investigation.PlanOperationDbo;
 import org.tubalabs.canai.board.investigation.PlanTargetDbo;
 import org.tubalabs.canai.board.ticket.BacklogChange;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 /** One execution attempt can edit reviewed targets and submit at most one batch. */
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
@@ -36,7 +37,7 @@ public final class CreationSession implements AutoCloseable {
   private boolean edit;
   private boolean structured;
 
-  void prepareEditing(boolean enabled) {
+  void prepareStructuredReply(boolean enabled) {
     structured = true;
     edit = enabled;
   }
@@ -49,10 +50,14 @@ public final class CreationSession implements AutoCloseable {
     return List.copyOf(entries);
   }
 
-  synchronized void accept(CreationBatch batch) throws IOException {
+  List<PlanOperationDbo> edits() throws IOException {
+    return ledger.edits();
+  }
+
+  synchronized void accept(PromptReply.Batch reply) throws IOException {
     close();
     if (active.getAsBoolean() && !Thread.currentThread().isInterrupted()) {
-      ledger.stage(state, batch, edit);
+      ledger.accept(state, reply.batch(), reply.edits(), edit, active);
     }
   }
 
@@ -97,7 +102,8 @@ public final class CreationSession implements AutoCloseable {
       case "inspect_creation" -> true;
       case "submit_ticket_batch" -> !structured && ledger.plan()
           .map(plan -> !plan.scope().create().isEmpty()).orElse(true);
-      case "edit_backlog_ticket" -> ledger.plan().map(plan -> plan.scope().edits()).orElse(false);
+      case "edit_backlog_ticket" -> !structured && ledger.plan()
+          .map(plan -> plan.scope().edits()).orElse(false);
       default -> false;
     };
   }

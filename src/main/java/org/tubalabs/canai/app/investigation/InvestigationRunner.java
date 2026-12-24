@@ -13,7 +13,6 @@ import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -33,6 +32,7 @@ import org.tubalabs.canai.board.investigation.TicketCreation;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.prompts.InvestigationPrompt;
+import org.tubalabs.canai.board.prompts.context.CreationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -132,9 +132,6 @@ public class InvestigationRunner {
         .map(id -> new HarnessThread(id, fork));
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
-    if (turn.automatic() && !harness.supportsBoardMcp()) {
-      throw new AgentException("Automatic orders require an MCP investigation engine.");
-    }
     final Path checkout = boards.sourceCheckoutDirectory(board);
     final Path directory = logs.directory(board, turn.investigationId())
         .resolve(latest.attempt().id().toString());
@@ -257,23 +254,21 @@ public class InvestigationRunner {
         plan.commit().orElseThrow(), Optional.empty(), store.references(context, true),
         InvestigationContext.ticketInstructions(context, settings.yolo(board).enabled())
             + InvestigationContext.transcript(context));
-    final boolean creating = creation.plan().map(value -> !value.scope().create().isEmpty())
-        .orElse(true);
-    final RenderedPrompt prompt = prompts.forBoard(board).creationBatch(input, state,
-        creation.maximum(), creation.plan().map(value -> AgentJson.encode(value.scope())),
-        AgentJson.encode(session.registered()), creating);
+    final RenderedPrompt prompt = prompts.forBoard(board).creationBatch(input,
+        new CreationContext(state, creation.maximum(), creation.plan(), session.registered(),
+            session.edits()));
     final UUID batch = UUID.randomUUID();
     final Path directory = logs.directory(board, context.header().id()).resolve(batch.toString());
     final HarnessRequest request = new HarnessRequest(choice, prompt.text(),
         boards.sourceCheckoutDirectory(board), directory, HarnessRequest.Access.READ_ONLY);
-    session.prepareEditing(settings.boardOverrides(board).editTicketDrafts());
-    final HarnessResult result = runs.createTickets(board, harness, request, session,
-        Attempt.interactive(board.id(), batch, choice, "INVESTIGATION_TO_TICKETS",
-            context.categories()));
-    if (creating) {
-      final PromptReply.Batch reply = (PromptReply.Batch) prompt.validateReply(result.response());
-      session.accept(reply.batch());
-    }
+    session.prepareStructuredReply(settings.boardOverrides(board).editTicketDrafts());
+    final Attempt attempt = Attempt.interactive(board.id(), batch, choice,
+        "INVESTIGATION_TO_TICKETS", context.categories());
+    final HarnessResult result = harness.supportsBoardMcp()
+        ? runs.createTickets(board, harness, request, session, attempt)
+        : runs.converse(board, harness, request, session::close, ignored -> {}, Optional.empty(),
+            attempt);
+    session.accept((PromptReply.Batch) prompt.validateReply(result.response()));
     session.editDrafts(editing, store, context, choice, result.threadId(), result.response());
   }
 

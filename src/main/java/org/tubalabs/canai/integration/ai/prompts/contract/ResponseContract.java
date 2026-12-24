@@ -111,7 +111,7 @@ public final class ResponseContract {
         case CLASSIFICATION -> PromptReply.Classification.class;
         case INVESTIGATION, INVESTIGATION_CHAT, TICKET_DRAFTS, BACKLOG_PLAN ->
             PromptReply.Answer.class;
-        case CREATION_BATCH -> PromptReply.Batch.class;
+        case CREATION_BATCH, BACKLOG_EDITS -> PromptReply.Batch.class;
         case INVESTIGATION_INTERVIEW -> PromptReply.Interview.class;
         case YOLO_PLAN -> PromptReply.YoloPlan.class;
         case YOLO_EXECUTE -> PromptReply.YoloResult.class;

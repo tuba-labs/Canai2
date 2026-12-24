@@ -124,6 +124,24 @@ public final class PromptContracts {
         exports ? "category-discussion-v4" : "category-discussion-basic-v1", schema);
   }
 
+  public ResponseContract execution(boolean creating, boolean editing, int maximum) {
+    if (!editing) {
+      return forRequest(ReplyKind.CREATION_BATCH, List.of(), List.of());
+    }
+    final ObjectNode schema = schemas.get(ReplyKind.BACKLOG_EDITS).json().deepCopy();
+    schema.withObject("/properties/edits").put("maxItems", maximum);
+    if (creating) {
+      final ObjectNode batch = schemas.get(ReplyKind.CREATION_BATCH).json();
+      schema.withObject("/$defs").setAll(batch.withObject("/$defs"));
+      schema.withObject("/properties").set("batch", batch.at("/properties/batch"));
+      schema.withObject("/properties/edits").remove("minItems");
+      schema.withObject("/if/properties/edits").put("maxItems", 0);
+      schema.withObject("/then").putArray("required").add("batch");
+      return new ResponseContract(ReplyKind.BACKLOG_EDITS, "mixed-backlog-v1", schema);
+    }
+    return contract(ReplyKind.BACKLOG_EDITS, schema);
+  }
+
   public ResponseContract withProposals(ResponseContract chat,
       List<PromptEngineChoice> engines) {
     final ObjectNode drafts = TicketDraftSchema.input(engines);

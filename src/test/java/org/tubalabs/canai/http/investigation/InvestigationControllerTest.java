@@ -88,8 +88,10 @@ import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.dream.DreamReviewDbo;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.app.dream.DreamRunDbo;
+import org.tubalabs.canai.app.investigation.CreationSession;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
+import org.tubalabs.canai.app.investigation.LegacyCreation;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.report.BlogLocation;
 import org.tubalabs.canai.app.restart.RestartAdmission;
@@ -4829,6 +4831,7 @@ class InvestigationControllerTest {
         "create":["IMPLEMENTATION"],"targets":[],"priorities":[],
         "categories":[],"dependencies":[],"assignments":[]}
         """);
+    when(harness.supportsBoardMcp()).thenReturn(false);
     control(mvc, turn, "APPROVE");
     final String terrain = batchReply().replace("MICRO_IMPLEMENTATION", "IMPLEMENTATION");
     pending.poll(5, TimeUnit.SECONDS).complete(terrain, UUID.randomUUID());
@@ -4839,6 +4842,7 @@ class InvestigationControllerTest {
     final TicketId first = store.tickets().listActive().getFirst().id();
     control(mvc, turn, "RESUME");
     final Pending retry = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(retry.request().mcp()).isEmpty();
     assertThat(retry.request().prompt()).contains(first.value(), "Terrain", "Add trees", "from 2");
     retry.complete("""
         {"batch":{"tickets":[{"number":2,"title":"Trees","text":"Plant trees",
@@ -4961,6 +4965,71 @@ class InvestigationControllerTest {
     return turn;
   }
 
+  private static String edits(String... changes) {
+    return "{\"edits\":[" + String.join(",", changes) + "]}";
+  }
+
+  @Test
+  void countsPriorEditsAndCreationsButDoesNotRepeatAnEdit(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager tickets) throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId first = backlog(store, "Search").id();
+    final TicketId second = backlog(store, "Labels").id();
+    final TicketId third = backlog(store, "Sort").id();
+    final UUID turn = propose(planning(), priorityPlan(3).replace("\"create\":[]",
+        "\"create\":[\"IMPLEMENTATION\"]"));
+    control(mvc, turn, "APPROVE");
+    final String batch = batchReply().replace("MICRO_IMPLEMENTATION", "IMPLEMENTATION");
+    pending.poll(5, TimeUnit.SECONDS).complete("{\"edits\":[" + edit(first) + "],"
+        + batch.substring(1), UUID.randomUUID());
+    final Pending next = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(next.request().prompt()).contains("Remaining slots: 1");
+    next.complete(edits(edit(second), edit(third)), UUID.randomUUID());
+    awaitStatus(turn, "PAUSED");
+    assertThat(room.history(turn).edits()).hasSize(1);
+    assertThat(store.metadata(second).version()).isOne();
+    control(mvc, turn, "RESUME");
+    pending.poll(5, TimeUnit.SECONDS).complete(edits(edit(first), edit(second)), UUID.randomUUID());
+    awaitStatus(turn, "COMPLETE");
+    assertThat(room.history(turn).edits()).hasSize(2);
+    assertThat(room.history(turn).created()).hasSize(1);
+    assertThat(store.metadata(first).version()).isEqualTo(2);
+    assertThat(store.metadata(second).version()).isEqualTo(2);
+    assertThat(store.metadata(third).version()).isOne();
+  }
+
+  @Test
+  void checksEntireEditListBeforeApplyingAnyChange(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager tickets) throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId first = backlog(store, "Search").id();
+    final TicketId second = backlog(store, "Labels").id();
+    final TicketId third = backlog(store, "Sort").id();
+    final UUID turn = propose(planning(), priorityPlan(2));
+    final TicketId later = backlog(store, "After review").id();
+    assertThat(store.metadata(first).version()).isOne();
+    control(mvc, turn, "APPROVE");
+    for (final String invalid : List.of("{\"answer\":\"Done\"}",
+        edits(edit(first), edit(later)), edits(edit(first), edit(second).replace("HIGH", "LOW")),
+        edits(edit(first), edit(second), edit(third)))) {
+      final Pending run = pending.poll(5, TimeUnit.SECONDS);
+      assertThat(run.request().prompt()).contains("backlog-edits-v1", first.value(), "Labels")
+          .doesNotContain("edit_backlog_ticket", later.value());
+      run.complete(invalid, UUID.randomUUID());
+      awaitStatus(turn, "PAUSED");
+      assertThat(room.history(turn).edits()).isEmpty();
+      assertThat(store.metadata(first).version()).isOne();
+      control(mvc, turn, "RESUME");
+    }
+    pending.poll(5, TimeUnit.SECONDS).complete(edits(edit(first), edit(second)), UUID.randomUUID());
+    awaitStatus(turn, "COMPLETE");
+    assertThat(room.history(turn).edits()).hasSize(2);
+    assertThat(store.metadata(first).priority()).isEqualTo(TicketPriority.HIGH);
+    assertThat(store.metadata(second).priority()).isEqualTo(TicketPriority.HIGH);
+    assertThat(store.metadata(third).version()).isOne();
+    assertThat(store.metadata(later).version()).isOne();
+  }
+
   @Test
   void limitsTheApprovedAgentAcrossCallsAndConcurrentLastSlot(@Autowired MockMvc mvc,
       @Autowired BoardMcpAccess access, @Autowired BoardTicketManager tickets) throws Exception {
@@ -4997,23 +5066,29 @@ class InvestigationControllerTest {
         {"name":"edit_backlog_ticket","arguments":%s}}
         """.formatted(change))).contains("NOT_AUTHORIZED");
     assertThat(tool(writer, "inspect_creation", "{\"first\":1}")).contains("Prerequisite 11");
-    assertThat(tool(writer, "edit_backlog_ticket", edit(later))).contains("Outside");
-    assertThat(tool(writer, "edit_backlog_ticket", change.replace("HIGH", "EMERGENCY")))
-        .contains("Outside");
-    assertThat(batchCall(mvc, writer.mcp().get().token())).contains("NOT_AUTHORIZED");
-    for (int i = 0; i < 9; i++) {
-      assertThat(tool(writer, "edit_backlog_ticket", edit(ids.get(i)))).contains("COMPLETED");
+    assertThat(tool(writer, "edit_backlog_ticket", change)).contains("NOT_AUTHORIZED");
+    try (final CreationSession old = LegacyCreation.session(board,
+        chats.creation(room.read(), turn), store);
+        final McpConnection connection = access.connectCreation(board, old).orElseThrow()) {
+      final HarnessRequest legacy = writer.toBuilder().mcp(Optional.of(connection)).build();
+      assertThat(tool(legacy, "edit_backlog_ticket", edit(later))).contains("Outside");
+      assertThat(tool(legacy, "edit_backlog_ticket", change.replace("HIGH", "EMERGENCY")))
+          .contains("Outside");
+      assertThat(batchCall(mvc, legacy.mcp().get().token())).contains("NOT_AUTHORIZED");
+      for (int i = 0; i < 9; i++) {
+        assertThat(tool(legacy, "edit_backlog_ticket", edit(ids.get(i)))).contains("COMPLETED");
+      }
+      assertThat(tool(legacy, "edit_backlog_ticket", change)).contains("COMPLETED");
+      assertThat(store.metadata(ids.getFirst()).version()).isEqualTo(2);
+      try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+        final Future<String> left = pool.submit(() ->
+            tool(legacy, "edit_backlog_ticket", edit(ids.get(9))));
+        final Future<String> right = pool.submit(() ->
+            tool(legacy, "edit_backlog_ticket", edit(ids.get(10))));
+        assertThat(left.get() + right.get()).contains("COMPLETED", "Maximum reached");
+      }
     }
-    assertThat(tool(writer, "edit_backlog_ticket", change)).contains("COMPLETED");
-    assertThat(store.metadata(ids.getFirst()).version()).isEqualTo(2);
-    try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
-      final Future<String> left = pool.submit(() ->
-          tool(writer, "edit_backlog_ticket", edit(ids.get(9))));
-      final Future<String> right = pool.submit(() ->
-          tool(writer, "edit_backlog_ticket", edit(ids.get(10))));
-      assertThat(left.get() + right.get()).contains("COMPLETED", "Maximum reached");
-    }
-    execution.complete("Finished", UUID.randomUUID());
+    execution.complete(edits(change), UUID.randomUUID());
     awaitFinished(turn);
     assertThat(access.authorize(board.id(), bearer)).isEmpty();
     assertThat(room.history(turn).edits()).hasSize(10);
@@ -5034,7 +5109,7 @@ class InvestigationControllerTest {
     final TicketDbo last = backlog(store, "Outside selection");
     final String plan = """
         {"objective":"Group search work","consequences":"Filters must wait for search.",
-         "maximum":5,"create":["IMPLEMENTATION"],"priorities":["HIGH"],"categories":["UI"],
+         "maximum":6,"create":["IMPLEMENTATION"],"priorities":["HIGH"],"categories":["UI"],
          "targets":["%s","%s","%s","%s"],"dependencies":["%s","%s"],"assignments":[]}
         """.formatted(first.id(), second.id(), stale.id(), changed.id(), first.id(), second.id());
     final UUID turn = propose(planning(), plan);
@@ -5043,24 +5118,30 @@ class InvestigationControllerTest {
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
     control(mvc, turn, "APPROVE");
     final Pending execution = pending.poll(5, TimeUnit.SECONDS);
-    final HarnessRequest request = execution.request();
-    assertThat(tool(request, "edit_backlog_ticket", edit(last.id()))).contains("Outside");
-    assertThat(tool(request, "edit_backlog_ticket", edit(stale.id()))).contains("SKIPPED");
-    assertThat(tool(request, "edit_backlog_ticket", edit(changed.id()))).contains("SKIPPED");
+    assertThat(execution.request().prompt()).contains("mixed-backlog-v1");
+    execution.complete(edits(edit(last.id())), UUID.randomUUID());
+    awaitStatus(turn, "PAUSED");
+    assertThat(room.history(turn).edits()).isEmpty();
+    control(mvc, turn, "RESUME");
     final String update = edit(second.id()).replace("\"addCategories\":[]",
         "\"addCategories\":[\"UI\"]").replace("\"addDependencies\":[]",
         "\"addDependencies\":[\"" + first.id() + "\"]");
-    assertThat(tool(request, "edit_backlog_ticket", update)).contains("COMPLETED");
+    final String cycle = edit(first.id()).replace("\"addDependencies\":[]",
+        "\"addDependencies\":[\"" + second.id() + "\"]");
+    final String reply = edits(edit(stale.id()), edit(changed.id()), update, cycle);
+    final String batch = batchReply().replace("MICRO_IMPLEMENTATION", "IMPLEMENTATION");
+    pending.poll(5, TimeUnit.SECONDS).complete(reply.substring(0, reply.length() - 1)
+        + "," + batch.substring(1), UUID.randomUUID());
+    final HarnessRequest request = pending.poll(5, TimeUnit.SECONDS).request();
+    assertThat(request.prompt()).contains("Remaining slots: 1", "priorEdits", "Terrain");
+    assertThat(room.history(turn).edits()).extracting(item -> item.outcome().name())
+        .containsExactlyInAnyOrder("SKIPPED", "SKIPPED", "COMPLETED", "FAILED");
     assertThat(store.dependencies().list(second.id())).containsExactly(first.id());
     assertThat(store.categories().list(second.id())).hasSize(1);
     final String boardStatus = tool(request, "get_board_status", "{}");
     assertThat(boardStatus).contains(first.id().value(), "WAITING", "HIGH", "dependsOn", "blockers");
-    assertThat(tool(request, "edit_backlog_ticket", edit(first.id())
-        .replace("\"addDependencies\":[]", "\"addDependencies\":[\"" + second.id() + "\"]")))
-        .contains("FAILED");
     assertThat(store.metadata(first.id()).version()).isOne();
     assertThat(store.metadata(stale.id()).version()).isOne();
-    assertThat(tool(request, "edit_backlog_ticket", update)).contains("COMPLETED");
     mvc.perform(get(path + "/creation/" + turn))
         .andExpect(jsonPath("$.history.edits.length()").value(4));
     control(mvc, turn, "STOP");

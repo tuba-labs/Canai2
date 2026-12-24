@@ -15,6 +15,7 @@ import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.ticket.BacklogChange;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketWork;
@@ -150,7 +151,10 @@ public sealed interface PromptReply {
     }
   }
 
-  record Batch(CreationBatch batch) implements PromptReply {
+  record Batch(Optional<CreationBatch> batch, List<BacklogChange> edits) implements PromptReply {
+    public Batch {
+      edits = edits == null ? List.of() : List.copyOf(edits);
+    }
   }
 
   record Plan(int estimate, PlanScope scope, List<CreationPlan.Assignment> assignments) {

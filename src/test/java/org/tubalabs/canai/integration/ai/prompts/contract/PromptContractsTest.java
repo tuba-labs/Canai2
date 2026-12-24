@@ -294,6 +294,23 @@ class PromptContractsTest {
   }
 
   @Test
+  void editsMustBeExplicitAndMatchTheApprovedOperation() throws IOException {
+    final ResponseContract mixed = contracts.execution(true, true, 2);
+    final ResponseContract editing = contracts.execution(false, true, 1);
+    final String change = ReplySchema.read("backlog-edits-v1").examples().getFirst();
+    final String batch = ReplySchema.read("creation-batch-v1").examples().getFirst();
+    final String empty = "{\"edits\":[]}";
+    final String done = "{\"answer\":\"Done\"}";
+    rejects(editing, done, empty, batch, change.replace("HIGH", "UNKNOWN"));
+    rejects(mixed, done, empty, batch);
+    rejects(contracts.execution(true, false, 2), change);
+    assertThat(mixed.validate(change)).isInstanceOf(PromptReply.Batch.class);
+    assertThat(editing.validate(change)).isInstanceOf(PromptReply.Batch.class);
+    assertThat(mixed.validate("{\"edits\":[]," + batch.substring(1)))
+        .isInstanceOf(PromptReply.Batch.class);
+  }
+
+  @Test
   void batchesRequireDraftsCoverageAndCompletion() throws IOException {
     final ResponseContract contract = contract(ReplyKind.CREATION_BATCH);
     final String example = ReplySchema.read("creation-batch-v1").examples().getFirst();
