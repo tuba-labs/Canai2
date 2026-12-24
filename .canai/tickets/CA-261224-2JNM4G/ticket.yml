@@ -1,5 +1,5 @@
 id: "CA-261224-2JNM4G"
-version: 6
+version: 7
 title: "Require schema-validated AI results and make knowledge lookups optional"
 priority: "MEDIUM"
 status: "RUNNING"
@@ -14,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T11:57:49.2019323Z"
