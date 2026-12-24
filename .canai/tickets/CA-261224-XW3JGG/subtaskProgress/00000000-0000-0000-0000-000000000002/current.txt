@@ -1,1 +1,1 @@
-board/ticket/evidence/TicketHistoryTest.java — Derive history from seeded attempts and events. Keep archive and restart checks.
+board/ticket/persistence/TicketDependenciesTest.java — Exercise cycle and traversal rules on in-memory graphs. Keep real concurrent edits and persistence.
