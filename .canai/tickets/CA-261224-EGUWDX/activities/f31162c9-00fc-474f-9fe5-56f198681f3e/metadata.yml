@@ -1,0 +1,10 @@
+ticketId: "CA-261224-EGUWDX"
+id: "f31162c9-00fc-474f-9fe5-56f198681f3e"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "6bb69a41-ad4f-4a82-af13-113f3f2c60a8"
+interval:
+  startMs: 274116
+  endMs: 278653
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

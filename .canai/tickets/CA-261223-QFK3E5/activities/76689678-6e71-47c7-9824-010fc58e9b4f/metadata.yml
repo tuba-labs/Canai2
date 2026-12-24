@@ -1,0 +1,10 @@
+ticketId: "CA-261223-QFK3E5"
+id: "76689678-6e71-47c7-9824-010fc58e9b4f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "3cf0d0a4-8108-40e8-a07a-24acf857b8fa"
+interval:
+  startMs: 1548637
+  endMs: 1561689
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
