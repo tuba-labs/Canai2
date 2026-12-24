@@ -1,0 +1,23 @@
+id: "CA-261224-B6QJQ2"
+version: 3
+title: "Fork warmed repository context for investigations and implementation tickets"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-24T13:00:47.4268555Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

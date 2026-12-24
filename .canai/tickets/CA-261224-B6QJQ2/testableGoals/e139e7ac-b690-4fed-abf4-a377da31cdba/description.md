@@ -1,0 +1,1 @@
+A missing, unsafe or rejected fork results in one ordinary task execution without waiting for warm-up.

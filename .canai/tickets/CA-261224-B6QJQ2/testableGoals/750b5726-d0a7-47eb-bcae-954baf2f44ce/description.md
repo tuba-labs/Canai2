@@ -1,0 +1,1 @@
+A lower detail selection persists after reopening Board settings and reduces the supplied repository detail.

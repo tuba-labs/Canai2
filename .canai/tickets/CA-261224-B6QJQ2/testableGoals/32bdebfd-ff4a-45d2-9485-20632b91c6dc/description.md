@@ -1,0 +1,1 @@
+Stale baselines and baselines incompatible with the board, repository, workflow, engine or context settings are refreshed or bypassed.

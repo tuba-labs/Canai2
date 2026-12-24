@@ -1,0 +1,1 @@
+The shared baseline contains no task instructions, task conversations, ticket data, private edits or credentials.

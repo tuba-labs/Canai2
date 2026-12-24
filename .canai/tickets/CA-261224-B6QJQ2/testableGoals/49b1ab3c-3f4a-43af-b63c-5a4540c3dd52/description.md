@@ -1,0 +1,1 @@
+The filenames-only state displays a note explaining that enabling Codebase Memory makes richer context available.

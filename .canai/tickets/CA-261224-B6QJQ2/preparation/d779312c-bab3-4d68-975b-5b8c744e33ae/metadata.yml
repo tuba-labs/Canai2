@@ -1,0 +1,16 @@
+ticketId: "CA-261224-B6QJQ2"
+id: "d779312c-bab3-4d68-975b-5b8c744e33ae"
+timing:
+  started: "2026-12-24T13:00:49.428275200Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CHECKOUT: 1244
+    LAUNCH: 17
+    INVOCATION: 16442
+    SCHEDULING: 0
+    CLASSIFICATION: 4290
+    WORKSPACE: 7673
+    FETCH: 2014
+    FIRST_INVOCATION: 10245
+    PROMPT: 595

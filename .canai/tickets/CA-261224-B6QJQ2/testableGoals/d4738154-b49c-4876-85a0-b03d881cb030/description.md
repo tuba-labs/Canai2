@@ -1,0 +1,1 @@
+After a rename and deletion, the fork receives the relevant changes from baseline to target without repeating the unchanged map.

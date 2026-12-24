@@ -1,0 +1,1 @@
+With a matching Codebase Memory index, Maximum includes files, method names and relationships within the budget.
