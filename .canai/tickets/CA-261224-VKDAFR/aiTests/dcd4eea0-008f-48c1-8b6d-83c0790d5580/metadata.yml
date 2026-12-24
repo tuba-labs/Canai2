@@ -1,0 +1,8 @@
+ticketId: "CA-261224-VKDAFR"
+id: "dcd4eea0-008f-48c1-8b6d-83c0790d5580"
+goalId: "f21003cf-5ba8-469f-889b-0e1d4ea6dd5f"
+implementation:
+  exchange: "ff689bc7-bf51-49d3-b6ce-dca44e151824"
+  source: "0184ffc3a164634e786db164041eec0941c4cf78"
+created: "2026-12-24T13:09:39.6723816Z"
+verdict: "PASSED"

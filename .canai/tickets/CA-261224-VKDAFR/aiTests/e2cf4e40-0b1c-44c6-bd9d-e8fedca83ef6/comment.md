@@ -1,0 +1,2 @@
+BoardConfigurationIT seeded private and unknown files and asserted the complete Git tree. BoardSettingsManagerTest checked the settings payload.
+Observed: Only board settings, appearance and the recognized prompt pair were committed. Registration, credentials, paths, permissions, hooks, consent, private records and app defaults were absent.

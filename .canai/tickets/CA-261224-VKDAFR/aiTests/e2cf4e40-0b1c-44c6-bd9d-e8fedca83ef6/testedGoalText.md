@@ -1,0 +1,1 @@
+Git snapshots include only known board files and exclude local-only data, including credentials, machine paths, permissions, hook commands, sharing consent and app-wide defaults.

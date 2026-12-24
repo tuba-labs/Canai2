@@ -1,0 +1,1 @@
+Concurrent edits, interrupted multi-file saves and divergent histories cannot cause a partial configuration to be checkpointed or published, including an incomplete prompt and baseline pair.

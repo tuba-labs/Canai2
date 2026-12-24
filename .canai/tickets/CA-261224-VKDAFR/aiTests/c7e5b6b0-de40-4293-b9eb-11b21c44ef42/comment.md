@@ -1,0 +1,2 @@
+BoardSettingsManagerTest saved an effort override over app defaults and checked the stored and resolved values.
+Observed: EXTRA_HIGH persisted without copying inherited harness, models or worker limits into board settings.

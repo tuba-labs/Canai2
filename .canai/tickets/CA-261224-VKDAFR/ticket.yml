@@ -1,9 +1,8 @@
 id: "CA-261224-VKDAFR"
-version: 7
+version: 9
 title: "Save board settings and prompt templates in Git so reconnecting restores them"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -12,6 +11,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T12:36:31.0530869Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

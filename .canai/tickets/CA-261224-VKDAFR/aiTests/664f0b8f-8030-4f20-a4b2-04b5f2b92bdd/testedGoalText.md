@@ -1,0 +1,1 @@
+With sharing disabled or the repository URL mismatched, changes are committed locally without a push. A temporary outage preserves pending changes for retry.

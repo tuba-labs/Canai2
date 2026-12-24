@@ -1,0 +1,17 @@
+id: "0f2def88-0443-3d13-98aa-b96e24d134f9"
+sequence: 108
+ticket: "CA-261224-VKDAFR"
+proposal: !<create>
+  filename: "6a1f61ae-c61b-3dcc-9631-d84314bda60a.md"
+  categories:
+  - "workflow"
+  content: "Before first publishing local overrides, disclose that repository readers\
+    \ can see settings, custom prompts and earlier revisions, even on boards already\
+    \ sharing history."
+origin:
+  ticketId: "CA-261224-VKDAFR"
+  exchange: "ff689bc7-bf51-49d3-b6ce-dca44e151824"
+  source: "0184ffc3a164634e786db164041eec0941c4cf78"
+summary: "Disclose repository access before sharing existing board overrides"
+entryId: "6d6814c8-8719-3fbe-bdfd-f3911f638361"
+lesson: false

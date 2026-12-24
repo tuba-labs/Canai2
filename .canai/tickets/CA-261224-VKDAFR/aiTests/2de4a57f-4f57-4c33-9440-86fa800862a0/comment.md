@@ -1,0 +1,2 @@
+BoardConfigurationTest migrated legacy files, edited the branch, reset the prompt and reopened with fresh services.
+Observed: The theme, branch, override and reviewed default migrated. Originals remained intact. Reopening kept qa and both prompt files stayed absent.

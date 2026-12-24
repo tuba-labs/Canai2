@@ -1,0 +1,2 @@
+BoardConfigurationIT created divergent Git histories. BoardSynchronizationTest checked Problems and BoardSettingsControllerTest submitted a stale edit.
+Observed: Left Design and Right Design both survived. Stale submission returned 409. Problems directed users to compare copies or finish or revert the interrupted edit.

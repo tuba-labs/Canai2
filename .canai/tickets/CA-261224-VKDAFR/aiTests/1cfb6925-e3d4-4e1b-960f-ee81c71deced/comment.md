@@ -1,0 +1,2 @@
+BoardConfigurationTest primed settings caches and BoardConfigurationIT reused a live prompt renderer across review and reset.
+Observed: Acceptance changed the cached ticket lifetime from 3600 to 12 seconds and refreshed the branch. The same renderer switched to Team Design and back to Local Design without restart.
