@@ -2495,6 +2495,9 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
 .category-color:has([name=noColor]:checked) output { visibility: hidden; }
 .category-current { display: none; }
 [data-submit-error] ~ .category-current { display: inline-block; }
+.product-discovery { margin-top: 1.25rem; overflow-wrap: anywhere; }
+.product-discovery .settings-note { margin-block: .35rem; }
+.product-discovery [hidden] { display: none; }
 .category-removal {
   display: flex;
   align-items: center;
