@@ -73,7 +73,7 @@
               <option th:if="${yolo?.enabled != true && form.ticketType == 'YOLO'}" value="YOLO">
                 YOLO unavailable
               </option>
-              <option th:if="${yolo?.enabled == true}" value="YOLO">YOLO · unrestricted Codex access</option>
+              <option th:if="${yolo?.enabled == true}" value="YOLO">YOLO</option>
             </select>
             <p class="settings-note" data-yolo-note hidden>YOLO always starts unready.
               Execution requires separate authorization.</p>
