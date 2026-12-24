@@ -25,16 +25,42 @@ function schedule(delay = 60) {
 function connect() {
   source?.close();
   const url = new URL("./investigation-events", self.location.href);
-  for (const key of topics.keys()) url.searchParams.append("watch", key);
+  url.searchParams.set("live", "1");
+  for (const [key, topic] of topics) {
+    topic.revision = 0;
+    url.searchParams.append("watch", key);
+  }
   const stream = source = new EventSource(url);
-  for (const type of ["conversation", "progress", "preview", "unavailable"]) {
+  for (const type of ["init", "update", "conversation", "transcript", "progress", "preview", "unavailable"]) {
     stream.addEventListener(type, event => {
       if (source !== stream) return;
-      const { key, data } = JSON.parse(event.data);
+      const { key, data, revision } = JSON.parse(event.data);
       const topic = topics.get(key);
-      if (topic) deliver(topic, type, data);
+      if (!topic) return;
+      if (type === "init" && key.includes("/")) return deliver(topic, "conversation", data);
+      if (type === "transcript") {
+        const { base, prefix, tail } = data;
+        if (topic.snapshot?.revision !== base || prefix > topic.snapshot.history.length) {
+          return stream.onerror();
+        }
+        const history = topic.snapshot.history.slice(0, prefix).concat(tail.history);
+        return deliver(topic, "conversation", { ...tail, history });
+      }
+      if (type === "init" || type === "update") {
+        if (revision <= topic.revision) return;
+        if (revision !== topic.revision + 1 || (type === "init") !== !topic.revision) {
+          return stream.onerror();
+        }
+        topic.revision = revision;
+      }
+      deliver(topic, type, data);
     });
   }
+  stream.addEventListener("heartbeat", event => {
+    if (source !== stream) return;
+    const topic = topics.get(event.data);
+    if (topic?.revision) deliver(topic, "heartbeat");
+  });
   stream.onerror = () => {
     if (source !== stream) return;
     stream.close();
@@ -74,7 +100,7 @@ self.onconnect = ({ ports: [port] }) => {
       schedule();
     }
     topic.ports.add(port);
-    if (data.fresh) {
+    if (data.fresh || !key.includes("/")) {
       // A recovery read can be ahead of both the cache and in-flight stream messages.
       topic.snapshot = null;
       source?.close();

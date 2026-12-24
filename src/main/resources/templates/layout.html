@@ -15,10 +15,12 @@
     <a class="brand" th:href="@{/}">Canai</a>
     <nav class="board-tabs" aria-label="Boards" th:if="${boards != null && !boards.isEmpty()}">
       <div class="board-tab" th:each="entry : ${boards}">
-        <a th:href="@{/r/{id}/(id=${entry.id})}" th:title="${entry.name}"
+        <span class="count-guide" role="tooltip" th:id="|counts-${entry.id}|">To do ready / not ready · Running (including queued) / Needs input · Ready for RC outside / in the current RC</span>
+        <a th:href="@{/r/{id}/(id=${entry.id})}" th:aria-describedby="|counts-${entry.id}|"
            th:attr="aria-current=${board != null && entry.id == board.id ? 'page' : null}"><img
             th:if="${tabIcons[entry.id]}" th:src="${tabIcons[entry.id]}" alt=""
-            width="16" height="16">[[${entry.name}]]</a>
+            width="16" height="16"><span class="board-name" th:text="${entry.name}"></span>
+          <span class="board-counts" th:attr="data-counts=${entry.id}">(0/0 - 0/0 - 0/0)</span></a>
         <button class="nav-icon" type="button" th:aria-label="|Actions for ${entry.name}|"
                 th:title="|Actions for ${entry.name}|" th:attr="popovertarget=|actions-${entry.id}|">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -114,6 +116,7 @@
   <script type="module" th:unless="${active == 'dashboard' or active == 'metrics'}" th:src="@{/restart.js}"></script>
   <script type="module" th:src="@{/harness-quotas.js}"></script>
   <script type="module" th:src="@{/board-tab-menu.js}"></script>
+  <script type="module" th:src="@{/board-counts.js}"></script>
 </header>
 <!-- The first submit button is the implicit Enter target. Require an explicit decision. -->
 <button th:fragment="explicitDecision" type="submit" hidden disabled></button>

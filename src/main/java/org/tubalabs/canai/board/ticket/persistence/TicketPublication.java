@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
 
 /** Copy only indexes affected by this publication, at most once per scan. */
@@ -64,6 +65,6 @@ final class TicketPublication {
     return new PublishedTickets(active == null ? current.active() : Map.copyOf(active),
         archive == null ? current.archive() : Map.copyOf(archive),
         unavailable == null ? current.unavailable() : Set.copyOf(unavailable),
-        pointers, loaded);
+        pointers, loaded, UUID.randomUUID());
   }
 }

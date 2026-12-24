@@ -67,12 +67,24 @@ class BoardOverviewCache {
 
   @Scheduled(fixedDelay = 1000, scheduler = "displayScheduler")
   void refresh() {
-    published.forEach((id, previous) -> {
-      if (!Instant.now().isBefore(previous.loaded().plusSeconds(5)) && running.add(id)) {
-        admission.background().ifPresentOrElse(permit -> start(id, previous, permit),
-            () -> running.remove(id));
-      }
-    });
+    published.forEach(this::refreshIfDue);
+  }
+
+  Overview live(BoardBaseDbo board) throws IOException {
+    final Overview overview = published.get(board.id());
+    if (overview == null) {
+      return open(board);
+    }
+    // A read-only server can host subscribers even with the ticket scheduler disabled.
+    refreshIfDue(board.id(), overview);
+    return overview;
+  }
+
+  private void refreshIfDue(String id, Overview previous) {
+    if (!Instant.now().isBefore(previous.loaded().plusSeconds(5)) && running.add(id)) {
+      admission.background().ifPresentOrElse(permit -> start(id, previous, permit),
+          () -> running.remove(id));
+    }
   }
 
   private void start(String id, Overview previous, Permit permit) {

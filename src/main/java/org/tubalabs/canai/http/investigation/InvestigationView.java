@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
@@ -141,6 +142,7 @@ class InvestigationView {
   record Progress(UUID attempt, String message, Integer percent) {
   }
 
+  @Builder(toBuilder = true)
   record Snapshot(String title, boolean archived, String revision, boolean yolo,
                   String planDigest, boolean canSuggest,
                   boolean canCompact, List<Message> history, Progress progress,

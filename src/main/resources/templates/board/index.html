@@ -7,7 +7,8 @@
   <p th:replace="~{layout :: promptUpdates}"></p>
   <a class="primary-action" th:href="@{/boards/new}">Setup first board</a>
 </main>
-<main th:if="${board != null}" th:attr="data-board-id=${board.id},data-board-revision=${boardRevision}">
+<main th:fragment="liveBoard" th:if="${board != null}" th:attr="data-board-id=${board.id},data-board-revision=${boardRevision}">
+  <th:block th:unless="${liveBoard}">
   <button type="button" class="secondary-action" id="cancel-statistics" hidden>Cancel loading statistics</button>
   <span id="board-activity" role="status" aria-atomic="true"></span>
   <span hidden th:each="chat : ${trashedInvestigations}" th:attr="data-trashed-chat=${chat}"></span>
@@ -50,6 +51,7 @@
     Could not load tickets for this board.
   </p>
   <p class="ticket-notice" role="status" th:if="${releaseNotice != null}" th:text="${releaseNotice}"></p>
+  </th:block>
   <div id="board-overview">
     <p class="board-form-error" role="status" th:if="${ticketDataStale}">
       Ticket refresh delayed. Showing the last available data. Retrying automatically.
@@ -162,6 +164,7 @@
       </div>
     </div>
   </div>
+  <th:block th:unless="${liveBoard}">
   <p class="ticket-notice" th:if="${creation != null}">
     Showing generated tickets from this order · <a th:href="@{/r/{id}/(id=${board.id})}">Show full board</a>
   </p>
@@ -175,6 +178,7 @@
     <span id="filter-status" role="status"></span>
   </search>
   <p th:replace="~{fragments/tickets :: registered}"></p>
+  </th:block>
   <th:block th:unless="${ticketLoadError}"
             th:with="placement=${runningPlacement.name()}, running=${runningTickets.tickets}">
     <!-- Keep the swimlane poll target separate from .lanes when Running is a column. -->

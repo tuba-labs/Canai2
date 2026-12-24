@@ -3998,10 +3998,11 @@ class InvestigationControllerTest {
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
     final MvcResult first = mvc.perform(get(path + "/events")).andReturn();
     final String key = board.id() + "/" + room.read().header().id();
-    final MvcResult second = mvc.perform(get("/investigation-events").param("watch", key))
+    final MvcResult second = mvc.perform(get("/investigation-events").param("watch", key)
+        .param("live", "1"))
         .andReturn();
     events(first, "event:conversation", "\"status\":\"RUNNING\"");
-    events(second, "event:conversation", "\"status\":\"RUNNING\"");
+    events(second, "event:init", "\"status\":\"RUNNING\"");
     run.request().progress().accept(new HarnessProgress(OptionalInt.of(0), "Checking callers"));
     events(first, "event:progress", "\"percent\":0");
     run.request().progress().accept(new HarnessProgress(OptionalInt.of(65), "Checking callers"));
@@ -4039,7 +4040,8 @@ class InvestigationControllerTest {
         chat.turns().getLast().message().id());
     for (final MvcResult window : List.of(first, second, reconnect)) {
       events(window, "\"status\":\"COMPLETED\"", "<strong>Read</strong>");
-      assertThat(body(window).substring(body(window).lastIndexOf("event:conversation")))
+      final String event = window == second ? "event:transcript" : "event:conversation";
+      assertThat(body(window).substring(body(window).lastIndexOf(event)))
           .doesNotContain("First").contains("Checking callers", "\"percent\":65");
       final InvestigationView.Snapshot completed = snapshot(view, chat);
       assertThat(completed.progress().message()).isEmpty();

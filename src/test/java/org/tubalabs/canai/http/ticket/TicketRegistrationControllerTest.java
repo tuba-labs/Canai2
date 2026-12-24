@@ -2,6 +2,7 @@ package org.tubalabs.canai.http.ticket;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
@@ -33,6 +34,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -164,6 +166,8 @@ import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
 import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.http.LiveView;
+import org.tubalabs.canai.http.LiveViews;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
@@ -1423,6 +1427,7 @@ class TicketRegistrationControllerTest {
 
   @Test
   void requestsOneRepairFromTheCurrentTechnicalBlocker(@Autowired MockMvc mvc,
+      @Autowired LiveViews views,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired PromptContracts contracts) throws Exception {
     registerBoard("repair", "Projects", true);
@@ -1450,8 +1455,10 @@ class TicketRegistrationControllerTest {
     assertThat(store.repairs().history(id)).hasSize(1);
     final TicketLeaseDbo lease = store.leases()
         .claim(store.metadata(id), UUID.randomUUID(), Instant.now()).orElseThrow();
+    final LiveView repairs = views.subscribe("repair:repair:" + id, "");
     for (final String state : List.of("Repair queued", "Repair running", "Repair unsuccessful",
         "Repair verified")) {
+      assertThat(repairs.read().orElseThrow().toString()).contains(state);
       for (final String url : List.of(path, "/r/repair/")) {
         final String html = mvc.perform(get(url)).andExpect(status().isOk()).andReturn()
             .getResponse().getContentAsString();
@@ -2654,6 +2661,129 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(path)).andExpect(content().string(containsString("--card-color: #2a3b4c")));
     store.categories().remove(id, "Design");
     mvc.perform(get(path)).andExpect(content().string(not(containsString("data-card-color="))));
+  }
+
+  @Test
+  void deliversPublicationDuringInitAfterThePinnedSnapshot(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("ordered", "Ordered", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("ordered").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo original = store.tickets().createTicket(new TicketDraft("Before snapshot", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    // Progress is sampled after pinning the ticket cache and before rendering the first frame.
+    when(progress.observe("ordered")).thenAnswer(call -> {
+      store.tickets().saveTicket(original.toBuilder().title("After publication").build());
+      return Map.of();
+    }).thenReturn(Map.of());
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final MvcResult stream = mvc.perform(get("/investigation-events").session(session)
+        .param("live", "1").param("watch", "board:ordered")).andReturn();
+    try {
+      await().untilAsserted(() -> assertThat(stream.getResponse().getContentAsString())
+          .containsSubsequence("event:init", "\"revision\":1", "Before snapshot", "event:update",
+              "\"revision\":2", "After publication")
+          .doesNotContain(token, "ticket.jsonl", "jsessionid"));
+    } finally {
+      stream.getRequest().getAsyncContext().complete();
+    }
+  }
+
+  @Test
+  void countsQueuedWorkAndReviewOnlyTicketsOutsideTheCandidate(@Autowired LiveViews views,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("delivery", "Delivery", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("delivery").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final String commit = "ab".repeat(20);
+    final TicketDbo member = manualTicket(store, "Export rows");
+    testedMerge(store, member, commit);
+    testedMerge(store, manualTicket(store, "Export columns"), commit);
+    final TicketDbo release = store.tickets().createTicket(TicketDraft.release(
+        new ReleaseCandidate(commit, "test", "main", "v1"), store.tickets().newDraftId(),
+        Instant.now(), engine, engine));
+    final LiveView nav = views.subscribe("nav:all", "");
+    assertThat(nav.read().orElseThrow().toString())
+        .contains("delivery=BoardCounts[ready=0, unready=1, running=0, input=0, outside=2, "
+            + "included=0]");
+    store.releases().start(release.id(), release.version(), new MergeRefs("test", commit, "main",
+        "b".repeat(40), Optional.of("v1")), commit::equals);
+    assertThat(nav.read().orElseThrow().toString()).contains("outside=0, included=2");
+    assertThat(store.tickets().find(member.id())).contains(member);
+    final Set<TicketId> busy = new HashSet<>();
+    for (int index = 0; index < 5; index++) {
+      final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Work " + index, "",
+          TicketPriority.MEDIUM, true, engine, engine));
+      store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.RUNNING)
+          .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+      if (index < 3) {
+        busy.add(ticket.id());
+      }
+    }
+    when(workers.activeTickets("delivery")).thenReturn(busy);
+    implementationFailure(store, "BASE_MISSING");
+    implementationFailure(store, "BASE_MISSING");
+    for (int index = 0; index < 4; index++) {
+      testedMerge(store, manualTicket(store, "Awaiting " + index), "c".repeat(40));
+    }
+    final TicketId id = manualTicket(store, "Review only").id();
+    store.merges().create(id, () -> new TicketMergeDbo(id, TicketMergeDbo.testedKey(id, 1),
+        commit, Optional.empty(), Optional.empty()).toBuilder().reviewOnly(true)
+        .implementation(Optional.of(new ImplementationRevision(UUID.randomUUID(), commit)))
+        .publicationIteration(Optional.of(1)).build());
+    assertThat(store.reviewOnly(id, 1)).isTrue();
+    assertThat(nav.read().orElseThrow().toString())
+        .contains("running=5, input=2, outside=5, included=2");
+    assertThat(views.subscribe("board:delivery", "").read().orElseThrow().toString())
+        .contains("Running: 3 · Queued: 2", "Needs input (2)", "Ready for RC (7)");
+  }
+
+  @Test
+  void streamsBoardChangesFromPinnedDisplayData(@Autowired LiveViews views,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("streams", "Streams", true);
+    final BoardBaseDbo board = boards.find("streams").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final LiveView live = views.subscribe("board:streams", "");
+    final LiveView nav = views.subscribe("nav:all", "");
+    final LiveView review = views.subscribe("review:streams", "");
+    assertThat(live.read().orElseThrow().toString()).contains("data-stage=\"TODO\"");
+    assertThat(nav.read().orElseThrow().toString()).contains("streams=BoardCounts[ready=0");
+    assertThat(review.read().orElseThrow().toString()).contains("release-review");
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    for (int index = 0; index < 16; index++) {
+      store.tickets().createTicket(new TicketDraft("Work " + index, "", TicketPriority.MEDIUM,
+          index < 12, engine, engine));
+    }
+    assertThat(nav.read().orElseThrow().toString()).contains("streams=BoardCounts[ready=12, "
+        + "unready=4");
+    final TicketDbo first = manualTicket(store, "First test");
+    final TicketDbo second = manualTicket(store, "Second test");
+    assertThat(live.read().orElseThrow().toString()).contains("First test", "Second test");
+    assertThat(live.read()).isEmpty();
+    final UUID goal = store.goals().list(first.id(), false).getFirst().id();
+    store.testResponses().record(first.id(), goal, 1, "Tester", TestResult.PASSED, "");
+    assertThat(live.read().orElseThrow().toString()).contains("[1/2]", "data-reuse-card")
+        .doesNotContain("Second test");
+    assertThat(review.read()).isPresent();
+    store.tickets().saveTicket(second.toBuilder().status(TicketStatus.DONE).build());
+    assertThat(live.read().orElseThrow().toString()).doesNotContain(second.id().value());
+    assertThat(nav.read().orElseThrow().toString()).contains("outside=1, included=0");
+    assertThat(nav.read()).isEmpty();
+    final Path directory = boardsDirectory.resolve("streams/board/.canai/tickets")
+        .resolve(first.id().value());
+    final Path removed = Files.move(directory, boardsDirectory.resolve("removed"));
+    assertThat(live.read()).isEmpty();
+    store.reconcileActive();
+    assertThat(live.read().orElseThrow().toString()).doesNotContain(first.id().value());
+    assertThat(nav.read().orElseThrow().toString()).contains("outside=0");
+    Files.move(removed, directory);
+    all.refresh(board);
+    assertThat(live.read().orElseThrow().toString()).contains("First test");
+    assertThat(nav.read().orElseThrow().toString()).contains("outside=1");
+    assertThat(views.subscribe("board:streams", "").read().orElseThrow().toString())
+        .contains("First test", "[1/2]").doesNotContain("Second test", "data-reuse-card");
   }
 
   @Test
@@ -3877,6 +4007,7 @@ class TicketRegistrationControllerTest {
 
   @Test
   void pollsCheckoutAttentionAndRevalidatesRefreshWithoutEditingTheTicket(@Autowired MockMvc mvc,
+      @Autowired LiveViews views,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings, @Autowired DependencyGate dependencies)
       throws Exception {
@@ -3918,6 +4049,11 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(boardPath).session(session))
         .andExpect(content().string(containsString("Needs input (0)")));
     dependencies.verifyForDisplay(board, store);
+    final LiveView counts = views.subscribe("nav:all", "");
+    final LiveView live = views.subscribe("board:checkout", "");
+    assertThat(counts.read().orElseThrow().toString())
+        .contains("checkout=BoardCounts[ready=0, unready=0, running=0, input=1");
+    assertThat(live.read().orElseThrow().toString()).contains("Needs input (1)");
     final MvcResult inconclusive = mvc.perform(get(boardPath).session(session))
         .andExpect(content().string(containsString("Needs input (1)")))
         .andExpect(content().string(containsString("testing verification inconclusive")))
@@ -3925,6 +4061,8 @@ class TicketRegistrationControllerTest {
     doReturn(GitMerges.Membership.RETAINED).when(merges)
         .testing(any(), eq(tip), eq(before), eq(tip));
     dependencies.verifyForDisplay(board, store);
+    assertThat(counts.read().orElseThrow().toString()).contains("running=1, input=0");
+    assertThat(live.read().orElseThrow().toString()).contains("Needs input (0)");
     final MvcResult automatic = mvc.perform(get(boardPath).session(session).header(header,
             inconclusive.getModelAndView().getModel().get("boardRevision")))
         .andExpect(content().string(containsString("Needs input (0)")))
@@ -3942,7 +4080,11 @@ class TicketRegistrationControllerTest {
     final Object revision = blocked.getModelAndView().getModel().get("boardRevision");
     mvc.perform(get(boardPath).session(session).header(header, revision))
         .andExpect(status().isNoContent());
+    assertThat(counts.read().orElseThrow().toString()).contains("running=0, input=1");
+    assertThat(live.read().orElseThrow().toString()).contains("Needs input (1)");
     when(workers.activeTickets(board.id())).thenReturn(Set.of(child.id()));
+    assertThat(counts.read().orElseThrow().toString()).contains("running=1, input=0");
+    assertThat(live.read().orElseThrow().toString()).contains("Running: 1");
     mvc.perform(get(boardPath).session(session).header(header, revision))
         .andExpect(content().string(containsString("Needs input (0)")))
         .andExpect(content().string(containsString("Running: 1")))

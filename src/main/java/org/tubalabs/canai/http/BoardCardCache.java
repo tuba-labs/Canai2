@@ -24,6 +24,10 @@ final class BoardCardCache {
   private final ModelPricingService pricing;
   private final Map<Path, Map<TicketId, Entry>> boards = new ConcurrentHashMap<>();
 
+  long pricingRevision() {
+    return pricing.revision();
+  }
+
   List<BoardCard> active(TicketGitRepoStorage repository) {
     final TicketGitRepoStorage store = repository.display();
     final Map<TicketId, Entry> cache = boards.computeIfAbsent(store.checkout(),

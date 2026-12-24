@@ -24,11 +24,19 @@ final class TicketCache {
   private volatile Instant activePending;
   private volatile Instant archivePending;
   private final Set<TicketScan> scans = new HashSet<>();
+  volatile Runnable changed = () -> {};
 
   TicketCache(TicketBoard board, TicketDocuments documents, Clock clock) {
     this.board = board;
     this.clock = clock;
     loader = new TicketLoader(board, documents);
+  }
+
+  private void publish(PublishedTickets next) {
+    if (published != next) {
+      published = next;
+      changed.run();
+    }
   }
 
   PublishedTickets view() {
@@ -55,7 +63,7 @@ final class TicketCache {
         scans.forEach(scan -> scan.superseded.add(id));
         final TicketPublication update = new TicketPublication(published);
         update.change(id, next, false);
-        published = update.finish(published.pointers(), published.loaded());
+        publish(update.finish(published.pointers(), published.loaded()));
       }
     } catch (final IOException | RuntimeException e) {
       // The journal is already committed. A display failure must never trigger a write retry.
@@ -65,7 +73,7 @@ final class TicketCache {
   }
 
   synchronized void pointers(TicketPointers pointers) {
-    published = new TicketPublication(published).finish(pointers, published.loaded());
+    publish(new TicketPublication(published).finish(pointers, published.loaded()));
   }
 
   synchronized void invalidateScans() {
@@ -168,7 +176,7 @@ final class TicketCache {
     }
     final TicketPointers pointers = current.pointers() == scan.base.pointers()
         ? scan.pointers : current.pointers();
-    published = update.finish(pointers, current.loaded() || archive || !board.locations.hasArchive());
+    publish(update.finish(pointers, current.loaded() || archive || !board.locations.hasArchive()));
     if (scan.failed.isEmpty()) {
       if (active) {
         activePending = null;
