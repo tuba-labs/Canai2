@@ -1,10 +1,9 @@
 ticketId: "CA-261224-2JNM4G"
 id: "74409cd4-5f73-342f-9f7f-c6320bbf2d05"
-source: "7aaafba25d2fe16357e8326d7fe0ea81190c5b59"
+source: "859974884ec245ba5fe55dbed8347ce4b2c2643d"
 inputs:
   sourceBranch: "canai/CA-261224-2JNM4G"
-  source: "7aaafba25d2fe16357e8326d7fe0ea81190c5b59"
+  source: "859974884ec245ba5fe55dbed8347ce4b2c2643d"
   targetBranch: "test"
-  target: "7759c3f47fe082ea72ac9074ea6f421bacb2991b"
-verified: "30fbd7011865e8a0994a8fe591f7e95cfe58febe"
+  target: "3458e016d445ecfa2761311a604d9377dda8c2e8"
 publicationIteration: 1
