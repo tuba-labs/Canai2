@@ -103,7 +103,7 @@ class AgentRunsTest {
         new TicketId("CA-261220-ABC234"), id, PromptType.MICRO_IMPLEMENTATION, "ticket only",
         engine, OffsetDateTime.now(), Optional.empty());
     final RepositoryFork fork = new RepositoryFork(
-        new RepositoryBaseline(UUID.randomUUID(), "local", "receipt"), "changes");
+        new RepositoryBaseline(UUID.randomUUID(), "local", "receipt", "model"), "changes");
     final HarnessRequest work = new HarnessRequest(engine, exchange.message(), root.resolve("work"),
         root.resolve("output"), Access.WORKSPACE_WRITE).toBuilder()
         .operation(Operation.IMPLEMENTATION).repositoryFork(Optional.of(fork)).build();

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,10 +24,16 @@ class CodebaseSchedule {
   private final BoardBaseService boards;
   private final CodebaseMemory memory;
   private final RepositoryContexts contexts;
-  private final AtomicBoolean running = new AtomicBoolean();
+  private final AtomicBoolean indexing = new AtomicBoolean();
+  private final AtomicBoolean warming = new AtomicBoolean();
 
   @Scheduled(fixedDelay = 30000, initialDelay = 5000)
   void poll() throws IOException {
+    scan(indexing, memory::refresh);
+    scan(warming, contexts::refresh);
+  }
+
+  private void scan(AtomicBoolean running, Consumer<BoardBaseDbo> refresh) throws IOException {
     final Optional<Permit> scan = admission.background();
     if (scan.isEmpty()) {
       return;
@@ -41,8 +48,7 @@ class CodebaseSchedule {
           try {
             for (final BoardBaseDbo board : registered) {
               try (final Permit task = admission.interruptibleBackground()) {
-                memory.refresh(board);
-                contexts.refresh(board);
+                refresh.accept(board);
                 if (Thread.currentThread().isInterrupted()) {
                   return;
                 }

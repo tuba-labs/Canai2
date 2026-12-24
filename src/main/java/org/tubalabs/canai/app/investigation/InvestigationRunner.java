@@ -185,7 +185,8 @@ public class InvestigationRunner {
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()))
         .toBuilder().timer(Optional.of(updates.timer())).build();
     final HarnessRequest request = turn.sequence() == 1 && !interview && !fork && thread.isEmpty()
-        ? ordinary.toBuilder().repositoryFork(contexts.fork(board, ordinary, Optional.of(commit))).build()
+        ? ordinary.toBuilder().repositoryFork(contexts.fork(board, ordinary, Optional.of(commit)))
+            .build()
         : ordinary;
     final HarnessResult result;
     if (!interview && harness.supportsBoardMcp()) {

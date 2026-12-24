@@ -26,7 +26,7 @@ final class RepositoryMap {
     final StringBuilder map = new StringBuilder(header);
     int remaining = budget - size(header);
     for (final String call : calls(graph, files)) {
-      if (size(call) <= remaining / 2) {
+      if (size(call) <= remaining) {
         map.append(call);
         remaining -= size(call);
       }

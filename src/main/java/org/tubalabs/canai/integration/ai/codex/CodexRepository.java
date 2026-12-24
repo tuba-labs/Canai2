@@ -3,6 +3,7 @@ package org.tubalabs.canai.integration.ai.codex;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -13,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessThread;
@@ -47,12 +49,15 @@ record CodexRepository(CodexCli cli, ObjectMapper json, Path home) {
       verify(parent);
       return ordinary.toBuilder().thread(Optional.of(new HarnessThread(child.id(), false))).build();
     } catch (final IOException | RuntimeException unavailable) {
+      if (Thread.currentThread().isInterrupted()) {
+        throw new AgentException("Repository setup interrupted.", unavailable);
+      }
       log.debug("Repository fork unavailable.", unavailable);
       return ordinary;
     }
   }
 
-  private RepositoryBaseline create(Path cwd, EngineChoice choice,
+  RepositoryBaseline create(Path cwd, EngineChoice choice,
       Optional<RepositoryBaseline> parent, String text) throws IOException {
     final ProcessBuilder builder = cli.appServer(Optional.empty(), List.of(
         "-c", "project_doc_max_bytes=0", "-c", "skills.include_instructions=false",
@@ -60,7 +65,7 @@ record CodexRepository(CodexCli cli, ObjectMapper json, Path home) {
         "--disable", "plugins", "--disable", "apps"));
     final Process process = builder.directory(cwd.toFile())
         .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-    final JsonNode thread;
+    final JsonNode result;
     final Thread deadline = Thread.startVirtualThread(() -> {
       try {
         if (!process.waitFor(8, TimeUnit.SECONDS)) {
@@ -71,7 +76,7 @@ record CodexRepository(CodexCli cli, ObjectMapper json, Path home) {
       }
     });
     try {
-      thread = new RepositorySession(process, json).create(cwd, choice, parent, text);
+      result = new RepositorySession(process, json).create(cwd, choice, parent, text);
       process.getOutputStream().close();
       if (process.waitFor() != 0) {
         throw new IOException("Repository setup did not finish.");
@@ -85,17 +90,17 @@ record CodexRepository(CodexCli cli, ObjectMapper json, Path home) {
         CodexRun.stopProcessTree(process.toHandle());
       }
     }
+    final JsonNode thread = result.get("thread");
     final UUID id = UUID.fromString(thread.path("id").asText());
     final Path path = Path.of(thread.path("path").asText());
     final byte[] data = read(path, id);
-    final String last = new String(data, java.nio.charset.StandardCharsets.UTF_8)
-        .stripTrailing();
+    final String last = new String(data, StandardCharsets.UTF_8).stripTrailing();
     final JsonNode item = json.readTree(last.substring(last.lastIndexOf('\n') + 1)).path("payload");
     if (!"user".equals(item.path("role").asText())
         || !text.equals(item.path("content").path(0).path("text").asText())) {
       throw new IOException("Missing repository message.");
     }
-    return new RepositoryBaseline(id, path.toString(), digest(data));
+    return new RepositoryBaseline(id, path.toString(), digest(data), result.get("model").asText());
   }
 
   private void verify(RepositoryBaseline parent) throws IOException {

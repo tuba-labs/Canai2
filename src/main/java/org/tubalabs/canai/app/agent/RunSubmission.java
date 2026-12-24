@@ -25,7 +25,8 @@ public record RunSubmission(BoardBaseDbo board, TicketPromptRequestDbo request, 
   public RunSubmission {
     repositoryFork = repositoryFork == null ? Optional.empty() : repositoryFork;
     if (repositoryFork.isPresent() && (operation != HarnessRequest.Operation.IMPLEMENTATION
-        || request.type().operation() != operation || access != HarnessRequest.Access.WORKSPACE_WRITE
+        || request.type().operation() != operation
+        || access != HarnessRequest.Access.WORKSPACE_WRITE
         || !"codex".equals(request.requestedEngine().harness()))) {
       throw new IllegalArgumentException("Only implementation can inherit a repository map.");
     }

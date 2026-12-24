@@ -1945,6 +1945,7 @@ details.dependency-review { margin-block: .6rem; }
   cursor: pointer;
   position: relative;
 }
+#codebase .segments { max-height: none; overflow: visible; }
 .segments label + label { margin-left: -1px; }
 .segments label:hover { background: var(--selected); }
 .segments label:has(:checked) {

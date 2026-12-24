@@ -74,16 +74,16 @@ public class RepositoryContexts {
   private void warm(Snapshot snapshot, Operation operation, EngineChoice engine) {
     final Slot slot = new Slot(snapshot.board().id(), operation);
     final Ready previous = ready.get(slot);
-    if (previous != null && previous.snapshot.equals(snapshot) && previous.engine.equals(engine)
-        && previous.expires.isAfter(Instant.now())) {
-      return;
-    }
     final Optional<Harness> available = harnesses.find(engine.harness()).filter(Harness::enabled);
     if (available.isEmpty()) {
       return;
     }
     final Harness harness = available.get();
     final int window = harness.contextWindow(engine);
+    if (previous != null && previous.snapshot.equals(snapshot) && previous.engine.equals(engine)
+        && previous.window == window && previous.expires.isAfter(Instant.now())) {
+      return;
+    }
     final int limit = Math.min(snapshot.context.tokens(), window / 2);
     if (limit < 400) {
       return;
@@ -112,7 +112,8 @@ public class RepositoryContexts {
   public Optional<RepositoryFork> fork(BoardBaseDbo board, HarnessRequest request,
       Optional<String> target) {
     final Ready candidate = ready.get(new Slot(board.id(), request.operation()));
-    if (candidate == null || request.thread().isPresent() || !candidate.engine.equals(request.choice())
+    if (candidate == null || request.thread().isPresent()
+        || !candidate.engine.equals(request.choice())
         || !candidate.expires.isAfter(Instant.now())) {
       return Optional.empty();
     }

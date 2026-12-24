@@ -505,7 +505,10 @@ public final class InvestigationRoom {
   }
 
   private void save(InvestigationDbo item) throws IOException {
-    store.save(item.toBuilder().modified(Instant.now()).build());
+    // Header-only edits must invalidate a selection even within the same clock tick.
+    final Instant now = Instant.now();
+    final Instant modified = now.isAfter(item.modified()) ? now : item.modified().plusNanos(1);
+    store.save(item.toBuilder().modified(modified).build());
     publish(progress);
   }
 

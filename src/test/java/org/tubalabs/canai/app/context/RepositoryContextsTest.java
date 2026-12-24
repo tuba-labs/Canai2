@@ -79,7 +79,7 @@ class RepositoryContextsTest {
     when(harness.contextWindow(engine)).thenReturn(128000);
     when(harness.warm(any(), anyString())).thenAnswer(call -> {
       maps.add(call.getArgument(1));
-      return Optional.of(new RepositoryBaseline(UUID.randomUUID(), "local", "receipt"));
+      return Optional.of(new RepositoryBaseline(UUID.randomUUID(), "local", "receipt", "model"));
     });
     contexts = new RepositoryContexts(boards, settings, memory, snapshots, trees,
         new HarnessRegistry(List.of(harness)));

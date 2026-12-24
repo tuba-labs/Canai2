@@ -121,12 +121,13 @@ public class CodexHarness implements Harness {
 
   @Override
   public int contextWindow(EngineChoice choice) {
-    return choice.mode() == null ? 0 : models.window(choice.mode().modelName());
+    return choice.mode() == null ? 128000 : models.window(choice.mode().modelName());
   }
 
   @Override
   public Optional<RepositoryBaseline> warm(EngineChoice choice, String map) {
-    return new CodexRepository(cli, json, models.home()).warm(choice, map);
+    return new CodexRepository(cli, json, models.home()).warm(choice, map)
+        .filter(parent -> models.window(parent.model()) >= contextWindow(choice));
   }
 
   @Override

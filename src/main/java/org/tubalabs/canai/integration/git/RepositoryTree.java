@@ -2,10 +2,12 @@ package org.tubalabs.canai.integration.git;
 
 import static org.tubalabs.canai.integration.git.LocalGitCommand.exact;
 
+import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -30,12 +32,12 @@ public class RepositoryTree {
     if (!source.equals(checkout)) {
       final String objects = exact(source, "rev-parse", "--path-format=absolute", "--git-path",
           "objects").strip();
-      if (objects.contains(java.io.File.pathSeparator)) {
+      if (objects.contains(File.pathSeparator)) {
         throw new GitCheckoutException("Invalid object directory.");
       }
       diff.environment().put("GIT_ALTERNATE_OBJECT_DIRECTORIES", objects);
     }
-    return parse(LocalGitCommand.run(checkout, diff, java.util.Optional.empty(), true)
+    return parse(LocalGitCommand.run(checkout, diff, Optional.empty(), true)
         .require("Compare repository revisions"));
   }
 

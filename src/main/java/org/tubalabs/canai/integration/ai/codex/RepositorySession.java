@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,9 +25,11 @@ final class RepositorySession {
       String text) throws IOException {
     call("initialize", Map.of("clientInfo", Map.of("name", "canai", "version", "1")));
     rpc.write(Map.of("method", "initialized", "params", Map.of()));
-    final Map<String, Object> params = new java.util.HashMap<>();
+    final Map<String, Object> params = new HashMap<>();
     params.put("cwd", cwd.toString());
-    params.put("model", choice.mode().modelName());
+    if (choice.mode() != null) {
+      params.put("model", choice.mode().modelName());
+    }
     params.put("sandbox", "read-only");
     params.put("approvalPolicy", "never");
     params.put("config", Map.of("project_doc_max_bytes", 0, "skills.include_instructions", false,
@@ -37,10 +40,12 @@ final class RepositorySession {
     final JsonNode thread = result.path("thread");
     final String id = thread.path("id").asText();
     final String from = parent.map(value -> value.id().toString()).orElse("");
+    final String model = result.path("model").asText("");
     if (!UUID.fromString(id).toString().equals(id) || new UUID(0, 0).toString().equals(id)
         || id.equals(from) || !from.equals(thread.path("forkedFromId").asText(""))
         || !cwd.equals(Path.of(result.path("cwd").asText()))
-        || !choice.mode().modelName().equals(result.path("model").asText())
+        || model.isBlank() || choice.mode() != null && !choice.mode().modelName().equals(model)
+        || parent.isPresent() && !model.equals(parent.get().model())
         || !result.path("approvalPolicy").asText().equals("never")
         || !result.path("sandbox").path("type").asText().equals("readOnly")
         || result.path("sandbox").path("networkAccess").asBoolean(true)
@@ -50,7 +55,7 @@ final class RepositorySession {
     call("thread/inject_items", Map.of("threadId", id, "items", List.of(Map.of(
         "type", "message", "role", "user",
         "content", List.of(Map.of("type", "input_text", "text", text))))));
-    return thread;
+    return result;
   }
 
   private JsonNode call(String method, Map<String, ?> params) throws IOException {

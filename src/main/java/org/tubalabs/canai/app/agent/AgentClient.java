@@ -92,7 +92,8 @@ public final class AgentClient {
     final RunSubmission compatible = submission.repositoryFork().isPresent()
         && !supported(api::repositoryForks)
         ? new RunSubmission(submission.board(), submission.request(), submission.workspace(),
-            submission.directory(), submission.access(), submission.operation(), submission.timeout())
+            submission.directory(), submission.access(), submission.operation(),
+            submission.timeout())
         : submission;
     return observe(submission.id(), () -> api.submit(owner, AgentJson.encode(compatible)));
   }

@@ -56,7 +56,8 @@ class BoardSettingsController {
   private final HealthReviews health;
 
   @PostMapping("/context")
-  ModelAndView context(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
+  ModelAndView context(@PathVariable String id,
+      @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam ContextSettingsDbo.Detail detail, @RequestParam String tokens,
       HttpSession session) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Board settings.");
@@ -67,7 +68,7 @@ class BoardSettingsController {
     } catch (final IllegalArgumentException invalid) {
       final ModelAndView page = settings(id, session);
       page.setStatus(HttpStatus.BAD_REQUEST);
-      return page.addObject("editedTab", "codebase").addObject("contextDetail", detail.name())
+      return page.addObject("savedTab", "codebase").addObject("contextDetail", detail.name())
           .addObject("contextTokens", tokens).addObject("contextError", true);
     }
   }
