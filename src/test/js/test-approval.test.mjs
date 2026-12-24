@@ -45,6 +45,30 @@ function approval(checks, mutate, id = "approve-tests") {
     visible: () => buttons.filter(b => !b.hidden).map(b => b.value) };
 }
 
+test("card retry closes and refreshes only after the queued result finishes streaming", async t => {
+  const reload = t.mock.fn();
+  globalThis.location = { reload };
+  t.after(() => delete globalThis.location);
+  let stream;
+  const view = approval([], () =>
+    new Response(new ReadableStream({ start(controller) { stream = controller; } }),
+      { headers: { "Content-Type": "application/x-ndjson" } }));
+  const work = view.retry({ closest: () => ({}),
+    dataset: { url: "/retry-card", cardRetry: "A:1" } });
+  const result = { total: 1, queued: ["A"], skipped: 0, failed: 0, issues: [] };
+  stream.enqueue(new TextEncoder().encode(JSON.stringify({ type: "result", result }) + "\n"));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(view.dialog.open, true);
+  assert.equal(view.dialog.closedBy, "none");
+  assert.equal(reload.mock.callCount(), 0);
+  stream.close();
+  await work;
+  assert.equal(view.dialog.open, false);
+  assert.equal(view.dialog.closedBy, "closerequest");
+  assert.deepEqual(view.visible(), []);
+  assert.equal(reload.mock.callCount(), 1);
+});
+
 test("card confirmation resets on dismissal and submits the reviewed evidence once", async () => {
   const requests = [];
   const view = approval([], (url, { body }) => {
@@ -74,6 +98,8 @@ test("card confirmation resets on dismissal and submits the reviewed evidence on
   assert.equal(requests[0].url, "/retry-card");
   assert.equal(requests[0].body.get("failure"), "A:1");
   assert.equal(requests[0].body.get("recoveryConfirmation"), "verified");
+  assert.equal(view.dialog.open, true);
+  assert.deepEqual(view.visible(), ["done"]);
   assert.equal(view.status.textContent, "A skipped. Recovery changed.");
 });
 

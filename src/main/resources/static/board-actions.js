@@ -183,6 +183,10 @@ export function setupBoardActions(board, mutate) {
       const skipped = action === "RETRY" ? excludeHidden(board, body) : [];
       const result = skipped.length === count ? { queued: [], issues: [], skipped: 0, failed: 0 }
         : await submit(url, body, progress);
+      if (action === "SINGLE" && result.queued.length === 1 && !result.issues.length) {
+        dialog.close();
+        return;
+      }
       for (const id of result.trashed ?? []) forgetReplies(board.dataset.boardId, id);
       const succeeded = result.queued?.length ?? result.succeeded ?? result.total - result.issues.length;
       title.textContent = result.issues.length || skipped.length ? "Completed with issues" : "Complete";
@@ -190,8 +194,8 @@ export function setupBoardActions(board, mutate) {
       const total = action === "RETRY" ? count : result.total;
       status.textContent = `${total} of ${total} processed. ${succeeded} ${outcome}.`;
       if (action === "SINGLE") {
-        title.textContent = succeeded ? "Retry queued" : "Retry not queued";
-        status.textContent = result.issues[0] ?? result.queued[0] + " queued.";
+        title.textContent = "Retry not queued";
+        status.textContent = result.issues[0] ?? "Check the board before retrying.";
       } else if (action === "RETRY") {
         status.textContent += ` ${result.skipped + skipped.length} skipped. ${result.failed} failed.`;
         list([...result.issues, ...skipped, ...result.queued.map(id => id + " queued.")]);
@@ -204,9 +208,9 @@ export function setupBoardActions(board, mutate) {
       status.textContent = "Some changes may have been saved. Check the board before retrying.";
     } finally {
       unlock();
-      actions("done");
-      dialog.querySelector('[value="done"]').focus();
     }
+    actions("done");
+    dialog.querySelector('[value="done"]').focus();
   }
 
   async function submit(url, body, progress) {
