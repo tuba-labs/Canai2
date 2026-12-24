@@ -8,6 +8,22 @@ proposal: !<create>
   content: "For Git launch, timeout and engine failures needing only diagnosis or\
     \ validation, offer Retry and Ask AI. Reject repair requests, including stale\
     \ submissions. Retry adds no repair call."
+publication:
+  revision: ""
+  result:
+    memoryId: "34b5e7da-da28-347e-877e-e983c4f81d29.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Keep diagnosis-only failures on normal Retry and read-only Ask\
+      \ AI."
+    memory: "For Git launch, timeout and engine failures needing only diagnosis or\
+      \ validation, offer Retry and Ask AI. Reject repair requests, including stale\
+      \ submissions. Retry adds no repair call."
+    entryId: "4f99f14b-c3c8-3d40-ba8a-99f2bac5abdb"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-24T16:18:30.625795700Z"
 origin:
   ticketId: "CA-261223-HW3Y74"
   exchange: "7898953b-39b7-4174-b516-9bc950a233e8"

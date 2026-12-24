@@ -8,6 +8,21 @@ proposal: !<create>
   content: "Create Ticket asks once per distinct placeholder and accepts blanks. Investigations\
     \ fill values per ticket without asking people. Preserve filled requirements and\
     \ goals through review and recovery."
+publication:
+  revision: ""
+  result:
+    memoryId: "c03fd1af-b436-3c6f-9a32-6f569d27154b.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Fill named ticket-template placeholders separately for each draft."
+    memory: "Create Ticket asks once per distinct placeholder and accepts blanks.\
+      \ Investigations fill values per ticket without asking people. Preserve filled\
+      \ requirements and goals through review and recovery."
+    entryId: "62a630d0-d47d-36ac-a9e7-fba50e6d2fa3"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-24T16:18:15.880054800Z"
 origin:
   ticketId: "CA-261223-QGR689"
   exchange: "fa098799-800a-4ef2-bbab-62431d5f8430"
