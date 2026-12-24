@@ -119,6 +119,8 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
+import org.tubalabs.canai.board.ticket.health.CodeHealthDbo;
+import org.tubalabs.canai.board.ticket.health.HealthCheck;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
 import org.tubalabs.canai.board.ticket.history.TicketPreparationDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
@@ -850,6 +852,29 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(containsString("id=\"designEngine-label\""))))
         .andExpect(content().string(containsString("Chrome showed blue on focus.")))
         .andExpect(content().string(not(containsString("ticket-report-images"))));
+  }
+
+  @Test
+  void codeHealthKeepsTheInvestigationEngineLabelWhenLocked(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("health", "Code health", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("health").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final CodeHealthDbo review = CodeHealthDbo.builder().testing("a".repeat(40)).knowledge("v1")
+        .checks(Set.of(HealthCheck.SQL)).allowance(2).phase(CodeHealthDbo.Phase.REVIEW)
+        .window(Instant.EPOCH).build();
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Review", "",
+        TicketPriority.LOW, false, engine, engine).toBuilder().type(TicketType.CODE_HEALTH)
+        .health(Optional.of(review)).build());
+    final String path = "/r/health/tickets/" + ticket.id();
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(">Investigation</label>")));
+
+    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.RUNNING).build());
+    final String details = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(details).containsSubsequence(">Code health</span>", ">Investigation</dt>",
+        ">OpenAI Codex</dd>", ">Implementation</dt>");
   }
 
   @ParameterizedTest

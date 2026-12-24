@@ -454,7 +454,9 @@
         Could not load the board's engine defaults.
       </p>
       <th:block th:if="${form.ticketType != 'DREAMING' && (writeProtected != true || form.ticketType != 'MICRO_IMPLEMENTATION')}">
-        <div th:replace="~{fragments/ticket-engine :: engine('Design', 'designEngine', ${form.designEngine})}"></div>
+        <div th:replace="~{fragments/ticket-engine :: engine(
+             ${form.ticketType == 'CODE_HEALTH' ? 'Investigation' : 'Design'},
+             'designEngine', ${form.designEngine})}"></div>
       </th:block>
       <div th:replace="~{fragments/ticket-engine :: engine(
            ${form.ticketType == 'DREAMING' ? 'Investigation' : 'Implementation'},
