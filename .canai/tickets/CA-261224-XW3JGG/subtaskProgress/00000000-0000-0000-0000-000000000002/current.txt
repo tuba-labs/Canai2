@@ -1,1 +1,1 @@
-board/ticket/recovery/TicketRecoveriesTest.java — Exercise recovery eligibility with seeded states. Keep concurrent publication and restart checks.
+board/ticket/persistence/input/FileTicketInputTest.java — Separate typed answer validation from file round trips. Keep version, legacy and reopen coverage.
