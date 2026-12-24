@@ -1,0 +1,20 @@
+ticketId: "CA-261224-4ZJAF3"
+id: "d2c8ec08-5f39-4276-8fd5-e1ca42ada831"
+successfullyCalled: true
+timestamp: "2026-12-24T13:20:47.7533885Z"
+tokenUse:
+  inputTokens: 4881458
+  cachedInputTokens: 4806177
+  outputTokens: 10738
+sessionId: "01a2a82b-b0a5-75a1-a5ba-2c5edbf858ba"
+timing:
+  elapsedMs: 682777
+  testMs: 249659
+  commandMs: 34650
+  modelMs: 326814
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "2.95423880"
