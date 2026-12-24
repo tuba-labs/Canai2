@@ -58,13 +58,13 @@ record CodexRollout(CodexSessions sessions, UUID parent, long offset, TokenUsage
           latest = Optional.empty();
         }
         case "token_count" -> {
-          final Optional<TokenUsage> count = CodexUsage.read(event.path("info")
-              .path("total_token_usage"));
+          final JsonNode info = event.path("info");
+          final Optional<TokenUsage> count = CodexUsage.read(info.path("total_token_usage"));
           if (complete && !latest.equals(count)) {
             return Optional.empty();
           }
           if (count.isPresent()) {
-            history.update(count, Optional.empty());
+            history.update(count, CodexUsage.read(info.path("last_token_usage")));
           }
           latest = count;
         }

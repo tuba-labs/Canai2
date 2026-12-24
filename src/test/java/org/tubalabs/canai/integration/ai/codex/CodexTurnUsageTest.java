@@ -104,6 +104,20 @@ class CodexTurnUsageTest {
   }
 
   @Test
+  void historicalTotalSmallerThanItsLastCallCannotEstablishTheBaseline() throws IOException {
+    turn.resume(update(9, 5, 1));
+    turn.update(update(150, 70, 10));
+    assertThat(turn.usage()).isEmpty();
+  }
+
+  @Test
+  void historicalCacheConflictOnlyInvalidatesTheSplit() throws IOException {
+    turn.resume(update(100, 3, 5));
+    turn.update(update(150, 25, 10));
+    assertThat(turn.usage()).contains(new TokenUsage(50, OptionalLong.empty(), 5));
+  }
+
+  @Test
   void aModelCallLargerThanTheEntireAdvanceIsInconsistent() throws IOException {
     turn.resume(update(145, 70, 8));
     turn.update(update(150, 70, 10));

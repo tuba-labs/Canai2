@@ -27,9 +27,10 @@ final class CodexTurnUsage {
     final Optional<TokenUsage> historical = CodexUsage.server(counters.path("total"));
     if (historical.isEmpty() || baseline != null && !historical.get().equals(baseline)) {
       uncertain = true;
-    } else {
-      baseline = historical.get();
+      return;
     }
+    baseline = historical.get();
+    uncertain |= !includesLast(baseline, CodexUsage.server(counters.path("last")));
   }
 
   synchronized void observe(Consumer<TokenUsage> observer) {
@@ -84,11 +85,18 @@ final class CodexTurnUsage {
     }
     final TokenUsage delta = advance.get();
     // A repeated report can fill in a split without a second model call.
-    if (last.isEmpty() || delta.inputTokens() == 0 && delta.outputTokens() == 0) {
+    if (delta.inputTokens() == 0 && delta.outputTokens() == 0) {
       return true;
     }
-    cacheReset |= contradictsCache(delta, last.get());
-    return delta.since(last.get()).isPresent();
+    return includesLast(delta, last);
+  }
+
+  private boolean includesLast(TokenUsage total, Optional<TokenUsage> last) {
+    if (last.isEmpty()) {
+      return true;
+    }
+    cacheReset |= contradictsCache(total, last.get());
+    return total.since(last.get()).isPresent();
   }
 
   // An omitted split is harmless. Compare against the last known count across any gaps.
@@ -111,9 +119,14 @@ final class CodexTurnUsage {
     if (measured.isEmpty()) {
       return measured;
     }
-    final boolean cumulative = matches(completion, previous);
-    if (!cumulative && !matches(completion, measured.get())) {
+    final boolean cumulative = sameCounts(completion, previous);
+    if (!cumulative && !sameCounts(completion, measured.get())) {
       return Optional.empty();
+    }
+    if (!matches(completion, cumulative ? previous : measured.get())) {
+      final TokenUsage delta = measured.get();
+      return Optional.of(new TokenUsage(delta.inputTokens(), OptionalLong.empty(),
+          delta.outputTokens()));
     }
     if (cacheReset || measured.get().cachedInputTokens().isPresent()
         || completion.cachedInputTokens().isEmpty()) {
@@ -130,9 +143,13 @@ final class CodexTurnUsage {
   }
 
   private static boolean matches(TokenUsage reported, TokenUsage expected) {
-    return reported.inputTokens() == expected.inputTokens()
-        && reported.outputTokens() == expected.outputTokens()
+    return sameCounts(reported, expected)
         && (reported.cachedInputTokens().isEmpty() || expected.cachedInputTokens().isEmpty()
         || reported.cachedInputTokens().equals(expected.cachedInputTokens()));
+  }
+
+  private static boolean sameCounts(TokenUsage reported, TokenUsage expected) {
+    return reported.inputTokens() == expected.inputTokens()
+        && reported.outputTokens() == expected.outputTokens();
   }
 }

@@ -27,10 +27,12 @@ The cache split affects the estimated cost. Context window occupancy is separate
 Only measurements leave the adapter. The session files are read locally and
 remain unchanged by accounting. Missing, ambiguous or incompatible session
 telemetry can leave usage unknown without losing the answer. An input or output
-reset stops counting. Already confirmed live samples can remain in dashboard
+reset stops counting, as does a reported increase too small to include the
+last model call. Already confirmed live samples can remain in dashboard
 history. A missing cache count can be filled in by a matching repeat or final
-report. If the cached or uncached count falls, even across a gap, the split
-remains unknown. When a completed execution has an unknown cache split,
+report. If the cached or uncached count falls, even across a gap, or only the
+cache counts disagree at completion, the split remains unknown. When a
+completed execution has an unknown cache split,
 the dashboard preserves input and output timestamps and applies the same
 uncached rate as the execution and investigation estimates. A missing split
 does not imply that the provider recorded zero cache hits.

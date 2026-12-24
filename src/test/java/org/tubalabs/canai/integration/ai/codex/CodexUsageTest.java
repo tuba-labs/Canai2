@@ -114,6 +114,14 @@ class CodexUsageTest {
   }
 
   @Test
+  void growingParentCountersMustCoverTheLastModelCall() throws Exception {
+    session(parent, null, tokens(200, 160, 30));
+    Files.writeString(file(parent), turn(tokens(230, 175, 33), tokens(40, 15, 3)), APPEND);
+    final String end = tokens(250, 180, 38);
+    assertThat(run(parent, child, end, end).usage()).isEmpty();
+  }
+
+  @Test
   void aParentCacheResetLeavesOnlyTheForksCacheSplitUncertain() throws Exception {
     session(parent, null, tokens(200, 160, 30));
     Files.writeString(file(parent), turn(tokens(230, 150, 33)), APPEND);
@@ -137,6 +145,15 @@ class CodexUsageTest {
     final TokenUsage expected = new TokenUsage(50, OptionalLong.of(20), 8);
     assertThat(run(parent, child, end, tokens(250, 180, 38)).usage()).contains(expected);
     assertThat(run(parent, UUID.randomUUID(), end, tokens(50, 20, 8)).usage()).contains(expected);
+  }
+
+  @Test
+  void completionDisputingOnlyTheCacheSplitKeepsTheVerifiedInputAndOutput() throws Exception {
+    session(parent, null, tokens(200, 160, 30));
+    final String end = tokens(250, 180, 38);
+    final TokenUsage expected = new TokenUsage(50, OptionalLong.empty(), 8);
+    assertThat(run(parent, child, end, tokens(250, 185, 38)).usage()).contains(expected);
+    assertThat(run(parent, UUID.randomUUID(), end, tokens(50, 25, 8)).usage()).contains(expected);
   }
 
   @Test
@@ -219,11 +236,16 @@ class CodexUsageTest {
   }
 
   private static String turn(String total) {
+    return turn(total, "null");
+  }
+
+  private static String turn(String total, String last) {
     return """
         {"type":"event_msg","payload":{"type":"task_started","turn_id":"task"}}
-        {"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":%s}}}
+        {"type":"event_msg","payload":{"type":"token_count","info":{\
+        "total_token_usage":%s,"last_token_usage":%s}}}
         {"type":"event_msg","payload":{"type":"task_complete","turn_id":"task"}}
-        """.formatted(total);
+        """.formatted(total, last);
   }
 
   private static String tokens(long input, long cached, long output) {
