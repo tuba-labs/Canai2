@@ -1,1 +1,1 @@
-app/notification/delivery/OperationalDeliveryTest.java — Seed ticket transitions for alert rules. Keep delivery order and deduplication after restart.
+app/ticket/advice/AdviceOwnershipTest.java — Build conflicting session histories in memory and check that advice stays with its owner.
