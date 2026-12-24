@@ -37,10 +37,13 @@ class TicketEventsTest extends TicketRepositoryFixture {
     assertThat(directory).isDirectoryContaining("glob:**ticket.jsonl");
     assertThat(directory).isDirectoryNotContaining("glob:**.yml");
     final String first = Files.readString(log);
+    final Path core = directory.resolve("ticket.yml");
+    final Object revision = store.merges().board().files().fileAttributes(core).fileKey();
     final TicketCommentDbo comment = store.comments().add(ticket.id(), "user", "early");
     final TicketGitRepoStorage pinned = store.display();
     store.comments().edit(ticket.id(), comment.id(), "later");
     assertThat(store.display().comments().list(ticket.id()).getFirst().content()).isEqualTo("later");
+    assertThat(store.merges().board().files().fileAttributes(core).fileKey()).isSameAs(revision);
     assertThat(pinned.comments().list(ticket.id())).containsExactly(comment);
     store.comments().delete(ticket.id(), comment.id());
     try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {

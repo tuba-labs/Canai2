@@ -42,13 +42,13 @@ record ImportValidation(TicketFiles files, TicketProjection view) {
       core.put("aiTests", false);
     }
     final TicketMetadata header = TicketYaml.bind(core, TicketMetadata.class);
-    final Path parent = location.getParent();
-    final boolean yolo = parent.endsWith("yolo_done") || parent.endsWith("tickets")
-        && !parent.getParent().endsWith(org.tubalabs.canai.tools.CanaiDirectory.NAME);
+    final Path collection = location.getParent();
+    final boolean yolo = collection.endsWith("yolo_done") || collection.endsWith("tickets")
+        && !collection.getParent().endsWith(org.tubalabs.canai.tools.CanaiDirectory.NAME);
     if (!header.id().equals(id) || yolo != (header.type() == TicketType.YOLO)
-        || header.completed().map(time -> !parent.endsWith("yolo_done")
-            && !parent.endsWith(java.time.YearMonth.from(time).toString()))
-            .orElse(!parent.endsWith("tickets"))) {
+        || header.completed().map(time -> !collection.endsWith("yolo_done")
+            && !collection.endsWith(java.time.YearMonth.from(time).toString()))
+            .orElse(!collection.endsWith("tickets"))) {
       throw new IOException("Wrong ticket ID, storage area or completion month at " + location);
     }
     header.withDescription(files.text(root.resolve("description.md")));

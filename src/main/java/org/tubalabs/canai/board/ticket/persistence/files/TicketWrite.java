@@ -70,13 +70,16 @@ public final class TicketWrite implements AutoCloseable {
     if (!directory.startsWith(entity) || !directory.equals(directory.normalize())) {
       throw new IllegalArgumentException("Cannot stage files outside the written entity.");
     }
+    if (Files.exists(directory.getParent(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+      files.events.disk.directory(directory);
+    }
     return new Staged(directory);
   }
 
   /** Stages a child for publication with a new ticket directory. */
   public Staged child(String collection, UUID id) throws IOException {
     final Path child = part(entity, collection).resolve(id.toString());
-    return new Staged(child);
+    return at(child);
   }
 
   public boolean gitBacked() {
