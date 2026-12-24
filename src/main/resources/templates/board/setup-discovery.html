@@ -7,7 +7,8 @@
   <a th:replace="~{layout :: boardBackLink}"></a>
   <p class="settings-note">Board setup · Step 3 of 3</p>
   <h1>Deep Dream</h1>
-  <p class="board-form-error" role="alert" th:if="${setupError}" th:text="${setupError}"></p>
+  <p class="board-form-error" role="alert" th:if="${setupError != null and selectionError == null}"
+     th:text="${setupError}"></p>
   <form class="board-form settings-shell settings-pane settings-editor" method="post"
         th:action="@{/r/{id}/setup/discovery(id=${board.id})}" th:data-empty="${needsCategories}">
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
@@ -23,7 +24,10 @@
         <label class="settings-label" for="CATEGORY">Categories</label>
         <div class="settings-control">
           <label class="settings-toggle"><input id="CATEGORY" type="checkbox" name="choices" value="CATEGORY"
+                 th:checked="${discoveryChoices?.contains('CATEGORY')}"
                  aria-describedby="CATEGORY-help"> Discover categories</label>
+          <p class="settings-note field-error" data-error-for="CATEGORY" role="alert"
+             th:if="${selectionError}" th:text="${setupError}"></p>
           <p class="settings-note" id="CATEGORY-help">Identify project areas for organizing tickets and knowledge.</p>
         </div>
       </div>
@@ -31,6 +35,7 @@
         <label class="settings-label" for="INSTRUCTIONS">Category instructions</label>
         <div class="settings-control">
           <label class="settings-toggle"><input id="INSTRUCTIONS" type="checkbox" name="choices" value="INSTRUCTIONS"
+                 th:checked="${discoveryChoices?.contains('INSTRUCTIONS')}"
                  aria-describedby="INSTRUCTIONS-help"> Discover category instructions</label>
           <p class="settings-note" id="INSTRUCTIONS-help">Suggest guidance for AI working in particular project areas.</p>
         </div>
@@ -39,6 +44,7 @@
         <label class="settings-label" for="LESSON">Lessons</label>
         <div class="settings-control">
           <label class="settings-toggle"><input id="LESSON" type="checkbox" name="choices" value="LESSON"
+                 th:checked="${discoveryChoices?.contains('LESSON')}"
                  aria-describedby="LESSON-help"> Discover lessons</label>
           <p class="settings-note" id="LESSON-help">Find evidence of non-obvious problems and how to avoid them in this project.</p>
         </div>

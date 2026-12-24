@@ -30,16 +30,12 @@ export function searchCards(pattern, cards, signal) {
 }
 
 const manualLane = '[data-stage="MANUAL_TEST"]';
-const nextFilter = { All: "RC", RC: "Non-RC", "Non-RC": "All" };
 
 function showCandidateFilter(root, filter) {
-  const button = root.querySelector("#candidate-filter");
-  if (!button) return;
-  button.hidden = false;
-  button.textContent = filter;
-  button.title = "Filter Ready for RC by release candidate · " + filter
-    + " · Show " + nextFilter[filter] + " next";
-  button.setAttribute("aria-label", button.title);
+  const group = root.querySelector("#candidate-filter");
+  if (!group) return;
+  group.hidden = false;
+  for (const radio of group.querySelectorAll("input")) radio.checked = radio.value === filter;
 }
 
 function showMatches(root, cards, matches, filter) {
@@ -93,9 +89,9 @@ export function setupTicketFilter(board, restoreSelection) {
   }
 
   input.addEventListener("input", () => withProgress(apply(board)));
-  board.addEventListener("click", event => {
-    if (!event.target.closest("#candidate-filter")) return;
-    filter = nextFilter[filter];
+  board.addEventListener("change", event => {
+    if (!event.target.matches("#candidate-filter input")) return;
+    filter = event.target.value;
     withProgress(apply(board));
   });
   apply(board);

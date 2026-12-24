@@ -6,6 +6,15 @@
      data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
 <main class="add-board">
   <form class="board-form" action="/connect" method="post">
+    <div class="settings-group">
+      <input id="board-name" data-board-field name="name" value="Demo" aria-describedby="board-name-help">
+      <p id="board-name-help">Name help</p>
+      <p id="board-name-error" class="field-error" hidden></p>
+      <input id="board-git" data-board-field name="gitPath" value="https://example.invalid/demo.git"
+             aria-describedby="board-git-help">
+      <p id="board-git-help">URL help</p>
+      <p id="board-git-error" class="field-error" hidden></p>
+    </div>
     <div class="connection-feedback" hidden>
       <strong id="connection-stage" role="status"></strong>
       <span class="connection-numbers"></span>
@@ -52,6 +61,7 @@
     return new Response(new ReadableStream({ start(controller) { stream = controller; } }),
       { headers: { "Content-Type": "application/x-ndjson" } });
   };
+  await import("/board-form-validation.js");
   await import("/board-connection.js");
   await import("/ticket-rewrite.js");
   const connect = document.querySelector(".settings-actions button");
@@ -65,6 +75,23 @@
       && dialog.querySelector("[role=status]").textContent === "Working"
       && !document.querySelector(".request-progress"), "Stream estimate lost or duplicated");
     return dialog;
+  }
+  for (const field of ["name", "gitPath"]) {
+    const input = connect.form.elements.namedItem(field);
+    connect.click();
+    await wait(50);
+    send({type: "error", field, message: "Correct this field."});
+    stream.close();
+    for (let i = 0; connect.disabled && i < 20; i++) await wait(10);
+    const error = document.getElementById(input.id + "-error");
+    check(document.activeElement === input && input.ariaInvalid === "true"
+      && !error.hidden && error.textContent === "Correct this field."
+      && input.getAttribute("aria-describedby") === input.id + "-help " + error.id
+      && document.querySelector("[data-connection-error]").hidden,
+      "Expected streamed field error after unlock");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    check(error.hidden && !input.hasAttribute("aria-invalid")
+      && input.getAttribute("aria-describedby") === input.id + "-help", "Correction keeps help");
   }
   connect.click();
   await estimated(42);
@@ -81,7 +108,7 @@
   stream.close();
   await wait(50);
   check(signal.aborted && !review.open && !rewrite.disabled && rewrite.matches(":focus")
-    && calls.length === 2, "Cancellation did not abort once and restore focus");
+    && calls.length === 4, "Cancellation did not abort once and restore focus");
   result.textContent = "Passed";
 </script>
 </html>

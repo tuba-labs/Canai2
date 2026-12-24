@@ -67,6 +67,9 @@ public final class OperationStream {
     if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
       return new Result("result", response.getBody());
     }
+    if (response.getBody() instanceof FieldFailure error) {
+      return error;
+    }
     return new Failure("error", response.getBody() instanceof String message
         ? message : failureMessage);
   }
@@ -91,5 +94,11 @@ public final class OperationStream {
   }
 
   private record Failure(String type, String message) implements Event {
+  }
+
+  record FieldFailure(String type, String message, String field) implements Event {
+    FieldFailure(String message, String field) {
+      this("error", message, field);
+    }
   }
 }

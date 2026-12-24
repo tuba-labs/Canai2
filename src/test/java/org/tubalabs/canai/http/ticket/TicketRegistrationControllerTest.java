@@ -3273,7 +3273,9 @@ class TicketRegistrationControllerTest {
     final MockHttpSession session = new MockHttpSession();
     final MvcResult initial = mvc.perform(get(path).session(session)).andExpect(status().isOk())
         .andReturn();
-    assertThat(initial.getResponse().getContentAsString()).contains("id=\"candidate-filter\"")
+    assertThat(initial.getResponse().getContentAsString()).containsSubsequence(
+            "id=\"candidate-filter\"", "class=\"segments\"", "role=\"radiogroup\"",
+            "value=\"All\" checked", "value=\"RC\"", "value=\"Non-RC\"")
         .doesNotContain("In release candidate");
 
     final TicketId id = release.id();

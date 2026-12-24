@@ -19,6 +19,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.dream.DeepDreamDbo;
 import org.tubalabs.canai.app.dream.DreamMaintenance;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardBranches;
@@ -69,11 +70,15 @@ class SetupDiscoveryController {
         return "redirect:/r/{id}/";
       } catch (final IllegalArgumentException e) {
         redirect.addFlashAttribute("setupError", e.getMessage());
+        if (e instanceof DeepDreamDbo.InvalidSelection) {
+          redirect.addFlashAttribute("selectionError", true);
+        }
       } catch (final IOException | RuntimeException e) {
         redirect.addFlashAttribute("setupError", "Could not confirm discovery. Check the board "
             + "for a Deep Dream ticket and verify testing branch access before retrying.");
       }
     }
+    redirect.addFlashAttribute("discoveryChoices", choices.stream().map(Kind::name).toList());
     return "redirect:/r/{id}/setup/discovery";
   }
 

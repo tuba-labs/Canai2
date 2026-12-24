@@ -165,6 +165,33 @@ class BoardSetupControllerTest {
   }
 
   @Test
+  void restoresBranchAndDiscoveryEditsOnRecoverableRedirects() throws Exception {
+    heads.put("staging", "b".repeat(40));
+    mvc.perform(get(setup + "/review").session(session).param("testing", "")
+            .param("newTesting", "bad..name").param("source", "staging"))
+        .andExpect(redirectedUrl(setup)).andExpect(flash().attribute("setupField", "newTesting"));
+    final String retry = mvc.perform(get(setup).session(session)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(retry).contains("value=\"bad..name\"", "data-error-for=\"newTesting\"")
+        .containsSubsequence("id=\"source\"", "value=\"staging\"", "selected", "b".repeat(40));
+    mvc.perform(get(setup + "/review").session(session).param("testing", "")
+            .param("newTesting", "develop").param("source", "gone"))
+        .andExpect(redirectedUrl(setup)).andExpect(flash().attribute("setupField", "source"));
+    mvc.perform(get(setup).session(session))
+        .andExpect(content().string(containsString("value=\"develop\"")));
+
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("staging")).build());
+    mvc.perform(finish().param("choices", "LESSON", "INSTRUCTIONS"))
+        .andExpect(redirectedUrl(setup + "/discovery"))
+        .andExpect(flash().attribute("selectionError", true));
+    final String discovery = mvc.perform(get(setup + "/discovery").session(session))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(discovery).containsSubsequence("value=\"INSTRUCTIONS\"", "checked=\"checked\"",
+        "value=\"LESSON\"", "checked=\"checked\"");
+  }
+
+  @Test
   void preservesOtherSettingsAndKnowledgeWhenRerun() throws Exception {
     heads.put("qa", HEAD);
     final MemoryService catalog = knowledge.forBoard(board);

@@ -539,7 +539,7 @@ h1 {
 .board-setup { overflow-wrap: anywhere; }
 .board-setup [hidden] { display: none; }
 .board-setup .settings-control { width: 100%; }
-.board-setup .settings-control select + input { margin-block-start: .35rem; }
+.board-setup .settings-control :is(select, .segments) + input { margin-block-start: .35rem; }
 .board-setup .settings-toggle { display: flex; align-items: center; gap: .4rem; padding-block: .35rem; }
 .board-setup .settings-group > .settings-note { margin-bottom: .6rem; }
 .board-setup dd { margin: 0; padding-block: .37rem; }
@@ -1248,9 +1248,10 @@ details .context-filters { margin-top: .65rem; }
 }
 .lane-heading h2 { margin-bottom: 0; }
 .lane-heading [hidden] { display: none; }
-[data-stage="NEEDS_INPUT"] .lane-heading { flex-wrap: wrap; }
+:is([data-stage="NEEDS_INPUT"], [data-stage="MANUAL_TEST"]) .lane-heading { flex-wrap: wrap; }
 #retry-failed:disabled { color: var(--muted); background: transparent; cursor: default; }
-#candidate-filter, #retry-failed {
+#candidate-filter { font-size: .9rem; }
+#retry-failed {
   justify-content: center;
   min-width: 5rem;
   padding: .2rem .55rem;

@@ -1,7 +1,12 @@
 const interrupted = "The response was interrupted. Try again.";
 
 // Only an explicit terminal error confirms the operation failed.
-export class OperationFailure extends Error {}
+export class OperationFailure extends Error {
+  constructor(message, field) {
+    super(message);
+    this.field = field;
+  }
+}
 
 export async function readOperation(response, onProgress, maxProgress = 99) {
   if (!response.ok) {
@@ -25,7 +30,7 @@ export async function readOperation(response, onProgress, maxProgress = 99) {
       for (const line of lines) {
         const event = JSON.parse(line);
         if (event?.type === "result" && event.result) return event.result;
-        if (event?.type === "error") throw new OperationFailure(event.message || interrupted);
+        if (event?.type === "error") throw new OperationFailure(event.message || interrupted, event.field);
         if (event?.type !== "progress") throw new Error(interrupted);
         const { progress, message } = event;
         if (typeof message === "string" && message.trim()

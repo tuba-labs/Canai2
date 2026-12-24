@@ -1,19 +1,27 @@
+import { clearFieldError } from "./field-errors.js";
+import { choiceInput, choiceValue, renderChoice } from "./single-choice.js";
+
 const source = document.querySelector("[data-source]");
 if (source) {
-  const select = source.querySelector("select");
+  const branch = renderChoice(document.getElementById("testing"));
+  const startingPoint = renderChoice(document.getElementById("source"));
+  const name = document.querySelector("[name=newTesting]");
   function updateBranches() {
-    let creating = false;
-    for (const row of document.querySelectorAll("[data-branch]")) {
-      const create = !row.querySelector("select").value;
-      const input = row.querySelector("input");
-      input.hidden = input.disabled = !create;
-      input.required = create;
-      creating ||= create;
+    const creating = choiceValue(branch) === "";
+    name.hidden = name.disabled = !creating;
+    name.required = creating;
+    source.hidden = startingPoint.disabled = !creating;
+    if (!creating) {
+      clearFieldError(name);
+      for (const field of startingPoint.querySelectorAll("input")) clearFieldError(field);
+      clearFieldError(startingPoint);
     }
-    source.hidden = select.disabled = !creating;
-    source.querySelector("[data-commit-display]").textContent = select.selectedOptions[0].dataset.commit;
+    const selected = startingPoint.matches("select")
+      ? startingPoint.selectedOptions[0] : choiceInput(startingPoint);
+    source.querySelector("[data-commit-display]").textContent = selected?.dataset.commit ?? "";
   }
   source.closest("form").addEventListener("change", updateBranches);
+  source.closest("form").addEventListener("reset", () => queueMicrotask(updateBranches));
   window.addEventListener("pageshow", updateBranches);
   updateBranches();
 }
@@ -27,6 +35,7 @@ if (empty) {
       others.forEach(input => input.checked = false);
     } else if ([...others].some(input => input.checked)) {
       categories.checked = true;
+      clearFieldError(categories);
     }
   });
 }
