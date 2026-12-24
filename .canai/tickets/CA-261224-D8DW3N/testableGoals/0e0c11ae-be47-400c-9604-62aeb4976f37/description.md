@@ -1,0 +1,1 @@
+Four 1 s passes followed by a 6 s timed failure and an invalid measurement yield 5 runs, a 2 s average, a 6 s maximum and a 10 s total.

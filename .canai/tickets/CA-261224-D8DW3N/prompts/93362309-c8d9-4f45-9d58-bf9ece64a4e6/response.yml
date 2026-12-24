@@ -1,0 +1,18 @@
+ticketId: "CA-261224-D8DW3N"
+id: "93362309-c8d9-4f45-9d58-bf9ece64a4e6"
+successfullyCalled: true
+timestamp: "2026-12-24T12:52:35.202526Z"
+tokenUse:
+  inputTokens: 5099
+  cachedInputTokens: 0
+  outputTokens: 12
+timing:
+  elapsedMs: 2445
+  testMs: 0
+  commandMs: 0
+  modelMs: 820
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00051590"

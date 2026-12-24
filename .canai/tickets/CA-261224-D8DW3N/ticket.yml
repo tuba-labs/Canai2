@@ -1,0 +1,23 @@
+id: "CA-261224-D8DW3N"
+version: 3
+title: "Rank slowest tests by the average of each test’s five most recent measurements"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-24T12:52:25.6425293Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

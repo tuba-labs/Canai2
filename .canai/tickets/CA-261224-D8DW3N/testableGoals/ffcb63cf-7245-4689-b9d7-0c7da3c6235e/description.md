@@ -1,0 +1,1 @@
+A test last measured months ago remains visible when the selected 15-minute period has no activity.

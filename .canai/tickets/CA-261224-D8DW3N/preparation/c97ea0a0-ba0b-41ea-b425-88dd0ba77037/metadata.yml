@@ -1,0 +1,16 @@
+ticketId: "CA-261224-D8DW3N"
+id: "c97ea0a0-ba0b-41ea-b425-88dd0ba77037"
+timing:
+  started: "2026-12-24T12:52:27.268034500Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    CHECKOUT: 527
+    LAUNCH: 17
+    INVOCATION: 8912
+    SCHEDULING: 0
+    CLASSIFICATION: 2750
+    WORKSPACE: 3142
+    FETCH: 1920
+    FIRST_INVOCATION: 5419
+    PROMPT: 242
