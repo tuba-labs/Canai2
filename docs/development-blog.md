@@ -421,8 +421,11 @@ withdrawal and other outcomes. Investigations announce completed chat
 answers only. Stopped or failed runs, compaction and ticket suggestions
 stay silent.
 
-Canai records existing board problems silently when you enable alerts and
-checks again every minute. If it can't read tickets or knowledge links, it
+Canai records existing board problems silently using the latest saved check.
+It checks for alerts every minute using those results. Set the Problems
+interval or select **Manual checks only** in **Board settings → Caching**.
+Use **Check now** on the Problems page for an immediate scan.
+If Canai can't read tickets or knowledge links, it
 keeps their previous state until a successful check. A problem can trigger
 another alert after a check confirms resolution. Delivery problems stay on
 the **Problems** page to avoid sending alerts about failed alerts.

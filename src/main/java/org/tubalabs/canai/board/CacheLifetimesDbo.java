@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Objects;
 import lombok.Builder;
 
@@ -9,7 +10,8 @@ import lombok.Builder;
 @Builder(toBuilder = true)
 public record CacheLifetimesDbo(
     Integer tickets, Integer knowledge, Integer lessons, Integer skills, Integer reviews,
-    Integer investigations, Integer backgroundStatus, Integer problems) {
+    Integer investigations, Integer backgroundStatus, Integer problems,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) Boolean manualProblems) {
   public static final CacheLifetimesDbo DEFAULTS = builder().build();
 
   public CacheLifetimesDbo {
@@ -21,6 +23,7 @@ public record CacheLifetimesDbo(
     investigations = Objects.requireNonNullElse(investigations, 3600);
     backgroundStatus = Objects.requireNonNullElse(backgroundStatus, 3600);
     problems = Objects.requireNonNullElse(problems, 300);
+    manualProblems = Objects.requireNonNullElse(manualProblems, false);
   }
 
   public void validate() {

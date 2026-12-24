@@ -4,6 +4,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -17,6 +18,7 @@ import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
 import org.tubalabs.canai.app.notification.delivery.NotificationQueue;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardMcpInstallation.Status;
 import org.tubalabs.canai.app.settings.BoardMcpStatus;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -29,28 +31,44 @@ public final class ProblemScheduleFixture {
   private final Queue<Runnable> jobs = new ConcurrentLinkedQueue<>();
   private final ProblemSchedule schedule;
   private final BoardProblemCache cache;
+  private final ProblemChecks checks;
+  private final BoardBaseDbo board;
+  final RestartAdmission admission = new RestartAdmission();
+  final BoardSettingsManager settings = mock(BoardSettingsManager.class);
 
-  public ProblemScheduleFixture(BoardBaseDbo board, BoardTicketProblems tickets, int seconds)
-      throws IOException {
+  public ProblemScheduleFixture(BoardBaseDbo board, BoardTicketProblems tickets, int seconds,
+      Path runtime) throws IOException {
+    this.board = board;
+    when(clock.instant()).thenReturn(Instant.EPOCH);
     final BoardBaseService boards = mock(BoardBaseService.class);
     when(boards.list()).thenReturn(List.of(board));
-    final BoardSettingsManager settings = mock(BoardSettingsManager.class);
     when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
         .problems(seconds).build());
     final BoardReadiness branches = mock(BoardReadiness.class);
     when(branches.checked(board)).thenReturn(true);
     final BoardMcpStatus mcp = mock(BoardMcpStatus.class);
     when(mcp.cached(board)).thenReturn(new Status("test", new Result("", State.CURRENT, "")));
-    cache = new BoardProblemCache(new BoardProblemSource(tickets, branches, mcp), clock);
+    cache = new BoardProblemCache(new BoardProblemSource(tickets, branches, mcp),
+        new ProblemCacheRepository(new CanaiRuntimeDirectory("", runtime.toString())), clock);
+    checks = new ProblemChecks(cache, admission, jobs::add);
     final ProblemWatchRepository watches = mock(ProblemWatchRepository.class);
     final BoardProblemAlerts alerts = new BoardProblemAlerts(mock(NotificationSettings.class),
         cache, watches, mock(NotificationQueue.class));
     schedule = new ProblemSchedule(boards, alerts, watches, mock(NotificationProblems.class),
-        new RestartAdmission(), settings, cache, clock, jobs::add);
+        admission, settings, checks, clock, jobs::add);
   }
 
   public BoardProblemCache cache() {
     return cache;
+  }
+
+  ProblemChecks checks() {
+    return checks;
+  }
+
+  public void check() {
+    checks.request(board);
+    jobs.remove().run();
   }
 
   public void tick(int seconds) {

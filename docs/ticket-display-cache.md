@@ -76,10 +76,24 @@ positive whole seconds under `cacheSeconds` in the board data checkout's
 Clear a field and save to restore its default. Shortening an interval applies
 to elapsed time since the last pass. Open requests retain their pinned data.
 
-The five lifetimes default to 3600 seconds. Entire ticket cache controls full
+The Problems interval defaults to 300 seconds. Other lifetimes default to
+3600 seconds. Entire ticket cache controls full
 reloads of both active and archived tickets, including content whose timestamps
 are unchanged. Product knowledge, Lessons and Knowledge reviews expire
 independently. Investigations reload on the next list read after expiry.
+
+The **Problems** interval starts when automatic checking is first scheduled,
+when you select **Empty now**, or when a check finishes. The board registration
+keeps the timestamp and completed results in a private `.problems.jsonl` file
+outside Git. A restart reuses the remaining interval. An overdue scan can
+start when the board is active again.
+
+Select **Manual checks only** (`cacheSeconds.manualProblems`) to suspend
+automatic scans while keeping the saved interval (`cacheSeconds.problems`).
+Use **Problems → Tickets and knowledge → Check now** to start a background
+check in either mode. Repeated requests share the current check. Opening
+Problems, reading the board through MCP and checking alert subscriptions use
+saved results. An empty cache shows that no results are available.
 
 The `backgroundStatus` field (Background status checks) also defaults to 3600
 seconds. It controls passive

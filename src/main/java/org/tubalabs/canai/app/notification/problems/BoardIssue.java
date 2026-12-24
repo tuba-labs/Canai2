@@ -8,7 +8,12 @@ import org.tubalabs.canai.app.notification.OperationalAlert;
 import org.tubalabs.canai.integration.notification.Notification.Event;
 import org.tubalabs.canai.problems.Problem;
 
-record BoardIssue(Area area, String identity, String subject, String description) {
+record BoardIssue(Area area, UUID fingerprint, String subject, String description) {
+  BoardIssue(Area area, String identity, String subject, String description) {
+    this(area, UUID.nameUUIDFromBytes((area + "/" + identity).getBytes(StandardCharsets.UTF_8)),
+        subject, description);
+  }
+
   enum Area {
     TICKETS, KNOWLEDGE_LINKS, HISTORY, BRANCHES, MCP, STORAGE
   }
@@ -28,10 +33,6 @@ record BoardIssue(Area area, String identity, String subject, String description
       return new BoardIssue(Area.KNOWLEDGE_LINKS, key, subject, "Missing knowledge reference");
     }
     return new BoardIssue(Area.TICKETS, key, subject, "New ticket or knowledge problem");
-  }
-
-  UUID fingerprint() {
-    return UUID.nameUUIDFromBytes((area + "/" + identity).getBytes(StandardCharsets.UTF_8));
   }
 
   OperationalAlert alert(UUID occurrence) {

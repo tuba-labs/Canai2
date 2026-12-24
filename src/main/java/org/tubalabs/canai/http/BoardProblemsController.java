@@ -1,5 +1,6 @@
 package org.tubalabs.canai.http;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -16,7 +17,6 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
-import org.tubalabs.canai.app.board.data.BoardTicketProblems;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.compatibility.InstructionReview;
@@ -25,6 +25,9 @@ import org.tubalabs.canai.app.deployment.DeploymentLogs;
 import org.tubalabs.canai.app.jobs.BoardJob;
 import org.tubalabs.canai.app.jobs.JobHistory;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
+import org.tubalabs.canai.app.notification.problems.BoardProblemCache;
+import org.tubalabs.canai.app.notification.problems.BoardProblemCache.Report;
+import org.tubalabs.canai.app.notification.problems.ProblemChecks;
 import org.tubalabs.canai.app.notification.settings.MatrixDeviceSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.settings.BoardMcpInstallation.Status;
@@ -42,7 +45,8 @@ class BoardProblemsController {
   private final InstructionReview instructions;
   private final JobHistory history;
   private final BoardSettingsManager settings;
-  private final BoardTicketProblems tickets;
+  private final BoardProblemCache cache;
+  private final ProblemChecks scans;
   private final HookProblems hooks;
   private final DeploymentLogs deployments;
   private final BoardReadiness readiness;
@@ -55,24 +59,59 @@ class BoardProblemsController {
     if (!startup.ready()) {
       return new ModelAndView("redirect:/setup");
     }
-    final BoardBaseDbo board = boards.find(id).orElseThrow(
-        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
+    final BoardBaseDbo board = findBoard(id);
     final Status status = mcp.cached(board);
     final boolean disabled = settings.knowledgeDisabled(board);
     final Result current = disabled ? null : instructions.latest(board);
-    return new ModelAndView("board/problems").addObject("board", board)
+    return ticketReport(new ModelAndView("board/problems"), board, session)
         .addObject("knowledgeDisabled", disabled)
         .addObject("compatibility", current)
         .addObject("migration", MigrationSelection.find(session, current).orElse(null))
         .addObject("checks", history.forJob(board, BoardJob.COMPATIBILITY).list())
         .addObject("mcpProblem", status.result().state() == State.CURRENT ? null : status)
         .addObject("branchProblems", readiness.problems(board))
-        .addObject("settingsToken", FormToken.forSession(session))
-        .addObject("ticketProblems", tickets.forBoard(board))
         .addObject("notificationProblems", notifications.list(id))
         .addObject("matrixRooms", matrixRooms(id))
         .addObject("deploymentProblem", deployments.latestFailure(board).orElse(null))
         .addObject("hookProblems", hooks.list(board));
+  }
+
+  @PostMapping("/r/{id}/problems/check")
+  String check(@PathVariable String id, HttpSession session,
+      @RequestParam(name = "settingsToken", defaultValue = "") String token,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reopen Problems to check tickets and knowledge.");
+    if (!scans.request(findBoard(id))) {
+      redirect.addFlashAttribute("checkPaused", true);
+    }
+    return "redirect:/r/{id}/problems#ticket-problems";
+  }
+
+  @GetMapping("/r/{id}/problems/results")
+  ModelAndView results(@PathVariable String id, HttpSession session, HttpServletResponse response)
+      throws IOException {
+    final BoardBaseDbo board = findBoard(id);
+    if (scans.running(board)) {
+      response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+      return null;
+    }
+    return ticketReport(new ModelAndView("board/problems :: ticketProblems"), board, session);
+  }
+
+  private ModelAndView ticketReport(ModelAndView page, BoardBaseDbo board, HttpSession session) {
+    final boolean running = scans.running(board);
+    final Report report = cache.report(board);
+    return page.addObject("board", board)
+        .addObject("settingsToken", FormToken.forSession(session))
+        .addObject("scanning", running)
+        .addObject("intervals", settings.cacheLifetimes(board))
+        .addObject("problemCheck", report)
+        .addObject("checkedAt", report.finished().orElse(null));
+  }
+
+  private BoardBaseDbo findBoard(String id) throws IOException {
+    return boards.find(id).orElseThrow(
+        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
   }
 
   private Map<View, List<String>> matrixRooms(String id) {
@@ -95,8 +134,7 @@ class BoardProblemsController {
     if (!startup.ready()) {
       return "redirect:/setup";
     }
-    final BoardBaseDbo board = boards.find(id).orElseThrow(
-        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
+    final BoardBaseDbo board = findBoard(id);
     readiness.refresh(board).ifPresent(source ->
         redirect.addFlashAttribute("checkedCommit", source.commit()));
     return "redirect:/r/{id}/problems";

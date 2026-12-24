@@ -322,7 +322,7 @@ class BoardSettingsManagerTest {
     final BoardBaseDbo first = board("one");
     final BoardBaseDbo second = board("two");
     final CacheLifetimesDbo times = CacheLifetimesDbo.builder().tickets(41).backgroundStatus(3)
-        .problems(600).build();
+        .problems(600).manualProblems(true).build();
     settings.saveCacheLifetimes(first, times);
     final BoardSettingsManager reopened =
         createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));

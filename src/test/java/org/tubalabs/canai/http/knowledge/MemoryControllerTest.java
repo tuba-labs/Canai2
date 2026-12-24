@@ -1,6 +1,7 @@
 package org.tubalabs.canai.http.knowledge;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
@@ -45,6 +46,9 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.jobs.BoardJob;
+import org.tubalabs.canai.app.jobs.JobHistory;
+import org.tubalabs.canai.app.notification.problems.ProblemChecks;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
@@ -1335,7 +1339,8 @@ class MemoryControllerTest {
 
   @Test
   void reportsUnresolvedLinksWithoutChangingDiagnosticIds(@Autowired MockMvc mvc,
-      @Autowired BoardBaseService boards, @Autowired BoardTicketManager manager) throws Exception {
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager manager,
+      @Autowired ProblemChecks scans, @Autowired JobHistory jobs) throws Exception {
     when(startup.ready()).thenReturn(true);
     final BoardBaseDbo board = register(boards, "issues");
     final EngineChoice engine = new EngineChoice("codex", null, null);
@@ -1343,9 +1348,31 @@ class MemoryControllerTest {
         new TicketDraft("Checks", "", TicketPriority.MEDIUM, false, engine, engine));
     final UUID id = manager.forBoard(board).memories()
         .connect(ticket.id(), "lost.md", "System").id();
-    mvc.perform(get("/r/issues/problems")).andExpect(status().isOk())
+    final String path = "/r/issues/problems";
+    final MockHttpSession session = new MockHttpSession();
+    mvc.perform(get(path).session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("No saved results")))
+        .andExpect(content().string(containsString("Check now")));
+    mvc.perform(post(path + "/check")).andExpect(status().isForbidden());
+    mvc.perform(post(path + "/check").session(session)
+        .param("settingsToken", FormToken.forSession(session)))
+        .andExpect(redirectedUrl(path + "#ticket-problems"));
+    await().until(() -> !scans.running(board));
+    mvc.perform(get(path + "/results")).andExpect(status().isOk())
+        .andExpect(content().string(containsString(ticket.id() + "/memory/" + id)));
+    mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Tickets and knowledge")))
         .andExpect(content().string(containsString("missing Product knowledge entry")))
         .andExpect(content().string(containsString(ticket.id() + "/memory/" + id)));
+    final UUID another = manager.forBoard(board).memories()
+        .connect(ticket.id(), "another.md", "System").id();
+    mvc.perform(post("/r/issues/settings/jobs/run").session(session).param("job", "INTEGRITY")
+        .param("settingsToken", FormToken.forSession(session)))
+        .andExpect(redirectedUrl("/r/issues/settings#jobs"));
+    await().until(() -> !jobs.forJob(board, BoardJob.INTEGRITY).running());
+    assertThat(jobs.forJob(board, BoardJob.INTEGRITY).list().getFirst().status())
+        .isEqualTo("Warning");
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(ticket.id() + "/memory/" + another)));
   }
 }

@@ -50,7 +50,7 @@ class BoardProblemLookupTest extends TicketRepositoryFixture {
   void prepare() throws IOException {
     when(boards.display(BOARD)).thenAnswer(call -> store.display());
     when(tickets.historyChecked(BOARD)).thenReturn(true);
-    schedule = new ProblemScheduleFixture(BOARD, tickets, 600);
+    schedule = new ProblemScheduleFixture(BOARD, tickets, 600, checkout);
     tools = new BoardStatusTools(boards, mock(DependencyGate.class), Optional.empty(),
         mock(TicketProgress.class), schedule.cache());
   }
@@ -60,7 +60,7 @@ class BoardProblemLookupTest extends TicketRepositoryFixture {
     final MemoryService catalog = MemoryService.open(checkout);
     final TicketId id = create().id();
     when(tickets.forBoard(BOARD)).thenAnswer(call -> store.unresolvedMemories(catalog));
-    schedule.tick(0);
+    schedule.check();
     store.categories().add(id, "Private category", "System");
     schedule.tick(599);
     verify(tickets).forBoard(BOARD);
@@ -77,14 +77,16 @@ class BoardProblemLookupTest extends TicketRepositoryFixture {
   }
 
   @Test
-  void emptyingProblemsDiscardsAnInFlightResultAndMakesAnotherCheckDue() throws IOException {
+  void emptyingProblemsDiscardsAnInFlightResultAndWaitsForTheInterval() throws IOException {
     when(tickets.forBoard(BOARD)).thenAnswer(call -> {
       schedule.cache().invalidate(BOARD);
       return List.of(issue("board-history"));
     }).thenReturn(List.of());
-    schedule.tick(0);
+    schedule.check();
     assertThat(lookup(0).content()).containsExactly(new TextContent("UNAVAILABLE"));
     schedule.tick(1);
+    assertThat(lookup(0).content()).containsExactly(new TextContent("UNAVAILABLE"));
+    schedule.tick(600);
     assertThat(page(0)).contains("\"items\":[]");
     verify(tickets, times(2)).forBoard(BOARD);
   }
@@ -102,7 +104,7 @@ class BoardProblemLookupTest extends TicketRepositoryFixture {
     assertThat(cold.isError()).isTrue();
     assertThat(cold.content()).containsExactly(new TextContent("UNAVAILABLE"));
     verifyNoInteractions(boards, tickets);
-    schedule.tick(0);
+    schedule.check();
     try (final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor()) {
       final Future<?> refresh = workers.submit(() -> schedule.tick(600));
       try {
@@ -128,7 +130,7 @@ class BoardProblemLookupTest extends TicketRepositoryFixture {
     when(tickets.forBoard(BOARD)).thenReturn(List.of(issue("tickets/" + missing),
         issue(hidden + "/category/private"), issue("tickets/" + first + "/private"),
         issue("notifications/private"), issue("board-history")));
-    schedule.tick(0);
+    schedule.check();
     assertThat(page(0)).contains(hidden.value());
     final TicketGitRepoStorage display = mock(TicketGitRepoStorage.class);
     when(display.metadata(hidden)).thenReturn(store.metadata(hidden).toBuilder()
@@ -146,7 +148,7 @@ class BoardProblemLookupTest extends TicketRepositoryFixture {
   @Test
   void failedChecksStayDistinctFromCleanResults() throws IOException {
     when(tickets.forBoard(BOARD)).thenThrow(new IOException("private"));
-    schedule.tick(0);
+    schedule.check();
     assertThat(page(0)).contains("Cannot read tickets").doesNotContain("private");
     assertThat(page(1)).contains("Current status unavailable", "TICKETS");
   }
