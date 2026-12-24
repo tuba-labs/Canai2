@@ -15,6 +15,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -306,6 +307,46 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void reviewsIncomingConfigurationAndRejectsStaleSaves(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final Path root = Files.createDirectories(runtime.resolve("boards/studio"));
+    Files.createDirectories(root.resolve("checkout"));
+    Files.createDirectories(root.resolve("board/.canai"));
+    Files.writeString(root.resolve("settings.yml"), "id: studio\nname: Studio\ngitPath: git\n");
+    final BoardBaseDbo board = boards.find("studio").orElseThrow();
+    final String path = "/r/studio/settings";
+    final String confirm = path + "/configuration";
+    final Path file = root.resolve("board/.canai/board-settings.yml");
+    Files.writeString(file, "testingBranch: staging\nquickRegister: true\n");
+    final MvcResult review = mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Accept reviewed configuration")))
+        .andExpect(content().string(containsString("testingBranch: staging"))).andReturn();
+    final String revision = settings.configuration(board).review().revision();
+    assertThat(settings.loadBranches(board).testingBranch()).isEmpty();
+    mvc.perform(post(confirm).param("revision", revision).param("accept", "true"))
+        .andExpect(status().isForbidden());
+    mvc.perform(submit(review, confirm).param("revision", revision).param("accept", "true"))
+        .andExpect(redirectedUrl(path));
+    assertThat(settings.loadBranches(board).testingBranch()).contains("staging");
+    mvc.perform(submit(review, path).param("configurationRevision", revision)
+        .param("testingBranch", "stale")).andExpect(status().isConflict());
+    assertThat(settings.loadBranches(board).testingBranch()).contains("staging");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("qa"))
+        .build());
+    final MvcResult notice = mvc.perform(get(path))
+        .andExpect(content().string(containsString("Anyone with repository read access")))
+        .andExpect(content().string(containsString("earlier revisions")))
+        .andExpect(content().string(containsString("Acknowledge sharing notice"))).andReturn();
+    mvc.perform(submit(notice, confirm).param("accept", "false")
+        .param("revision", settings.configuration(board).review().revision()))
+        .andExpect(redirectedUrl(path));
+    assertThat(settings.configuration(board).disclosureRequired()).isFalse();
+    assertThat(root.resolve("share-board-history.txt")).doesNotExist();
+  }
+
+  @Test
   void themeAndTabImageAreIndependentAndLocalToOneBoard(@Autowired MockMvc mvc) throws Exception {
     when(startup.ready()).thenReturn(true);
     registerBoard();
@@ -335,7 +376,7 @@ class BoardSettingsControllerTest {
     mvc.perform(multipart(save).file("tabImage", bytes.toByteArray()).session(session)
             .param("settingsToken", token).param("theme", "HIGH_TIDE"))
         .andExpect(redirectedUrl(path + "#appearance"));
-    final Path file = root.resolve("appearance.yml");
+    final Path file = root.resolve("board/.canai/appearance.yml");
     final String original = Files.readString(file);
     mvc.perform(submit(page, save).param("theme", "UNSUPPORTED").param("removeImage", "on"))
         .andExpect(status().isBadRequest())
@@ -537,7 +578,7 @@ class BoardSettingsControllerTest {
             .param("settingsToken", token).param("theme", "HAPPY")
             .param("runningPlacement", "LAST_COLUMN").param("_showWhip", "on"))
         .andExpect(status().isBadRequest());
-    assertThat(root.resolve("appearance.yml")).doesNotExist();
+    assertThat(root.resolve("board/.canai/appearance.yml")).doesNotExist();
     assertThat(settings.boardOverrides(board)).isEqualTo(original);
     mvc.perform(multipart(save).session(session).param("settingsToken", token)
             .param("theme", "FIREFLY").param("autoHideNeedsInput", "on")
@@ -1084,10 +1125,11 @@ class BoardSettingsControllerTest {
     mvc.perform(get(page)).andExpect(status().isOk())
         .andExpect(content().string(containsString(checkoutPath)));
 
-    final Path settingsDirectory = Files.createDirectories(checkout.resolve(CanaiDirectory.NAME));
+    final Path settingsDirectory = Files.createDirectories(checkout.resolveSibling("board")
+        .resolve(CanaiDirectory.NAME));
     Files.writeString(settingsDirectory.resolve("board-settings.yml"), "[]");
-    mvc.perform(get(page)).andExpect(status().isInternalServerError())
-        .andExpect(content().string(containsString("Could not load board settings.")))
+    mvc.perform(get(page)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Invalid board configuration.")))
         .andExpect(content().string(containsString(checkoutPath)));
   }
 
@@ -1438,8 +1480,9 @@ class BoardSettingsControllerTest {
       if (previous.isPresent()) {
         settings.saveBoardSettings(board, previous.orElseThrow());
       } else {
-        Files.deleteIfExists(runtime.resolve("boards/team/checkout").resolve(CanaiDirectory.NAME)
-            .resolve("board-settings.yml"));
+        Files.deleteIfExists(runtime.resolve("boards/team/board/.canai/board-settings.yml"));
+        settings.confirmConfiguration(board,
+            settings.configuration(board).review().revision(), true);
       }
     }
   }
@@ -1449,8 +1492,6 @@ class BoardSettingsControllerTest {
       @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
     final BoardBaseDbo board = registerBoard();
     final Optional<BoardSettingsDbo> previous = settings.loadActualSettings(board);
-    final Path file = runtime.resolve("boards/team/checkout").resolve(CanaiDirectory.NAME)
-        .resolve("board-settings.yml");
     try {
       settings.saveBoardSettings(board, BoardSettingsDbo.builder()
           .testingBranch(Optional.of("test")).build());
@@ -1485,7 +1526,9 @@ class BoardSettingsControllerTest {
       if (previous.isPresent()) {
         settings.saveBoardSettings(board, previous.orElseThrow());
       } else {
-        Files.deleteIfExists(file);
+        Files.deleteIfExists(runtime.resolve("boards/team/board/.canai/board-settings.yml"));
+        settings.confirmConfiguration(board,
+            settings.configuration(board).review().revision(), true);
       }
     }
   }
@@ -1639,7 +1682,8 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(page, save).param("homepageLink", "OTHER")
         .param("otherUrl", "javascript:alert(1)")).andExpect(status().isBadRequest());
     assertThat(Files.readString(file)).isEqualTo(saved);
-    verifyNoInteractions(git);
+    verify(git).verifyBoard(home.resolve("board"), board.gitPath());
+    verifyNoMoreInteractions(git);
   }
 
   @Test
@@ -2433,7 +2477,8 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(page, path + "/disable").param("authorization", connection))
         .andExpect(redirectedUrl(path));
     assertThat(videos.view(board).enabled()).isFalse();
-    final Path file = checkout.resolve(CanaiDirectory.NAME).resolve("board-settings.yml");
+    final Path file = checkout.resolveSibling("board").resolve(CanaiDirectory.NAME)
+        .resolve("board-settings.yml");
     assertThat(Files.readString(file))
         .doesNotContain("refresh-token", "youtube", "Demo Lab");
   }

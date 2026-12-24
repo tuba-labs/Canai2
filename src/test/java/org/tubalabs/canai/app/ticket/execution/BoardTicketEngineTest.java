@@ -394,7 +394,7 @@ class BoardTicketEngineTest {
         .forRequest(eq(ReplyKind.IMPLEMENTATION), any(), any());
     doReturn(microV1.contract()).when(contracts)
         .forRequest(eq(ReplyKind.MICRO_IMPLEMENTATION), any(), any());
-    prompts = new BoardPromptManager(boards, new AppPromptService(runtime, catalog), tickets,
+    prompts = new BoardPromptManager(new AppPromptService(runtime, catalog), tickets,
         memories, settings, catalog, contracts, harnesses);
     merges = mock(GitMerges.class);
     if (test.getTags().contains("merge-evidence")) {

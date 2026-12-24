@@ -26,6 +26,7 @@ import org.tubalabs.canai.app.prompts.AppPromptService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardSettingsFixture;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
@@ -101,7 +102,11 @@ abstract class AdviceFixture extends TicketRepositoryFixture {
         new PromptDefinition(PromptType.MERGE, ReplyKind.MERGE),
         new PromptDefinition(PromptType.ADVICE, ReplyKind.INVESTIGATION)));
     contracts = new PromptContracts();
-    prompts = new BoardPromptManager(boards,
+    when(boards.boardCheckoutDirectory(board))
+        .thenReturn(Files.createDirectory(checkout.resolve("board")));
+    when(settings.configuration(board))
+        .thenReturn(BoardSettingsFixture.configurations(boards).forBoard(board));
+    prompts = new BoardPromptManager(
         new AppPromptService(runtime, catalog), tickets, null, settings, catalog, contracts,
         registry);
     runner = new AdviceRunner(boards, settings, prompts, registry,

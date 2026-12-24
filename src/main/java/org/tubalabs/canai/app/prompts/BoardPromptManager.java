@@ -2,7 +2,6 @@ package org.tubalabs.canai.app.prompts;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -11,7 +10,6 @@ import org.springframework.util.function.SingletonSupplier;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.prompts.BoardPromptService;
@@ -24,12 +22,10 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplates;
-import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Service
 @RequiredArgsConstructor
 public final class BoardPromptManager {
-  private final BoardBaseService boards;
   private final AppPromptService app;
   private final BoardTicketManager tickets;
   private final BoardMemoryManager memories;
@@ -39,9 +35,8 @@ public final class BoardPromptManager {
   private final HarnessRegistry harnesses;
 
   public BoardPromptService forBoard(BoardBaseDbo board) throws IOException {
-    final Path checkout = boards.checkoutDirectory(board);
-    final PromptTemplates templates = new PromptTemplates(catalog, checkout,
-        checkout.resolve(CanaiDirectory.NAME).resolve("prompts"), Origin.BOARD, app::get);
+    final PromptTemplates templates = new PromptTemplates(catalog, settings.configuration(board),
+        Origin.BOARD, app::get);
     return new BoardPromptService(templates, catalog, contracts, harnesses,
         () -> tickets.forBoard(board), SingletonSupplier.of(() -> memoryCatalog(board)),
         () -> settings.boardOverrides(board), Clock.systemUTC(),

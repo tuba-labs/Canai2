@@ -2,18 +2,15 @@ package org.tubalabs.canai.app.settings.appearance;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Path;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardLayoutChanged;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
-import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.RunningPlacement;
 
@@ -21,9 +18,7 @@ import org.tubalabs.canai.board.RunningPlacement;
 @RequiredArgsConstructor
 @Slf4j
 public class BoardAppearanceService {
-  private final BoardBaseService boards;
   private final BoardSettingsManager settings;
-  private final YamlSettingsStore yaml;
   private final ApplicationEventPublisher events;
 
   public BoardAppearanceDbo display(BoardBaseDbo board) {
@@ -36,7 +31,7 @@ public class BoardAppearanceService {
   }
 
   public BoardAppearanceDbo load(BoardBaseDbo board) throws IOException {
-    return yaml.load(file(board), BoardAppearanceDbo.class).orElse(BoardAppearanceDbo.DEFAULT);
+    return settings.configuration(board).appearance();
   }
 
   public void save(BoardBaseDbo board, BoardTheme theme, boolean autoHideNeedsInput,
@@ -56,29 +51,11 @@ public class BoardAppearanceService {
           .autoHideNeedsInput(autoHideNeedsInput).iconBase64(icon.orElse(previous.iconBase64()))
           .build();
       if (layout.isEmpty() || !layoutChanged(settings.boardOverrides(board), layout.get())) {
-        yaml.save(file(board), next);
+        settings.configuration(board).saveAppearance(next);
         events.publishEvent(new BoardLayoutChanged(board));
         return;
       }
-      saveWithLayout(board, previous, next, layout.get());
-    }
-  }
-
-  private void saveWithLayout(BoardBaseDbo board, BoardAppearanceDbo previous,
-      BoardAppearanceDbo next, BoardSettingsDbo layout) throws IOException {
-    final Path path = file(board);
-    yaml.save(path, next);
-    try {
-      // The layout save publishes BoardLayoutChanged once both settings are in place.
-      settings.saveBoardSettings(board, layout, Section.LAYOUT);
-    } catch (final IOException | IllegalArgumentException e) {
-      try {
-        yaml.save(path, previous);
-      } catch (final IOException rollback) {
-        rollback.addSuppressed(e);
-        throw rollback;
-      }
-      throw e;
+      settings.saveBoardSettings(board, layout.get(), Section.LAYOUT, Optional.of(next));
     }
   }
 
@@ -86,9 +63,5 @@ public class BoardAppearanceService {
     return current.runningPlacement().orElse(RunningPlacement.SWIMLANE)
         != submitted.runningPlacement().orElseThrow()
         || !current.showWhip().equals(submitted.showWhip());
-  }
-
-  private Path file(BoardBaseDbo board) throws IOException {
-    return boards.sourceCheckoutDirectory(board).resolveSibling("appearance.yml");
   }
 }

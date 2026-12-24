@@ -79,10 +79,28 @@ class BoardSettingsController {
     return page;
   }
 
+  @PostMapping("/configuration")
+  String confirm(@PathVariable String id, @RequestParam String revision,
+      @RequestParam boolean accept, @RequestParam(defaultValue = "") String settingsToken,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    final BoardBaseDbo board = findBoard(id);
+    try {
+      settings.confirmConfiguration(board, revision, accept);
+    } catch (final IOException | IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Configuration changed or is invalid. Review Board settings again.", e);
+    }
+    redirect.addFlashAttribute("configurationSaved", accept
+        ? "Reviewed configuration applied." : "Sharing notice acknowledged.");
+    return "redirect:/r/{id}/settings";
+  }
+
   @PostMapping("/appearance")
   ModelAndView saveAppearance(@PathVariable String id,
       @ModelAttribute("settingsForm") BoardSettingsForm form, BindingResult binding,
       @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam Optional<String> configurationRevision,
       @RequestParam(defaultValue = "") String theme,
       @RequestParam(defaultValue = "false") boolean autoHideNeedsInput,
       @RequestParam(defaultValue = "false") boolean removeImage,
@@ -106,8 +124,11 @@ class BoardSettingsController {
       final Optional<BoardSettingsDbo> layout = Optional.ofNullable(form.runningPlacement())
           .map(placement -> BoardSettingsDbo.builder().runningPlacement(Optional.of(placement))
               .showWhip(Boolean.TRUE.equals(form.showWhip())).build());
-      appearance.save(board, BoardTheme.parse(theme), autoHideNeedsInput, removeImage, input,
-          layout);
+      synchronized (settings.branchLock(board)) {
+        checkRevision(board, configurationRevision);
+        appearance.save(board, BoardTheme.parse(theme), autoHideNeedsInput, removeImage, input,
+            layout);
+      }
     } catch (final IllegalArgumentException e) {
       return appearanceError(id, session, HttpStatus.BAD_REQUEST, e.getMessage());
     } catch (final IOException e) {
@@ -221,6 +242,7 @@ class BoardSettingsController {
 
   @PostMapping("/caching")
   ModelAndView saveCaching(@PathVariable String id,
+      @RequestParam Optional<String> configurationRevision,
       @ModelAttribute("cacheForm") CacheLifetimesDbo form, BindingResult binding,
       @RequestParam(defaultValue = "") String settingsToken, HttpSession session,
       RedirectAttributes redirect) throws IOException {
@@ -230,7 +252,10 @@ class BoardSettingsController {
       if (binding.hasErrors()) {
         throw new IllegalArgumentException("Enter whole seconds for each cache interval.");
       }
-      settings.saveCacheLifetimes(board, form);
+      synchronized (settings.branchLock(board)) {
+        checkRevision(board, configurationRevision);
+        settings.saveCacheLifetimes(board, form);
+      }
     } catch (final IllegalArgumentException e) {
       return cacheError(id, session, binding, HttpStatus.BAD_REQUEST, e.getMessage());
     } catch (final IOException e) {
@@ -255,6 +280,7 @@ class BoardSettingsController {
       @ModelAttribute("settingsForm") BoardSettingsForm form,
       BindingResult binding,
       @RequestParam(name = "settingsToken", defaultValue = "") String token,
+      @RequestParam Optional<String> configurationRevision,
       @RequestParam(defaultValue = "ALL") Section section,
       HttpSession session,
       RedirectAttributes redirect) throws IOException {
@@ -274,7 +300,10 @@ class BoardSettingsController {
       return saveError(board, session, HttpStatus.BAD_REQUEST, invalid);
     }
     try {
-      settings.saveBoardSettings(board, form.toSettings(true), section);
+      synchronized (settings.branchLock(board)) {
+        checkRevision(board, configurationRevision);
+        settings.saveBoardSettings(board, form.toSettings(true), section);
+      }
     } catch (final IllegalArgumentException e) {
       return saveError(board, session, HttpStatus.BAD_REQUEST, section)
           .addObject("settingsError", e.getMessage());
@@ -287,6 +316,14 @@ class BoardSettingsController {
     final String tab = settingsTab(section);
     redirect.addFlashAttribute("savedTab", tab);
     return new ModelAndView("redirect:/r/{id}/settings" + (tab.equals("general") ? "" : "#" + tab));
+  }
+
+  private void checkRevision(BoardBaseDbo board, Optional<String> revision) throws IOException {
+    if (revision.isPresent()
+        && !settings.configuration(board).review().revision().equals(revision.get())) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Board settings changed. Keep your edits and compare with the latest values.");
+    }
   }
 
   private static String settingsTab(Section section) {
@@ -335,6 +372,7 @@ class BoardSettingsController {
         .addObject("harnesses", harnesses.all())
         .addObject("modelsByHarness", harnesses.modelsByHarness());
     try {
+      page.addObject("configuration", settings.configuration(board).review());
       final boolean disabled = settings.knowledgeDisabled(board);
       page.addObject("knowledgeDisabled", disabled)
           .addObject("jobs", jobRows.list(board, disabled));

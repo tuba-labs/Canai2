@@ -62,8 +62,10 @@ class GitRemoteIT {
     assertThat(initial).isNotEqualTo(original);
     assertThat(run(data, "git", "rev-list", "--parents", "HEAD")).isEqualTo(initial);
     assertThat(run(source, "git", "branch", "--list", "canai-board")).isEmpty();
-    Files.writeString(data.resolve("ticket.txt"), "saved");
-    run(data, "git", "add", "ticket.txt");
+    final String ticket = ".canai/tickets/CA-261218-H2YSXB/description.md";
+    Files.createDirectories(data.resolve(ticket).getParent());
+    Files.writeString(data.resolve(ticket), "saved");
+    run(data, "git", "add", ticket);
     final String saved = commit(data);
     run(data, "git", "push", "origin", "canai-board");
     final Path copy = root.resolve("copy");
@@ -72,11 +74,11 @@ class GitRemoteIT {
     assertThat(updates).containsSubsequence(
         "Downloading board history", "Checking board history", "Opening board history");
     assertThat(run(copy, "git", "rev-parse", "HEAD")).isEqualTo(saved);
-    Files.writeString(copy.resolve("ticket.txt"), "dirty");
+    Files.writeString(copy.resolve(ticket), "dirty");
     git.verifyBoard(copy, remote.url());
     assertThatThrownBy(() -> git.createBoard(source, copy, remote, ProgressReporter.NONE))
         .isInstanceOf(GitCheckoutException.class);
-    assertThat(Files.readString(copy.resolve("ticket.txt"))).isEqualTo("dirty");
+    assertThat(Files.readString(copy.resolve(ticket))).isEqualTo("dirty");
     assertThat(run(source, "git", "rev-parse", "HEAD")).isEqualTo(original);
     assertThat(GitRefNames.validBranch("canai-board")).isFalse();
   }
