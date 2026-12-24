@@ -1,0 +1,1 @@
+After a restart with unchanged inputs, each board restores its own latest completed assessment, including inspectable warnings and evidence, without another AI invocation.

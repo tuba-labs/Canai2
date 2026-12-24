@@ -1,0 +1,2 @@
+Compared confirmed restart cancellations, delayed cancellation completion, genuine engine failure and an unrelated thread interrupt. Ran the Dashboard browser scenario.
+Observed: Confirmed restart cancellations counted as interrupted with zero failed attempts. Genuine failures remained failed. Dashboard counters and execution labels distinguished interrupted, failed and completed attempts.
