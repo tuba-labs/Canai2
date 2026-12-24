@@ -1,0 +1,18 @@
+ticketId: "CA-261224-H8WMV3"
+id: "93e65ff7-8015-4550-bae1-ae50a1e67518"
+successfullyCalled: true
+timestamp: "2026-12-24T12:06:14.489093Z"
+tokenUse:
+  inputTokens: 5163
+  cachedInputTokens: 0
+  outputTokens: 15
+timing:
+  elapsedMs: 2372
+  testMs: 0
+  commandMs: 0
+  modelMs: 788
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00052380"
