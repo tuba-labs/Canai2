@@ -41,12 +41,12 @@ record DashboardSnapshot(long from, long to, long at, Long started, boolean inco
                  long knownCache, long missingTokens, long completionOnly, BigDecimal usd,
                  long priced, long sessions, long sessionReports, long elapsed, long timed,
                  long resource, long resourceReports, long merge, long merges, long tickets,
-                 long queue, long tools, long skills) {
+                 long queue, long tools, long skills, long interrupted) {
     static Metrics of(UsageTotals t) {
       return new Metrics(t.attempts, t.failed, t.input, t.cached, t.output, t.samples,
           t.knownCache, t.missingTokens, t.completionOnly, t.usd, t.priced, t.sessions.size(),
           t.sessionReports, t.elapsed, t.timed, t.resource, t.resourceReports, t.merge, t.merges,
-          t.worker.size(), sum(t.worker), sum(t.tools), sum(t.skills));
+          t.worker.size(), sum(t.worker), sum(t.tools), sum(t.skills), t.interrupted);
     }
 
     private static long sum(Map<String, Long> counts) {
@@ -55,13 +55,14 @@ record DashboardSnapshot(long from, long to, long at, Long started, boolean inco
   }
 
   record Execution(UUID id, String ticket, long start, long end, Dimensions dimensions,
-                   boolean failed, Long tokens, Long elapsed, boolean incremental) {
+                   boolean failed, Long tokens, Long elapsed, boolean incremental,
+                   boolean interrupted) {
     static Execution of(UsageDbo item) {
       final Long tokens = item.usage().samples().isEmpty() ? null : item.usage().samples().stream()
           .mapToLong(sample -> sample.tokens().inputTokens() + sample.tokens().outputTokens())
           .sum();
       return new Execution(item.id(), item.ticket(), item.start(), item.end(), item.dimensions(),
-          item.failed(), tokens, item.elapsed(), item.incremental());
+          item.failed(), tokens, item.elapsed(), item.incremental(), item.interrupted());
     }
   }
 }

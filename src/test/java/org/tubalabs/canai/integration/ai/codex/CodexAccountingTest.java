@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
@@ -23,6 +24,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.usage.Attempt;
+import org.tubalabs.canai.app.usage.Attempt.Outcome;
 import org.tubalabs.canai.app.usage.UsageCollector;
 import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.app.usage.UsageTotals;
@@ -38,6 +40,39 @@ import org.tubalabs.canai.integration.ai.TokenUsage;
 
 @Tag("automated-integration")
 class CodexAccountingTest {
+  @ParameterizedTest
+  @EnumSource(Outcome.class)
+  void deferredReviewRecordsTheReconciledCompletionOnce(Outcome outcome, @TempDir Path home) {
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final BoardBaseDbo board = new BoardBaseDbo("board", "Board", "git", null);
+    final CompletableFuture<Outcome> validation = new CompletableFuture<>();
+    final Attempt attempt = Attempt.interactive(board.id(), UUID.randomUUID(), engine,
+        "COMPATIBILITY", List.of()).toBuilder().validation(Optional.of(validation)).build();
+    final RunCounters counters = new RunCounters();
+    counters.sample(attempt.start(), new TokenUsage(100, OptionalLong.empty(), 10));
+    final TokenUsage completion = new TokenUsage(150, OptionalLong.of(80), 20);
+    final HarnessRun run = mock(HarnessRun.class);
+    when(run.completion()).thenReturn(CompletableFuture.completedFuture(
+        new HarnessResult("review", Optional.of(engine), Optional.of(completion))));
+    final UsageHistory history = new UsageHistory(new CanaiRuntimeDirectory("", home.toString()));
+    final UsageCollector collector = new UsageCollector(history, mock(ModelPricingService.class),
+        new ObjectProvider<>() {});
+    collector.observe(board, attempt, counters, () -> run);
+    final long end = System.currentTimeMillis() + 1;
+    assertThat(history.report(board.id(), attempt.start(), end, Map.of()).totals.attempts).isZero();
+
+    validation.complete(outcome);
+    final UsageTotals totals = history.report(board.id(), attempt.start(), end, Map.of()).totals;
+    assertThat(totals.attempts).isOne();
+    assertThat(totals.failed).isEqualTo(outcome == Outcome.REJECTED ? 1 : 0);
+    assertThat(totals.interrupted).isEqualTo(outcome == Outcome.INTERRUPTED ? 1 : 0);
+    assertThat(totals.samples).isOne();
+    assertThat(totals.completionOnly).isOne();
+    assertThat(totals.input).isEqualTo(150);
+    assertThat(totals.cached).isEqualTo(80);
+    assertThat(totals.output).isEqualTo(20);
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void savedAttemptDashboardAndEstimatesAgreeAfterPartialStreaming(boolean cacheReset,

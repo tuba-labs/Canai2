@@ -13,6 +13,7 @@ import org.tubalabs.canai.integration.ai.TokenUsage;
 public final class UsageTotals {
   public long attempts;
   public long failed;
+  public long interrupted;
   public long missingTokens;
   public long samples;
   public long completionOnly;
@@ -59,6 +60,9 @@ public final class UsageTotals {
       if (item.failed()) {
         failed++;
       }
+      if (item.interrupted()) {
+        interrupted++;
+      }
       if (item.usage().samples().isEmpty()) {
         missingTokens++;
       }
@@ -84,6 +88,7 @@ public final class UsageTotals {
   public void include(UsageTotals other) {
     attempts += other.attempts;
     failed += other.failed;
+    interrupted += other.interrupted;
     missingTokens += other.missingTokens;
     samples += other.samples;
     completionOnly += other.completionOnly;

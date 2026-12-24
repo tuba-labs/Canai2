@@ -64,7 +64,7 @@ public final class RestartAdmission {
     prepared = false;
     gate = Gate.PREPARING;
     pending = Set.copyOf(writes);
-    interruptible.values().forEach(Thread::interrupt);
+    interruptible.forEach(Permit::interrupt);
   }
 
   public synchronized void awaitPrepared() throws InterruptedException {
@@ -81,7 +81,7 @@ public final class RestartAdmission {
       gate = Gate.HANDOVER;
     } else if (gate == Gate.OPEN) {
       gate = Gate.REQUESTED;
-      interruptible.values().forEach(Thread::interrupt);
+      interruptible.forEach(Permit::interrupt);
     }
     notifyAll();
   }
@@ -256,9 +256,19 @@ public final class RestartAdmission {
 
   public final class Permit implements AutoCloseable {
     private Runnable release;
+    private volatile boolean interrupted;
 
     private Permit(Runnable release) {
       this.release = release;
+    }
+
+    private void interrupt(Thread thread) {
+      interrupted = true;
+      thread.interrupt();
+    }
+
+    public boolean interruptedByRestart() {
+      return interrupted;
     }
 
     @Override

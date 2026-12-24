@@ -11,7 +11,11 @@
   };
   const tick = () => new Promise(resolve => setTimeout(resolve, 0));
   const hour = 3600000;
-  const totals = {attempts: 1, failed: 0};
+  const totals = {attempts: 3, failed: 1, interrupted: 1};
+  const executions = [{interrupted: true}, {failed: true}, {}].map((result, i) => ({
+    id: "review-" + i, start: hour, end: hour + 1000, ...result,
+    dimensions: {work: "INSTRUCTION_COMPATIBILITY", model: "Example"}
+  }));
   const snapshot = {
     from: 0, to: 7 * hour, at: 7 * hour, executions: [0, hour], choices: {},
     groups: {Category: {First: totals}, Model: {Second: totals}}, totals,
@@ -26,7 +30,7 @@
     const inspecting = url.includes("executions?");
     if (inspecting) inspection = signal;
     else if (rejectPeriod) return {status: 400, ok: false};
-    const data = structuredClone(inspecting ? [] : snapshot);
+    const data = structuredClone(inspecting ? executions : snapshot);
     return {ok: true, json: async () => data};
   };
   await import("/dashboard.js");
@@ -39,6 +43,11 @@
   $("#inspect").click();
   check(document.activeElement === $("#execution-title")
       && $("#hour input:checked").value === String(hour), "Inspection focus and latest hour");
+  await tick();
+  check($("#totals").textContent.includes("Restart interruptions1")
+      && $("#totals").textContent.includes("Failed attempts1"), "Separate counters");
+  check([...document.querySelectorAll("#details tbody tr")].map(row => row.lastChild.textContent)
+      .join() === "Interrupted by restart,Failed,Completed", "Separate execution outcomes");
   $('#hour [value="0"]').click();
   check(calls.at(-1).searchParams.getAll("from").join() === "0"
       && calls.at(-1).searchParams.get("to") === String(hour), "Hour boundaries");
