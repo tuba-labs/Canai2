@@ -1,0 +1,16 @@
+ticketId: "CA-261224-XW3JGG"
+id: "fd0c66eb-0c92-42a4-a092-bcd4ce45d337"
+timing:
+  started: "2026-12-24T02:32:02.688299Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    CLASSIFICATION: 181
+    WORKSPACE: 570
+    FIRST_INVOCATION: 15972
+    CHECKOUT: 795
+    INVOCATION: 15972
+    PROMPT: 9608
+    LAUNCH: 11
+    SCHEDULING: 0
+    FETCH: 2578
