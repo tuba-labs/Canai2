@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
@@ -50,18 +51,21 @@ class TicketDiagnosticsTest extends TicketRepositoryFixture {
 
   @Test
   void distinguishesAnUnconfirmedPushFromLocalTrackingFailureAndVerification() {
-    final TicketExplanation unknown =
-        current(mergeFailure("PUBLICATION_UNCONFIRMED", 1).ticketId());
+    final TicketDiagnosticDbo evidence = mergeFailure("PUBLICATION_UNCONFIRMED", 1);
+    final TicketExplanation unknown = current(evidence.ticketId());
     assertThat(unknown.problem()).contains("successful push", "could not confirm");
     assertThat(unknown.state()).contains("may already be on the testing branch");
     assertThat(unknown.next()).contains("Check the remote testing branch");
     assertThat(unknown.shareText()).contains("Retry", "Cancel ticket archives this ticket",
         "Published changes get a separate withdrawal ticket").doesNotContain("Rework");
 
-    final TicketExplanation published =
-        current(mergeFailure("TRACKING_UPDATE_FAILED", 1).ticketId());
+    final TicketMetadata ticket = store.metadata(evidence.ticketId());
+    final Diagnosis published = Diagnosis.execution(DiagnosticStep.from(ticket),
+        evidence.toBuilder().code("TRACKING_UPDATE_FAILED").build());
     assertThat(published.state()).contains("Publication is confirmed", "local copy");
-    final TicketExplanation rejected = current(mergeFailure("DIRTY_RESULT", 0).ticketId());
+    final TicketMetadata firstMerge = ticket.toBuilder().responseVersion(0).build();
+    final Diagnosis rejected = Diagnosis.execution(DiagnosticStep.from(firstMerge),
+        evidence.toBuilder().code("DIRTY_RESULT").build());
     assertThat(rejected.problem()).contains("Uncommitted changes", "before publishing");
     assertThat(rejected.state()).contains("unverified");
   }
