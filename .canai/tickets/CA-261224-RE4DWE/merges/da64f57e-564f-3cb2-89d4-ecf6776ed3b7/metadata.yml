@@ -1,8 +1,9 @@
 ticketId: "CA-261224-RE4DWE"
 id: "da64f57e-564f-3cb2-89d4-ecf6776ed3b7"
-source: "059c59b52451302e3fe6702ca69c7cc57daa07e5"
-reportExchange: "fe3364dc-5721-473d-a1f8-2bae4375ee58"
-implementation:
-  exchange: "fe3364dc-5721-473d-a1f8-2bae4375ee58"
-  source: "059c59b52451302e3fe6702ca69c7cc57daa07e5"
+source: "1ae3c72a722e195773dc6cc1a9ddc5bc60508ebc"
+inputs:
+  sourceBranch: "canai/CA-261224-RE4DWE"
+  source: "1ae3c72a722e195773dc6cc1a9ddc5bc60508ebc"
+  targetBranch: "test"
+  target: "14523c86694d6d8cbba6dd3ccf2ddf26d4583556"
 publicationIteration: 1
