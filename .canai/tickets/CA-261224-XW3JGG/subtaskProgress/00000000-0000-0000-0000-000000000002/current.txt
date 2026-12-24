@@ -1,1 +1,1 @@
-app/usage/UsageYearTest.java — Seed daily summaries for the year view. Keep 365,000 attempts, real catch-up, restart and partial reads.
+app/board/data/BoardSynchronizationTest.java — Script incoming Git changes and retries. Coordinate checkpoints explicitly and keep real index refresh.
