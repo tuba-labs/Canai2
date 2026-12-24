@@ -21,6 +21,8 @@
         <p th:if="${!checks.empty and checks[0].status == 'Failed'}" class="field-error">
           Inspection failed. <span th:text="${checks[0].message}"></span>
         </p>
+        <p th:if="${!checks.empty and checks[0].status == 'Interrupted'}"
+           class="settings-note" th:text="${checks[0].message}"></p>
         <p th:if="${compatibility == null and checks.empty}">Awaiting inspection</p>
         <div th:if="${compatibility != null}" th:with="result=${compatibility.assessment}">
           <h3 th:text="${result.warning() ? 'Competing sources of truth' : 'Instructions compatible'}"></h3>

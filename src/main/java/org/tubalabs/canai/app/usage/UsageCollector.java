@@ -14,6 +14,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.usage.Attempt.Outcome;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.PromptPricing;
@@ -46,7 +47,8 @@ public final class UsageCollector {
       throw failure;
     }
     run.completion().whenComplete((reply, failure) -> {
-      if (!(failure instanceof RunDetached) && !(failure instanceof InterruptedException)) {
+      if (!(failure instanceof RunDetached)
+          && (!(failure instanceof InterruptedException) || selected.validation().isPresent())) {
         save(selected, run, counters, reply);
       }
     });
@@ -61,17 +63,16 @@ public final class UsageCollector {
       final TicketId id = attempt.ticket().orElseThrow();
       final TicketGitRepoStorage store = tickets.getObject().forBoard(board);
       if (store.isYolo(id)) {
-        return new Attempt(board.id(), attempt.id(), attempt.start(), attempt.engine(),
-            "Private work", Optional.empty(), List.of());
+        return attempt.toBuilder().board(board.id()).work("Private work")
+            .ticket(Optional.empty()).categories(List.of()).build();
       }
       final List<String> categories = store.readSnapshot(id, () -> store.categories().list(id)
           .stream().map(link -> link.categoryId()).toList());
-      return new Attempt(board.id(), attempt.id(), attempt.start(), attempt.engine(),
-          attempt.work(), attempt.ticket(), categories);
+      return attempt.toBuilder().board(board.id()).categories(categories).build();
     } catch (final IOException | RuntimeException unavailable) {
       history.missed(attempt.board());
-      return new Attempt(board.id(), attempt.id(), attempt.start(), attempt.engine(),
-          attempt.work(), Optional.empty(), List.of());
+      return attempt.toBuilder().board(board.id()).ticket(Optional.empty())
+          .categories(List.of()).build();
     }
   }
 
@@ -100,9 +101,24 @@ public final class UsageCollector {
               .estimate(attempt.engine(), actual, TokenUsage.ZERO)
               .map(PromptPricing::rates).orElse(null))
           .incremental(!live.samples().isEmpty()).usage(usage).build();
-      history.record(attempt.board(), item);
+      attempt.validation().ifPresentOrElse(
+          validation -> validation.thenAccept(outcome -> record(attempt.board(), item, outcome)),
+          () -> history.record(attempt.board(), item));
     } catch (final RuntimeException unavailable) {
       history.missed(attempt.board());
+    } finally {
+      if (interrupted) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
+  private void record(String board, UsageDbo item, Outcome outcome) {
+    final boolean interrupted = Thread.interrupted();
+    try {
+      history.record(board, item.toBuilder().interrupted(outcome == Outcome.INTERRUPTED)
+          .failed(outcome == Outcome.REJECTED || item.failed() && outcome != Outcome.INTERRUPTED)
+          .build());
     } finally {
       if (interrupted) {
         Thread.currentThread().interrupt();
