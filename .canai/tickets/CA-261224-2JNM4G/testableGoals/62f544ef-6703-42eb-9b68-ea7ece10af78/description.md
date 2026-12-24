@@ -1,0 +1,1 @@
+The AI supplies goal results once per verified revision in the reply without repeating them through `publish_testing`.

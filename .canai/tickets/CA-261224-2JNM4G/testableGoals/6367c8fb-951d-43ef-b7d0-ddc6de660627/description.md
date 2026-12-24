@@ -1,0 +1,1 @@
+Runs started under earlier contracts can finish or resume after handover.

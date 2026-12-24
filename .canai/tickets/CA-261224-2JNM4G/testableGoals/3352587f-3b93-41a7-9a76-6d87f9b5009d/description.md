@@ -1,0 +1,1 @@
+Ticket and investigation prompts include selected Product facts in full and only IDs and summaries for all other selected Product entries and Lessons.

@@ -1,0 +1,1 @@
+Canai uses the same AI goal results for the pre-publication check and the recorded handoff evidence for that revision.

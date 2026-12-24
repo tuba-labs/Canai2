@@ -1,0 +1,13 @@
+ticketId: "CA-261224-2JNM4G"
+id: "ddca5a83-1628-4b54-83c8-f9ea32890785"
+timing:
+  started: "2026-12-24T11:57:52.318051100Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    PROMPT: 329
+    STARTUP: 1599
+    INVOCATION: 6276
+    MODEL_REQUEST: 7875
+    LAUNCH: 16
+    FIRST_INVOCATION: 6276

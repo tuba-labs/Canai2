@@ -1,0 +1,1 @@
+A reply containing only an acknowledgement fails schema validation when a draft, plan, batch or edit list is required.

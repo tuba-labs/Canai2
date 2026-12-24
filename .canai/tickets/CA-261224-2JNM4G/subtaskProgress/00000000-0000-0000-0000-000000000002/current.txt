@@ -1,0 +1,1 @@
+Return editable drafts in the reply for single tickets, breakdowns and Sequential discovery without requiring stage_ticket_drafts. Preserve template values, attachments and explicit prerequisites.

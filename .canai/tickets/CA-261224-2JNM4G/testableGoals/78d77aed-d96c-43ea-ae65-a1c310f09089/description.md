@@ -1,0 +1,1 @@
+Canai counts prior edits toward the cumulative limit and rejects edits that exceed the remaining allowance.
