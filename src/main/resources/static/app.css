@@ -121,6 +121,11 @@
   --focus-ring: var(--green);
   --settings-tabs-background: var(--lane);
   --primary-hover: color-mix(in srgb, var(--green) 70%, var(--ink));
+}
+
+/* Keep square native scrollbar tracks from painting over rounded corners. */
+:root:has(> head[data-palette]:not([data-palette="HOME_BASE"])),
+#transcript, #composer, dialog, textarea, pre, .ticket-category-suggestions, .ticket-options {
   scrollbar-color: color-mix(in srgb, var(--ink) 65%, var(--paper)) transparent;
 }
 
