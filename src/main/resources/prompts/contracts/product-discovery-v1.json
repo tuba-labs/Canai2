@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    { "findings": [] },
+    { "findings": [
+      { "category": "Exports", "kind": "PRODUCT", "summary": "Export scope",
+        "content": "Export includes all filtered rows across pages.",
+        "quote": "Export all matching pages.", "source": "Guide, Export",
+        "justification": "Exporting only the visible page would omit requested matches." }
+    ] }
+  ],
+  "$defs": { "text": { "type": "string", "pattern": "\\S" } },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["findings"],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["category", "kind", "summary", "content", "quote", "source", "justification"],
+        "properties": {
+          "category": { "$ref": "#/$defs/text" },
+          "kind": { "enum": ["PRODUCT", "TECHNICAL"] },
+          "summary": { "$ref": "#/$defs/text" },
+          "content": { "$ref": "#/$defs/text" },
+          "quote": { "$ref": "#/$defs/text" },
+          "source": { "$ref": "#/$defs/text" },
+          "justification": { "$ref": "#/$defs/text" }
+        }
+      }
+    }
+  }
+}
