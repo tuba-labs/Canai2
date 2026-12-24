@@ -189,6 +189,7 @@ class InvestigationControllerTest {
   private BoardBaseDbo board;
   private Path registration;
   private InvestigationRoom room;
+  private InvestigationStore chats;
   private String path;
   private MockMvc tools;
 
@@ -244,6 +245,7 @@ class InvestigationControllerTest {
         .markReadyByDefault(true).build());
     final UUID key = investigations.create(board, "Questions").id();
     room = investigations.room(board, key);
+    chats = investigations.ordinary(board);
     path = "/r/" + id + "/investigations/" + key;
   }
 
@@ -273,7 +275,7 @@ class InvestigationControllerTest {
     assertThat(tool(chat.request(), "stage_ticket_drafts", proposal.toString())).contains("Staged");
     chat.complete(ANSWER, thread);
     final InvestigationRoom saved = manager.room(board, key);
-    await().until(() -> !saved.running());
+    awaitIdle(saved);
     final Conversation result = saved.read();
     final Conversation.Turn turn = result.turns().getFirst();
     final String editor = body(mvc.perform(get("/r/" + board.id() + "/tickets/new")
@@ -378,7 +380,6 @@ class InvestigationControllerTest {
       selection.add("ticket:" + id);
       evidence.add(prompts.forBoard(board).investigationTicket(id).text());
     }
-    final InvestigationStore chats = manager.ordinary(board);
     final UUID prior = room.read().header().id();
     final TurnDbo turn = chats.begin(room.read(), Kind.CHAT, "Only in prior messages",
         List.of(), Optional.of(engine));
@@ -1039,7 +1040,7 @@ class InvestigationControllerTest {
       run.complete(ANSWER, thread);
     }
     final InvestigationRoom saved = manager.room(board, key);
-    await().until(() -> !saved.running());
+    awaitIdle(saved);
     mvc.perform(post(url + "/messages").session(session).param("ticketToken", token)
         .param("revision", "new").param("text", "Late duplicate")).andExpect(status().isConflict());
     assertThat(saved.read().turns()).hasSize(1);
@@ -1767,6 +1768,20 @@ class InvestigationControllerTest {
       assertThat(entry.categories()).containsExactly("Board");
       assertThat(entry.content()).startsWith("Finish an older refresh");
     });
+  }
+
+  // Interview and template rules only need the saved discussion and its resumable thread.
+  private Conversation completedChat(String text) throws IOException {
+    final EngineChoice engine = new EngineChoice("fixture", null, null);
+    final TurnDbo turn = chats.begin(room.read(), Kind.CHAT, text, List.of(), Optional.of(engine));
+    chats.exchanges().prepare(turn, "test", FIRST, engine, "Discuss", Optional.empty());
+    chats.exchanges().record(turn,
+        new HarnessResult(ANSWER, Optional.of(engine), Optional.empty()));
+    chats.exchanges().finish(turn, Status.COMPLETED, Optional.of(thread), Optional.empty());
+    final Conversation chat = room.read();
+    assertThat(chat.latest().orElseThrow().attempt().status()).isEqualTo(Status.COMPLETED);
+    assertThat(chat.lastAnswer().orElseThrow().thread()).contains(thread);
+    return chat;
   }
 
   private String question(MockMvc mvc, String text, String... categories) throws Exception {
@@ -2934,7 +2949,7 @@ class InvestigationControllerTest {
   @ValueSource(strings = {"SINGLE", "REPLY"})
   void stopEndsTheInterviewAndRestoresChat(String step, @Autowired MockMvc mvc,
       @Autowired BoardTicketManager tickets, @Autowired BoardBaseService bases) throws Exception {
-    question(mvc, "Add export");
+    completedChat("Add export");
     final boolean reply = step.equals("REPLY");
     if (reply) {
       interview(mvc, "BREAKDOWN", "Use CSV").complete("""
@@ -3159,9 +3174,9 @@ class InvestigationControllerTest {
         .goals(1).build();
     templates.save(board, new TicketTemplate(fields, List.of("Record results."), List.of()),
         Optional.empty());
-    question(mvc, "Check West then East, then revisit West.");
+    final Conversation prior = completedChat("Check West then East, then revisit West.");
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
-        .param("revision", finished().revision()).param("kind", "SINGLE")
+        .param("revision", prior.revision()).param("kind", "SINGLE")
         .param("text", "One Sequential subtasks ticket")
         .param("designEngine.harness", "fixture").param("implementationEngine.harness", "fixture")
         .param("template", fields.id().toString())).andExpect(status().isAccepted());
@@ -3301,7 +3316,7 @@ class InvestigationControllerTest {
     final String report = home + "interviews";
     final String empty = body(mvc.perform(get(report)).andExpect(status().isOk()).andReturn());
     assertThat(empty).contains("No comparable decisions yet.").doesNotContain("0%");
-    question(mvc, "Add export");
+    completedChat("Add export");
     interview(mvc, "SINGLE", "Export rows").complete("""
         {"answer":"Choose export settings.","questions":[
          {"question":"Format?","type":"CHOICE","options":["CSV","JSON"],"recommendation":"CSV"},
@@ -3365,7 +3380,7 @@ class InvestigationControllerTest {
   @Test
   void otherRequiresTheMatchingCommentAndForwardsItToTheInterview(@Autowired MockMvc mvc)
       throws Exception {
-    question(mvc, "Add export");
+    completedChat("Add export");
     interview(mvc, "SINGLE", "Export rows").complete("""
         {"answer":"Choose a format.","questions":[
          {"question":"Format?","type":"CHOICE","options":["CSV","JSON"]},
@@ -3395,7 +3410,7 @@ class InvestigationControllerTest {
   @Test
   void totalsOnlyTheCurrentInterviewOnBoardAndInSnapshot(@Autowired MockMvc mvc)
       throws Exception {
-    question(mvc, "Add a CSV export");
+    completedChat("Add a CSV export");
     room.change(room.read().revision(), "CSV export", false);
     final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), null);
     when(harness.cost(engine)).thenReturn(Optional.of(TokenCost.perMillion(
@@ -3436,7 +3451,7 @@ class InvestigationControllerTest {
 
   @Test
   void endingInterviewRestoresChatWithoutDrafting(@Autowired MockMvc mvc) throws Exception {
-    question(mvc, "Add export");
+    completedChat("Add export");
     interview(mvc, "SINGLE", "Use CSV").complete("""
         {"answer":"CSV confirmed.","questions":["Which columns?"]}
         """, thread);
@@ -3758,14 +3773,9 @@ class InvestigationControllerTest {
   @Test
   void rejectsConcurrentMessagesAndRetriesTheSameTurn(@Autowired BoardBaseService boards)
       throws Exception {
-    final HarnessRun pending = mock(HarnessRun.class);
-    final CompletableFuture<HarnessResult> result = new CompletableFuture<>();
-    when(pending.completion()).thenReturn(result);
-    doAnswer(invocation -> result.cancel(false)).when(pending).cancel();
-    final HarnessRun success = reply(ANSWER, thread);
-    doReturn(pending, success).when(harness).start(any());
     room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), Optional.empty());
-    await().until(() -> result.getNumberOfDependents() > 0);
+    final Pending running = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(running).isNotNull();
     final String revision = room.read().revision();
     assertThatThrownBy(() -> room.send(revision, Kind.CHAT, "Another", List.of(),
         Optional.empty()))
@@ -3773,7 +3783,9 @@ class InvestigationControllerTest {
     room.stop(revision);
     final Conversation stopped = finished();
     assertThat(stopped.turns().getFirst().attempt().status()).isEqualTo(Status.STOPPED);
+    assertThat(running.completion().isCancelled()).isTrue();
     room.retry(stopped.revision());
+    pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread);
     final Conversation retried = finished();
     assertThat(retried.turns()).hasSize(1);
     assertThat(retried.turns().getFirst().attempt().number()).isEqualTo(2);
@@ -4030,7 +4042,7 @@ class InvestigationControllerTest {
     } finally {
       first.complete(ANSWER, thread);
       second.complete(ANSWER, UUID.randomUUID());
-      await().until(() -> !other.running());
+      awaitIdle(other);
     }
   }
 
@@ -4156,7 +4168,8 @@ class InvestigationControllerTest {
   }
 
   private static void events(MvcResult result, String... expected) {
-    await().untilAsserted(() -> assertThat(body(result)).contains(expected));
+    await().pollDelay(Duration.ZERO)
+        .untilAsserted(() -> assertThat(body(result)).contains(expected));
   }
 
   private static String body(MvcResult result) {
@@ -4375,7 +4388,7 @@ class InvestigationControllerTest {
     assertThat(batchCall(mvc, writer.token())).contains("already accepted");
     control(mvc, turn, "PAUSE");
     first.complete("Done", UUID.randomUUID());
-    await().until(() -> room.progress(turn).status().name().equals("PAUSED"));
+    awaitStatus(turn, "PAUSED");
     assertThat(access.authorize(board.id(), "Bearer " + writer.token())).isEmpty();
     await().untilAsserted(() -> assertThat(usage.details(board.id(), started,
         System.currentTimeMillis() + 1, Map.of("Work type", "INVESTIGATION_TO_TICKETS")))
@@ -4419,7 +4432,7 @@ class InvestigationControllerTest {
         .param("revision", room.read().revision()).param("text", "What about moss?"))
         .andExpect(status().isAccepted());
     control(mvc, turn, "STOP");
-    await().until(() -> room.progress(turn).status().name().equals("STOPPED"));
+    awaitStatus(turn, "STOPPED");
     assertThat(access.authorize(board.id(),
         "Bearer " + second.request().mcp().orElseThrow().token())).isEmpty();
     final Pending discussion = pending.poll(5, TimeUnit.SECONDS);
@@ -4437,9 +4450,9 @@ class InvestigationControllerTest {
         .title("Test ${url}").description("View at ${url}").goals(1).build();
     templates.save(board, new TicketTemplate(fields, List.of("Open ${url}"), List.of()),
         Optional.empty());
-    question(mvc, "Check the settings and help views");
+    final Conversation prior = completedChat("Check the settings and help views");
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
-        .param("revision", finished().revision()).param("kind", "BREAKDOWN")
+        .param("revision", prior.revision()).param("kind", "BREAKDOWN")
         .param("designEngine.harness", "fixture").param("implementationEngine.harness", "fixture")
         .param("template", fields.id().toString())).andExpect(status().isAccepted());
     final Pending fork = pending.poll(5, TimeUnit.SECONDS);
@@ -4490,9 +4503,9 @@ class InvestigationControllerTest {
     assertThat(page).contains("data-type=\"YOLO\"",
             "Each attempt requires separate human authorization.")
         .containsPattern("id=\"order-yolo-warning\"[^>]*\\bhidden\\b");
-    question(mvc, "Server work");
+    final Conversation prior = completedChat("Server work");
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
-        .param("revision", finished().revision()).param("interview", "SINGLE")
+        .param("revision", prior.revision()).param("interview", "SINGLE")
         .param("designEngine.harness", "fixture").param("template", fields.id().toString())
         .param("ready", "true")).andExpect(status().isAccepted());
     pending.poll(5, TimeUnit.SECONDS).complete("""
@@ -4554,9 +4567,9 @@ class InvestigationControllerTest {
         .description("In view at ${url} [${detail}]").goals(1).build();
     templates.save(board, new TicketTemplate(fields, List.of("Reload ${url}"), List.of()),
         Optional.empty());
-    question(mvc, "Export CSV from /settings and /reports");
+    final Conversation prior = completedChat("Export CSV from /settings and /reports");
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
-        .param("revision", room.read().revision()).param("interview", "BREAKDOWN")
+        .param("revision", prior.revision()).param("interview", "BREAKDOWN")
         .param("template", fields.id().toString()).param("designEngine.harness", "fixture")
         .param("implementationEngine.harness", "fixture"))
         .andExpect(status().isAccepted());
@@ -4785,7 +4798,7 @@ class InvestigationControllerTest {
     investigator.complete("""
         {"accepted":true,"objections":"","keep":"Both dimensions"}
         """, UUID.randomUUID());
-    await().until(() -> room.progress(turn).finished());
+    awaitFinished(turn);
     assertThat(store.tickets().listActive()).hasSize(1);
     final TicketId id = store.tickets().listActive().getFirst().id();
     assertThat(store.metadata(id).title()).isEqualTo("Grow trees");
@@ -4802,7 +4815,7 @@ class InvestigationControllerTest {
     final UUID turn = submitTrees(mvc);
     final Pending editor = pending.poll(5, TimeUnit.SECONDS);
     control(mvc, turn, "STOP");
-    await().until(() -> room.progress(turn).status().name().equals("STOPPED"));
+    awaitStatus(turn, "STOPPED");
     assertThat(editor.completion().isCancelled()).isTrue();
     assertThat(room.progress(turn).error()).contains("Automatic AI review did not finish")
         .doesNotContain("Resume");
@@ -4818,14 +4831,14 @@ class InvestigationControllerTest {
     final UUID turn = submitTrees(mvc);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     pending.poll(5, TimeUnit.SECONDS).complete("[]", UUID.randomUUID());
-    await().until(() -> room.progress(turn).status().name().equals("PAUSED"));
+    awaitStatus(turn, "PAUSED");
     mvc.perform(get(path + "/creation/" + turn)).andExpect(jsonPath("$.registered").value(0))
         .andExpect(jsonPath("$.error", containsString("Automatic AI review did not finish")))
         .andExpect(jsonPath("$.error", containsString("original AI draft is unchanged")));
     settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
         .editTicketDrafts(false).build());
     control(mvc, turn, "RESUME");
-    await().until(() -> room.progress(turn).status().name().equals("PAUSED"));
+    awaitStatus(turn, "PAUSED");
     assertThat(pending).isEmpty();
     assertThat(store.tickets().listActive()).isEmpty();
     enableEditing(settings);
@@ -4839,7 +4852,7 @@ class InvestigationControllerTest {
     retry.complete(revision, UUID.randomUUID());
     final Pending interrupted = pending.poll(5, TimeUnit.SECONDS);
     control(mvc, turn, "PAUSE");
-    await().until(() -> room.progress(turn).status().name().equals("PAUSED"));
+    awaitStatus(turn, "PAUSED");
     assertThat(interrupted.completion().isCancelled()).isTrue();
     assertThat(room.progress(turn).error()).contains("Automatic AI review did not finish");
     assertThat(store.tickets().listActive()).isEmpty();
@@ -4848,7 +4861,7 @@ class InvestigationControllerTest {
     assertThat(resumed.request().prompt()).contains("Plant trees").doesNotContain("Grow trees");
     resumed.complete(revision, UUID.randomUUID());
     agree();
-    await().until(() -> room.progress(turn).finished());
+    awaitFinished(turn);
     assertThat(store.tickets().listActive()).hasSize(1);
     assertThat(store.tickets().listActive().getFirst().title()).isEqualTo("Grow trees");
     assertThat(room.progress(turn).error()).isEmpty();
@@ -4926,7 +4939,7 @@ class InvestigationControllerTest {
       assertThat(left.get() + right.get()).contains("COMPLETED", "Maximum reached");
     }
     execution.complete("Finished", UUID.randomUUID());
-    await().until(() -> room.progress(turn).finished());
+    awaitFinished(turn);
     assertThat(access.authorize(board.id(), bearer)).isEmpty();
     assertThat(room.history(turn).edits()).hasSize(10);
     assertThat(store.tickets().listActive().stream()
@@ -4976,7 +4989,7 @@ class InvestigationControllerTest {
     mvc.perform(get(path + "/creation/" + turn))
         .andExpect(jsonPath("$.history.edits.length()").value(4));
     control(mvc, turn, "STOP");
-    await().until(() -> room.progress(turn).finished());
+    awaitFinished(turn);
     assertThat(room.progress(turn).status().name()).isEqualTo("STOPPED");
     assertThat(store.metadata(second.id()).version()).isEqualTo(2);
     assertThat(store.metadata(last.id()).version()).isOne();
@@ -5030,6 +5043,15 @@ class InvestigationControllerTest {
     }).when(harness).start(any());
   }
 
+  private void awaitStatus(UUID turn, String status) {
+    await().pollDelay(Duration.ZERO)
+        .until(() -> room.progress(turn).status().name().equals(status));
+  }
+
+  private void awaitFinished(UUID turn) {
+    await().pollDelay(Duration.ZERO).until(() -> room.progress(turn).finished());
+  }
+
   private void control(MockMvc mvc, UUID turn, String command) throws Exception {
     mvc.perform(post(path + "/creation/" + turn).session(session).param("ticketToken", token)
         .param("version", room.progress(turn).revision().toString()).param("command", command))
@@ -5057,9 +5079,24 @@ class InvestigationControllerTest {
   }
 
   private Conversation finished() throws IOException {
-    await().pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
-        .until(() -> !room.running());
+    awaitIdle(room);
     return room.read();
+  }
+
+  private static void awaitIdle(InvestigationRoom target) {
+    // The room signals progress and completion on the same monitor. Check under the lock
+    // to avoid missing the final notification. Awaitility retains its normal hang guard.
+    if (!target.running()) {
+      return;
+    }
+    await().pollDelay(Duration.ZERO).until(() -> {
+      synchronized (target) {
+        while (target.running()) {
+          target.wait();
+        }
+        return true;
+      }
+    });
   }
 
   private static HarnessRun reply(String json, UUID id) {
