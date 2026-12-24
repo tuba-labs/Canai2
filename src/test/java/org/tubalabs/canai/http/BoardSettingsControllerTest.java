@@ -510,7 +510,8 @@ class BoardSettingsControllerTest {
     final String health = path + "/health";
     final String html = page.getResponse().getContentAsString();
     assertThat(html).contains("Run Code health now", "Power of Ten", "SQL and query quality",
-        "Change history", "Security", "Investigation runs", "Continue review");
+        "Change history", "Security", "Investigation runs", "Continue review",
+        "type=\"button\" data-select-checks=\"all\"", "type=\"button\" data-select-checks=\"none\"");
     assertThat(html.split("name=\"checks\"")).hasSize(62);
     mvc.perform(post(health + "/run")).andExpect(status().isForbidden());
     mvc.perform(submit(page, health).param("start", "22:00").param("end", "04:00")
