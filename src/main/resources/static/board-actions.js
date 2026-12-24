@@ -29,6 +29,7 @@ export function setupBoardActions(board, mutate) {
 
   function actions(...values) {
     for (const button of buttons) button.hidden = !values.includes(button.value);
+    confirmation.hidden = !values.includes("confirm");
   }
 
   function list(messages) {
@@ -74,7 +75,6 @@ export function setupBoardActions(board, mutate) {
     list([card.dataset.boardCard + " · " + card.querySelector("h3 a").textContent]);
     const checkbox = confirmation.querySelector("input");
     checkbox.checked = false;
-    confirmation.hidden = false;
     actions("cancel", "confirm");
     dialog.showModal();
     checkbox.focus();
@@ -143,6 +143,8 @@ export function setupBoardActions(board, mutate) {
     if (loadingStatistics) event.preventDefault();
   });
   dialog.addEventListener("close", () => {
+    // A queued close event can arrive after the next card has reopened this dialog.
+    if (dialog.open) return;
     if (pending?.evidence) {
       confirmation.hidden = true;
       dialog.ownerDocument.getElementById(pending.opener)?.focus();
@@ -162,7 +164,6 @@ export function setupBoardActions(board, mutate) {
     if (pending.evidence) {
       if (!confirmation.querySelector("input").reportValidity()) return;
       pending.body.set("recoveryConfirmation", pending.evidence);
-      confirmation.hidden = true;
     }
     if (pending.action === "APPROVE") {
       pending.body.set("approveAllGoals", String(button.value === "all"));

@@ -56,6 +56,7 @@ test("card confirmation resets on dismissal and submits the reviewed evidence on
   view.checkbox.checked = true;
   view.click("cancel");
   view.retry(button);
+  view.dialog.closeHandler();
   assert.equal(view.checkbox.checked, false);
   view.click("confirm");
   assert.equal(requests.length, 0);
