@@ -110,11 +110,13 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
     store.prompts().recordInvalidReply(failure);
     open();
     assertThat(store.prompts().diagnostic(id, prompt.id())).isEmpty();
+    assertThat(store.currentStepRetryCount(id)).isZero();
     final TicketRetryDbo queued = store.retryInvalidReply(id, ticket.version(), prompt.id());
     assertThat(queued.operation()).isEqualTo(PromptType.MERGE_RESUME);
     open();
     assertThat(store.currentRetry(id)).contains(queued);
     assertThat(store.retryInvalidReply(id, ticket.version(), prompt.id())).isEqualTo(queued);
+    assertThat(store.currentStepRetryCount(id)).isOne();
     assertThat(store.prompts().history(id)).hasSize(1);
 
     assertThat(store.metadata(id).ready()).isTrue();
@@ -122,6 +124,7 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
     assertThat(saved.status()).isSameAs(TicketStatus.DONE);
     open();
     assertThat(store.currentRetry(id)).isEmpty();
+    assertThat(store.currentStepRetryCount(id)).isZero();
     assertThat(store.prompts().invalidReply(id, prompt.id())).contains(failure);
     assertThat(store.history().transitions(id).getLast().failedRun())
         .contains(new FailedRun(prompt.id(), merging));

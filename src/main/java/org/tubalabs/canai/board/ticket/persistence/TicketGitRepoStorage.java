@@ -599,6 +599,14 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return retries.current(id);
   }
 
+  /** Includes queued and automatic retries, but not the initial run or interview resumes. */
+  public long currentStepRetryCount(TicketId id) {
+    return readSnapshot(id, () -> {
+      final List<TicketTransitionDbo> changes = history.transitions(id);
+      return retries.countAfter(id, changes.isEmpty() ? 0 : changes.getLast().ticketVersion());
+    });
+  }
+
   // Publish the failure and retry together, without a pause or a Needs input notification.
   void queueAutomaticRetry(TicketWorkFailureDbo failure, TicketDiagnosticDbo diagnostic,
       int number) {
