@@ -3346,11 +3346,42 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   gap: .5rem;
   margin-bottom: .5rem;
 }
-#subtasks { display: block; width: 100%; }
-#subtasks-report, #subtasks-report summary { overflow-wrap: anywhere; }
-#subtasks-report .settings-control { min-width: 0; }
+#subtasks { width: 100%; }
+#subtasks-report, .subtask-row { overflow-wrap: anywhere; }
+.subtask-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .65rem;
+  margin-block: .5rem;
+}
+.subtask-actions .settings-note, .subtask-fields .settings-note { margin: 0; }
+.subtask-actions [data-remove] { margin-inline-start: auto; color: var(--error); }
+.subtask-list { max-height: min(45vh, 34rem); overflow: auto; }
+.subtask-row { border-block-start: 1px solid var(--line); }
+.subtask-row > summary {
+  cursor: pointer;
+  padding: .55rem;
+  scroll-margin-block: 1rem;
+}
+.subtask-row > summary:is(:hover, [aria-current]) { background: var(--selected); }
+.subtask-row > summary:focus-visible { outline-offset: -2px; }
+.subtask-heading {
+  display: inline-flex;
+  vertical-align: top;
+  width: calc(100% - 1.6rem);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .2rem 1rem;
+}
+.subtask-state { color: var(--muted); font-variant-numeric: tabular-nums; }
+#current-subtask .subtask-state { font-weight: 600; color: var(--green); }
+.subtask-fields { padding: .25rem .6rem .45rem 1.9rem; }
+.subtask-fields input { display: block; width: 100%; margin-block: .25rem; }
+.subtask-attempt + .subtask-attempt { margin-top: .8rem; }
+.subtask-evidence { white-space: pre-wrap; }
 #cancel-ticket input[name="retries"] { width: 5rem; padding: .3rem; }
-.ticket-goal-input textarea, #subtasks {
+.ticket-goal-input textarea, #subtasks, .subtask-fields input {
   flex: 1;
   min-inline-size: 0;
   padding: .4rem .55rem;
