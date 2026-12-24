@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Retry individual failures directly from Needs input cards</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-24T12:37:57.692417300Z">24 Dec 2026 · 12:37 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Retry individual failures directly from Needs input cards</h1>
+    <div class="meta">
+      <span>CA-261224-H8WMV3</span>
+      <a href="CA-261224-H8WMV3-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Retry a failed ticket directly from its Needs input card. Choose Retry or Retry cleanup to queue just that operation, with the result shown on the board.</p>
+      <p>Linked recovery tickets now show their status on the card. Once verification is complete, confirm that the fix is active in the affected environment, including any required deployment.</p>
+      <p>Sequential retries preserve completed work and retry the current item once. Inspection links, other subtask choices and the existing Retry failed batch remain available.</p>
+      
+      <figure>
+        <a href="CA-261224-H8WMV3-1-0.png">
+          <img src="CA-261224-H8WMV3-1-0.png" alt="Two failed tickets with individual Retry buttons and inspection links.">
+        </a>
+        <figcaption>Two failed tickets with individual Retry buttons and inspection links.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261224-H8WMV3-1-1.png">
+          <img src="CA-261224-H8WMV3-1-1.png" alt="Recovery confirmation requiring verification of the fix and any necessary deployment.">
+        </a>
+        <figcaption>Recovery confirmation requiring verification of the fix and any necessary deployment.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-24T12:37:54.784835900Z">24 Dec 2026 · 12:37 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>With two failed tickets visible, clicking Retry queues only the selected ticket’s failed attempt.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Every retryable execution error, invalid AI reply, merge failure and publication failure offers Retry directly on the card.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>When cancellation cleanup fails, Retry cleanup queues only the failed cleanup operation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Retry on a failed sequential subtask schedules one more attempt of the current item.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Completed subtasks retain their results after a retry.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Skip and all other existing subtask choices remain available.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The card shows linked recovery status and keeps Retry visible but disabled while verification is pending.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>After verification, the board requires explicit confirmation that the cause is resolved in the affected environment and any required deployment is complete.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Confirming the fix on the board queues the original failed attempt without opening the ticket.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Dismissing the recovery confirmation leaves the original ticket paused.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A stale submission after the ticket version, failed attempt or recovery evidence changes queues no work.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A retry submission queues no work if prerequisites are blocked, the ticket has an active worker or it is already queued.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Repeated clicks on the same failure produce only one queued retry.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The board shows the result of the retry submission without requiring the user to open the ticket.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>After a board refresh, a queued retry cannot be submitted again.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>All existing inspection links, including Inspect error, Inspect reply and Inspect cleanup, remain available alongside the corresponding retry actions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>All existing ticket detail actions remain available.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Cards waiting solely for answers, approvals or AI test decisions offer no Retry action.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Adding a failed sequential subtask, a failure requiring recovery confirmation or a failed cancellation cleanup leaves the Retry failed (N) batch, count and confirmation unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
