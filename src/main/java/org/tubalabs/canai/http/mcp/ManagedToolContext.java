@@ -1,7 +1,7 @@
 package org.tubalabs.canai.http.mcp;
 
 import io.modelcontextprotocol.common.McpTransportContext;
-import io.modelcontextprotocol.json.McpJsonDefaults;
+import io.modelcontextprotocol.json.schema.JsonSchemaValidator;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.util.ToolInputValidator;
 import java.time.Instant;
@@ -24,9 +24,9 @@ record ManagedToolContext(Request request, Optional<UUID> exchange) implements M
             Optional.empty(), exchange, Optional.empty()) : null;
   }
 
-  String invoke(BoardTool tool) {
+  String invoke(BoardTool tool, JsonSchemaValidator validator) {
     final CallToolResult invalid = ToolInputValidator.validate(tool.definition(),
-        request.arguments(), true, McpJsonDefaults.getSchemaValidator());
+        request.arguments(), true, validator);
     final CallToolResult result = invalid == null
         ? tool.handler().apply(this, request.call()) : invalid;
     return result == WAITING ? "" : AgentJson.encode(result);

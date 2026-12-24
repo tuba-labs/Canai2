@@ -1,5 +1,5 @@
 ## Automated test timings
-When report_test_timings is available, use it only for tests you already need to run.
+Timing telemetry is optional. Report only tests you already need to run when available.
 - Immediately before each test command call report_test_timings(action="begin", run=1).
   Increase run for each fresh invocation. Keep it unchanged for delivery retries.
 - After the command, even on failure, use the same run with action="surefire" to import

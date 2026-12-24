@@ -35,6 +35,7 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.ImplementationVerification;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
@@ -44,6 +45,7 @@ import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 class BoardPromptServiceTest extends BoardPromptFixture {
@@ -75,6 +77,11 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     store.memories().connect(input.id(), reference.memoryId(), "Editor");
     for (final PromptType type : List.of(PromptType.DESIGN, PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
+      final RenderedPrompt bundled = prompts.render(type, input);
+      assertThat(bundled.text()).contains("Lookups are optional", "Keep the filter.",
+          reference.entryId().toString(), "Long", "get_product_knowledge", "get_lesson")
+          .doesNotContain("read every reference", "Fail on any required read", "x".repeat(250));
+      assertThat(bundled.contextRevision()).isPresent();
       prompts.templates().save(type, "${productKnowledge.facts} ${memories.facts}");
       final RenderedPrompt prompt = prompts.render(type, input);
       assertThat(prompt.suppliedKnowledge().orElseThrow()).containsExactly(fact.entryId());
@@ -293,12 +300,27 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           .doesNotContain("\"whip\"");
       settings = settings.toBuilder().showWhip(true).build();
       assertThat(List.of(app, board)).allSatisfy(text -> assertThat(text)
-          .containsOnlyOnce("## AI tests").contains("implementation-v13", "goalResults",
-              "stop before publish_testing", "testingCommit", "full goalResults array",
+          .containsOnlyOnce("## AI tests").contains("implementation-v14", "goalResults",
+              "READY source and target", "once in the final reply",
               goal.toString(), "Open ${ticket}", "UNABLE_TO_TEST", "acquire_resource_lease",
-              "report_test_timings"));
+              "report_test_timings").doesNotContain("publish_testing", "testingCommit"));
     }
     assertThat(prompts.render(PromptType.DESIGN, input).text()).doesNotContain("## AI tests");
+  }
+
+  @Test
+  void reconcilesAnEarlierGoalPublicationBeforeSwitchingContracts() throws IOException {
+    final TicketDbo ticket = create();
+    store.tickets().saveTicket(ticket.toBuilder().aiTests(true).build());
+    final MergeRefs refs = new MergeRefs("ticket", "a".repeat(40), "test", "b".repeat(40),
+        Optional.empty());
+    store.merges().create(ticket.id(), () -> new TicketMergeDbo(ticket.id(),
+        TicketMergeDbo.key(ticket.id()), refs.source(), Optional.of(refs),
+        Optional.of("c".repeat(40))).toBuilder().publicationIteration(Optional.of(1)).build());
+    final RenderedPrompt recovery = prompts.render(PromptType.IMPLEMENTATION_RESUME,
+        new PromptInput.Saved(ticket.id()));
+    assertThat(recovery.text()).contains("implementation-v13", "Reconcile the previous",
+        "publish_testing", "testingCommit", "goalResults");
   }
 
   @Test

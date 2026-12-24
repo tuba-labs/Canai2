@@ -11,8 +11,13 @@ public record SubtaskProgressDbo(TicketId ticketId, UUID id, int total, int comp
                                  int attempts, Optional<Integer> limit, boolean stopped,
                                  String current, String head, String summary, long sequence,
                                  Optional<UUID> failure, Optional<UUID> pending, int affected,
-                                 String checks, Optional<UUID> lastExchange)
+                                 String checks, Optional<UUID> lastExchange,
+                                 Optional<Long> batchStart)
     implements TicketChild {
+  public SubtaskProgressDbo {
+    batchStart = batchStart == null ? Optional.empty() : batchStart;
+  }
+
   public static final UUID KEY = new UUID(0, 2);
 
   public int item() {

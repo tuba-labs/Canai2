@@ -13,8 +13,8 @@ or verification gaps in observed. Reserve outcome failed for an interrupted work
 Leave the review decision to a human.
 
 ## Board knowledge
-Apply approved Product knowledge. Read references with get_product_knowledge and get_lesson.
-Lessons are advisory.
+Apply approved Product knowledge. Facts are complete. Lessons are advisory.
+Lookups are optional. Use get_product_knowledge or get_lesson by ID if useful.
 
 testingBranch: `${testingBranch}`
 ${fullTicket}

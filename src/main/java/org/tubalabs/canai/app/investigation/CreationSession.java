@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.investigation.PlanOperationDbo;
 import org.tubalabs.canai.board.investigation.PlanTargetDbo;
 import org.tubalabs.canai.board.ticket.BacklogChange;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 /** One execution attempt can edit reviewed targets and submit at most one batch. */
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
@@ -34,9 +35,30 @@ public final class CreationSession implements AutoCloseable {
   private boolean closed;
   private boolean submitted;
   private boolean edit;
+  private boolean structured;
 
-  void prepareEditing(boolean enabled) {
+  void prepareStructuredReply(boolean enabled) {
+    structured = true;
     edit = enabled;
+  }
+
+  List<CreationLedger.Entry> registered() {
+    final List<CreationLedger.Entry> entries = new ArrayList<>();
+    for (int first = 1; first <= state.registered(); first += CreationBatch.SIZE) {
+      entries.addAll(ledger.page(first));
+    }
+    return List.copyOf(entries);
+  }
+
+  List<PlanOperationDbo> edits() throws IOException {
+    return ledger.edits();
+  }
+
+  synchronized void accept(PromptReply.Batch reply) throws IOException {
+    close();
+    if (active.getAsBoolean() && !Thread.currentThread().isInterrupted()) {
+      ledger.accept(state, reply.batch(), reply.edits(), edit, active);
+    }
   }
 
   boolean reviewPending() throws IOException {
@@ -78,9 +100,10 @@ public final class CreationSession implements AutoCloseable {
     }
     return switch (tool) {
       case "inspect_creation" -> true;
-      case "submit_ticket_batch" -> ledger.plan().map(plan -> !plan.scope().create().isEmpty())
-          .orElse(true);
-      case "edit_backlog_ticket" -> ledger.plan().map(plan -> plan.scope().edits()).orElse(false);
+      case "submit_ticket_batch" -> !structured && ledger.plan()
+          .map(plan -> !plan.scope().create().isEmpty()).orElse(true);
+      case "edit_backlog_ticket" -> !structured && ledger.plan()
+          .map(plan -> plan.scope().edits()).orElse(false);
       default -> false;
     };
   }
@@ -110,7 +133,7 @@ public final class CreationSession implements AutoCloseable {
 
   public synchronized void submit(BoardBaseDbo target, CreationBatch batch) throws IOException {
     check(target);
-    if (submitted) {
+    if (structured || submitted) {
       throw new InvestigationConflict("Batch already accepted. End this turn.");
     }
     ledger.stage(state, batch, edit);

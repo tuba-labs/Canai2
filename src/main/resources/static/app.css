@@ -11,6 +11,9 @@
   --selected: #e5eee6;
   --lane: #eef2ed;
   --error: #8f352b;
+  --lane-marker: light-dark(#72847c, #94a9a1);
+  --running-background: light-dark(#e6e8eb, #19252c);
+  --running-accent: light-dark(#447d9b, #7cbede);
   --divider: #eaf0eb;
   --backdrop: #132c2366;
   --shadow: #1c302c1a;
@@ -616,7 +619,7 @@ h1 {
   width: .6rem;
   height: .6rem;
   border-radius: 50%;
-  background: light-dark(#72847c, #94a9a1);
+  background: var(--lane-marker);
 }
 
 [data-stage="INVESTIGATIONS"] h2::before { background: light-dark(#288779, #5dccbc); }
@@ -1233,7 +1236,7 @@ details .context-filters { margin-top: .65rem; }
   #composer > .chat-actions > .chat-info { display: none; }
   #composer .chat-actions { justify-content: space-between; }
 }
-[data-stage="RUNNING"] h2::before { background: light-dark(#447d9b, #7cbede); }
+.board-running[data-stage="RUNNING"] h2::before { background: var(--running-accent); }
 [data-stage="NEEDS_INPUT"] h2::before { background: light-dark(#a76325, #efa764); }
 [data-stage="MANUAL_TEST"] h2::before { background: light-dark(#8c76a8, #bc9bdf); }
 
@@ -1415,7 +1418,7 @@ details .context-filters { margin-top: .65rem; }
 .lanes > .board-running {
   display: block;
   margin-bottom: 0;
-  background: light-dark(#e6e8eb, #19252c);
+  background: var(--running-background);
 }
 
 .lanes > .board-running > .ticket-list { grid-template-columns: minmax(0, 1fr); }
@@ -3519,8 +3522,25 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   cursor: pointer;
   padding: .55rem;
   scroll-margin-block: 1rem;
+  background: var(--subtask-background, transparent);
+  box-shadow: inset 3px 0 var(--subtask-accent, transparent);
 }
-.subtask-row > summary:is(:hover, [aria-current]) { background: var(--selected); }
+.subtask-row > summary[data-status="Completed"] {
+  --subtask-background: light-dark(#eaf5ec, #203d30);
+  --subtask-accent: light-dark(#32734b, #89dfba);
+}
+.subtask-row > summary[data-status="Failed"] {
+  --subtask-background: light-dark(#fceae6, #462a28);
+  --subtask-accent: var(--error);
+}
+.subtask-row > summary:is([data-status="Current"], [data-status="Retrying"]) {
+  --subtask-background: var(--running-background);
+  --subtask-accent: var(--running-accent);
+}
+.subtask-row > summary:hover {
+  background: color-mix(in srgb, var(--selected) 35%, var(--subtask-background, var(--selected)));
+}
+.subtask-row > summary::marker { color: var(--subtask-accent, currentColor); }
 .subtask-row > summary:focus-visible { outline-offset: -2px; }
 .subtask-heading {
   display: inline-flex;
@@ -3530,8 +3550,14 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   flex-wrap: wrap;
   gap: .2rem 1rem;
 }
-.subtask-state { color: var(--muted); font-variant-numeric: tabular-nums; }
-#current-subtask .subtask-state { font-weight: 600; color: var(--green); }
+.subtask-state {
+  color: var(--subtask-accent, var(--muted));
+  font-variant-numeric: tabular-nums;
+}
+#current-subtask .subtask-state { font-weight: 600; }
+.subtask-row > summary:is([data-status="Current"], [data-status="Retrying"]) .subtask-state {
+  color: light-dark(color-mix(in srgb, var(--running-accent) 75%, black), var(--running-accent));
+}
 .subtask-fields { padding: .25rem .6rem .45rem 1.9rem; }
 .subtask-fields input { display: block; width: 100%; margin-block: .25rem; }
 .subtask-attempt + .subtask-attempt { margin-top: .8rem; }

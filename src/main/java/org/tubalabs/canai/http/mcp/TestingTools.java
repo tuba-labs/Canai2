@@ -48,8 +48,8 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
                     "sequence", Map.of("type", "integer"), "item", Map.of("type", "integer"),
                     "evidence", Map.of("type", "string"))))),
         tool("publish_testing", "Publish the READY source against its exact target. "
-            + "Use [] for reviewedFiles except for Micro. When AI tests are enabled, "
-            + "include the final goalResults array. Never publish with a failed goal.",
+            + "Only use when the contract requires testingCommit. Use [] for reviewedFiles "
+            + "except for Micro. Older goal contracts also require goalResults.",
             Map.of("source", commit, "target", commit, "reviewedFiles",
                 Map.of("type", "array", "items", Map.of("type", "string")), "goalResults",
                 Map.of("type", "array", "items", Map.of("type", "object")))));

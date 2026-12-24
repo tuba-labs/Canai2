@@ -65,7 +65,7 @@ class PromptDefinitions {
   @Bean
   PromptDefinition investigationTicketsPrompt() {
     return new PromptDefinition(PromptType.INVESTIGATION_TO_TICKETS,
-        ReplyKind.INVESTIGATION);
+        ReplyKind.TICKET_DRAFTS);
   }
 
   @Bean

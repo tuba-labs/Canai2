@@ -66,6 +66,21 @@ public final class FilePromptRetries {
     return board.readAt(ticket, dir -> find(ticket, dir, exchange));
   }
 
+  public long countAfter(TicketId ticket, long version) {
+    return board.readAt(ticket, dir -> {
+      long count = publications.records().requireAll(dir).stream()
+          .flatMap(item -> item.retry().stream())
+          .filter(retry -> retry.ticketVersion() > version).count();
+      for (final Path path : board.files().entries(dir.resolve(records.document().folder()))) {
+        if (board.files().regular(path.resolve(records.document().metadata()))
+            && records.read(ticket, path).ticketVersion() > version) {
+          count++;
+        }
+      }
+      return count;
+    });
+  }
+
   private Optional<TicketRetryDbo> find(TicketId ticket, Path dir, UUID id) {
     final Path path = records.directory(dir, id);
     return board.read(path, () -> board.files().regular(path.resolve(records.document().metadata()))

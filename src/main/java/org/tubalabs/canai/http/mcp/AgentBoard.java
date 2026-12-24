@@ -1,8 +1,12 @@
 package org.tubalabs.canai.http.mcp;
 
+import io.modelcontextprotocol.json.McpJsonDefaults;
+import io.modelcontextprotocol.json.schema.JsonSchemaValidator;
+import io.modelcontextprotocol.json.schema.JsonSchemaValidator.ValidationResponse;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.ListToolsResult;
 import java.io.IOException;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +31,18 @@ public class AgentBoard implements AgentBoardMBean {
   private final BoardTools catalog;
   private final McpUsage usage;
   private final TestingOperations testing;
+  private final JsonSchemaValidator validator = loadValidator();
+
+  private static JsonSchemaValidator loadValidator() {
+    // Load the provider before standby readiness. A JMX thread may lack the app class loader.
+    final JsonSchemaValidator validator = McpJsonDefaults.getSchemaValidator();
+    final ValidationResponse check = validator.validate(Map.of("type", "object"), Map.of());
+    if (!check.valid()) {
+      throw new IllegalStateException("MCP input validation failed at startup: "
+          + check.errorMessage());
+    }
+    return validator;
+  }
 
   @ManagedOperation
   @Override
@@ -102,7 +118,7 @@ public class AgentBoard implements AgentBoardMBean {
       final BoardTool.Access expected = exchange.isPresent()
           ? BoardTool.Access.IMPLEMENTATION : BoardTool.Access.AUTHENTICATED;
       return tool.access() == expected
-          ? new ManagedToolContext(call, exchange).invoke(tool) : "NOT_AUTHORIZED";
+          ? new ManagedToolContext(call, exchange).invoke(tool, validator) : "NOT_AUTHORIZED";
     } catch (final IOException unavailable) {
       // Do not forward repository details to an agent.
     }

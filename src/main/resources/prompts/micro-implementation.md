@@ -2,7 +2,8 @@
 Only small, clear cosmetic changes (button colour, decorative icon).
 - Keep pinned branch and edits. Resume using operation.progress, comments and interview answers.
 - Resolve attachments from operation.boardCheckout. Apply approved Product knowledge.
-  Read references via get_product_knowledge.
+  Lookups are optional. Use get_product_knowledge or get_lesson by ID if useful.
+  Lessons are advisory.
 
 Review the full diff against refs/canai/base before integration and READY target afterwards.
 - Include commits, staged, unstaged and new files. In reviewedFiles list every repository-relative
@@ -19,5 +20,6 @@ ${ticket}
 ${comments}
 ${interview}
 ${productKnowledge}
+${lessons}
 ${operation}
 ${categoryInstructions}
