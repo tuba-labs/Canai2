@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Require equal-sized radio segments in the UI design skill and fix all existing uses</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-24T20:21:00.495149100Z">24 Dec 2026 · 20:21 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Require equal-sized radio segments in the UI design skill and fix all existing uses</h1>
+    <div class="meta">
+      <span>CA-261224-674ZUT</span>
+      <a href="CA-261224-674ZUT-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Segmented radio choices now have equal widths and heights within each group throughout Canai. Selected and disabled options keep the same dimensions as their neighbors.</p>
+      <p>On smaller screens, choices wrap into equally sized rows, and long labels remain readable. You can continue using the keyboard, filters and forms as before.</p>
+      
+      <figure>
+        <a href="CA-261224-674ZUT-1-0.png">
+          <img src="CA-261224-674ZUT-1-0.png" alt="Dark Dashboard showing equally sized options within each filter group, with selected options highlighted in green.">
+        </a>
+        <figcaption>Dark Dashboard showing equally sized options within each filter group, with selected options highlighted in green.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-24T20:20:55.512738500Z">24 Dec 2026 · 20:20 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The UI design skill’s Choice controls section requires equal segment widths and heights within each radio group, and its browser verification checklist includes this rule.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The shared `.segments` styles enforce equal option widths and heights within each group.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Every existing static segmented radio group displays equally sized options, including where page-specific overrides apply.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Options within each dynamically generated segmented radio group have equal widths and heights both initially and after the choices refresh.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Selecting or disabling an option leaves it the same width and height as the other options in its group.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>On narrow screens, wrapped or stacked segments retain equal dimensions across rows.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Each group accommodates its longest label. All labels remain fully readable without clipping or internal scrolling on wide and narrow screens.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing control selection rules, accessible labels and disabled states are preserved.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Keyboard navigation and visible focus continue to work in both light and dark themes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing radio groups retain their submitted values and filtering or saving behaviour.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Read-only ticket details continue to display only the selected value as non-interactive text.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
