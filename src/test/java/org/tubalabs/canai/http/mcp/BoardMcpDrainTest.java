@@ -201,7 +201,7 @@ class BoardMcpDrainTest {
       assertThat(call(mvc, token, tool, finish).toString()).contains("MEASURED 2 PARTIAL");
       final Path usage = runtime.resolve("board-usage").resolve(board.id());
       final TestRanking first = new TestRanking();
-      first.read(usage, attempt.id(), 0, Long.MAX_VALUE);
+      first.read(usage, attempt.id());
       assertThat(first.rows()).containsExactly(new Row("demo.Cache#slow", 1, 2250, 2250, 2250),
           new Row("demo.Cache#fast", 1, 1, 1, 1));
       assertThat(Files.readString(usage.resolve("tests").resolve(attempt.id().toString())
@@ -210,7 +210,7 @@ class BoardMcpDrainTest {
       Files.writeString(fresh, xml);
       call(mvc, token, tool, Map.of("action", "surefire", "run", 2));
       final TestRanking both = new TestRanking();
-      both.read(usage, attempt.id(), 0, Long.MAX_VALUE);
+      both.read(usage, attempt.id());
       assertThat(both.rows()).containsExactly(new Row("demo.Cache#slow", 2, 2250, 2250, 4500),
           new Row("demo.Cache#fast", 2, 1, 1, 2));
     }
