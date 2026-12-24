@@ -1,0 +1,18 @@
+ticketId: "CA-261224-N3GZ7F"
+id: "37f900a8-7fc4-46e6-88d7-278fa866158b"
+successfullyCalled: true
+timestamp: "2026-12-24T19:26:40.0239192Z"
+tokenUse:
+  inputTokens: 4859
+  cachedInputTokens: 3200
+  outputTokens: 15
+timing:
+  elapsedMs: 2733
+  testMs: 0
+  commandMs: 0
+  modelMs: 762
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00020540"

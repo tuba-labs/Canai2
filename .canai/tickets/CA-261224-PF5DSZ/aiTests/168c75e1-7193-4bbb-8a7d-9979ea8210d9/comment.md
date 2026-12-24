@@ -1,0 +1,2 @@
+Checked label and value bounds in Chrome at 320 and 1152 pixels in light and dark themes, including a long model value. Reviewed dark-theme screenshots.
+Observed: Values remained visible and wrapped within their available width. Labels and values did not overlap, and no radio circles appeared.

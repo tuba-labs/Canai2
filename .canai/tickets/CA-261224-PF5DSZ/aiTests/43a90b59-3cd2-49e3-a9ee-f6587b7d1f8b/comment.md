@@ -1,0 +1,2 @@
+Refreshed an editable priority group through the production choice renderer with High temporarily disabled. Checked clicks, keyboard navigation and form data in both themes and widths.
+Observed: High remained visible and unavailable. Clicking it preserved Medium, and arrow navigation skipped it to Emergency. Locked ticket-type options also remained visible and disabled.

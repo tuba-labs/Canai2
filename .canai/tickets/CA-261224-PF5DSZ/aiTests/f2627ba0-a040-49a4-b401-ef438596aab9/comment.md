@@ -1,0 +1,2 @@
+Compared implementation, maintenance and Micro ticket field visibility in Chrome. Ran the full controller suite and conditional ticket editor regression test.
+Observed: Maintenance access and its applicable file field appeared on maintenance tickets. Implementation branch fields retained their visibility, and Micro details omitted the design engine.

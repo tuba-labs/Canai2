@@ -1,10 +1,9 @@
 id: "CA-261224-6PUKH5"
-version: 8
+version: 10
 title: "Settings panel at /settings should have a border and use the background color\
   \ form todo column"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -19,6 +18,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-24T19:10:23.3814194Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

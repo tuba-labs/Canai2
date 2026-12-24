@@ -1,0 +1,13 @@
+ticketId: "CA-261224-PF5DSZ"
+id: "8c54868a-0b11-4ec0-ad58-1b680e7a57f6"
+timing:
+  started: "2026-12-24T19:27:06.229141500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    MODEL_REQUEST: 6701
+    PROMPT: 486
+    FIRST_INVOCATION: 4444
+    INVOCATION: 4444
+    LAUNCH: 27
+    STARTUP: 2257

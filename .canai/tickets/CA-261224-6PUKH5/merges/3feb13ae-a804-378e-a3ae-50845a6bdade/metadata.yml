@@ -1,0 +1,14 @@
+ticketId: "CA-261224-6PUKH5"
+id: "3feb13ae-a804-378e-a3ae-50845a6bdade"
+source: "eb8d89329286171c29099d918b3870fdffff51e9"
+inputs:
+  sourceBranch: "canai/CA-261224-6PUKH5"
+  source: "eb8d89329286171c29099d918b3870fdffff51e9"
+  targetBranch: "test"
+  target: "b9718760ccb5e212a108ef371ee3557617b149e0"
+verified: "7718c1abbe7b985942836ebd0092f7282a417fd7"
+reportExchange: "f973f41e-6a0e-4ac9-9e7c-04365c38003f"
+implementation:
+  exchange: "f973f41e-6a0e-4ac9-9e7c-04365c38003f"
+  source: "eb8d89329286171c29099d918b3870fdffff51e9"
+publicationIteration: 1

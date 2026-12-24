@@ -1,9 +1,8 @@
 ticketId: "CA-261224-PF5DSZ"
 id: "7a4622c0-8109-334d-b076-eacfc902d549"
 source: "8af2e364fd9713710936cdf8a00247048f2f9535"
-inputs:
-  sourceBranch: "canai/CA-261224-PF5DSZ"
+reportExchange: "aa51e8e5-5e19-44ed-8f50-363c381efa56"
+implementation:
+  exchange: "aa51e8e5-5e19-44ed-8f50-363c381efa56"
   source: "8af2e364fd9713710936cdf8a00247048f2f9535"
-  targetBranch: "test"
-  target: "b9718760ccb5e212a108ef371ee3557617b149e0"
 publicationIteration: 1

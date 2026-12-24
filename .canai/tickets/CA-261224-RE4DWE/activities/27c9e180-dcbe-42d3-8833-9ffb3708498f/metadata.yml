@@ -1,0 +1,10 @@
+ticketId: "CA-261224-RE4DWE"
+id: "27c9e180-dcbe-42d3-8833-9ffb3708498f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "6b589582-74e3-4b58-9e19-8d891696cd87"
+interval:
+  startMs: 354958
+  endMs: 411617
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

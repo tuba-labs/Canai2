@@ -1,0 +1,14 @@
+ticketId: "CA-261224-PF5DSZ"
+id: "71cfd28c-e8c1-431d-9318-557d33bc8d90"
+timing:
+  started: "2026-12-24T19:27:06.229141500Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    FIRST_INVOCATION: 4444
+    CHECKOUT: 767
+    SCHEDULING: 0
+    PROMPT: 1246
+    FETCH: 2058
+    WORKSPACE: 574
+    CLASSIFICATION: 4573
