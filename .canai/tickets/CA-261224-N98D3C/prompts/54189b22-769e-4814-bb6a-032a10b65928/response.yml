@@ -1,0 +1,15 @@
+ticketId: "CA-261224-N98D3C"
+id: "54189b22-769e-4814-bb6a-032a10b65928"
+successfullyCalled: true
+timestamp: "2026-12-24T20:09:57.8581649Z"
+tokenUse:
+  inputTokens: 3749533
+  cachedInputTokens: 3656236
+  outputTokens: 9516
+sessionId: "01a2a9a5-26fa-7462-8f07-69b419d4ddf9"
+timing:
+  elapsedMs: 495586
+  testMs: 186394
+  commandMs: 7210
+  modelMs: 255596
+  resourceWaitMs: 0

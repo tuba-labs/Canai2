@@ -1,0 +1,1 @@
+Fresh and resumed conversations, investigation-to-ticket conversions and warmed repository forks record new usage according to their respective counter semantics.

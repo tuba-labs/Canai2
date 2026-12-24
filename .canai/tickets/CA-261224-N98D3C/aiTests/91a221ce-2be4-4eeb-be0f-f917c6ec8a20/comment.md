@@ -1,0 +1,2 @@
+Validated the accounting documentation and resource-history link, recalculated the historical example, checked the changed-file scope and ran the legacy usage preservation test.
+Observed: The documentation records the 37-review estimate, its billing limitation and the evidence required for reliable reconciliation. Legacy usage remained readable without rewriting records.

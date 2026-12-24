@@ -1,0 +1,16 @@
+ticketId: "CA-261224-N98D3C"
+id: "e4b5e12f-f513-4dab-ad91-d3b5c66a31ce"
+timing:
+  started: "2026-12-24T20:11:15.978308100Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    CLASSIFICATION: 429
+    LAUNCH: 149
+    FIRST_INVOCATION: 11578
+    PROMPT: 2125
+    CHECKOUT: 1818
+    WORKSPACE: 1263
+    INVOCATION: 11578
+    FETCH: 2475
+    SCHEDULING: 0

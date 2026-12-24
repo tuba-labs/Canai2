@@ -1,0 +1,2 @@
+Ran CodexAccountingTest, BoardUsageTest, TicketCostEstimatorTest, investigation storage and metrics tests, ticket statistics and pricing controller tests, and execution recovery.
+Observed: Persisted investigation usage, dashboard totals and ticket estimates agreed. The fixture cost was $0.000420 with known cache usage and $0.000500 with an uncertain split. Recovery preserved the execution measurement once.
