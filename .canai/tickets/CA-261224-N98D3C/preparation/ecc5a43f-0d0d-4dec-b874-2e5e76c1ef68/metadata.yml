@@ -1,0 +1,13 @@
+ticketId: "CA-261224-N98D3C"
+id: "ecc5a43f-0d0d-4dec-b874-2e5e76c1ef68"
+timing:
+  started: "2026-12-24T18:55:14.334319900Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 36500
+    INVOCATION: 34735
+    LAUNCH: 22
+    STARTUP: 1765
+    FIRST_INVOCATION: 34735
+    PROMPT: 323

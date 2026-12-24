@@ -1,0 +1,13 @@
+ticketId: "CA-261224-FV8P6V"
+id: "27c8b4e9-dc69-4431-8eb6-ec0b60cd44ee"
+timing:
+  started: "2026-12-24T18:55:14.287942800Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 19105
+    INVOCATION: 17221
+    LAUNCH: 24
+    STARTUP: 1884
+    FIRST_INVOCATION: 17221
+    PROMPT: 343

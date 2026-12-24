@@ -1,0 +1,17 @@
+id: "CA-261224-FV8P6V"
+version: 3
+title: "Reuse instruction compatibility assessments across application restarts"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-24T18:55:07.1273586Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

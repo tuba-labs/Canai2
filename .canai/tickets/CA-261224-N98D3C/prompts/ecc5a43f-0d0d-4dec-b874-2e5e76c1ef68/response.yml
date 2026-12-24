@@ -1,0 +1,18 @@
+ticketId: "CA-261224-N98D3C"
+id: "ecc5a43f-0d0d-4dec-b874-2e5e76c1ef68"
+successfullyCalled: true
+timestamp: "2026-12-24T18:55:52.0874868Z"
+tokenUse:
+  inputTokens: 5188
+  cachedInputTokens: 0
+  outputTokens: 10
+timing:
+  elapsedMs: 2831
+  testMs: 0
+  commandMs: 0
+  modelMs: 724
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00052380"

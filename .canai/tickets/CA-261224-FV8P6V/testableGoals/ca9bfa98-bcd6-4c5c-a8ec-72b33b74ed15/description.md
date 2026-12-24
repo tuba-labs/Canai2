@@ -1,0 +1,1 @@
+A missing, incompatible or invalid saved assessment safely triggers fresh discovery.
