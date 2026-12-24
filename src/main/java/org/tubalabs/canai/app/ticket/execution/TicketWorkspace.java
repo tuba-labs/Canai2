@@ -41,6 +41,7 @@ class TicketWorkspace {
   private final TicketStepAttempts attempts;
   private final TicketStageHooks hooks;
   private final WorkspacePools pools;
+  private final SubtaskMedia media;
 
   static Path directory(CanaiRuntimeDirectory runtime, BoardBaseDbo board, TicketId id) {
     return runtime.path().resolve("runs").resolve(board.id()).resolve(id.value())
@@ -50,7 +51,7 @@ class TicketWorkspace {
   boolean checkpoint(TicketExecution execution, Path board, Checkout checkout, Result result,
       PromptReply.Sequential batch) {
     return execution.owned(() -> new SubtaskCheckpoints(execution, board, checkout.directory(),
-        result.diagnostics(), git, false).finish(batch));
+        result.diagnostics(), git, false, media).finish(batch));
   }
 
   Optional<Result> implement(TicketExecution execution, TicketDbo ticket, Path board,

@@ -1,5 +1,7 @@
 package org.tubalabs.canai.board.ticket.report;
 
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -29,6 +31,28 @@ public final class ReportScreenshot {
 
   public InputStream content() {
     return new ByteArrayInputStream(png);
+  }
+
+  public InputStream thumbnail() throws IOException {
+    final BufferedImage image = ImageIO.read(content());
+    final double scale = Math.min(480.0 / image.getWidth(), 320.0 / image.getHeight());
+    if (scale >= 1) {
+      return content();
+    }
+    final int width = Math.max(1, (int) (image.getWidth() * scale));
+    final int height = Math.max(1, (int) (image.getHeight() * scale));
+    final BufferedImage small = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    final Graphics2D graphics = small.createGraphics();
+    try {
+      graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+          RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+      graphics.drawImage(image, 0, 0, width, height, null);
+    } finally {
+      graphics.dispose();
+    }
+    final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    ImageIO.write(small, "png", output);
+    return new ByteArrayInputStream(output.toByteArray());
   }
 
   public static ReportScreenshot read(Path directory, ImplementationReport.Image image)

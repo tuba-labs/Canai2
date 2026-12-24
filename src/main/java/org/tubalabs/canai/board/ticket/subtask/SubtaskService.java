@@ -17,12 +17,18 @@ public final class SubtaskService {
   private final ChildRecords<SubtaskPlanDbo> plans;
   private final ChildRecords<SubtaskProgressDbo> cursors;
   private final ChildRecords<SubtaskAttemptDbo> attempts;
+  private final SubtaskImages images;
 
   public SubtaskService(TicketRecordStore board, TicketDocuments documents) {
     this.board = board;
     plans = new ChildRecords<>(board, documents.subtaskPlans());
     cursors = new ChildRecords<>(board, documents.subtaskProgress());
     attempts = new ChildRecords<>(board, documents.subtaskAttempts());
+    images = new SubtaskImages(new ChildRecords<>(board, documents.subtaskImages()), attempts);
+  }
+
+  public SubtaskImages images() {
+    return images;
   }
 
   public SubtaskProgressDbo progress(TicketId id) {
@@ -80,16 +86,51 @@ public final class SubtaskService {
     });
   }
 
-  public SubtaskProgressDbo record(SubtaskProgressDbo before, SubtaskProgressDbo next,
-      int item, String outcome, String evidence, String commit) {
+  private UUID nextKey(TicketId ticket, int item) {
+    return new UUID(item, history(ticket, item).size());
+  }
+
+  public List<SubtaskImageDbo> pendingImages(SubtaskProgressDbo state) {
+    return images.list(state.ticketId(), nextKey(state.ticketId(), state.affected()));
+  }
+
+  /** Reserve the next attempt's evidence before Git, including across worker handover. */
+  public SubtaskProgressDbo pending(SubtaskProgressDbo before, SubtaskProgressDbo next,
+      List<SubtaskImages.Verified> selection) {
     final TicketId id = before.ticketId();
     return board.at(id, directory -> {
       requireCurrent(progress(id), before);
-      final UUID key = new UUID(item, history(id, item).size());
+      final int item = next.pending().isPresent() ? next.affected() : before.affected();
+      final UUID key = nextKey(id, item);
+      final List<SubtaskImageDbo> discard = next.pending().isEmpty()
+          ? images.list(id, key) : List.of();
+      try (final TicketWrite write = board.writes().begin(id, directory)) {
+        images.remove(write, discard);
+        images.stage(write, id, key, selection);
+        stage(write, before, next);
+        write.update();
+      }
+      return next;
+    });
+  }
+
+  public SubtaskProgressDbo record(SubtaskProgressDbo before, SubtaskProgressDbo next,
+      int item, String outcome, String evidence, String commit) {
+    return record(before, next, item, outcome, evidence, commit, List.of());
+  }
+
+  public SubtaskProgressDbo record(SubtaskProgressDbo before, SubtaskProgressDbo next,
+      int item, String outcome, String evidence, String commit,
+      List<SubtaskImages.Verified> selection) {
+    final TicketId id = before.ticketId();
+    return board.at(id, directory -> {
+      requireCurrent(progress(id), before);
+      final UUID key = nextKey(id, item);
       final SubtaskAttemptDbo event = new SubtaskAttemptDbo(id, key, item, next.sequence(),
           outcome, evidence, commit);
       try (final TicketWrite write = board.writes().begin(id, directory)) {
         attempts.stage(write, event, Optional.empty());
+        images.stage(write, id, key, selection);
         stage(write, before, next);
         write.update();
       }

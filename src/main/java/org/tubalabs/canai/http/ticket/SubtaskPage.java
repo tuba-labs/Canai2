@@ -1,9 +1,13 @@
 package org.tubalabs.canai.http.ticket;
 
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskAttemptDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImageDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskService;
 
@@ -21,7 +25,9 @@ record SubtaskPage(SubtaskProgressDbo state, List<Row> rows, int first, int last
           && state.attempts() > 0
           ? service.history(ticket, index) : List.of();
       final String status = status(state, index, events);
-      return new Row(index, names.get(index - first), status, events);
+      return new Row(index, names.get(index - first), status, events, events.stream()
+          .collect(Collectors.toMap(SubtaskAttemptDbo::id,
+              event -> service.images().list(ticket, event.id()))));
     }).toList();
     return new SubtaskPage(state, rows, first, last);
   }
@@ -38,6 +44,7 @@ record SubtaskPage(SubtaskProgressDbo state, List<Row> rows, int first, int last
     return index == state.item() && !state.finished() ? "Current" : "Unattempted";
   }
 
-  record Row(int number, String name, String status, List<SubtaskAttemptDbo> attempts) {
+  record Row(int number, String name, String status, List<SubtaskAttemptDbo> attempts,
+             Map<UUID, List<SubtaskImageDbo>> images) {
   }
 }

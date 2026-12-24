@@ -176,6 +176,8 @@ import org.tubalabs.canai.board.ticket.release.CandidateBoard.Scope;
 import org.tubalabs.canai.board.ticket.release.CandidateEventDbo;
 import org.tubalabs.canai.board.ticket.release.CandidateGoalDbo;
 import org.tubalabs.canai.board.ticket.release.CandidateReport;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImage;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImageDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow.Decision;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestReadiness;
@@ -209,6 +211,7 @@ import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
+import org.tubalabs.canai.integration.ai.export.ExportStorage;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
@@ -425,7 +428,9 @@ class BoardTicketEngineTest {
     when(merges.verify(any(), any(), any(), any())).thenReturn(HEAD);
     final TicketKnowledge knowledge = new TicketKnowledge(memories, prompts);
     dependencies = new DependencyGate(boards, readiness, merges, git, runtime, settings);
-    testing = new TestingOperations(boards, settings, runtime, dependencies, git, merges);
+    final SubtaskMedia media = new SubtaskMedia(files,
+        new ExportStorage(1048576, 2097152, 4194304));
+    testing = new TestingOperations(boards, settings, runtime, dependencies, git, merges, media);
     runner = new TicketHarnessRunner(harnesses, files, boards, progress, runs,
         new TicketSessionStore(runtime, RepositoryYaml.builder().build()), testing,
         new TicketKnowledgeUsage(memories), mock(RepositoryContexts.class));
@@ -445,7 +450,7 @@ class BoardTicketEngineTest {
     yolo = new YoloApproval(settings, prompts);
     final TicketSource sources = new TicketSource(git, dependencies);
     final TicketWorkspace workspaces = new TicketWorkspace(runtime, git, attempts, hooks,
-        new WorkspacePools(runtime, settings));
+        new WorkspacePools(runtime, settings), media);
     workflow = new BoardTicketWorkflow(boards, new TicketMaintenance(attempts, operations, approvals),
         new TicketYolo(attempts, yolo, history), new TicketDreaming(attempts, dreams),
         new TicketHealth(attempts, prompts, boards, settings),
@@ -507,6 +512,131 @@ class BoardTicketEngineTest {
   private String item(UUID exchange, String action, long sequence, int item) {
     return testing.subtask(board, exchange, new SubtaskCommand(action, sequence, item,
         action.equals("fail") ? "Label missing" : "Checked " + item)).orElseThrow();
+  }
+
+  private SubtaskImage screenshot(HarnessRequest request, long sequence, int item, int width)
+      throws IOException {
+    final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+    final Path file = Files.createDirectories(request.reportDirectory().orElseThrow()
+        .resolve(sequence + "-" + item)).resolve("board.png");
+    final SubtaskCommand register = new SubtaskCommand("images", sequence, item, "",
+        List.of("board.png"), List.of());
+    Files.writeString(file, "invalid");
+    assertThat(testing.subtask(board, exchange, register).orElseThrow()).startsWith("BLOCKED");
+    Files.write(file, new byte[1048577]);
+    assertThat(testing.subtask(board, exchange, register).orElseThrow()).startsWith("BLOCKED");
+    ImageIO.write(new BufferedImage(width, 10, BufferedImage.TYPE_INT_RGB), "png", file.toFile());
+    final String result = testing.subtask(board, exchange, register).orElseThrow();
+    assertThat(result).startsWith("[").doesNotContain("board.png", "base64", "report");
+    final JsonNode ref = new ObjectMapper().readTree(result).get(0);
+    Files.writeString(file, "replaced");
+    return new SubtaskImage(ref.get("name").asText(), UUID.fromString(ref.get("fileId").asText()),
+        "Board " + width);
+  }
+
+  private void checkImage(TicketId id, int item, int attempt, int width) throws IOException {
+    final TicketGitRepoStorage store = reopened();
+    final UUID key = store.subtasks().history(id, item).get(attempt).id();
+    final List<SubtaskImageDbo> images = store.subtasks().images().list(id, key);
+    assertThat(images).singleElement().extracting(SubtaskImageDbo::alt).isEqualTo("Board " + width);
+    final byte[] png = store.subtasks().images().png(id, images.getFirst().id(), false);
+    assertThat(ImageIO.read(new ByteArrayInputStream(png)).getWidth()).isEqualTo(width);
+  }
+
+  @Test
+  @Tag("native-runtime")
+  void sequentialPendingImagesSurviveReconciliationAndClearOnNoChanges() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = sequential(store, 2);
+    checkpointHistory(0);
+    doThrow(GitFailure.NO_TICKET_COMMIT.failure()).doThrow(GitFailure.SOURCE_CHANGED.failure())
+        .doReturn(SOURCE).when(git).checkpoint(any(), any(), anyString());
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      final SubtaskImage image = screenshot(request, 0, 1, 31);
+      final SubtaskCommand complete = new SubtaskCommand("complete", 0, 1, "Checked",
+          List.of(), List.of(image));
+      assertThat(testing.subtask(board, exchange, complete).orElseThrow()).startsWith("NO_CHANGES");
+      assertThat(store.subtasks().images().list(id, new UUID(1, 0))).isEmpty();
+      assertThat(testing.subtask(board, exchange, complete).orElseThrow()).startsWith("BLOCKED");
+      final SubtaskProgressDbo pending = reopened().subtasks().progress(id);
+      assertThat(pending.pending()).isPresent();
+      final UUID reserved = store.subtasks().pendingImages(pending).getFirst().id();
+      assertThatThrownBy(() -> store.subtasks().images().png(id, reserved, false))
+          .isInstanceOf(NoSuchElementException.class);
+      assertThat(item(exchange, "status", 0, 0)).startsWith("CONTINUE");
+      assertThat(item(exchange, "status", 0, 0)).startsWith("CONTINUE");
+      return completed("""
+          {"outcome":"needs_input","questions":["Which label?"],"progress":"Saved first"}
+          """);
+    });
+    run(next(""));
+    assertThat(store.subtasks().history(id, 1)).hasSize(1);
+    checkImage(id, 1, 0, 31);
+  }
+
+  @Test
+  @Tag("native-runtime")
+  void sequentialVerificationStaysWithEachAttempt() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = sequential(store, 3);
+    final AtomicInteger commits = checkpointHistory(2);
+    final AtomicReference<SubtaskImage> prior = new AtomicReference<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      final long sequence = store.subtasks().progress(id).sequence();
+      final ObjectMapper json = new ObjectMapper();
+      if (sequence == 0) {
+        final SubtaskImage first = screenshot(request, 0, 1, 13);
+        prior.set(first);
+        assertThat(testing.subtask(board, exchange, new SubtaskCommand("no_change", 0, 1,
+            " ", List.of(), List.of(first))).orElseThrow()).startsWith("BLOCKED");
+        assertThat(testing.subtask(board, exchange, new SubtaskCommand("no_change", 0, 1,
+            "Matches", List.of(), List.of(first))).orElseThrow()).startsWith("CONTINUE");
+        checkImage(id, 1, 0, 13);
+        assertThat(commits.get()).isZero();
+        return completed("""
+            {"outcome":"needs_input","questions":["Which label?"],"progress":"Checked first"}
+            """);
+      }
+      assertThat(testing.subtask(board, exchange, new SubtaskCommand("complete", sequence, 2,
+          "Reviewed", List.of(), List.of(prior.get()))).orElseThrow()).startsWith("BLOCKED");
+      if (sequence == 1) {
+        final SubtaskImage failed = screenshot(request, 1, 2, 17);
+        prior.set(failed);
+        return completed("""
+            {"outcome":"continue","sequence":1,"item":2,"action":"fail","images":[%s],
+             "evidence":"Label missing","checkpoints":[{"item":1,"action":"no_change"}]}
+            """.formatted(json.writeValueAsString(failed)));
+      }
+      final SubtaskImage retry = screenshot(request, sequence, 2, 19);
+      assertThat(testing.subtask(board, exchange, new SubtaskCommand("complete", sequence, 2,
+          "Fixed", List.of(), List.of(retry))).orElseThrow()).startsWith("CONTINUE");
+      assertThat(testing.subtask(board, exchange, new SubtaskCommand("correct", sequence + 1, 1,
+          "Fixed", List.of(), List.of(retry))).orElseThrow()).startsWith("BLOCKED");
+      final SubtaskImage correction = screenshot(request, sequence + 1, 1, 23);
+      return completed("""
+          {"outcome":"continue","sequence":%d,"item":1,"action":"correct","images":[%s],
+           "evidence":"Aligned","checkpoints":[{"item":2,"action":"complete"}]}
+          """.formatted(sequence + 1, json.writeValueAsString(correction)));
+    });
+    run(next(""));
+    final TicketInputDbo input = store.input().current(id).orElseThrow();
+    checkImage(id, 1, 0, 13);
+    store.input().answer(id, input.ticketVersion(), input.id(), "North");
+    run(next(""));
+    final UUID failure = reopened().subtasks().progress(id).failure().orElseThrow();
+    checkImage(id, 2, 0, 17);
+    store.decideSubtask(id, store.metadata(id).version(), failure, Decision.RETRY, 0);
+    run(next(""));
+    assertThat(commits.get()).isEqualTo(2);
+    assertThat(store.subtasks().history(id, 1)).hasSize(2);
+    checkImage(id, 1, 0, 13);
+    checkImage(id, 1, 1, 23);
+    checkImage(id, 2, 0, 17);
+    checkImage(id, 2, 1, 19);
   }
 
   @Test

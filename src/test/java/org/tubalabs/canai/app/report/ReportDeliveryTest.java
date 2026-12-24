@@ -78,6 +78,10 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImage;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImages.Verified;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -826,6 +830,31 @@ class ReportDeliveryTest {
     assertThat(html(files, monthly)).containsOnlyOnce(CREDIT);
     assertThat(html(files, "index.html")).contains(legacy, monthly).doesNotContain("Created with");
     assertThat(html(files, "articles.json")).containsOnlyOnce(legacy).contains(monthly);
+  }
+
+  @Test
+  void onlyPublicReportImagesReachTheBlogForSequentialWork() throws Exception {
+    final TicketDraft draft = filters().toBuilder().type(TicketType.SEQUENTIAL)
+        .text("Check filters\n## Ordered subtasks\nMenu").build();
+    final TicketDbo sequential = store.register(draft, List.of(), List.of("Menu"), List.of(),
+        "private tester");
+    final TicketId id = sequential.id();
+    final SubtaskProgressDbo state = store.subtasks().progress(id);
+    final SubtaskWorkflow flow = new SubtaskWorkflow(List.of("Menu"));
+    ImageIO.write(new BufferedImage(80, 40, BufferedImage.TYPE_INT_RGB), "png",
+        root.resolve("media-1.png").toFile());
+    final Verified image = new Verified(new SubtaskImage("media-1.png", UUID.randomUUID(),
+        "private menu"), ReportScreenshot.read(root,
+        new ImplementationReport.Image("media-1.png", "private menu")));
+    store.subtasks().record(state, flow.committed(state.toBuilder().affected(1)
+        .checks("private checks").build(), SOURCE), 1, "Completed", "private checks", SOURCE,
+        List.of(image));
+    submit(sequential, "Public summary");
+    delivery.deliver(BOARD);
+    final Map<String, byte[]> assets = render();
+    assertThat(html(assets, id + ".html")).contains("Filter menu").doesNotContain("private");
+    assertThat(assets.keySet().stream().filter(name -> name.endsWith(".png")))
+        .containsExactly(id + "-1-0.png");
   }
 
   @Test

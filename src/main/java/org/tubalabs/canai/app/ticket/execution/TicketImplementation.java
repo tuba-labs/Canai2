@@ -76,7 +76,8 @@ class TicketImplementation {
       try {
         if (execution.ticket().type() != TicketType.SEQUENTIAL
             || !workspaces.checkpoint(execution, board, checkout, result, batch)) {
-          final String message = "Check the item, sequence, intermediate actions and edits.";
+          final String message = "Check the item, sequence, intermediate actions, edits "
+              + "and image references.";
           TicketStepOutcome.record(execution, result.diagnostics().agent(
               new PromptReply.Failure("failed", message, batch.evidence())), message,
               TicketWorkFailureDbo.Kind.AGENT);

@@ -14,7 +14,7 @@ import java.util.Map;
 
 /** Metadata only. The visitor never follows links or opens payloads. */
 record TicketTree(Map<Path, BasicFileAttributes> files, Map<Path, List<Path>> directories) {
-  static TicketTree scan(Path root, Path attempts) throws IOException {
+  static TicketTree scan(Path root, Path attempts, Path images) throws IOException {
     final Map<Path, BasicFileAttributes> files = new HashMap<>();
     final Map<Path, List<Path>> children = new HashMap<>();
     Files.walkFileTree(root, new SimpleFileVisitor<>() {
@@ -26,7 +26,7 @@ record TicketTree(Map<Path, BasicFileAttributes> files, Map<Path, List<Path>> di
         }
         // Each item adds immutable evidence. The display cache only needs its progress
         // record. Ticket details read the requested page under the live ticket lock.
-        if (path.equals(attempts)) {
+        if (path.equals(attempts) || path.equals(images)) {
           return FileVisitResult.SKIP_SUBTREE;
         }
         children.put(path, new ArrayList<>());

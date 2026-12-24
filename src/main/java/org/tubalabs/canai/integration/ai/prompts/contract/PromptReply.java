@@ -22,11 +22,17 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketWork;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskImage;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
   record Sequential(String outcome, List<Checkpoint> checkpoints, long sequence, int item,
-                    String action, String evidence) implements PromptReply {
+                    String action, String evidence, List<SubtaskImage> images)
+      implements PromptReply {
+    public Sequential {
+      images = SubtaskImage.validated(images);
+    }
+
     public record Checkpoint(int item, String action) {
     }
   }
