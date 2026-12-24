@@ -1,6 +1,7 @@
 # Canai engineering guide
 
 For all UI changes, use the ui-design skill.
+When writing, reviewing or speeding up tests, use the [testing skill](.agents/skills/testing/SKILL.md).
 
 ## Design and packages
 
