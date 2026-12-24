@@ -1,1 +1,1 @@
-board/ticket/persistence/TicketTimeLogTest.java — Drive interval calculations with a controlled clock. Keep journal reload at the same instant.
+board/ticket/persistence/testablegoal/FileGoalsTest.java — Use seeded goals for approval choices. Keep persisted iteration history.
