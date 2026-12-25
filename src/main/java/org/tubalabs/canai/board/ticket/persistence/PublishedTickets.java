@@ -10,16 +10,22 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 
 /** One immutable publication. Only history queries need both indexes. */
 record PublishedTickets(Map<TicketId, CachedTicket> active, Map<TicketId, CachedTicket> archive,
+                        Map<TicketId, List<ReleaseMemberDbo>> memberships,
                         Set<TicketId> unavailable, TicketPointers pointers, boolean loaded,
-                        UUID revision) {
+                        boolean activeScanFailed, boolean archiveScanFailed, UUID revision) {
   private static final Comparator<TicketId> ORDER = Comparator.comparing(TicketId::value);
 
   static PublishedTickets empty() {
-    return new PublishedTickets(Map.of(), Map.of(), Set.of(), TicketPointers.EMPTY, false,
-        UUID.randomUUID());
+    return new PublishedTickets(Map.of(), Map.of(), Map.of(), Set.of(), TicketPointers.EMPTY, false,
+        false, false, UUID.randomUUID());
+  }
+
+  boolean incompleteHistory() {
+    return !loaded || activeScanFailed || archiveScanFailed || !unavailable.isEmpty();
   }
 
   CachedTicket get(TicketId id) {
@@ -50,7 +56,8 @@ record PublishedTickets(Map<TicketId, CachedTicket> active, Map<TicketId, Cached
   }
 
   List<TicketId> knownIds() {
-    return Stream.of(active.keySet(), archive.keySet(), unavailable).flatMap(Set::stream)
+    return Stream.concat(Stream.concat(active.keySet().stream(), archive.keySet().stream()),
+        unavailable.stream().filter(id -> get(id) == null))
         .sorted(ORDER).toList();
   }
 

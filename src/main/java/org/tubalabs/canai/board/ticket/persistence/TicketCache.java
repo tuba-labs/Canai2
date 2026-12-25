@@ -35,7 +35,11 @@ final class TicketCache {
   private void publish(PublishedTickets next) {
     if (published != next) {
       published = next;
-      changed.run();
+      try {
+        changed.run();
+      } catch (final RuntimeException failure) {
+        log.warn("Could not signal ticket display change", failure);
+      }
     }
   }
 
@@ -67,7 +71,7 @@ final class TicketCache {
       }
     } catch (final IOException | RuntimeException e) {
       // The journal is already committed. A display failure must never trigger a write retry.
-      publicationFailed();
+      publicationFailed(id);
       log.warn("Could not refresh published ticket {}", id, e);
     }
   }
@@ -80,7 +84,7 @@ final class TicketCache {
     scans.clear();
   }
 
-  private synchronized void publicationFailed() {
+  private synchronized void publicationFailed(TicketId id) {
     invalidateScans();
     if (activePending == null) {
       activePending = clock.instant();
@@ -88,6 +92,9 @@ final class TicketCache {
     if (archivePending == null) {
       archivePending = clock.instant();
     }
+    final TicketPublication update = new TicketPublication(published);
+    update.change(id, null, true);
+    publish(update.finish(published.pointers(), published.loaded()));
   }
 
   private synchronized TicketScan begin(boolean active, boolean archive, boolean force) {
@@ -133,6 +140,13 @@ final class TicketCache {
         return null;
       });
     } catch (final IOException | RuntimeException e) {
+      synchronized (this) {
+        if (scans.contains(scan)) {
+          final TicketPublication update = new TicketPublication(published);
+          update.scanned(active, archive, true);
+          publish(update.finish(published.pointers(), published.loaded()));
+        }
+      }
       log.warn("Could not reconcile ticket display data", e);
     } finally {
       synchronized (this) {
@@ -142,7 +156,7 @@ final class TicketCache {
   }
 
   private synchronized void publish(TicketScan scan, boolean active, boolean archive) {
-    if (!scans.remove(scan)) {
+    if (!scans.contains(scan)) {
       return;
     }
     scan.superseded.forEach(id -> {
@@ -152,6 +166,7 @@ final class TicketCache {
     });
     final PublishedTickets current = published;
     final TicketPublication update = new TicketPublication(current);
+    update.scanned(active, archive, false);
     for (final Map.Entry<TicketId, CachedTicket> change : scan.changes.entrySet()) {
       final TicketId id = change.getKey();
       if (current.get(id) != scan.base.get(id)) {

@@ -3,16 +3,21 @@ package org.tubalabs.canai.board.ticket.persistence;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketActivityDbo;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketActivityFile;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
+import org.tubalabs.canai.board.ticket.release.CandidateTicketDbo;
+import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 
 /** Parse only declared records. Even an upload named request.txt must remain opaque. */
 final class TicketLoader {
@@ -21,12 +26,14 @@ final class TicketLoader {
   private final String interviews;
   private final String attempts;
   private final String images;
+  private final TicketDocument<ReleaseMemberDbo> members;
 
   TicketLoader(TicketBoard board, TicketDocuments formats) {
     this.board = board;
     interviews = formats.interviewRounds().folder();
     attempts = formats.subtaskAttempts().folder();
     images = formats.subtaskImages().folder();
+    members = formats.releaseMembers();
     for (final TicketDocument<?> document : formats.children()) {
       documents.computeIfAbsent(document.folder(), key -> new HashMap<>())
           .put(document.metadata(), document);
@@ -52,7 +59,39 @@ final class TicketLoader {
         read(scanned, directory, file, records, header.completed().isPresent());
       }
     }
-    return new CachedTicket(directory, UUID.randomUUID(), header, tree, Map.copyOf(records));
+    return new CachedTicket(directory, UUID.randomUUID(), header, tree, Map.copyOf(records),
+        memberships(directory, header, tree, records));
+  }
+
+  private List<ReleaseMemberDbo> memberships(Path directory, TicketMetadata header,
+      TicketTree tree, Map<Path, Object> records) throws IOException {
+    final Path folder = directory.resolve(members.folder());
+    final List<Path> children = tree.directories().getOrDefault(folder, List.of());
+    if (header.type() != TicketType.RELEASE_CANDIDATE) {
+      if (!children.isEmpty()) {
+        throw new IOException("Unexpected release members on an ordinary ticket.");
+      }
+      return List.of();
+    }
+    final List<ReleaseMemberDbo> result = new ArrayList<>();
+    for (final Path child : children) {
+      if (!(records.get(child.resolve(members.metadata())) instanceof ReleaseMemberDbo member)
+          || !header.id().equals(member.ticketId())
+          || !child.getFileName().toString().equals(member.id().toString())) {
+        throw new IOException("Missing or misplaced release member.");
+      }
+      result.add(member);
+    }
+    // Older candidates have no test snapshots. Where present, each must have a member.
+    for (final Object record : records.values()) {
+      if (record instanceof CandidateTicketDbo card
+          && (card.id() == null || !header.id().equals(card.ticketId())
+              || !(records.get(folder.resolve(card.id().toString()).resolve(members.metadata()))
+              instanceof ReleaseMemberDbo member) || !member.included().equals(card.member()))) {
+        throw new IOException("Missing membership for a candidate test snapshot.");
+      }
+    }
+    return List.copyOf(result);
   }
 
   private void read(TicketFiles files, Path root, Path file, Map<Path, Object> records,

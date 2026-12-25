@@ -34,6 +34,35 @@ by commits, including deletions. Explicit refresh and incoming fast-forward
 invalidate outstanding scans. Neither reconciliation nor reading a view changes
 remote publication consent.
 
+## Release membership
+
+Each publication also maps an included ticket ID to its release memberships,
+ordered by candidate ID. Each entry keeps the captured iteration and commit.
+Candidate edits replace affected lists, and a move publishes the new location
+with the same memberships. The index rebuilds from the existing event logs.
+It needs no separate file or migration.
+
+History reads the requested ticket, releases its lock, checks each matching
+candidate and then rechecks the ticket and membership list. A pinned view
+keeps its original publication throughout. If a live reader arrives before
+archive initialization, it runs the initial archive reconciliation. A partial
+display can show known attempts with incomplete history. Unreadable tickets
+may hide a competing acceptance, so incomplete history keeps delivery unknown
+even when one visible candidate appears to confirm it.
+
+Run `.\mvnw.cmd -Pmanual-integration '-Dtest=TicketCacheScaleIT#measureHistory' test`
+to reproduce the counts below. Both the live and pinned readers gave these
+results on synthetic boards. The probe counts ticket snapshots per request
+after publication and checks that the reader never enumerates board IDs.
+It excludes fixture setup and cache reconciliation.
+
+| Unrelated tickets | Matching candidates | Ticket snapshots per request |
+| ---: | ---: | ---: |
+| 1,000 | 0 | 2 |
+| 1,000 | 1 | 3 |
+| 1,000 | 3 | 5 |
+| 10,000 | 3 | 5 |
+
 ## Measurements and scheduling
 
 Run `.\mvnw.cmd -Pmanual-integration '-Dtest=TicketCacheScaleIT#measure' '-DargLine=-Xmx3g' test`

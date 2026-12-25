@@ -162,7 +162,7 @@ final class TicketScan {
         }
         return loader.load(path, reload ? null : previous, reload);
       });
-      if (previous != next) {
+      if (previous != next || base.unavailable().contains(id)) {
         changes.put(id, next);
       }
       progress.accept(this);

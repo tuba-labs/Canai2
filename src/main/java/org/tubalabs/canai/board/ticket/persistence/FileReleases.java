@@ -10,7 +10,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
@@ -120,17 +119,37 @@ public final class FileReleases {
   public record HistoryEntry(TicketId id, String label) {
   }
 
+  public record Memberships(List<ReleaseMemberDbo> entries, boolean incomplete) {
+  }
+
+  public Memberships memberships(TicketId included) {
+    // Direct repository callers can precede the initial background archive publication.
+    if (board.view == null && !store.historyLoaded()) {
+      store.reconcileArchive();
+    }
+    final PublishedTickets view = board.view != null ? board.view : board.cache.view();
+    return new Memberships(view.memberships().getOrDefault(included, List.of()),
+        view.incompleteHistory());
+  }
+
   public List<HistoryEntry> history(TicketId id) {
-    final Stream<TicketMetadata> history = board.view == null
-        ? store.history().allIds().stream().map(store::metadata)
-        : board.view.archive().values().stream().map(CachedTicket::header);
-    return history.filter(ticket -> ticket.type() == TicketType.RELEASE_CANDIDATE
-            && ticket.status() == TicketStatus.DONE)
-        .filter(ticket -> historicalMember(ticket.id(), id).isPresent())
-        .flatMap(ticket -> store.candidateTests().decision(ticket.id()).stream()
-            .map(event -> new HistoryEntry(ticket.id(), event.kind() == Kind.APPROVE
-                ? "Released " + ticket.releaseCandidate().orElseThrow().tagName()
-                : "Rejected candidate"))).toList();
+    return memberships(id).entries().stream()
+        .flatMap(member -> store.readSnapshot(member.ticketId(), () -> entry(member)).stream())
+        .toList();
+  }
+
+  private Optional<HistoryEntry> entry(ReleaseMemberDbo member) {
+    final TicketId id = member.ticketId();
+    final TicketMetadata ticket = store.metadata(id);
+    if (ticket.type() != TicketType.RELEASE_CANDIDATE || ticket.status() != TicketStatus.DONE
+        || board.view == null && historicalMember(id, member.included())
+            .filter(member::equals).isEmpty()) {
+      return Optional.empty();
+    }
+    return store.candidateTests().decision(id).map(event -> new HistoryEntry(id,
+        event.kind() == Kind.APPROVE
+            ? "Released " + ticket.releaseCandidate().orElseThrow().tagName()
+            : "Rejected candidate"));
   }
 
   public List<ReleaseMemberDbo> historicalMembers(TicketId release) {
