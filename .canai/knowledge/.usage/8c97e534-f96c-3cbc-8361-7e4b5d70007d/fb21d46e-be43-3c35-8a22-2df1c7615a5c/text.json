@@ -1,0 +1,1 @@
+{"entry":"8c97e534-f96c-3cbc-8361-7e4b5d70007d","summary":"Manage cache intervals per Canai instance while retaining board-specific controls.","content":"Cache lifetimes and check intervals belong to App settings because they govern machine resources. Manual Problems mode, cache contents and Empty now remain board-specific.","recorded":"2026-12-25T18:18:46.408333200Z"}
