@@ -30,6 +30,12 @@ final class PromptContextValues {
         ? instructions(value) : PromptYaml.render(name, value);
   }
 
+  String ticketWithoutKnowledge() {
+    final List<String> fields = PromptVariables.FULL_TICKET_FIELDS.stream()
+        .filter(key -> !key.equals("productKnowledge") && !key.equals("lessons")).toList();
+    return PromptYaml.render("fullTicket", ticket("fullTicket", fields));
+  }
+
   Set<UUID> supplied(List<String> names) {
     final Set<UUID> ids = new HashSet<>();
     for (final String name : names) {
@@ -53,22 +59,7 @@ final class PromptContextValues {
   }
 
   static String instructions(JsonNode categories) {
-    final StringBuilder sections = new StringBuilder();
-    for (final JsonNode category : categories) {
-      final String markdown = category.required("markdown").textValue();
-      if (!markdown.isBlank()) {
-        sections.append("\n\n### ").append(category.required("category").textValue())
-            .append("\n\n").append(markdown);
-      }
-    }
-    if (sections.isEmpty()) {
-      return "";
-    }
-    return """
-        ## Category instructions
-        - Combine all selected guidance. Order implies no priority.
-        - Workflow constraints, human instructions, approved Product knowledge,
-          communication rules and response contracts take precedence.""" + sections;
+    return CategoryGuidance.render(List.of(), categories, List.of());
   }
 
   static String sourceName(String name) {

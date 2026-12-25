@@ -30,6 +30,7 @@ final class TicketPromptSections {
   private final TicketId id;
   private final TicketPromptHistory history;
   private final boolean includeTestHistory;
+  private List<PromptEntry> entries;
   private ObjectNode knowledge;
   private List<String> selected;
   private List<TicketTestableGoalDbo> goals;
@@ -70,11 +71,24 @@ final class TicketPromptSections {
     };
   }
 
-  private ObjectNode knowledge() {
-    if (knowledge == null) {
+  String guidance(boolean includeInstructions) {
+    final JsonNode instructions = includeInstructions
+        ? section("categoryInstructions") : NODES.arrayNode();
+    return CategoryGuidance.render(categories(), instructions, entries());
+  }
+
+  private List<PromptEntry> entries() {
+    if (entries == null) {
       final KnowledgeSnapshot source = snapshot.orElseGet(() ->
           KnowledgeSnapshot.of(memories.get(), List.of()));
-      knowledge = PromptMemories.resolve(source, categories(), connected(), factLimit);
+      entries = PromptMemories.select(source, categories(), connected(), Set.of(), factLimit);
+    }
+    return entries;
+  }
+
+  private ObjectNode knowledge() {
+    if (knowledge == null) {
+      knowledge = PromptMemories.fields(entries());
     }
     return knowledge;
   }

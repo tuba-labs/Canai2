@@ -357,9 +357,13 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
     final BoardSettingsDbo board = settings.get();
-    final boolean shared = original.variables().contains(PromptVariables.COMMON_INSTRUCTIONS);
+    final List<String> requested = original.variables();
+    final boolean shared = requested.contains(PromptVariables.COMMON_INSTRUCTIONS);
     final PromptTemplate base = board.knowledgeDisabled() ? withoutKnowledge(original) : original;
     final PromptTemplate template = shared ? compose(base, board) : base;
+    // Custom consumers can place either block independently, even when importing the common text.
+    final boolean grouped = original.origin() == PromptTemplate.Origin.BUNDLED
+        || shared && !requested.contains("fullTicket") && !requested.contains("categoryInstructions");
     final TicketValues values;
     final Optional<TicketId> stored = switch (input) {
       case PromptInput.Saved saved -> Optional.of(saved.id());
@@ -369,9 +373,9 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (stored.isPresent()) {
       final TicketGitRepoStorage store = tickets.get();
       values = store.readConsistently(stored.orElseThrow(),
-          () -> collect(template, kind, input, store, board));
+          () -> collect(template, kind, input, store, board, grouped));
     } else {
-      values = collect(template, kind, input, null, board);
+      values = collect(template, kind, input, null, board, grouped);
     }
     final List<PromptEngineChoice> engines = kind == ReplyKind.REWRITE
         ? RewriteEngines.choices(harnesses, values.engines()) : List.of();
@@ -406,7 +410,7 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   private TicketValues collect(PromptTemplate template, ReplyKind kind, PromptInput input,
-      TicketGitRepoStorage store, BoardSettingsDbo board) throws IOException {
+      TicketGitRepoStorage store, BoardSettingsDbo board, boolean grouped) throws IOException {
     final List<String> variables = template.variables().stream()
         .filter(name -> !name.equals(PromptVariables.WARMED)).toList();
     final BoardBranches boardBranches = variables.stream()
@@ -431,7 +435,7 @@ public final class BoardPromptService implements PromptGeneratorService {
         && context.type() == TicketType.SEQUENTIAL && input instanceof PromptInput.Saved saved
         && !store.subtasks().progress(saved.id()).finished();
     final boolean paired = kind == ReplyKind.IMPLEMENTATION && tests.isPresent() && !sequential;
-    return new TicketValues(context.values(variables, paired),
+    return new TicketValues(context.values(variables, paired, grouped),
         kind == ReplyKind.REWRITE ? context.engines() : List.of(), version, tests, sequential,
         template.type().tracksKnowledge()
             ? Optional.of(context.supplied(variables)) : Optional.empty());
