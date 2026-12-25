@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Restrict ticket searches to the existing board display cache</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T03:12:07.929012200Z">25 Dec 2026 · 03:12 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Restrict ticket searches to the existing board display cache</h1>
+    <div class="meta">
+      <span>CA-261225-7A2FC3</span>
+      <a href="CA-261225-7A2FC3-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Ticket searches now use information already available on the board. You can find active tickets and recently archived work while older history is still loading.</p>
+      <p>Investigation and prerequisite searches explain when results may be incomplete or unavailable. Searching a sleeping board leaves it asleep.</p>
+      <p>The MCP ticket search also identifies partial results. Repeat a search after history finishes loading to include older matches.</p>
+      
+      <figure>
+        <a href="CA-261225-7A2FC3-1-0.png">
+          <img src="CA-261225-7A2FC3-1-0.png" alt="Dark-theme investigation context picker showing matching active and archived tickets with an incomplete-results notice.">
+        </a>
+        <figcaption>Dark-theme investigation context picker showing matching active and archived tickets with an incomplete-results notice.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T03:12:04.573832400Z">25 Dec 2026 · 03:12 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Searching an unopened or sleeping board does not initialize ticket storage, scan disk, refresh tickets or archives, replay events, synchronize Git or wake the board.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Cached active and archived tickets remain searchable while archive loading is incomplete.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Callers can distinguish partial results and cache unavailability from a complete search with no matches without breaking existing managed tool contracts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Text matching, filtering, visibility exclusions, ordering and pagination remain correct for fully cached boards.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ticket details and commands outside search retain authoritative reads and validation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
