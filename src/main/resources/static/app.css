@@ -369,25 +369,43 @@ button.nav-icon {
   padding-inline-end: .35rem;
   border-radius: 6px 0 0 6px;
 }
-.board-tab img, .board-counts { flex: none; }
-.board-counts {
-  margin-inline-start: .35rem;
-  font-size: .85em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.board-tab img, .board-change { flex: none; }
+.board-change {
+  margin-inline-start: .2rem;
+  color: var(--green);
+  font-weight: 750;
+  font-size: 1.2em;
+  line-height: 1;
 }
 .count-guide {
   position: fixed;
   z-index: 10;
-  inline-size: min(23rem, 90vw);
+  inline-size: max-content;
+  max-inline-size: calc(100vw - 1rem);
   background: var(--surface);
   color: var(--ink);
-  padding: .5rem;
+  padding: .5rem .75rem;
   border: 1px solid var(--line);
   border-radius: 6px;
-  font-size: .9rem;
+  box-shadow: 0 .2rem .6rem var(--shadow);
 }
 .count-guide:not([data-visible]) { display: none; }
+.count-guide strong { color: var(--green); }
+.count-guide dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 1.25rem;
+  margin: 0;
+}
+.count-guide dt { color: var(--muted); }
+.count-guide dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.count-guide dt:is(:nth-of-type(3), :nth-of-type(5)),
+.count-guide dd:is(:nth-of-type(3), :nth-of-type(5)) { margin-block-start: .35rem; }
 .board-name {
   max-inline-size: 14rem;
   overflow: hidden;

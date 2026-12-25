@@ -15,12 +15,22 @@
     <a class="brand" th:href="@{/}">Canai</a>
     <nav class="board-tabs" aria-label="Boards" th:if="${boards != null && !boards.isEmpty()}">
       <div class="board-tab" th:each="entry : ${boards}">
-        <span class="count-guide" role="tooltip" th:id="|counts-${entry.id}|">To do ready / not ready · Running (including queued) / Needs input · Ready for RC outside / in the current RC</span>
+        <div class="count-guide" role="tooltip" th:id="|counts-${entry.id}|">
+          <strong hidden>Changed since your last visit</strong>
+          <dl>
+            <dt>To do · Ready</dt><dd data-count="ready">–</dd>
+            <dt>To do · Not ready</dt><dd data-count="unready">–</dd>
+            <dt>Running (including queued)</dt><dd data-count="running">–</dd>
+            <dt>Needs input</dt><dd data-count="input">–</dd>
+            <dt>Ready for RC · Outside current RC</dt><dd data-count="outside">–</dd>
+            <dt>Ready for RC · In current RC</dt><dd data-count="included">–</dd>
+          </dl>
+        </div>
         <a th:href="@{/r/{id}/(id=${entry.id})}" th:aria-describedby="|counts-${entry.id}|"
            th:attr="aria-current=${board != null && entry.id == board.id ? 'page' : null}"><img
             th:if="${tabIcons[entry.id]}" th:src="${tabIcons[entry.id]}" alt=""
             width="16" height="16"><span class="board-name" th:text="${entry.name}"></span>
-          <span class="board-counts" th:attr="data-counts=${entry.id}">(0/0 - 0/0 - 0/0)</span></a>
+          <span class="board-change" th:attr="data-counts=${entry.id}" aria-hidden="true" hidden>*</span></a>
         <button class="nav-icon" type="button" th:aria-label="|Actions for ${entry.name}|"
                 th:title="|Actions for ${entry.name}|" th:attr="popovertarget=|actions-${entry.id}|">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"

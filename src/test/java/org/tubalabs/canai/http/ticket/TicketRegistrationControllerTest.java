@@ -2706,7 +2706,7 @@ class TicketRegistrationControllerTest {
     final LiveView nav = views.subscribe("nav:all", "");
     assertThat(nav.read().orElseThrow().toString())
         .contains("rc-counts=BoardCounts[ready=0, unready=1, running=0, input=0, outside=2, "
-            + "included=0]");
+            + "included=0, tickets=");
     store.releases().start(release.id(), release.version(), new MergeRefs("test", commit, "main",
         "b".repeat(40), Optional.of("v1")), commit::equals);
     assertThat(nav.read().orElseThrow().toString()).contains("outside=0, included=2");
@@ -2740,6 +2740,35 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void boardTabsDetectActivityWithoutCountChanges(@Autowired MockMvc mvc,
+      @Autowired LiveViews views, @Autowired BoardBaseService boards,
+      @Autowired BoardTicketManager all, @Autowired InvestigationManager investigations)
+      throws Exception {
+    registerBoard("tabs", "Delivery", true);
+    final BoardBaseDbo board = boards.find("tabs").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketDbo ticket = manualTicket(store, "Export rows");
+    final String page = mvc.perform(get("/r/tabs/")).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(page).containsSubsequence("role=\"tooltip\"", "data-count=\"ready\"",
+        "data-count=\"unready\"", "data-count=\"running\"", "data-count=\"input\"",
+        "data-count=\"outside\"", "data-count=\"included\"", "aria-describedby=\"counts-tabs\"",
+        "class=\"board-change\"", "data-counts=\"tabs\"").doesNotContain("0/0 - 0/0");
+    mvc.perform(get("/board-counts")).andExpect(jsonPath("$.tabs.tickets").isString())
+        .andExpect(jsonPath("$.tabs.investigations").isString());
+    final LiveView nav = views.subscribe("nav:all", "");
+    assertThat(nav.read().orElseThrow().toString()).contains("outside=1");
+    store.tickets().saveTicket(ticket.toBuilder().title("Export columns").build());
+    assertThat(nav.read().orElseThrow().toString()).contains("tabs=BoardCounts", "outside=1");
+    all.refresh(board);
+    assertThat(nav.read()).isEmpty();
+    investigations.create(board, "File formats");
+    mvc.perform(get("/r/tabs/")).andExpect(status().isOk());
+    assertThat(nav.read().orElseThrow().toString()).contains("tabs=BoardCounts", "outside=1");
+    assertThat(nav.read()).isEmpty();
+  }
+
+  @Test
   void streamsBoardChangesFromPinnedDisplayData(@Autowired LiveViews views,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("streams", "Streams", true);
@@ -2760,10 +2789,12 @@ class TicketRegistrationControllerTest {
         + "unready=4");
     final TicketDbo first = manualTicket(store, "First test");
     final TicketDbo second = manualTicket(store, "Second test");
+    assertThat(nav.read().orElseThrow().toString()).contains("outside=2");
     assertThat(live.read().orElseThrow().toString()).contains("First test", "Second test");
     assertThat(live.read()).isEmpty();
     final UUID goal = store.goals().list(first.id(), false).getFirst().id();
     store.testResponses().record(first.id(), goal, 1, "Tester", TestResult.PASSED, "");
+    assertThat(nav.read().orElseThrow().toString()).contains("outside=2");
     assertThat(live.read().orElseThrow().toString()).contains("[1/2]", "data-reuse-card")
         .doesNotContain("Second test");
     assertThat(review.read()).isPresent();
