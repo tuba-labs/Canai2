@@ -18,6 +18,9 @@
     <input th:if="${boardOverrides}" type="hidden" name="section"
            th:value="${part == 'general' ? 'GENERAL' : 'DEFAULTS'}">
     <th:block th:if="${engines}"><template th:replace="~{fragments/engine-choice :: models}"></template></th:block>
+    <div class="settings-actions settings-actions-top">
+      <button th:replace="~{fragments/board-settings :: save}"></button>
+    </div>
     <section class="settings-group" aria-labelledby="board-branches-title" th:if="${part == 'general'}">
       <h2 id="board-branches-title">Git branches</h2>
       <div class="settings-row">
@@ -356,7 +359,7 @@
       </div>
     </section>
     <div class="settings-actions">
-      <button class="primary-action" type="submit">Save settings</button>
+      <button th:fragment="save" class="primary-action" type="submit">Save settings</button>
     </div>
   </form>
   <form id="mcp-form" th:if="${part == 'general' and settingsReadFailed != true}" method="post"

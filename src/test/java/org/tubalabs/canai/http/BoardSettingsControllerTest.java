@@ -914,6 +914,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
         .andExpect(content().string(not(containsString("Set suggestion"))))
         .andReturn();
+    assertSaveButtons(appPage.getResponse().getContentAsString(), "app");
     for (final String invalid : List.of("0", "-1", "1.5", "", "abc", "2147483648")) {
       mvc.perform(submit(appPage, APP_SAVE)
               .param("automaticDeployment", "true").param("deploymentMinutes", invalid))
@@ -1031,7 +1032,10 @@ class BoardSettingsControllerTest {
             containsString("App default · OpenAI Codex · gpt-6.2-astra · high")))
         .andExpect(content().string(not(containsString("value=\"app-design\""))))
         .andReturn();
-    assertThat(boardPage.getResponse().getContentAsString())
+    final String boardHtml = boardPage.getResponse().getContentAsString();
+    assertSaveButtons(boardHtml, "general");
+    assertSaveButtons(boardHtml, "board-defaults");
+    assertThat(boardHtml)
         .containsSubsequence("Local repository path", checkoutPath, ">Git branches</h2>",
             "Testing branch", "Codex MCP", "form=\"mcp-form\"", "Install MCP configuration",
             "Save settings", "</form>", "id=\"mcp-form\"", "action=\"" + MCP + "/install\"");
@@ -1241,6 +1245,16 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Choose an effort from the list.")))
         .andExpect(content().string(containsString("value=\"entered-model\"")));
     assertThat(settings.loadAppSettings()).contains(defaults);
+  }
+
+  private static void assertSaveButtons(String html, String part) {
+    final int start = html.indexOf("id=\"settings-" + part + "\"");
+    assertThat(start).as("settings editor %s", part).isNotNegative();
+    final String form = html.substring(start, html.indexOf("</form>", start));
+    final String save = "<button class=\"primary-action\" type=\"submit\">Save settings</button>";
+    assertThat(form.split("Save settings", -1)).hasSize(3);
+    assertThat(form.indexOf(save)).isBetween(0, form.indexOf("<section"));
+    assertThat(form.lastIndexOf(save)).isGreaterThan(form.lastIndexOf("</section>"));
   }
 
   private static void assertSlider(String html, String name, int minimum, int maximum) {
