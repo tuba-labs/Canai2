@@ -8,6 +8,22 @@ proposal: !<update>
   content: "Investigation Send, live steering and plan approvals use one modal through\
     \ response completion. Show inline progress only after confirmation of recoverable\
     \ background work."
+publication:
+  revision: "dc15ab48c8f3e43497a4fc9fe05562555fe29f2aa578a6951c7e860de80d247f"
+  result:
+    memoryId: "72c6568d-4976-3b8f-9918-f6b579b93a83.md"
+    isFact: true
+    category:
+    - "Investigations and interviews"
+    memorySummary: "Guard Investigation submissions until the server confirms the\
+      \ handoff."
+    memory: "Investigation Send, live steering and plan approvals use one modal through\
+      \ response completion. Show inline progress only after confirmation of recoverable\
+      \ background work."
+    entryId: "867b0e51-c75e-3761-bbbe-815b71731036"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T18:25:32.933883Z"
 origin:
   ticketId: "CA-261223-QFK3E5"
   exchange: "d74501f7-d374-41f6-9d5e-5b22f0a72c9f"

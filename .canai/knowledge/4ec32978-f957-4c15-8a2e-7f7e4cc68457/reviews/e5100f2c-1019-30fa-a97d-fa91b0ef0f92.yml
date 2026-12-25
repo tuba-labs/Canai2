@@ -7,6 +7,20 @@ proposal: !<update>
   removeCategories: []
   content: "Small cosmetic changes use ordinary Implementation tickets with configurable\
     \ design and AI testing settings and the normal verification rules."
+publication:
+  revision: "e1e296e3ba2bd4ece9f41c4d9dd447979cbf38184a3ce4cf58e25095239d7f24"
+  result:
+    memoryId: "5edaaecf-99cd-3ff1-aed3-388be56a485d.md"
+    isFact: true
+    category:
+    - "Workflow"
+    memorySummary: "Use regular Implementation tickets for cosmetic changes."
+    memory: "Small cosmetic changes use ordinary Implementation tickets with configurable\
+      \ design and AI testing settings and the normal verification rules."
+    entryId: "14c65f5d-b794-3c3e-a049-9e93e2c6a9db"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T18:25:32.973906100Z"
 origin:
   ticketId: "CA-261224-PTS9NL"
   exchange: "4ec32978-f957-4c15-8a2e-7f7e4cc68457"

@@ -14,6 +14,9 @@ proposal: !<review>
     categories:
     - "Caching"
   confirmed: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T18:25:42.271070200Z"
 summary: "Pause automatic board updates after either inactivity threshold and refresh\
   \ on return"
 entryId: "172360d0-dd84-38d3-9a46-341782e370cf"

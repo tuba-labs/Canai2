@@ -16,6 +16,30 @@ proposal: !<update>
     \ work associated with its original category and preserve historical exchanges\
     \ and knowledge revisions. Suppress rejected pairs in either direction until relevant\
     \ evidence changes."
+publication:
+  revision: "dff44f6fd0778732df00fa7a6090b727edc295905da369662115569c35322f52"
+  result:
+    memoryId: "fbdf5f63-2f42-3b3f-98c9-7c86ec4f2e72.md"
+    isFact: false
+    category:
+    - "Knowledge and skills"
+    memorySummary: "Require human approval for category consolidation and preserve\
+      \ references through direct alternate IDs."
+    memory: "Equivalent categories can fragment agent context. Discovery, Dreaming\
+      \ and investigations may suggest consolidation, but every merge requires human\
+      \ approval. Reviewers choose the survivor and resolve conflicting instructions.\
+      \ Manual Merge and delete keeps destination settings. Keep the survivor's primary\
+      \ UUID and alternate IDs, adding every retired UUID directly to the survivor.\
+      \ Existing references may remain in place. Deduplicate associations by primary\
+      \ ID. Retire the source settings and name aliases, and never forward stale edits\
+      \ or deletions to the survivor. A reused name gets a fresh identity. Keep running\
+      \ work associated with its original category and preserve historical exchanges\
+      \ and knowledge revisions. Suppress rejected pairs in either direction until\
+      \ relevant evidence changes."
+    entryId: "3e160ec3-b08f-321d-bed2-a8c36aa456f7"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T18:25:32.954394800Z"
 origin:
   ticketId: "CA-261223-SDLD7K"
   exchange: "16bd54a0-baf1-475a-9fc2-f1af3d9cd75c"
