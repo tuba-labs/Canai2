@@ -62,9 +62,7 @@ class PromptContractsTest {
     rejects(contract, reply.replace("Checked", " "), reply.replace("media-", "../media-"),
         reply.replace("file", "base64"), reply.replace("alt", "data"),
         reply.replace("Label", " "));
-    final ReplySchema old = ReplySchema.read("sequential-v1").withWorkflowOutcomes(
-        ReplySchema.read("questions-v1").withQuestionItems(ReplySchema.read("question-v3")),
-        ReplySchema.read("failure-v1")).withUsage();
+    final ReplySchema old = SavedImplementation.priorWorkflow("sequential-v1").withUsage();
     final ResponseContract restored = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
         "## Final reply (sequential-v1)\n" + old.json());
     assertThat(restored.validate(text.replace("}", ",\"checkpoints\":[]}")))
@@ -787,9 +785,7 @@ class PromptContractsTest {
 
   @Test
   void restoresPreEvidenceImplementationWithAndWithoutGoals() throws IOException {
-    final ReplySchema schema = ReplySchema.read("implementation-v10").withWorkflowOutcomes(
-        ReplySchema.read("questions-v1").withQuestionItems(ReplySchema.read("question-v3")),
-        ReplySchema.read("failure-v1")).withUsage();
+    final ReplySchema schema = SavedImplementation.priorWorkflow("implementation-v10").withUsage();
     final ResponseContract goals = GoalContract.build(ReplyKind.IMPLEMENTATION,
         schema.json().deepCopy(), Map.of());
     final String example = schema.examples().getFirst();

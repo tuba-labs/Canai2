@@ -1,5 +1,6 @@
 {
   "examples": [],
+  "title": "Question",
   "oneOf": [
     {"type": "string", "pattern": "\\S"},
     {
@@ -9,7 +10,10 @@
       "properties": {
         "question": {"type": "string", "pattern": "\\S"},
         "type": {"enum": ["TEXT", "INTEGER", "BOOLEAN", "RGB", "CHOICE", "DATE"]},
-        "recommendation": {"type": "string"},
+        "recommendation": {
+          "type": "string", "pattern": "\\S",
+          "not": {"enum": ["No answer", "Use your best judgement.", "Other"]}
+        },
         "options": {
           "type": "array", "uniqueItems": true,
           "items": {"type": "string", "pattern": "^\\S(?:[^\\r\\n]*\\S)?$",
@@ -17,12 +21,22 @@
         }
       },
       "oneOf": [
-        {"properties": {"type": {"const": "CHOICE"}, "options": {"minItems": 2}},
+        {"properties": {"type": {"const": "CHOICE"}, "options": {"minItems": 2},
+                        "recommendation": {"pattern": "^\\S(?:[^\\r\\n]*\\S)?$"}},
          "required": ["options"]},
         {"properties": {"type": {"const": "INTEGER"},
+                        "recommendation": {"pattern": "^-?[0-9]+$"},
                         "options": {"items": {"pattern": "^-?[0-9]+$"}}}},
         {"properties": {"type": {"const": "TEXT"}}},
-        {"properties": {"type": {"enum": ["BOOLEAN", "RGB", "DATE"]},
+        {"properties": {"type": {"const": "BOOLEAN"},
+                        "recommendation": {"enum": ["Yes", "No"]},
+                        "options": {"maxItems": 0}}},
+        {"properties": {"type": {"const": "RGB"},
+                        "recommendation": {"pattern": "^#[0-9a-fA-F]{6}$"},
+                        "options": {"maxItems": 0}}},
+        {"properties": {"type": {"const": "DATE"},
+                        "recommendation": {"format": "date",
+                          "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"},
                         "options": {"maxItems": 0}}}
       ]
     }

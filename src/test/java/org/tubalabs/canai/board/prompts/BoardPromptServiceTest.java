@@ -616,6 +616,11 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         assertBlockingQuestions(type, input, rendered);
       } else {
         assertThat(text).doesNotContain("## Blocking questions");
+        if (type == PromptType.INVESTIGATION_INTERVIEW) {
+          assertQuestionGuidance(rendered);
+          assertThat(text).contains("up to four per round", "maxItems=4", "starts drafting")
+              .doesNotContain("needs_input", "unrecoverable operational blockers");
+        }
         assertThatThrownBy(() -> rendered.validateReply(InterviewReplyFixture.REPLY))
             .isInstanceOf(InvalidPromptReplyException.class);
       }
@@ -640,12 +645,14 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     assertThat(app.text()).contains("App override");
     assertThat(board.text()).contains("Board override").doesNotContain("App override");
     assertThat(List.of(bundled, app, board)).allSatisfy(rendered -> {
-      assertThat(rendered.text()).containsOnlyOnce("## Blocking questions")
-          .contains("independently understandable and answerable", "why it matters",
-              "meaningful alternatives with their trade-offs", "Recommend an option",
-              "unknown user preference", "unsupported recommendation",
-              "Complete independent work first", "leave the final decision to the user",
-              "Do not populate or submit answers");
+      assertQuestionGuidance(rendered);
+      final String heading = "## Blocking questions\n";
+      final String text = rendered.text().replace("\r\n", "\n");
+      assertThat(text).containsOnlyOnce(heading);
+      final String line = text.split(heading, 2)[1].split("\n\n", 2)[0];
+      assertThat(line).doesNotContain("\n").contains("Finish independent work first",
+          "needs_input only for unresolved material decisions", "Group questions in order",
+          "save resumable context in progress", "failed for unrecoverable operational blockers");
       final PromptReply.Questions reply =
           (PromptReply.Questions) rendered.validateReply(InterviewReplyFixture.REPLY);
       assertThat(reply.questions()).hasSize(3);
@@ -661,6 +668,22 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     assertThat(prompts.render(type, input).text()).isEqualTo(app.text());
     appTemplates.reset(type);
     assertThat(prompts.render(type, input).text()).isEqualTo(bundled.text());
+  }
+
+  private static void assertQuestionGuidance(RenderedPrompt rendered) {
+    final String description = rendered.contract().description();
+    assertThat(description).containsOnlyOnce("one typed object per question")
+        .contains("CHOICE (one of 2+ options)", "BOOLEAN (Yes/No)", "RGB (#RRGGBB)",
+            "DATE (YYYY-MM-DD)", "INTEGER (whole number)", "TEXT (free text)",
+            "distinct trimmed single-line strings", "editable suggestions for TEXT/INTEGER only",
+            "exact value string", "must match an option", "justified editable default");
+    assertThat(rendered.text().replace(description, ""))
+        .contains("Markdown question self-contained and answerable", "context, stakes",
+            "trade-offs between meaningful alternatives", "Justify recommendations with evidence",
+            "unknown preferences explain effects without recommending",
+            "Never recommend skip or Other", "Let the user decide", "Never fill or submit answers")
+        .doesNotContain("CHOICE", "INTEGER", "#RRGGBB", "YYYY-MM-DD", "editable suggestions",
+            "object per question", "line per option");
   }
 
   @Test

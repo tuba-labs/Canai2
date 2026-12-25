@@ -34,6 +34,14 @@ final class ReplyDescription {
   }
 
   private static String shape(JsonNode rule) {
+    if ("Question".equals(rule.path("title").asText())) {
+      return "one typed object per question {question:nonblank Markdown, "
+          + "type:CHOICE (one of 2+ options)|BOOLEAN (Yes/No)|RGB (#RRGGBB)|DATE (YYYY-MM-DD)"
+          + "|INTEGER (whole number)|TEXT (free text), options?:[distinct trimmed single-line "
+          + "strings excluding skips] required for CHOICE, optional editable suggestions for "
+          + "TEXT/INTEGER only, recommendation?:exact value string (CHOICE must match an option, "
+          + "TEXT justified editable default)}";
+    }
     if (rule.has("$ref")) {
       return rule.path("$ref").asText().substring("#/$defs/".length());
     }

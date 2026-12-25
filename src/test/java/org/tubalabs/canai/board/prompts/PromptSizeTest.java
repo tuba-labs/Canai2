@@ -37,6 +37,7 @@ class PromptSizeTest extends BoardPromptFixture {
     }
     final PromptInput.Investigation chat = new PromptInput.Investigation("test", "a".repeat(40),
         Optional.empty(), List.of(), "Question");
+    measure(prompts.render(PromptType.INVESTIGATION_INTERVIEW, chat), "## Final reply");
     measure(prompts.discussion(chat, BoardPromptService.ChatTools.BOARD, false, false,
         Optional.empty()), "## Final reply");
   }
