@@ -1,0 +1,16 @@
+id: "86535d43-6e70-337f-ad07-3b60638b9cc3"
+sequence: 112
+ticket: "CA-261225-JJPHFS"
+proposal: !<create>
+  filename: "1201f45e-f4fa-3a76-a41d-b1837a3357fa.md"
+  categories:
+  - "Board layout"
+  content: "Knowledge scrolls below the Canai top menu. Its inner tabs scroll away\
+    \ with the page content."
+origin:
+  ticketId: "CA-261225-JJPHFS"
+  exchange: "03c16f74-69eb-4f56-9a47-96a2a2c8b14c"
+  source: "6dee572bd2efd77a5038f819f65d29a1eda469a0"
+summary: "Knowledge scrolling keeps the Canai menu visible"
+entryId: "1438809a-6fd5-3d52-be30-dc0e5eb39813"
+lesson: false
