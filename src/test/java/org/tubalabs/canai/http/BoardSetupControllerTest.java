@@ -266,7 +266,7 @@ class BoardSetupControllerTest {
     mvc.perform(get("/r/" + board.id() + "/knowledge/proposals"))
         .andExpect(status().isOk()).andExpect(content().string(containsString("Discover LESSON")))
         .andExpect(content().string(containsString("REJECT_ALL")));
-    final MvcResult privatePage = mvc.perform(get(path))
+    final MvcResult privatePage = mvc.perform(get("/r/" + board.id() + "/knowledge/proposals"))
         .andExpect(content().string(containsString("src/Filters.java")))
         .andExpect(content().string(containsString("Start investigation")))
         .andExpect(content().string(containsString("Needs review"))).andReturn();
@@ -282,7 +282,8 @@ class BoardSetupControllerTest {
         .param("publicSummary", "Disabled")).andExpect(flash().attributeExists("runError"));
     Files.writeString(boards.sourceCheckoutDirectory(board).resolveSibling("blog-settings.yml"),
         "repository: " + board.gitPath() + "\npublish: true\ndetails: false\n");
-    final String reviewPage = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
+    final String reviewPage = mvc.perform(get("/r/" + board.id() + "/knowledge/proposals"))
+        .andReturn().getResponse().getContentAsString();
     assertThat(reviewPage).containsSubsequence("hidden disabled", "Public summary",
         "Accept and publish", "Create privately");
     final DreamReviewDbo proposal = report.reviews().stream().filter(DreamReviewDbo::proposal)
@@ -300,7 +301,7 @@ class BoardSetupControllerTest {
           .param("settingsToken", FormToken.forSession(session))
           .param("publicSummary", "Filters stay selected.")
           .param("choice", row.equals(dependent) ? "PUBLISH" : "ACCEPT"))
-          .andExpect(redirectedUrl(path + "#review-" + row.id()));
+          .andExpect(redirectedUrl("/r/" + board.id() + "/knowledge/history#review-" + row.id()));
     }
     mvc.perform(get("/r/" + board.id() + "/knowledge/lessons")
             .param("lesson", dependent.entry().toString()))
@@ -309,7 +310,8 @@ class BoardSetupControllerTest {
     assertThat(reports.history(board).getFirst().reviews())
         .filteredOn(row -> row.publicSummary().isPresent()).extracting(DreamReviewDbo::id)
         .containsExactly(dependent.id());
-    mvc.perform(get(path)).andExpect(content().string(containsString("Filters stay selected.")));
+    mvc.perform(get("/r/" + board.id() + "/knowledge/history"))
+        .andExpect(content().string(containsString("Filters stay selected.")));
     assertThat(catalog.listCategories()).containsExactly("Filters");
     assertThat(catalog.getMemories()).isEmpty();
     assertThat(knowledge.lessonsForBoard(board).list()).hasSize(1);
@@ -468,7 +470,8 @@ class BoardSetupControllerTest {
     assertThat(reports.history(board)).flatExtracting(DreamReports.Report::reviews)
         .allMatch(DreamReviewDbo::open).extracting(row -> row.finding().kind())
         .containsExactlyInAnyOrder(Kind.CATEGORY, Kind.PRODUCT);
-    final String page = mvc.perform(get(path)).andExpect(status().isOk())
+    final String page = mvc.perform(get("/r/" + board.id() + "/knowledge/proposals"))
+        .andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(page).contains("How people narrow the list of tickets.")
         .contains("keeps filters on desktop and clears",

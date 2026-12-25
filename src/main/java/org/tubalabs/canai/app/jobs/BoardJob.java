@@ -13,7 +13,7 @@ public enum BoardJob {
   MCP("MCP configuration", "settings#codex-mcp", false),
   INTEGRITY("Ticket and knowledge integrity", "problems#board-issues", false),
   COVERAGE("Manual test hook coverage", "", false),
-  DREAMING("Dreaming", "dreams", true);
+  DREAMING("Dreaming", "knowledge/proposals", true);
 
   private final String label;
   private final String link;

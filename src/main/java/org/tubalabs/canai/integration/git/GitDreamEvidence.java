@@ -9,7 +9,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,6 +25,29 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 @Component
 final class GitDreamEvidence implements DreamEvidence {
   private static final String ARCHIVE = CanaiDirectory.NAME + "/tickets_done/";
+
+  @Override
+  public String before(Path directory, String head, Instant start) {
+    if (!MergeRefs.validCommit(head)) {
+      throw new IllegalArgumentException("Invalid review revision.");
+    }
+    // Git's approximate date parser can interpret pre-epoch dates as a recent date.
+    if (start.getEpochSecond() <= 0) {
+      return "";
+    }
+    return run(directory, "rev-list", "-1", "--first-parent",
+        "--min-age=" + (start.getEpochSecond() - 1), head).require("Resolve review date");
+  }
+
+  @Override
+  public Set<String> changedPaths(Path board, String base, String head) {
+    if (!MergeRefs.validCommit(head) || !MergeRefs.validCommit(base)) {
+      throw new IllegalArgumentException("Invalid review range.");
+    }
+    return Arrays.stream(LocalGitCommand.exact(board, "diff", "-z", "--name-only",
+        "--no-renames", base, head, "--", CanaiDirectory.NAME).split("\0"))
+        .collect(Collectors.toSet());
+  }
 
   @Override
   public String head(Path board) {
@@ -66,6 +91,23 @@ final class GitDreamEvidence implements DreamEvidence {
         .filter(path -> !excluded.contains(path)).distinct()
         .filter(path -> !events.contains(path + "/ticket.jsonl")
             || !feedback(board, head, path).review()).sorted().toList();
+  }
+
+  @Override
+  public Set<String> categories(Path board, String head, String archive) {
+    if (!MergeRefs.validCommit(head) || !archive.startsWith(ARCHIVE)
+        || archive.contains("..") || archive.contains(":")) {
+      throw new IllegalArgumentException("Invalid archive.");
+    }
+    if (run(board, "cat-file", "-e", head + ":" + archive + "/ticket.jsonl").ok()) {
+      return feedback(board, head, archive).categories();
+    }
+    final String folder = archive + "/categories/";
+    final String paths = run(board, "ls-tree", "-r", "--name-only", head, "--", folder)
+        .require("List category links");
+    return paths.lines().filter(path -> path.startsWith(folder) && path.endsWith("/metadata.yml"))
+        .map(path -> TicketFeedback.category(run(board, "show", head + ":" + path)
+            .require("Read category link"))).collect(Collectors.toSet());
   }
 
   @Override

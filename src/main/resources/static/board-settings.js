@@ -194,3 +194,45 @@ function enhanceAppearance(form) {
 
 const appearance = document.querySelector("#appearance form");
 if (appearance) enhanceAppearance(appearance);
+
+function requireGroup(form, name, enabled, message) {
+  const choices = [...form.querySelectorAll('input[name="' + name + '"]')];
+  const first = choices[0];
+  if (!first) return;
+  const validate = () => {
+    const valid = !enabled() || choices.some(input => input.checked);
+    first.setCustomValidity(valid ? "" : message);
+    if (valid) clearFieldError(first);
+  };
+  form.addEventListener("change", validate);
+  validate();
+}
+
+const run = document.getElementById("dream-run");
+if (run) {
+  const {range, since, allCategories} = run.elements;
+  const categories = [...run.querySelectorAll('[name="categories"]')];
+  const update = () => {
+    since.disabled = range.value !== "DATE";
+    since.required = !since.disabled;
+    if (since.disabled) clearFieldError(since);
+    document.getElementById("dream-since").hidden = since.disabled;
+    if (!categories.length) allCategories.checked = true;
+    allCategories.setCustomValidity(allCategories.checked || categories.some(box => box.checked)
+      ? "" : "Choose at least one category.");
+    if (allCategories.validity.valid) clearFieldError(allCategories);
+  };
+  run.addEventListener("change", event => {
+    if (event.target === allCategories && allCategories.checked) {
+      categories.forEach(box => box.checked = false);
+    } else if (categories.includes(event.target) && event.target.checked) {
+      allCategories.checked = false;
+    }
+    update();
+  });
+  update();
+  requireGroup(run, "jobs", () => true, "Choose at least one job.");
+}
+const schedule = document.getElementById("dream-enabled");
+if (schedule) requireGroup(schedule.form, "scheduledJobs", () => schedule.checked,
+  "Choose at least one scheduled job.");

@@ -9,7 +9,7 @@
   <div class="settings-shell">
     <div th:replace="~{fragments/board-settings-nav :: navigation(
         ${appearanceError != null ? 'appearance' :
-          (dreamError != null or dreamSaved == true or healthError != null or healthSaved == true ? 'dreaming' :
+          (runError != null or runNotice != null or dreamError != null or dreamSaved == true or healthError != null or healthSaved == true ? 'dreaming' :
           (cacheError != null or cachingSaved == true ? 'caching' : (editedTab ?: savedTab ?: 'general')))})}"></div>
     <section class="settings-pane" id="general" aria-label="General" data-settings-panel="general">
       <dl class="settings-row">
@@ -324,7 +324,13 @@
             <strong th:if="${row.job.ai}">Uses AI allowance</strong>
           </div>
           <div class="settings-control">
-            <form class="work-actions" method="post" th:action="@{/r/{id}/settings/jobs/run(id=${board.id})}">
+            <div class="work-actions" th:if="${row.job.name() == 'DREAMING'}">
+              <a class="secondary-action" href="#dreaming">Dreaming settings and Run now</a>
+              <strong th:text="${row.status}"></strong>
+              <a th:href="|/r/${board.id}/${row.job.link}|">Proposed</a>
+              <a th:href="@{/r/{id}/knowledge/history(id=${board.id})}">History</a>
+            </div>
+            <form th:unless="${row.job.name() == 'DREAMING'}" class="work-actions" method="post" th:action="@{/r/{id}/settings/jobs/run(id=${board.id})}">
               <input type="hidden" name="settingsToken" th:value="${settingsToken}">
               <input type="hidden" name="job" th:value="${row.job.name()}">
               <button class="secondary-action" th:disabled="${row.blocked}"
@@ -345,23 +351,82 @@
       </div>
     </section>
     <section class="settings-pane" id="dreaming" data-settings-panel="dreaming" aria-label="Dreaming">
-      <div class="settings-group">
-        <h2>Review board knowledge</h2>
-        <div class="settings-row">
-          <span class="settings-label">On demand</span>
-          <div class="settings-control">
-            <a href="#jobs">Run Dreaming now in Jobs</a>
-            <p class="settings-note" data-search-description>Queue three read-only tickets for a full review,
-              even when scheduling is off. Large reviews can use substantial agent allowance. An active review opens again.</p>
+      <form class="settings-editor" method="post" id="dream-run" th:unless="${knowledgeDisabled == true}"
+            th:action="@{/r/{id}/dreams/run(id=${board.id})}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <section class="settings-group" aria-labelledby="run-title">
+          <h2 id="run-title">Run Dreaming now</h2>
+          <p class="settings-note">Uses saved approvals even when scheduling is off. An active review opens again.
+            Large reviews can use substantial AI allowance.</p>
+          <p class="board-form-error" role="alert" th:if="${runError}" th:data-error-for="${runField}" th:text="${runError}"></p>
+          <p class="settings-saved" role="status" th:if="${runNotice}" th:text="${runNotice}"></p>
+          <div class="settings-row">
+            <span class="settings-label" id="run-jobs">Jobs</span>
+            <div class="settings-control" role="group" data-field-group data-checkbox-group aria-labelledby="run-jobs">
+              <label class="settings-toggle" th:each="job : ${dreamJobs}">
+                <input type="checkbox" name="jobs" th:value="${job.name()}"
+                       th:checked="${requestedJobs == null or requestedJobs.contains(job.name())}">
+                <span th:text="${job.label()}"></span>
+              </label>
+            </div>
           </div>
+          <div class="settings-row">
+            <span class="settings-label" id="run-categories">Categories</span>
+            <div class="settings-control" role="group" data-field-group data-checkbox-group aria-labelledby="run-categories">
+              <label class="settings-toggle"><input type="checkbox" name="allCategories"
+                th:checked="${requestedAll != false}"> All categories</label>
+              <div id="dream-categories" th:unless="${dreamCategories.empty}">
+                <label class="settings-toggle" th:each="category : ${dreamCategories}">
+                  <input type="checkbox" name="categories" th:value="${category}"
+                         th:checked="${requestedCategories != null and requestedCategories.contains(category)}">
+                  <span th:text="${category}"></span>
+                </label>
+              </div>
+              <p class="settings-note" th:if="${categoriesUnavailable}">Category list unavailable. Reload to try again.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label for="dream-range" class="settings-label">Data</label>
+            <div class="settings-control">
+              <select name="range" id="dream-range">
+                <option value="CHANGES">Changes since the last successful run</option>
+                <option value="ALL" th:selected="${requestedRange == 'ALL'}">All data, including previously reviewed files</option>
+                <option value="DATE" th:selected="${requestedRange == 'DATE'}">Changes since a specified date</option>
+              </select>
+            </div>
+          </div>
+          <div class="settings-row" id="dream-since">
+            <label for="dream-date" class="settings-label">Start date</label>
+            <div class="settings-control">
+              <input id="dream-date" type="date" name="since" th:max="${today}" th:value="${requestedDate}">
+              <p class="settings-note" th:text="|From midnight · ${zone}|"></p>
+            </div>
+          </div>
+        </section>
+        <div class="settings-actions">
+          <button class="primary-action" type="submit">Run now</button>
         </div>
+      </form>
+      <div class="settings-group">
+        <p th:if="${!#strings.isEmpty(dreamNotice)}" class="knowledge-warning" th:text="${dreamNotice}"></p>
         <div class="settings-row">
           <span class="settings-label">Review tools</span>
           <div class="settings-control work-actions">
-            <a th:href="@{/r/{id}/dreams(id=${board.id})}">Review dreams</a>
+            <a th:href="@{/r/{id}/knowledge/proposals(id=${board.id})}">Proposed findings</a>
+            <a th:href="@{/r/{id}/knowledge/merges(id=${board.id})}">Category merges</a>
+            <a th:href="@{/r/{id}/knowledge/history(id=${board.id})}">History</a>
             <a th:href="@{/r/{id}/settings/prompts(id=${board.id},type='DREAMING')}">Edit Dreaming prompt</a>
           </div>
         </div>
+        <form method="post" class="settings-row" th:unless="${knowledgeDisabled == true}"
+              th:action="@{/r/{id}/dreams/run(id=${board.id})}">
+          <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+          <span class="settings-label">Deep Dream</span>
+          <div class="settings-control">
+            <button type="submit" name="all" value="true" class="secondary-action">Review all files</button>
+            <p class="settings-note">Repeat initial discovery for additions only. Always requires human review.</p>
+          </div>
+        </form>
       </div>
       <form class="settings-editor" method="post"
             th:action="@{/r/{id}/settings/dreaming(id=${board.id})}">
@@ -375,8 +440,26 @@
             <label class="settings-label" for="dream-enabled">Schedule Dreaming</label>
             <div class="settings-control">
               <input type="checkbox" id="dream-enabled" name="enabled" th:checked="${dream.enabled}">
-              <p data-search-description class="settings-note">When idle, queue separate Discover, Clean up and Organize tickets.
-                Each checks changes since its last successful review. Unchanged boards use no AI tokens.</p>
+              <p data-search-description class="settings-note">Queue the selected jobs when the board is idle.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label" id="scheduled-jobs">Scheduled jobs</span>
+            <div class="settings-control" role="group" data-field-group data-checkbox-group aria-labelledby="scheduled-jobs">
+              <input type="hidden" name="scheduleChoices" value="true">
+              <label class="settings-toggle" th:each="job : ${dreamJobs}">
+                <input type="checkbox" name="scheduledJobs" th:value="${job.name()}"
+                       th:checked="${job.enabled(dream.jobs)}">
+                <span th:text="${job.label()}"></span>
+              </label>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="changes-only">Changes only</label>
+            <div class="settings-control">
+              <input type="checkbox" id="changes-only" name="changesOnly" th:checked="${dream.jobs.changesOnly}">
+              <p class="settings-note">Review only changes since the last successful run for each job and category.
+                Clear to repeat a full review daily.</p>
             </div>
           </div>
           <div class="settings-row">
@@ -406,7 +489,7 @@
             </div>
           </div>
           <div class="settings-row">
-            <label class="settings-label" for="dream-delete">Automatic deletions and category merges</label>
+            <label class="settings-label" for="dream-delete">Allow automatic deletion and category merges</label>
             <div class="settings-control">
               <input type="checkbox" id="dream-delete" name="deletions" th:checked="${dream.approval.deletions}">
               <p class="settings-note">Only automatically approved types can lose entries.

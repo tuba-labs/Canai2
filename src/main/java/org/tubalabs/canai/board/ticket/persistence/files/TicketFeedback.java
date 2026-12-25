@@ -4,12 +4,15 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import org.tubalabs.canai.board.ticket.TicketId;
 
 /** Allow only current human feedback records to leave a pinned archive stream. */
-public record TicketFeedback(boolean review, Map<String, String> records) {
+public record TicketFeedback(boolean review, Map<String, String> records, Set<String> categories) {
   public static TicketFeedback read(InputStream input, TicketId id) throws IOException {
     final TicketState state = TicketEvent.replay(input, id.value());
     final String header = state.text().get("ticket.yml");
@@ -23,7 +26,22 @@ public record TicketFeedback(boolean review, Map<String, String> records) {
         records.put(key, text);
       }
     });
-    return new TicketFeedback(type.equals("DREAMING") || type.equals("CODE_HEALTH"), records);
+    final Set<String> categories = new HashSet<>();
+    for (final Map.Entry<String, String> entry : state.text().entrySet()) {
+      if (entry.getKey().matches("categories/[^/]+/metadata[.]yml")) {
+        categories.add(TicketYaml.category(entry.getValue()));
+      }
+    }
+    return new TicketFeedback(type.equals("DREAMING") || type.equals("CODE_HEALTH"), records,
+        Set.copyOf(categories));
+  }
+
+  public static String category(String metadata) {
+    try {
+      return TicketYaml.category(metadata);
+    } catch (final IOException failure) {
+      throw new UncheckedIOException("Cannot read archived category.", failure);
+    }
   }
 
   public static boolean eligible(String path) {

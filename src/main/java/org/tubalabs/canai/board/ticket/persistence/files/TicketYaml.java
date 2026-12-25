@@ -64,6 +64,10 @@ public final class TicketYaml {
     }
   }
 
+  static String category(String metadata) throws IOException {
+    return YAML.readValue(metadata, ObjectNode.class).path("categoryId").asText();
+  }
+
   static String type(String header) throws IOException {
     return YAML.readValue(header, ObjectNode.class).path("type").asText();
   }

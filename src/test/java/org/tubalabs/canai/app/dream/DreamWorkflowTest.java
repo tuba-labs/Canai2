@@ -11,6 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.InMemoryBoards;
+import org.tubalabs.canai.app.dream.DreamRequest.Range;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.app.report.DreamLog;
 import org.tubalabs.canai.app.settings.DreamApprovalDbo;
@@ -38,6 +41,7 @@ import org.tubalabs.canai.board.memories.DreamCatalog;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
@@ -693,6 +697,98 @@ class DreamWorkflowTest {
       }
       assertThat(proposals.validate(discovery, reply(discovery, rule, tip), journal)).isEmpty();
     }
+  }
+
+  @Test
+  void targetsJobsAndCategoriesWithoutLosingOtherWork() throws IOException {
+    final MemoryDbo item = product("Keep selection");
+    final MemoryDbo other = products.createProduct("Ordering", List.of("UI"), "Sort");
+    final DreamFile file = new DreamFile("example.md", TESTING);
+    when(git.tree(root, TESTING)).thenReturn(List.of(file));
+    when(git.archives(board, "", HISTORY)).thenReturn(List.of());
+    final DreamAssignment job = DreamAssignment.CLEAN_UP;
+    final Set<String> one = Set.of("Workflow");
+    final DreamScope first = select(job, one, Range.CHANGES).getFirst();
+    assertThat(first.checks()).extracting(DreamCheckDbo::entry).containsExactly(item.entryId());
+    assertThatThrownBy(() -> first.allowed(List.of(finding(Action.REMOVE, other))))
+        .isInstanceOf(IllegalArgumentException.class);
+    complete(first);
+    assertThat(select(job, one, Range.CHANGES)).isEmpty();
+    assertThat(select(job, one, Range.ALL).getFirst().files()).containsExactly(file);
+    assertThat(select(job, Set.of("UI", "Workflow"), Range.CHANGES)).singleElement()
+        .satisfies(scope -> {
+          assertThat(scope.checks()).extracting(DreamCheckDbo::entry)
+              .containsExactly(other.entryId());
+          assertThat(scope.files()).containsExactly(file);
+        });
+    assertThat(select(DreamAssignment.DISCOVER, Set.of(), Range.CHANGES).getFirst().checks())
+        .hasSize(2);
+  }
+
+  @Test
+  void datedReviewPinsBothHistoriesAndLeavesEarlierVersionsOutstanding() throws IOException {
+    final MemoryDbo old = product("Earlier");
+    final MemoryDbo current = product("Today");
+    final Instant start = LocalDate.of(2020, 1, 1).atStartOfDay(ZoneId.systemDefault()).toInstant();
+    final DreamFile earlier = new DreamFile("earlier", TESTING);
+    final DreamFile recent = new DreamFile("recent", TESTING);
+    when(git.before(board, HISTORY, start)).thenReturn("board-base");
+    when(git.before(root, TESTING, start)).thenReturn("source-base");
+    when(git.tree(root, "source-base")).thenReturn(List.of(earlier));
+    when(git.tree(root, TESTING)).thenReturn(List.of(earlier, recent));
+    when(git.changedPaths(board, "board-base", HISTORY))
+        .thenReturn(Set.of(products.repositoryPath(current.memoryId()).orElseThrow()));
+    when(git.archives(board, "board-base", HISTORY)).thenReturn(List.of(FIRST));
+    final DreamAssignment job = DreamAssignment.DISCOVER;
+    final DreamScope dated = select(job, Set.of(), Range.DATE).getFirst();
+    assertThat(dated.files()).containsExactly(recent);
+    assertThat(dated.tickets()).containsExactly(FIRST);
+    assertThat(dated.checks()).extracting(DreamCheckDbo::entry).containsExactly(current.entryId());
+    complete(dated);
+    final DreamScope remaining = select(job, Set.of(), Range.CHANGES).getFirst();
+    assertThat(remaining.files()).containsExactly(earlier);
+    assertThat(remaining.tickets()).containsExactly("CA-261219-ABC235");
+    assertThat(remaining.checks()).extracting(DreamCheckDbo::entry).containsExactly(old.entryId());
+  }
+
+  @Test
+  void targetedFeedbackLeavesOtherAndUnassignedTicketsAvailable() throws IOException {
+    product("Keep selection");
+    products.createCategory("UI");
+    final String other = "CA-261219-ABC235";
+    final String unassigned = "CA-261219-ABC236";
+    when(git.archives(board, "", HISTORY)).thenReturn(List.of(FIRST, other, unassigned));
+    when(git.categories(board, HISTORY, FIRST)).thenReturn(Set.of("Workflow"));
+    when(git.categories(board, HISTORY, other)).thenReturn(Set.of("UI"));
+    final DreamAssignment job = DreamAssignment.DISCOVER;
+    final DreamScope first = select(job, Set.of("Workflow"), Range.CHANGES).getFirst();
+    assertThat(first.tickets()).containsExactly(FIRST);
+    complete(first);
+    final List<DreamScope> remaining = select(job, Set.of(), Range.CHANGES);
+    assertThat(remaining).flatExtracting(DreamScope::tickets)
+        .containsExactlyInAnyOrder(other, unassigned);
+    for (final DreamScope scope : remaining) {
+      complete(scope);
+    }
+    assertThat(select(job, Set.of(), Range.CHANGES)).isEmpty();
+  }
+
+  private List<DreamScope> select(DreamAssignment job, Set<String> categories, Range range)
+      throws IOException {
+    final DreamRequest request = new DreamRequest(Set.of(job), categories, range,
+        range == Range.DATE ? Optional.of(LocalDate.of(2020, 1, 1)) : Optional.empty());
+    return planner.select(journal, root, board, TESTING, products.current(), request, NOW)
+        .scopes(job, journal.maintenanceRuns(), products.categoryInstructions(
+            products.listCategories()), "", new DreamApprovalDbo(false, false, false), false,
+            products);
+  }
+
+  private void complete(DreamScope scope) throws IOException {
+    journal.pin(new TicketId(FIRST), scope, false, Map.of());
+    decisions.finish(record(scope, new Dream("Reviewed",
+        scope.checks().stream().map(DreamCheckDbo::entry).toList(), scope.tickets(), List.of(),
+        scope.checks().stream().collect(Collectors.toMap(DreamCheckDbo::entry, key -> 3)),
+        scope.files().stream().map(DreamFile::path).toList())), false);
   }
 
   private DreamRunDbo record(DreamScope scope, Dream reply) throws IOException {

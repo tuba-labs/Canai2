@@ -31,6 +31,7 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.DreamApprovalDbo;
+import org.tubalabs.canai.app.settings.DreamJobsDbo;
 import org.tubalabs.canai.app.settings.DreamSettingsDbo;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -213,5 +214,11 @@ class DreamMaintenanceTest {
     }
     job.maintain(BOARD, Clock.offset(NIGHT, Duration.ofDays(32)));
     assertThat(real.tickets().listActive()).isEmpty();
+    when(settings.dreaming(BOARD)).thenReturn(new DreamSettingsDbo("git", true,
+        "02:00", "05:00", false, null, new DreamJobsDbo(false, true, false, false)));
+    ids.add(new TicketId("CA-261220-ABC23A"));
+    job.maintain(BOARD, Clock.offset(NIGHT, Duration.ofDays(33)));
+    assertThat(real.tickets().listActive()).extracting(TicketMetadata::title)
+        .containsExactly("Dreaming on schedule / Clean up");
   }
 }

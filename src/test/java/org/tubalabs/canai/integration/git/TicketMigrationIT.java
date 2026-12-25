@@ -54,6 +54,7 @@ class TicketMigrationIT extends TicketRepositoryFixture {
     assertThat(store.tickets().find(check.id())).contains(check);
     final TicketDbo shared = create();
     store.prompts().create(shared.id(), PromptType.DESIGN, ENGINE, "Excluded", Optional.empty());
+    store.categories().add(shared.id(), "Workflow", "Reviewer");
     store.comments().add(shared.id(), "Reviewer", "Keep feedback");
     store.tickets().saveTicket(shared.toBuilder().status(TicketStatus.DONE).build());
     final BoardHistory history = new GitBoardHistory();
@@ -65,6 +66,7 @@ class TicketMigrationIT extends TicketRepositoryFixture {
     final GitDreamEvidence evidence = new GitDreamEvidence();
     final List<String> archives = evidence.archives(checkout, "", tip);
     assertThat(archives).hasSize(1);
+    assertThat(evidence.categories(checkout, tip, archives.getFirst())).containsExactly("Workflow");
     final Path feedback = Files.createDirectory(root.resolve("feedback"));
     evidence.feedback(checkout, tip, archives, feedback);
     assertThat(Files.readString(feedback.resolve("index.tsv")))
