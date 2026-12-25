@@ -1,6 +1,7 @@
 import { button, element } from "./investigation-review.js";
 import { beginRequest } from "./request-progress.js";
 import { openDialog } from "./dialogs.js";
+import { bindKnowledgeText } from "./knowledge-text.js";
 import { choiceInput, choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 export function openReview(dialog, line, focus = "heading") {
@@ -27,7 +28,21 @@ export function syncKnowledgeReview(page) {
   else dialog.close();
 }
 
-export function entryReview(exchange, { id, lesson, proposal }, post) {
+function productDraft(dialog, id, change, mutate) {
+  const template = document.getElementById("product-draft");
+  const form = template.content.querySelector("form").cloneNode(true);
+  form.dataset.summary = change.summary;
+  const panel = form.querySelector("[data-rewrite-url]");
+  panel.dataset.rewriteUrl += "/" + id + "/rewrite";
+  const editor = form.elements.body;
+  editor.value = change.content;
+  dialog.append(form);
+  bindKnowledgeText(editor, mutate);
+  editor.addEventListener("input", () => editor.setCustomValidity(""));
+  return editor;
+}
+
+export function entryReview(exchange, { id, lesson, proposal }, post, mutate) {
   const { original, change, confirmed } = proposal;
   const removal = change.operation === "remove";
   const verb = removal ? "Remove" : original ? "Replace" : "Create";
@@ -48,6 +63,7 @@ export function entryReview(exchange, { id, lesson, proposal }, post) {
       dialog.append(element("h3", original.summary), element("p", original.category, "chat-info"),
         element("pre", original.body));
     }
+    let editor;
     if (removal) {
       dialog.append(element("h3", "What changed"), element("p", change.change),
         element("h3", "Reason for removal"), element("p", change.reason),
@@ -56,8 +72,9 @@ export function entryReview(exchange, { id, lesson, proposal }, post) {
           "knowledge-warning"));
     } else {
       dialog.append(element("h3", "Proposed text · " + change.summary),
-        element("p", change.category ?? change.categories[0], "chat-info"),
-        element("pre", change.content));
+        element("p", change.category ?? change.categories[0], "chat-info"));
+      if (!lesson && !original) editor = productDraft(dialog, id, change, mutate);
+      else dialog.append(element("pre", change.content));
     }
     const alert = element("p", "", "board-form-error");
     alert.setAttribute("role", "alert");
@@ -66,15 +83,23 @@ export function entryReview(exchange, { id, lesson, proposal }, post) {
     actions.append(button(removal ? (confirmed ? "Finish removal" : "Confirm removal") : verb + " entry",
       () => decide(verb.toUpperCase()), removal ? "primary-action ticket-delete-submit" : "primary-action"));
     dialog.append(alert, actions);
-    openReview(dialog, line, removal ? close : "heading");
+    openReview(dialog, line, removal ? close : editor ?? "heading");
 
     async function decide(action) {
+      const decision = { exchange, proposal: id, action, expected: original?.revision ?? "" };
+      if (editor && action === "CREATE") {
+        if (!editor.value.trim()) {
+          editor.setCustomValidity("Enter the resulting entry text.");
+          editor.reportValidity();
+          return;
+        }
+        decision.body = editor.value;
+      }
       const trigger = document.activeElement;
       dialog.inert = true;
       try {
-        const accepted = await post("knowledge/decision", {
-          exchange, proposal: id, action, expected: original?.revision ?? ""
-        }, message => { alert.textContent = message; });
+        const accepted = await post("knowledge/decision", decision,
+          message => { alert.textContent = message; });
         if (accepted || !alert.textContent) dialog.close();
       } finally {
         dialog.inert = false;

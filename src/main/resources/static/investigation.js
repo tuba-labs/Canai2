@@ -5,7 +5,7 @@ import { investigationPost } from "./investigation-post.js";
 import { chatAttempt, draftTarget, finishedDuringDraft } from "./investigation-draft.js";
 import { bindCategory, categoryRequest } from "./investigation-category.js";
 import { entryReview, knowledgeRequest, syncKnowledgeReview } from "./investigation-knowledge.js";
-import { restarting, observeRestart } from "./restart.js";
+import { mutate, restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
 import { investigationExpertise } from "./investigation-expertise.js";
 import { contextPicker } from "./investigation-picker.js";
@@ -512,7 +512,7 @@ function show(next) {
         if (!chat.archived && page.dataset.knowledge === "true") {
           if (turn.saveRequest) answer.append(knowledgeRequest(turn, post));
           for (const item of turn.knowledgeReviews ?? []) {
-            answer.append(entryReview(turn.exchange, item, post));
+            answer.append(entryReview(turn.exchange, item, post, mutate));
           }
         }
       } else if (turn === latest && chat.planDigest && !chat.archived) {

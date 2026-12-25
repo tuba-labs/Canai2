@@ -1801,6 +1801,54 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void previewsChatFactAndCreatesOnlyTheReviewedText(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .maxFactCharacters(Optional.of(40))
+        .suggestedDesignEngine(Optional.of(new EngineChoice("fixture", null, null))).build());
+    final Pending turn = discussion(mvc, "Remember the alert schedule.");
+    turn.complete("""
+        {"answer":"Send alerts instantly.","proposedProductKnowledge":[
+          {"operation":"create","summary":"Instant alerts","category":"Reports",
+           "content":"Send each request immediately instead of waiting for the weekly digest.",
+           "quote":"Send immediately.","source":"Brief","justification":"Avoid delays."}]}
+        """, thread);
+    final UUID exchange = finished().lastAnswer().orElseThrow().id();
+    final MemorySuggestionService queue = memories.suggestionsForBoard(board);
+    final MemorySuggestionDbo proposal = queue.pendingChat(exchange).getFirst();
+    final String base = "/r/" + board.id() + "/knowledge/proposals";
+    final String html = body(mvc.perform(get(path).session(session))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(html).contains("id=\"product-draft\"", "data-fact-limit=\"40\"",
+        "data-rewrite-url=\"" + base + "\"", "Rewrite to fact", "Use in entry");
+    final String rewrite = base + "/" + proposal.id() + "/rewrite";
+    final String fact = "Send request alerts immediately.";
+    doReturn(reply("{\"fact\":\"" + fact + "\"}", thread)).when(harness).start(any());
+    mvc.perform(post(rewrite).session(session).param("token", token)
+        .param("body", proposal.proposal().content())).andExpect(status().isOk())
+        .andExpect(jsonPath("$.fact").value(fact));
+    assertThat(queue.pendingChat(exchange)).containsExactly(proposal);
+    assertThat(memories.forBoard(board).getMemories()).isEmpty();
+    final String decision = path + "/knowledge/decision";
+    mvc.perform(post(decision).session(session).header("X-Canai-Token", token)
+        .param("exchange", exchange.toString()).param("proposal", proposal.id().toString())
+        .param("action", "CREATE").param("expected", "").param("body", " "))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post(decision).session(session).header("X-Canai-Token", token)
+        .param("exchange", exchange.toString()).param("proposal", proposal.id().toString())
+        .param("action", "CREATE").param("expected", "").param("body", fact))
+        .andExpect(status().isNoContent());
+    assertThat(memories.forBoard(board).getMemories()).singleElement().satisfies(entry -> {
+      assertThat(entry.memory()).isEqualTo(fact);
+      assertThat(entry.memorySummary()).isEqualTo("Instant alerts");
+      assertThat(entry.category()).containsExactly("Reports");
+    });
+    mvc.perform(post(rewrite).session(session).param("token", token)
+        .param("body", proposal.proposal().content())).andExpect(status().isConflict());
+  }
+
+  @Test
   void reviewsIndividualRemovalsInChatAndKnowledge(@Autowired MockMvc mvc,
       @Autowired BoardMemoryManager memories) throws Exception {
     final MemoryService catalog = memories.forBoard(board);

@@ -317,6 +317,14 @@
       </div>
     </form>
   </dialog>
+  <template id="product-draft" th:unless="${chat.yolo or ticketDefaults.knowledgeDisabled}"
+            th:with="factLimit=${ticketDefaults.factLimit()}">
+    <form method="dialog">
+      <input type="hidden" name="token" th:value="${ticketToken}">
+      <div th:replace="~{fragments/knowledge :: text('Entry text', '', '', '-chat', false)}"></div>
+      <div th:replace="~{fragments/knowledge :: rewrite(@{/r/{id}/knowledge/proposals(id=${board.id})}, 'Use in entry')}"></div>
+    </form>
+  </template>
   <template id="ticket-proposal" th:unless="${chat.yolo}">
     <li class="ticket-card">
       <div class="proposal-summary">
