@@ -40,7 +40,10 @@ test("announcement warnings use saved publishing consent and keep destination ed
   const draft = { checked: false };
   const finding = { checked: false };
   const choices = Object.assign(new EventTarget(), {
-    querySelector: selector => selector === "input:checked" ? draft.checked : finding.checked
+    querySelector: selector => ({
+      "[data-subscription]:checked": draft.checked || finding.checked,
+      'input[name="dreamFinding"]:checked': finding.checked
+    })[selector]
   });
   const level = { checked: true };
   const levels = Object.assign(new EventTarget(), {
@@ -75,9 +78,13 @@ test("announcement warnings use saved publishing consent and keep destination ed
   form.dispatchEvent(new Event("input"));
   assert.equal(status.textContent, "Unsaved changes");
   assert.equal(warning.hidden, false);
+  const top = { before(message) { this.message = message; } };
+  form.dispatchEvent(Object.assign(new Event("submit"), { submitter: top }));
   form.dispatchEvent(new CustomEvent("canai-saved", {
     detail: new URLSearchParams("publishBlog=true")
   }));
+  assert.equal(top.message, status);
+  assert.equal(top.message.textContent, "Publishing settings saved.");
   assert.equal(saved.hidden, true);
   assert.equal(warning.hidden, true);
   assert.equal(draft.checked, true);

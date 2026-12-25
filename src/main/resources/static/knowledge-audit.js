@@ -90,6 +90,9 @@ function bindDecisions() {
   }
   const names = { KEEP: "Keep entry", DELETE: "Delete entry",
     MERGE: "Merge entries", REWRITE: "Save rewrite" };
+  const rewriteActions = form.querySelector("[data-rewrite-actions]");
+  const saveRewrite = rewriteActions.querySelector("button");
+  saveRewrite.textContent = names.REWRITE;
   const mergeFields = form.querySelector("[data-merge-fields]");
   const select = fields.target;
   let destination = select;
@@ -135,7 +138,8 @@ function bindDecisions() {
     fields.namedItem("action").value = action;
     const original = targets.get(row.dataset.entry);
     dialog.querySelector("h2").textContent = names[action];
-    form.querySelector("[type=submit]:enabled").textContent = names[action];
+    rewriteActions.hidden = saveRewrite.disabled = action !== "REWRITE";
+    form.querySelector("[data-decision]").textContent = names[action];
     form.querySelector("[data-title]").textContent = original.summary;
     form.querySelector("[data-source]").textContent = original.body;
     mergeFields.hidden = mergeFields.disabled = !merging;

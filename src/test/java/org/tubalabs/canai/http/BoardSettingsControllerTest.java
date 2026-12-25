@@ -245,6 +245,18 @@ class BoardSettingsControllerTest {
         .andExpect(model().attribute("warningBytes", 96000))
         .andExpect(model().attribute("contextTokens", 192000))
         .andExpect(content().string(containsString("Maximum falls back to filenames."))).andReturn();
+    final String html = initial.getResponse().getContentAsString();
+    final int start = html.indexOf("action=\"" + path + "\"");
+    assertThat(start).isNotNegative();
+    final String form = html.substring(start, html.indexOf("</form>", start));
+    final String save =
+        "<button class=\"primary-action\" type=\"submit\">Save context settings</button>";
+    assertThat(form.split("Save context settings", -1)).hasSize(3);
+    assertThat(form)
+        .containsSubsequence(save, "name=\"detail\"", "name=\"tokens\"", save, "Reset limit")
+        .containsOnlyOnce("Reset limit");
+    assertThat(html).containsOnlyOnce("Save warning threshold")
+        .containsSubsequence("name=\"warningBytes\"", "Save warning threshold", "</form>");
     mvc.perform(submit(initial, path).param("detail", "FILES").param("tokens", "0"))
         .andExpect(status().isBadRequest()).andExpect(model().attribute("contextError", true));
     mvc.perform(submit(initial, path).param("detail", "FILES").param("tokens", "2000"))
@@ -528,6 +540,12 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("dreamEvidence")));
     final String health = path + "/health";
     final String html = page.getResponse().getContentAsString();
+    assertSaveButtons(html, "action=\"" + save + "\"", "Save Dreaming settings");
+    assertThat(html).containsSubsequence("Save Dreaming settings", "id=\"dream-enabled\"",
+        "id=\"dream-delete\"", "Save Dreaming settings", "</form>", "id=\"health-run\"", "</form>");
+    assertSaveButtons(html, "action=\"" + health + "\"", "Save Code health settings");
+    assertThat(html).containsSubsequence("Save Code health settings", "id=\"health-enabled\"",
+        "name=\"checks\"", "Save Code health settings");
     assertThat(html).contains("Run Code health now", "Power of Ten", "SQL and query quality",
         "Change history", "Security", "Investigation runs", "Continue review",
         "type=\"button\" data-select-checks=\"all\"", "type=\"button\" data-select-checks=\"none\"");
@@ -627,7 +645,9 @@ class BoardSettingsControllerTest {
     assertThat(html).containsOnlyOnce("name=\"showWhip\"")
         .containsOnlyOnce("name=\"autoHideRunning\"")
         .containsOnlyOnce("name=\"autoHideNeedsInput\"").doesNotContain("Save board layout");
-    assertThat(panel).containsOnlyOnce("<form ").containsOnlyOnce("type=\"submit\"")
+    assertSaveButtons(panel, "<form ", "Save appearance");
+    assertThat(panel.split("type=\"submit\"", -1)).hasSize(3);
+    assertThat(panel).containsOnlyOnce("<form ")
         .containsSubsequence("multipart/form-data", "Board appearance", "name=\"theme\"",
             "name=\"tabImage\"", "Board layout", "name=\"runningPlacement\"",
             "value=\"FIRST_COLUMN\"", "checked=\"checked\">First column</label>",
@@ -734,6 +754,8 @@ class BoardSettingsControllerTest {
     final String caching = path + "/caching";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString())
+        .containsOnlyOnce("Save cache settings")
+        .containsSubsequence("name=\"manualProblems\"", "Save cache settings", "Empty a cache")
         .contains("AI Rewrite uses one extra call", "none for an existing ticket");
     final String app = "/settings/caching";
     final List<String> fields = List.of("tickets", "knowledge", "lessons", "reviews", "skills",
@@ -744,6 +766,7 @@ class BoardSettingsControllerTest {
         "value=\"3600\"", "Product knowledge", "Lessons", "Skills", "Knowledge reviews",
         "Investigations", "Problems", "value=\"300\"", "Background status checks");
     assertThat(html).doesNotContain("data-empty-cache", "name=\"manualProblems\"");
+    assertSaveButtons(html, "action=\"" + app + "\"", "Save cache intervals");
     for (final String key : fields) {
       assertThat(html).contains("name=\"" + key + "\"", "id=\"" + key + "-help\"");
       assertThat(page.getResponse().getContentAsString()).contains("href=\"/settings#caching\"")
@@ -940,6 +963,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
         .andExpect(content().string(not(containsString("Set suggestion"))))
         .andReturn();
+    assertSaveButtons(appPage.getResponse().getContentAsString(), "app");
     for (final String invalid : List.of("0", "-1", "1.5", "", "abc", "2147483648")) {
       mvc.perform(submit(appPage, APP_SAVE)
               .param("automaticDeployment", "true").param("deploymentMinutes", invalid))
@@ -1057,7 +1081,10 @@ class BoardSettingsControllerTest {
             containsString("App default · OpenAI Codex · gpt-6.2-astra · high")))
         .andExpect(content().string(not(containsString("value=\"app-design\""))))
         .andReturn();
-    assertThat(boardPage.getResponse().getContentAsString())
+    final String boardHtml = boardPage.getResponse().getContentAsString();
+    assertSaveButtons(boardHtml, "general");
+    assertSaveButtons(boardHtml, "board-defaults");
+    assertThat(boardHtml)
         .containsSubsequence("Local repository path", checkoutPath, ">Git branches</h2>",
             "Testing branch", "Codex MCP", "form=\"mcp-form\"", "Install MCP configuration",
             "Save settings", "</form>", "id=\"mcp-form\"", "action=\"" + MCP + "/install\"");
@@ -1269,6 +1296,20 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadAppSettings()).contains(defaults);
   }
 
+  private static void assertSaveButtons(String html, String part) {
+    assertSaveButtons(html, "id=\"settings-" + part + "\"", "Save settings");
+  }
+
+  private static void assertSaveButtons(String html, String marker, String label) {
+    final int start = html.indexOf(marker);
+    assertThat(start).as("settings editor %s", marker).isNotNegative();
+    final String form = html.substring(start, html.indexOf("</form>", start));
+    final String save = "<button class=\"primary-action\" type=\"submit\">" + label + "</button>";
+    assertThat(form.split(label, -1)).hasSize(3);
+    assertThat(form.indexOf(save)).isBetween(0, form.indexOf("<section"));
+    assertThat(form.lastIndexOf(save)).isGreaterThan(form.lastIndexOf("</section>"));
+  }
+
   private static void assertSlider(String html, String name, int minimum, int maximum) {
     assertThat(html).containsPattern("<input(?=[^>]*name=\"" + name + "\")"
         + "(?=[^>]*type=\"range\")(?=[^>]*step=\"1\")(?=[^>]*min=\"" + minimum + "\")"
@@ -1353,6 +1394,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Application test deployments")))
         .andExpect(model().attribute("showDeployNow", true))
         .andExpect(content().string(containsString("With manual button"))).andReturn();
+    assertSaveButtons(page.getResponse().getContentAsString(), "action=\"" + path + "\"",
+        "Save deployments and hooks");
     mvc.perform(submit(page, path).param("deploymentCommand", "sh deploy.sh")
             .param("deploymentTimeout", "23")).andExpect(redirectedUrl(path));
     assertThat(hooks.load(board).deployment()).isEqualTo(
@@ -1591,6 +1634,14 @@ class BoardSettingsControllerTest {
     assertThat(html).containsSubsequence("for=\"settings-search\"", "id=\"settings-search\"",
         "id=\"clear-filter\"", "data-active-tab=\"board-defaults\"", "id=\"settings-results\"",
         "src=\"/settings-nav.js\"", "id=\"work-settings\"");
+    final String harnesses = html.substring(html.indexOf("id=\"harnesses\""),
+        html.indexOf("id=\"runtime\""));
+    assertSaveButtons(harnesses, "id=\"model-pricing\"", "Save pricing");
+    assertThat(harnesses).containsOnlyOnce("Save settings")
+        .containsOnlyOnce("Save warning threshold").containsOnlyOnce("id=\"suggest-rates\"")
+        .containsSubsequence("codexRunTimeoutSeconds", "Save settings", "appBytes",
+            "Save warning threshold", "Save pricing", "pricing-harness", "suggest-rates",
+            "Save pricing");
     final List<String> tabs = List.of("board-defaults", "caching", "harnesses", "runtime",
         "development-tools");
     for (final String tab : tabs) {
@@ -1767,10 +1818,14 @@ class BoardSettingsControllerTest {
     final String path = general + "/notifications";
     final String publishing = path + "/publishing";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    final String save = "<button class=\"primary-action\" type=\"submit\">"
+        + "Save publishing settings</button>";
     assertThat(page.getResponse().getContentAsString()).containsSubsequence(
         "<h1>Blog settings</h1>", "data-active-tab=\"notifications\"", "Development blog", publishing,
-        "Publish on GitHub Pages", "Include ticket details and timing in blog posts",
-        "Save publishing settings", "Notification destinations", "Save destination");
+        save, "Publish on GitHub Pages", "Include ticket details and timing in blog posts",
+        "Manage video uploads", "id=\"otherUrl\"", save, "</form>", "id=\"homepage\"",
+        "Notification destinations", "Save destination")
+        .containsOnlyOnce("id=\"publishing-status\"");
     assertThat(page.getResponse().getContentAsString()).contains("Create default homepage",
         "canai-blog", "gh-pages", "GitHub Actions", "publicUrl", "homepage.zip",
         "Workflows write access", "website/index.html", "Replace default homepage",
@@ -1929,6 +1984,13 @@ class BoardSettingsControllerTest {
     assertThat(runtime.resolve("boards/team/blog-settings.yml")).doesNotExist();
   }
 
+  private static void assertDestinationSaves(String html, String label) {
+    final String save = "name=\"choice\" value=\"SAVE\">" + label + "</button>";
+    assertThat(html).containsSubsequence("id=\"destination-editor\"", save, "id=\"name\"",
+        "id=\"canaiUrl\"", save, "</form>");
+    assertThat(html.split(save, -1)).hasSize(3);
+  }
+
   @Test
   void notificationsUseLocalPrivateSettingsAndExplicitBoardOverrides(@Autowired MockMvc mvc,
       @Autowired NotificationSettings settings, @Autowired NotificationProblems problems)
@@ -1940,6 +2002,7 @@ class BoardSettingsControllerTest {
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).contains("<h1>Notifications</h1>")
         .doesNotContain("publishBlog", "Blog publishing is off");
+    assertDestinationSaves(page.getResponse().getContentAsString(), "Save destination");
     mvc.perform(post(path).param("destination", id.toString()).param("choice", "SAVE"))
         .andExpect(status().isForbidden());
     mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
@@ -1962,7 +2025,8 @@ class BoardSettingsControllerTest {
         containsString("id=\"saved-announcements\" role=\"status\">")));
     final String html = mvc.perform(get(boardPath).param("edit", id.toString()))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertThat(html).contains("Public news", "Inherited app default", "Save board override",
+    assertDestinationSaves(html, "Save board override");
+    assertThat(html).contains("Public news", "Inherited app default",
             "Send test", "Blog publishing is off.", "Private alerts still work.")
         .doesNotContain("hidden-route", "hidden-credential", "name=\"action\"");
     mvc.perform(submit(page, boardPath).param("choice", "SAVE").param("destination", id.toString())
@@ -1997,6 +2061,7 @@ class BoardSettingsControllerTest {
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(override).contains("Board override", "Restore app default", "Test queued")
         .doesNotContain("hidden-route", "hidden-credential", "id=\"saved-announcements\"");
+    assertDestinationSaves(override, "Save destination");
     assertThat(settings.list("other")).containsExactly(inherited);
     mvc.perform(submit(page, boardPath).param("choice", "REMOVE")
             .param("destination", id.toString()).param("revision", local.revision().toString()))
@@ -2183,6 +2248,7 @@ class BoardSettingsControllerTest {
         new MatrixLogin.Reply("IDENTIFIED", null)).when(matrix).check(any());
     final String manage = path + "/matrix";
     final MvcResult page = mvc.perform(get(manage)).andExpect(status().isOk()).andReturn();
+    assertSessionSaves(page.getResponse().getContentAsString(), "CREATE");
     mvc.perform(post(manage).param("choice", "CREATE")).andExpect(status().isForbidden());
     final String fingerprint = "B".repeat(43);
     mvc.perform(submit(page, manage).param("choice", "CREATE").param("name", "Bulletins")
@@ -2202,6 +2268,10 @@ class BoardSettingsControllerTest {
           .getResponse().getContentAsString();
       assertThat(html).contains("Bulletins", "Bulletin room")
           .doesNotContain("private.test", "private-token", fingerprint, "PRIVATE123");
+      if (url.startsWith(manage)) {
+        assertSessionSaves(html, "UPDATE");
+        assertThat(html).doesNotContain("Remove session");
+      }
     }
     mvc.perform(submit(page, manage).param("choice", "UPDATE").param("name", "Bulletins")
         .param("deviceSession", id).param("revision", device.revision().toString())
@@ -2216,6 +2286,13 @@ class BoardSettingsControllerTest {
     assertThat(sessions.list("team")).isEmpty();
     assertThat(runtime.resolve("boards/team/checkout/notifications")).doesNotExist();
     assertThat(runtime.resolve("boards/team/board/notifications")).doesNotExist();
+  }
+
+  private static void assertSessionSaves(String html, String choice) {
+    final String save = "value=\"" + choice + "\">Save session</button>";
+    assertThat(html).containsSubsequence("id=\"editor\"", save, "id=\"name\"",
+        "id=\"fingerprints\"", "id=\"plainRooms\"", save, "</form>");
+    assertThat(html.split("Save session", -1)).hasSize(3);
   }
 
   @Test
@@ -2511,6 +2588,9 @@ class BoardSettingsControllerTest {
         """);
     final MvcResult page = mvc.perform(get(path + "/bots")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Bot User OAuth Token"))).andReturn();
+    assertThat(page.getResponse().getContentAsString())
+        .containsOnlyOnce("Verify and save connection")
+        .containsSubsequence("id=\"token\"", "Verify and save connection", "</form>");
     mvc.perform(post(path + "/bots").param("choice", "SAVE")).andExpect(status().isForbidden());
     when(verification.identity("Slack", "xoxb-private")).thenReturn("T1/B2");
     mvc.perform(submit(page, path + "/bots").param("choice", "SAVE").param("provider", "Slack")
@@ -2558,7 +2638,8 @@ class BoardSettingsControllerTest {
         .isEqualTo("xoxb-private");
     final String linked = mvc.perform(get(path + "/bots").param("edit", key))
         .andReturn().getResponse().getContentAsString();
-    assertThat(linked).contains("Bot alerts", "Change or remove").doesNotContain("xoxb-private");
+    assertThat(linked).contains("Bot alerts", "Change or remove")
+        .doesNotContain("xoxb-private", "Remove connection");
     mvc.perform(submit(page, path + "/bots").param("choice", "REMOVE").param("connection", key)
         .param("revision", bot.revision().toString()).param("confirm", "on"))
         .andExpect(result -> assertThat(result.getFlashMap().get("botError").toString())
@@ -2690,6 +2771,9 @@ class BoardSettingsControllerTest {
     assertThat(html).contains("Demo Lab", "Unlisted", "Private", "Public",
         "data-choice", "data-removal=\"Demo Lab\"",
         "class=\"primary-action\" type=\"submit\">Save Google client")
+        .containsOnlyOnce("Save Google client")
+        .containsOnlyOnce("Save and enable uploads")
+        .containsSubsequence("data-explicit-submit", "id=\"consent\"", "Save and enable uploads")
         .doesNotContain("local-secret", "grant-token", "refresh-token", "local-sign-in",
             "AI setup prompt", "youtube-setup.js");
     for (final String consent : List.of("false", "true")) {

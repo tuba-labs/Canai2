@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="/app.css">
 <form method="post">
+  <button class="primary-action" type="submit" name="choice" value="SAVE">Save</button>
   <label for="provider">Provider</label>
   <select id="provider" name="provider" required>
     <option value="" data-prompt disabled selected>Choose</option>
@@ -29,7 +30,10 @@
     <input id="room" name="room" disabled>
     <input type="checkbox" name="allowPlain" disabled>
   </div>
-  <button>Save</button>
+  <div id="matrix-connect" hidden>
+    <button class="primary-action" type="submit" name="choice" value="CONNECT" disabled>Connect</button>
+  </div>
+  <button class="primary-action" type="submit" name="choice" value="SAVE">Save</button>
 </form>
 <form method="post">
   <details>
@@ -40,10 +44,22 @@
   <input type="password" name="accessToken" data-private>
   <button>Save session</button>
 </form>
+<form method="post" id="bot">
+  <select id="bot-provider" name="provider" disabled>
+    <option>Discord</option><option selected>Slack</option>
+  </select>
+  <p id="discord-setup">Discord</p><p id="slack-setup">Slack</p>
+  <input type="hidden" name="provider" value="Slack">
+  <div class="settings-row"><input name="name" value="News"></div>
+  <input type="password" id="token" data-private name="botToken">
+  <div id="linked">Linked destinations</div>
+  <button type="submit" class="primary-action" name="choice" value="SAVE">Save connection</button>
+</form>
 <output></output>
 <script type="module">
   import "/integration-forms.js";
   import "/notification-settings.js";
+  import "/bot-connections.js";
   import { guardForms } from "/restart-forms.js";
 
   const result = document.querySelector("output");
@@ -53,10 +69,32 @@
       throw new Error(message);
     }
   }
-  const [form, session] = document.forms;
+  const [form, session, bot] = document.forms;
+  const linked = document.getElementById("linked");
+  linked.style.height = "150vh";
+  window.dispatchEvent(new Event("resize"));
+  const [top, bottom] = bot.querySelectorAll("button");
+  check(top.isEqualNode(bottom) && top.getBoundingClientRect().bottom <=
+    bot.elements.namedItem("name").getBoundingClientRect().top, "Long connection");
+  for (const button of [top, bottom]) {
+    bot.elements.botToken.value = "replacement";
+    const data = new FormData(bot, button);
+    check(data.getAll("choice").join() === "SAVE" && data.getAll("provider").join() === "Slack"
+      && data.get("botToken") === "replacement" && !bot.elements.botToken.value, "Bot update");
+  }
+  linked.style.height = "";
+  window.dispatchEvent(new Event("resize"));
+  check(!top.isConnected && bottom.isConnected, "Short connection");
   const provider = form.querySelectorAll("[name=provider]");
   const { botConnection, matrixSession, credential, address } = form.elements;
   const values = name => new FormData(form).getAll(name);
+  const saves = [...form.querySelectorAll('button[value="SAVE"]')];
+  const firstSubmit = () => form.querySelector('button[type="submit"]');
+  const choices = [];
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    choices.push(new FormData(form, event.submitter).getAll("choice").join());
+  });
   check(provider.length === 4 && !values("provider").length, "Initial prompt");
   provider[0].click();
   check(botConnection.length === 3 && botConnection[2].disabled, "Filter after counting");
@@ -68,8 +106,20 @@
   check(botConnection[1].disabled && botConnection[0].checked && credential.required, "Switch");
   provider[2].click();
   check(address.disabled && matrixSession.length === 6 && matrixSession[0].checked, "Matrix");
+  check(firstSubmit().value === "CONNECT" && !firstSubmit().disabled
+    && saves.every(button => button.className === "secondary-action"), "Connect takes priority");
+  for (const button of saves) {
+    button.click();
+    form.elements.matrixPassword.value = "fixture";
+    form.elements.room.value = "!fixture:example.org";
+    button.click();
+    check(!form.elements.matrixPassword.value, "Clear private field after Save");
+  }
+  check(choices.join() === "SAVE,SAVE", "Validate and save without connecting");
   matrixSession[2].click();
   check(values("matrixSession").length === 1 && values("matrixSession")[0] === "", "Manual");
+  check(firstSubmit().value === "SAVE" && saves.every(button => button.className === "primary-action"),
+    "Manual mode restores Save");
   form.reset();
   await Promise.resolve();
   check(!values("provider").length && !values("matrixSession").length

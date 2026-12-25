@@ -20,6 +20,24 @@ from `app.css`. Group related actions in the same order as in comparable views.
 Use specific verbs like **Save changes**. Set destructive actions apart with
 spacing and an explicit label like **Delete template**.
 
+## Save buttons
+
+Assess each independently saved block by its rendered height. Start at the
+first editable fields and expand optional sections. If reaching the bottom
+**Save** requires scrolling in any supported layout, even only on a phone,
+put the same ordinary Save button above the first fields and below the last.
+Keep both buttons even when the block spans several screens. Short blocks
+keep one Save button at the bottom. Never use a sticky Save bar.
+
+Keep consequential actions such as enabling uploads, starting releases,
+approving changes and deleting records beside their confirmations. Leave
+secondary actions where they are. Duplicate only the ordinary Save button.
+
+Give both buttons identical labels, styling and enabled states. Submit the
+same values for that block alone through the same validation, error handling
+and progress flow. Preserve keyboard submission. While a save is pending,
+prevent repeat submissions from either button or the keyboard.
+
 ## Dialogs
 
 Use `aria-labelledby` to make the visible title the dialog's accessible
@@ -143,6 +161,16 @@ and what a user can recover after reopening the page.
 
 ## Check the affected flow
 
+- Check Save placement in a browser at desktop and phone widths in both
+  themes, including expanded sections. Verify the button count per block,
+  compare labels and styling and reach each button without horizontal
+  scrolling. Check that confirmations and secondary actions stay in place.
+- Try each Save button and keyboard submission with valid and invalid input.
+  Inspect the submitted values and verify edits in other blocks stay unsaved.
+  Compare validation, error feedback and progress. Check both buttons while
+  disabled, during a slow save and after recovery. Verify only one save
+  occurs even if you try the other button while waiting. Run relevant
+  controller tests for changed templates.
 - Switch through every tab, including empty panels. At desktop and phone
   widths, check that the top border runs above the tabs and the side borders
   continue down the active panel. Compare the corners and spacing with App

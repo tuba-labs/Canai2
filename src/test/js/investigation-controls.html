@@ -265,6 +265,26 @@
   modal().querySelector(".primary-action").click();
   await until(() => !modal() && document.activeElement === product);
   check(decisions[1].action === "CREATE" && decisions[1].body === "Send now!🔔", "Create reviewed fact");
+  for (const [kind, label] of [["PRODUCT", "Save Product knowledge"], ["LESSON", "Save Lesson"]]) {
+    const approvals = [];
+    const request = knowledgeRequest({ exchange: kind, saveRequest: {
+      kind, category: "UI", summary: "Review first", content: "Details\n".repeat(100)
+    } }, async (route, data) => {
+      approvals.push({ route, ...data });
+      return true;
+    });
+    page.append(request);
+    request.click();
+    const actions = [...modal().querySelectorAll("button")].filter(b => b.textContent === label);
+    check(actions.length === 1 && actions[0].matches("section:has(pre) ~ .chat-actions > button"),
+      "One approval after the proposed text for " + kind);
+    check(!approvals.length && document.activeElement === modal().querySelector("h2"),
+      "Opening a long proposal leaves approval pending");
+    actions[0].click();
+    await until(() => !modal() && document.activeElement === request);
+    check(approvals.length === 1 && approvals[0].route === "knowledge"
+      && approvals[0].exchange === kind && approvals[0].action === "APPROVE", "Explicit approval");
+  }
   const remove = () => confirmInvestigationDeletion({ title: "Project plan", interview: true }, add);
   const decision = remove();
   check(document.activeElement.textContent === "Keep investigation" && modal().textContent.includes("Project plan")

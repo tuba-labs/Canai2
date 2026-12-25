@@ -90,6 +90,9 @@
             <p data-search-description class="settings-note" th:if="${selected != null and selected.overridesDefault}">
               Restoring the app default removes this board’s copy and resumes inheritance.
             </p>
+            <div class="settings-actions settings-actions-top">
+              <button th:replace="~{:: saveDestination}"></button>
+            </div>
             <div class="settings-row">
               <label class="settings-label" for="name">Display name</label>
               <div class="settings-control">
@@ -418,7 +421,7 @@
             </div>
           </section>
           <div class="settings-actions">
-            <button class="primary-action" type="submit" name="choice" value="SAVE"
+            <button th:fragment="saveDestination" class="primary-action" type="submit" name="choice" value="SAVE"
                     th:text="${selected != null and selected.inherited ? 'Save board override' : 'Save destination'}"></button>
             <button class="secondary-action separate-removal" type="submit" disabled
                     th:data-removal="${item.name}" data-keep="Keep destination"

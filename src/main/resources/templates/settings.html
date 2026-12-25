@@ -95,6 +95,9 @@
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <p class="board-form-error" role="alert" th:if="${cacheError}" th:text="${cacheError}"></p>
         <p class="settings-saved" role="status" th:if="${cachingSaved}">Cache intervals saved.</p>
+        <div class="settings-actions settings-actions-top">
+          <button th:replace="~{:: saveCache}"></button>
+        </div>
         <section class="settings-group" aria-labelledby="lifetime-title">
           <h2 id="lifetime-title">Cache lifetimes</h2>
           <p data-search-description class="settings-note">These intervals apply to all boards.
@@ -122,7 +125,7 @@
                This interval also controls compatibility checks.')}"></div>
         </section>
         <div class="settings-actions">
-          <button class="primary-action" type="submit">Save cache intervals</button>
+          <button th:fragment="saveCache" class="primary-action" type="submit">Save cache intervals</button>
         </div>
       </form>
     </section>
@@ -195,6 +198,9 @@
             th:unless="${#lists.isEmpty(pricingOptions)}" th:action="@{/settings/pricing}"
             th:attr="data-suggest=@{/settings/pricing/suggest}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <div class="settings-actions settings-actions-top">
+          <button th:replace="~{:: savePricing}"></button>
+        </div>
         <section class="settings-group" aria-labelledby="pricing-title">
           <h2 id="pricing-title">Model pricing</h2>
           <div class="settings-row">
@@ -243,7 +249,7 @@
           </div>
         </section>
         <div class="settings-actions">
-          <button class="primary-action" type="submit">Save pricing</button>
+          <button th:fragment="savePricing" class="primary-action" type="submit">Save pricing</button>
         </div>
       </form>
     </section>

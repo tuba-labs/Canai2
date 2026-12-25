@@ -37,6 +37,9 @@
             <h2 id="editor" th:text="${selected == null ? 'New session' : 'Edit session'}"></h2>
             <a th:if="${selected != null}" th:href="${path}">Add session</a>
           </div>
+          <div class="settings-actions settings-actions-top">
+            <button th:replace="~{:: saveSession}"></button>
+          </div>
           <div class="settings-row">
             <label class="settings-label" for="name">Session name</label>
             <div class="settings-control">
@@ -117,7 +120,7 @@
           </div>
         </section>
         <div class="settings-actions">
-          <button class="primary-action" type="submit" name="choice"
+          <button th:fragment="saveSession" class="primary-action" type="submit" name="choice"
                   th:value="${selected == null ? 'CREATE' : 'UPDATE'}">Save session</button>
         </div>
       </form>

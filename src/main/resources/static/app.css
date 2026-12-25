@@ -2971,7 +2971,6 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
 .prompt-settings summary { cursor: pointer; padding-block: .37rem; }
 .prompt-settings .settings-editor + .settings-group { border-top: 1px solid var(--line); }
 .permissions-page:not(.board-settings-page) { max-inline-size: 1040px; margin-inline: auto; }
-#save-yolo:disabled { opacity: .6; cursor: default; background: var(--green); }
 .permission-preview > div, .permission-row dd { padding-block: .37rem; margin: 0; }
 .permission-preview :is(span, a) + a, .permission-links a { margin-inline-start: .75rem; }
 .permission-row dd { max-width: 65rem; overflow-wrap: anywhere; }
@@ -3202,6 +3201,7 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   gap: .5rem;
   padding-block: .75rem;
 }
+.settings-actions-top { border-top: 0; padding-bottom: 0; }
 .settings-pane .board-form-error { margin-top: .85rem; }
 .settings-saved {
   margin: .85rem 0 0;
@@ -3851,6 +3851,7 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   resize: vertical;
 }
 .ticket-feedback-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.ticket-feedback-actions + .interview-comment { margin-block-start: .45rem; }
 .ticket-invalid-reply .ticket-feedback-actions { margin-block-start: .6rem; }
 .ticket-feedback-actions button[aria-pressed="true"] {
   border-color: var(--green);

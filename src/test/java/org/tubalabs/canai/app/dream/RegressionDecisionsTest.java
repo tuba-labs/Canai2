@@ -184,6 +184,10 @@ class RegressionDecisionsTest {
     final String chat = mvc.perform(get(draft).session(session)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
     assertThat(chat).contains("Dreaming · " + saved().finding().summary(), "#review-" + review)
+        .containsSubsequence("id=\"regression-context\"", "Approved requirement", REQUIREMENT,
+            "Evidence", EVIDENCE, "src/Board.java", "id=\"composer\"")
+        .containsPattern("id=\"chat-message\"[^>]*></textarea>");
+    assertThat(chat.substring(chat.indexOf("id=\"composer\"")))
         .doesNotContain(REQUIREMENT, EVIDENCE, "src/Board.java");
     assertThat(reports.investigation(board, run, review).snapshot().evidence())
         .contains(REQUIREMENT, EVIDENCE, "src/Board.java");

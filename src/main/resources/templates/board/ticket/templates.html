@@ -45,6 +45,9 @@
         <p class="field-error" role="alert" th:if="${templateField != null}"
            th:attr="data-error-for=${templateField == 'categoryIds' ? 'include-categories' : templateField}"
            th:text="${templateError}"></p>
+        <div class="settings-actions settings-actions-top">
+          <button th:replace="~{:: saveTemplate}"></button>
+        </div>
         <div class="settings-group">
           <label class="settings-row">
             <span class="settings-label">Template name</span>
@@ -249,7 +252,7 @@
           </div>
         </section>
         <div class="settings-actions">
-          <button type="submit" class="primary-action">Save template</button>
+          <button th:fragment="saveTemplate" type="submit" class="primary-action">Save template</button>
           <button th:if="${templateId != null}" class="secondary-action separate-removal"
                   type="submit" formnovalidate disabled data-delete-template
                   th:formaction="@{/r/{id}/ticket-templates/delete(id=${board.id})}">Delete template</button>

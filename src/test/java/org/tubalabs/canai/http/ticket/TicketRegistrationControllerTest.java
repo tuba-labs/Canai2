@@ -278,8 +278,8 @@ class TicketRegistrationControllerTest {
     final MvcResult editor = mvc.perform(get(location).session(
         (MockHttpSession) filled.getRequest().getSession())).andExpect(status().isOk()).andReturn();
     assertThat(editor.getResponse().getContentAsString()).contains("In view at /settings",
-        "Change [] at /settings", "Open /settings and reload /settings",
-        ">Register ticket</button>");
+        "Change [] at /settings", "Open /settings and reload /settings")
+        .containsOnlyOnce(">Register ticket</button>").doesNotContain(">Save changes</button>");
     mvc.perform(withToken(post("/r/views/tickets"), editor).param("title", "In view at /settings")
         .param("description", "Edited /settings").param("priority", "LOW")
         .param("implementationEngine.harness", "codex").param("designEngine.harness", "codex"))
@@ -464,9 +464,11 @@ class TicketRegistrationControllerTest {
         "data-tab=\"ticket-templates\"", "href=\"" + catalog + "\"", ">Ticket templates</a>",
         "data-tab=\"prompts\"");
     final MvcResult empty = mvc.perform(get(catalog)).andExpect(status().isOk()).andReturn();
+    final String save = "<button type=\"submit\" class=\"primary-action\">Save template</button>";
     assertThat(empty.getResponse().getContentAsString()).containsSubsequence(
         "data-active-tab=\"ticket-templates\"", "data-settings-panel=\"ticket-templates\"",
-        "New template", "Save template");
+        "New template", "id=\"template-editor\"", save, "name=\"templateName\"",
+        "name=\"resource\"", save, "</form>").doesNotContain("data-delete-template");
     mvc.perform(category(empty, "presets").param("name", "Build")).andExpect(status().isOk());
     final MvcResult result = mvc.perform(withToken(post(catalog), empty)
         .param("templateName", "Builders").param("included", "categoryIds")
@@ -474,6 +476,11 @@ class TicketRegistrationControllerTest {
         .andExpect(status().is3xxRedirection()).andReturn();
     final String location = result.getResponse().getRedirectedUrl();
     final MvcResult saved = mvc.perform(get(location)).andExpect(status().isOk()).andReturn();
+    final String editor = saved.getResponse().getContentAsString();
+    assertThat(editor).containsSubsequence("id=\"template-editor\"", save, "name=\"templateName\"",
+        "name=\"resource\"", save, "data-delete-template", catalog + "/delete", "</form>")
+        .containsOnlyOnce("data-delete-template");
+    assertThat(editor.split(save, -1)).hasSize(3);
     final String id = saved.getModelAndView().getModel().get("templateId").toString();
     mvc.perform(get(home)).andExpect(content().string(containsString("ticket-template-menu")))
         .andExpect(content().string(containsString("tickets/new?template=" + id)));
@@ -3780,8 +3787,10 @@ class TicketRegistrationControllerTest {
 
   @Test
   void retainsPricedDreamingExchangesAfterArchival(@Autowired MockMvc mvc,
-      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired ModelPricingService pricing) throws Exception {
     registerBoard("nightly", "Dreaming costs", true);
+    pricing.save(new ModelPricingDbo("codex", "gpt-6.3-astra", "8", "0.40", "40"));
     final TicketGitRepoStorage store = all.forBoard(boards.find("nightly").orElseThrow());
     final EngineChoice engine = new EngineChoice("codex", new AIModel("gpt-6.3-astra"),
         AIEffort.HIGH);
@@ -3801,6 +3810,7 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Dreaming")))
         .andExpect(content().string(containsString("1,100,000 tokens")))
+        .andExpect(content().string(containsString("Saved pricing")))
         .andExpect(content().string(containsString("$5.92")));
     mvc.perform(get(path + "/" + request.id())).andExpect(status().isOk())
         .andExpect(content().string(containsString("Reviewed files")));
@@ -4069,7 +4079,9 @@ class TicketRegistrationControllerTest {
         .contains("Ready for RC warnings", "Manual testing is incomplete", ticket.title())
         .containsPattern("<button[^>]*class=\"secondary-action\"[^>]*>Save draft</button>")
         .containsPattern("<button[^>]*class=\"primary-action\"[^>]*>Start release</button>")
-        .containsSubsequence(">Save draft</button>", ">Start release</button>")
+        .containsSubsequence("id=\"ticket-editor\"", ">Save draft</button>", "name=\"commitId\"",
+            "name=\"tagName\"", ">Save draft</button>", ">Start release</button>", "</form>")
+        .containsOnlyOnce(">Start release</button>")
         .doesNotContain("Resolve these tickets", "Ready for history")
         .doesNotContainPattern("<button[^>]*disabled[^>]*>Start release");
     final MvcResult saved = mvc.perform(releaseSubmit(page, path).param("commitId", head)
@@ -4150,6 +4162,8 @@ class TicketRegistrationControllerTest {
     final MvcResult edit = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
     assertThat(edit.getResponse().getContentAsString())
         .containsPattern("<button[^>]*class=\"primary-action\"[^>]*>Save changes</button>")
+        .containsSubsequence("id=\"ticket-editor\"", ">Save changes</button>", "name=\"commitId\"",
+            "name=\"tagName\"", ">Save changes</button>", "</form>")
         .doesNotContain(">Start release</button>", ">Save draft</button>");
     mvc.perform(withToken(post(detail + "/release-candidate/edit"), edit).param("version", "1")
             .param("commitId", commit).param("targetBranch", "stable").param("tagName", "v1.3"))
@@ -4545,9 +4559,13 @@ class TicketRegistrationControllerTest {
         TicketPriority.LOW, false, engine, engine)).id();
     final String path = "/r/editor/tickets/" + id.value();
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Save changes")))
         .andExpect(content().string(containsString("canai/" + id.value() + "_")))
         .andExpect(content().string(containsString("Original goal"))).andReturn();
+    assertThat(page.getResponse().getContentAsString())
+        .containsSubsequence("id=\"ticket-editor\"", ">Save changes</button>",
+            "id=\"ticket-title\"", "name=\"ready\"", ">Save changes</button>",
+            "id=\"ticket-rewrite\"", "</form>")
+        .containsOnlyOnce("id=\"ticket-rewrite\"").doesNotContain(">Register ticket</button>");
     assertThat(page.getResponse().getContentAsString()).containsSubsequence(
         "data-markdown-toolbar", "aria-controls=\"ticket-description-preview\"",
         "id=\"ticket-description\"", "name=\"description\"", "**Draft**</textarea>",
@@ -5047,8 +5065,9 @@ class TicketRegistrationControllerTest {
       offset = html.indexOf("</form>", start);
       assertThat(html.substring(start, offset)).containsSubsequence(
           markdown.render(question.question()), advice + question.id(), "Ask AI", "</details>",
-          "action=\"" + questionPath + question.id() + "\"", "Comment (optional)",
-          "name=\"comment\"", "name=\"answer\"")
+          "action=\"" + questionPath + question.id() + "\"", "Save answer", "Comment (optional)",
+          "name=\"comment\"", "name=\"answer\"", "Save answer", "Skip question")
+          .containsOnlyOnce("Skip question")
           .containsPattern("<textarea[^>]*id=\"answer-" + question.id()
               + "\"[^>]*>\\s*</textarea>");
     }
@@ -5062,8 +5081,14 @@ class TicketRegistrationControllerTest {
     assertThat(store.inputQuestions().list(running.id(), round.id()).getFirst().answer())
         .contains(evidenceAnswer);
     assertThat(store.inputQuestions().list(running.id(), round.id()).getLast().answer()).isEmpty();
-    mvc.perform(get(ticket)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("2 questions are blocking this ticket.")));
+    final String partial = mvc.perform(get(ticket)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("2 questions are blocking this ticket.")))
+        .andReturn().getResponse().getContentAsString();
+    final int saved = partial.indexOf("action=\"" + first + "\"");
+    assertThat(partial.substring(saved, partial.indexOf("</form>", saved)))
+        .containsSubsequence("Update answer", "name=\"comment\"", "name=\"answer\"",
+            "example.csv", "Update answer", "Answer saved")
+        .doesNotContain("Skip question", "Save answer");
     mvc.perform(get("/r/interview/"))
         .andExpect(content().string(containsString("Interview - Questions (1/3)")))
         .andExpect(content().string(containsString(blocker)))
