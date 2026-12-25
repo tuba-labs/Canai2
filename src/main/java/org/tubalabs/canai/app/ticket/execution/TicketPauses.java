@@ -27,11 +27,11 @@ public final class TicketPauses {
       Optional<TicketAgentTurn> managed) {
     // Leave single-use approvals, corrections and cleanup to their own recovery paths.
     if (request.correctionOf().isEmpty() && switch (request.type()) {
-      case DESIGN, TEST_FEATURE, IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
-          REVERT, REVERT_RESUME, DREAMING, CODE_HEALTH, YOLO_PLAN, MAINTENANCE_PLAN,
-          MAINTENANCE_VERIFY -> true;
-      default -> false;
-    }) {
+        case DESIGN, TEST_FEATURE, IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+            REVERT, REVERT_RESUME, DREAMING, CODE_HEALTH, YOLO_PLAN, MAINTENANCE_PLAN,
+            MAINTENANCE_VERIFY -> true;
+        default -> false;
+      }) {
       final boolean stopping = managed.flatMap(TicketAgentTurn::pending)
           .filter(agent -> agent.stopping()).isPresent();
       if (stopping) {
