@@ -1872,7 +1872,8 @@ details.dependency-review { margin-block: .6rem; }
   --settings-inset: clamp(.8rem, 2vw, 1.4rem);
   --settings-label-width: clamp(8rem, 19vw, 15rem);
   --settings-gap: clamp(.6rem, 1.5vw, 1.2rem);
-  padding-block: clamp(1rem, 2vw, 1.65rem);
+  --settings-padding: clamp(1rem, 2vw, 1.65rem);
+  padding-block: var(--settings-padding);
 }
 
 .app-settings, .board-settings-page, .ticket-registration {
@@ -3237,6 +3238,11 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
 .markdown-preview .markdown-content:empty::before { content: "Preview appears here."; color: var(--muted); }
 
 .ticket-registration { --settings-label-width: 8rem; }
+/* Keep the space above the back link out of the sticky tab offset. */
+.ticket-registration:has(> .ticket-views) { padding-block-start: 0; }
+.ticket-registration:has(> .ticket-views) > .board-back-link {
+  margin-block-start: var(--settings-padding);
+}
 .release-candidate { --settings-width: 44rem; }
 .template-input { max-inline-size: 44rem; margin-inline: auto; overflow-wrap: anywhere; }
 .template-input .settings-note { margin-bottom: .7rem; }
