@@ -11,8 +11,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.tubalabs.canai.board.BoardSettingsDbo;
-import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
-import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -59,8 +57,6 @@ abstract class BoardPromptFixture extends TicketRepositoryFixture {
         checkout.resolve(CanaiDirectory.NAME).resolve("prompts"), Origin.BOARD, appTemplates::get);
     return new BoardPromptService(templates, catalog, contracts,
         new HarnessRegistry(List.of(harness)), () -> store, () -> memories,
-        () -> settings, clock,
-        () -> KnowledgeVersion.capture(checkout, KnowledgeSnapshot.of(memories, List.of()),
-            memories.listCategories(), java.util.Map.of()));
+        () -> settings, clock, () -> memories.current());
   }
 }

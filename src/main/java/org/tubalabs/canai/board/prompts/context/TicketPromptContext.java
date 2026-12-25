@@ -52,15 +52,29 @@ public final class TicketPromptContext {
   }
 
   public Map<String, String> values(List<String> names) {
-    return values(names, false);
+    return values(names, false, false);
   }
 
-  public Map<String, String> values(List<String> names, boolean goalsInContract) {
+  public Map<String, String> values(List<String> names, boolean goalsInContract,
+      boolean groupKnowledge) {
     if (goalsInContract) {
       context.goalsInContract();
     }
     final Map<String, String> rendered = new HashMap<>();
-    names.forEach(name -> rendered.put(name, context.render(name)));
+    if (groupKnowledge && names.contains("fullTicket")) {
+      final boolean guided = names.contains("categoryInstructions");
+      final String guidance = CategoryGuidance.render(guided
+          ? sections.section("categoryInstructions") : PromptYaml.NODES.arrayNode(),
+          sections.entries());
+      final String ticket = context.ticketWithoutKnowledge();
+      if (guided) {
+        rendered.put("fullTicket", ticket);
+        rendered.put("categoryInstructions", guidance);
+      } else {
+        rendered.put("fullTicket", guidance.isEmpty() ? ticket : ticket + "\n" + guidance + "\n");
+      }
+    }
+    names.forEach(name -> rendered.computeIfAbsent(name, context::render));
     return rendered;
   }
 
