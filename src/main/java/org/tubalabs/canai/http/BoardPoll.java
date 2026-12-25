@@ -23,7 +23,7 @@ class BoardPoll {
       "investigationProgress", "interviewUsage", "investigationCosts", "investigationError",
       "appPromptUpdate", "boardPromptUpdate", "ticketDataStale", "pendingCount", "deployment",
       "ticketTemplates", "autoHideNeedsInput", "autoHideRunning", "quickRegister", "quickYolo",
-      "quickReady");
+      "quickReady", "showDeployNow");
   private final Map<String, View> recent = new LinkedHashMap<>();
 
   synchronized void prepare(HttpServletRequest request, HttpServletResponse response,

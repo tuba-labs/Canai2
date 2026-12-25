@@ -28,6 +28,10 @@ public class TestDeployment {
   private final RestartAdmission admission;
   private Optional<Status> last = Optional.empty();
 
+  public boolean showDeployNow(BoardBaseDbo board) {
+    return applications.showDeployNow(board);
+  }
+
   public Optional<Status> display(BoardBaseDbo board, Optional<String> branch) {
     return applications.display(board, branch).or(() -> managed(board, branch));
   }

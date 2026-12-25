@@ -9,7 +9,10 @@
    is 60 minutes, independent of the stage hook timeout. For manual deployment
    leave **Schedule** off. For automatic checks choose **At an interval**
    (1 minute to 24 hours) or **Daily** (for example, 02:02 in the server time zone).
-3. Save deployments and hooks. **Deploy now** in **Ready for RC** runs the saved
+3. Leave **Show Deploy now in Ready for RC** checked to show the cloud upload
+   icon on the board. Clearing it hides the button and keeps the schedule and
+   deployment status intact. Save deployments and hooks.
+4. **Deploy now** in **Ready for RC** runs the saved
    command on the latest testing commit, even with no tickets or an unchanged
    revision. A manual run and a scheduled check share one slot per board.
    Scheduling starts off. While enabled, it suspends

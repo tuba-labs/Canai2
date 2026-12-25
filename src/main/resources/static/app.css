@@ -615,7 +615,7 @@ h1 {
   font-size: .9rem;
 }
 
-.primary-action, .secondary-action, #deploy-now {
+.primary-action, .secondary-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -634,8 +634,8 @@ h1 {
 
 .primary-action { color: var(--surface); background: var(--green); }
 .primary-action:hover:not(:disabled) { background: var(--primary-hover, light-dark(#183e32, #a8edcf)); }
-.secondary-action, #deploy-now { border-color: var(--control-line); background: var(--surface); }
-.secondary-action:hover:not(:disabled), #deploy-now:hover:enabled { background: var(--selected); }
+.secondary-action { border-color: var(--control-line); background: var(--surface); }
+.secondary-action:hover:not(:disabled) { background: var(--selected); }
 :is(.primary-action, .secondary-action):disabled { cursor: default; opacity: .6; }
 :is(.primary-action, .secondary-action)[hidden] { display: none; }
 
@@ -1419,9 +1419,8 @@ details .context-filters { margin-top: .65rem; }
   border-bottom: 1px solid var(--line);
 }
 .lane-toolbar [hidden] { display: none; }
-#deploy-now { color: var(--green); }
-#deploy-now:disabled { background: transparent; color: var(--muted); cursor: default; }
 #deployment-status { flex-basis: 100%; color: var(--muted); font-size: .85rem; }
+#deployment-status:empty { display: none; }
 .lane-icon {
   display: grid;
   place-items: center;

@@ -1234,14 +1234,18 @@ class BoardSettingsControllerTest {
     final String path = BOARD_SETTINGS + "/hooks";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Application test deployments")))
+        .andExpect(model().attribute("showDeployNow", true))
         .andExpect(content().string(containsString("min=\"1\" max=\"1440\""))).andReturn();
     mvc.perform(submit(page, path).param("deploymentMode", "OFF")
             .param("deploymentCommand", "sh deploy.sh").param("deploymentTimeout", "23"))
         .andExpect(redirectedUrl(path));
     assertThat(hooks.load(board).deployment()).isEqualTo(
         new DeploymentSettingsDbo(Mode.OFF, 10, "02:00", 23, "sh deploy.sh"));
-    mvc.perform(submit(page, path).param("deploymentMode", "OFF")
-            .param("deploymentCommand", "run ${ticket.id}")).andExpect(status().isBadRequest());
+    mvc.perform(get(path)).andExpect(model().attribute("showDeployNow", false));
+    mvc.perform(submit(page, path).param("deploymentMode", "OFF").param("showDeployNow", "true")
+            .param("deploymentCommand", "run ${ticket.id}")).andExpect(status().isBadRequest())
+        .andExpect(model().attribute("showDeployNow", true));
+    assertThat(hooks.load(board).hideDeployNow()).isTrue();
     mvc.perform(submit(page, path).param("deploymentMode", "OFF")
             .param("deploymentTimeout", "60").param("deploymentCommand", ""))
         .andExpect(redirectedUrl(path));
@@ -1253,10 +1257,12 @@ class BoardSettingsControllerTest {
           Mode.INTERVAL, Integer.parseInt(minutes), "02:00", 60, "build"));
     }
     mvc.perform(submit(page, path).param("deploymentMode", "DAILY")
+            .param("showDeployNow", "true")
             .param("deploymentTime", "02:02").param("deploymentCommand", "publish")
             .param("enabled-BEGIN_MANUAL_TEST", "true").param("command-BEGIN_MANUAL_TEST", "old"))
         .andExpect(redirectedUrl(path));
-    mvc.perform(get(path)).andExpect(content().string(containsString("value=\"02:02\"")));
+    mvc.perform(get(path)).andExpect(content().string(containsString("value=\"02:02\"")))
+        .andExpect(model().attribute("showDeployNow", true));
     for (final String minutes : List.of("0", "1441", "5.5")) {
       mvc.perform(submit(page, path).param("deploymentMode", "INTERVAL")
               .param("deploymentInterval", minutes)).andExpect(status().isBadRequest())
