@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Add optional Codex project trust when connecting and managing boards</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T23:24:46.122763900Z">25 Dec 2026 · 23:24 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Add optional Codex project trust when connecting and managing boards</h1>
+    <div class="meta">
+      <span>CA-261225-W635EE</span>
+      <a href="CA-261225-W635EE-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>You can now trust a repository in Codex when connecting a board. The checkbox starts unchecked, so existing trust settings remain untouched unless you opt in.</p>
+      <p>Open Board settings and find Codex project trust beside Codex MCP to review, grant or revoke trust. Your choice applies locally to the source checkout and current and future ticket workspaces.</p>
+      <p>Trust allows repository-defined MCP servers, hooks, rules and other Codex configuration. Hooks can execute commands, so only trust repositories you consider safe. Canai-managed MCP access continues to work without project trust.</p>
+      
+      <figure>
+        <a href="CA-261225-W635EE-1-0.png">
+          <img src="CA-261225-W635EE-1-0.png" alt="Connect board form in dark mode with the optional Codex trust checkbox unchecked and its safety explanation.">
+        </a>
+        <figcaption>Connect board form in dark mode with the optional Codex trust checkbox unchecked and its safety explanation.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261225-W635EE-1-1.png">
+          <img src="CA-261225-W635EE-1-1.png" alt="Board settings showing active Codex project trust and the Revoke board trust button beside the separate MCP installation settings.">
+        </a>
+        <figcaption>Board settings showing active Codex project trust and the Revoke board trust button beside the separate MCP installation settings.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T23:24:44.341576800Z">25 Dec 2026 · 23:24 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The Connect board form displays an unchecked Trust this repository in Codex checkbox by default.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Connecting a board without selecting trust leaves existing Codex trust settings unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Connecting with trust selected makes the board&#39;s source checkout trusted in Codex.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Board settings displays the current trust state near Codex MCP for an existing board.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Granting trust through Board settings applies it to the source checkout and all existing ticket workspaces belonging to that board.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Newly created and reused ticket workspaces inherit the board&#39;s enabled trust decision.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Revoking trust removes only board-managed trust from the source checkout and existing ticket workspaces.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ticket workspaces created or reused after revocation receive no automatic trust from the board.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Both controls explain that trust enables repository-defined MCP servers, hooks, rules and other Codex configuration, warn that hooks can execute commands and advise users to trust only safe repositories.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Both controls explain that Canai-managed MCP access works without project trust.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The existing MCP installation action remains separate from the trust control.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Codex can load repository-defined MCP configuration from a trusted fixture checkout.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Canai-managed MCP access continues to work with project trust disabled.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Changing trust preserves unrelated Codex settings and other boards&#39; trust decisions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Trust changes remain local to the machine and create no repository commits or published configuration changes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Changing project trust leaves sandbox restrictions and approval policies unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The repository map remains labelled as untrusted data even when Codex trusts the project.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A failed trust update displays an actionable error without exposing credentials or reporting success.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
