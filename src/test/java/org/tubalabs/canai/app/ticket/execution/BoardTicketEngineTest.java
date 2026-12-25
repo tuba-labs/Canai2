@@ -1079,7 +1079,7 @@ class BoardTicketEngineTest {
     final TicketId id = implementationTicket(store);
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
-      assertThat(request.prompt()).contains("git push origin", "testingCommit")
+      assertThat(request.prompt()).contains("Push the merge commit to testing", "testingCommit")
           .doesNotContain("refresh_testing", "publish_testing");
       final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
       assertThat(testing.invoke(board, exchange, Optional.empty(), Optional.empty(),
@@ -1189,7 +1189,7 @@ class BoardTicketEngineTest {
       final int item = turns.incrementAndGet();
       assertThat(request.prompt()).doesNotContain("refresh_testing", "publish_testing");
       if (item == 3) {
-        assertThat(request.prompt()).contains("git push origin");
+        assertThat(request.prompt()).contains("Push the merge commit to testing");
         return completed(reviewed(published(SUPPORTED, HEAD), SOURCE, BASE));
       }
       assertThat(request.prompt()).contains("sequential-v3", "Current item " + item);

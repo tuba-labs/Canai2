@@ -40,6 +40,17 @@ public final class ResponseContract {
   }
 
   public String description() {
+    final String shape = compactSchema();
+    final JsonNode fields = requirements.at("/oneOf/0/properties");
+    if (fields.has("testingCommit") && fields.has("source") && fields.has("target")) {
+      return shape + "\nFull commit IDs: source = merged ticket tip, "
+          + "target = pre-merge testing tip (first parent), testingCommit = published merge.";
+    }
+    return shape;
+  }
+
+  // Saved prompts before the Git field definitions have the same complete shape.
+  String compactSchema() {
     return ReplyDescription.describe(requirements);
   }
 

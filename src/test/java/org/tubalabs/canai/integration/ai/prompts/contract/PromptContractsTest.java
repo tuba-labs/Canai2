@@ -535,6 +535,22 @@ class PromptContractsTest {
   }
 
   @Test
+  void publicationContractsExplainTheCommitsAndRecoverEarlierCompactReplies() {
+    final Map<UUID, String> goals = Map.of(UUID.randomUUID(), "Open settings");
+    for (final ResponseContract contract : List.of(contract(ReplyKind.IMPLEMENTATION),
+        contracts.forGoals(ReplyKind.IMPLEMENTATION, goals))) {
+      final String description = contract.description();
+      assertThat(description).endsWith("Full commit IDs: source = merged ticket tip, "
+          + "target = pre-merge testing tip (first parent), testingCommit = published merge.");
+      final String previous = description.substring(0, description.lastIndexOf('\n'));
+      final String header = "## Final reply (" + contract.version() + ")\n";
+      assertThat(contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, header + previous).schema())
+          .isEqualTo(contract.schema());
+    }
+    assertThat(contracts.sequential().description()).doesNotContain("Full commit IDs");
+  }
+
+  @Test
   void compactChoicesRecoverIdenticalMultilineDescriptionsIndependently() throws IOException {
     final String text = "Repeat \"this\".\n## Final reply (implementation-v10)";
     final Map<UUID, String> goals = Map.of(UUID.randomUUID(), text, UUID.randomUUID(), text);

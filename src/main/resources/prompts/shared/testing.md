@@ -1,7 +1,6 @@
 ## Git
-Canai prepared the ticket branch here. Use Git here. Preserve unrelated work and board data.
-Before resuming or retrying any uncertain push, check remote history. If already published,
+Overrides prior testing tool guidance.
+Preserve unrelated work and board data. Commit on the prepared ticket branch with
+descriptive messages explaining what changed and why. Finish with that branch checked out.
+On resume and before retrying an uncertain push, check remote history. If published,
 report actual commits without pushing again.
-Commit on the ticket branch (source). Fetch origin. In a temporary worktree at the latest
-testing tip (target), merge source --no-ff with testing first parent. Resolve conflicts and
-verify combined changes, reusing applicable checks. Use a normal push only.
