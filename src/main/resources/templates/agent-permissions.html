@@ -105,6 +105,9 @@
           <input type="hidden" name="settingsToken" th:value="${settingsToken}">
           <input type="hidden" name="type" th:value="${activity}">
           <p class="settings-saved" role="status" th:if="${yoloSaved}">YOLO settings saved.</p>
+          <div class="settings-actions settings-actions-top">
+            <button th:replace="~{:: saveYolo}"></button>
+          </div>
           <div class="settings-row">
             <label class="settings-label" for="yolo-enabled">Enable YOLO</label>
             <div>
@@ -141,7 +144,7 @@
             </div>
           </div>
           <div class="settings-actions">
-            <button class="primary-action" type="submit" id="save-yolo" disabled>Save YOLO settings</button>
+            <button th:fragment="saveYolo" class="primary-action save-yolo" type="submit" disabled>Save YOLO settings</button>
           </div>
           <script type="module" th:src="@{/yolo-settings.js}"></script>
         </th:block>

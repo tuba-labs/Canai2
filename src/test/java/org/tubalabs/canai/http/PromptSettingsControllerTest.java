@@ -202,12 +202,17 @@ class PromptSettingsControllerTest {
         "Anyone with board access", "server account", "restart the server", "canai-logs branch")
         .doesNotContain("client certificate", "confidential-repository", "Private template",
             runtime.toString());
+    final String save = "Save YOLO settings";
+    assertThat(guide.split(save, -1)).hasSize(3);
+    assertThat(guide).containsSubsequence("name=\"settingsToken\"", save, "id=\"yolo-enabled\"",
+            "id=\"yolo-planning\"", save, "</form>")
+        .containsOnlyOnce("name=\"settingsToken\"");
     assertThat(page(mvc, board + "/permissions", PromptType.DESIGN))
         .contains("outside the repository", "id=\"yolo-enabled\"", "id=\"yolo-planning\"")
         .doesNotContain("Private template");
     assertThat(page(mvc, "/settings/permissions", PromptType.YOLO_PLAN))
         .contains("href=\"/r/studio/settings/permissions#yolo-title\"")
-        .doesNotContain("id=\"yolo-enabled\"", "id=\"yolo-planning\"");
+        .doesNotContain("id=\"yolo-enabled\"", "id=\"yolo-planning\"", "Save YOLO settings");
     assertThat(page(mvc, board + "/permissions", PromptType.DREAMING))
         .contains("href=\"/r/studio/settings#dreaming\"");
     assertThat(local).hasContent(policy);

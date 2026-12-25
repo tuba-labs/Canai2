@@ -1,11 +1,12 @@
 const enabled = document.getElementById("yolo-enabled");
 const planning = document.getElementById("yolo-planning");
-const save = document.getElementById("save-yolo");
+const saves = enabled.form.querySelectorAll(".save-yolo");
 
 function update() {
   planning.disabled = !enabled.checked;
-  save.disabled = enabled.checked === enabled.defaultChecked
+  const unchanged = enabled.checked === enabled.defaultChecked
       && (planning.disabled || planning.checked === planning.defaultChecked);
+  for (const save of saves) save.disabled = unchanged;
 }
 
 for (const field of [enabled, planning]) {

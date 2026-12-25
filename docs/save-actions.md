@@ -42,7 +42,9 @@ and pinned settings tabs left 696 pixels. These are observations, not breakpoint
   beyond the available 472 pixels. Keep Reset limit beside the bottom Save.
   Codebase Memory has a separate Enable or Disable action.
 - Dreaming (431 pixels on the compact phone) and YOLO settings (348) fit in
-  the demo. YOLO uses a dirty-state check.
+  portrait. At 568 × 320, YOLO settings needed 272 pixels with only 150
+  available. Both Save buttons stay disabled until settings change. Saving
+  preferences grants no execution approval. App Agent permissions is read-only.
 - The prompt override field through Save measured 296 pixels on the compact phone.
   Bundled comparisons above the editor and answer examples after the form do not
   count. Check updated overrides with extra choices before changing placement.
