@@ -18,6 +18,24 @@ public final class RunCounters {
   private TokenUsage previous;
   private long failures;
   private RunCounters server;
+  private volatile int repositoryBytes = -1;
+  private volatile int instructionBytes;
+
+  public void instructionBytes(int bytes) {
+    instructionBytes = bytes;
+  }
+
+  public int instructionBytes() {
+    return instructionBytes;
+  }
+
+  public void repositoryBytes(int bytes) {
+    repositoryBytes = bytes;
+  }
+
+  public int repositoryBytes() {
+    return repositoryBytes;
+  }
 
   public synchronized void connect(RunCounters server) {
     this.server = server;

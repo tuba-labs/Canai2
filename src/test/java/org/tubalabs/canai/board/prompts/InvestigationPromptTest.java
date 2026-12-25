@@ -88,7 +88,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
     final String resumed = ask(Status.COMPLETED, "UI");
     assertThat(first).contains("First guidance.");
     assertThat(resumed).doesNotContain("First guidance.");
-    assertThat(List.of(first, resumed)).allSatisfy(text -> assertThat(text)
+    assertThat(List.of(first, resumed)).allSatisfy(text -> assertThat(text.replaceAll("\\s+", " "))
         .contains("Product knowledge (PRODUCT)", "Lessons (LESSON) are advisory",
             "Default to no Lesson", "Keep useful explanations in answer",
             "Omit saveRequest when neither kind qualifies", "The user decides.",
@@ -104,8 +104,8 @@ class InvestigationPromptTest extends BoardPromptFixture {
     for (final boolean resume : List.of(false, true)) {
       final RenderedPrompt prompt = prompts.discussion(input, ChatTools.BOARD, resume, false,
           Optional.empty());
-      assertThat(prompt.text()).contains("Removing a redundant Title field alone cannot justify "
-          + "a rule for all persisted fields.", input.message());
+      assertThat(prompt.text()).contains("Never infer a broader requirement "
+          + "from a specific decision without supporting evidence.", input.message());
       assertThat(prompt.validateReply("""
           {"answer":"This decision only concerns Title."}
           """)).isEqualTo(new PromptReply.Answer("This decision only concerns Title."));
@@ -128,7 +128,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
       final RenderedPrompt prompt = prompts.discussion(input, access, resume, false,
           Optional.empty());
       assertThat(prompt.text())
-          .contains("DISCUSSION", "fileId", prompt.contract().schema())
+          .contains("DISCUSSION", "fileId", prompt.contract().description())
           .doesNotContain("base64", "inline files");
       assertThat(prompt.text()).doesNotContain("saveRequest", "stage_knowledge",
           "proposedProductKnowledge", "Reason for removal",

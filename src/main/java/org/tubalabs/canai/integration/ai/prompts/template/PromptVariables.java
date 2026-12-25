@@ -7,6 +7,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 /** Names in the prompt format. Dotted selections access explicitly published fields. */
 public final class PromptVariables {
+  public static final String WARMED = "warmedRepositoryContext";
   public static final String COMMON_INSTRUCTIONS = "commonInstructions";
   public static final List<String> TICKET_FIELDS = ticketFields(List.of());
   public static final List<String> FULL_TICKET_FIELDS = ticketFields(
@@ -14,7 +15,7 @@ public final class PromptVariables {
   public static final List<String> BRANCH_VARIABLES = List.of("testingBranch", "deploymentBranch");
   private static final List<String> TICKET_VARIABLES = ticketVariables();
   private static final List<String> GUIDED_VARIABLES = Stream.concat(
-      Stream.of(COMMON_INSTRUCTIONS), TICKET_VARIABLES.stream()).toList();
+      Stream.of(COMMON_INSTRUCTIONS, WARMED), TICKET_VARIABLES.stream()).toList();
   private static final List<String> CATEGORY_VARIABLES = List.of("categoryText", "allCategories");
 
   private PromptVariables() {
@@ -35,7 +36,10 @@ public final class PromptVariables {
       case CODE_HEALTH, DREAMING, DREAM_UPDATE -> List.of("dreamEvidence", "maxFactCharacters");
       case FACT_REWRITE -> List.of("entryText", "maxFactCharacters");
       case KNOWLEDGE_AUDIT -> List.of("auditEntries", "maxFactCharacters");
-      case INVESTIGATION, INVESTIGATION_INTERVIEW ->
+      case COMMON_INSTRUCTIONS -> Stream.concat(Stream.of(WARMED), TICKET_VARIABLES.stream())
+          .toList();
+      case INVESTIGATION -> List.of("repository", "attachments", "message", WARMED);
+      case INVESTIGATION_INTERVIEW ->
           List.of("repository", "attachments", "message");
       case INVESTIGATION_TO_TICKETS ->
           List.of("repository", "attachments", "allCategories", "conversionInstructions");

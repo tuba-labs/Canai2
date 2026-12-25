@@ -3,8 +3,3 @@ at operation.sourceRef. Explain the approach, affected components, dependencies 
 to verify the result. Resolve routine details from the code and flag meaningful trade-offs.
 
 ${commonInstructions}
-
-testingBranch: `${testingBranch}`
-${fullTicket}
-${operation}
-${categoryInstructions}

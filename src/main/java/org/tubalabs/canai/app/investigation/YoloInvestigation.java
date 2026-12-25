@@ -93,7 +93,8 @@ class YoloInvestigation {
         report -> updates.progress().accept(new HarnessProgress(report.percent(),
             EvidenceText.safe(report.message()))), Optional.empty(), Optional.empty(),
         Optional.empty(),
-        plan ? Operation.YOLO_PLAN : Operation.PROMPT);
+        plan ? Operation.YOLO_PLAN : Operation.PROMPT)
+        .toBuilder().conversation(turn.investigationId()).build();
     store.exchanges().prepare(turn, Optional.empty(), Optional.empty(), choice, prompt);
     final HarnessRun run;
     if (plan) {

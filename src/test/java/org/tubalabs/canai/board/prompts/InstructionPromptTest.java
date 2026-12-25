@@ -24,10 +24,10 @@ class InstructionPromptTest extends BoardPromptFixture {
     assertThat(bundled.knowledgeRevisions()).isEmpty();
     appTemplates.save(type, "App wording\n${instructionDraft}");
     assertThat(prompts.render(type, draft).text())
-        .containsSubsequence("App wording", bundled.contract().schema(), draft.context());
+        .containsSubsequence("App wording", bundled.contract().description(), draft.context());
     prompts.templates().save(type, "Board wording\n${instructionDraft}");
     assertThat(prompts.render(type, draft).text())
-        .containsSubsequence("Board wording", bundled.contract().schema(), draft.context())
+        .containsSubsequence("Board wording", bundled.contract().description(), draft.context())
         .doesNotContain("App wording");
     assertThatThrownBy(() -> prompts.templates().save(type, "${fullTicket}"))
         .isInstanceOf(IllegalArgumentException.class);

@@ -12,6 +12,10 @@ public interface AgentServiceMBean {
 
   boolean repositoryForks();
 
+  default int repositoryBytes(String run) {
+    return -1;
+  }
+
   void bind(String owner, long pid, int capacity);
 
   void unbind(String owner);

@@ -77,6 +77,13 @@ class PromptContractsTest {
   void previewsMatchTheSchemaAndEveryExampleParsesAsAnAnswer(ReplyKind kind) throws IOException {
     final ResponseContract contract = contracts.forRequest(kind,
         List.of(new PromptEngineChoice("codex", null, null)), List.of("Interface"), true);
+    final String description = contract.description();
+    assertThat(description).contains("JSON only.").doesNotContain("$schema", "additionalProperties");
+    if (kind == ReplyKind.DREAMING) {
+      assertThat(description).contains("generality:{id -> integer minimum=1 maximum=5}");
+    } else if (kind == ReplyKind.CODE_HEALTH) {
+      assertThat(description).contains("coverage:{string ->", "INSUFFICIENT");
+    }
     final PromptContracts.Preview preview = contracts.preview(kind);
     final ObjectNode schema = ResponseContract.JSON.readValue(contract.schema(), ObjectNode.class);
     if (kind == ReplyKind.REWRITE || kind == ReplyKind.TICKET_DRAFTS) {
@@ -527,6 +534,18 @@ class PromptContractsTest {
     final String current = "## Final reply (merge-v2)\n" + contract(ReplyKind.MERGE).schema();
     assertThat(contracts.forSavedWorkflow(ReplyKind.MERGE, current + saved).version())
         .isEqualTo("merge-v2");
+  }
+
+  @Test
+  void compactChoicesRecoverIdenticalMultilineDescriptionsIndependently() throws IOException {
+    final String text = "Repeat \"this\".\n## Final reply (implementation-v10)";
+    final Map<UUID, String> goals = Map.of(UUID.randomUUID(), text, UUID.randomUUID(), text);
+    final ResponseContract contract = contracts.forGoals(ReplyKind.IMPLEMENTATION, goals);
+    final String prompt = "## Final reply (" + contract.version() + ")\n" + contract.description();
+    assertThat(GoalContract.goals(prompt, ReplyKind.IMPLEMENTATION)).isEqualTo(goals);
+    assertThat(contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt).schema())
+        .isEqualTo(contract.schema());
+    goals.keySet().forEach(id -> assertThat(prompt).containsOnlyOnce(id.toString()));
   }
 
   @Test

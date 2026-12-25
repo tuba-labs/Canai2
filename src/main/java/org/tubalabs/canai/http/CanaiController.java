@@ -2,6 +2,7 @@ package org.tubalabs.canai.http;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.restart.WorkSettingsDbo;
 import org.tubalabs.canai.app.restart.WorkSettingsService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.submission.AppPromptWarnings;
 import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
@@ -28,6 +30,7 @@ class CanaiController {
   private static final String BOARD_DEFAULTS = "board-defaults";
   private static final String HARNESSES = "harnesses";
   private final AppSettingsPage page;
+  private final AppPromptWarnings appWarnings;
   private final WorkSettingsService work;
   private final BoardSettingsManager settings;
   private final CodexCliSettingsService codexSettings;
@@ -35,6 +38,25 @@ class CanaiController {
   @GetMapping("/settings")
   ModelAndView settings(HttpSession session, Model model) {
     return page.render(session, model, HttpStatus.OK, BOARD_DEFAULTS);
+  }
+
+  @PostMapping("/settings/prompt-warning")
+  ModelAndView promptWarning(@RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam(defaultValue = "") String appBytes, @RequestParam(required = false) UUID ignore,
+      HttpSession session, Model model) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen App settings.");
+    if (ignore != null) {
+      appWarnings.ignore(ignore);
+    } else {
+      try {
+        appWarnings.threshold(Integer.parseInt(appBytes));
+      } catch (final IllegalArgumentException invalid) {
+        return page.render(session, model, HttpStatus.BAD_REQUEST, HARNESSES)
+            .addObject("appBytes", appBytes)
+            .addObject("appBytesError", "Enter a whole number from 1 to 2147483647.");
+      }
+    }
+    return new ModelAndView("redirect:/settings#harnesses");
   }
 
   @PostMapping("/settings/work")

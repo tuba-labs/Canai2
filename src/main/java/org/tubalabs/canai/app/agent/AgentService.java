@@ -35,6 +35,11 @@ final class AgentService implements AgentServiceMBean {
   }
 
   @Override
+  public int repositoryBytes(String run) {
+    return runs.repositoryBytes(UUID.fromString(run));
+  }
+
+  @Override
   public String runtime() {
     return directory.toString();
   }

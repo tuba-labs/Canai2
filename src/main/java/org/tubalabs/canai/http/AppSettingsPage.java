@@ -22,6 +22,7 @@ import org.tubalabs.canai.app.runtime.CanaiLogs;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.submission.AppPromptWarnings;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -35,6 +36,7 @@ import org.tubalabs.canai.integration.path.PathToolManager;
 @Slf4j
 class AppSettingsPage {
   private final CanaiRuntimeDirectory runtimeDirectory;
+  private final AppPromptWarnings appWarnings;
   private final RestartAdmission admission;
   private final CanaiLogs logs;
   private final PathToolManager pathTools;
@@ -64,6 +66,12 @@ class AppSettingsPage {
     }
     loadCodexSettings(page);
     loadPricing(page, models);
+    try {
+      page.addObject("appBytes", appWarnings.threshold());
+      page.addObject("appWarnings", appWarnings.list());
+    } catch (final IOException unavailable) {
+      page.addObject("appBytesError", "App prompt measurements unavailable.");
+    }
     addTools(page);
     return page;
   }

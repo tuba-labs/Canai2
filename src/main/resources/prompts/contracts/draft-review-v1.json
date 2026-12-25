@@ -1,0 +1,21 @@
+{
+  "examples": [],
+  "type": "object",
+  "required": [
+    "accepted",
+    "objections",
+    "keep"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "accepted": {
+      "type": "boolean"
+    },
+    "objections": {
+      "type": "string"
+    },
+    "keep": {
+      "type": "string"
+    }
+  }
+}

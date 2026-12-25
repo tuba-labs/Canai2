@@ -36,7 +36,37 @@
           <p role="alert" class="field-error" th:if="${checkPaused}">Checks are paused. Try again after the restart.</p>
           <p role="alert" class="field-error" th:if="${problemCheck.failed}">Could not load or update the saved results. Try again.</p>
           <p role="alert" class="field-error" th:if="${problemCheck.unavailable}">The last check could not read tickets and knowledge.</p>
-          <p class="settings-note" th:if="${checkedAt != null and !problemCheck.unavailable and problemCheck.items.empty}">No problems found at the last check.</p>
+          <p class="settings-note" th:if="${checkedAt != null and !problemCheck.unavailable and problemCheck.items.empty and #lists.isEmpty(promptWarnings) and promptUnavailable == null}">No problems found at the last check.</p>
+        </div>
+      </div>
+      <p role="status" th:if="${promptNotice}" th:text="${promptNotice}"></p>
+      <p role="alert" th:if="${promptUnavailable}">Prompt measurements unavailable.</p>
+      <div class="settings-row" th:each="item : ${promptWarnings}">
+        <div class="settings-label">Large AI submission
+          <p class="settings-note" th:text="${item.subject}"></p>
+        </div>
+        <div class="settings-control">
+          <p th:text="${item.summary()}"></p>
+          <p class="settings-note" th:unless="${item.categories.empty}"
+             th:text="|Affected categories · ${item.categories}|"></p>
+          <p class="settings-note">Work continues. Review proposed category changes before applying them.
+            Ignore covers only this ticket or conversation.</p>
+          <form class="ticket-feedback-actions" method="post"
+                th:action="@{/r/{id}/problems/prompts/{key}(id=${board.id},key=${item.key})}">
+            <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+            <button class="secondary-action" name="action" value="ignore">Ignore</button>
+            <button class="secondary-action" name="action" value="ask">Ask AI to prune or split categories</button>
+            <button class="secondary-action" name="action" value="manual">Manually prune or split categories</button>
+            <button class="secondary-action" name="action" value="warmup">Disable warmup context</button>
+          </form>
+          <p class="settings-note">Turning off warmup leaves CBM indexing unchanged.</p>
+          <form th:unless="${knowledgeDisabled}" method="post"
+                th:action="@{/r/{id}/settings/jobs/knowledge(id=${board.id})}">
+            <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+            <p class="settings-note">Disabling Knowledge pauses its use and all Dreaming on this board.
+              Entries, review history, category assignments, instructions and skills stay in place.</p>
+            <button class="secondary-action" name="enabled" value="false">Disable Knowledge and Lessons</button>
+          </form>
         </div>
       </div>
       <div class="settings-row" th:each="issue : ${problemCheck.items}">

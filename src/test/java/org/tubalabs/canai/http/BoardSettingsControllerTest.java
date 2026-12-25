@@ -238,8 +238,9 @@ class BoardSettingsControllerTest {
     final String path = BOARD_SETTINGS + "/context";
     final MvcResult initial = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
         .andExpect(model().attribute("contextDetail", "MAXIMUM"))
-        .andExpect(model().attribute("contextTokens", 64000))
-        .andExpect(content().string(containsString("Only filenames are available."))).andReturn();
+        .andExpect(model().attribute("warningBytes", 96000))
+        .andExpect(model().attribute("contextTokens", 192000))
+        .andExpect(content().string(containsString("Maximum falls back to filenames."))).andReturn();
     mvc.perform(submit(initial, path).param("detail", "FILES").param("tokens", "0"))
         .andExpect(status().isBadRequest()).andExpect(model().attribute("contextError", true));
     mvc.perform(submit(initial, path).param("detail", "FILES").param("tokens", "2000"))
@@ -247,9 +248,16 @@ class BoardSettingsControllerTest {
     mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
         .andExpect(model().attribute("contextDetail", "FILES"))
         .andExpect(model().attribute("contextTokens", 2000));
+    mvc.perform(submit(initial, BOARD_SETTINGS + "/prompt-warning").param("warningBytes", "123"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS + "#codebase"));
+    assertThat(settings.context(board).tokens()).isEqualTo(2000);
+    mvc.perform(submit(initial, path).param("detail", "FOLDERS").param("tokens", "2000")
+        .param("reset", "true")).andExpect(redirectedUrl(BOARD_SETTINGS + "#codebase"));
+    assertThat(settings.context(board).tokens()).isEqualTo(192000);
+    assertThat(settings.context(board).warningBytes()).isEqualTo(123);
     assertThat(settings.codebaseEnabled(board)).isFalse();
     assertThat(settings.context(board.toBuilder().gitPath("other").build()).tokens())
-        .isEqualTo(64000);
+        .isEqualTo(192000);
   }
 
   @Test

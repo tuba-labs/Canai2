@@ -46,12 +46,15 @@ record CodexRepository(CodexCli cli, ObjectMapper json, Path home) {
       verify(parent);
       final RepositoryBaseline child = create(request.workspace().toAbsolutePath().normalize(),
           request.choice(), Optional.of(parent), fork.update());
-      verify(parent);
+      final byte[] data = verify(parent);
+      final int bytes = lastMessage(data).getBytes(StandardCharsets.UTF_8).length;
+      request.counters().repositoryBytes(bytes);
       return ordinary.toBuilder().thread(Optional.of(new HarnessThread(child.id(), false))).build();
     } catch (final IOException | RuntimeException unavailable) {
       if (Thread.currentThread().isInterrupted()) {
         throw new AgentException("Repository setup interrupted.", unavailable);
       }
+      request.counters().repositoryBytes(0);
       log.debug("Repository fork unavailable.", unavailable);
       return ordinary;
     }
@@ -103,10 +106,18 @@ record CodexRepository(CodexCli cli, ObjectMapper json, Path home) {
     return new RepositoryBaseline(id, path.toString(), digest(data), result.get("model").asText());
   }
 
-  private void verify(RepositoryBaseline parent) throws IOException {
-    if (!parent.digest().equals(digest(read(Path.of(parent.path()), parent.id())))) {
+  private String lastMessage(byte[] data) throws IOException {
+    final String last = new String(data, StandardCharsets.UTF_8).stripTrailing();
+    return json.readTree(last.substring(last.lastIndexOf('\n') + 1)).path("payload")
+        .path("content").path(0).required("text").textValue();
+  }
+
+  private byte[] verify(RepositoryBaseline parent) throws IOException {
+    final byte[] bytes = read(Path.of(parent.path()), parent.id());
+    if (!parent.digest().equals(digest(bytes))) {
       throw new IOException("Repository conversation changed.");
     }
+    return bytes;
   }
 
   private byte[] read(Path path, UUID id) throws IOException {

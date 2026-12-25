@@ -4,25 +4,40 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketProblems;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.notification.problems.BoardIssue.Area;
 import org.tubalabs.canai.app.settings.BoardMcpStatus;
+import org.tubalabs.canai.app.submission.PromptWarnings;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
 import org.tubalabs.canai.problems.Problem;
 
 /** Only live board checks. Hook history has its own event and delivery faults stay local. */
 @Component
-@RequiredArgsConstructor
 final class BoardProblemSource {
   private final BoardTicketProblems tickets;
   private final BoardReadiness branches;
   private final BoardMcpStatus mcp;
+  private final Optional<PromptWarnings> prompts;
+
+  BoardProblemSource(BoardTicketProblems tickets, BoardReadiness branches, BoardMcpStatus mcp) {
+    this(tickets, branches, mcp, Optional.empty());
+  }
+
+  @Autowired
+  BoardProblemSource(BoardTicketProblems tickets, BoardReadiness branches, BoardMcpStatus mcp,
+      Optional<PromptWarnings> prompts) {
+    this.tickets = tickets;
+    this.branches = branches;
+    this.mcp = mcp;
+    this.prompts = prompts;
+  }
 
   Snapshot read(BoardBaseDbo board) {
     final List<BoardIssue> issues = new ArrayList<>();
@@ -60,6 +75,14 @@ final class BoardProblemSource {
     if (state != State.CURRENT) {
       issues.add(new BoardIssue(Area.MCP, "installation", "Codex MCP", state == State.MISSING
           ? "Repository configuration missing" : "Could not verify repository configuration"));
+    }
+    if (prompts.isPresent()) {
+      try {
+        prompts.get().list(board).forEach(item -> issues.add(new BoardIssue(Area.PROMPT,
+            item.key().toString(), item.subject(), item.summary())));
+      } catch (final IOException unavailable) {
+        unknown.add(Area.PROMPT);
+      }
     }
     return new Snapshot(issues, unknown, details);
   }

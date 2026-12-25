@@ -42,11 +42,44 @@ Canai inserts the fragment at `${commonInstructions}`. Existing overrides opt in
 adding that placeholder where the shared guidance belongs. Remove any local copy of
 the same guidance. Changes apply to the next rendered prompt.
 
-The fragment can use ticket placeholders. Canai places the reply schema before the
+The fragment can use ticket placeholders. Canai places the reply format before the
 first data placeholder in the combined text. Ticket contents stay literal. To show the
 placeholder itself, write `$${commonInstructions}`. The fragment has no separate agent,
 permissions or reply. On boards with knowledge disabled, Canai omits the fragment’s
 `## Board knowledge` section up to the next level-two heading.
+
+Keep `## Ticket context` separate from Knowledge. The bundled fragment includes the
+testing branch, ticket, operation and category instructions. When upgrading an older
+override, keep one copy of these fields. Resume also needs `${testResults}` for human
+feedback. Canai generates the compact reply format from the full versioned schema.
+The editor still shows the schema used to validate replies.
+
+## Repository context and prompt warnings
+
+Place `${warmedRepositoryContext}` in the initial investigation template or the shared
+ticket instructions to request a separate repository map. The placeholder renders
+no inline text. Canai checks the effective app or board template before preparing
+or reusing context. Only eligible new investigation and implementation conversations
+can receive it. Removing the placeholder leaves existing conversations intact.
+
+Under **Codebase Memory**, choose **Off**, **Only folders**, **Filenames** or
+**Maximum**. Off leaves indexing independent. Maximum shares the same byte budget
+between filenames and available call relationships. Check the included counts and
+fallback status. Filenames can cover more files when call information adds little.
+The default is 192,000 UTF-8 bytes including revision updates. Canai reserves at
+least half the model window for other input and work, using one byte per token
+as a conservative bound. A large task can leave too little room for a map.
+
+The whole-prompt warning defaults to 96,000 UTF-8 bytes. It includes the rendered
+request and separately supplied input. A prepared map that was skipped adds nothing.
+Token usage is measured separately. The warning never cuts the task short.
+Category totals use recognized sections and catalog IDs. Custom layouts can
+leave some text unattributed. Model pricing uses its own threshold in App settings.
+
+In **Problems**, ignore one ticket or conversation, start a read-only investigation,
+or review the named categories manually. Only people decide which entries to change.
+Turning Knowledge off pauses its use and Dreaming while preserving the catalog and
+category instructions. Turning warmup off skips maps without changing indexing.
 
 ## Upgrade and sharing
 

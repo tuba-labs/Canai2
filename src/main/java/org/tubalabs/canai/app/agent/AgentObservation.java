@@ -110,6 +110,14 @@ public final class AgentObservation implements HarnessRun {
     return snapshot.startup();
   }
 
+  public int repositoryBytes() {
+    try {
+      return api.repositoryBytes(id.toString());
+    } catch (final RuntimeException unavailable) {
+      return -1;
+    }
+  }
+
   public RunUsage usage() {
     return snapshot.usage();
   }

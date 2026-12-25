@@ -486,8 +486,8 @@ class InstructionReviewTest {
         authority(files.get(ROOT))), List.of());
     final Result result = review.migrate(board, warning.id());
     assertThat(calls).hasSize(2);
-    assertThat(calls.getLast().prompt()).contains("Analyze migration", "\"summary\":string")
-        .doesNotContain("\"title\"");
+    assertThat(calls.getLast().prompt()).contains("Analyze migration", "summary:string")
+        .doesNotContain("title:string");
     assertThat(review.latest(board)).isEqualTo(warning);
     assertThat(MigrationPlan.preview(result, Set.of()).changes()).containsOnlyKeys("AGENTS.md");
     assertThatThrownBy(() -> MigrationPlan.preview(result, Set.of(1)))

@@ -9,6 +9,7 @@ import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.configuration.RetiredPrompts;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
+import org.tubalabs.canai.integration.ai.prompts.contract.DirectReply;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplates;
 
@@ -29,6 +30,6 @@ public class AppPromptService extends PromptTemplates {
   /** App-only operation with no board template or ticket placeholders. */
   public String modelPricing(String context) throws IOException {
     return new ClassPathResource("prompts/app/model-pricing.md")
-        .getContentAsString(StandardCharsets.UTF_8) + "\n" + context;
+        .getContentAsString(StandardCharsets.UTF_8) + DirectReply.PRICING.format() + context;
   }
 }

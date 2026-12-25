@@ -111,7 +111,7 @@
     <ul th:if="${canAddContext}" id="context-labels" class="ticket-category-list"
         aria-label="First message context" aria-live="polite" hidden></ul>
     <th:block th:replace="~{fragments/markdown :: workspace('chat-message', '', ~{::#chat-message})}">
-      <textarea class="markdown-source" id="chat-message" name="text" aria-label="Message"
+      <textarea class="markdown-source" id="chat-message" th:text="${promptReview}" name="text" aria-label="Message"
                 maxlength="100000" rows="3"
                 placeholder="Ask about this repository or describe an idea…"></textarea>
     </th:block>
@@ -155,7 +155,7 @@
             </select>
           </span>
         </label>
-        <label th:if="${draft && yolo.enabled && sourceTicket == null && sourceDream == null && sourceCategory == null}" class="yolo-choice">
+        <label th:if="${draft && promptReview == null && yolo.enabled && sourceTicket == null && sourceDream == null && sourceCategory == null}" class="yolo-choice">
           <input type="checkbox" id="yolo-mode" aria-describedby="yolo-warning" autocomplete="off"
                  th:disabled="${engine.suggested.harness != 'codex'}">
           YOLO<span th:if="${engine.suggested.harness != 'codex'}"> requires Codex</span>

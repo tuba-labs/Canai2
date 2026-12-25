@@ -162,6 +162,7 @@ import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.git.GitInvestigation;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
@@ -1170,8 +1171,8 @@ class InvestigationControllerTest {
     final Pending next = discussion(mvc, "Why did a category exclusion test fail after adding "
         + "'Otherwise, continue.' and pass after changing only the fixture name?");
     assertThat(next.request().thread()).contains(new HarnessThread(thread, false));
-    assertThat(next.request().prompt()).contains("falsely matched a substring",
-        "fixture values demonstrably prevent the failure", "new to the catalog",
+    assertThat(next.request().prompt()).contains("non-obvious, evidence-backed",
+        "practical benefit is unclear", "Avoid duplicates",
         "Otherwise, continue.", "Other").doesNotContain("ExcludedCategory93");
     assertThat(memories.lessonsForBoard(board).display()).isEmpty();
     next.complete("""
@@ -1343,8 +1344,12 @@ class InvestigationControllerTest {
 
   private static Schema replySchema(Pending run) throws IOException {
     final String prompt = run.request().prompt();
-    final String schema = prompt.substring(prompt.indexOf("## Final reply (")).lines()
-        .skip(1).findFirst().orElseThrow();
+    final PromptContracts contracts = new PromptContracts();
+    final boolean editing = prompt.contains("## Final reply (backlog-edits-v1)");
+    final String schema = (editing ? contracts.execution(false, true, 10)
+        : contracts.withProposals(contracts.discussion(true, false, true), List.of(), true))
+        .schema();
+    assertThat(prompt).contains("JSON only. Required unless").doesNotContain("\"$schema\"");
     return SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
         .getSchema(new JsonMapper().readTree(schema));
   }

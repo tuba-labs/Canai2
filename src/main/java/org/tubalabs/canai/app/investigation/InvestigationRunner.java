@@ -189,9 +189,10 @@ public class InvestigationRunner {
     final HarnessRequest ordinary = new HarnessRequest(choice, rendered.text(), checkout, directory,
         HarnessRequest.Access.READ_ONLY, updates.progress(),
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()))
-        .toBuilder().timer(Optional.of(updates.timer())).build();
+        .toBuilder().conversation(chat.header().id()).timer(Optional.of(updates.timer())).build();
     final HarnessRequest request = turn.sequence() == 1 && !interview && !fork && thread.isEmpty()
-        ? ordinary.toBuilder().repositoryFork(contexts.fork(board, ordinary, Optional.of(commit)))
+        ? ordinary.toBuilder().repositoryFork(contexts.fork(board, ordinary, Optional.of(commit),
+            rendered.type()))
             .build()
         : ordinary;
     final HarnessResult result;
@@ -288,7 +289,8 @@ public class InvestigationRunner {
     final UUID batch = UUID.randomUUID();
     final Path directory = logs.directory(board, context.header().id()).resolve(batch.toString());
     final HarnessRequest request = new HarnessRequest(choice, prompt.text(),
-        boards.sourceCheckoutDirectory(board), directory, HarnessRequest.Access.READ_ONLY);
+        boards.sourceCheckoutDirectory(board), directory, HarnessRequest.Access.READ_ONLY)
+        .toBuilder().conversation(context.header().id()).build();
     session.prepareStructuredReply(settings.boardOverrides(board).editTicketDrafts());
     final Attempt attempt = Attempt.interactive(board.id(), batch, choice,
         "INVESTIGATION_TO_TICKETS", context.categories());

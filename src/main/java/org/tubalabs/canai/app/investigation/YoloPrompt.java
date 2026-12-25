@@ -55,7 +55,7 @@ final class YoloPrompt {
         %s
         """.formatted(instructions,
             new ClassPathResource("prompts/shared/investigation-progress.md")
-                .getContentAsString(StandardCharsets.UTF_8), contract.schema(), history(chat),
+                .getContentAsString(StandardCharsets.UTF_8), contract.description(), history(chat),
             JSON.writeValueAsString(attachments(latest)), JSON.writeValueAsString(files),
             plan ? "Current planning request"
                 : approved.isPresent() ? "Only this reviewed plan is authorized"

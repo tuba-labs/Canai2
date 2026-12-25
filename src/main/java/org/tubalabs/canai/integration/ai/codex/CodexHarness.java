@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -149,6 +150,8 @@ public class CodexHarness implements Harness {
       }
       if (request.operation() == Operation.TEXT_ONLY) {
         CodexTextOnly.prepare(files.directory(), models.home());
+        request.counters().instructionBytes(
+            CodexTextOnly.INSTRUCTIONS.getBytes(StandardCharsets.UTF_8).length);
       }
       final boolean stream = (request.access() == Access.READ_ONLY
           || request.operation() == Operation.IMPLEMENTATION)

@@ -357,7 +357,8 @@ public final class PromptContracts {
   }
 
   private static boolean matches(String prompt, ResponseContract contract) {
-    return matches(prompt, contract.version(), contract.schema());
+    return matches(prompt, contract.version(), contract.schema())
+        || matches(prompt, contract.version(), contract.description());
   }
 
   private static boolean matches(String prompt, String version, String schema) {

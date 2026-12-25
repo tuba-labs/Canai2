@@ -206,7 +206,7 @@ public class TicketHarnessRunner {
               .responseText(conversation.filter(value -> managed.isEmpty())
                   .map(TicketConversation::channel))
               .repositoryFork(ordinary.operation() == HarnessRequest.Operation.IMPLEMENTATION
-                  ? contexts.fork(board, ordinary, Optional.empty()) : Optional.empty()).build();
+                  ? contexts.fork(board, ordinary, Optional.empty(), request.type()) : Optional.empty()).build();
         }
         final Duration budget = timeout;
         run = runs.start(harness, invocation, board, request, timeout,

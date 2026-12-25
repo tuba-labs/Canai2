@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
+import org.tubalabs.canai.integration.ai.prompts.contract.DirectReply;
 
 record EditBrief(String context, List<DraftText> original, TicketTemplate required,
                  boolean automatic, Set<Integer> fixedTitles) {
@@ -27,10 +28,9 @@ record EditBrief(String context, List<DraftText> original, TicketTemplate requir
       added scope against the originals and source material, including in individual goals.
       """;
   private static final String OUTPUT = """
-      Return only a JSON array in the same order, one object per original, no extra fields:
-      [{"number":1,"title":"...","text":"...","goals":["..."]}]
+      One edit per original in order.
       Keep numbers unchanged. Titles must be single lines up to 512 characters.
-      """;
+      """ + DirectReply.EDIT.format();
 
   String instructions(boolean standalone) {
     final String goals = standalone ? "Do not increase the number of AI goals.\n"
@@ -57,9 +57,8 @@ record EditBrief(String context, List<DraftText> original, TicketTemplate requir
         Judge goal changes by coverage and scope. Object to any lost requirement, changed
         meaning or added scope. Name specific objections per ticket and improvements to keep.
         Accept only if the edit preserves the full intent and scope.
-        Return only {"accepted":true,"objections":"","keep":"..."} or
-        {"accepted":false,"objections":"specific reasons","keep":"agreed improvements"}.
-        """;
+        Give objections only when rejecting. Record agreed improvements in keep.
+        """ + DirectReply.REVIEW.format();
   }
 
   String resolve() {
@@ -68,7 +67,7 @@ record EditBrief(String context, List<DraftText> original, TicketTemplate requir
   }
 
   List<DraftText> drafts(String raw) throws IOException {
-    final JsonNode array = JSON.readTree(raw);
+    final JsonNode array = DirectReply.EDIT.check(raw);
     if (!array.isArray() || array.size() != original.size()) {
       throw new IllegalArgumentException("Expected one edit for each draft.");
     }
@@ -87,7 +86,7 @@ record EditBrief(String context, List<DraftText> original, TicketTemplate requir
 
   record Verdict(boolean accepted, String objections, String keep) {
     static Verdict parse(String raw) throws IOException {
-      final JsonNode node = JSON.readTree(raw);
+      final JsonNode node = DirectReply.REVIEW.check(raw);
       if (!node.path("accepted").isBoolean() || !node.path("objections").isTextual()
           || !node.path("keep").isTextual()
           || node.get("accepted").booleanValue() != node.get("objections").asText().isBlank()) {

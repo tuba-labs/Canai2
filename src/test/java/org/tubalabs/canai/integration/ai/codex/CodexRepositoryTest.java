@@ -84,8 +84,10 @@ class CodexRepositoryTest {
             new RepositoryFork(baseline, "changes"))).build();
     assertThat(repository.prepare(request).thread()).contains(new HarnessThread(first, false));
     assertThat(repository.prepare(request).thread()).contains(new HarnessThread(second, false));
+    assertThat(request.counters().repositoryBytes()).isEqualTo(3);
     final HarnessRequest ordinary = request.toBuilder().repositoryFork(Optional.empty()).build();
     assertThat(repository.prepare(request)).isEqualTo(ordinary);
+    assertThat(request.counters().repositoryBytes()).isZero();
     assertThat(repository.prepare(request)).isEqualTo(ordinary);
     assertThat(requests.toString()).contains("thread/fork", "thread/inject_items")
         .doesNotContain("distinctive", "turn/start");
