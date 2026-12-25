@@ -97,7 +97,7 @@ function Assert-StandbySupport($jar) {
 function Invoke-AgentControl($agent, $operation) {
     & $java --add-modules jdk.attach (Join-Path $PSScriptRoot 'StopCanai.java') ([string]$agent.Process.Id) $operation | Out-Host
     if ($operation -eq 'agent-check' -and $LASTEXITCODE -eq 3) {
-        if ($Action -eq 'upgrade-agent') { throw 'Replacement agent lacks required testing tools.' }
+        if ($Action -eq 'upgrade-agent') { throw 'Replacement agent lacks required execution or MCP support.' }
         return
     }
     if ($LASTEXITCODE) { throw 'Agent service control failed. Check agent.log and agent-errors.log.' }
@@ -213,6 +213,7 @@ function Stop-App($app) {
             if ($phase -ne 'RETIRED') { Invoke-Control $app 'retire' }
             $app.control.StandardInput.WriteLine('shutdown')
         }
-        if (!$app.Process.WaitForExit(30000)) { throw "Canai PID $($app.Process.Id) did not exit." }
+        # Spring can spend 30 seconds closing browser streams before Jetty and the JVM exit.
+        if (!$app.Process.WaitForExit(45000)) { throw "Canai PID $($app.Process.Id) did not exit." }
     } finally { Disconnect-App $app }
 }

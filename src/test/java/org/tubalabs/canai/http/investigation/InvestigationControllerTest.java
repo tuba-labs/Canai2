@@ -81,6 +81,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.tubalabs.canai.app.agent.AgentClient;
+import org.tubalabs.canai.app.agent.AgentFixture;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -96,6 +98,7 @@ import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.report.BlogLocation;
 import org.tubalabs.canai.app.report.video.webm.VideoFixture;
+import org.tubalabs.canai.app.restart.DeploymentLifecycle;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -262,6 +265,43 @@ class InvestigationControllerTest {
     room = investigations.room(board, key);
     chats = investigations.ordinary(board);
     path = "/r/" + id + "/investigations/" + key;
+  }
+
+  @Test
+  @org.junit.jupiter.api.Timeout(15)
+  void collectsTheSameInvestigationAfterHandover(@Autowired InvestigationManager manager,
+      @Autowired RestartAdmission admission, @Autowired DeploymentLifecycle lifecycle,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final AgentFixture service = new AgentFixture(registration.resolve("agent"), harness);
+    final AgentClient original = service.connect(admission, settings);
+    when(harnesses.find("fixture")).thenReturn(Optional.of(service.remote(original, harness)));
+    room.send(room.read().revision(), Kind.CHAT, "What is open?", List.of(), Optional.empty());
+    final Pending held = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(held).isNotNull();
+    final UUID attempt = room.read().latest().orElseThrow().attempt().id();
+    try {
+      held.request().responseText().orElseThrow().reply("Checking the queue");
+      await().until(() -> room.read().latest().orElseThrow().live().stream()
+          .anyMatch(entry -> entry.text().equals("Checking the queue")));
+      lifecycle.prepare();
+      assertThat(original.pendingCalls()).hasSize(1);
+      assertThat(held.completion()).isNotDone();
+      held.complete(ANSWER, thread);
+    } finally {
+      lifecycle.resume();
+    }
+    final AgentClient replacement = service.connect(admission, settings);
+    when(harnesses.find("fixture")).thenReturn(Optional.of(service.remote(replacement, harness)));
+    manager.reconnect(replacement);
+    final Conversation.Turn saved = finished().latest().orElseThrow();
+    assertThat(saved.attempt().id()).isEqualTo(attempt);
+    assertThat(saved.attempt().thread()).contains(thread);
+    assertThat(saved.answer()).contains("Read");
+    assertThat(saved.live()).extracting(Conversation.LiveEntry::text)
+        .containsOnlyOnce("Checking the queue");
+    assertThat(replacement.pendingCalls()).isEmpty();
+    verify(harness).start(any());
+    verify(git).refresh(any(), any(), any(), any());
   }
 
   @ParameterizedTest
@@ -3201,9 +3241,9 @@ class InvestigationControllerTest {
     assertThat(draft.request().prompt()).contains("Create exactly one ticket", "report.csv",
         "Export visible rows as CSV.");
     assertThat(draft.request().mcp()).isEmpty();
-    when(harness.supportsBoardMcp()).thenReturn(true);
     submitDrafts(draft, proposals(file.id(), true));
     final Conversation result = finished();
+    when(harness.supportsBoardMcp()).thenReturn(true);
     assertThat(result.turns()).hasSize(3);
     assertThat(result.interview()).isEmpty();
     assertThat(result.turns().getLast().proposals()).hasSize(1);

@@ -4,6 +4,7 @@ import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -18,6 +19,10 @@ import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.ForkUnavailableException;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.McpConnection;
 
 @Component
 @ConditionalOnProperty(name = "canai.agent.pid")
@@ -63,9 +68,47 @@ public final class AgentClient {
     }
   }
 
-  /** Older services can advertise testing tools while still enforcing obsolete schemas. */
-  public boolean testingTools() {
-    return supported(api::forwardsBoardTools);
+  /** An older service can still finish existing runs. Check before reserving new ones. */
+  public boolean canLaunch() {
+    return supported(api::executionRequests) && supported(api::forwardsBoardTools);
+  }
+
+  AgentServiceMBean service() {
+    return api;
+  }
+
+  String owner() {
+    return owner;
+  }
+
+  public List<String> pendingCalls() {
+    return canLaunch()
+        ? List.of(AgentJson.decode(api.pendingCalls(owner), String[].class)) : List.of();
+  }
+
+  boolean detaching() {
+    return admission.detaching();
+  }
+
+  AgentObservation open(HarnessRequest request, Duration timeout) {
+    final CallRequest call = CallRequest.of(request, timeout);
+    final UUID id = call.run().id();
+    final String endpoint = request.mcp().map(link -> link.endpoint().toString()).orElse("");
+    final String token = request.mcp().map(McpConnection::token).orElse("");
+    final String reply;
+    try {
+      reply = request.continuation() != null && request.continuation().attach()
+          ? api.resumeCall(owner, id.toString(), endpoint, token)
+          : api.openCall(owner, AgentJson.encode(call), endpoint, token);
+    } catch (final RuntimeException failure) {
+      throw new AgentException("Could not open the managed invocation.", failure);
+    }
+    if ("FORK_UNAVAILABLE".equals(reply)) {
+      throw new ForkUnavailableException();
+    }
+    final AgentObservation run = observe(id, () -> reply);
+    run.watch(new CallObserver(this, id, request));
+    return run;
   }
 
   private boolean supported(Supplier<Boolean> capability) {
@@ -89,13 +132,7 @@ public final class AgentClient {
   }
 
   public AgentObservation submit(RunSubmission submission) {
-    final RunSubmission compatible = submission.repositoryFork().isPresent()
-        && !supported(api::repositoryForks)
-        ? new RunSubmission(submission.board(), submission.request(), submission.workspace(),
-            submission.directory(), submission.access(), submission.operation(),
-            submission.timeout())
-        : submission;
-    return observe(submission.id(), () -> api.submit(owner, AgentJson.encode(compatible)));
+    return observe(submission.id(), () -> api.submit(owner, AgentJson.encode(submission)));
   }
 
   public AgentObservation attach(UUID id) {
@@ -112,7 +149,8 @@ public final class AgentClient {
     try {
       initial = AgentJson.decode(operation.get(), RunSnapshot.class);
     } catch (final RuntimeException uncertain) {
-      log.error("Agent run {} unconfirmed. Inspect retained service state before retry.", id);
+      log.error("Agent run {} unconfirmed ({}). Inspect retained service state before retry.",
+          id, uncertain.getClass().getSimpleName());
       throw new RunDetached();
     }
     return new AgentObservation(api, owner, admission, id, initial);

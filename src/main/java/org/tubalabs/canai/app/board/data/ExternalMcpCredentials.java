@@ -23,7 +23,7 @@ final class ExternalMcpCredentials {
   void register(String token, BoardBaseDbo board, Instant expiry) throws IOException {
     grants.values().removeIf(Grant::expired);
     final String hash = digest(token.getBytes(StandardCharsets.UTF_8));
-    grants.put(hash, new Grant(hash, board.id(), digest(JSON.writeValueAsBytes(board)),
+    grants.put(hash, new Grant(hash, board.id(), registration(board),
         expiry.toEpochMilli()));
   }
 
@@ -33,7 +33,7 @@ final class ExternalMcpCredentials {
       return Optional.empty();
     }
     final Optional<BoardBaseDbo> board = boards.find(id);
-    if (board.isEmpty() || !digest(JSON.writeValueAsBytes(board.get())).equals(grant.board())) {
+    if (board.isEmpty() || !registration(board.get()).equals(grant.board())) {
       return Optional.empty();
     }
     return Optional.of(new Scope(board.get(), Optional.empty(),
@@ -52,6 +52,10 @@ final class ExternalMcpCredentials {
         grants.put(grant.hash(), grant);
       }
     }
+  }
+
+  static String registration(BoardBaseDbo board) throws IOException {
+    return digest(JSON.writeValueAsBytes(board));
   }
 
   private static String digest(byte[] value) {

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -75,7 +76,7 @@ public class InvestigationRunner {
   private final RepositoryContexts contexts;
 
   record Updates(Consumer<HarnessProgress> progress, HarnessRequest.ResponseText responseText,
-                 Runnable discard, PreparationTimer timer) {
+                 Runnable discard, PreparationTimer timer, Optional<InvestigationResume> resume) {
   }
 
   public boolean canCompact(Conversation chat) {
@@ -97,7 +98,7 @@ public class InvestigationRunner {
     timer.scheduled();
     timer.mode(turn.sequence() == 1 ? Mode.NEW_CHAT : Mode.FOLLOW_UP);
     final AtomicReference<HarnessRun> launched = new AtomicReference<>();
-    try (final AttemptExports outputs = exports.open()) {
+    try (final AttemptExports outputs = exports.open(latest.attempt().id())) {
       return execute(board, store, chat, updates, launched::set, outputs);
     } finally {
       final Optional<Instant> first = Optional.ofNullable(launched.get())
@@ -105,7 +106,9 @@ public class InvestigationRunner {
       final String operation = turn.kind() == Kind.CHAT ? "INVESTIGATION" : turn.kind().name();
       final boolean interrupted = Thread.interrupted();
       try {
-        store.exchanges().measured(turn, latest.attempt().id(), timer.snapshot(operation, first));
+        if (updates.resume().isEmpty()) {
+          store.exchanges().measured(turn, latest.attempt().id(), timer.snapshot(operation, first));
+        }
       } catch (final IOException failure) {
         log.warn("Could not save preparation for {}", latest.attempt().id(), failure);
       } finally {
@@ -125,14 +128,14 @@ public class InvestigationRunner {
     }
     final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
     final boolean interview = turn.interview().isPresent();
-    final Set<UUID> references = store.referencedInvestigations(chat.header().id());
-    final EngineChoice discussion = engine(board, chat);
-    final EngineChoice choice = interview
-        ? settings.loadTicketDefaults(board).suggestedInvestigationInterviewEngine()
-            .orElse(discussion) : discussion;
+    final Optional<InvestigationResume> resume = updates.resume();
+    final Set<UUID> references = resume.isPresent() ? resume.get().references()
+        : store.referencedInvestigations(chat.header().id());
+    final EngineChoice choice = resume.isPresent() ? resume.get().choice()
+        : selectedEngine(board, chat, interview);
     final Optional<ExchangeDbo> previous = chat.lastAnswerFor(choice);
-    final Optional<HarnessThread> thread = previous.flatMap(ExchangeDbo::thread)
-        .map(id -> new HarnessThread(id, fork));
+    final Optional<HarnessThread> thread = resume.isPresent() ? resume.get().thread()
+        : previous.flatMap(ExchangeDbo::thread).map(id -> new HarnessThread(id, fork));
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
     final Path checkout = boards.sourceCheckoutDirectory(board);
@@ -142,16 +145,55 @@ public class InvestigationRunner {
       final UUID session = thread.orElseThrow().id();
       final HarnessRequest request = HarnessRequest.compact(choice, checkout, directory,
           updates.progress(), session);
-      final HarnessResult result = runs.converse(board, harness,
-          request.toBuilder().timer(Optional.of(updates.timer())).build(), updates.discard(),
-          started, Optional.empty(), Attempt.interactive(board.id(), latest.attempt().id(),
-              choice, "INVESTIGATION_COMPACTION", chat.categories()));
+      final HarnessResult result = runs.converse(board, harness, managed(harness, board, store, chat,
+          updates, request.toBuilder().timer(Optional.of(updates.timer())).build(),
+          Optional.empty(), Optional.empty(), references), updates.discard(),
+          started, Optional.empty(), attempt(board, chat, choice, "INVESTIGATION_COMPACTION"));
       if (result.threadId().filter(session::equals).isEmpty()) {
         throw new AgentException("Compaction returned a different investigation session.");
       }
       store.exchanges().record(turn, result);
       return session;
     }
+    final Prepared prepared;
+    if (resume.isPresent()) {
+      final InvestigationResume saved = resume.get();
+      prepared = new Prepared(new RenderedPrompt(saved.type().orElseThrow(),
+          store.exchanges().prompt(latest), saved.contract().orElseThrow().restore(),
+          Map.of(), saved.revision()), latest.attempt().commit().orElseThrow());
+    } else {
+      prepared = prepare(board, store, chat, updates, checkout, choice, previous, thread,
+          harness, references);
+    }
+    final RenderedPrompt rendered = prepared.prompt();
+    final HarnessRequest ordinary = new HarnessRequest(choice, rendered.text(), checkout, directory,
+        HarnessRequest.Access.READ_ONLY, updates.progress(),
+        thread, fork ? Optional.empty() : Optional.of(updates.responseText()))
+        .toBuilder().conversation(chat.header().id()).timer(Optional.of(updates.timer())).build();
+    final HarnessRequest request = resume.isEmpty() && turn.sequence() == 1 && !interview
+        && !fork && thread.isEmpty()
+        ? ordinary.toBuilder().repositoryFork(contexts.fork(board, ordinary,
+            Optional.of(prepared.commit()), rendered.type())).build() : ordinary;
+    return discuss(board, store, chat, updates, started, outputs, references, request, harness,
+        rendered);
+  }
+
+  private EngineChoice selectedEngine(BoardBaseDbo board, Conversation chat, boolean interview)
+      throws IOException {
+    final EngineChoice discussion = engine(board, chat);
+    return interview ? settings.loadTicketDefaults(board).suggestedInvestigationInterviewEngine()
+        .orElse(discussion) : discussion;
+  }
+
+  private record Prepared(RenderedPrompt prompt, String commit) {
+  }
+
+  private Prepared prepare(BoardBaseDbo board, InvestigationStore store, Conversation chat,
+      Updates updates, Path checkout, EngineChoice choice, Optional<ExchangeDbo> previous,
+      Optional<HarnessThread> thread, Harness harness, Set<UUID> references) throws IOException {
+    final TurnDbo turn = chat.latest().orElseThrow().message();
+    final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
+    final boolean interview = turn.interview().isPresent();
     final String branch = settings.loadBranches(board).testingBranch()
         .orElseThrow(() -> new AgentException("Choose a testing branch."));
     final String commit = git.refresh(checkout, boards.remote(board), branch, updates.timer());
@@ -186,21 +228,51 @@ public class InvestigationRunner {
         turn.automatic() ? "Planning tickets…" : fork ? "Drafting tickets…"
             : interview ? "Checking requirements…"
             : "Investigating " + branch + "…"));
-    final HarnessRequest ordinary = new HarnessRequest(choice, rendered.text(), checkout, directory,
-        HarnessRequest.Access.READ_ONLY, updates.progress(),
-        thread, fork ? Optional.empty() : Optional.of(updates.responseText()))
-        .toBuilder().conversation(chat.header().id()).timer(Optional.of(updates.timer())).build();
-    final HarnessRequest request = turn.sequence() == 1 && !interview && !fork && thread.isEmpty()
-        ? ordinary.toBuilder().repositoryFork(contexts.fork(board, ordinary, Optional.of(commit),
-            rendered.type()))
-            .build()
-        : ordinary;
+    return new Prepared(rendered, commit);
+  }
+
+  private HarnessRequest managed(Harness harness, BoardBaseDbo board, InvestigationStore store,
+      Conversation chat,
+      Updates updates, HarnessRequest request, Optional<RenderedPrompt> prompt,
+      Optional<String> revision, Set<UUID> references) {
+    if (!harness.supportsHandover()) {
+      if (updates.resume().isPresent()) {
+        throw new AgentException("Cannot collect this turn without its original service.");
+      }
+      return request;
+    }
+    return updates.resume().orElseGet(() -> InvestigationResume.capture(board, chat,
+        store.local(), request, prompt, revision, references))
+        .bind(request, updates.resume().isPresent());
+  }
+
+  private static Attempt attempt(BoardBaseDbo board, Conversation chat, EngineChoice choice,
+      String work) {
+    final ExchangeDbo exchange = chat.turns().getLast().attempt();
+    return new Attempt(board.id(), exchange.id(), exchange.started().toEpochMilli(), choice,
+        work, Optional.empty(), chat.categories());
+  }
+
+  private UUID discuss(BoardBaseDbo board, InvestigationStore store, Conversation chat,
+      Updates updates, Consumer<HarnessRun> started, AttemptExports outputs, Set<UUID> references,
+      HarnessRequest original, Harness harness, RenderedPrompt rendered) throws IOException {
+    final Conversation.Turn latest = chat.latest().orElseThrow();
+    final EngineChoice choice = original.choice();
+    final Optional<HarnessThread> thread = original.thread();
+    final TurnDbo turn = latest.message();
+    final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
+    final boolean interview = turn.interview().isPresent();
+    final Optional<KnowledgeVersion> knowledge = !interview
+        && (harness.supportsBoardMcp() || fork || chat.discovering())
+        ? knowledge(board, chat, rendered) : Optional.empty();
+    final HarnessRequest request = managed(harness, board, store, chat, updates, original,
+        Optional.of(rendered), knowledge.map(KnowledgeVersion::revision)
+            .or(rendered::contextRevision), references);
     final HarnessResult result;
     if (!interview && (harness.supportsBoardMcp() || fork || chat.discovering())) {
       try (final ProposalSession session = new ProposalSession(board, chat, tickets, settings,
-          memories, choice, store, references, outputs, knowledge(board, chat, rendered))) {
-        final Attempt attempt = Attempt.interactive(board.id(), latest.attempt().id(),
-            choice, rendered.type().name(), chat.categories());
+          memories, choice, store, references, outputs, knowledge)) {
+        final Attempt attempt = attempt(board, chat, choice, rendered.type().name());
         final HarnessRequest proposal = session.permits(board, ProposalSession.Tool.LIST_MEDIA)
             ? request.toBuilder().media(Optional.of(new InvestigationMedia(outputs,
                 Math.min(exports.fileBytes(), exports.runBytes())))).build() : request;
@@ -224,8 +296,7 @@ public class InvestigationRunner {
       result = runs.awaitConversation(harness, run, updates.discard(), started);
     } else {
       result = runs.converse(board, harness, request, updates.discard(), started,
-          rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
-              choice, rendered.type().name(), chat.categories()));
+          rendered.contextRevision(), attempt(board, chat, choice, rendered.type().name()));
     }
     return record(store, latest, rendered, result, thread, fork, outputs, Optional.empty());
   }

@@ -9,6 +9,7 @@ import org.tubalabs.canai.app.agent.RunSubmission;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.AgentRun;
+import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 
@@ -22,8 +23,7 @@ record TicketAgentTurn(TicketExecution execution, TicketPromptRequestDbo request
       case CODE_HEALTH, DREAMING, DESIGN, TEST_FEATURE, IMPLEMENTATION, IMPLEMENTATION_RESUME,
           MERGE, MERGE_RESUME, REVERT, REVERT_RESUME,
           MAINTENANCE_PLAN, MAINTENANCE_VERIFY, YOLO_PLAN, YOLO_EXECUTE -> execution.service()
-              .filter(client -> !request.usesTestingTools()
-                  || execution.lease().agent().isPresent() || client.testingTools())
+              .filter(client -> execution.lease().agent().isPresent() || client.canLaunch())
               .map(client -> new TicketAgentTurn(execution, request, attempt, client));
       // Maintenance execution has already spent its single-use permit. Repair holds build state.
       default -> Optional.empty();
@@ -34,10 +34,10 @@ record TicketAgentTurn(TicketExecution execution, TicketPromptRequestDbo request
     return execution.lease().agent().filter(run -> run.exchange().equals(request.id()));
   }
 
-  Supplier<HarnessRun> start(HarnessRequest invocation, Duration timeout) {
+  Supplier<HarnessRun> start(Harness harness, HarnessRequest invocation, Duration timeout) {
     return () -> {
       final RunSubmission submission =
-          RunSubmission.of(execution.board(), request, invocation, timeout);
+          TicketLaunch.prepare(execution.board(), request, harness, invocation, timeout);
       final AgentRun reservation = new AgentRun(request.id(), execution.ticket().version(),
           timeout.toMillis(), attempt.source(), attempt.target());
       execution.preparation().record(execution, request, Optional.empty());

@@ -1,56 +1,33 @@
 package org.tubalabs.canai.app.agent;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
-import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import lombok.NonNull;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.RepositoryFork;
 
-/** No credentials, callbacks or resumable task sessions cross this boundary. */
-public record RunSubmission(BoardBaseDbo board, TicketPromptRequestDbo request, String workspace,
-                            String directory, HarnessRequest.Access access,
-                            HarnessRequest.Operation operation, Duration timeout,
-                            @JsonInclude(JsonInclude.Include.NON_ABSENT)
-                            Optional<RepositoryFork> repositoryFork) {
-  public RunSubmission(BoardBaseDbo board, TicketPromptRequestDbo request, String workspace,
-      String directory, HarnessRequest.Access access, HarnessRequest.Operation operation,
-      Duration timeout) {
-    this(board, request, workspace, directory, access, operation, timeout, Optional.empty());
-  }
+/** Execution contract. Board and ticket are opaque correlation keys for receipts. */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record RunSubmission(
+    @NonNull UUID id, @NonNull String board, @NonNull String ticket,
+    @NonNull EngineChoice engine, @NonNull String prompt,
+    @NonNull String workspace, @NonNull String directory,
+    @NonNull HarnessRequest.Access access, @NonNull HarnessRequest.Operation operation,
+    @NonNull Duration timeout, boolean steering, @NonNull Optional<McpGrant> mcp,
+    @NonNull Optional<RepositoryFork> repositoryFork) {
 
-  public RunSubmission {
-    repositoryFork = repositoryFork == null ? Optional.empty() : repositoryFork;
-    if (repositoryFork.isPresent() && (operation != HarnessRequest.Operation.IMPLEMENTATION
-        || request.type().operation() != operation
-        || access != HarnessRequest.Access.WORKSPACE_WRITE
-        || !"codex".equals(request.requestedEngine().harness()))) {
-      throw new IllegalArgumentException("Only implementation can inherit a repository map.");
-    }
-  }
-
-  public static RunSubmission of(BoardBaseDbo board, TicketPromptRequestDbo exchange,
-      HarnessRequest invocation, Duration timeout) {
-    if (!invocation.prompt().equals(exchange.message())
-        || !invocation.choice().equals(exchange.requestedEngine())
-        || invocation.mcp().isPresent() || invocation.thread().isPresent()
-        || invocation.responseText().isPresent()) {
-      throw new IllegalArgumentException("Expected a fresh ticket invocation.");
-    }
-    return new RunSubmission(board, exchange, invocation.workspace().toAbsolutePath().toString(),
-        invocation.runDirectory().toAbsolutePath().toString(), invocation.access(),
-        invocation.operation(), timeout, invocation.repositoryFork());
-  }
-
-  public UUID id() {
-    return request.id();
+  /** The application grants permissions and pins the registration for this run. */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  public record McpGrant(@NonNull String registration, @NonNull Optional<String> revision,
+                         boolean leases, boolean testing) {
   }
 
   HarnessRequest invocation() {
-    return new HarnessRequest(request.requestedEngine(), request.message(), Path.of(workspace),
+    return new HarnessRequest(engine, prompt, Path.of(workspace),
         Path.of(directory), access, update -> {}, Optional.empty(), Optional.empty(),
         Optional.empty(), operation).toBuilder().repositoryFork(repositoryFork).build();
   }

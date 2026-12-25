@@ -27,6 +27,10 @@ public interface Harness {
   /** Starts an execution and reports launch failures through AgentException. */
   HarnessRun start(HarnessRequest request) throws AgentException;
 
+  default boolean supportsHandover() {
+    return false;
+  }
+
   default Optional<RepositoryBaseline> warm(EngineChoice choice, String map) {
     return Optional.empty();
   }

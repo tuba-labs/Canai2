@@ -31,6 +31,17 @@ public final class ResponseContract {
   private final Schema validator;
   private final JsonNode requirements;
 
+  /** The exact schema and reply decoder selected before an application handover. */
+  public record Snapshot(ReplyKind kind, String version, JsonNode definition) {
+    public ResponseContract restore() {
+      return new ResponseContract(kind, version, definition);
+    }
+  }
+
+  public Snapshot snapshot() {
+    return new Snapshot(kind, version, requirements.deepCopy());
+  }
+
   ResponseContract(ReplyKind kind, String version, JsonNode schema) {
     this.kind = kind;
     this.version = version;

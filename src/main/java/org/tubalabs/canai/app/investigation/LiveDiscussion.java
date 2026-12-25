@@ -97,9 +97,15 @@ final class LiveDiscussion implements ResponseText {
 
   @Override
   public void reply(String text) {
+    reply(UUID.randomUUID(), text);
+  }
+
+  @Override
+  public void reply(UUID id, String text) {
     synchronized (room) {
-      if (!closed && safe(text, 1000)) {
-        save(UUID.randomUUID(), Kind.REPLY, text, null);
+      if (!closed && safe(text, 1000)
+          && turn.live().stream().noneMatch(entry -> entry.item().id().equals(id))) {
+        save(id, Kind.REPLY, text, null);
       }
     }
   }

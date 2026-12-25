@@ -25,12 +25,18 @@ public record HarnessRequest(
     RunCounters counters,
     Optional<RepositoryFork> repositoryFork,
     Optional<HarnessMedia> media,
-    UUID conversation) {
+    UUID conversation,
+    Continuation continuation) {
+  /** Opaque application state for a caller that can attach to an existing invocation. */
+  public record Continuation(@NonNull UUID id, @NonNull String data, boolean attach) {
+  }
+
   public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
       Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread,
       Optional<ResponseText> responseText, Optional<McpConnection> mcp, Operation operation) {
     this(choice, prompt, workspace, runDirectory, access, progress, thread, responseText, mcp,
-        operation, Optional.empty(), new RunCounters(), Optional.empty(), Optional.empty(), null);
+        operation, Optional.empty(), new RunCounters(), Optional.empty(), Optional.empty(), null,
+        null);
   }
 
   public HarnessRequest {
@@ -145,6 +151,10 @@ public record HarnessRequest(
     }
 
     default void reply(String text) {
+    }
+
+    default void reply(UUID id, String text) {
+      reply(text);
     }
   }
 }

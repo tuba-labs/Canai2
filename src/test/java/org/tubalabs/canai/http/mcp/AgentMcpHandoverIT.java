@@ -40,6 +40,37 @@ import org.tubalabs.canai.integration.ai.McpConnection;
 @Tag("manual-integration")
 class AgentMcpHandoverIT {
   @Test
+  void investigationKeepsItsEndpointWhenTheApplicationCredentialChanges(@TempDir Path temp)
+      throws Exception {
+    final BoardBaseDbo board = new BoardBaseDbo("demo", "Demo", "fixture", null);
+    final BoardMcpAccess access = new BoardMcpAccess(id -> Optional.of(board),
+        ResourceLeaseManager.service(), new RestartAdmission());
+    final AgentBoardMBean app = mock(AgentBoardMBean.class);
+    when(app.read(anyString())).thenReturn(AgentJson.encode(
+        CallToolResult.builder().isError(false).addTextContent("Categories").build()));
+    when(app.report(anyString())).thenReturn(true);
+    try (final AgentBoardRoute route = new AgentBoardRoute();
+         final AgentMcpListener listener = new AgentMcpListener(access, route,
+             new CanaiRuntimeDirectory("", temp.toString()));
+         final McpConnection first = access.connect(board, Optional.empty()).orElseThrow();
+         final CallRelay relay = new CallRelay(first);
+         final McpConnection stable = relay.connection();
+         final HttpClient client = HttpClient.newHttpClient()) {
+      route.bind(link(app));
+      assertReply(invoke(client, stable, "list_categories"), "Categories");
+      relay.detach();
+      first.close();
+      final CompletableFuture<HttpResponse<String>> call = invoke(client, stable, "list_categories");
+      try (final McpConnection next = access.connect(board, Optional.empty()).orElseThrow()) {
+        relay.bind(next);
+        assertReply(call, "Categories");
+        assertThat(invoke(client, first, "list_categories").get(5, TimeUnit.SECONDS).statusCode())
+            .isEqualTo(401);
+      }
+    }
+  }
+
+  @Test
   @Timeout(90)
   void holdsTheSameHttpCallPastTheReadTimeoutUntilTheTicketReattaches(@TempDir Path temp)
       throws Exception {

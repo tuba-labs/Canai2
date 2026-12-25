@@ -1,10 +1,12 @@
 package org.tubalabs.canai.app.agent;
 
-/** Versioned wire contract. Only strings and primitives cross the local JMX boundary. */
+/** Local JMX carries strings, primitives and media bytes. */
 public interface AgentServiceMBean {
   String NAME = "org.tubalabs.canai:type=AgentV1";
 
   String runtime();
+
+  boolean executionRequests();
 
   boolean testingTools();
 
@@ -21,6 +23,22 @@ public interface AgentServiceMBean {
   void unbind(String owner);
 
   String submit(String owner, String request);
+
+  String openCall(String owner, String request, String endpoint, String credential);
+
+  String resumeCall(String owner, String run, String endpoint, String credential);
+
+  String pendingCalls(String owner);
+
+  void detachCall(String owner, String run);
+
+  String events(String owner, String run, int offset);
+
+  byte[] media(String owner, String run, int index);
+
+  String warm(String owner, String harness, String engine, String map);
+
+  String quota(String harness);
 
   String inspect(String run);
 

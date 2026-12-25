@@ -116,8 +116,9 @@ before retrying an uncertain request. Never remove a lock or receipt to force a 
 
 ## What happens during a managed restart
 
-Eligible managed Codex executions continue across replacement. Canai waits for
-interactive work, Git operations, local writes and admitted application deployments.
+Managed ticket runs and ongoing investigation turns continue across replacement.
+Canai waits for single-use requests, Git operations, local writes and admitted
+application deployments.
 The replacement reconnects to outstanding runs and collects retained responses
 before admitting competing work. Queued tickets and later workflow steps resume
 under normal priorities, worker limits and the app-wide pause. Saved restart
@@ -194,8 +195,9 @@ lock. Standalone application starts retain in-process execution.
 Open **App settings → Board defaults → Agent service**. This is available for both
 **Begin manual test** hook installations and board-managed testing deployments.
 A standalone process has no separate agent. **Agent outdated** means the running
-service lacks required testing tools, including the ability to report support.
-An older build with those tools is compatible. An unavailable process or a failed
+service cannot forward board tools or accept execution requests. Upgrade it before
+starting new calls. An older build with both capabilities is compatible.
+An unavailable process or a failed
 capability check requires attention to the service logs or local JMX connection.
 
 **Upgrade agent** is also available for intentional updates to compatible agents.
@@ -281,13 +283,15 @@ a runtime with outstanding work.
   Results use the saved prompt contract and original completion time. Recording the
   exchange precedes acknowledgement. A lost acknowledgement is retried from the saved
   response. A deliberate retry creates another exchange.
-* Interactive investigations, retries, suggestions, advice, rewrites, pricing and
-  discovery finish under application admission. Their request handlers and live streams
-  stay with the original application. The browser reconnects to saved investigations
-  after the switch. Classification, repair planning and verification, repository cleanup
-  and maintenance execution also drain locally because of their bounded categorization,
-  local inspection, cleanup or single-use approval state. Background dreaming retains
-  its existing yield and cancellation policy.
+* The service launches every managed harness invocation. Canai selects the prompt,
+  resolves permissions, checks the structured reply and records the outcome.
+  For ongoing investigation turns the service keeps the live call and its output in
+  memory across an application switch. The new owner reconnects to the same attempt
+  with its original reply contract. It does not pull Git or start the model again.
+  Private calls leave no ticket receipt. An agent upgrade waits for all calls to finish.
+* Canai still waits for operations tied to a single request or approval, including
+  advice, rewrites, classification, authorized YOLO investigations and local repairs.
+  Background dreaming retains its existing yield and cancellation policy.
 
 ### Interrupted service
 
@@ -295,7 +299,8 @@ A service crash can leave a live child without its output reader. Redeploy to st
 replacement service. Completed results remain collectible. Canai never resubmits an
 unconfirmed exchange. Check the application log and the service's local
 `org.tubalabs.canai:type=AgentV1` operations `outstanding()` and `inspect(run)`.
-An unknown run or unmatched receipt blocks further ticket scheduling. Preserve the
+An unknown run or unmatched receipt holds the affected ticket for review. Other
+tickets can use available slots. Preserve the
 ticket lease, workspace and `agent/runs/<exchange>` directory under the runtime.
 Restore missing board registrations and storage first. Inspect the reservation,
 process identity, workspace changes and any external effects. Confirm the original

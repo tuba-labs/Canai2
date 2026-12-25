@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import javax.management.remote.JMXConnector;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -18,6 +19,12 @@ import org.tubalabs.canai.integration.ai.HarnessRegistry;
 /** In-process transport double with the real wire format, run registry and persistence. */
 public final class AgentFixture {
   private final AgentService service;
+
+  public Harness remote(AgentClient client, Harness adapter) {
+    final StaticListableBeanFactory beans = new StaticListableBeanFactory();
+    beans.addBean("agent", client);
+    return new AgentHarnesses(beans.getBeanProvider(AgentClient.class)).apply(adapter);
+  }
 
   public AgentFixture(Path root, Harness harness) throws IOException {
     final AgentRuns runs = new AgentRuns(new HarnessRegistry(List.of(harness)),

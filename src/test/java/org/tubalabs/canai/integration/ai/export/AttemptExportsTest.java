@@ -3,13 +3,33 @@ package org.tubalabs.canai.integration.ai.export;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.integration.ai.export.AttemptExports.Metadata;
 import org.tubalabs.canai.integration.ai.export.ExportRequest.Format;
 
 class AttemptExportsTest {
+  @Test
+  void replayedMediaKeepsItsDownloadIdOnlyWithinTheSameAttempt() throws IOException {
+    final ExportStorage storage = new ExportStorage(8, 12, 16);
+    final UUID attempt = UUID.randomUUID();
+    final Metadata file;
+    try (final AttemptExports first = storage.open(attempt)) {
+      first.register("png", "image/png", new ByteArrayInputStream(new byte[]{1}), input -> {});
+      file = first.media().getFirst();
+    }
+    try (final AttemptExports resumed = storage.open(attempt);
+         final AttemptExports other = storage.open()) {
+      resumed.register("png", "image/png", new ByteArrayInputStream(new byte[]{1}), input -> {});
+      other.register("png", "image/png", new ByteArrayInputStream(new byte[]{1}), input -> {});
+      assertThat(resumed.media()).containsExactly(file);
+      assertThat(other.media().getFirst().fileId()).isNotEqualTo(file.fileId());
+    }
+  }
+
   @Test
   void checksOwnershipNameAndLifetimeEvenForSimultaneousAttempts() throws IOException {
     final ExportStorage storage = new ExportStorage(8, 12, 16);

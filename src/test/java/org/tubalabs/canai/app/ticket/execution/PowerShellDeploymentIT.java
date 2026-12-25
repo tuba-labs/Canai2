@@ -91,6 +91,12 @@ class PowerShellDeploymentIT {
     // This scenario launches many short-lived app and JMX control JVMs.
     launch.environment().merge("JAVA_TOOL_OPTIONS", "-XX:TieredStopAtLevel=1",
         (options, flag) -> options + " " + flag);
+    if (!fullLifecycle) {
+      // The ordinary scenario checks the handover, so bound the final browser stream drain.
+      launch.environment().merge("JAVA_TOOL_OPTIONS",
+          "-Dspring.lifecycle.timeout-per-shutdown-phase=2s",
+          (options, flag) -> options + " " + flag);
+    }
     final Process process = launch.redirectErrorStream(true).redirectOutput(log.toFile()).start();
     try {
       final boolean exited = process.waitFor(14, TimeUnit.MINUTES);

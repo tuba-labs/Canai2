@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.ai.export;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,7 @@ public final class AttemptExports implements AutoCloseable {
   private final ExportStorage storage;
   private final int fileBytes;
   private final int runBytes;
+  private final UUID attempt;
   private final Map<UUID, Output> outputs = new LinkedHashMap<>();
   private int total;
   private boolean closed;
@@ -74,7 +76,9 @@ public final class AttemptExports implements AutoCloseable {
     final ExportBuffer buffer = new ExportBuffer(storage, limit);
     try {
       writer.write(buffer);
-      final UUID id = UUID.randomUUID();
+      // The agent replays the same ordered media after a handover. Preserve issued file IDs.
+      final UUID id = mimeType.equals("application/octet-stream") ? UUID.randomUUID()
+          : UUID.nameUUIDFromBytes((attempt + "/" + name).getBytes(StandardCharsets.UTF_8));
       outputs.put(id, new Output(name, mimeType, buffer));
       total += buffer.size();
       return new Metadata(id, name, buffer.size());

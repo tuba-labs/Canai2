@@ -21,6 +21,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.BoardTicketQueue.Recovery;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 
@@ -107,29 +108,35 @@ class BoardTicketEngine implements TicketWorkerActivity {
   }
 
   private synchronized void scheduleTickets() throws IOException {
-    if (workers.draining()
-        || service.isPresent() && !queue.reconcile(service.orElseThrow(), workers)
-        || !admission.acceptingWork()) {
+    final Recovery recovery = service.isPresent() && !workers.draining()
+        ? queue.reconcile(service.orElseThrow(), workers) : Recovery.CLEAR;
+    if (workers.draining() || recovery.waiting() || !admission.acceptingWork()
+        || service.isPresent() && !service.get().canLaunch()) {
       dreams.ifPresent(DreamWorker::yieldToTickets);
       return;
     }
     final BoardSettingsDbo app = settings.loadScheduling();
-    final int slots = app.writeParallelism().orElseThrow() - workers.activeCount();
+    final int slots = app.writeParallelism().orElseThrow() - workers.activeCount()
+        - recovery.occupied();
     if (slots <= 0 || !startup.ready()) {
       return;
     }
     final Instant now = Instant.now();
-    final List<TicketWorkCandidate> candidates = queue.scan(app, now, workers::isActive);
-    if (candidates.isEmpty() && workers.idle()) {
+    final List<TicketWorkCandidate> candidates = queue.scan(app, now,
+        key -> workers.isActive(key) || recovery.blocked().contains(key));
+    if (candidates.isEmpty() && workers.idle() && recovery.blocked().isEmpty()) {
       dreams.ifPresent(worker -> worker.idle(now));
     } else {
       dreams.ifPresent(DreamWorker::yieldToTickets);
-      schedule(candidates, slots);
+      schedule(candidates, slots, !recovery.blocked().isEmpty());
     }
   }
 
-  private void schedule(List<TicketWorkCandidate> candidates, int slots) {
+  private void schedule(List<TicketWorkCandidate> candidates, int slots, boolean unresolved) {
     final List<TicketWorkCandidate> waiting = new ArrayList<>(candidates);
+    if (unresolved) {
+      waiting.removeIf(candidate -> candidate.ticket().maintenance().isPresent());
+    }
     while (slots > 0 && !waiting.isEmpty()) {
       final TicketWorkCandidate candidate =
           TicketWorkOrder.next(waiting, afterBoard).orElseThrow();

@@ -12,7 +12,9 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.agent.AgentJson;
+import org.tubalabs.canai.app.agent.RunDetached;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.restart.RestartAdmission;
@@ -66,6 +68,7 @@ public final class InvestigationRoom {
   private final BoardTicketManager tickets;
   private final InvestigationLogs logs;
   private final RestartAdmission admission;
+  private final Optional<AgentClient> agent;
   private final Runnable remove;
   private final Map<UUID, CreationWorker> creations = new HashMap<>();
   private Thread worker;
@@ -96,8 +99,15 @@ public final class InvestigationRoom {
 
   public synchronized Conversation read() throws IOException {
     final Conversation chat = store.read(id);
-    if (!running() && chat.latest().filter(t -> t.attempt().status() == Status.RUNNING)
+    if (!running() && !admission.detaching()
+        && admission.status().phase() == RestartAdmission.Phase.NORMAL
+        && chat.latest().filter(t -> t.attempt().status() == Status.RUNNING)
         .isPresent()) {
+      // A browser can reconnect between admission opening and the handover listener running.
+      final UUID current = chat.turns().getLast().attempt().id();
+      if (agent.filter(client -> client.known(current)).isPresent()) {
+        return chat;
+      }
       final TurnDbo turn = chat.turns().getLast().message();
       store.exchanges().finish(turn, Status.FAILED, Optional.empty(), Optional.of(
           interruptedMessage(turn)));
@@ -279,12 +289,39 @@ public final class InvestigationRoom {
           : Optional.empty();
       worker = Thread.ofVirtual().start(() -> {
         try (permit) {
-          execute(current, timer, authorization);
+          execute(current, timer, authorization, Optional.empty());
         }
       });
     } catch (final IOException | RuntimeException | Error e) {
       permit.close();
       throw e;
+    }
+  }
+
+  synchronized void resume(InvestigationResume saved) throws IOException {
+    final Conversation current = store.read(id);
+    final Conversation.Turn latest = current.latest().orElseThrow();
+    if (running() || current.header().yolo() || latest.message().kind().yolo()
+        || !latest.attempt().id().equals(saved.attempt())
+        || latest.attempt().status() != Status.RUNNING) {
+      return;
+    }
+    final Permit permit = admission.interactive(Operation.INVESTIGATION, board);
+    try {
+      attempt = latest.attempt().id();
+      if (latest.message().kind() == Kind.CHAT && latest.message().interview().isEmpty()) {
+        discussion = new LiveDiscussion(this, store.live(), latest);
+      }
+      preview = new AnswerPreview();
+      publish("Reconnecting to the running investigation…");
+      worker = Thread.ofVirtual().start(() -> {
+        try (permit) {
+          execute(current, new PreparationTimer(), Optional.empty(), Optional.of(saved));
+        }
+      });
+    } catch (final RuntimeException | Error failure) {
+      permit.close();
+      throw failure;
     }
   }
 
@@ -360,7 +397,7 @@ public final class InvestigationRoom {
   }
 
   private void execute(Conversation current, PreparationTimer timer,
-      Optional<YoloInvestigation.Attempt> authorization) {
+      Optional<YoloInvestigation.Attempt> authorization, Optional<InvestigationResume> resume) {
     final Conversation.Turn latest = current.turns().getLast();
     final UUID exchange = latest.attempt().id();
     final ResponseText listener = discussion != null ? discussion : (key, delta) -> {
@@ -369,8 +406,9 @@ public final class InvestigationRoom {
       }
     };
     final InvestigationRunner.Updates updates = new InvestigationRunner.Updates(
-        report -> progress(exchange, report), listener, () -> discard(exchange), timer);
+        report -> progress(exchange, report), listener, () -> discard(exchange), timer, resume);
     Optional<UUID> thread = Optional.empty();
+    boolean detached = false;
     String error = "Operation interrupted.";
     try {
       if (authorization.isPresent()) {
@@ -379,6 +417,8 @@ public final class InvestigationRoom {
         thread = Optional.of(runner.run(board, store, current, updates));
       }
       error = "";
+    } catch (final RunDetached held) {
+      detached = admission.detaching();
     } catch (final IOException | RuntimeException e) {
       if (!store.local() && !Thread.currentThread().isInterrupted()) {
         log.warn("Investigation {} attempt failed", id, e);
@@ -397,7 +437,11 @@ public final class InvestigationRoom {
               ? "The investigation engine returned an invalid reply."
               : "Could not complete this message. Check investigation settings and the run log.";
     } finally {
-      finish(latest.message(), thread, error);
+      if (detached) {
+        release();
+      } else {
+        finish(latest.message(), thread, error);
+      }
     }
   }
 
@@ -429,19 +473,20 @@ public final class InvestigationRoom {
       log.error("Could not save investigation response {}", id, e);
       return;
     } finally {
-      if (discussion != null) {
-        discussion.close();
-        discussion = null;
-      }
-      worker = null;
-      stopping = false;
-      discard(attempt);
-      attempt = null;
-      publish("");
+      release();
     }
     if (status == Status.COMPLETED && turn.interview().isPresent()) {
       suggestIfClear();
     }
+  }
+
+  private synchronized void release() {
+    discard(attempt);
+    discussion = null;
+    worker = null;
+    stopping = false;
+    attempt = null;
+    publish("");
   }
 
   private void suggestIfClear() {

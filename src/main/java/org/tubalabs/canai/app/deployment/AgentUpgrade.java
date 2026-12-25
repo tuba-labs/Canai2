@@ -49,7 +49,7 @@ public class AgentUpgrade {
     }
     final boolean compatible;
     try {
-      compatible = client.orElseThrow().testingTools();
+      compatible = client.orElseThrow().canLaunch();
     } catch (final RuntimeException failure) {
       return unavailable("Agent check failed", "Check the local JMX connection and agent logs.");
     }

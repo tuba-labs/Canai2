@@ -49,60 +49,83 @@ class BoardTicketQueue {
   private final HarnessRegistry harnesses;
   private final BoardReadiness readiness;
   private final DependencyGate dependencies;
+  private Set<UUID> reported = Set.of();
 
   private Set<String> availableHarnesses() {
     return Set.copyOf(harnesses.installed().stream().map(Harness::id).toList());
   }
 
-  boolean reconcile(AgentClient client, TicketWorkers workers) throws IOException {
+  record Recovery(Set<Key> blocked, int occupied, boolean waiting) {
+    static final Recovery CLEAR = new Recovery(Set.of(), 0, false);
+  }
+
+  Recovery reconcile(AgentClient client, TicketWorkers workers) throws IOException {
     final List<RunReceiptDbo> pending = client.outstanding();
     final Set<UUID> accounted = new HashSet<>();
-    boolean ready = true;
+    final Set<Key> blocked = new HashSet<>();
+    final Set<UUID> unresolved = new HashSet<>();
+    boolean waiting = false;
+    int occupied = 0;
     for (final BoardBaseDbo board : boards.list()) {
       final TicketGitRepoStorage store;
       try {
         store = tickets.forBoard(board);
       } catch (final IOException | RuntimeException unavailable) {
-        // An unmatched service receipt below still prevents competing admission.
+        // Unmatched receipts below still protect their ticket and worker slot.
         continue;
       }
       for (final TicketLeaseDbo lease : store.leases().managed()) {
         final UUID exchange = lease.agent().orElseThrow().exchange();
         final boolean matching = pending.stream().anyMatch(run -> run.id().equals(exchange)
-            && run.ticket().equals(lease.ticketId()) && run.board().equals(board.id()));
+            && run.ticket().equals(lease.ticketId().value()) && run.board().equals(board.id()));
         if (matching) {
           accounted.add(exchange);
         }
-        if (!workers.isActive(new Key(board.id(), lease.ticketId()))) {
+        final Key key = new Key(board.id(), lease.ticketId());
+        if (!workers.isActive(key)) {
           final boolean recorded = store.promptResponses().find(lease.ticketId(), exchange)
               .isPresent();
           if (!recorded && (!matching || !client.known(exchange))) {
-            log.error("Unresolved agent run {} on {} for {}. Check service receipts.",
-                exchange, board.id(), lease.ticketId());
-            ready = false;
+            blocked.add(key);
+            unresolved.add(exchange);
+            if (matching) {
+              occupied++;
+            }
+            if (!reported.contains(exchange)) {
+              log.error("Unresolved agent run {} on {} for {}. Check service receipts.",
+                  exchange, board.id(), lease.ticketId());
+            }
             continue;
           }
           final TicketMetadata ticket = store.metadata(lease.ticketId());
           final TicketWorkCandidate candidate = new TicketWorkCandidate(board, store, ticket,
               Tier.RECOVERY, Instant.MIN, lease.heartbeat());
-          ready &= workers.recover(candidate, lease);
+          waiting |= !workers.recover(candidate, lease);
         }
       }
       for (final RunReceiptDbo run : pending) {
         if (!board.id().equals(run.board()) || accounted.contains(run.id())) {
           continue;
         }
-        if (store.promptResponses().find(run.ticket(), run.id()).isPresent()) {
+        if (store.promptResponses().find(new TicketId(run.ticket()), run.id()).isPresent()) {
           client.acknowledge(run.id());
           accounted.add(run.id());
         }
       }
     }
-    if (pending.stream().anyMatch(run -> !accounted.contains(run.id()))) {
-      log.error("Unmatched agent receipts. Restore board registration and ticket leases.");
-      return false;
+    for (final RunReceiptDbo run : pending) {
+      if (!accounted.contains(run.id())) {
+        blocked.add(new Key(run.board(), new TicketId(run.ticket())));
+        unresolved.add(run.id());
+        occupied++;
+        if (!reported.contains(run.id())) {
+          log.error("Unmatched agent receipt {} on {} for {}. Check the ticket lease.",
+              run.id(), run.board(), run.ticket());
+        }
+      }
     }
-    return ready;
+    reported = Set.copyOf(unresolved);
+    return new Recovery(Set.copyOf(blocked), occupied, waiting);
   }
 
   List<TicketWorkCandidate> scan(BoardSettingsDbo app, Instant now, Predicate<Key> active)

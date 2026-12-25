@@ -6,7 +6,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -14,7 +16,12 @@ public class HarnessRegistry {
   private final Map<String, Harness> harnesses;
 
   public HarnessRegistry(List<Harness> harnesses) {
-    this.harnesses = harnesses.stream()
+    this(harnesses, Optional.empty());
+  }
+
+  @Autowired
+  public HarnessRegistry(List<Harness> harnesses, Optional<UnaryOperator<Harness>> wrapper) {
+    this.harnesses = harnesses.stream().map(wrapper.orElseGet(UnaryOperator::identity))
         .collect(Collectors.toUnmodifiableMap(Harness::id, Function.identity()));
   }
 

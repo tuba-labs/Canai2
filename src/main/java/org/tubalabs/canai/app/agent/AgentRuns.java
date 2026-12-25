@@ -14,7 +14,6 @@ import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.agent.RunSnapshot.State;
-import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
@@ -30,8 +29,43 @@ final class AgentRuns {
   private final RunStore store;
   private final Function<RunSubmission, McpConnection> connect;
   private final Map<UUID, ManagedRun> active = new HashMap<>();
+  private final Map<UUID, CallSession> calls = new HashMap<>();
   private final Map<UUID, Integer> repositoryBytes = new HashMap<>();
   private boolean draining;
+
+  Harness harness(String id) {
+    return harnesses.find(id).filter(Harness::enabled).orElseThrow();
+  }
+
+  synchronized RunSnapshot open(CallRequest input, String endpoint, String token) {
+    final RunSubmission submission = input.run();
+    final UUID id = submission.id();
+    if (draining || calls.containsKey(id) || active.containsKey(id) || store.reserved(id)) {
+      throw new IllegalStateException("Unavailable invocation.");
+    }
+    final CallSession call = new CallSession(input, endpoint, token);
+    final RunReceiptDbo receipt = new RunReceiptDbo(id, "", "", "",
+        Instant.now().plus(submission.timeout()));
+    final ManagedRun run;
+    try {
+      run = launch(call.invocation(input), receipt, new PreparationTimer(), call.steering,
+          call.connection, false);
+    } catch (final RuntimeException failure) {
+      call.connection.ifPresent(McpConnection::close);
+      throw failure;
+    }
+    calls.put(id, call);
+    return monitor(run, id);
+  }
+
+  synchronized CallSession call(UUID id) {
+    return Optional.ofNullable(calls.get(id)).orElseThrow();
+  }
+
+  synchronized List<String> pendingCalls() {
+    return calls.values().stream().filter(call -> call.detached)
+        .map(call -> call.continuation).toList();
+  }
 
   synchronized int repositoryBytes(UUID id) {
     return repositoryBytes.getOrDefault(id, -1);
@@ -50,7 +84,13 @@ final class AgentRuns {
     final PreparationTimer timer = new PreparationTimer();
     final ManagedRun run;
     try {
-      run = launch(submission, receipt, timer);
+      final HarnessRequest original = submission.invocation();
+      final SteeringChannel steering = new SteeringChannel(message -> {});
+      final HarnessRequest request = submission.steering()
+          ? original.toBuilder().responseText(Optional.of(steering)).build() : original;
+      final Optional<McpConnection> connection = submission.mcp().isPresent()
+          ? Optional.of(connect.apply(submission)) : Optional.empty();
+      run = launch(request, receipt, timer, steering, connection, true);
     } catch (final RuntimeException failed) {
       final RunSnapshot result = new RunSnapshot(id, receipt.deadline(), State.START_FAILED,
           OptionalInt.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
@@ -58,31 +98,23 @@ final class AgentRuns {
       store.complete(result);
       return result;
     }
+    return monitor(run, id);
+  }
+
+  private RunSnapshot monitor(ManagedRun run, UUID id) {
     active.put(id, run);
     Thread.startVirtualThread(() -> save(run.finish()));
     return run.live();
   }
 
-  private ManagedRun launch(RunSubmission submission, RunReceiptDbo receipt,
-      PreparationTimer timer) {
-    final SteeringChannel steering = new SteeringChannel(message -> {});
-    final HarnessRequest original = submission.invocation();
-    final HarnessRequest request = submission.request().type().supportsSteering()
-        && submission.request().type().access() == original.access()
-        && submission.request().type().operation() == original.operation()
-        ? original.toBuilder().responseText(Optional.of(steering)).build() : original;
-    final Harness harness = harnesses.find(request.choice().harness())
-        .filter(Harness::enabled).orElseThrow();
-    final boolean mcp = submission.request().type().connectsBoard(harness, request.access(),
-        request.operation());
-    final Optional<McpConnection> connection = mcp
-        ? Optional.of(connect.apply(submission)) : Optional.empty();
+  private ManagedRun launch(HarnessRequest request, RunReceiptDbo receipt, PreparationTimer timer,
+      SteeringChannel steering, Optional<McpConnection> connection, boolean durable) {
     try {
-      final HarnessRun run = timer.launch(harness,
+      final HarnessRun run = timer.launch(harness(request.choice().harness()),
           connection.map(request::withMcp).orElse(request));
       try {
         final Optional<ProcessHandle> child = run.process();
-        if (child.isPresent()) {
+        if (durable && child.isPresent()) {
           store.track(receipt, child.get());
         }
       } catch (final IOException | RuntimeException failure) {
@@ -106,7 +138,12 @@ final class AgentRuns {
   private synchronized void save(RunSnapshot result) {
     while (true) {
       try {
-        store.complete(result);
+        final CallSession call = calls.get(result.id());
+        if (call == null) {
+          store.complete(result);
+        } else {
+          call.result = result;
+        }
         active.remove(result.id());
         notifyAll();
         return;
@@ -124,6 +161,9 @@ final class AgentRuns {
 
   synchronized RunSnapshot inspect(UUID id) throws IOException {
     final ManagedRun run = active.get(id);
+    if (run == null && calls.containsKey(id)) {
+      return call(id).result;
+    }
     return run == null ? store.read(id).orElseGet(() -> RunSnapshot.unknown(id)) : run.live();
   }
 
@@ -141,11 +181,18 @@ final class AgentRuns {
   }
 
   synchronized void acknowledge(UUID id) throws IOException {
-    store.acknowledge(id);
+    if (calls.containsKey(id)) {
+      if (active.containsKey(id)) {
+        throw new IllegalStateException("Cannot release an active call.");
+      }
+      calls.remove(id);
+    } else {
+      store.acknowledge(id);
+    }
     repositoryBytes.remove(id);
   }
 
-  synchronized void confirmStopped(UUID id, String board, TicketId ticket) throws IOException {
+  synchronized void confirmStopped(UUID id, String board, String ticket) throws IOException {
     if (active.containsKey(id)) {
       throw new IllegalStateException("Run is still active.");
     }

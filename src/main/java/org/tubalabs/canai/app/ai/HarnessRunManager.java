@@ -16,6 +16,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.agent.RunDetached;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.CreationSession;
@@ -124,7 +125,8 @@ public class HarnessRunManager {
         || Thread.currentThread().isInterrupted()) {
       throw new AgentException("Investigation proposals require read-only board MCP access.");
     }
-    final Attempt usage = session.downloadsOnly() ? privateAttempt(board, request) : attempt;
+    final Attempt usage = session.downloadsOnly()
+        ? privateAttempt(board, request).toBuilder().start(attempt.start()).build() : attempt;
     final HarnessRun run = submitted(board, usage, request,
         () -> admitted(request, () -> launch(harness, request,
             access -> access.propose(board, session.downloadsOnly() ? Optional.empty() : revision,
@@ -150,6 +152,10 @@ public class HarnessRunManager {
       started.accept(run);
       return HarnessRun.await(run, harness.runTimeout());
     } catch (final RuntimeException e) {
+      if (e.getCause() instanceof java.util.concurrent.ExecutionException failure
+          && failure.getCause() instanceof RunDetached detached) {
+        throw detached;
+      }
       discard.run();
       run.cancel();
       run.completion().handle((value, failure) -> null).toCompletableFuture().join();

@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.board.data;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Path;
 import java.security.SecureRandom;
@@ -77,10 +78,32 @@ public class BoardMcpAccess {
     if (!request.type().usesResourceLeases()) {
       return Optional.empty();
     }
+    return connectWorkspace(board, request.contextRevision(), request.id(), workspace, timeout,
+        request.usesTestingTools());
+  }
+
+  public static String registration(BoardBaseDbo board) {
+    try {
+      return ExternalMcpCredentials.registration(board);
+    } catch (final IOException failure) {
+      throw new UncheckedIOException("Cannot pin the board registration.", failure);
+    }
+  }
+
+  public BoardBaseDbo registered(String id, String expected) {
+    try {
+      return boards.find(id).filter(board -> registration(board).equals(expected))
+          .orElseThrow(() -> new IllegalStateException("Board registration changed."));
+    } catch (final IOException failure) {
+      throw new UncheckedIOException("Cannot resolve the board registration.", failure);
+    }
+  }
+
+  public Optional<McpConnection> connectWorkspace(BoardBaseDbo board, Optional<String> revision,
+      UUID exchange, Path workspace, Duration timeout, boolean testing) {
     final Optional<TestTimingSession> timings =
-        Optional.of(new TestTimingSession(request.id(), workspace));
-    return connect(board, request.contextRevision(), Optional.of(new ManagedWrite(
-        request.id(), timeout, request.usesTestingTools(), timings)),
+        Optional.of(new TestTimingSession(exchange, workspace));
+    return connect(board, revision, Optional.of(new ManagedWrite(exchange, timeout, testing, timings)),
         Optional.empty(), Optional.empty());
   }
 

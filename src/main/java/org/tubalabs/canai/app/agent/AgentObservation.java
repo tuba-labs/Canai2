@@ -55,9 +55,33 @@ public final class AgentObservation implements HarnessRun {
   }
 
   public HarnessResult collect(Consumer<SteeringChannel.Message> save) {
+    return collect(save, Optional.empty());
+  }
+
+  void watch(CallObserver observer) {
+    Thread.startVirtualThread(() -> {
+      try {
+        collect(observer::message, Optional.of(observer));
+      } catch (final RuntimeException failure) {
+        result.completeExceptionally(failure);
+      } finally {
+        if (snapshot.state() != State.ACTIVE && snapshot.state() != State.UNKNOWN) {
+          try {
+            api.acknowledge(owner, id.toString());
+          } catch (final RuntimeException unavailable) {
+            log.warn("Call acknowledgement pending for {}", id);
+          }
+        }
+      }
+    });
+  }
+
+  private HarnessResult collect(Consumer<SteeringChannel.Message> save,
+      Optional<CallObserver> observer) {
     try {
       int saved = 0;
       while (id.equals(snapshot.id())) {
+        observer.ifPresent(stream -> stream.update(this));
         if (snapshot.steering() != null) {
           final List<SteeringChannel.Message> messages = snapshot.steering().messages();
           while (saved < messages.size()) {
@@ -67,7 +91,7 @@ public final class AgentObservation implements HarnessRun {
         if (snapshot.state() != State.ACTIVE) {
           break;
         }
-        if (admission.detaching()) {
+        if (observer.map(CallObserver::detach).orElseGet(admission::detaching)) {
           throw new RunDetached();
         }
         Thread.sleep(250);
@@ -108,6 +132,11 @@ public final class AgentObservation implements HarnessRun {
 
   public Optional<HarnessStartup> startup() {
     return snapshot.startup();
+  }
+
+  @Override
+  public Optional<Instant> firstModelRequest() {
+    return startup().flatMap(HarnessStartup::firstRequest);
   }
 
   public int repositoryBytes() {

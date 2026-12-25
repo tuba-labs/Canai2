@@ -5,7 +5,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
-import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -17,18 +16,16 @@ import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.agent.AgentObservation;
 import org.tubalabs.canai.app.agent.RunDetached;
 import org.tubalabs.canai.app.agent.RunSubmission;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.AdmissionOpened;
 import org.tubalabs.canai.app.restart.RestartAdmission;
-import org.tubalabs.canai.board.ticket.TicketId;
-import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.TokenUsage;
-import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 /** Real launcher, admission, agent JVM, Codex adapter and MCP. No Git workflow or model calls. */
 record DeploymentAgentProbe(Path root) implements ApplicationListener<ApplicationEvent> {
@@ -92,14 +89,14 @@ record DeploymentAgentProbe(Path root) implements ApplicationListener<Applicatio
     } else {
       final BoardBaseDbo board = context.getBean(BoardBaseService.class).find("fixture")
           .orElseThrow();
-      final TicketPromptRequestDbo request = new TicketPromptRequestDbo(
-          new TicketId("CA-261220-ABC234"), UUID.randomUUID(), PromptType.IMPLEMENTATION,
-          "Offline handover", new EngineChoice("codex", null, null), OffsetDateTime.now(),
-          Optional.of("a".repeat(40)));
-      Files.writeString(id, request.id().toString());
-      run = client.submit(new RunSubmission(board, request, root.toString(),
+      final UUID exchange = UUID.randomUUID();
+      final RunSubmission.McpGrant grant = new RunSubmission.McpGrant(
+          BoardMcpAccess.registration(board), Optional.of("a".repeat(40)), true, false);
+      Files.writeString(id, exchange.toString());
+      run = client.submit(new RunSubmission(exchange, board.id(), "CA-261220-ABC234",
+          new EngineChoice("codex", null, null), "Offline handover", root.toString(),
           root.resolve("offline-run").toString(), Access.WORKSPACE_WRITE,
-          Operation.PROMPT, Duration.ofMinutes(9)));
+          Operation.PROMPT, Duration.ofMinutes(9), false, Optional.of(grant), Optional.empty()));
     }
     final HarnessResult result = run.collect();
     // The recorded run must span the handover, even when the new owner starts quickly.
@@ -111,7 +108,7 @@ record DeploymentAgentProbe(Path root) implements ApplicationListener<Applicatio
     }
     // Codex exec reports tokens on completion. Incremental samples are optional.
     final TokenUsage expected = new TokenUsage(9, OptionalLong.of(4), 2);
-    if (!client.testingTools() || !result.usage().orElseThrow().equals(expected)
+    if (!client.canLaunch() || !result.usage().orElseThrow().equals(expected)
         || run.finished() == null || run.startup().isEmpty()
         || run.usage().internal().getOrDefault("acquire_resource_lease", 0L) != 1
         || run.usage().internal().getOrDefault("release_resource_lease", 0L) != 1) {

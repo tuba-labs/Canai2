@@ -58,7 +58,7 @@ class AgentUpgradeTest {
     assertThat(upgrade.request(owner).available()).isFalse();
     when(installation.verify(pid)).thenThrow(new IOException());
     assertThat(upgrade.request(owner).message()).contains("origin", "testing branch");
-    when(client.testingTools()).thenThrow(new IllegalStateException());
+    when(client.canLaunch()).thenThrow(new IllegalStateException());
     assertThat(upgrade.request(owner).label()).isEqualTo("Agent check failed");
     assertThat(admission.acceptingWork()).isTrue();
     verifyNoInteractions(launcher);

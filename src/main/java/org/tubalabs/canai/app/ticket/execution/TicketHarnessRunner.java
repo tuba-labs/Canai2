@@ -233,7 +233,7 @@ public class TicketHarnessRunner {
         }
         final Duration budget = timeout;
         run = runs.start(harness, invocation, board, request, timeout,
-            managed.map(turn -> turn.start(invocation, budget)), usage);
+            managed.map(turn -> turn.start(harness, invocation, budget)), usage);
       }
       phase = HarnessFailure.RUN;
       try {
@@ -251,7 +251,7 @@ public class TicketHarnessRunner {
           track.accept(process.orElseThrow(), timeout);
         }
         worker.ifPresent(value -> value.preparation().record(value, request, Optional.of(run)));
-        if (run instanceof AgentObservation observation) {
+        if (managed.isPresent() && run instanceof AgentObservation observation) {
           remote = observation;
           result = observation.collect(message ->
               conversation.ifPresent(value -> value.save(message)));

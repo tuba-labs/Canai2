@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
-import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.ChildProcess;
 
 final class RunStore {
@@ -45,8 +44,8 @@ final class RunStore {
       }
       return existing;
     }
-    final RunReceiptDbo receipt = new RunReceiptDbo(id, request.board().id(),
-        request.request().ticketId(), fingerprint, Instant.now().plus(request.timeout()));
+    final RunReceiptDbo receipt = new RunReceiptDbo(id, request.board(),
+        request.ticket(), fingerprint, Instant.now().plus(request.timeout()));
     Files.createDirectory(directory);
     save(directory.resolve("receipt.json"), receipt);
     pending.put(id, receipt);
@@ -71,7 +70,7 @@ final class RunStore {
         ChildProcess.of(child, receipt.deadline()));
   }
 
-  void confirmStopped(UUID id, String board, TicketId ticket) throws IOException {
+  void confirmStopped(UUID id, String board, String ticket) throws IOException {
     final Path directory = root.resolve(id.toString());
     final Path identity = directory.resolve("process.json");
     if (Files.exists(identity)

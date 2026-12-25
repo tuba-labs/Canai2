@@ -85,7 +85,13 @@ public final class SteeringChannel implements ResponseText {
 
   @Override
   public synchronized void reply(String text) {
-    if (!closed && !messages.isEmpty()) {
+    if (!messages.isEmpty()) {
+      assistant(text);
+    }
+  }
+
+  synchronized void assistant(String text) {
+    if (!closed) {
       record(new Message(UUID.randomUUID(), "AI", text, List.of(),
           OffsetDateTime.now(ZoneOffset.UTC), true));
     }

@@ -15,12 +15,18 @@ import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.agent.AgentClient;
+import org.tubalabs.canai.app.agent.AgentJson;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
+import org.tubalabs.canai.app.restart.AdmissionOpened;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
@@ -32,6 +38,7 @@ import org.tubalabs.canai.integration.ai.preparation.Preparation;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class InvestigationManager {
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
@@ -42,8 +49,36 @@ public class InvestigationManager {
   private final YoloInvestigation yolo;
   private final RestartAdmission admission;
   private final OperationalAlerts alerts;
+  private final Optional<AgentClient> agent;
   private final Map<Path, InvestigationStores> stores = new HashMap<>();
   private final Map<Key, InvestigationRoom> rooms = new ConcurrentHashMap<>();
+
+  @EventListener(AdmissionOpened.class)
+  void reconnect() {
+    agent.ifPresent(this::reconnect);
+  }
+
+  public void reconnect(AgentClient service) {
+    final List<String> calls;
+    try {
+      calls = service.pendingCalls();
+    } catch (final RuntimeException unavailable) {
+      log.warn("Could not check active conversations", unavailable);
+      return;
+    }
+    for (final String data : calls) {
+      try {
+        final InvestigationResume saved = AgentJson.decode(data, InvestigationResume.class);
+        final BoardBaseDbo board = boards.find(saved.board())
+            .filter(value -> BoardMcpAccess.registration(value).equals(saved.registration()))
+            .orElseThrow();
+        room(board, saved.chat(), saved.local()).resume(saved);
+      } catch (final IOException | RuntimeException unavailable) {
+        log.warn("Could not attach to a retained conversation ({})",
+            unavailable.getClass().getSimpleName());
+      }
+    }
+  }
 
   private synchronized InvestigationStores stores(BoardBaseDbo board) throws IOException {
     final Path path = boards.sourceCheckoutDirectory(board);
@@ -115,7 +150,7 @@ public class InvestigationManager {
     final InvestigationStores pair = stores(board);
     final Key key = new Key(board.id(), id, local);
     return rooms.computeIfAbsent(key, ignored -> new InvestigationRoom(board, id, pair,
-        local ? pair.local() : pair.ordinary(), runner, yolo, tickets, logs, admission,
+        local ? pair.local() : pair.ordinary(), runner, yolo, tickets, logs, admission, agent,
         () -> rooms.remove(key)));
   }
 

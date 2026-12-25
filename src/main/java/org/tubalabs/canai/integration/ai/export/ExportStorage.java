@@ -1,5 +1,6 @@
 package org.tubalabs.canai.integration.ai.export;
 
+import java.util.UUID;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,7 +28,11 @@ public final class ExportStorage {
   }
 
   public AttemptExports open() {
-    return new AttemptExports(this, fileBytes, runBytes);
+    return open(UUID.randomUUID());
+  }
+
+  public AttemptExports open(UUID attempt) {
+    return new AttemptExports(this, fileBytes, runBytes, attempt);
   }
 
   synchronized void reserve(int bytes) {

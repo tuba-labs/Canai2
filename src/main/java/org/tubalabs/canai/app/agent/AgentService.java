@@ -7,8 +7,9 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import lombok.RequiredArgsConstructor;
-import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.http.mcp.AgentBoardRoute;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.ForkUnavailableException;
 
 @RequiredArgsConstructor
 final class AgentService implements AgentServiceMBean {
@@ -18,6 +19,11 @@ final class AgentService implements AgentServiceMBean {
   private final AgentBoardRoute route;
   private final CountDownLatch stopped;
   private String owner;
+
+  @Override
+  public boolean executionRequests() {
+    return true;
+  }
 
   @Override
   public boolean testingTools() {
@@ -80,6 +86,64 @@ final class AgentService implements AgentServiceMBean {
   }
 
   @Override
+  public synchronized String openCall(String instance, String request, String endpoint,
+      String credential) {
+    requireOwner(instance);
+    try {
+      return AgentJson.encode(runs.open(AgentJson.decode(request, CallRequest.class),
+          endpoint, credential));
+    } catch (final ForkUnavailableException missing) {
+      return "FORK_UNAVAILABLE";
+    }
+  }
+
+  @Override
+  public synchronized String resumeCall(String instance, String run, String endpoint,
+      String credential) {
+    requireOwner(instance);
+    runs.call(UUID.fromString(run)).resume(endpoint, credential);
+    return inspect(run);
+  }
+
+  @Override
+  public synchronized String pendingCalls(String instance) {
+    requireOwner(instance);
+    return AgentJson.encode(runs.pendingCalls());
+  }
+
+  @Override
+  public synchronized void detachCall(String instance, String run) {
+    requireOwner(instance);
+    runs.call(UUID.fromString(run)).detach();
+  }
+
+  @Override
+  public synchronized String events(String instance, String run, int offset) {
+    requireOwner(instance);
+    return AgentJson.encode(runs.call(UUID.fromString(run)).events.read(offset));
+  }
+
+  @Override
+  public synchronized byte[] media(String instance, String run, int index) {
+    requireOwner(instance);
+    return runs.call(UUID.fromString(run)).events.media(index);
+  }
+
+  @Override
+  public String warm(String instance, String harness, String engine, String map) {
+    synchronized (this) {
+      requireOwner(instance);
+    }
+    return AgentJson.encode(runs.harness(harness).warm(
+        AgentJson.decode(engine, EngineChoice.class), map));
+  }
+
+  @Override
+  public String quota(String harness) {
+    return AgentJson.encode(AgentHarnesses.Quotas.of(runs.harness(harness).remainingQuota()));
+  }
+
+  @Override
   public String steer(String instance, String run, String post) {
     final CompletableFuture<?> delivery;
     synchronized (this) {
@@ -138,7 +202,7 @@ final class AgentService implements AgentServiceMBean {
   @Override
   public void confirmStopped(String run, String board, String ticket) {
     try {
-      runs.confirmStopped(UUID.fromString(run), board, new TicketId(ticket));
+      runs.confirmStopped(UUID.fromString(run), board, ticket);
     } catch (final IOException failure) {
       throw new UncheckedIOException(failure);
     }

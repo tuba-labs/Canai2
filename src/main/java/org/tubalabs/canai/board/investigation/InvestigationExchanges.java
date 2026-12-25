@@ -100,6 +100,10 @@ public final class InvestigationExchanges {
     return current;
   }
 
+  public String prompt(Conversation.Turn turn) throws IOException {
+    return files.text(files.attempt(turn.message(), running(turn)).resolve("prompt.md"));
+  }
+
   /** The validated answer and original suggestions are durable before the first edit call. */
   public void beginReview(Conversation.Turn turn, UUID thread) throws IOException {
     save(turn.message(), running(turn).toBuilder().thread(Optional.of(thread))

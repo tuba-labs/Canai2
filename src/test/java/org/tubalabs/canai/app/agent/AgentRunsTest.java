@@ -15,7 +15,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -33,9 +32,6 @@ import org.mockito.ArgumentCaptor;
 import org.tubalabs.canai.app.agent.RunSnapshot.State;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
-import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.board.ticket.TicketId;
-import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.http.mcp.AgentBoardRoute;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -62,7 +58,7 @@ class AgentRunsTest {
   private final ResourceLeaseManager leases = ResourceLeaseManager.service();
   private final UUID id = UUID.randomUUID();
   private final EngineChoice choice = new EngineChoice("fixture", null, null);
-  private final BoardBaseDbo board = new BoardBaseDbo("one", "One", "repo", null);
+  private final String board = "one";
   private final CountDownLatch drained = new CountDownLatch(1);
   @TempDir
   Path root;
@@ -89,11 +85,28 @@ class AgentRunsTest {
   }
 
   private RunSubmission request(UUID run, Duration budget) {
-    final TicketPromptRequestDbo exchange = new TicketPromptRequestDbo(
-        new TicketId("CA-261220-ABC234"), run, PromptType.DESIGN, "Plan", choice,
-        OffsetDateTime.parse("2026-12-21T00:00:00Z"), Optional.empty());
-    return new RunSubmission(board, exchange, root.toString(), root.resolve(run.toString())
-        .toString(), Access.READ_ONLY, Operation.PROMPT, budget);
+    return new RunSubmission(run, board, "CA-261220-ABC234", choice, "Plan", root.toString(),
+        root.resolve(run.toString()).toString(), Access.READ_ONLY, Operation.PROMPT, budget,
+        true, Optional.empty(), Optional.empty());
+  }
+
+  @Test
+  void privateCallUsesTheSameHarnessWithoutWritingTicketReceipts() throws Exception {
+    final HarnessRequest request = HarnessRequest.compact(choice, root, root.resolve("output"),
+        update -> {}, UUID.randomUUID());
+    final CallRequest input = CallRequest.of(request, Duration.ofMinutes(1));
+    final String run = input.run().id().toString();
+    service.openCall("first", AgentJson.encode(input), "", "");
+    final ArgumentCaptor<HarnessRequest> started = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(started.capture());
+    assertThat(started.getValue().thread()).isEqualTo(request.thread());
+    assertThat(started.getValue().operation()).isEqualTo(Operation.COMPACT);
+    completion.complete(new HarnessResult("answer", Optional.empty(), Optional.empty()));
+    await().until(() -> runs.inspect(input.run().id()).state() == State.SUCCEEDED);
+    assertThat(service.outstanding()).isEqualTo("[]");
+    service.acknowledge("first", run);
+    assertThat(runs.inspect(input.run().id()).state()).isEqualTo(State.UNKNOWN);
+    assertThat(new RunStore(root).reserved(input.run().id())).isFalse();
   }
 
   @Test
@@ -108,25 +121,21 @@ class AgentRunsTest {
     when(harness.id()).thenReturn("codex");
     final AgentRuns managed = open();
     final EngineChoice engine = new EngineChoice("codex", null, null);
-    final TicketPromptRequestDbo exchange = new TicketPromptRequestDbo(
-        new TicketId("CA-261220-ABC234"), id, PromptType.IMPLEMENTATION, "ticket only",
-        engine, OffsetDateTime.now(), Optional.empty());
     final RepositoryFork fork = new RepositoryFork(
         new RepositoryBaseline(UUID.randomUUID(), "local", "receipt", "model"), "changes");
-    final HarnessRequest work = new HarnessRequest(engine, exchange.message(), root.resolve("work"),
-        root.resolve("output"), Access.WORKSPACE_WRITE).toBuilder()
-        .operation(Operation.IMPLEMENTATION).repositoryFork(Optional.of(fork)).build();
-    final String payload = AgentJson.encode(RunSubmission.of(board, exchange, work,
-        Duration.ofMinutes(1)));
+    final String payload = AgentJson.encode(new RunSubmission(id, board, "CA-261220-ABC234",
+        engine, "ticket only", root.resolve("work").toString(), root.resolve("output").toString(),
+        Access.WORKSPACE_WRITE, Operation.IMPLEMENTATION, Duration.ofMinutes(1), true,
+        Optional.empty(), Optional.of(fork)));
     final RunSubmission input = AgentJson.decode(payload, RunSubmission.class);
     managed.submit(input);
     managed.submit(input);
     final ArgumentCaptor<HarnessRequest> started = ArgumentCaptor.forClass(HarnessRequest.class);
     verify(harness).start(started.capture());
-    assertThat(started.getValue().workspace()).isEqualTo(work.workspace());
+    assertThat(started.getValue().workspace()).isEqualTo(root.resolve("work"));
     assertThat(started.getValue().repositoryFork()).contains(fork);
     assertThat(started.getValue().access()).isEqualTo(Access.WORKSPACE_WRITE);
-    assertThat(started.getValue().prompt()).isEqualTo(exchange.message());
+    assertThat(started.getValue().prompt()).isEqualTo("ticket only");
     completion.complete(new HarnessResult("result", Optional.empty(), Optional.empty()));
     await().until(() -> managed.inspect(id).result().isPresent());
     assertThat(open().submit(input).result()).isPresent();
@@ -231,9 +240,9 @@ class AgentRunsTest {
     assertThat(runs.inspect(UUID.randomUUID()).state()).isEqualTo(State.UNKNOWN);
     assertThatThrownBy(() -> runs.acknowledge(id)).isInstanceOf(IllegalStateException.class);
     final AgentRuns recovered = open();
-    assertThatThrownBy(() -> recovered.confirmStopped(id, "other", input.request().ticketId()))
+    assertThatThrownBy(() -> recovered.confirmStopped(id, "other", input.ticket()))
         .isInstanceOf(IllegalArgumentException.class);
-    recovered.confirmStopped(id, board.id(), input.request().ticketId());
+    recovered.confirmStopped(id, board, input.ticket());
     assertThat(recovered.inspect(id).state()).isEqualTo(State.FAILED);
     verify(harness, never()).start(any());
   }
@@ -249,7 +258,7 @@ class AgentRunsTest {
     service.cancel("second", id.toString());
     verify(running).cancel();
     assertThat(runs.inspect(id).state()).isEqualTo(State.ACTIVE);
-    assertThatThrownBy(() -> runs.confirmStopped(id, board.id(), new TicketId("CA-261220-ABC234")))
+    assertThatThrownBy(() -> runs.confirmStopped(id, board, "CA-261220-ABC234"))
         .isInstanceOf(IllegalStateException.class);
     completion.cancel(false);
     await().pollDelay(Duration.ZERO).until(() -> runs.inspect(id).state() == State.CANCELLED);

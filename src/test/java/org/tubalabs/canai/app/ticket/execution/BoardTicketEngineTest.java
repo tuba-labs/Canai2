@@ -3469,6 +3469,39 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void unresolvedSubmissionHoldsOnlyItsOwnTicket() throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo running = store.tickets().saveTicket(create(store, TicketPriority.HIGH)
+        .toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING))
+        .ready(false).build());
+    final TicketLeaseDbo lease = store.leases().claim(running.metadata(), UUID.randomUUID(),
+        Instant.now()).orElseThrow();
+    final UUID unknown = UUID.randomUUID();
+    store.leases().reserve(lease, new TicketLeaseDbo.AgentRun(unknown, running.version(),
+        60000, Optional.empty(), Optional.empty()));
+    final TicketId next = create(store, TicketPriority.EMERGENCY).id();
+    final StartupChecks startup = mock(StartupChecks.class);
+    when(startup.ready()).thenReturn(true);
+    final AgentFixture service = new AgentFixture(home.resolve("unknown-service"), harness);
+    final AgentClient client = service.connect(admission, settings);
+    when(harness.start(any())).thenReturn(completed(QUESTION));
+    final BoardTicketEngine engine = new BoardTicketEngine(startup, settings, queue, workflow,
+        admission, Optional.empty(), Optional.of(client));
+    try {
+      engine.poll();
+      new WorkDrain(Optional.of(engine), admission, runs, List.of()).prepareStop();
+      assertThat(store.prompts().history(next)).hasSize(1);
+      assertThat(store.leases().current(running.id()).orElseThrow().agent().orElseThrow()
+          .exchange()).isEqualTo(unknown);
+      assertThat(store.promptResponses().find(running.id(), unknown)).isEmpty();
+      verify(harness).start(any());
+    } finally {
+      engine.stop();
+    }
+  }
+
+  @Test
   void takesOverOnlyAfterExpiryAndReusesASavedDesign() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketDbo running = store.tickets().saveTicket(create(store, TicketPriority.LOW)
