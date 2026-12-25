@@ -2216,6 +2216,7 @@ class BoardSettingsControllerTest {
         new MatrixLogin.Reply("IDENTIFIED", null)).when(matrix).check(any());
     final String manage = path + "/matrix";
     final MvcResult page = mvc.perform(get(manage)).andExpect(status().isOk()).andReturn();
+    assertSessionSaves(page.getResponse().getContentAsString(), "CREATE");
     mvc.perform(post(manage).param("choice", "CREATE")).andExpect(status().isForbidden());
     final String fingerprint = "B".repeat(43);
     mvc.perform(submit(page, manage).param("choice", "CREATE").param("name", "Bulletins")
@@ -2235,6 +2236,10 @@ class BoardSettingsControllerTest {
           .getResponse().getContentAsString();
       assertThat(html).contains("Bulletins", "Bulletin room")
           .doesNotContain("private.test", "private-token", fingerprint, "PRIVATE123");
+      if (url.startsWith(manage)) {
+        assertSessionSaves(html, "UPDATE");
+        assertThat(html).doesNotContain("Remove session");
+      }
     }
     mvc.perform(submit(page, manage).param("choice", "UPDATE").param("name", "Bulletins")
         .param("deviceSession", id).param("revision", device.revision().toString())
@@ -2249,6 +2254,13 @@ class BoardSettingsControllerTest {
     assertThat(sessions.list("team")).isEmpty();
     assertThat(runtime.resolve("boards/team/checkout/notifications")).doesNotExist();
     assertThat(runtime.resolve("boards/team/board/notifications")).doesNotExist();
+  }
+
+  private static void assertSessionSaves(String html, String choice) {
+    final String save = "value=\"" + choice + "\">Save session</button>";
+    assertThat(html).containsSubsequence("id=\"editor\"", save, "id=\"name\"",
+        "id=\"fingerprints\"", "id=\"plainRooms\"", save, "</form>");
+    assertThat(html.split("Save session", -1)).hasSize(3);
   }
 
   @Test
@@ -2544,6 +2556,9 @@ class BoardSettingsControllerTest {
         """);
     final MvcResult page = mvc.perform(get(path + "/bots")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Bot User OAuth Token"))).andReturn();
+    assertThat(page.getResponse().getContentAsString())
+        .containsOnlyOnce("Verify and save connection")
+        .containsSubsequence("id=\"token\"", "Verify and save connection", "</form>");
     mvc.perform(post(path + "/bots").param("choice", "SAVE")).andExpect(status().isForbidden());
     when(verification.identity("Slack", "xoxb-private")).thenReturn("T1/B2");
     mvc.perform(submit(page, path + "/bots").param("choice", "SAVE").param("provider", "Slack")
@@ -2591,7 +2606,8 @@ class BoardSettingsControllerTest {
         .isEqualTo("xoxb-private");
     final String linked = mvc.perform(get(path + "/bots").param("edit", key))
         .andReturn().getResponse().getContentAsString();
-    assertThat(linked).contains("Bot alerts", "Change or remove").doesNotContain("xoxb-private");
+    assertThat(linked).contains("Bot alerts", "Change or remove")
+        .doesNotContain("xoxb-private", "Remove connection");
     mvc.perform(submit(page, path + "/bots").param("choice", "REMOVE").param("connection", key)
         .param("revision", bot.revision().toString()).param("confirm", "on"))
         .andExpect(result -> assertThat(result.getFlashMap().get("botError").toString())

@@ -18,3 +18,25 @@ function showSetup() {
 provider.addEventListener("change", showSetup);
 token.form.addEventListener("reset", () => queueMicrotask(showSetup));
 showSetup();
+
+// The read-only provider precedes the first editable field. Linked destinations
+// can extend the distance from that field to Save by several screens.
+if (provider.disabled) {
+  const name = token.form.elements.namedItem("name");
+  const save = token.form.querySelector('button[value="SAVE"]');
+  const actions = document.createElement("div");
+  actions.className = "settings-actions settings-actions-top";
+  actions.append(save.cloneNode(true));
+
+  function placeSave() {
+    const height = save.getBoundingClientRect().bottom - name.getBoundingClientRect().top;
+    if (height > document.documentElement.clientHeight) {
+      if (!actions.isConnected) name.closest(".settings-row").before(actions);
+    } else {
+      actions.remove();
+    }
+  }
+
+  new ResizeObserver(placeSave).observe(token.form);
+  window.addEventListener("resize", placeSave);
+}

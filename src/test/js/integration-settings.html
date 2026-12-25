@@ -44,10 +44,22 @@
   <input type="password" name="accessToken" data-private>
   <button>Save session</button>
 </form>
+<form method="post" id="bot">
+  <select id="bot-provider" name="provider" disabled>
+    <option>Discord</option><option selected>Slack</option>
+  </select>
+  <p id="discord-setup">Discord</p><p id="slack-setup">Slack</p>
+  <input type="hidden" name="provider" value="Slack">
+  <div class="settings-row"><input name="name" value="News"></div>
+  <input type="password" id="token" data-private name="botToken">
+  <div id="linked">Linked destinations</div>
+  <button type="submit" class="primary-action" name="choice" value="SAVE">Save connection</button>
+</form>
 <output></output>
 <script type="module">
   import "/integration-forms.js";
   import "/notification-settings.js";
+  import "/bot-connections.js";
   import { guardForms } from "/restart-forms.js";
 
   const result = document.querySelector("output");
@@ -57,7 +69,22 @@
       throw new Error(message);
     }
   }
-  const [form, session] = document.forms;
+  const [form, session, bot] = document.forms;
+  const linked = document.getElementById("linked");
+  linked.style.height = "150vh";
+  window.dispatchEvent(new Event("resize"));
+  const [top, bottom] = bot.querySelectorAll("button");
+  check(top.isEqualNode(bottom) && top.getBoundingClientRect().bottom <=
+    bot.elements.namedItem("name").getBoundingClientRect().top, "Long connection");
+  for (const button of [top, bottom]) {
+    bot.elements.botToken.value = "replacement";
+    const data = new FormData(bot, button);
+    check(data.getAll("choice").join() === "SAVE" && data.getAll("provider").join() === "Slack"
+      && data.get("botToken") === "replacement" && !bot.elements.botToken.value, "Bot update");
+  }
+  linked.style.height = "";
+  window.dispatchEvent(new Event("resize"));
+  check(!top.isConnected && bottom.isConnected, "Short connection");
   const provider = form.querySelectorAll("[name=provider]");
   const { botConnection, matrixSession, credential, address } = form.elements;
   const values = name => new FormData(form).getAll(name);
