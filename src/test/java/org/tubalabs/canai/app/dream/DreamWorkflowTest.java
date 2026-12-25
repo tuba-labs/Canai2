@@ -28,6 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.app.report.DreamLog;
+import org.tubalabs.canai.app.settings.DreamApprovalDbo;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
@@ -229,7 +230,7 @@ class DreamWorkflowTest {
     decisions.finish(record(scope, reply(scope)), false);
     assertThat(planner.plan(journal, root, board, TESTING, products.current(), NOW)).isEmpty();
     assertThat(planner.plan(journal, root, board, TESTING, products.current(),
-        NOW.plus(Duration.ofDays(30))).orElseThrow().checks()).hasSize(1);
+        NOW.plus(Duration.ofDays(30)))).isEmpty();
     final String next = "c".repeat(40);
     when(git.head(board)).thenReturn(next);
     when(git.archives(board, HISTORY, next)).thenReturn(List.of("CA-261220-ABC236"));
@@ -322,9 +323,9 @@ class DreamWorkflowTest {
         products.current(), selection).toBuilder().files(List.of(new DreamFile("guide", TESTING)))
         .build();
     assertThat(scope.prompt()).contains("Discover only the selected kinds", "CREATE only",
-        "Never propose Product knowledge",
+        "PRODUCT, LESSON",
         "For LESSON, apply the Knowledge findings criteria below even on an empty board",
-        "All proposals await human review").doesNotContain("PRODUCT");
+        "All proposals await human review");
     final Dream reply = (Dream) new PromptContracts().discovery().validate("""
         {"examined":"Only a redundant Title field was removed.","checked":[],"tickets":[],
         "files":["guide"],"findings":[]}
@@ -442,7 +443,7 @@ class DreamWorkflowTest {
     final DreamRunDbo run = record(full, combined);
     decisions.finish(run, true);
     assertThat(journal.coverage(run.id())).isEqualTo(tree);
-    assertThat(journal.reviews(run.id())).hasSize(2).allMatch(DreamReviewDbo::open);
+    assertThat(journal.reviews(run.id())).hasSize(3).allMatch(DreamReviewDbo::open);
     assertThat(new DreamPages(full.toBuilder().id(UUID.randomUUID()).build(), journal, Map.of())
         .current().files()).isEqualTo(tree.subList(0, 64));
   }
@@ -585,10 +586,119 @@ class DreamWorkflowTest {
     return planner.plan(journal, root, board, TESTING, products.current(), NOW).orElseThrow();
   }
 
+  @Test
+  void organizesAlternateNamesAndMisfiledEntriesThroughTheReviewGroup() throws IOException {
+    final MemoryDbo entry = product("Keep filters");
+    products.createCategory("Filters");
+    final DreamApprovalDbo policy = new DreamApprovalDbo(false, false, false);
+    final DreamScope scope = plan().toBuilder().task(Optional.of(new DreamTaskDbo(
+        DreamAssignment.ORGANIZE, false, "", policy))).build();
+    final DreamFinding move = create(Kind.PRODUCT, "Filters", FIRST).toBuilder()
+        .action(Action.UPDATE).target(Optional.of(entry.entryId())).content(entry.memory()).build();
+    final DreamFinding alias = create(Kind.INSTRUCTIONS, "Filters", FIRST).toBuilder()
+        .content("Also known as Search filters").build();
+    final DreamRunDbo run = record(scope, reply(scope, move, alias));
+    decisions.finish(run, policy::allows);
+    final DreamReports.Report report = new DreamReports.Report(run, scope.checks(),
+        journal.reviews(run.id()), true);
+    final DreamGroup group = report.groups().getFirst();
+    assertThat(group.approvable()).extracting(DreamReviewDbo::entry).containsExactly(entry.entryId());
+    new DreamEditor(journal, decisions, products).apply(report, item(run, entry).id(),
+        new DreamEdit(DreamEdit.Action.ACCEPT_ALL, group.revision(), "", "", null,
+            Optional.empty(), ""));
+    open();
+    assertThat(products.find(entry.entryId()).orElseThrow().category()).containsExactly("Filters");
+    assertThat(journal.reviews(run.id())).filteredOn(DreamReviewDbo::open)
+        .extracting(DreamReviewDbo::finding).containsExactly(alias);
+    assertThatThrownBy(() -> scope.allowed(List.of(create(Kind.PRODUCT, "Filters", FIRST))))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void checksEachAssignmentIndependentlyAndResumesFullReviewPages() throws IOException {
+    final DreamApprovalDbo policy = new DreamApprovalDbo(false, false, false);
+    final List<DreamFile> tree = IntStream.range(0, 65)
+        .mapToObj(i -> new DreamFile("src/" + i, TESTING)).toList();
+    when(git.tree(root, TESTING)).thenReturn(tree);
+    for (final DreamAssignment assignment : DreamAssignment.values()) {
+      final DreamTaskDbo task = new DreamTaskDbo(assignment, false, "", policy);
+      final DreamScope batch = planner.scope(journal, root, board, TESTING, products.current(),
+          NOW, Optional.empty(), Optional.of(task));
+      assertThat(batch.prompt()).contains(assignment.instructions, "src/0");
+      assertThat(batch.files()).hasSize(24);
+      assertThat(batch.tickets()).hasSize(2);
+      final Dream answer = new Dream("Nothing missing", List.of(), batch.tickets(), List.of(),
+          Map.of(), batch.files().stream().map(DreamFile::path).toList());
+      decisions.finish(record(batch, answer), false);
+      final DreamScope next = planner.scope(journal, root, board, TESTING, products.current(),
+          NOW.plus(Duration.ofDays(31)), Optional.empty(), Optional.of(task));
+      assertThat(next.files()).doesNotContainAnyElementsOf(batch.files());
+      assertThat(next.tickets()).isEmpty();
+    }
+    final DreamScope full = planner.scope(journal, root, board, TESTING, products.current(),
+        NOW, Optional.empty(), Optional.of(new DreamTaskDbo(DreamAssignment.DISCOVER,
+            true, "", policy)));
+    final FullReview pages = new FullReview(full, journal);
+    final UUID exchange = UUID.randomUUID();
+    pages.save(exchange, new Dream("Reviewed", List.of(), full.tickets(), List.of(), Map.of(),
+        pages.current().files().stream().map(DreamFile::path).toList()));
+    final FullReview resumed = new FullReview(full, new DreamJournal(log));
+    assertThat(resumed.recorded(exchange)).isTrue();
+    assertThat(resumed.current().files()).containsExactly(tree.getLast());
+    assertThat(resumed.combined(covered(resumed.current(), List.of())).files()).hasSize(65);
+  }
+
+  @Test
+  void appliesOnlyAuthorizedChangesAndRetainsRemovalDecisions() throws IOException {
+    for (int mask = 0; mask < 8; mask++) {
+      final DreamApprovalDbo policy = new DreamApprovalDbo((mask & 1) != 0, (mask & 2) != 0,
+          (mask & 4) != 0);
+      final MemoryDbo old = product("Obsolete " + mask);
+      final MemoryDbo broken = product("Regression " + mask);
+      final LessonDbo advice = lessons.create("Old", "Advice " + mask, CATEGORIES,
+          Optional.empty());
+      final DreamScope scope = plan().toBuilder().task(Optional.of(new DreamTaskDbo(
+          DreamAssignment.CLEAN_UP, false, "", policy))).build();
+      final DreamFinding remove = finding(Action.REMOVE, old);
+      final DreamFinding lesson = remove.toBuilder().kind(Kind.LESSON)
+          .target(Optional.of(advice.entryId())).build();
+      final DreamRunDbo run = record(scope, reply(scope, remove, lesson,
+          finding(Action.REGRESSION, broken)));
+      decisions.finish(run, policy::allows);
+      open();
+      assertThat(item(run, broken).state()).isEqualTo(State.REGRESSION);
+      assertThat(products.find(old.entryId()).isEmpty())
+          .isEqualTo(policy.products() && policy.deletions());
+      assertThat(lessons.find(advice.entryId()).isEmpty())
+          .isEqualTo(policy.lessons() && policy.deletions());
+      assertThat(item(run, old).previous()).contains(old.memory());
+      assertThat(item(run, old).state()).isEqualTo(policy.products() && policy.deletions()
+          ? State.AUTOMATIC : State.PENDING);
+      final DreamScope discovery = scope.toBuilder().id(UUID.randomUUID()).checks(List.of())
+          .task(Optional.of(new DreamTaskDbo(DreamAssignment.DISCOVER, false, "", policy)))
+          .build();
+      final DreamFinding rule = create(Kind.PRODUCT, "Workflow", FIRST).toBuilder()
+          .content("Rule " + mask).build();
+      final DreamFinding tip = create(Kind.LESSON, "Workflow", FIRST).toBuilder()
+          .content("Tip " + mask).build();
+      final DreamRunDbo additions = record(discovery, reply(discovery, rule, tip));
+      decisions.finish(additions, policy::allows);
+      for (final DreamReviewDbo row : journal.reviews(additions.id())) {
+        assertThat(row.state() == State.AUTOMATIC).isEqualTo(row.finding().kind() == Kind.PRODUCT
+            ? policy.products() : policy.lessons());
+        if (row.open()) {
+          decisions.decide(row, true);
+          assertThat(journal.review(row.run(), row.id()).state()).isEqualTo(State.ACCEPTED);
+        }
+      }
+      assertThat(proposals.validate(discovery, reply(discovery, rule, tip), journal)).isEmpty();
+    }
+  }
+
   private DreamRunDbo record(DreamScope scope, Dream reply) throws IOException {
     final DreamRunDbo run = new DreamRunDbo(scope.id(), scope.at(), scope.testing(),
         scope.base(), scope.history(), scope.after(), scope.catalog().revision(),
-        scope.description(), reply.examined(), true, scope.discovery());
+        scope.description(), reply.examined(), true, scope.discovery(), scope.task());
     journal.record(run, scope.checks(), proposals.validate(scope, reply, journal), scope.files());
     return run;
   }

@@ -177,8 +177,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           "Skip incidental implementation choices and ticket summaries",
           "Never infer a broader requirement from a specific decision without supporting evidence");
       if (prompt == promptsWithSuggestions.getLast()) {
-        assertThat(prompt.text()).doesNotContain("PRODUCT", "## Regular review only",
-            catalog.productCriteria());
+        assertThat(prompt.text()).contains("PRODUCT", catalog.productProposalCriteria())
+            .doesNotContain("## Regular review only");
       } else {
         assertThat(prompt.text()).containsOnlyOnce(catalog.productCriteria());
         assertThat(prompt.text().replaceAll("\\s+", " ")).contains(

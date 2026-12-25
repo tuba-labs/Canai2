@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,6 +30,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.DreamApprovalDbo;
 import org.tubalabs.canai.app.settings.DreamSettingsDbo;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -41,6 +43,7 @@ import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -69,7 +72,7 @@ class DreamMaintenanceTest {
   private final GitInvestigation source = mock(GitInvestigation.class);
   private final HarnessRegistry harnesses = mock(HarnessRegistry.class);
   private final DreamReports reports = new DreamReports(boards, memories, settings,
-      new DreamProposals(git));
+      new DreamProposals(git), tickets);
   private final DreamMaintenance job = new DreamMaintenance(boards, memories, tickets,
       settings, source, new DreamPlanner(git), reports, harnesses);
 
@@ -97,7 +100,7 @@ class DreamMaintenanceTest {
         "02:00", "05:00", false));
     job.maintain(BOARD, NIGHT);
     when(settings.dreaming(BOARD)).thenReturn(new DreamSettingsDbo("git", true,
-        "02:00", "05:00", true));
+        "02:00", "05:00", true, new DreamApprovalDbo(true, false, false)));
     job.maintain(BOARD, Clock.offset(NIGHT, Duration.ofHours(3)));
     final TicketGitRepoStorage store = mock(TicketGitRepoStorage.class);
     final TicketService queue = mock(TicketService.class);
@@ -126,12 +129,14 @@ class DreamMaintenanceTest {
     when(git.archives(board, "", head)).thenReturn(List.of(ticket));
     final MemoryService products = MemoryService.products(board);
     when(memories.forBoard(BOARD)).thenReturn(products);
+    when(memories.suggestionsForBoard(BOARD)).thenReturn(MemorySuggestionService.open(board,
+        products));
     when(memories.current(BOARD)).thenAnswer(call -> products.current());
     when(memories.lessonsForBoard(BOARD)).thenReturn(new LessonService(board, products));
     final MemoryDbo product = products.createProduct("Colors", List.of("UI"), "Use blue.");
     final DreamFinding change = new DreamFinding(Action.UPDATE, Kind.PRODUCT,
         Optional.of(product.entryId()),
-        Optional.empty(), "Filters", "Workflow", "Keep selections", ticket,
+        Optional.empty(), "Filters", "UI", "Keep selections", ticket,
         "Confirmed by tester", "Prevent lost work");
     final LessonService lessons = memories.lessonsForBoard(BOARD);
     final LessonDbo lesson = lessons.create("Colors", "Check contrast.", List.of("UI"),
@@ -145,8 +150,12 @@ class DreamMaintenanceTest {
     when(settings.loadTicketDefaults(BOARD)).thenReturn(BoardSettingsDbo.builder()
         .suggestedInvestigationEngine(Optional.of(engine)).build());
     final TicketId id = running.id();
-    final TicketGitRepoStorage real = new TicketGitRepoStorage(board, date -> id, NIGHT,
-        () -> BoardSettingsDbo.builder().build());
+    final List<TicketId> ids = new ArrayList<>(List.of(
+        new TicketId("CA-261220-ABC235"), id, new TicketId("CA-261220-ABC236"),
+        new TicketId("CA-261220-ABC237"), new TicketId("CA-261220-ABC238"),
+        new TicketId("CA-261220-ABC239")));
+    final TicketGitRepoStorage real = new TicketGitRepoStorage(board, date -> ids.removeFirst(),
+        NIGHT, () -> BoardSettingsDbo.builder().build());
     when(tickets.forBoard(BOARD)).thenReturn(real);
     when(memories.revision(BOARD, products.current().revision())).thenReturn(products.current());
     job.maintain(BOARD, NIGHT);
@@ -154,7 +163,11 @@ class DreamMaintenanceTest {
     assertThat(queued.type()).isEqualTo(TicketType.DREAMING);
     assertThat(queued.ready()).isTrue();
     assertThat(queued.ticketSubState()).contains(TicketStatus.RUNNING.substate().DREAMING);
-    assertThat(job.runNow(BOARD)).isEqualTo(id);
+    assertThat(real.tickets().listActive()).extracting(TicketMetadata::title)
+        .containsExactlyInAnyOrder("Dreaming on schedule / Discover",
+            "Dreaming on schedule / Clean up", "Dreaming on schedule / Organize");
+    assertThat(real.tickets().listActive()).extracting(TicketMetadata::id)
+        .contains(job.runNow(BOARD));
     job.maintain(BOARD, NIGHT);
     verify(source, times(1)).refresh(checkout, null, "test");
     final DreamAgent agent = new DreamAgent(boards, memories, mock(BoardPromptManager.class),
@@ -175,12 +188,30 @@ class DreamMaintenanceTest {
     real.tickets().saveTicket(queued.toBuilder().status(TicketStatus.DONE)
         .ticketSubState(Optional.empty()).ready(false).build());
     job.maintain(BOARD, NIGHT);
-    assertThat(real.tickets().listActive()).isEmpty();
+    assertThat(real.tickets().listActive()).hasSize(2);
     assertThat(reports.history(BOARD)).singleElement().satisfies(report -> {
       assertThat(report.complete()).isTrue();
       assertThat(report.reviews().getFirst().state()).isEqualTo(DreamReviewDbo.State.AUTOMATIC);
     });
     assertThat(products.find(product.entryId()).orElseThrow().memory())
         .isEqualTo("Keep selections");
+    for (final TicketMetadata other : real.tickets().listActive()) {
+      agent.open(BOARD, other.id()).orElseThrow().record(new Dream("No changes", reply.checked(),
+          reply.tickets(), List.of(), reply.generality()));
+      real.tickets().saveTicket(real.tickets().find(other.id()).orElseThrow().toBuilder()
+          .status(TicketStatus.DONE).ticketSubState(Optional.empty()).ready(false).build());
+    }
+    assertThat(reports.history(BOARD)).hasSize(3).allMatch(DreamReports.Report::complete);
+    when(memories.revision(BOARD, products.current().revision())).thenReturn(products.current());
+    job.maintain(BOARD, Clock.offset(NIGHT, Duration.ofDays(1)));
+    assertThat(real.tickets().listActive()).hasSize(3);
+    for (final TicketMetadata other : real.tickets().listActive()) {
+      agent.open(BOARD, other.id()).orElseThrow().record(new Dream("Changed lesson",
+          List.of(lesson.entryId()), List.of(), List.of(), Map.of(lesson.entryId(), 2)));
+      real.tickets().saveTicket(real.tickets().find(other.id()).orElseThrow().toBuilder()
+          .status(TicketStatus.DONE).ticketSubState(Optional.empty()).ready(false).build());
+    }
+    job.maintain(BOARD, Clock.offset(NIGHT, Duration.ofDays(32)));
+    assertThat(real.tickets().listActive()).isEmpty();
   }
 }

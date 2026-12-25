@@ -31,6 +31,7 @@ import org.tubalabs.canai.app.health.HealthReviews;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
 import org.tubalabs.canai.app.settings.ContextSettingsDbo;
+import org.tubalabs.canai.app.settings.DreamApprovalDbo;
 import org.tubalabs.canai.app.settings.HealthSettingsDbo;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.app.settings.appearance.BoardTheme;
@@ -259,15 +260,23 @@ class BoardSettingsController {
       @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam(defaultValue = "false") boolean enabled,
       @RequestParam String start, @RequestParam String end,
-      @RequestParam(defaultValue = "false") boolean autoApprove,
+      @RequestParam(defaultValue = "false") boolean manualProducts,
+      @RequestParam(defaultValue = "false") boolean manualLessons,
+      @RequestParam(defaultValue = "false") boolean deletions,
+      @RequestParam(defaultValue = "false") boolean approvalChoices,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Board settings.");
     try {
-      settings.saveDreaming(findBoard(id), enabled, start, end, autoApprove);
+      settings.saveDreaming(findBoard(id), enabled, start, end,
+          new DreamApprovalDbo(approvalChoices && !manualProducts,
+              approvalChoices && !manualLessons, approvalChoices && deletions));
     } catch (final IllegalArgumentException e) {
       final ModelAndView page = settings(id, session);
       page.setStatus(HttpStatus.BAD_REQUEST);
-      return page.addObject("dreamError", e.getMessage())
+      return page.addObject("dream", java.util.Map.of("start", start, "end", end,
+          "enabled", enabled, "approval", new DreamApprovalDbo(approvalChoices && !manualProducts,
+              approvalChoices && !manualLessons, approvalChoices && deletions)))
+          .addObject("dreamError", e.getMessage())
           .addObject("dreamField", InvalidSetting.fieldOf(e).orElse(null));
     }
     redirect.addFlashAttribute("dreamSaved", true);

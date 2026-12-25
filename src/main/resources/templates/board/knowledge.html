@@ -42,7 +42,7 @@
              th:attr="aria-current=${tab == 'entries' ? 'page' : null}">Entries</a>
           <a th:href="@{/r/{id}/knowledge/proposals(id=${board.id})}"
              th:attr="aria-current=${tab == 'proposals' ? 'page' : null}"
-             th:text="${pendingCount != null ? 'Proposed (' + pendingCount + ')' : 'Proposed'}">Proposed</a>
+             th:text="${pendingCount != null ? 'Proposed (' + (pendingCount + dreamCount) + ')' : 'Proposed'}">Proposed</a>
           <a th:href="@{/r/{id}/knowledge/history(id=${board.id})}"
              th:attr="aria-current=${tab == 'history' ? 'page' : null}">History</a>
           <a id="export-handbook" class="secondary-action" th:if="${tab == 'browse'}"
@@ -98,13 +98,25 @@
         </th:block>
         <th:block th:case="'proposals'">
           <details th:replace="~{fragments/knowledge-review :: unsaved}"></details>
-          <p class="settings-note" role="status" th:if="${pendingCount == 0 and queueUnavailable != true}">
+          <p class="settings-note" role="status" th:if="${pendingCount == 0 and dreamCount == 0 and queueUnavailable != true}">
             No pending proposals.
           </p>
           <section th:replace="~{fragments/proposal-queue :: queue}"></section>
+          <div class="dream-history" th:if="${dreamCount > 0}">
+            <h2>Dreaming</h2>
+            <section th:replace="~{board/dreams :: runs}"></section>
+          </div>
         </th:block>
         <th:block th:case="'history'">
-          <p class="settings-note" role="status" th:if="${history.isEmpty()}">No reviewed proposals.</p>
+          <p class="settings-note" role="status" th:if="${history.isEmpty() and dreamDecisions.isEmpty()}">No reviewed proposals.</p>
+          <section class="settings-group" th:unless="${dreamDecisions.isEmpty()}">
+            <h2>Dreaming decisions</h2>
+            <p th:each="decision : ${dreamDecisions}">
+              <a th:href="@{/r/{id}/dreams(id=${board.id})} + '#review-' + ${decision.id}"
+                 th:text="|${decision.label()} · ${decision.finding.action} · ${decision.finding.summary}|"></a>
+              <span class="settings-note" th:text="${decision.decided.get()}"></span>
+            </p>
+          </section>
           <th:block th:each="item : ${history}">
             <section th:replace="~{fragments/knowledge-review :: history(${item})}"></section>
           </th:block>
@@ -137,5 +149,6 @@
 <script type="module" th:if="${tab == 'skills'}"
         th:src="@{/instruction-assistant.js}"></script>
 <script type="module" th:if="${tab == 'skills'}" th:src="@{/skill-editor.js}"></script>
+<script type="module" th:if="${tab == 'proposals' and dreamCount > 0}" th:src="@{/dreams.js}"></script>
 </body>
 </html>

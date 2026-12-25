@@ -40,6 +40,7 @@
             <a th:href="@{/r/{id}/knowledge(id=${board.id},entry=${entry.entryId()})}"
                th:text="${knowledgeDisabled ? 'View' : 'Edit'}"></a>
           </header>
+          <span th:replace="~{fragments/knowledge :: approval(${entry.entryId()})}"></span>
           <p th:unless="${entry.memory() == entry.memorySummary()}" th:text="${entry.memory()}"></p>
         </article>
       </section>

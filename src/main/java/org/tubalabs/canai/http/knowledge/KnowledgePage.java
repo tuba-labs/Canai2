@@ -3,9 +3,14 @@ package org.tubalabs.canai.http.knowledge;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +23,13 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.dream.DreamReports;
+import org.tubalabs.canai.app.dream.DreamReports.Report;
+import org.tubalabs.canai.app.dream.DreamReviewDbo;
+import org.tubalabs.canai.app.dream.DreamReviewDbo.Dismissal;
+import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -33,6 +44,7 @@ class KnowledgePage {
   private final BoardMemoryManager knowledge;
   private final BoardTicketManager tickets;
   private final BoardSettingsManager settings;
+  private final DreamReports dreams;
 
   BoardBaseDbo board(String id) throws IOException {
     return boards.find(id).orElseThrow(
@@ -49,6 +61,9 @@ class KnowledgePage {
         .addObject("tab", tab);
     try {
       page.addObject("knowledgeDisabled", settings.knowledgeDisabled(board));
+      if (Set.of("browse", "entries", "lessons", "proposals", "history").contains(tab)) {
+        findings(page, board, tab);
+      }
     } catch (final IOException e) {
       return unavailable(page, e);
     }
@@ -82,6 +97,31 @@ class KnowledgePage {
       }
     }
     return page;
+  }
+
+  private void findings(ModelAndView page, BoardBaseDbo board, String tab) throws IOException {
+    final List<Report> reports = dreams.history(board);
+    final List<DreamReviewDbo> decisions = reports.stream().flatMap(run -> run.history().stream())
+        .filter(item -> item.state() == State.AUTOMATIC || item.state() == State.ACCEPTED
+            || item.result().filter(value -> value == DreamReviewDbo.Result.SAVED).isPresent())
+        .sorted(Comparator.comparing((DreamReviewDbo row) -> row.decided().orElseThrow())
+            .reversed()).toList();
+    final Map<UUID, DreamReviewDbo> approvals = new LinkedHashMap<>();
+    decisions.forEach(row -> approvals.putIfAbsent(row.entry(), row));
+    page.addObject("approvals", approvals).addObject("dreamDecisions", decisions)
+        .addObject("dreamCount", reports.stream().flatMap(run -> run.reviews().stream())
+            .filter(DreamReviewDbo::open).count());
+    if (tab.equals("proposals")) {
+      final List<String> categories = knowledge.forBoard(board).listCategories();
+      page.addObject("reports", reports.stream().filter(run -> !run.groups().isEmpty()).toList())
+          .addObject("categories", categories)
+          .addObject("settingsToken", page.getModel().get("token"))
+          .addObject("instructions", knowledge.forBoard(board).categoryInstructions(categories)
+              .stream().collect(Collectors.toMap(CategoryInstructionsDbo::category,
+                  Function.identity())))
+          .addObject("reasons", Dismissal.values())
+          .addObject("publishing", dreams.publishing(board));
+    }
   }
 
   private static String category(MemoryReview review) {

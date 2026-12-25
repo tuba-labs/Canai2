@@ -27,8 +27,8 @@ record LocalApproval(BoardSettingsManager settings) {
           : dreaming(settings.dreaming(board));
       return Optional.of(new Permission("Local Dreaming settings", state, CANAI,
           "On demand or on schedule, the read-only agent proposes changes. Canai applies"
-              + " eligible findings after review or under local auto-approval. Removing Product"
-              + " knowledge and merging categories always require human approval."));
+              + " eligible findings after review or under local auto-approval. Deletions also"
+              + " require automatic approval for the entry type. Regressions need a person."));
     }
     return Optional.empty();
   }
@@ -40,6 +40,8 @@ record LocalApproval(BoardSettingsManager settings) {
 
   private static String dreaming(DreamSettingsDbo policy) {
     return (policy.enabled() ? "Enabled" : "Disabled")
-        + (policy.autoApprove() ? " · Auto-approval on" : " · Auto-approval off");
+        + " / Automatic Product approval " + policy.approval().products()
+        + " / Automatic Lesson approval " + policy.approval().lessons()
+        + " / Automatic deletions and merges " + policy.approval().deletions();
   }
 }

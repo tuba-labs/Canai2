@@ -53,6 +53,9 @@
   <th:block th:replace="~{fragments/knowledge :: currentFilter}"></th:block>
   <input type="hidden" th:if="${!advice and !creating}" name="entry" th:value="${selected.entryId()}">
   <h2 th:text="${advice ? 'Edit lesson' : (creating ? 'New entry' : 'Edit entry')}"></h2>
+  <th:block th:if="${selected != null}">
+    <span th:replace="~{fragments/knowledge :: approval(${selected.entryId()})}"></span>
+  </th:block>
   <a th:if="${selected != null}" th:href="@{/r/{id}/knowledge/usage/{key}(id=${board.id},key=${selected.entryId()})}">Usage and versions</a>
   <details class="knowledge-warning" th:if="${stale == true}" open>
     <summary>Current saved version</summary>
@@ -305,5 +308,11 @@
     <pre th:text="${instructions}"></pre>
   </details>
 </section>
+<span th:fragment="approval(key)" th:if="${approvals != null and approvals.containsKey(key)}"
+      th:with="receipt=${approvals.get(key)}" class="settings-note">
+  <a th:href="@{/r/{id}/dreams(id=${board.id})} + '#review-' + ${receipt.id}"
+     th:text="${receipt.state.name() == 'AUTOMATIC' ? 'Dreaming · Automatically approved' : 'Dreaming · Approved by a person'}"></a>
+  <span th:text="${receipt.decided.get()}"></span>
+</span>
 </body>
 </html>
