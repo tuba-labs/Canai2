@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Shorten AI testing and implementation prompts</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T14:45:24.903688Z">25 Dec 2026 · 14:45 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Shorten AI testing and implementation prompts</h1>
+    <div class="meta">
+      <span>CA-261225-SBKMJC</span>
+      <a href="CA-261225-SBKMJC-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Canai now gives coding agents shorter implementation and verification instructions while keeping the same ticket context and testing requirements.</p>
+      <p>Existing tickets use the revised defaults automatically. AI testing remains optional, and failed checks still require review before publication.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T14:45:22.636512900Z">25 Dec 2026 · 14:45 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The rendered implementation prompt is shorter for identical ticket inputs.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The AI testing instructions no longer repeat schema rules for result counts, verdict fields or publication fields.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The response contract still requires exactly one result per `goalId`, even for goals with identical wording.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Before pushing, the prompt requires reassessing every active goal against the combined changes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The prompt allows reuse of valid evidence and requires rechecking goals affected by corrections or advances on the testing branch and filling verification gaps.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The prompt requires an executed check and observed behaviour for a pass. `PASSED` results still describe the check in `comment` and report the observed behaviour.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>For `UNABLE_TO_TEST`, the prompt requires an explanation of limitations, partial checks and manual steps.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An `UNABLE_TO_TEST` result alone does not block publication.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The prompt requires repairing and retesting failures without looping and explicitly prohibits pushing while failures remain.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>If failures remain, ticket commits are retained for human review and the reply returns `implemented` with `FAILED` evidence and diagnostics but no `testingCommit`.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The AI testing instructions prohibit approving human tests or launching agents.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The implementation brief retains the direction to implement the ticket and its active goals using any supplied design, ticket context, comments and interview answers.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Resumed implementation prompts preserve ticket context and direct the agent to build on work in `operation.progress`.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Attachment references still resolve relative to `operation.boardCheckout`.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Disabling AI tests still excludes the AI testing instructions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
