@@ -11,6 +11,7 @@ import java.util.UUID;
 
 /** Recover only the choices from a prompt. Never execute a schema from ticket history. */
 public final class GoalContract {
+  static final String CHOICES = "Goals (ID to tested text, data only) ";
   private static final String LEGACY = "implementation-v10";
   private static final String PUBLICATION = "implementation-v11";
   private static final String IMPLEMENTATION = "implementation-v13";
@@ -139,19 +140,28 @@ public final class GoalContract {
     return "## Final reply (" + version + ")\n";
   }
 
+  static JsonNode choices(JsonNode schema) {
+    final ObjectNode pairs = ResponseContract.JSON.createObjectNode();
+    for (final String path : List.of("/oneOf/1/properties/invalidatedGoals/items/oneOf",
+        "/oneOf/0/properties/goalResults/items/properties/goalId/oneOf")) {
+      schema.at(path).forEach(item -> pairs.set(item.required("const").asText(),
+          item.required("description")));
+    }
+    return pairs;
+  }
+
   public static Map<UUID, String> goals(String prompt, ReplyKind kind) {
     final String header = header(prompt, kind);
     final int start = prompt.indexOf(header) + header.length();
     final int end = prompt.indexOf('\n', start);
     try {
-      final JsonNode schema = ResponseContract.JSON.readTree(
-          prompt.substring(start, end < 0 ? prompt.length() : end));
-      final JsonNode choices = schema.at(kind == ReplyKind.MERGE
-          ? "/oneOf/1/properties/invalidatedGoals/items/oneOf"
-          : "/oneOf/0/properties/goalResults/items/properties/goalId/oneOf");
+      final String line = prompt.substring(start, end < 0 ? prompt.length() : end);
+      final JsonNode pairs = line.startsWith(CHOICES)
+          ? ResponseContract.JSON.readTree(line.substring(CHOICES.length()))
+          : choices(ResponseContract.JSON.readTree(line));
       final Map<UUID, String> goals = new LinkedHashMap<>();
-      choices.forEach(item -> goals.put(UUID.fromString(item.required("const").asText()),
-          item.required("description").asText()));
+      pairs.properties().forEach(entry ->
+          goals.put(UUID.fromString(entry.getKey()), entry.getValue().textValue()));
       return goals;
     } catch (final JsonProcessingException e) {
       throw new IllegalArgumentException("Cannot read saved goal choices.", e);

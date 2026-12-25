@@ -30,7 +30,12 @@ final class AgentRuns {
   private final RunStore store;
   private final Function<RunSubmission, McpConnection> connect;
   private final Map<UUID, ManagedRun> active = new HashMap<>();
+  private final Map<UUID, Integer> repositoryBytes = new HashMap<>();
   private boolean draining;
+
+  synchronized int repositoryBytes(UUID id) {
+    return repositoryBytes.getOrDefault(id, -1);
+  }
 
   synchronized RunSnapshot submit(RunSubmission submission) throws IOException {
     final UUID id = submission.id();
@@ -88,6 +93,9 @@ final class AgentRuns {
       } catch (final RuntimeException unsupported) {
         log.debug("Managed incremental telemetry unavailable.");
       }
+      if (request.repositoryFork().isPresent()) {
+        repositoryBytes.put(receipt.id(), request.counters().repositoryBytes());
+      }
       return new ManagedRun(receipt, run, connection, timer, request.counters(), steering);
     } catch (final RuntimeException failure) {
       connection.ifPresent(McpConnection::close);
@@ -134,6 +142,7 @@ final class AgentRuns {
 
   synchronized void acknowledge(UUID id) throws IOException {
     store.acknowledge(id);
+    repositoryBytes.remove(id);
   }
 
   synchronized void confirmStopped(UUID id, String board, TicketId ticket) throws IOException {

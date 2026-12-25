@@ -6,10 +6,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
 import org.tubalabs.canai.app.settings.ModelPricingDbo;
+import org.tubalabs.canai.integration.ai.prompts.contract.DirectReply;
 
 public record RateSuggestion(ModelPricingDbo rates, String source) {
   static RateSuggestion parse(ObjectMapper json, String reply, String harness, String model)
       throws JsonProcessingException {
+    DirectReply.PRICING.check(reply);
     final JsonNode data = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
         .with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(reply);
     if (data == null || data.size() != 6 || !harness.equals(data.path("harness").textValue())

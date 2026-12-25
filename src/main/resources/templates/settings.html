@@ -127,6 +127,28 @@
           <button class="primary-action" type="submit">Save settings</button>
         </div>
       </form>
+      <section class="settings-group">
+        <h2>App prompt warnings</h2>
+        <form class="settings-row" method="post" th:action="@{/settings/prompt-warning}">
+          <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+          <label for="app-bytes" class="settings-label">Whole prompt (UTF-8 bytes)</label>
+          <div class="settings-control">
+            <input type="number" min="1" max="2147483647" required id="app-bytes" name="appBytes"
+                   th:value="${appBytes}" aria-describedby="app-hint app-error"
+                   th:attr="aria-invalid=${appBytesError != null ? 'true' : null}">
+            <p class="settings-note" id="app-hint">For model pricing requests outside boards.
+              Each board has its own threshold in Codebase Memory.</p>
+            <p id="app-error" class="settings-note field-error" role="alert" data-error-for="appBytes"
+               th:if="${appBytesError}" th:text="${appBytesError}"></p>
+            <button class="primary-action">Save warning threshold</button>
+          </div>
+        </form>
+        <form method="post" th:each="item : ${appWarnings}" th:action="@{/settings/prompt-warning}">
+          <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+          <p th:text="|Large AI submission · ${item.subject} · ${item.summary()}|"></p>
+          <button class="secondary-action" name="ignore" th:value="${item.key}">Ignore</button>
+        </form>
+      </section>
       <p class="board-form-error" role="alert" th:if="${pricingError != null}"
          th:text="${pricingError}"></p>
       <form class="settings-editor" id="model-pricing" method="post"

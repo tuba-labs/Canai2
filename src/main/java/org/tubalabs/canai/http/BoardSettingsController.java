@@ -26,6 +26,7 @@ import org.tubalabs.canai.app.board.data.BoardCaches;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.codebase.CodebaseMemory;
+import org.tubalabs.canai.app.context.RepositoryContexts;
 import org.tubalabs.canai.app.health.HealthReviews;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
@@ -55,22 +56,42 @@ class BoardSettingsController {
   private final JobRows jobRows;
   private final CodebaseMemory codebase;
   private final HealthReviews health;
+  private final RepositoryContexts contexts;
 
   @PostMapping("/context")
   ModelAndView context(@PathVariable String id,
       @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam ContextSettingsDbo.Detail detail, @RequestParam String tokens,
+      @RequestParam(defaultValue = "false") boolean reset,
       HttpSession session) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Board settings.");
     final BoardBaseDbo board = findBoard(id);
     try {
-      settings.saveContext(board, detail, Integer.parseInt(tokens));
+      settings.saveContext(board, detail, reset
+          ? ContextSettingsDbo.DEFAULT_BYTES : Integer.parseInt(tokens));
       return new ModelAndView("redirect:/r/{id}/settings#codebase");
     } catch (final IllegalArgumentException invalid) {
       final ModelAndView page = settings(id, session);
       page.setStatus(HttpStatus.BAD_REQUEST);
       return page.addObject("savedTab", "codebase").addObject("contextDetail", detail.name())
           .addObject("contextTokens", tokens).addObject("contextError", true);
+    }
+  }
+
+  @PostMapping("/prompt-warning")
+  ModelAndView warning(@PathVariable String id,
+      @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam String warningBytes, HttpSession session) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    final BoardBaseDbo board = findBoard(id);
+    try {
+      settings.warningBytes(board, Integer.parseInt(warningBytes));
+      return new ModelAndView("redirect:/r/{id}/settings#codebase");
+    } catch (final IllegalArgumentException invalid) {
+      final ModelAndView page = settings(id, session);
+      page.setStatus(HttpStatus.BAD_REQUEST);
+      return page.addObject("savedTab", "codebase").addObject("warningBytes", warningBytes)
+          .addObject("warningError", true);
     }
   }
 
@@ -389,6 +410,8 @@ class BoardSettingsController {
     final ModelAndView page = new ModelAndView("board/settings", status)
         .addObject("contextDetail", context.detail().name())
         .addObject("contextTokens", context.tokens())
+        .addObject("contextCoverage", contexts.coverage(board, context))
+        .addObject("warningBytes", context.warningBytes())
         .addObject("board", board)
         .addObject("boardThemes", BoardTheme.values())
         .addObject("codebase", codebase.status(board))

@@ -39,6 +39,10 @@ public final class ResponseContract {
     validator = FACTORY.getSchema(schema);
   }
 
+  public String description() {
+    return ReplyDescription.describe(requirements);
+  }
+
   public boolean sequential() {
     return version.startsWith("sequential-");
   }

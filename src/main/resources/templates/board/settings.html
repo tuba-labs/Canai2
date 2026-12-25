@@ -78,19 +78,30 @@
               <div class="segments" role="radiogroup" aria-labelledby="context-detail">
                 <label><input type="radio" name="detail" value="OFF"
                               th:checked="${contextDetail == 'OFF'}"><span>Off</span></label>
+                <label><input type="radio" name="detail" value="FOLDERS"
+                              th:checked="${contextDetail == 'FOLDERS'}"><span>Only folders</span></label>
                 <label><input type="radio" name="detail" value="FILES"
                               th:checked="${contextDetail == 'FILES'}"><span>Filenames</span></label>
                 <label><input type="radio" name="detail" value="MAXIMUM"
                               th:checked="${contextDetail == 'MAXIMUM'}"><span>Maximum</span></label>
               </div>
               <p class="settings-note" data-search-description>New investigations and implementations
-                start with separate copies of the testing branch map. Off skips preparation and reuse.</p>
-              <p class="settings-note" th:unless="${codebase.ready()}">Only filenames are available.
-                Enable Codebase Memory and wait for indexing to include methods and relationships at Maximum.</p>
+                can inherit a separate testing map when the template includes
+                <code>${warmedRepositoryContext}</code>. Off skips preparation and reuse.</p>
+              <p class="settings-note">Maximum shares the budget between filenames and calls.
+                <a href="https://github.com/DeusData/codebase-memory-mcp/blob/v0.13.0/README.md#language-support">CBM 0.13.0 language support</a>
+                includes Odin. Call accuracy varies by language. Choose Filenames if relationships
+                are sparse, unreliable or crowd out files.</p>
+              <p class="settings-note" th:unless="${codebase.ready()}">No ready index.
+                Maximum falls back to filenames.</p>
+              <p class="settings-note" th:if="${codebase.ready()}">Index available for
+                <code th:text="${codebase.revision().get()}"></code>.</p>
+              <p class="settings-note" th:each="coverage : ${contextCoverage}" th:text="${coverage}"></p>
+              <p class="settings-note" th:if="${contextCoverage.empty}">No map measurements available.</p>
             </div>
           </div>
           <div class="settings-row">
-            <label class="settings-label" for="context-tokens">Maximum tokens</label>
+            <label class="settings-label" for="context-tokens">Repository limit (UTF-8 bytes)</label>
             <div class="settings-control">
               <input id="context-tokens" name="tokens" type="number" required min="1" max="2147483647"
                      th:value="${contextTokens}"
@@ -98,10 +109,33 @@
                               aria-describedby=${contextError == true ? 'context-budget tokens-error' : 'context-budget'}">
               <p id="tokens-error" class="settings-note field-error" role="alert" data-error-for="tokens"
                  th:if="${contextError == true}">Enter a whole number from 1 to 2147483647.</p>
-              <p class="settings-note" id="context-budget">The map and updates share this limit. Inherited context uses
-                window space and may cost full price. Canai reserves room for the prompt and work.</p>
-              <button class="primary-action">Save context settings</button>
+              <p class="settings-note" id="context-budget">Default 192,000 bytes for map and updates.
+                Bytes differ from tokens. Counting one token per byte conservatively, Canai caps the
+                allowance at half the model window, reserves 20% of that for updates and skips the
+                map if the prompt and context would leave less than a quarter for work.
+                Inherited context may cost full price.</p>
+              <div class="ticket-feedback-actions">
+                <button class="primary-action">Save context settings</button>
+                <button class="secondary-action" name="reset" value="true" formnovalidate>Reset limit</button>
+              </div>
             </div>
+          </div>
+        </form>
+      </div>
+      <div class="settings-group">
+        <h2>Prompt size warnings</h2>
+        <form class="settings-row" method="post" th:action="@{/r/{id}/settings/prompt-warning(id=${board.id})}">
+          <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+          <label class="settings-label" for="warning-bytes">Whole prompt (UTF-8 bytes)</label>
+          <div class="settings-control">
+            <input id="warning-bytes" name="warningBytes" type="number" required min="1" max="2147483647"
+                   th:value="${warningBytes}" aria-describedby="warning-help warning-error"
+                   th:attr="aria-invalid=${warningError == true ? 'true' : null}">
+            <p id="warning-error" class="settings-note field-error" role="alert" data-error-for="warningBytes"
+               th:if="${warningError == true}">Enter a whole number from 1 to 2147483647.</p>
+            <p class="settings-note" id="warning-help">Above this threshold (default 96,000), Problems
+              flags the submission, including supplied repository context. Work continues in full.</p>
+            <button class="primary-action">Save warning threshold</button>
           </div>
         </form>
       </div>

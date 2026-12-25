@@ -2,11 +2,13 @@ package org.tubalabs.canai.app.compatibility;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.type.LogicalType;
 import java.io.IOException;
 import java.util.HashSet;
@@ -16,6 +18,7 @@ import java.util.UUID;
 import org.tubalabs.canai.app.compatibility.Assessment.Kind;
 import org.tubalabs.canai.app.compatibility.Assessment.Section;
 import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.integration.ai.prompts.contract.DirectReply;
 import org.tubalabs.canai.integration.git.GitDocuments;
 import org.tubalabs.canai.integration.git.GitDocuments.Snapshot;
 import org.tubalabs.canai.integration.git.GitDocuments.Tree;
@@ -37,6 +40,14 @@ record ReviewEvidence(Assessment assessment, Snapshot source) {
 
   static ReviewEvidence verify(String reply, GitDocuments git, Target target, Tree tree,
       Map<UUID, MemoryDbo> entries, boolean migration) throws IOException {
+    final JsonNode data = JSON.readTree(reply);
+    for (final JsonNode section : data.path("sections")) {
+      if (section.isObject() && section.has("title") && !section.has("summary")) {
+        final ObjectNode item = (ObjectNode) section;
+        item.set("summary", item.remove("title"));
+      }
+    }
+    (migration ? DirectReply.COMPATIBILITY : DirectReply.DISCOVERY).check(data.toString());
     return verify(JSON.readValue(reply, Assessment.class), git, target, tree, entries, migration);
   }
 

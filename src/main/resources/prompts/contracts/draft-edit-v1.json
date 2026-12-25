@@ -1,0 +1,33 @@
+{
+  "examples": [],
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "number",
+      "title",
+      "text",
+      "goals"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "number": {
+        "type": "integer"
+      },
+      "title": {
+        "type": "string"
+      },
+      "text": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "goals": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    }
+  }
+}

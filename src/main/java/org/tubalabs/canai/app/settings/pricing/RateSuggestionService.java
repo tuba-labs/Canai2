@@ -16,6 +16,7 @@ import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.prompts.AppPromptService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.submission.AppPromptWarnings;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -30,6 +31,7 @@ import org.tubalabs.canai.integration.ai.quota.HarnessQuotaCache;
 @RequiredArgsConstructor
 public class RateSuggestionService {
   private final ModelPricingService pricing;
+  private final AppPromptWarnings appWarnings;
   private final HarnessQuotaCache quotas;
   private final CanaiRuntimeDirectory runtime;
   private final AppPromptService prompts;
@@ -60,6 +62,7 @@ public class RateSuggestionService {
     final HarnessRequest request = new HarnessRequest(choice, prompt, workspace, directory,
         HarnessRequest.Access.READ_ONLY, updates);
     final HarnessRun run = runs.start(harness, request);
+    appWarnings.pricing(request);
     final String reply;
     try {
       reply = HarnessRun.await(run, timeout).response();

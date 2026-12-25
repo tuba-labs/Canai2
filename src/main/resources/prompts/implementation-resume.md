@@ -5,9 +5,4 @@ Repair affected production code, tests and fixtures even outside conflicted file
 Preserve the intent and coverage of existing tests and fix the underlying failure.
 
 ${commonInstructions}
-
-testingBranch: `${testingBranch}`
-${fullTicket}
 ${testResults}
-${operation}
-${categoryInstructions}

@@ -91,7 +91,7 @@ final class RegressionUpdate {
         git.reference(boards.sourceCheckoutDirectory(board), run.testing(), workspace);
       }
       final String text = preview
-          ? evidence + "\nReturn JSON matching " + prompt.contract().schema()
+          ? evidence + "\nReturn JSON matching " + prompt.contract().description()
           : prompt.text();
       final HarnessRequest request = new HarnessRequest(choice, text, workspace, directory)
           .toBuilder().operation(type.operation()).build();

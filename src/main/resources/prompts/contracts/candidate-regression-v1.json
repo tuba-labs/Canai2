@@ -1,0 +1,30 @@
+{
+  "examples": [],
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "verdict",
+      "evidence"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "verdict": {
+        "enum": [
+          "PASSED",
+          "FAILED",
+          "UNABLE_TO_TEST"
+        ]
+      },
+      "evidence": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    }
+  }
+}

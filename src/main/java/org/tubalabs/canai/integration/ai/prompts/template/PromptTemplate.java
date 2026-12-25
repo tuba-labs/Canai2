@@ -55,11 +55,29 @@ public final class PromptTemplate {
 
   /** Compose trusted templates before selecting context fields and placing the reply schema. */
   public PromptTemplate includeCommonInstructions(String instructions) {
+    // Older consumers still own the context fields. Keep their positions and resume feedback.
+    final PromptTemplate common = new PromptTemplate(PromptType.COMMON_INSTRUCTIONS, origin,
+        instructions);
+    final StringBuilder shared = new StringBuilder();
+    int offset = 0;
+    for (final Token token : common.tokens) {
+      if (token.name() != null && variables().contains(token.name())) {
+        final int line = instructions.lastIndexOf('\n', token.start()) + 1;
+        final boolean branch = instructions.substring(line, token.start()).equals("testingBranch: `")
+            && instructions.startsWith("`", token.end());
+        shared.append(instructions, offset, branch ? line : token.start());
+        offset = token.end() + (branch ? 1 : 0);
+      }
+    }
+    shared.append(instructions, offset, instructions.length());
     final StringBuilder expanded = new StringBuilder();
     int at = 0;
     for (final Token token : tokens) {
       if (PromptVariables.COMMON_INSTRUCTIONS.equals(token.name())) {
-        expanded.append(text, at, token.start()).append(instructions.stripTrailing());
+        expanded.append(text, at, token.start());
+        if (at == 0) {
+          expanded.append(shared.toString().stripTrailing());
+        }
         at = token.end();
       }
     }
@@ -79,7 +97,7 @@ public final class PromptTemplate {
       result.append(text, at, token.start());
       if (token.name() == null) {
         result.append('$');
-      } else {
+      } else if (!PromptVariables.WARMED.equals(token.name())) {
         if (inputs < 0) {
           inputs = result.lastIndexOf("\n") + 1;
         }

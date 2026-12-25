@@ -52,6 +52,13 @@ public final class TicketPromptContext {
   }
 
   public Map<String, String> values(List<String> names) {
+    return values(names, false);
+  }
+
+  public Map<String, String> values(List<String> names, boolean goalsInContract) {
+    if (goalsInContract) {
+      context.goalsInContract();
+    }
     final Map<String, String> rendered = new HashMap<>();
     names.forEach(name -> rendered.put(name, context.render(name)));
     return rendered;

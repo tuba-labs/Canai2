@@ -165,9 +165,7 @@ public final class BoardPromptService implements PromptGeneratorService {
       %s
 
       Lessons (LESSON) are advisory.
-      For every Lesson create or update, provide `evidence` of the non-obvious problem, its
-      cause and how the discovery changes future work. In `repositoryRelevance`, explain
-      which conditions in this repository make that discovery useful.
+      In repositoryRelevance explain which conditions in this repository make it useful.
       Default to no Lesson. Require a non-obvious, evidence-backed engineering discovery.
       Explain the surprising problem, its cause and how a reusable technique or insight
       changes future work. Skip it if the evidence or practical benefit is unclear.
@@ -175,11 +173,8 @@ public final class BoardPromptService implements PromptGeneratorService {
       code behaviour, routine troubleshooting and generic advice, even in combination.
       Propose Product knowledge only if it independently qualifies.
       Keep useful explanations in answer. Omit saveRequest for API details and routine checks.
-      A test that falsely matched a substring in ordinary text can qualify if distinctive
-      fixture values demonstrably prevent the failure and the Lesson is new to the catalog.
       Skip incidental implementation choices and ticket summaries.
       Never infer a broader requirement from a specific decision without supporting evidence.
-      Removing a redundant Title field alone cannot justify a rule for all persisted fields.
       Omit saveRequest when neither kind qualifies. Each creation or update needs a summary,
       one category and complete standalone content.
       %s
@@ -187,15 +182,11 @@ public final class BoardPromptService implements PromptGeneratorService {
       """;
 
   private static final String LIVE = """
-      While working, send public progress as separate commentary JSON. Explain specific checks,
-      assumptions, preliminary findings and next steps. No reasoning traces, tool output,
-      credentials or private data. Treat live user input as part of this same read-only task.
-      Acknowledge corrections, inspect relevant new files and adjust your investigation.
-      Answer follow-up questions briefly in a separate commentary item such as
-      {"reply":"Yes, that setting applies here. I will check the default next."}
-      Use one plain line of up to 1000 characters. Continue the investigation unless the user
-      redirects it. Use the available evidence and explain any gaps.
-      Incorporate relevant updates into one consolidated final answer under the current schema.
+      Give public progress on checks, assumptions and findings. Exclude private data,
+      reasoning traces and tool output. Handle live input in this read-only task. Apply
+      corrections and inspect new files. Answer follow-ups in separate commentary JSON
+      {"reply":"short answer"} (one line up to 1000 characters). Continue unless redirected.
+      Consolidate findings and gaps in the final answer.
       This turn's reply format supersedes all earlier download instructions. Never write files.
       """;
 
@@ -368,8 +359,7 @@ public final class BoardPromptService implements PromptGeneratorService {
     final BoardSettingsDbo board = settings.get();
     final boolean shared = original.variables().contains(PromptVariables.COMMON_INSTRUCTIONS);
     final PromptTemplate base = board.knowledgeDisabled() ? withoutKnowledge(original) : original;
-    final PromptTemplate template = shared
-        ? base.includeCommonInstructions(commonInstructions(board)) : base;
+    final PromptTemplate template = shared ? compose(base, board) : base;
     final TicketValues values;
     final Optional<TicketId> stored = switch (input) {
       case PromptInput.Saved saved -> Optional.of(saved.id());
@@ -417,7 +407,8 @@ public final class BoardPromptService implements PromptGeneratorService {
 
   private TicketValues collect(PromptTemplate template, ReplyKind kind, PromptInput input,
       TicketGitRepoStorage store, BoardSettingsDbo board) throws IOException {
-    final List<String> variables = template.variables();
+    final List<String> variables = template.variables().stream()
+        .filter(name -> !name.equals(PromptVariables.WARMED)).toList();
     final BoardBranches boardBranches = variables.stream()
         .anyMatch(PromptVariables.BRANCH_VARIABLES::contains)
         ? board.branches() : BoardBranches.unset();
@@ -435,12 +426,13 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (kind == ReplyKind.RELEASE_CANDIDATE && context.type() != TicketType.RELEASE_CANDIDATE) {
       throw new IllegalArgumentException("The release prompt requires a Release Candidate ticket.");
     }
-    return new TicketValues(context.values(variables),
-        kind == ReplyKind.REWRITE ? context.engines() : List.of(), version,
-        GoalVerification.read(store, input, kind),
-        kind == ReplyKind.IMPLEMENTATION && context.type() == TicketType.SEQUENTIAL
-            && input instanceof PromptInput.Saved saved
-            && !store.subtasks().progress(saved.id()).finished(),
+    final Optional<GoalVerification> tests = GoalVerification.read(store, input, kind);
+    final boolean sequential = kind == ReplyKind.IMPLEMENTATION
+        && context.type() == TicketType.SEQUENTIAL && input instanceof PromptInput.Saved saved
+        && !store.subtasks().progress(saved.id()).finished();
+    final boolean paired = kind == ReplyKind.IMPLEMENTATION && tests.isPresent() && !sequential;
+    return new TicketValues(context.values(variables, paired),
+        kind == ReplyKind.REWRITE ? context.engines() : List.of(), version, tests, sequential,
         template.type().tracksKnowledge()
             ? Optional.of(context.supplied(variables)) : Optional.empty());
   }
@@ -464,6 +456,28 @@ public final class BoardPromptService implements PromptGeneratorService {
       Keep category instructions.
       """;
 
+  public boolean wantsRepository(PromptType type) throws IOException {
+    final PromptTemplate template = templates.get(type);
+    final BoardSettingsDbo board = settings.get();
+    final PromptTemplate base = board.knowledgeDisabled() ? withoutKnowledge(template) : template;
+    return (base.variables().contains(PromptVariables.COMMON_INSTRUCTIONS)
+        ? compose(base, board) : base).variables().contains(PromptVariables.WARMED);
+  }
+
+  private PromptTemplate compose(PromptTemplate base, BoardSettingsDbo board) throws IOException {
+    final String shared = commonInstructions(board);
+    if (base.origin() == PromptTemplate.Origin.BUNDLED && !shared.contains("## Ticket context")) {
+      // A legacy shared override relied on the bundled consumer to provide ticket data.
+      final String bundled = catalog.bundled(PromptType.COMMON_INSTRUCTIONS).text();
+      final String context = bundled.substring(bundled.indexOf("## Ticket context"))
+          .replace("${warmedRepositoryContext}", "");
+      final PromptTemplate legacy = new PromptTemplate(base.type(), base.origin(),
+          shared + "\n\n${commonInstructions}");
+      return base.includeCommonInstructions(legacy.includeCommonInstructions(context).text());
+    }
+    return base.includeCommonInstructions(shared);
+  }
+
   private String commonInstructions(BoardSettingsDbo board) throws IOException {
     final String text = templates.get(PromptType.COMMON_INSTRUCTIONS).text();
     return board.knowledgeDisabled()
@@ -478,14 +492,14 @@ public final class BoardPromptService implements PromptGeneratorService {
   private static String omitKnowledge(String instructions) {
     // Work on template instructions only, before substituting user data.
     return instructions
-        .replaceFirst("(?ms)^## Board knowledge\\R.*?(?=^testingBranch:|^\\$\\{fullTicket})", "")
+        .replaceFirst("(?ms)^## Board knowledge\\R.*?(?=^## Ticket context|^testingBranch:|^\\$\\{fullTicket})", "")
         .replace(" Apply approved Product knowledge.", "")
         .replaceAll("(?m)^[^$\\r\\n]*(get_product_knowledge|get_lesson|search_knowledge)"
             + "[^$\\r\\n]*$", "");
   }
 
   private static String replyFormat(ResponseContract contract) {
-    return "## Final reply (" + contract.version() + ")\n" + contract.schema();
+    return "## Final reply (" + contract.version() + ")\n" + contract.description();
   }
 
   private record TicketValues(Map<String, String> fields, List<EngineChoice> engines,

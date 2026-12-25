@@ -8,8 +8,3 @@ Return tested with the evidence for each check, even when checks failed or were 
 Use failed for an interruption that prevents a report. Leave acceptance to the reviewer.
 
 ${commonInstructions}
-
-testingBranch: `${testingBranch}`
-${fullTicket}
-${operation}
-${categoryInstructions}

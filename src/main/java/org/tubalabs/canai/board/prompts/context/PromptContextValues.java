@@ -20,6 +20,10 @@ final class PromptContextValues {
   private final Function<String, JsonNode> fields;
   private final Map<String, JsonNode> values = new HashMap<>();
 
+  void goalsInContract() {
+    values.put("ticket.testableGoals", NODES.textNode("See Goals in Final reply"));
+  }
+
   String render(String name) {
     final JsonNode value = resolve(name);
     return name.equals("categoryInstructions")

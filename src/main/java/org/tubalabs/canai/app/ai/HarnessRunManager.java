@@ -21,6 +21,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.CreationSession;
 import org.tubalabs.canai.app.investigation.ProposalSession;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.submission.PromptWarnings;
 import org.tubalabs.canai.app.usage.Attempt;
 import org.tubalabs.canai.app.usage.UsageCollector;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
@@ -42,6 +43,7 @@ public class HarnessRunManager {
   private final BoardSettingsManager settings;
   private final HarnessActivity activity;
   private final Optional<UsageCollector> collector;
+  private final Optional<PromptWarnings> warnings;
   private final ReentrantLock lock = new ReentrantLock(true);
   private final Condition available = lock.newCondition();
   private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
@@ -60,9 +62,16 @@ public class HarnessRunManager {
     this(settings, connections, activity, Optional.empty());
   }
 
-  @Autowired
   HarnessRunManager(BoardSettingsManager settings, Optional<BoardMcpAccess> connections,
       HarnessActivity activity, Optional<UsageCollector> collector) {
+    this(settings, connections, activity, collector, Optional.empty());
+  }
+
+  @Autowired
+  HarnessRunManager(BoardSettingsManager settings, Optional<BoardMcpAccess> connections,
+      HarnessActivity activity, Optional<UsageCollector> collector,
+      Optional<PromptWarnings> warnings) {
+    this.warnings = warnings;
     this.collector = collector;
     this.settings = settings;
     this.connections = connections;
@@ -104,7 +113,7 @@ public class HarnessRunManager {
     if (request.access() != Access.READ_ONLY || Thread.currentThread().isInterrupted()) {
       throw new AgentException("Cannot start a read-only conversation.");
     }
-    return tracked(board, attempt, request.counters(),
+    return submitted(board, attempt, request,
         () -> start(harness, request, board, revision));
   }
 
@@ -116,7 +125,7 @@ public class HarnessRunManager {
       throw new AgentException("Investigation proposals require read-only board MCP access.");
     }
     final Attempt usage = session.downloadsOnly() ? privateAttempt(board, request) : attempt;
-    final HarnessRun run = tracked(board, usage, request.counters(),
+    final HarnessRun run = submitted(board, usage, request,
         () -> admitted(request, () -> launch(harness, request,
             access -> access.propose(board, session.downloadsOnly() ? Optional.empty() : revision,
                 session))));
@@ -129,7 +138,7 @@ public class HarnessRunManager {
         || Thread.currentThread().isInterrupted()) {
       throw new AgentException("Automatic creation requires a read-only run with board MCP.");
     }
-    final HarnessRun run = tracked(board, attempt, request.counters(),
+    final HarnessRun run = submitted(board, attempt, request,
         () -> admitted(request, () -> launch(harness, request,
             access -> access.connectCreation(board, session))));
     return awaitConversation(harness, run, session::close, ignored -> {});
@@ -162,7 +171,7 @@ public class HarnessRunManager {
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
       TicketPromptRequestDbo exchange, Duration timeout, Optional<Supplier<HarnessRun>> service,
       Attempt attempt) {
-    return tracked(board, attempt, request.counters(),
+    return submitted(board, attempt, request,
         () -> ticket(harness, request, board, exchange, timeout, service));
   }
 
@@ -181,7 +190,7 @@ public class HarnessRunManager {
       String purpose) {
     final Attempt attempt = Attempt.interactive(board.id(), UUID.randomUUID(), request.choice(),
         purpose, List.of());
-    return tracked(board, attempt, request.counters(), () -> start(harness, request));
+    return submitted(board, attempt, request, () -> start(harness, request));
   }
 
   private static Attempt privateAttempt(BoardBaseDbo board, HarnessRequest request) {
@@ -191,12 +200,19 @@ public class HarnessRunManager {
 
   public HarnessRun privateInvestigation(BoardBaseDbo board, HarnessRequest request,
       Supplier<HarnessRun> authorized) {
-    return tracked(board, privateAttempt(board, request), request.counters(), () -> {
+    return submitted(board, privateAttempt(board, request), request, () -> {
       final HarnessRun run = request.access() == Access.READ_ONLY
           ? admitted(request, authorized) : authorized.get();
       activity.observe(run, request.counters());
       return run;
     });
+  }
+
+  private HarnessRun submitted(BoardBaseDbo board, Attempt attempt, HarnessRequest request,
+      Supplier<HarnessRun> launch) {
+    final HarnessRun run = tracked(board, attempt, request.counters(), launch);
+    warnings.ifPresent(observer -> observer.submitted(board, attempt, request, run));
+    return run;
   }
 
   private HarnessRun tracked(BoardBaseDbo board, Attempt attempt, RunCounters counters,

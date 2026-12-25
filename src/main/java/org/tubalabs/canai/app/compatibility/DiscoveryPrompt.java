@@ -1,5 +1,6 @@
 package org.tubalabs.canai.app.compatibility;
 
+import org.tubalabs.canai.integration.ai.prompts.contract.DirectReply;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 final class DiscoveryPrompt {
@@ -22,10 +23,6 @@ final class DiscoveryPrompt {
       Knowledge instead of separate design documents. A mention alone fails. Consider
       explicit supersession. Cite the root directive or closest relevant excerpt even
       if insufficient, unless absent or blank. Cite conflicting directions as CONFLICT.
-      Return only JSON with every field present:
-      {"complete":boolean,"directs":boolean,"explanation":string,"examined":[string],
-      "locations":[string],"sections":[{"file":string,"excerpt":string,"kind":string,
-      "reason":string,"entry":string,"summary":string,"category":string}]}
       Set complete false for unavailable tools, failed reads or incomplete inspection.
       List all examined regular files including root AGENTS.md if present. List relevant
       documentation directories to watch recursively for new files, or [] if none.
@@ -54,6 +51,7 @@ final class DiscoveryPrompt {
 
   static String render(String revision, String knowledge, boolean migration) {
     return DISCOVER.formatted(revision, CanaiDirectory.NAME, knowledge)
-        + (migration ? MIGRATE : CHECK);
+        + (migration ? MIGRATE + DirectReply.COMPATIBILITY.format()
+            : CHECK + DirectReply.DISCOVERY.format());
   }
 }

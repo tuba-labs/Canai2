@@ -24,12 +24,13 @@ public record HarnessRequest(
     Optional<PreparationTimer> timer,
     RunCounters counters,
     Optional<RepositoryFork> repositoryFork,
-    Optional<HarnessMedia> media) {
+    Optional<HarnessMedia> media,
+    UUID conversation) {
   public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
       Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread,
       Optional<ResponseText> responseText, Optional<McpConnection> mcp, Operation operation) {
     this(choice, prompt, workspace, runDirectory, access, progress, thread, responseText, mcp,
-        operation, Optional.empty(), new RunCounters(), Optional.empty(), Optional.empty());
+        operation, Optional.empty(), new RunCounters(), Optional.empty(), Optional.empty(), null);
   }
 
   public HarnessRequest {

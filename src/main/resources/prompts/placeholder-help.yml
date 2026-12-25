@@ -1,4 +1,5 @@
 descriptions:
+  warmedRepositoryContext: Opt in to separate repository context for fresh implementations and initial investigations. Off or unavailable supplies nothing. No inline text.
   commonInstructions: Shared guidance from common-instructions.md for design, feature tests and implementation. Edit it separately in Prompt templates.
   auditEntries: Pinned testing revision and the exact catalog entries assigned to this audit batch.
   dreamEvidence: Pinned testing and board revisions, changed tickets and entries due for review.
@@ -68,6 +69,7 @@ descriptions:
   operation.implementationVerification: The implementation exchange, saved source revision and verification summary for older merges or human-confirmed merges after failed AI tests, when available.
 
 example:
+  warmedRepositoryContext: Separate testing map, when eligible and available.
   commonInstructions: Resolve attachments relative to operation.boardCheckout.
   auditEntries: Review entry 712d756d-5f94-4180-86c8-fc6c6bae31da in catalog.json.
   dreamEvidence: Review the new testing commit and the listed completed tickets.

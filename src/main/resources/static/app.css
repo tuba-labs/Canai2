@@ -2016,6 +2016,9 @@ details.dependency-review { margin-block: .6rem; }
 .appearance-input img { flex: none; object-fit: contain; }
 #appearance label input { vertical-align: middle; margin-inline-start: 0; }
 #appearance .settings-control { width: min(100%, 32rem); }
+#codebase .settings-control, #ticket-problems .settings-control { width: min(100%, 46rem); }
+#codebase .settings-control > input { max-width: 24rem; }
+#ticket-problems .ticket-feedback-actions { margin-block: .5rem; }
 .theme-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));

@@ -1,0 +1,85 @@
+{
+  "examples": [],
+  "type": "object",
+  "required": [
+    "complete",
+    "directs",
+    "explanation",
+    "examined",
+    "locations",
+    "sections"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "complete": {
+      "type": "boolean"
+    },
+    "directs": {
+      "type": "boolean"
+    },
+    "explanation": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "examined": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "locations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "excerpt",
+          "kind",
+          "reason",
+          "entry",
+          "summary",
+          "category"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "INSTRUCTION",
+              "CONFLICT",
+              "OVERLAP",
+              "PRODUCT",
+              "EQUIVALENT",
+              "EXTEND",
+              "TECHNICAL",
+              "AMBIGUOUS"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "entry": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

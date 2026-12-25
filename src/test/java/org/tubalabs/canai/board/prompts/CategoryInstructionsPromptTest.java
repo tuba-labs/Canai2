@@ -32,6 +32,8 @@ class CategoryInstructionsPromptTest extends BoardPromptFixture {
         PromptType.IMPLEMENTATION_RESUME, PromptType.TEST_FEATURE);
     for (final PromptType type : catalog.types()) {
       assertThat(catalog.bundled(type).variables().contains("categoryInstructions"))
+          .as(type.name()).isEqualTo(type == PromptType.COMMON_INSTRUCTIONS);
+      assertThat(catalog.bundled(type).variables().contains("commonInstructions"))
           .as(type.name()).isEqualTo(guided.contains(type));
     }
     for (final PromptType type : guided) {

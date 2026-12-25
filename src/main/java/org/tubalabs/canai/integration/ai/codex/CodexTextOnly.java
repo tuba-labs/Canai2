@@ -10,7 +10,7 @@ import org.tubalabs.canai.integration.ai.AgentException;
 
 /** Codex read-only mode normally permits reads throughout the host filesystem. */
 final class CodexTextOnly {
-  private static final String INSTRUCTIONS = "Follow the requested text task. Use no tools. "
+  static final String INSTRUCTIONS = "Follow the requested text task. Use no tools. "
       + "Respond only with JSON matching the supplied schema.";
 
   private CodexTextOnly() {

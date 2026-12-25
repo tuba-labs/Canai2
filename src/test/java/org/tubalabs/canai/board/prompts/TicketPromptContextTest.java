@@ -290,7 +290,7 @@ class TicketPromptContextTest extends BoardPromptFixture {
 
   private static JsonNode yaml(RenderedPrompt rendered) throws IOException {
     final String text = rendered.text();
-    final String schema = rendered.contract().schema();
+    final String schema = rendered.contract().description();
     final int start = text.indexOf(schema) + schema.length();
     return RepositoryYaml.builder().build().readTree(text.substring(start, text.indexOf("\nEND")));
   }

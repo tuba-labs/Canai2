@@ -223,7 +223,19 @@ public class BoardSettingsManager {
   public void saveContext(BoardBaseDbo board, ContextSettingsDbo.Detail detail, int tokens)
       throws IOException {
     synchronized (branchLock(board)) {
-      store.context(board, new ContextSettingsDbo(board.gitPath(), detail, tokens));
+      store.context(board, context(board).toBuilder().detail(detail).tokens(tokens).build());
+    }
+  }
+
+  public void warningBytes(BoardBaseDbo board, int bytes) throws IOException {
+    synchronized (branchLock(board)) {
+      store.context(board, context(board).toBuilder().warningBytes(bytes).build());
+    }
+  }
+
+  public void disableWarmup(BoardBaseDbo board) throws IOException {
+    synchronized (branchLock(board)) {
+      store.context(board, context(board).toBuilder().detail(ContextSettingsDbo.Detail.OFF).build());
     }
   }
 

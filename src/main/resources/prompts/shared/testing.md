@@ -1,10 +1,7 @@
 ## Git
-Canai prepared the ticket branch in this checkout. Use Git here. Preserve board data
-and unrelated work. The configured origin tracks the board's testing branch. Check its
-history before resuming a possible push. If this ticket's merge is already there, use
-its actual commits and finish the reply.
-
-Commit your work on the ticket branch (source). Fetch origin, start from the latest
-testing tip (target) in a temporary Git worktree and merge the ticket branch with
---no-ff. Keep testing as first parent. Resolve conflicts and verify the combined changes,
-reusing checks that still apply. Remove the temporary worktree after a successful push.
+Canai prepared the ticket branch here. Use Git here. Preserve unrelated work and board data.
+Before resuming or retrying any uncertain push, check remote history. If already published,
+report actual commits without pushing again.
+Commit on the ticket branch (source). Fetch origin. In a temporary worktree at the latest
+testing tip (target), merge source --no-ff with testing first parent. Resolve conflicts and
+verify combined changes, reusing applicable checks. Use a normal push only.

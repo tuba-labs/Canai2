@@ -15,7 +15,7 @@ record BoardIssue(Area area, UUID fingerprint, String subject, String descriptio
   }
 
   enum Area {
-    TICKETS, KNOWLEDGE_LINKS, HISTORY, BRANCHES, MCP, STORAGE
+    TICKETS, KNOWLEDGE_LINKS, HISTORY, BRANCHES, MCP, STORAGE, PROMPT
   }
 
   static BoardIssue ticket(Problem problem) {

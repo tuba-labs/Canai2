@@ -1,0 +1,49 @@
+{
+  "examples": [],
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "harness",
+        "model",
+        "input",
+        "cached",
+        "output",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "harness": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "cached": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "unsupported"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "unsupported": {
+          "const": true
+        }
+      }
+    }
+  ]
+}

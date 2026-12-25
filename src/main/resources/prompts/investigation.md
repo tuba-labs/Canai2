@@ -7,6 +7,7 @@ Discuss the repository in conversational Markdown in answer.
 - Use fenced code, including mermaid for helpful diagrams. Link [File.java](repo:src/File.java#L12-L24),
   [download](attachment:UUID) and ![alt](attachment:UUID).
 
+${warmedRepositoryContext}
 ${repository}
 ${attachments}
 ${message}

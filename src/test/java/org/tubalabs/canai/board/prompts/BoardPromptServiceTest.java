@@ -306,7 +306,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       settings = settings.toBuilder().showWhip(true).build();
       final RenderedPrompt enabled = prompts.render(type, input);
       assertThat(enabled.text()).contains("\"progress\":55", "\"status\":", "factual status",
-          "\"whip\":[", "fresh ordered array", "three short", "specific work", "startled robot",
+          "\"whip\"", "fresh ordered array", "three short", "specific work", "startled robot",
           "full panic", "more frantic", "140 characters max", "about once per minute")
           .doesNotContain("tired worker", "C&C Generals");
       settings = settings.toBuilder().showWhip(false).build();
@@ -536,7 +536,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(rendered.type()).isEqualTo(type);
       final String text = rendered.text();
       assertThat(text).startsWith(catalog.instructions(type))
-          .contains("## Communication", "## Final reply", rendered.contract().schema());
+          .contains("## Communication", "## Final reply", rendered.contract().description());
       final String dynamic = switch (type) {
         case INVESTIGATION, INVESTIGATION_INTERVIEW, INVESTIGATION_TO_TICKETS -> "Review the board";
         case TICKET_CLASSIFICATION -> ticket.title();
@@ -551,7 +551,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case RELEASE_CANDIDATE -> fields.commitId();
         default -> ticket.id().value();
       };
-      assertThat(text.indexOf(dynamic)).isGreaterThan(text.indexOf(rendered.contract().schema()));
+      assertThat(text.indexOf(dynamic)).isGreaterThan(text.indexOf(rendered.contract().description()));
       assertThat(text.contains("\"activity\":\"coding\"")).isEqualTo(type.reportsProgress());
       assertThat(text.contains("\"whip\"")).isEqualTo(type.reportsProgress());
       assertThat(text.contains("even at the same percentage")).isEqualTo(type.reportsProgress());
@@ -700,7 +700,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     prompts.templates().save(PromptType.DESIGN, "Static $$ cost\n  ${ticket.title}\n## end");
     final RenderedPrompt custom = prompts.render(PromptType.DESIGN,
         new PromptInput.Saved(ticket.id()));
-    assertThat(custom.text()).containsSubsequence("Static $ cost", custom.contract().schema(),
+    assertThat(custom.text()).containsSubsequence("Static $ cost", custom.contract().description(),
         "  " + ticket.title(), "## end");
   }
 
