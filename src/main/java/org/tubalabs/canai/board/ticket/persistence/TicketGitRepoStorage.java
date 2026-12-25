@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.HexFormat;
@@ -392,6 +393,11 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   /** Skip a busy board instead of inverting the ticket and knowledge lock order. */
   public boolean checkpoint(IoSupplier<Boolean> operation) throws IOException {
     return board.checkpoint(operation);
+  }
+
+  /** Wait without holding catalog or dependency locks. Callers must retry the checkpoint. */
+  public boolean awaitIndex(Duration timeout) throws IOException {
+    return board.awaitCheckpoint(timeout, () -> true);
   }
 
   /** Existing read-modify-write operations keep exclusive ownership. */
@@ -1187,7 +1193,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   /** Called before taking the knowledge lock so ongoing ticket reads can finish. */
   public boolean withStableMemoryLinks(IoSupplier<Boolean> change) throws IOException {
-    return board.awaitCheckpoint(change);
+    return board.awaitCheckpoint(Duration.ofSeconds(2), change);
   }
 
   /** Checks both stable IDs and legacy filenames, including archived ticket links. */
