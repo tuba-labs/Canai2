@@ -220,6 +220,7 @@
                frozen=${manual && boardRows.tickets.get(ticket.id).inCandidate},
                card=${manual ? manualTests.get(ticket.id) : null},
                summary=${boardRows.tickets.get(ticket.id).card},
+               subtasks=${summary.subtasks.orElse(null)},
                dependency=${dependencyBlocks?.get(ticket.id)},
                repair=${ticketRepairs?.get(ticket.id)},
                cardRetry=${summary.retry.orElse(null)},
@@ -261,8 +262,7 @@
         <th:block th:replace="~{fragments/tickets :: priority(${ticket}, 'board')}"></th:block>
       </th:block>
     </header>
-    <div class="ticket-card-meta" th:if="${type == 'SEQUENTIAL'}"
-         th:text="${summary.subtaskLabel}"></div>
+    <div class="ticket-card-meta" th:if="${subtasks != null}" th:text="${subtasks.label}"></div>
     <div class="ticket-card-meta" th:if="${type == 'YOLO'}">YOLO · unrestricted</div>
     <div class="ticket-card-meta" th:unless="${manual}">
       <code th:text="${ticket.id.value}"></code>
@@ -314,7 +314,9 @@
     </section>
     <th:block th:replace="~{fragments/tickets :: categories(${ticket})}"></th:block>
     <div class="ticket-card-progress" th:if="${stage == 'RUNNING' and waiting == null}"
-         th:with="estimate=${estimates.get(ticket.id.value)}">
+         th:with="estimate=${estimates.get(ticket.id.value)},
+                  scope=${subtasks != null && !subtasks.finished && step == 'Implementing'
+                      ? 'Current subtask' : 'Current step'}">
       <span class="resource-wait" role="status" th:if="${estimate?.queuePosition != null}"
             th:text="|Waiting for resources · Position ${estimate.queuePosition}|"></span>
       <div class="live-activity" th:if="${estimate != null}"
@@ -328,15 +330,22 @@
         <span class="activity-status" th:if="${activity?.status != null}"
               th:text="${activity.status}"></span>
       </div>
+      <div class="subtask-meter-label" th:if="${subtasks != null && estimate?.queuePosition == null}">
+        <span th:text="${scope}"></span>
+        <span th:if="${estimate?.percent != null}" th:text="|~${estimate.percent}%|"></span>
+      </div>
       <progress th:if="${estimate?.queuePosition == null}" max="100"
                 th:with="reaction=${showWhip ? estimate?.activity?.whip : null}"
                 th:attr="value=${estimate?.percent},data-step-start-ms=${estimate?.startedAtMs},
                 data-status=${estimate?.activity?.status},
                 data-whip-run=${reaction?.run},data-whip-id=${reaction?.sequence},
                 data-whip=${reaction != null ? #strings.listJoin(reaction.lines, '|') : null},
-                aria-label=|${ticket.id.value} ${retry ?: (step ?: 'Running')} progress|"
+                aria-label=|${ticket.id.value} ${subtasks != null ? scope : (retry ?: (step ?: 'Running'))} progress|"
                 th:title="${estimate?.percent != null ? 'Estimated ' + estimate.percent + '%' : null}"></progress>
     </div>
+    <th:block th:if="${stage == 'RUNNING' && subtasks != null}">
+      <div th:replace="~{fragments/subtasks :: total(${subtasks}, ${ticket.id.value})}"></div>
+    </th:block>
     <th:block th:unless="${manual or stage == 'TODO'}">
       <th:block th:unless="${frozen}">
         <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>

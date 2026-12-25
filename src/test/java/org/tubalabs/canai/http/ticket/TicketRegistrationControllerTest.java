@@ -803,6 +803,44 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void sequentialProgressSeparatesTheActiveEstimateFromProcessedItems(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("meters", "Catalog", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("meters").orElseThrow());
+    final String names = "North\nWest\nNorth\nEast";
+    final MvcResult saved = mvc.perform(submit("meters").param("priority", "HIGH")
+        .param("ticketType", "SEQUENTIAL").param("title", "Update catalog labels")
+        .param("subtasks", names).param("description", "Check each label"))
+        .andExpect(redirectedUrl("/r/meters/")).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
+        .status(TicketStatus.RUNNING).ready(false).ticketSubState(Optional.of(
+            TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final SubtaskWorkflow flow = new SubtaskWorkflow(names.lines().toList());
+    final SubtaskProgressDbo first = store.subtasks().progress(id);
+    final UUID exchange = UUID.randomUUID();
+    final SubtaskProgressDbo second = store.subtasks().record(first,
+        flow.unchanged(first, "a".repeat(40), "Already matches", exchange),
+        1, SubtaskAttemptDbo.NO_CHANGE, "Already matches", "");
+    final SubtaskProgressDbo failed = store.subtasks().record(second, flow.failed(second, exchange),
+        2, "Failed", "Missing label", "");
+    store.subtasks().save(failed, flow.decide(failed, SubtaskWorkflow.Decision.SKIP, 0));
+    when(workers.activeTickets("meters")).thenReturn(Set.of(id));
+    when(progress.forBoard("meters")).thenReturn(Map.of(id.value(),
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION_RESUME, 35, null, STEP_START_MS)));
+    final String board = mvc.perform(get("/r/meters/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final String detail = mvc.perform(get("/r/meters/tickets/" + id)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(board).containsSubsequence("1 completed", "1 skipped", "3/4", "North",
+        "Current subtask", "~35%", "max=\"100\"", "value=\"35\"", "Current subtask progress");
+    for (final String html : List.of(board, detail)) {
+      assertThat(html).containsSubsequence("All subtasks", "2 of 4 processed",
+          "max=\"4\"", "value=\"2\"", "All subtasks processed");
+    }
+  }
+
+  @Test
   void sequentialRowsKeepOrderAndSeparateAttemptHistory(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("rows", "Rows", true);

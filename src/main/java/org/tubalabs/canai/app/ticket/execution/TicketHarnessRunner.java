@@ -243,7 +243,7 @@ public class TicketHarnessRunner {
             || !agent.launchFailed())) {
           worker.ifPresent(value -> knowledge.record(value, request, Optional.empty()));
         }
-        progress.start(board.id(), request, run);
+        progress.start(board.id(), request, run, conversation.flatMap(TicketConversation::subtasks));
         conversation.ifPresent(value -> {
           value.started(run);
           steering.open(key, value);

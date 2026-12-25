@@ -15,10 +15,14 @@ test("details refresh factual work independently of percentage and clear it on c
     getElementById: () => null,
     querySelectorAll: () => [element], querySelector: () => null, addEventListener() {}
   };
-  t.after(() => { delete globalThis.document; });
+  globalThis.window = new EventTarget();
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.document;
+  });
   t.mock.method(globalThis, "setInterval", callback => { poll = callback; });
   t.mock.method(globalThis, "fetch", async () => ({
-    ok: !!estimates, json: async () => estimates
+    ok: !!estimates, headers: new Headers(), json: async () => estimates
   }));
   await import("../../main/resources/static/ticket-progress.js");
   estimates.a = { step: "IMPLEMENTATION", percent: 55, activity: { status: "Building the view" } };
