@@ -4,7 +4,7 @@
 <div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
      data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
 <main class="knowledge-page">
-  <nav class="knowledge-sections"><a aria-current="page">Proposed (5)</a></nav>
+  <nav class="knowledge-sections"><a aria-current="page">Proposed (6)</a></nav>
   <input id="proposal-search">
   <!-- queue -->
   <output></output>
@@ -19,11 +19,22 @@
   group.dataset.category = q(".proposal-categories button:last-child").dataset.category = "UI";
   const sample = group.lastElementChild;
   sample.remove();
-  const boxes = Array.from({length: 5}, (_, index) => {
+  const other = group.cloneNode(true);
+  delete other.dataset.category;
+  group.after(other);
+  const category = q(".proposal-categories button:last-child");
+  const uncategorized = category.cloneNode(true);
+  delete uncategorized.dataset.category;
+  category.after(uncategorized);
+  const boxes = Array.from({length: 6}, (_, index) => {
     const row = sample.cloneNode(true);
     row.dataset.id = String(index);
     row.querySelector(".proposal-text").textContent = "Rule " + index;
-    group.append(row);
+    if (index === 5) {
+      row.dataset.individual = "true";
+      row.querySelector("input").disabled = true;
+    }
+    (index < 3 ? group : other).append(row);
     return row.querySelector("input");
   });
 
@@ -57,6 +68,25 @@
   }
   try {
     await import("/proposal-queue.js");
+    const checked = () => boxes.map(box => +box.checked).join("");
+    const search = q("#proposal-search");
+    boxes[0].click();
+    other.querySelector(".select-group").click();
+    check(checked() === "100110" && q("#selection-count").textContent === "3 selected"
+      && q("#toggle-matching").indeterminate, "Add only eligible rows from this group");
+    group.querySelector(".select-group").click();
+    check(q("#toggle-matching").checked, "All groups selected");
+    other.querySelector(".clear-group").click();
+    check(checked() === "111000" && other.querySelector(".clear-group").disabled,
+      "Clear only this group");
+    search.value = "Rule 1";
+    search.dispatchEvent(new Event("input"));
+    group.querySelector(".clear-group").click();
+    group.querySelector(".select-group").click();
+    check(checked() === "010000" && q("#toggle-matching").checked, "Only matching rows");
+    search.value = "";
+    search.dispatchEvent(new Event("input"));
+    click("#clear-selection");
     boxes[3].click();
     boxes[4].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
     click("#reject-selection");
@@ -107,7 +137,7 @@
     check(q("#proposal-detail select").value === "Navigation", "Restore staged category");
     click("#proposal-detail .proposal-close");
     click("#select-remaining");
-    check(boxes.map(box => +box.checked).join("") === "01100", "Only remaining");
+    check(checked() === "011000", "Only remaining");
     click("#accept-selection");
     click("#undo-decision");
     check(!batches.length && q(".proposal-draft").textContent.includes("Manual draft"), "Staging");
@@ -117,7 +147,7 @@
     check(accepted.edit.body === "Manual draft" && accepted.edit.category === "Navigation"
       && batches[0].length === 3, "Reviewed text and category");
     check(!boxes[0].isConnected && !boxes[4].isConnected && boxes[3].isConnected, "Partial result");
-    check(q("#apply-decisions").disabled && group.innerText.includes("Stale"), "No replay");
+    check(q("#apply-decisions").disabled && other.innerText.includes("Stale"), "No replay");
     q("output").textContent = "Passed";
   } catch (error) {
     q("output").textContent = error.message;

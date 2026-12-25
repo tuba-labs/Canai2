@@ -41,7 +41,15 @@
       </thead>
       <tbody th:each="group : ${groups}" th:data-category="${group.key}">
       <tr class="proposal-group">
-        <th colspan="4" scope="rowgroup" th:text="${group.key.isEmpty() ? 'Uncategorized' : group.key}"></th>
+        <th colspan="4" scope="rowgroup" th:with="name=${group.key.isEmpty() ? 'Uncategorized' : group.key}">
+          <span th:text="${name}"></span>
+          <span th:unless="${knowledgeDisabled}">
+            <button type="button" class="select-group"
+                    th:aria-label="|Select all matching proposals in ${name}|">Select all</button>
+            <button type="button" class="clear-group"
+                    th:aria-label="|Select none in ${name}|">Select none</button>
+          </span>
+        </th>
       </tr>
       <tr th:each="review : ${group.value}" th:with="item=${review.suggestion()}"
           th:data-individual="${review.individual()}" th:data-id="${item.id()}" th:data-revision="${review.revision()}"

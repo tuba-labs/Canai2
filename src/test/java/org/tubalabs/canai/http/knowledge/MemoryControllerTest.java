@@ -134,7 +134,9 @@ class MemoryControllerTest {
     final String html = mvc.perform(get("/r/adventure/knowledge/proposals"))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(html).contains("Proposed (257)", "id=\"category-count\">26", "Mining rule 256.",
-        "Keys take no space in the backpack.", "Select proposal 257");
+        "Keys take no space in the backpack.", "Select proposal 257",
+        "aria-label=\"Select all matching proposals in Inventory\"",
+        "aria-label=\"Select none in Mining\"");
   }
 
   @Test

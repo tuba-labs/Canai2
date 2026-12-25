@@ -20,6 +20,11 @@ function bindQueue(queue) {
     categories[index + 1].dataset.category ??= "";
   });
   const toggle = find("#toggle-matching");
+  const groupActions = groups.map(group => ({
+    category: group.dataset.category,
+    all: group.querySelector(".select-group"),
+    none: group.querySelector(".clear-group")
+  }));
   const notice = find("#proposal-notice");
   const decisions = new Map();
   const undo = [];
@@ -78,8 +83,14 @@ function bindQueue(queue) {
   const selected = () => selectable().filter(row => row.box.checked);
   function selection() {
     if (!writable) return;
-    const count = selected().length;
     const available = selectable();
+    const count = available.filter(row => row.box.checked).length;
+    const byCategory = Map.groupBy(available, row => row.category);
+    for (const { category, all, none } of groupActions) {
+      const items = byCategory.get(category) ?? [];
+      all.disabled = !items.some(row => !row.box.checked);
+      none.disabled = !items.some(row => row.box.checked);
+    }
     toggle.disabled = !available.length;
     toggle.checked = count > 0 && count === available.length;
     toggle.indeterminate = count > 0 && count < available.length;
@@ -91,9 +102,11 @@ function bindQueue(queue) {
     find("#select-remaining").disabled = !available.some(row => !decisions.has(row) && !row.finish);
   }
 
-  function select(predicate) {
+  function select(predicate, category) {
     anchor = null;
-    selectable().forEach(row => row.box.checked = predicate(row));
+    for (const row of selectable()) {
+      if (category === undefined || row.category === category) row.box.checked = predicate(row);
+    }
     selection();
   }
 
@@ -198,6 +211,10 @@ function bindQueue(queue) {
   filter();
   if (!writable) return;
   totals();
+  for (const { category, all, none } of groupActions) {
+    all.onclick = () => select(() => true, category);
+    none.onclick = () => select(() => false, category);
+  }
   toggle.onchange = () => select(() => toggle.checked);
   find("#select-matching").onclick = () => select(() => true);
   find("#select-remaining").onclick = () => select(row => !decisions.has(row) && !row.finish);
