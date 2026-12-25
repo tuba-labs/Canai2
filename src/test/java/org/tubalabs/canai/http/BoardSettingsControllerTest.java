@@ -243,6 +243,18 @@ class BoardSettingsControllerTest {
         .andExpect(model().attribute("warningBytes", 96000))
         .andExpect(model().attribute("contextTokens", 192000))
         .andExpect(content().string(containsString("Maximum falls back to filenames."))).andReturn();
+    final String html = initial.getResponse().getContentAsString();
+    final int start = html.indexOf("action=\"" + path + "\"");
+    assertThat(start).isNotNegative();
+    final String form = html.substring(start, html.indexOf("</form>", start));
+    final String save =
+        "<button class=\"primary-action\" type=\"submit\">Save context settings</button>";
+    assertThat(form.split("Save context settings", -1)).hasSize(3);
+    assertThat(form)
+        .containsSubsequence(save, "name=\"detail\"", "name=\"tokens\"", save, "Reset limit")
+        .containsOnlyOnce("Reset limit");
+    assertThat(html).containsOnlyOnce("Save warning threshold")
+        .containsSubsequence("name=\"warningBytes\"", "Save warning threshold", "</form>");
     mvc.perform(submit(initial, path).param("detail", "FILES").param("tokens", "0"))
         .andExpect(status().isBadRequest()).andExpect(model().attribute("contextError", true));
     mvc.perform(submit(initial, path).param("detail", "FILES").param("tokens", "2000"))
@@ -710,6 +722,8 @@ class BoardSettingsControllerTest {
     final String caching = path + "/caching";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString())
+        .containsOnlyOnce("Save cache settings")
+        .containsSubsequence("name=\"manualProblems\"", "Save cache settings", "Empty a cache")
         .contains("AI Rewrite uses one extra call", "none for an existing ticket");
     final String app = "/settings/caching";
     final List<String> fields = List.of("tickets", "knowledge", "lessons", "reviews", "skills",

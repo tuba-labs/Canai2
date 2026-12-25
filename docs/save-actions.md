@@ -23,6 +23,7 @@ and pinned settings tabs left 696 pixels. These are observations, not breakpoint
 | Board General | 842 | 985 | 985 | Expanding the MCP catalog reaches 7952 on the compact phone |
 | Board defaults | 772 | 988 | 988 | Ticket defaults and suggested engines |
 | Board Appearance | 537 | 680 | 877 | Board theme through Board layout |
+| Warmed repository context | 277 | 411 | 484 | Both Investigation and Implementation map summaries present |
 | Code health | 2079 | 2297 | 2297 | Full checklist, independent of Dreaming |
 | Deployments and hooks | 1237 | 1471 | 1471 | Deployment and stage fields |
 | App and board notification destinations | 782 | 1202 | 1216 | Also check inherited overrides and Matrix connection mode |
@@ -36,9 +37,12 @@ and pinned settings tabs left 696 pixels. These are observations, not breakpoint
 
 - Keep app Codex settings, both warning thresholds, model pricing and board cache
   settings separate. Empty-cache actions below the board Save do not extend its reach.
-- Context settings (378 pixels on the compact phone), Dreaming (431) and YOLO
-  settings (348) fit in the demo. Check context coverage messages and wrapped
-  navigation when more board data is available. YOLO uses a dirty-state check.
+- With no map measurements, repository context fits on the compact phone.
+  Inserting two representative coverage summaries in the demo pushed Save
+  beyond the available 472 pixels. Keep Reset limit beside the bottom Save.
+  Codebase Memory has a separate Enable or Disable action.
+- Dreaming (431 pixels on the compact phone) and YOLO settings (348) fit in
+  the demo. YOLO uses a dirty-state check.
 - The prompt override field through Save measured 296 pixels on the compact phone.
   Bundled comparisons above the editor and answer examples after the form do not
   count. Check updated overrides with extra choices before changing placement.

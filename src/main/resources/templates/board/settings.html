@@ -72,6 +72,9 @@
         <h2>Warmed repository context</h2>
         <form method="post" th:action="@{/r/{id}/settings/context(id=${board.id})}">
           <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+          <div class="ticket-feedback-actions">
+            <button th:replace="~{:: saveContext}"></button>
+          </div>
           <div class="settings-row">
             <span class="settings-label" id="context-detail">Repository detail</span>
             <div class="settings-control">
@@ -115,7 +118,7 @@
                 map if the prompt and context would leave less than a quarter for work.
                 Inherited context may cost full price.</p>
               <div class="ticket-feedback-actions">
-                <button class="primary-action">Save context settings</button>
+                <button th:fragment="saveContext" class="primary-action" type="submit">Save context settings</button>
                 <button class="secondary-action" name="reset" value="true" formnovalidate>Reset limit</button>
               </div>
             </div>
