@@ -141,7 +141,7 @@
       <button id="running-toggle" class="secondary-action" type="button" hidden
               aria-controls="running-tickets" aria-expanded="true" th:unless="${ticketLoadError}"
               th:with="queued=${#maps.size(runningTickets.queued)}"
-              th:text="|Running: ${runningTickets.activeCount()} · Queued: ${queued}|"></button>
+              th:text="|Running: ${runningTickets.activeCount()} · Queued: ${queued}${runningTickets.paused > 0 ? ' · Paused: ' + runningTickets.paused : ''}|"></button>
       <button id="toggle-investigations" class="secondary-action" type="button" hidden
               aria-controls="investigations-lane" aria-expanded="true" th:unless="${ticketLoadError}">
         <span>Investigations</span>

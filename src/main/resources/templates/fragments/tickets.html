@@ -201,6 +201,20 @@
     <form th:replace="~{fragments/tickets :: investigate(${ticket}, true)}"></form>
   </div>
 </details>
+<form th:fragment="runControl(ticket, control, paused, from)" method="post"
+      class="ticket-run-control" th:if="${paused != null || control != null}"
+      th:with="resume=${paused != null}, stopping=${!resume && control.stopping}"
+      th:action="@{/r/{id}/tickets/{key}/run/{action}(id=${board.id},key=${ticket.id.value},action=${resume ? 'resume' : 'pause'})}">
+  <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+  <input type="hidden" name="version" th:value="${ticket.version}">
+  <input type="hidden" name="exchange" th:value="${resume ? paused : control.exchange}">
+  <input type="hidden" name="from" th:value="${from}">
+  <button type="submit" class="secondary-action" th:disabled="${stopping}"
+          th:with="label=${resume ? 'Resume' : (stopping ? 'Stopping...' : 'Stop')}"
+          th:attr="aria-label=|${label} ${ticket.id.value}|"
+          th:title="${resume ? 'Queue the paused step again' : 'Stop this run and pause the ticket'}"
+          th:text="${label}"></button>
+</form>
 <form th:fragment="investigate(ticket, menu)" method="post"
       th:if="${menu || ticket.status.name() == 'RUNNING'}"
       th:class="${menu ? null : 'ticket-investigation'}"
@@ -266,8 +280,12 @@
     <div class="ticket-card-meta" th:if="${type == 'YOLO'}">YOLO · unrestricted</div>
     <div class="ticket-card-meta" th:unless="${manual}">
       <code th:text="${ticket.id.value}"></code>
-      <span th:if="${(waiting != null or step != null) and repair?.pending() != true}"
+      <span th:if="${summary.paused.isPresent()}" th:text="|Paused · ${step}|"></span>
+      <span th:if="${summary.paused.isEmpty() && (waiting != null or step != null) and repair?.pending() != true}"
             th:text="${retry ?: (waiting ?: step)}"></span>
+      <th:block th:if="${stage == 'RUNNING' || summary.paused.isPresent()}">
+        <form th:replace="~{fragments/tickets :: runControl(${ticket}, ${boardRows.tickets.get(ticket.id).control}, ${summary.paused.orElse(null)}, 'board')}"></form>
+      </th:block>
       <a th:if="${repair != null && !#lists.isEmpty(repair.history)}"
          th:href="@{/r/{id}/tickets/{key}#ticket-repair(id=${board.id},key=${ticket.id.value})}"
          th:text="${repair.label(repair.history.getFirst())}"></a>
@@ -313,7 +331,7 @@
       </div>
     </section>
     <th:block th:replace="~{fragments/tickets :: categories(${ticket})}"></th:block>
-    <div class="ticket-card-progress" th:if="${stage == 'RUNNING' and waiting == null}"
+    <div class="ticket-card-progress" th:if="${stage == 'RUNNING' and waiting == null and summary.paused.isEmpty()}"
          th:with="estimate=${estimates.get(ticket.id.value)},
                   scope=${subtasks != null && !subtasks.finished && step == 'Implementing'
                       ? 'Current subtask' : 'Current step'}">

@@ -155,6 +155,10 @@ public final class AgentObservation implements HarnessRun {
     return snapshot.finished();
   }
 
+  public boolean cancelled() {
+    return snapshot.state() == State.CANCELLED;
+  }
+
   public boolean launchFailed() {
     return snapshot.state() == State.START_FAILED;
   }

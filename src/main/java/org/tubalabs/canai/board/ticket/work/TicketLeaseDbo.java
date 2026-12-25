@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board.ticket.work;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -14,8 +15,18 @@ public record TicketLeaseDbo(@NonNull TicketId ticketId, @NonNull UUID instance,
                              @NonNull UUID token, @NonNull Instant heartbeat,
                              @NonNull Optional<ChildProcess> child,
                              @NonNull Optional<AgentRun> agent) {
+  @Builder(toBuilder = true)
   public record AgentRun(UUID exchange, long version, long timeoutMs, Optional<String> source,
-                         Optional<String> target) {
+                         Optional<String> target,
+                         @JsonInclude(JsonInclude.Include.NON_DEFAULT) Boolean stopping) {
+    public AgentRun {
+      stopping = Boolean.TRUE.equals(stopping);
+    }
+
+    public AgentRun(UUID exchange, long version, long timeoutMs, Optional<String> source,
+        Optional<String> target) {
+      this(exchange, version, timeoutMs, source, target, false);
+    }
   }
 
   public record ChildProcess(long pid, @NonNull Optional<Instant> started,

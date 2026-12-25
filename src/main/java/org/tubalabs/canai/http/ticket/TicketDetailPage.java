@@ -24,6 +24,7 @@ import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
+import org.tubalabs.canai.app.ticket.execution.TicketPauses;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.investigation.LegacyDependencies;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
@@ -71,6 +72,7 @@ class TicketDetailPage {
   private final InvestigationManager investigations;
   private final ModelPricingService pricing;
   private final TicketProgress progress;
+  private final TicketPauses pauses;
   private final BoardHookSettings hooks;
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, TicketGitRepoStorage store,
@@ -89,6 +91,10 @@ class TicketDetailPage {
             HttpStatus.OK, store)
         : page.existing(board, session, ticket, snapshot.children(), store);
     view.addObject("exchangeCount", snapshot.history().size());
+    if (ticket.status() == TicketStatus.RUNNING && snapshot.feedback() != null) {
+      view.addObject("runControl", pauses.controls(board.id()).get(key));
+      view.addObject("pausedExchange", store.pausedExchange(key).orElse(null));
+    }
     if (ticket.type().implementation() && ticket.responseVersion() > 0) {
       view.addObject("releaseHistory", store.releases().history(key));
     }

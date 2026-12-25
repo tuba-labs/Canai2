@@ -36,6 +36,7 @@ import org.tubalabs.canai.app.settings.appearance.BoardAppearanceDbo;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
+import org.tubalabs.canai.app.ticket.execution.TicketPauses;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService.ReviewCounts;
@@ -75,7 +76,7 @@ final class BoardPollMeasurement {
     controller = new BoardController(boards, manager, memories, startup,
         mock(TicketActionManager.class), overviews,
         new BoardOpens(activity, mock(BoardDisplayRefresh.class), overviews),
-        mock(TicketProgress.class),
+        mock(TicketProgress.class), new TicketPauses(),
         mock(DependencyGate.class), hooks, mock(TestDeployment.class), Optional.empty(),
         cards, chats, mock(TicketTemplates.class));
     request.setMethod("GET");

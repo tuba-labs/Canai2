@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate.Decision;
+import org.tubalabs.canai.app.ticket.execution.TicketPauses;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress.Estimate;
 import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.memories.MemorySuggestionService.Counts;
@@ -16,7 +17,8 @@ import org.tubalabs.canai.board.ticket.TicketType;
 /** All inputs to the ticket fragments, including changes that do not write to the ticket. */
 record BoardRows(Map<TicketId, Row> tickets) {
   static BoardRows from(List<BoardCard> cards, RunningTickets running,
-      Map<String, Estimate> estimates, Map<TicketId, Counts> reviews,
+      Map<String, Estimate> estimates, Map<TicketId, TicketPauses.Control> controls,
+      Map<TicketId, Counts> reviews,
       Map<TicketId, Decision> waiting, Map<TicketId, String> titles, List<TicketId> promoting,
       Set<TicketId> hookSucceeded, Set<TicketId> included, Map<String, CardTint> colors,
       Map<TicketId, String> retries, Map<TicketId, TicketRecoveryView> recoveries,
@@ -31,7 +33,7 @@ record BoardRows(Map<TicketId, Row> tickets) {
           reviews.get(id), decision, prerequisites, promoting.contains(id),
           hookSucceeded.contains(id), included.contains(id), card.color(colors), retries.get(id),
           aiOnlyTesting && card.manual().filter(ManualTestCard::eligible).isPresent(),
-          recoveries.get(id), busy.contains(id)));
+          recoveries.get(id), busy.contains(id), controls.get(id)));
     }
     return new BoardRows(Map.copyOf(rows));
   }
@@ -51,7 +53,7 @@ record BoardRows(Map<TicketId, Row> tickets) {
   record Row(BoardCard card, String queue, Estimate progress, Counts reviews, Decision waiting,
              List<String> prerequisiteTitles, boolean promoting, boolean hookSucceeded,
              boolean inCandidate, Optional<CardTint> color, String retry, boolean aiOnly,
-             TicketRecoveryView recovery, boolean busy) {
+             TicketRecoveryView recovery, boolean busy, TicketPauses.Control control) {
     public String tintStyle() {
       return color.map(value -> "--card-color: " + value.rgb()).orElse(null);
     }

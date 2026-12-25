@@ -3409,6 +3409,9 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   color: var(--green);
   font-size: 1rem;
 }
+.ticket-run-control { margin: 0; }
+.ticket-run-control button { font-size: .82rem; padding: .15rem .55rem; }
+.ticket-card .ticket-run-control { margin-inline-start: auto; }
 .ticket-investigation { margin-inline-start: auto; }
 .ticket-tabs a { text-decoration: none; }
 #ticket-comments { padding-block: .9rem; }

@@ -610,6 +610,33 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         .map(time -> time.plusNanos(1)).orElse(next);
   }
 
+  public Optional<UUID> pausedExchange(TicketId id) {
+    return board.readAt(id, dir -> {
+      final TicketMetadata ticket = board.metadata(dir);
+      if (ticket.status() != TicketStatus.RUNNING || ticket.ready()) {
+        return Optional.empty();
+      }
+      return prompts.latestForStep(id).filter(this::inCurrentStep)
+          .flatMap(TicketPromptExchange::response).filter(TicketPromptExchange.Response::paused)
+          .map(TicketPromptExchange.Response::id);
+    });
+  }
+
+  public void resumePaused(TicketId id, long version, UUID exchange) {
+    board.at(id, dir -> {
+      if (board.metadata(dir).version() != version || pausedExchange(id).filter(exchange::equals)
+          .isEmpty() || leases.current(id).flatMap(lease -> lease.agent()).isPresent()
+          || blocker(id).isPresent()) {
+        throw new TicketOptimisticLockingException("This step is no longer paused or still busy.");
+      }
+      try (final TicketWrite write = board.writes().begin(id, dir)) {
+        board.stageReadiness(write, dir, true);
+        write.update();
+      }
+      return null;
+    });
+  }
+
   public boolean humanCommentsAllowed(TicketId id) {
     return board.readAt(id, dir -> board.metadata(dir).status() != TicketStatus.RUNNING
         || blocker(id).isPresent() || cancellations.current(id)

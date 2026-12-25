@@ -98,6 +98,7 @@ import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
+import org.tubalabs.canai.app.ticket.execution.TicketPauses;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -227,6 +228,9 @@ class TicketRegistrationControllerTest {
 
   @MockitoBean
   GitTicketWorkspace workspace;
+
+  @MockitoBean
+  TicketPauses pauses;
 
   @MockitoBean
   TicketProgress progress;
@@ -2379,6 +2383,57 @@ class TicketRegistrationControllerTest {
         request.timestamp().plusNanos(elapsed * 1000000), Optional.empty(), Optional.of(usage),
         Optional.empty(), Optional.of(timing), Optional.of(new PromptPricing(rates, usage))),
         Optional.empty(), intervals);
+  }
+
+  @Test
+  void controlsOnlyTheCurrentRunOnBoardAndDetail(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("pause", "Pause", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("pause").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().saveTicket(store.tickets().createTicket(
+        new TicketDraft("Check the layout", "", TicketPriority.MEDIUM, false, engine, engine))
+        .toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketId id = ticket.id();
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.IMPLEMENTATION,
+        engine, "Start implementation", Optional.empty());
+    final String board = "/r/pause/";
+    final String detail = board + "tickets/" + id;
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String version = Long.toString(ticket.version());
+    when(workers.activeTickets("pause")).thenReturn(Set.of(id));
+    when(pauses.controls("pause")).thenReturn(Map.of(id, new TicketPauses.Control(request.id(),
+        false)));
+    for (final String page : List.of(board, detail)) {
+      mvc.perform(get(page).session(session)).andExpect(status().isOk())
+          .andExpect(content().string(containsString(detail + "/run/pause")))
+          .andExpect(content().string(containsString(">Stop</button>")));
+    }
+    mvc.perform(post(detail + "/run/pause").session(session).param("from", "board")
+        .param("version", version).param("exchange", request.id().toString()))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(detail + "/run/pause").session(session).param("from", "board")
+        .param("ticketToken", token).param("version", version)
+        .param("exchange", request.id().toString())).andExpect(redirectedUrl(board));
+    verify(pauses).request("pause", id, request.id());
+    when(pauses.controls("pause")).thenReturn(Map.of());
+    when(workers.activeTickets("pause")).thenReturn(Set.of());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), false,
+        "Paused by user.", request.timestamp(), Optional.empty(), Optional.empty(),
+        Optional.empty()).toBuilder().paused(true).build());
+    for (final String page : List.of(board, detail)) {
+      mvc.perform(get(page).session(session)).andExpect(status().isOk())
+          .andExpect(content().string(containsString(detail + "/run/resume")))
+          .andExpect(content().string(containsString(">Resume</button>")))
+          .andExpect(content().string(not(containsString("Execution failed"))));
+    }
+    mvc.perform(post(detail + "/run/resume").session(session).param("from", "detail")
+        .param("ticketToken", token).param("version", version)
+        .param("exchange", request.id().toString())).andExpect(redirectedUrl(detail));
+    assertThat(store.metadata(id).ready()).isTrue();
+    assertThat(store.pausedExchange(id)).isEmpty();
   }
 
   @Test

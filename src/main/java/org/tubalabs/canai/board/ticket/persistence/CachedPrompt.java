@@ -49,7 +49,8 @@ final class CachedPrompt {
         && type == TicketPromptExchange.Response.class) {
       return new TicketPromptExchange.Response(response.ticketId(), response.id(),
           response.successfullyCalled(), response.timestamp(), response.usedEngine(),
-          response.tokenUse(), response.sessionId(), response.timing(), response.pricing());
+          response.tokenUse(), response.sessionId(), response.timing(), response.pricing(),
+          response.paused());
     }
     if (stored instanceof CachedPrompt prompt) {
       return prompt.restore();
