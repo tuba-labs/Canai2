@@ -64,6 +64,8 @@ function edited() {
 }
 form.addEventListener("input", edited);
 form.addEventListener("reset", () => queueMicrotask(edited));
+// Keep the single in-place confirmation beside the button used to save.
+form.addEventListener("submit", event => event.submitter?.before(status));
 form.addEventListener("canai-saved", ({ detail }) => {
   form.elements.publishBlog.defaultChecked = detail.has("publishBlog");
   savedDestination = destination.value;

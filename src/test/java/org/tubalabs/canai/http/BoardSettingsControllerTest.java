@@ -1790,10 +1790,14 @@ class BoardSettingsControllerTest {
     final String path = general + "/notifications";
     final String publishing = path + "/publishing";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    final String save = "<button class=\"primary-action\" type=\"submit\">"
+        + "Save publishing settings</button>";
     assertThat(page.getResponse().getContentAsString()).containsSubsequence(
         "<h1>Blog settings</h1>", "data-active-tab=\"notifications\"", "Development blog", publishing,
-        "Publish on GitHub Pages", "Include ticket details and timing in blog posts",
-        "Save publishing settings", "Notification destinations", "Save destination");
+        save, "Publish on GitHub Pages", "Include ticket details and timing in blog posts",
+        "Manage video uploads", "id=\"otherUrl\"", save, "</form>", "id=\"homepage\"",
+        "Notification destinations", "Save destination")
+        .containsOnlyOnce("id=\"publishing-status\"");
     assertThat(page.getResponse().getContentAsString()).contains("Create default homepage",
         "canai-blog", "gh-pages", "GitHub Actions", "publicUrl", "homepage.zip",
         "Workflows write access", "website/index.html", "Replace default homepage",
@@ -2739,6 +2743,9 @@ class BoardSettingsControllerTest {
     assertThat(html).contains("Demo Lab", "Unlisted", "Private", "Public",
         "data-choice", "data-removal=\"Demo Lab\"",
         "class=\"primary-action\" type=\"submit\">Save Google client")
+        .containsOnlyOnce("Save Google client")
+        .containsOnlyOnce("Save and enable uploads")
+        .containsSubsequence("data-explicit-submit", "id=\"consent\"", "Save and enable uploads")
         .doesNotContain("local-secret", "grant-token", "refresh-token", "local-sign-in",
             "AI setup prompt", "youtube-setup.js");
     for (final String consent : List.of("false", "true")) {
