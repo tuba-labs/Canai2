@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.tubalabs.canai.board.configuration.ConfigurationFiles;
+import org.tubalabs.canai.board.configuration.RetiredPrompts;
 import org.tubalabs.canai.tools.BoardFileSize;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.RepositoryFiles;
@@ -72,7 +73,8 @@ record BoardTree(Path checkout, Set<String> folders) {
       final String[] parts = fields[0].split(" +");
       final String[] path = fields.length == 2 ? fields[1].split("/") : new String[0];
       final String relative = path.length < 2 ? "" : fields[1].substring(path[0].length() + 1);
-      final boolean config = folders.equals(DURABLE) && ConfigurationFiles.known(relative);
+      final boolean config = folders.equals(DURABLE) && (ConfigurationFiles.known(relative)
+          || RetiredPrompts.historical(relative));
       if (path.length < 2 || !CanaiDirectory.NAME.equals(path[0])
           || (!folders.contains(path[1]) && !config)
           || (config && Long.parseLong(parts[3]) > 1024 * 1024)
@@ -80,7 +82,7 @@ record BoardTree(Path checkout, Set<String> folders) {
           || !parts[1].equals("blob") || oversized(fields[1], Long.parseLong(parts[3]))) {
         throw new GitCheckoutException("Review unexpected or oversized ticket or board content.");
       }
-      if (config) {
+      if (config && !RetiredPrompts.historical(relative)) {
         configuration.put(relative, parts[2]);
       }
     }
@@ -97,6 +99,7 @@ record BoardTree(Path checkout, Set<String> folders) {
         ? new ConfigurationFiles(checkout).complete() : Map.of();
     stage();
     if (folders.equals(DURABLE)) {
+      RetiredPrompts.remove(checkout.resolve(CanaiDirectory.NAME));
       stageConfiguration(expected);
     }
     final Map<String, String> staged = validate(run(checkout, "write-tree")
@@ -128,7 +131,8 @@ record BoardTree(Path checkout, Set<String> folders) {
     for (final String path : run(checkout, "ls-files", "-z", "--", root + "prompts",
         root + ConfigurationFiles.APPEARANCE, root + ConfigurationFiles.SETTINGS)
         .require("Inspect tracked configuration").split("\0")) {
-      if (path.startsWith(root) && ConfigurationFiles.known(path.substring(root.length()))
+      if (path.startsWith(root) && (ConfigurationFiles.known(path.substring(root.length()))
+          || RetiredPrompts.historical(path.substring(root.length())))
           && !paths.contains(path)) {
         paths.add(path);
       }

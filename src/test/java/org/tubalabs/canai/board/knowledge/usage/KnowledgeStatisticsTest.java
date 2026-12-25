@@ -77,7 +77,7 @@ class KnowledgeStatisticsTest {
 
   @Test
   void explicitEmptyIsDifferentFromMissing() throws IOException {
-    observe(0, PromptType.MICRO_IMPLEMENTATION, Set.of(product.entryId()), "{}");
+    observe(0, PromptType.IMPLEMENTATION, Set.of(product.entryId()), "{}");
     final EntryVersionDbo current = EntryVersionDbo.product(product);
     assertThat(statistics.compare(current).getFirst().percentage()).isEmpty();
     observe(1, PromptType.IMPLEMENTATION_RESUME, Set.of(product.entryId()),

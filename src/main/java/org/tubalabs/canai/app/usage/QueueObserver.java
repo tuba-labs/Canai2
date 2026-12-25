@@ -45,7 +45,6 @@ final class QueueObserver {
     final String step = ticket.ticketSubState().map(state -> state.name())
         .orElseGet(() -> switch (ticket.type()) {
           case MAINTENANCE -> "MAINTENANCE_PLAN";
-          case MICRO_IMPLEMENTATION -> "MICRO_IMPLEMENTATION";
           default -> ticket.skipDesign() ? "IMPLEMENTING" : "DESIGNING";
         });
     final boolean design = step.equals("DESIGNING") || step.equals("MAINTENANCE_PLAN");

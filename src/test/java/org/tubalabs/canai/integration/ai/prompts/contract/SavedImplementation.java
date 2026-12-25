@@ -25,8 +25,7 @@ public final class SavedImplementation {
         .withWorkflowOutcomes(ReplySchema.read("questions-v1")
             .withQuestionItems(ReplySchema.read("question-v3")), ReplySchema.read("failure-v1"))
         .withUsage();
-    return new ResponseContract(version.startsWith("micro-") ? ReplyKind.MICRO_IMPLEMENTATION
-        : ReplyKind.IMPLEMENTATION, version, schema.json());
+    return new ResponseContract(ReplyKind.IMPLEMENTATION, version, schema.json());
   }
 
   public static ResponseContract review(Map<UUID, String> goals) throws IOException {
@@ -38,7 +37,6 @@ public final class SavedImplementation {
         .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
     final String text = "## Final reply (" + version + ")\n" + schema.json() + "\nTicket";
     return new RenderedPrompt(PromptType.IMPLEMENTATION, text,
-        new PromptContracts().forSavedWorkflow(version.startsWith("micro-")
-            ? ReplyKind.MICRO_IMPLEMENTATION : ReplyKind.IMPLEMENTATION, text));
+        new PromptContracts().forSavedWorkflow(ReplyKind.IMPLEMENTATION, text));
   }
 }

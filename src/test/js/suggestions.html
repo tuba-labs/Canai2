@@ -15,7 +15,7 @@
     result.textContent = message;
     if (!condition) throw new Error(message);
   }
-  const proposals = ["IMPLEMENTATION", "SEQUENTIAL", "TEST_FEATURE", "MICRO_IMPLEMENTATION",
+  const proposals = ["IMPLEMENTATION", "SEQUENTIAL", "TEST_FEATURE",
     "MAINTENANCE", "YOLO"].map((type, index) => ({
     title: index ? "Follow up " + index : "Base", text: "Details", work: { type },
     dependsOn: index ? [1] : [], proposedTestableGoals: [], categories: [], attachmentIds: [],
@@ -32,7 +32,7 @@
   const flags = [...area.querySelectorAll("footer")].map(footer =>
     [...footer.querySelectorAll("input")].map(field => field.disabled && field.parentElement.hidden
       ? "-" : Number(field.checked)).join(""));
-  check(flags.join() === "101,101,10-,1--,1--,---", "Respect type-specific flags");
+  check(flags.join() === "101,101,10-,1--,---", "Respect type-specific flags");
   const reject = area.querySelector(".reject-suggestion");
   async function decide(confirm, refresh = false) {
     const pending = reject.onclick();
@@ -51,10 +51,10 @@
   check(!writes.length, "Recheck after refresh");
   await decide(true);
   check(writes.length === 1 && writes[0].action === "reject-suggestion"
-    && writes[0].data.number === 1 && area.querySelectorAll("footer").length === 6,
+    && writes[0].data.number === 1 && area.querySelectorAll("footer").length === 5,
     "Wait for the saved rejection");
   update([], "rejected", [1]);
-  check(area.querySelectorAll("footer").length === 5, "Exclude the saved rejection");
+  check(area.querySelectorAll("footer").length === 4, "Exclude the saved rejection");
   await area.querySelector('[aria-label^="Undo rejection"]').onclick();
   check(writes[1].action === "undo-rejection", "Submit undo");
   update([], "restored");
@@ -67,7 +67,7 @@
   check(writes[2].action === "promote" && writes[2].data.selected.map(item => item.number).join() === "1,2"
     && writes[2].data.selected[0].skipDesign, "Register prerequisites first");
   update([], "retry");
-  for (const index of [0, 3, 4, 5]) cards[index].querySelector(".proposal-files input").click();
+  for (const index of [0, 3, 4]) cards[index].querySelector(".proposal-files input").click();
   await area.querySelector(":scope > .chat-actions .primary-action").onclick();
   check(writes[3].data.selected.map(item => item.number).join() === "1,2,3"
     && writes[3].data.selected[2].dependsOn.join() === "1", "Include a shared prerequisite once");

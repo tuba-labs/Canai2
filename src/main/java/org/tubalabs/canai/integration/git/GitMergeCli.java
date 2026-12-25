@@ -169,11 +169,6 @@ final class GitMergeCli implements GitMerges {
   }
 
   @Override
-  public boolean hasConflicts(Path workspace) {
-    return !run(workspace, "ls-files", "-u").require("Read merge conflicts").isEmpty();
-  }
-
-  @Override
   public void repairCheckout(Path board, Path workspace, MergeRefs refs) {
     if (refs.tag().isPresent() || !Files.notExists(workspace, LinkOption.NOFOLLOW_LINKS)
         || GitTicketCli.ref(board, "refs/heads/" + refs.sourceBranch())

@@ -296,7 +296,6 @@ class BoardTicketEngineTest {
   private static PromptCatalog catalog;
   private static PromptContracts bundled;
   private static RenderedPrompt implementationV9;
-  private static RenderedPrompt microV1;
 
   @TempDir
   Path home;
@@ -353,12 +352,10 @@ class BoardTicketEngineTest {
         new PromptDefinition(PromptType.REVERT_RESUME, ReplyKind.REVERT),
         new PromptDefinition(PromptType.RELEASE_CANDIDATE, ReplyKind.RELEASE_CANDIDATE),
         PromptDefinition.fragment(PromptType.COMMON_INSTRUCTIONS),
-        new PromptDefinition(PromptType.MICRO_IMPLEMENTATION, ReplyKind.MICRO_IMPLEMENTATION),
         new PromptDefinition(PromptType.IMPLEMENTATION, ReplyKind.IMPLEMENTATION),
         new PromptDefinition(PromptType.IMPLEMENTATION_RESUME, ReplyKind.IMPLEMENTATION)));
     bundled = new PromptContracts();
     implementationV9 = SavedImplementation.prompt("implementation-v9");
-    microV1 = SavedImplementation.prompt("micro-implementation-v1");
   }
 
   @BeforeEach
@@ -399,8 +396,6 @@ class BoardTicketEngineTest {
     contracts = spy(bundled);
     doReturn(implementationV9.contract()).when(contracts)
         .forRequest(eq(ReplyKind.IMPLEMENTATION), any(), any());
-    doReturn(microV1.contract()).when(contracts)
-        .forRequest(eq(ReplyKind.MICRO_IMPLEMENTATION), any(), any());
     prompts = new BoardPromptManager(new AppPromptService(runtime, catalog), tickets,
         memories, settings, catalog, contracts, harnesses);
     merges = mock(GitMerges.class);
@@ -459,7 +454,6 @@ class BoardTicketEngineTest {
         new TicketDesign(attempts, history, hooks),
         new TicketFeatureTest(attempts, history, runtime, snapshots),
         new TicketImplementation(workspaces, history, hooks, sources, handoff, knowledge, files),
-        new TicketMicroImplementation(workspaces, history, hooks, sources, handoff, files),
         cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history,
             new MergeVerification(prompts),
@@ -925,12 +919,11 @@ class BoardTicketEngineTest {
     verify(merges, never()).publish(any(), any(), any(), any());
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void recordsAgentPushWithoutPublicationToolsOrAnotherGitWrite(boolean micro) throws IOException {
+  @Test
+  void recordsAgentPushWithoutPublicationToolsOrAnotherGitWrite() throws IOException {
     doCallRealMethod().when(contracts).forRequest(any(), any(), any());
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = micro ? micro(store) : implementationTicket(store);
+    final TicketId id = implementationTicket(store);
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.prompt()).contains("git push origin", "testingCommit")
@@ -938,9 +931,7 @@ class BoardTicketEngineTest {
       final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
       assertThat(testing.invoke(board, exchange, Optional.empty(), Optional.empty(),
           List.of(), List.of())).isEmpty();
-      final String reply = micro ? COSMETIC.replace("\"reviewedFiles\":[\"button.css\"],", "")
-          : SUPPORTED;
-      return completed(reviewed(published(reply, HEAD), SOURCE, BASE));
+      return completed(reviewed(published(SUPPORTED, HEAD), SOURCE, BASE));
     });
     run(next(""));
     final TicketMergeDbo receipt = reopened().tested(id, 1).orElseThrow();
@@ -1009,8 +1000,6 @@ class BoardTicketEngineTest {
   private void legacyPublishingContracts() throws IOException {
     doReturn(SavedImplementation.prior("implementation-v12")).when(contracts)
         .forRequest(eq(ReplyKind.IMPLEMENTATION), any(), any());
-    doReturn(SavedImplementation.prior("micro-implementation-v3")).when(contracts)
-        .forRequest(eq(ReplyKind.MICRO_IMPLEMENTATION), any(), any());
     doReturn(SavedImplementation.prior("sequential-v2")).when(contracts).sequential();
     doAnswer(call -> SavedImplementation.review(call.getArgument(1))).when(contracts)
         .forGoals(eq(ReplyKind.IMPLEMENTATION), any());
@@ -1065,12 +1054,10 @@ class BoardTicketEngineTest {
   }
 
   @ParameterizedTest
-  @EnumSource(value = PromptType.class, names = {"IMPLEMENTATION", "IMPLEMENTATION_RESUME",
-      "MICRO_IMPLEMENTATION"})
+  @EnumSource(value = PromptType.class, names = {"IMPLEMENTATION", "IMPLEMENTATION_RESUME"})
   void checksThePreparedCheckoutAfterSetupOnlyForNewLaunches(PromptType type) throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = type == PromptType.MICRO_IMPLEMENTATION
-        ? micro(store) : implementationTicket(store);
+    final TicketId id = implementationTicket(store);
     when(harness.start(any())).thenReturn(completed(QUESTION));
     final InOrder launch = inOrder(git, hooks, harness);
     if (type == PromptType.IMPLEMENTATION_RESUME) {
@@ -1111,12 +1098,11 @@ class BoardTicketEngineTest {
     assertThat(store.input().current(id)).isPresent();
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void prematureRefreshAllowsImplementationInTheSameTurn(boolean cosmetic) throws IOException {
+  @Test
+  void prematureRefreshAllowsImplementationInTheSameTurn() throws IOException {
     legacyPublishingContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = cosmetic ? micro(store) : implementationTicket(store);
+    final TicketId id = implementationTicket(store);
     final AtomicReference<String> revision = new AtomicReference<>(BASE);
     doAnswer(call -> new Checkout(Files.createDirectories(call.getArgument(1)),
         call.getArgument(2), revision.get(), BASE)).when(git)
@@ -1137,9 +1123,8 @@ class BoardTicketEngineTest {
       verify(merges, never()).publish(any(), any(), any(), any());
       Files.writeString(request.workspace().resolve("button.css"), "button { color: blue; }");
       assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + BASE);
-      final List<String> files = cosmetic ? List.of("button.css") : List.of();
-      assertThat(publish(exchange, SOURCE, BASE, files)).isEqualTo("PUBLISHED " + HEAD);
-      return completed(published(cosmetic ? COSMETIC : SUPPORTED, HEAD));
+      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(SUPPORTED, HEAD));
     });
     run(next(""));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
@@ -1215,31 +1200,26 @@ class BoardTicketEngineTest {
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void implementationPublishesInTheOriginalTurn(boolean cosmetic) throws IOException {
+  @Test
+  void implementationPublishesInTheOriginalTurn() throws IOException {
     legacyPublishingContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = cosmetic ? micro(store) : implementationTicket(store);
-    final List<String> files = cosmetic ? List.of("button.css") : List.of();
+    final TicketId id = implementationTicket(store);
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.prompt()).contains("testingCommit")
           .doesNotContain("No integration", "No merge, push");
       final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
       assertThat(refresh(exchange)).startsWith("READY");
-      assertThat(publish(exchange, SOURCE, DEPLOYMENT, files)).startsWith("BLOCKED");
-      if (cosmetic) {
-        assertThat(publish(exchange, SOURCE, BASE, List.of())).startsWith("REVIEW_REQUIRED");
-      }
-      assertThat(publish(exchange, SOURCE, BASE, files)).isEqualTo("PUBLISHED " + HEAD);
-      return completed(published(cosmetic ? COSMETIC : SUPPORTED, HEAD));
+      assertThat(publish(exchange, SOURCE, DEPLOYMENT, List.of())).startsWith("BLOCKED");
+      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(SUPPORTED, HEAD));
     });
     run(next(""));
     final TicketMergeDbo tested = reopened().tested(id, 1).orElseThrow();
     assertThat(tested.verified()).contains(HEAD);
-    assertThat(tested.reportExchange().isPresent()).isEqualTo(!cosmetic);
-    assertThat(tested.knowledgeExchange().isPresent()).isEqualTo(!cosmetic);
+    assertThat(tested.reportExchange()).isPresent();
+    assertThat(tested.knowledgeExchange()).isPresent();
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
     assertThat(store.history().transitions(id)).hasSize(3);
     assertThat(store.prompts().history(id)).hasSize(1);
@@ -1249,38 +1229,6 @@ class BoardTicketEngineTest {
     verify(merges).publish(any(), any(), any(), eq(HEAD));
     verify(merges).confirm(any(), any(), any(), eq(HEAD));
     verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
-  }
-
-  @Test
-  @Tag("native-runtime")
-  void microScreenshotsStayOnTheTicketWithPublishingEnabled() throws IOException {
-    legacyPublishingContracts();
-    settings.savePublishing(board, settings.blog(board).toBuilder().publish(true)
-        .separateRepository(Optional.of("https://github.com/example/blog.git")).build());
-    assertThat(settings.blog(board).publish()).isTrue();
-    final TicketId id = micro(tickets.forBoard(board));
-    when(harness.start(any())).thenAnswer(call -> {
-      final HarnessRequest request = call.getArgument(0);
-      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
-      final Path directory = request.reportDirectory().orElseThrow();
-      assertThat(directory.startsWith(request.workspace())).isFalse();
-      ImageIO.write(new BufferedImage(9, 6, BufferedImage.TYPE_INT_RGB), "png",
-          directory.resolve("focus.png").toFile());
-      assertThat(refresh(exchange)).startsWith("READY");
-      assertThat(publish(exchange, SOURCE, BASE, List.of("button.css")))
-          .isEqualTo("PUBLISHED " + HEAD);
-      return completed(published(COSMETIC.replace("\"summary\"", """
-          "images":[{"file":"focus.png","alt":"Focused button"}],"summary"
-          """), HEAD));
-    });
-    run(next(""));
-    final TicketGitRepoStorage store = reopened();
-    final TicketMergeDbo tested = store.tested(id, 1).orElseThrow();
-    final UUID exchange = tested.implementation().orElseThrow().exchange();
-    final byte[] png = store.reportImages().png(id, exchange, "focus.png");
-    assertThat(ImageIO.read(new ByteArrayInputStream(png)).getWidth()).isEqualTo(9);
-    assertThat(tested.reportExchange()).isEmpty();
-    assertThat(new ReportCapture(board, settings, store).record(id)).isFalse();
   }
 
   @Test
@@ -1372,13 +1320,12 @@ class BoardTicketEngineTest {
     verify(merges).publish(any(), any(), any(), eq(HEAD));
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void retriesAnOutageOncePerImplementationStepBeforeRequestingInput(boolean cosmetic)
+  @Test
+  void retriesAnOutageOncePerImplementationStepBeforeRequestingInput()
       throws IOException {
     legacyPublishingContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = cosmetic ? micro(store) : implementationTicket(store);
+    final TicketId id = implementationTicket(store);
     when(harness.testingUnavailable(any())).thenReturn(true);
     when(harness.start(any())).thenReturn(completed("""
         {"outcome":"failed","reason":"Testing service down","progress":"Saved changes."}
@@ -1400,7 +1347,7 @@ class BoardTicketEngineTest {
         .contains("automatic testing tool retry was already used");
     assertThat(stopped.prompts().history(id)).hasSize(2);
     assertThat(stopped.prompts().history(id).getLast().request().type())
-        .isEqualTo(cosmetic ? PromptType.MICRO_IMPLEMENTATION : PromptType.IMPLEMENTATION_RESUME);
+        .isEqualTo(PromptType.IMPLEMENTATION_RESUME);
     verify(harness, times(2)).start(any());
   }
 
@@ -1534,11 +1481,6 @@ class BoardTicketEngineTest {
     verify(harness, times(8)).start(any());
   }
 
-  private static final String COSMETIC = """
-      {"outcome":"cosmetic","summary":"Updated button colour.","reviewedFiles":["button.css"],
-       "browserVerification":"Chrome showed a blue button. Focus and click worked."}
-      """;
-
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void readOnlyFeatureReportsReachHumanReview(boolean passed) throws IOException {
@@ -1598,204 +1540,6 @@ class BoardTicketEngineTest {
     assertThat(store.cancellations().current(id).orElseThrow().exchange()).isEmpty();
     assertThat(store.prompts().history(id)).hasSize(1);
     verifyNoInteractions(git, merges);
-  }
-
-  private TicketId micro(TicketGitRepoStorage store) {
-    when(git.changedFiles(any(), eq(BASE), eq(SOURCE))).thenReturn(List.of("button.css"));
-    return store.tickets().createTicket(new TicketDraft("Button colour", "", TicketPriority.HIGH,
-        true, ENGINE, ENGINE).toBuilder().type(TicketType.MICRO_IMPLEMENTATION).build()).id();
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = {"button.css", "star.svg"})
-  void microPublishesBeforeManualTestWithOneInvocation(String file) throws IOException {
-    final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = micro(store);
-    final UUID goal = store.goals().add(id, 1, "Tester", "Check appearance").id();
-    final TicketId dependent = dependent(store, "Wait for cosmetic change", false, id);
-    final String reply = file.endsWith(".css") ? COSMETIC : COSMETIC.replace("button.css", file)
-        .replace("button colour", "decorative icon").replace("a blue button", "the star");
-    when(git.changedFiles(any(), eq(BASE), eq(SOURCE))).thenReturn(List.of(file));
-    when(harness.start(any())).thenReturn(completed(reply));
-    doReturn(TicketStageHooks.Outcome.SUCCEEDED).when(hooks).run(any(),
-        eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
-    doAnswer(call -> {
-      assertThat(store.metadata(id).ticketSubState())
-          .contains(TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION);
-      assertThat(store.metadata(id).responseVersion()).isZero();
-      assertThat(store.merges().find(id, TicketMergeDbo.key(id)).orElseThrow().verified())
-          .contains(HEAD);
-      return null;
-    }).when(merges).publish(any(), any(), any(), eq(HEAD));
-    run(next(""));
-    assertThat(reopened().metadata(id).type()).isEqualTo(TicketType.MICRO_IMPLEMENTATION);
-    assertThat(store.metadata(id).skipDesign()).isTrue();
-    assertThat(store.metadata(id).responseVersion()).isOne();
-    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
-    assertThat(store.history().transitions(id)).extracting(item -> item.step())
-        .containsExactly(Optional.empty(), Optional.of(
-            TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION), Optional.empty());
-    final TicketMergeDbo tested = store.tested(id, 1).orElseThrow();
-    assertThat(tested.verified()).contains(HEAD);
-    assertThat(tested.inputs().orElseThrow().targetBranch()).isEqualTo("test");
-    assertThat(tested.reportExchange()).isEmpty();
-    assertThat(tested.knowledgeExchange()).isEmpty();
-    verify(merges).publish(any(), any(), eq(tested.inputs().orElseThrow()), eq(HEAD));
-    verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), eq(store.metadata(id).version()),
-        any(), argThat(work -> work.targetRef().equals(Optional.of(HEAD))));
-    verify(successes).record(board, "test", HEAD);
-    verify(harness).start(argThat(request -> request.reportDirectory().isPresent()));
-    assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
-        .containsExactly(PromptType.MICRO_IMPLEMENTATION);
-    when(merges.testing(any(), eq(BASE), eq(BASE), eq(HEAD))).thenReturn(Membership.RETAINED);
-    assertThat(eligible()).containsExactly(dependent);
-    final TicketDbo candidate = release(store);
-    store.testResponses().record(id, goal, 1, "Tester", TestResult.PASSED, "OK");
-    start(store, candidate);
-    assertThat(store.releases().members(candidate.id())).singleElement()
-        .satisfies(member -> assertThat(member.included()).isEqualTo(id));
-  }
-
-  @Test
-  void microReusesTheTemplateForRetriesAndInterviews() throws IOException {
-    final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = micro(store);
-    when(harness.start(any())).thenReturn(completed("invalid"), completed(QUESTION),
-        completed(COSMETIC));
-    run(next(""));
-    store.retryInvalidReply(id, store.metadata(id).version(),
-        store.blocker(id).orElseThrow().reference());
-    run(next(""));
-    final TicketInputDbo input = store.input().current(id).orElseThrow();
-    store.input().answer(id, input.ticketVersion(), input.id(), "Blue please");
-    run(next(""));
-    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
-    assertThat(store.prompts().history(id)).hasSize(3)
-        .allMatch(item -> item.request().type() == PromptType.MICRO_IMPLEMENTATION);
-    assertThat(store.prompts().find(id, store.prompts().history(id).getLast().request().id())
-        .orElseThrow().message()).contains("Blue please", "Found the settings.", BASE);
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void microEscalatesOnUncertainImpactOrAnUnreviewedFile(boolean extraFile) throws IOException {
-    final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = micro(store);
-    final String reason = "Changes click behaviour. Keep existing edits.";
-    when(git.changedFiles(any(), eq(BASE), eq(SOURCE)))
-        .thenReturn(List.of("button.css", "handler.js"));
-    when(harness.start(any())).thenReturn(completed(extraFile ? COSMETIC
-        : "{\"outcome\":\"escalate\",\"reason\":\"" + reason + "\"}"),
-        completed(EMPTY), completed(MERGED));
-    run(next(""));
-    assertThat(reopened().metadata(id).ticketSubState())
-        .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
-    verify(merges, never()).publish(any(), any(), any(), any());
-    run(next(""));
-    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
-    final List<TicketPromptExchange> history = store.prompts().history(id);
-    assertThat(history).extracting(item -> item.request().type()).containsExactly(
-        PromptType.MICRO_IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE);
-    assertThat(store.prompts().find(id, history.get(1).request().id()).orElseThrow().message())
-        .contains(extraFile ? "diff differs" : reason);
-    verify(git).open(any(), any(), any(), eq(BASE), eq(false), any());
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = {"advanced", "conflict", "competing", "unconfirmed", "verification"})
-  void microFallsBackWithoutRepeatingImplementation(String scenario) throws IOException {
-    final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = micro(store);
-    when(harness.start(any())).thenReturn(completed(COSMETIC), completed(MERGED));
-    final String newer = "d".repeat(40);
-    switch (scenario) {
-      case "advanced" -> when(merges.fetch(any(), any(), eq("test"))).thenReturn(newer);
-      case "conflict" -> when(merges.hasConflicts(any())).thenReturn(true);
-      case "competing" -> {
-        when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE, newer);
-        doThrow(GitFailure.TARGET_CHANGED.mismatch(BASE, newer)).doNothing()
-            .when(merges).publish(any(), any(), any(), any());
-      }
-      case "unconfirmed" -> doThrow(GitFailure.PUBLICATION_UNCONFIRMED.mismatch(HEAD, null))
-          .doNothing().when(merges).publish(any(), any(), any(), any());
-      case "verification" -> when(merges.verify(any(), any(), any(), any()))
-          .thenThrow(GitFailure.DIRTY_RESULT.failure()).thenReturn(HEAD);
-      default -> throw new AssertionError(scenario);
-    }
-    run(next(""));
-    assertThat(store.metadata(id).responseVersion()).isZero();
-    verify(hooks, never()).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
-    if (scenario.equals("unconfirmed") || scenario.equals("verification")) {
-      assertThat(eligible()).isEmpty();
-      store.retryExecution(id, store.metadata(id).version(),
-          store.blocker(id).orElseThrow().reference());
-      run(next(""));
-    }
-    assertThat(store.metadata(id).ticketSubState())
-        .contains(TicketStatus.RUNNING.substate().MERGING);
-    run(next(""));
-    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
-    verify(git).publish(any(), any(), anyString());
-    final List<TicketPromptExchange> history = store.prompts().history(id);
-    assertThat(history).extracting(item -> item.request().type())
-        .containsExactly(PromptType.MICRO_IMPLEMENTATION, PromptType.MERGE);
-    assertThat(mergeOperation(store, id, history.getLast().request().id())
-        .at("/implementationVerification/summary").asText()).contains("Focus and click worked");
-  }
-
-  @Test
-  void microCorrectionUsesFeedbackAndRevertCoversBothIterations() throws IOException {
-    final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = micro(store);
-    final UUID goal = store.goals().add(id, 1, "Tester", "Check appearance").id();
-    final String corrected = "d".repeat(40);
-    when(git.publish(any(), any(), anyString())).thenReturn(SOURCE, "e".repeat(40));
-    when(merges.verify(any(), any(), any(), any())).thenReturn(HEAD, corrected);
-    when(merges.verifyRevert(any(), any(), any(), any(), any())).thenReturn("f".repeat(40));
-    when(harness.start(any())).thenReturn(completed(COSMETIC), completed(EMPTY),
-        completed(MERGED), completed("""
-            {"outcome":"reverted","summary":"Removed changes.","commits":[]}
-            """));
-    run(next(""));
-    store.testResponses().record(id, goal, 1, "Tester", TestResult.FAILED, "Low contrast");
-    TestResolution.FIX.queue(store, id, store.metadata(id).version(), 1);
-    run(next(""));
-    assertThat(store.metadata(id).responseVersion()).isEqualTo(2);
-    final UUID correction = store.prompts().history(id).get(1).request().id();
-    assertThat(store.prompts().find(id, correction).orElseThrow().message())
-        .contains("Low contrast");
-    store.testResponses().record(id, goal, 2, "Tester", TestResult.FAILED, "Still low");
-    TestResolution.REVERT.queue(store, id, store.metadata(id).version(), 2);
-    run(next(""));
-    verify(merges).publishRevert(any(), any(), any(), any(), eq(List.of(corrected, HEAD)));
-    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
-  }
-
-  @Test
-  @Tag("native-filesystem")
-  void microRecoversVerifiedPublicationWithoutRepeatingTheImplementation() throws IOException {
-    final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = micro(store);
-    when(harness.start(any())).thenReturn(completed(COSMETIC));
-    // The worker stops after the remote accepted the change and before the ticket transaction.
-    doThrow(new IllegalStateException("Worker stopped")).doNothing()
-        .when(merges).publish(any(), any(), any(), eq(HEAD));
-    final TicketWorkCandidate first = next("");
-    final TicketLeaseDbo lease = workflow.claim(first, UUID.randomUUID()).orElseThrow();
-    assertThatThrownBy(() -> workflow.run(new TicketExecution(board, store, lease), first.ticket()))
-        .hasMessage("Worker stopped");
-    store.leases().release(lease);
-    assertThat(reopened().metadata(id).responseVersion()).isZero();
-    when(merges.fetch(any(), any(), eq("test"))).thenReturn(HEAD);
-    when(merges.includes(any(), eq(HEAD), eq(HEAD))).thenReturn(true);
-    final TicketWorkCandidate recovery = queue.scan(settings.loadScheduling(),
-        Instant.now().plusSeconds(3600), key -> false).getFirst();
-    run(recovery);
-    verify(harness).start(any());
-    verify(git).publish(any(), any(), anyString());
-    assertThat(store.metadata(id).responseVersion()).isOne();
-    assertThat(store.tested(id, 1).orElseThrow().verified()).contains(HEAD);
-    verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
   }
 
   private static final String YOLO_PLAN = """

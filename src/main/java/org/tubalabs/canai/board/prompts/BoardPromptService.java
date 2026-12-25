@@ -153,7 +153,7 @@ public final class BoardPromptService implements PromptGeneratorService {
       those priorities or adding/removing those existing categories or dependencies. Empty
       targets selects all eligible To do tickets for edits. Use [] for unused lists. Maximum
       counts edits and new tickets together. Estimate new tickets including prerequisites,
-      zero for edits only. Chat creation supports implementation, micro and test feature work.
+      zero for edits only. Chat creation supports implementation and test feature work.
       Assign existing prerequisites only on explicit request, by absolute number and exact title
       in assignments. The user reviews proposals in Canai. Never imply approval or execution.
       Follow the active reply schema, even on resumed threads.

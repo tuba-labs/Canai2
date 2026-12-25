@@ -10,6 +10,9 @@ import lombok.NonNull;
 public record Preparation(@NonNull Instant started, @NonNull String operation,
                           @NonNull Mode mode, @NonNull Map<Phase, Long> milliseconds) {
   public Preparation {
+    if ("MICRO_IMPLEMENTATION".equals(operation)) {
+      operation = "IMPLEMENTATION";
+    }
     milliseconds = Map.copyOf(milliseconds);
     if (operation.isBlank() || milliseconds.values().stream().anyMatch(value -> value < 0)) {
       throw new IllegalArgumentException("Invalid preparation measurement.");

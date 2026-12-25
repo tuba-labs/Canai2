@@ -86,6 +86,9 @@ public final class ResponseContract {
       if (kind == ReplyKind.IMPLEMENTATION || kind == ReplyKind.DREAMING) {
         KnowledgeSuggestions.stripEvidence(reply);
       }
+      if (kind == ReplyKind.IMPLEMENTATION && reply instanceof ObjectNode object) {
+        HistoricalImplementation.normalize(version, object);
+      }
       if (version.equals("implementation-v1")) {
         reply.path("proposedMemories").forEach(item -> ((ObjectNode) item).put("operation",
             "create"));
@@ -126,8 +129,6 @@ public final class ResponseContract {
         case MAINTENANCE_VERIFY -> PromptReply.MaintenanceVerification.class;
         case DESIGN -> PromptReply.Design.class;
         case TEST_FEATURE -> PromptReply.FeatureReport.class;
-        case MICRO_IMPLEMENTATION -> outcome.equals("escalate")
-            ? PromptReply.Escalation.class : PromptReply.MicroImplementation.class;
         case IMPLEMENTATION -> sequential()
             ? PromptReply.Sequential.class : PromptReply.Implementation.class;
         case MERGE, REVERT -> PromptReply.GitChange.class;

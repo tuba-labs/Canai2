@@ -13,10 +13,12 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionAttempt.Item;
+import org.tubalabs.canai.board.ticket.StoredTicketTypes;
 
 @RequiredArgsConstructor
 final class PromotionAttempts {
-  private static final JsonMapper JSON = new JsonMapper();
+  private static final JsonMapper JSON = JsonMapper.builder()
+      .addHandler(new StoredTicketTypes()).build();
   private final InvestigationFiles files;
 
   private Path root(TurnDbo turn) {

@@ -20,7 +20,7 @@ record ManualTestCard(String cost, String tooltip, ManualTestResults goals, long
     final boolean unable = tests.stream()
         .anyMatch(test -> test.verdict() == Verdict.UNABLE_TO_TEST);
     final boolean eligible = store.testing().eligible(ticket);
-    final long missing = ticket.type().standardImplementation()
+    final long missing = ticket.type().implementation()
         ? goals.total() - passed - failed : 0;
     final TicketUsage usage = TicketUsage.summarize(
         estimator.estimateRuns(store.prompts().history(ticket.id())));

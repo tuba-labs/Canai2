@@ -127,9 +127,7 @@ class TicketWorkspace {
       final PromptWork work = PromptWork.builder().targetRef(Optional.of(source.commit())).build();
       final Invocation invocation = design
           ? new Invocation(PromptType.DESIGN, work, ticket.suggestedDesignEngine(), directory)
-          : new Invocation(ticket.ticketSubState().orElseThrow()
-              == TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION
-              ? PromptType.MICRO_IMPLEMENTATION : PromptType.IMPLEMENTATION, work,
+          : new Invocation(PromptType.IMPLEMENTATION, work,
               ticket.suggestedImplementationEngine(), directory);
       attempts.reject(execution, ticket, invocation, RepositoryStep.CHECKOUT_FAILED, e);
       return Optional.empty();

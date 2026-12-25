@@ -27,8 +27,6 @@ public interface GitMerges {
 
   void open(Path board, Path workspace, MergeRefs refs);
 
-  boolean hasConflicts(Path workspace);
-
   void repairCheckout(Path board, Path workspace, MergeRefs refs);
 
   void candidate(Path board, GitRemote remote, MergeRefs refs);

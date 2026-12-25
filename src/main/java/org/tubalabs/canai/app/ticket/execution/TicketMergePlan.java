@@ -11,7 +11,6 @@ import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
-import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
@@ -20,7 +19,6 @@ import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitMerges;
-import org.tubalabs.canai.integration.git.GitOperationException;
 import org.tubalabs.canai.integration.git.GitRemote;
 import org.tubalabs.canai.integration.git.MergeRefs;
 
@@ -48,9 +46,7 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
       final MergeRefs pinned = merge.inputs().orElseThrow();
       checkBranches(branches, ticket, pinned);
       // A saved agent reply only applies to its original checkout.
-      if (ticket.ticketSubState().orElseThrow()
-          != TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION
-          && TicketStepHistory.reusableReply(execution, ticket).isPresent()) {
+      if (TicketStepHistory.reusableReply(execution, ticket).isPresent()) {
         return new Prepared(pinned, false);
       }
     }
@@ -145,24 +141,9 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
     if (confirmOnly) {
       git.confirm(board, boards.remote(execution.board()), refs, head);
     } else if (reverts.isEmpty()) {
-      try {
-        git.publish(board, writer(refs, head), refs, head);
-      } catch (final GitOperationException e) {
-        if (ticket.ticketSubState().orElseThrow() == TicketStatus.RUNNING.substate()
-            .MICRO_IMPLEMENTATION && e.confirmedTargetChange(refs.target(), head)) {
-          throw new MicroTargetChanged(e);
-        }
-        throw e;
-      }
+      git.publish(board, writer(refs, head), refs, head);
     } else {
       git.publishRevert(board, writer(refs, head), refs, head, reverts);
-    }
-  }
-
-  // Micro has no merge exchange against which to record a standard automatic retry.
-  static final class MicroTargetChanged extends RuntimeException {
-    MicroTargetChanged(GitOperationException cause) {
-      super(cause);
     }
   }
 

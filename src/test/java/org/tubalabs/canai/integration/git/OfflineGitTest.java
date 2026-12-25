@@ -62,7 +62,7 @@ class OfflineGitTest {
     final MergeRefs previous = new MergeRefs("ticket", head, "test", target, Optional.empty());
     git.conflictOnRework();
     final Checkout merge = git.workspace.rework(board, resumed, previous, target);
-    assertThat(git.merges.hasConflicts(path)).isTrue();
+    assertThat(git.conflicts(path)).isTrue();
     assertThat(git.workspace.pending(path)).contains(target);
     assertThatThrownBy(() -> git.workspace.publish(board, merge, "Premature"))
         .isInstanceOf(GitOperationException.class);

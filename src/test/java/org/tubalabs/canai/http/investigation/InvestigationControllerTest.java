@@ -4658,8 +4658,8 @@ class InvestigationControllerTest {
         .andExpect(status().isAccepted());
     submitDrafts(pending.poll(5, TimeUnit.SECONDS), exportProposals(file.id())
         .replace("\"title\":\"Add export action\"", """
-            "work":{"type":"MICRO_IMPLEMENTATION","scope":"","resource":""},
-            "title":"Style export action"
+            "work":{"type":"TEST_FEATURE","scope":"","resource":""},
+            "title":"Check export action"
             """));
     final Conversation chat = finished();
     final Conversation.Turn turn = chat.latest().orElseThrow();
@@ -4668,9 +4668,9 @@ class InvestigationControllerTest {
         List.of(selection), "Reviewer");
     final TicketGitRepoStorage store = boards.forBoard(board);
     assertThat(store.metadata(ids.getFirst()).type()).isEqualTo(TicketType.IMPLEMENTATION);
-    assertThat(store.metadata(ids.getLast()).type()).isEqualTo(TicketType.MICRO_IMPLEMENTATION);
+    assertThat(store.metadata(ids.getLast()).type()).isEqualTo(TicketType.TEST_FEATURE);
     assertThat(store.metadata(ids.getLast()).aiTests()).isFalse();
-    assertThat(store.metadata(ids.getLast()).skipDesign()).isTrue();
+    assertThat(store.metadata(ids.getLast()).skipDesign()).isFalse();
   }
 
   @Test
@@ -4931,7 +4931,7 @@ class InvestigationControllerTest {
         """);
     when(harness.supportsBoardMcp()).thenReturn(false);
     control(mvc, turn, "APPROVE");
-    final String terrain = batchReply().replace("MICRO_IMPLEMENTATION", "IMPLEMENTATION");
+    final String terrain = batchReply();
     pending.poll(5, TimeUnit.SECONDS).complete(terrain, UUID.randomUUID());
     pending.poll(5, TimeUnit.SECONDS).complete("{\"answer\":\"Done\"}", UUID.randomUUID());
     awaitStatus(turn, "PAUSED");
@@ -5077,7 +5077,7 @@ class InvestigationControllerTest {
     final UUID turn = propose(planning(), priorityPlan(3).replace("\"create\":[]",
         "\"create\":[\"IMPLEMENTATION\"]"));
     control(mvc, turn, "APPROVE");
-    final String batch = batchReply().replace("MICRO_IMPLEMENTATION", "IMPLEMENTATION");
+    final String batch = batchReply();
     pending.poll(5, TimeUnit.SECONDS).complete("{\"edits\":[" + edit(first) + "],"
         + batch.substring(1), UUID.randomUUID());
     final Pending next = pending.poll(5, TimeUnit.SECONDS);
@@ -5214,7 +5214,7 @@ class InvestigationControllerTest {
     final String cycle = edit(first.id()).replace("\"addDependencies\":[]",
         "\"addDependencies\":[\"" + second.id() + "\"]");
     final String reply = edits(edit(stale.id()), edit(changed.id()), update, cycle);
-    final String batch = batchReply().replace("MICRO_IMPLEMENTATION", "IMPLEMENTATION");
+    final String batch = batchReply();
     pending.poll(5, TimeUnit.SECONDS).complete(reply.substring(0, reply.length() - 1)
         + "," + batch.substring(1), UUID.randomUUID());
     final HarnessRequest request = pending.poll(5, TimeUnit.SECONDS).request();
@@ -5307,7 +5307,7 @@ class InvestigationControllerTest {
   private String batchReply(TicketId... ids) {
     return """
         {"batch":{"tickets":[{"number":1,"title":"Terrain","text":"Make terrain",
-         "work":{"type":"MICRO_IMPLEMENTATION","scope":"","resource":""},
+         "work":{"type":"IMPLEMENTATION","scope":"","resource":""},
          "goals":["Trees fit"],"categories":[],"attachmentIds":[],
          "dependsOn":[],"dependsOnTicketIds":%s,"templateValues":{}}],
          "remaining":"Add trees","complete":false}}

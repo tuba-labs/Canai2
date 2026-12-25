@@ -10,16 +10,20 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.board.registration.WorkflowVerification;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.configuration.ConfigurationFiles;
+import org.tubalabs.canai.board.configuration.ConfigurationReceiptDbo;
+import org.tubalabs.canai.board.configuration.RetiredPrompts;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptOverrideDbo;
 import org.tubalabs.canai.tools.CanaiDirectory;
@@ -47,6 +51,51 @@ class BoardConfigurationTest {
 
   private BoardSettingsManager open() {
     return createSettings(runtime, registrations(runtime), new HarnessRegistry(List.of()));
+  }
+
+  @Test
+  void verifiesEveryRegistrationAndNamesAnUnreadableBoard() throws IOException {
+    final String[] args = {runtime.path().toString()};
+    final BoardBaseDbo other = register(boards, "other", "other-source");
+    WorkflowVerification.main(args);
+    final Path bad = boards.sourceCheckoutDirectory(other).resolveSibling("ticket-templates")
+        .resolve("unreadable");
+    Files.createDirectories(bad);
+    assertThatThrownBy(() -> WorkflowVerification.main(args))
+        .isInstanceOf(IOException.class).hasMessageContaining(other.id().toString());
+    Files.delete(bad);
+    WorkflowVerification.main(args);
+  }
+
+  @Test
+  void retiresOnlyObsoleteFilesAndResumesAfterInterruptedRemoval() throws IOException {
+    final String prompt = "prompts/micro-implementation.md";
+    final String baseline = "prompts/.baselines/micro-implementation.md";
+    final Path current = data.resolve(CanaiDirectory.NAME);
+    final Path original = source.resolve(CanaiDirectory.NAME);
+    for (final Path root : List.of(current, original, runtime.path())) {
+      Files.createDirectories(root.resolve("prompts/.baselines"));
+      Files.writeString(root.resolve(prompt), "Retired");
+      Files.writeString(root.resolve(baseline), "Old");
+      Files.writeString(root.resolve(PROMPT), "Keep exact text");
+      Files.writeString(root.resolve(BASELINE), "Keep baseline");
+    }
+    final ConfigurationFiles files = new ConfigurationFiles(data);
+    files.remember(new ConfigurationReceiptDbo(Map.of(prompt, "Retired", baseline, "Old",
+        PROMPT, "Keep exact text", BASELINE, "Keep baseline"), true, board.gitPath()));
+    Files.delete(current.resolve(prompt));
+    for (int i = 0; i < 2; i++) {
+      RetiredPrompts.remove(runtime.path());
+      open().configuration(board).requireCurrent();
+      assertThat(files.complete()).containsOnlyKeys(PROMPT, BASELINE);
+      assertThat(files.receipt().orElseThrow().disclosedTo()).isEqualTo(board.gitPath());
+      for (final Path root : List.of(current, original, runtime.path())) {
+        assertThat(root.resolve(prompt)).doesNotExist();
+        assertThat(root.resolve(baseline)).doesNotExist();
+        assertThat(root.resolve(PROMPT)).hasContent("Keep exact text");
+        assertThat(root.resolve(BASELINE)).hasContent("Keep baseline");
+      }
+    }
   }
 
   @Test

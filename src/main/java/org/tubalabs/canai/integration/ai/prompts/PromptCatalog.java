@@ -131,10 +131,8 @@ public final class PromptCatalog {
       return instructions;
     }
     final String common = instructions + "\n\n" + progress + (showWhip ? "\n" + whip : "");
-    final String instructionsForRun = type.usesResourceLeases()
-        ? common + "\n\n" + resourceLease : common;
-    final String verification = type.reportsTestTimings()
-        ? instructionsForRun + "\n\n" + testTimings : instructionsForRun;
+    final String verification = type.usesResourceLeases()
+        ? common + "\n\n" + resourceLease + "\n\n" + testTimings : common;
     if (batch) {
       return verification + "\n\n" + mediaCapture + """
 
@@ -154,16 +152,6 @@ public final class PromptCatalog {
         ? verification + "\n\n" + integration : verification;
     final String guidance = switch (definition(type).reply()) {
       case IMPLEMENTATION -> workflow + "\n\n" + mediaCapture + "\n\n" + implementationReport;
-      case MICRO_IMPLEMENTATION -> workflow + "\n\n" + mediaCapture + """
-
-
-          ## Ticket screenshots
-          Keep written browserVerification. Optionally save up to four useful screenshots directly
-          in CANAI_REPORT_DIR outside the checkout for ticket review only. No blog post or video.
-          Return images with file and descriptive alt text. Omit images if none help or capture
-          could expose private information. Use unique ASCII names starting with a letter or digit,
-          then letters, digits, underscores or hyphens. Use .png, .jpg or .jpeg.
-          Max 10 MiB, 12 MP and 8192 px per side.""";
       case MERGE -> workflow + "\n\n" + mediaCapture;
       default -> workflow;
     };

@@ -47,7 +47,6 @@ import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.MergeRefs;
-import org.tubalabs.canai.tools.CanaiDirectory;
 
 class BoardPromptServiceTest extends BoardPromptFixture {
   private FileSystem files;
@@ -78,7 +77,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     store.memories().connect(input.id(), reference.memoryId(), "Editor");
     for (final PromptType type : List.of(PromptType.DESIGN, PromptType.TEST_FEATURE,
         PromptType.IMPLEMENTATION,
-        PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
+        PromptType.IMPLEMENTATION_RESUME)) {
       final RenderedPrompt bundled = prompts.render(type, input);
       assertThat(bundled.text()).contains("Lookups are optional", "Keep the filter.",
           reference.entryId().toString(), "Long", "get_product_knowledge", "get_lesson",
@@ -219,7 +218,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     settings = settings.toBuilder().knowledgeDisabled(true).build();
     for (final PromptType type : List.of(PromptType.DESIGN, PromptType.TEST_FEATURE,
         PromptType.IMPLEMENTATION,
-        PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
+        PromptType.IMPLEMENTATION_RESUME)) {
       final RenderedPrompt result = prompts.render(type, input);
       assertThat(result.contextRevision()).isEmpty();
       assertThat(result.knowledgeRevisions()).isEmpty();
@@ -300,35 +299,6 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
-  @Tag("native-filesystem")
-  void microOverridesAndUpgradeReviewsAreIndependent() throws IOException {
-    final PromptType micro = PromptType.MICRO_IMPLEMENTATION;
-    final PromptInput.Saved input = new PromptInput.Saved(create().id());
-    final String bundled = prompts.render(micro, input).text();
-    assertThat(bundled).contains("micro-implementation-v4", "testingCommit", "browserVerification",
-        "escalate", "needs_input", "failed", "CANAI_REPORT_DIR", "ticket review only", "images")
-        .contains("browser", "interactions", "uncertain impact")
-        .doesNotContain("Public development report", "proposedProductKnowledge", "## Micro",
-            "Only small", "refs/canai/base", "## Knowledge suggestions");
-    assertThat(catalog.definition(micro).filename()).isEqualTo("micro-implementation.md");
-    appTemplates.save(PromptType.IMPLEMENTATION, "Regular");
-    appTemplates.save(micro, "App micro");
-    assertThat(prompts.render(micro, input).text()).contains("App micro");
-    prompts.templates().save(micro, "Board micro");
-    final String baseline = "prompts/.baselines/micro-implementation.md";
-    Files.writeString(checkout.resolve(baseline), "Previous");
-    Files.writeString(checkout.resolve(CanaiDirectory.NAME).resolve(baseline), "Previous");
-    assertThat(appTemplates.updates()).containsExactly(micro);
-    assertThat(prompts.templates().updates()).containsExactly(micro);
-    prompts.templates().reset(micro);
-    assertThat(prompts.render(micro, input).text()).contains("App micro");
-    assertThat(appTemplates.updates()).containsExactly(micro);
-    appTemplates.reset(micro);
-    assertThat(prompts.render(micro, input).text()).isEqualTo(bundled);
-    assertThat(prompts.render(PromptType.IMPLEMENTATION, input).text()).contains("Regular");
-  }
-
-  @Test
   void pairsTicketStatusWithAnOptionalReactionWithoutChangingTheReply() throws IOException {
     final TicketDbo ticket = create();
     final PromptInput.Saved input = new PromptInput.Saved(ticket.id());
@@ -398,8 +368,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
 
   @Test
   void addsLeaseInstructionsOnlyToManagedWriteStepsAcrossAllTemplateScopes() throws IOException {
-    final List<PromptType> writes = List.of(PromptType.MICRO_IMPLEMENTATION,
-        PromptType.IMPLEMENTATION,
+    final List<PromptType> writes = List.of(PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE, PromptType.MERGE_RESUME,
         PromptType.REVERT, PromptType.REVERT_RESUME);
     final PromptInput input = new PromptInput.Saved(create().id(), PromptWork.builder()
@@ -429,7 +398,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         .targetRef(Optional.of("b".repeat(40))).build();
     final PromptInput.Saved input = new PromptInput.Saved(create().id(), work);
     for (final PromptType type : List.of(PromptType.IMPLEMENTATION,
-        PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
+        PromptType.IMPLEMENTATION_RESUME)) {
       final String text = prompts.render(type, input).text();
       assertThat(text).doesNotContain("refresh_testing", "publish_testing", "operation.sourceRef",
               "Check branchName",
@@ -537,7 +506,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.CODE_HEALTH,
         PromptType.DREAMING, PromptType.FACT_REWRITE, PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
         PromptType.MAINTENANCE_PLAN, PromptType.MAINTENANCE_EXECUTE, PromptType.MAINTENANCE_VERIFY,
-        PromptType.TEST_FEATURE, PromptType.MICRO_IMPLEMENTATION, PromptType.IMPLEMENTATION,
+        PromptType.TEST_FEATURE, PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME,
         PromptType.MERGE, PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME,
         PromptType.CANCEL, PromptType.RELEASE_CANDIDATE);
@@ -587,7 +556,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(text.contains("\"whip\"")).isEqualTo(type.reportsProgress());
       assertThat(text.contains("even at the same percentage")).isEqualTo(type.reportsProgress());
       if (type == PromptType.IMPLEMENTATION || type == PromptType.IMPLEMENTATION_RESUME
-          || type == PromptType.MICRO_IMPLEMENTATION || type == PromptType.MERGE
+          || type == PromptType.MERGE
           || type == PromptType.MERGE_RESUME) {
         assertThat(text).containsOnlyOnce("## Screenshots and video")
             .contains("dark theme in an isolated session", "before taking screenshots",

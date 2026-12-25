@@ -223,11 +223,6 @@ Use `.\mvnw.cmd` on Windows in place of `./mvnw`.
 
 Choose checks by the behavior changed. Combine the relevant checks for mixed changes.
 
-- During Micro implementation only, inspect the complete diff. For a confirmed small
-  cosmetic change, verify the affected appearance, states and interactions in a browser
-  and record the results. Skip automated tests, including for purely decorative template
-  edits. Escalate behavioural changes, substantial rework or uncertain impact to standard
-  implementation with its normal checks. Release candidates always require full verification.
 - For CSS or JavaScript alone, check the affected views, states and interactions
   in a browser. Skip Maven tests.
 - For templates, check the rendered page in a browser and run the relevant

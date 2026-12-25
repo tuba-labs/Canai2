@@ -136,8 +136,7 @@ class ManagedLeaseTest {
         final boolean eligible = type.usesResourceLeases() && mode == Access.WORKSPACE_WRITE;
         assertThat(scope.revision()).isEqualTo(exchange.contextRevision());
         assertThat(scope.run().isPresent()).isEqualTo(eligible);
-        assertThat(scope.timings().isPresent())
-            .isEqualTo(eligible && type != PromptType.MICRO_IMPLEMENTATION);
+        assertThat(scope.timings().isPresent()).isEqualTo(eligible);
         assertThat(scope.implementation()).as(type.name()).isEmpty();
         assertThat(connection.leaseTimeout()).isEqualTo(eligible
             ? Optional.of(TIMEOUT) : Optional.empty());
@@ -158,7 +157,7 @@ class ManagedLeaseTest {
     final AgentPermissions permissions = new AgentPermissions(settings,
         new HarnessRegistry(List.of(harness)));
     for (final PromptType type : List.of(PromptType.DESIGN, PromptType.IMPLEMENTATION,
-        PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION, PromptType.MERGE,
+        PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE,
         PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME)) {
       final PermissionGuide guide = permissions.describe(type, board);
       start(type, type.access());

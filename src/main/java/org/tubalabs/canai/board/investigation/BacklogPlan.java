@@ -86,7 +86,6 @@ public record BacklogPlan(UUID exchange, UUID investigation, UUID turn, String b
 
   static boolean eligible(TicketMetadata ticket) {
     return ticket.status() == TicketStatus.TODO && (ticket.type() == TicketType.IMPLEMENTATION
-        || ticket.type() == TicketType.MICRO_IMPLEMENTATION
         || ticket.type() == TicketType.TEST_FEATURE
         || ticket.type() == TicketType.MAINTENANCE);
   }

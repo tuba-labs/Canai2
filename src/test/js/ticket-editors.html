@@ -7,14 +7,13 @@
     <label for="ticket-type">Ticket type</label>
     <select id="ticket-type" name="ticketType">
       <option value="IMPLEMENTATION">Implementation</option>
-      <option value="SEQUENTIAL">Sequential subtasks</option>
-      <option value="MICRO_IMPLEMENTATION">Micro implementation<svg class="ticket-type-icon"></svg></option>
+      <option value="SEQUENTIAL">Sequential subtasks<svg class="ticket-type-icon"></svg></option>
       <option value="YOLO">YOLO</option>
       <option value="MAINTENANCE">Maintenance</option>
       <option value="TEST_FEATURE">Test feature</option>
     </select>
     <p data-yolo-only id="yolo-warning">Unrestricted access</p>
-    <p data-feature-only>Read-only</p><p data-micro-only>Small changes</p>
+    <p data-feature-only>Read-only</p>
     <div data-maintenance-only>
       <label for="maintenance-scope">Permitted access</label>
       <select id="maintenance-scope" name="scope" aria-describedby="access-help">
@@ -98,12 +97,11 @@
   await import("/ticket-templates.js");
   const data = () => new FormData(form);
   const choose = value => q('#ticket-type input[value="' + value + '"]').click();
-  check(q("#ticket-type").elements.length === 6 && q("#ticket-priority").elements.length === 4
+  check(q("#ticket-type").elements.length === 5 && q("#ticket-priority").elements.length === 4
     && !data().has("priority") && q("#ticket-priority .ticket-priority-icon")
     && q("#ticket-type .ticket-type-icon"), "Missing options or icons");
-  choose("MICRO_IMPLEMENTATION");
-  check(!data().has("designEngine.harness") && !q("[data-micro-only]").hidden
-    && q("[name=skipDesign]").disabled, "Micro restrictions lost");
+  check(data().has("designEngine.harness") && !q("[name=skipDesign]").disabled,
+    "Implementation must offer design settings");
   choose("YOLO");
   check(q("[name=ready]").disabled && !q("[data-yolo-only]").hidden, "YOLO warning missing");
   choose("SEQUENTIAL");

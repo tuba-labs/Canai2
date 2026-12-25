@@ -34,7 +34,7 @@
                 "type": "object", "additionalProperties": false,
                 "required": ["type", "scope", "resource"],
                 "properties": {
-                  "type": {"enum": ["IMPLEMENTATION", "MICRO_IMPLEMENTATION", "TEST_FEATURE", "MAINTENANCE", "YOLO"]},
+                  "type": {"enum": ["IMPLEMENTATION", "TEST_FEATURE", "MAINTENANCE", "YOLO"]},
                   "scope": {"enum": ["", "READ_ONLY", "REPOSITORY", "LOCAL_FILESYSTEM", "HOST", "ADMINISTRATOR", "CODEBASE_MEMORY"]},
                   "resource": {"type": "string", "maxLength": 1024}
                 }

@@ -83,8 +83,8 @@
                 <label><input type="radio" name="detail" value="MAXIMUM"
                               th:checked="${contextDetail == 'MAXIMUM'}"><span>Maximum</span></label>
               </div>
-              <p class="settings-note" data-search-description>New investigations and implementations,
-                including Micro, start with separate copies of the testing branch map. Off skips preparation and reuse.</p>
+              <p class="settings-note" data-search-description>New investigations and implementations
+                start with separate copies of the testing branch map. Off skips preparation and reuse.</p>
               <p class="settings-note" th:unless="${codebase.ready()}">Only filenames are available.
                 Enable Codebase Memory and wait for indexing to include methods and relationships at Maximum.</p>
             </div>

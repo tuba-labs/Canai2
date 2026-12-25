@@ -9,7 +9,6 @@ import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
-import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
@@ -42,11 +41,6 @@ class TicketSource {
         execution.owned(() -> null);
         source = git.publish(board, checkout, "Implement ticket " + execution.id().value());
       }
-      if (result.reply() instanceof PromptReply.MicroImplementation micro
-          && !matchesReview(board, checkout, source, micro)) {
-        MicroMerge.escalate(execution);
-        return Optional.empty();
-      }
       if (execution.store().tested(execution.id(), execution.ticket().responseVersion())
           .map(TicketMergeDbo::source).filter(source::equals).isPresent()) {
         throw GitFailure.NO_CORRECTION.mismatch(source, source);
@@ -61,11 +55,5 @@ class TicketSource {
           .diagnostic(result.diagnostics(), e, Optional.empty()));
       return Optional.empty();
     }
-  }
-
-  private boolean matchesReview(Path board, Checkout checkout, String source,
-      PromptReply.MicroImplementation micro) {
-    return git.changedFiles(board, checkout.base(), source).stream().sorted().toList()
-        .equals(micro.reviewedFiles().stream().sorted().toList());
   }
 }

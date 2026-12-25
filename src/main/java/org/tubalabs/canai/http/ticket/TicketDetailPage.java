@@ -289,7 +289,7 @@ class TicketDetailPage {
       List<TicketTestableGoalDbo> goals) {
     final boolean manual = ticket.responseVersion() > 0
         && (ticket.status() == TicketStatus.TEST || ticket.status() == TicketStatus.DONE);
-    if (!manual && (!ticket.type().standardImplementation()
+    if (!manual && (!ticket.type().implementation()
         || ticket.status() == TicketStatus.TODO)) {
       return List.of();
     }

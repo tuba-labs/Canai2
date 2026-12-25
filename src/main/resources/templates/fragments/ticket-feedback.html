@@ -445,7 +445,7 @@
     <div th:id="|goal-text-${item.goal.id}|">
       <div th:replace="~{fragments/markdown :: viewer(${item.goal.text})}"></div>
     </div>
-    <div class="goal-review" th:if="${editorTicket.type.standardImplementation() && noHealthChanges != true}">
+    <div class="goal-review" th:if="${editorTicket.type.implementation() && noHealthChanges != true}">
       <strong>AI</strong>
       <div>
         <span class="ai-verdict" th:attr="data-verdict=${item.ai?.verdict}"

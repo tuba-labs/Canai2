@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -24,13 +25,11 @@ public final class PromptContracts {
   private final List<ReplySchema> publicationSchemas;
   private final List<ResponseContract> previousDreams;
   private final ResponseContract mergeV1;
-  private final List<ResponseContract> previousMicro;
   private final ResponseContract discovery;
   private final ResponseContract sequential;
   private final ResponseContract sequentialV1;
   private final ResponseContract sequentialV2;
   private final ReplySchema implementationV12;
-  private final ResponseContract microV3;
   private final ReplySchema categoryChange;
   private final ReplySchema knowledgeRequest;
 
@@ -44,9 +43,6 @@ public final class PromptContracts {
     final ReplySchema recommended = questions.withQuestionItems(items);
     implementationV12 = ReplySchema.read("implementation-v12")
         .withWorkflowOutcomes(recommended, failure).withUsage();
-    microV3 = new ResponseContract(ReplyKind.MICRO_IMPLEMENTATION, "micro-implementation-v3",
-        ReplySchema.read("micro-implementation-v3").withWorkflowOutcomes(recommended, failure)
-            .withUsage().json());
     sequential = new ResponseContract(ReplyKind.IMPLEMENTATION, "sequential-v3",
         ReplySchema.read("sequential-v3").withWorkflowOutcomes(recommended, failure)
             .withUsage().json());
@@ -77,15 +73,6 @@ public final class PromptContracts {
         previousImplementation("implementation-v3", questions, failure),
         previousImplementation("implementation-v2", questions, failure),
         previousImplementation("implementation-v1", questions, failure));
-    final ReplySchema micro = ReplySchema.read("micro-implementation-v2");
-    final ReplySchema typedMicro = micro.withWorkflowOutcomes(typed, failure);
-    previousMicro = List.of(
-        previousMicro(micro.withWorkflowOutcomes(recommended, failure).withUsage()),
-        previousMicro(typedMicro.withUsage()), previousMicro(typedMicro),
-        previousMicro(micro.withWorkflowOutcomes(questions, failure)),
-        new ResponseContract(ReplyKind.MICRO_IMPLEMENTATION, "micro-implementation-v1",
-            ReplySchema.read("micro-implementation-v1")
-                .withWorkflowOutcomes(questions, failure).json()));
     mergeV1 = new ResponseContract(ReplyKind.MERGE, "merge-v1",
         ReplySchema.read("merge-v1").withWorkflowOutcomes(questions, failure).json());
     for (final ReplyKind kind : ReplyKind.values()) {
@@ -100,7 +87,7 @@ public final class PromptContracts {
         default -> bundled.withWorkflowOutcomes(recommended, failure);
       };
       final boolean usage = kind == ReplyKind.DESIGN || kind == ReplyKind.IMPLEMENTATION
-          || kind == ReplyKind.TEST_FEATURE || kind == ReplyKind.MICRO_IMPLEMENTATION;
+          || kind == ReplyKind.TEST_FEATURE;
       if (usage) {
         beforeUsage.put(kind, contract(kind, bundled.withWorkflowOutcomes(typed, failure).json()));
       }
@@ -237,14 +224,17 @@ public final class PromptContracts {
 
   /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
+    if (kind == ReplyKind.IMPLEMENTATION) {
+      final Optional<ResponseContract> historical = HistoricalImplementation.restore(prompt);
+      if (historical.isPresent()) {
+        return historical.get();
+      }
+    }
     if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, sequential)) {
       return sequential;
     }
     if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, sequentialV2)) {
       return sequentialV2;
-    }
-    if (kind == ReplyKind.MICRO_IMPLEMENTATION && matches(prompt, microV3)) {
-      return microV3;
     }
     if (kind == ReplyKind.IMPLEMENTATION
         && matches(prompt, "implementation-v12", implementationV12.json().toString())) {
@@ -326,22 +316,10 @@ public final class PromptContracts {
         }
       }
     }
-    if (kind == ReplyKind.MICRO_IMPLEMENTATION) {
-      for (final ResponseContract previous : previousMicro) {
-        if (matches(prompt, previous)) {
-          return previous;
-        }
-      }
-    }
     if (kind == ReplyKind.MERGE && matches(prompt, mergeV1)) {
       return mergeV1;
     }
     return forRequest(kind, List.of(), List.of());
-  }
-
-  private static ResponseContract previousMicro(ReplySchema schema) {
-    return new ResponseContract(ReplyKind.MICRO_IMPLEMENTATION, "micro-implementation-v2",
-        schema.json());
   }
 
   private static ResponseContract dreamContract(String version) throws IOException {
@@ -381,7 +359,6 @@ public final class PromptContracts {
     final String suffix = switch (kind) {
       case REWRITE, MERGE -> "-v2";
       case INVESTIGATION_CHAT -> "-v6";
-      case MICRO_IMPLEMENTATION -> "-v4";
       case DREAMING -> "-v4";
       case IMPLEMENTATION -> "-v15";
       default -> "-v1";

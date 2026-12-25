@@ -27,6 +27,10 @@ public final class KnowledgeStatistics {
     files = new UsageFiles(board);
   }
 
+  public void verify() throws IOException {
+    files.verify();
+  }
+
   /** Finish interrupted exchanges before Git stages or replaces board history. */
   public static <T> T checkpoint(Path board, IoSupplier<T> operation) throws IOException {
     return new UsageFiles(board).exclusive(operation);

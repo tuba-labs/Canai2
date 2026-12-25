@@ -344,6 +344,23 @@ public final class InvestigationStore {
     return header(id).title();
   }
 
+  /** Offline verification includes archived investigations and unfinished promotion attempts. */
+  public void verify() throws IOException {
+    for (final Path path : files.children(files.root)) {
+      try {
+        final Conversation chat = read(TicketFields.uuid(path.getFileName().toString()));
+        for (final Turn turn : chat.turns()) {
+          if (turn.message().automatic() && turn.attempt().status() == Status.COMPLETED) {
+            creation(chat, turn.message().id()).read();
+          }
+          attempts.pending(turn.message());
+        }
+      } catch (final IOException | RuntimeException failure) {
+        throw new IOException("Cannot read investigation at " + path, failure);
+      }
+    }
+  }
+
   public Conversation read(UUID id) throws IOException {
     return messages.read(header(id));
   }

@@ -278,32 +278,21 @@ public sealed interface PromptReply {
     }
   }
 
-  record MicroImplementation(String outcome, String summary, List<String> reviewedFiles,
-                             String browserVerification, Optional<String> testingCommit,
-                             List<ImplementationReport.Image> images, Optional<String> source,
-                             Optional<String> target) implements PromptReply {
-    public MicroImplementation {
-      reviewedFiles = reviewedFiles == null ? List.of() : List.copyOf(reviewedFiles);
-      images = images == null ? List.of() : ImplementationReport.validatedImages(images);
-    }
-
-    public String evidence() {
-      return summary + "\n\nBrowser verification\n" + browserVerification;
-    }
-  }
-
-  record Escalation(String outcome, String reason) implements PromptReply {
-  }
-
   record Implementation(String outcome, String summary,
                         List<KnowledgeChange> proposedProductKnowledge,
                         List<KnowledgeChange> lessons, List<MemoryProposal> proposedMemories,
                         List<String> proposedTestableGoals,
                         Optional<ImplementationReport> report, Optional<String> testingCommit,
                         List<GoalResult> goalResults, Optional<String> source,
-                        Optional<String> target)
+                        Optional<String> target, List<ImplementationReport.Image> ticketImages)
       implements PromptReply {
+    public List<ImplementationReport.Image> screenshots() {
+      return report.map(ImplementationReport::images).orElse(ticketImages);
+    }
+
     public Implementation {
+      ticketImages = ticketImages == null ? List.of()
+          : ImplementationReport.validatedImages(ticketImages);
       goalResults = goalResults == null ? List.of() : List.copyOf(goalResults);
       if (proposedProductKnowledge != null && summary.isBlank()) {
         throw new IllegalArgumentException("An implementation summary is required.");

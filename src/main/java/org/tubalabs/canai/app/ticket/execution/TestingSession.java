@@ -13,7 +13,6 @@ import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
-import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.contract.ResponseContract;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitOperationException;
@@ -24,7 +23,7 @@ import org.tubalabs.canai.integration.git.MergeRefs;
 /** Bound to one live execution. No Git paths, branch names or destinations come from the caller. */
 record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
                       DependencyGate dependencies, GitTicketWorkspace git, Path directory,
-                      PromptType type, AttemptDiagnostics attempt, BoardBranches branches,
+                      AttemptDiagnostics attempt, BoardBranches branches,
                       ResponseContract contract, List<String> items) {
   TicketExecution execution() {
     return plan.execution();
@@ -35,8 +34,7 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
     final TicketDbo ticket = run.owned(run::ticket);
     final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
     if (ticket.status() != TicketStatus.RUNNING || ticket.releaseCandidate().isPresent()
-        || attempt.stage() != (type == PromptType.MICRO_IMPLEMENTATION
-            ? steps.MICRO_IMPLEMENTATION : steps.IMPLEMENTING)
+        || attempt.stage() != steps.IMPLEMENTING
         || !ticket.type().implementation()
         || ticket.ticketSubState().filter(attempt.stage()::equals).isEmpty()
         || run.store().promptResponses().find(run.id(), attempt.exchange()).isPresent()
@@ -132,7 +130,7 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
         : execution().store().merges().create(ticket.id(), () -> checkpoint));
   }
 
-  String publish(String source, String target, List<String> reviewed, List<?> goalResults)
+  String publish(String source, String target, List<?> goalResults)
       throws IOException {
     final TicketDbo ticket = current();
     requireFinished(ticket);
@@ -150,11 +148,6 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
       throw GitFailure.SOURCE_CHANGED.failure();
     }
     git.requireReviewed(checkout);
-    if (type == PromptType.MICRO_IMPLEMENTATION && (reviewed.isEmpty()
-        || !git.changedFiles(plan.board(), target, source).stream().sorted().toList()
-        .equals(reviewed.stream().sorted().toList()))) {
-      return "REVIEW_REQUIRED Check the complete ticket diff against target or escalate.";
-    }
     final String head = saved.verified().orElseGet(() -> verify(saved, refs));
     synchronized (execution().store().dependencies()) {
       if (!dependencies.allows(execution())) {
@@ -169,8 +162,6 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
             return "ADVANCED Refresh testing, integrate and verify again.";
           }
           throw e;
-        } catch (final TicketMergePlan.MicroTargetChanged advanced) {
-          return "ADVANCED Refresh testing, integrate and verify again.";
         }
       }
     }

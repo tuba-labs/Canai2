@@ -36,6 +36,53 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 
 class TicketEventsTest extends TicketRepositoryFixture {
   @Test
+  void replaysRetiredTypesAcrossActiveAndArchivedHistoryWithoutNewEvents() throws IOException {
+    checkout = Files.createDirectory(checkout.resolve("board"));
+    open();
+    final TicketDbo running = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.RUNNING).skipDesign(true).aiTests(false)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketPromptRequestDbo request = store.prompts().create(running.id(),
+        PromptType.IMPLEMENTATION, ENGINE, "Exact request\r\n", Optional.empty());
+    final TicketPromptResponseDbo reply = new TicketPromptResponseDbo(running.id(), request.id(),
+        true, "Original reply\r\n", request.timestamp(), Optional.empty(), Optional.empty(),
+        Optional.empty());
+    store.promptResponses().record(reply);
+    final TicketCommentDbo comment = store.comments().add(running.id(), "user", "Approved");
+    final TicketDbo done = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.DONE).build());
+    final Path current = active(running.id()).resolve("ticket.jsonl");
+    final Path archive = archived(done.id()).resolve("ticket.jsonl");
+    for (final Path file : List.of(current, archive)) {
+      final String retired = Files.readString(file)
+          .replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION")
+          .replace("IMPLEMENTING", "MICRO_IMPLEMENTATION");
+      assertThat(retired).contains("MICRO_IMPLEMENTATION");
+      Files.writeString(file, retired);
+    }
+    final String before = Files.readString(current);
+    final String archived = Files.readString(archive);
+    final TicketMigration migration = new TicketMigration(checkout);
+    for (int index = 0; index < 2; index++) {
+      migration.run("verify");
+      open();
+      assertThat(store.tickets().find(running.id())).contains(running);
+      assertThat(store.tickets().find(done.id())).contains(done);
+      assertThat(store.comments().list(running.id())).containsExactly(comment);
+      assertThat(store.history().transitions(running.id()).getLast().step())
+          .isEqualTo(running.ticketSubState());
+      assertThat(store.prompts().find(running.id(), request.id())).contains(request);
+      assertThat(store.promptResponses().find(running.id(), request.id())).contains(reply);
+      assertThat(Files.readString(current)).isEqualTo(before);
+      assertThat(Files.readString(archive)).isEqualTo(archived);
+    }
+    store.tickets().saveTicket(running.toBuilder().title("New title").build());
+    assertThat(Files.readString(current)).startsWith(before);
+    assertThat(Files.readString(current).substring(before.length())).contains("IMPLEMENTATION")
+        .doesNotContain("MICRO_IMPLEMENTATION");
+  }
+
+  @Test
   void appendsAtomicChangesAndReplaysOnlyCurrentRecords() throws Exception {
     final TicketDbo ticket = create();
     final Path directory = active(ticket.id());

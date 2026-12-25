@@ -36,6 +36,33 @@ class InvestigationStoreTest {
   }
 
   @Test
+  void readsAllSavedDraftsAndOriginalMessagesAfterUpgrade(@TempDir Path root) throws IOException {
+    final InvestigationStore original = new InvestigationStore(root);
+    final UUID id = original.create("Review").id();
+    final TurnDbo message = original.begin(original.read(id), Kind.CHAT, "Export", List.of(),
+        Optional.empty());
+    final Conversation.Turn turn = original.read(id).latest().orElseThrow();
+    final PromptEngineChoice engine = new PromptEngineChoice("fixture", null, null);
+    final Proposal draft = new Proposal("Style", "Keep text", engine, engine,
+        List.of(), List.of("Check rows"), List.of(), List.of());
+    final Proposal second = draft.toBuilder().title("Next").build();
+    original.exchanges().suggestions(turn, Optional.of(new Proposals(List.of(draft, second))),
+        Optional.empty(), Optional.empty());
+    final InvestigationFiles disk = new InvestigationFiles(root);
+    final Path path = disk.attempt(message, turn.attempt());
+    final Path saved = path.resolve("drafts/1.yml");
+    final String old = disk.text(saved).replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION");
+    assertThat(old).contains("MICRO_IMPLEMENTATION");
+    disk.writeText(saved, old);
+    disk.writeText(path.resolve("response.txt"), "{\"answer\":\"MICRO_IMPLEMENTATION\"}");
+    original.exchanges().finish(message, Status.COMPLETED, Optional.empty(), Optional.empty());
+    final Conversation.Turn reopened = new InvestigationStore(root).read(id).latest().orElseThrow();
+    assertThat(reopened.proposals()).containsExactly(draft, second);
+    assertThat(reopened.answer()).isEqualTo("MICRO_IMPLEMENTATION");
+    assertThat(disk.text(saved)).isEqualTo(old);
+  }
+
+  @Test
   void reopeningInterruptedReviewExposesOnlyTheOriginalAndRefusesLateResults(
       @TempDir Path root) throws IOException {
     final InvestigationStore first = new InvestigationStore(root);

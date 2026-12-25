@@ -137,17 +137,12 @@ class TestingHandoff {
       refs = saved.inputs().orElseThrow();
       git.requireReviewed(new Checkout(checkout.directory(), checkout.branch(), refs.source(),
           checkout.base()));
-      if (result.reply() instanceof PromptReply.MicroImplementation micro
-          && !git.changedFiles(board, refs.target(), refs.source()).stream().sorted().toList()
-          .equals(micro.reviewedFiles().stream().sorted().toList())) {
-        throw GitFailure.CHECKPOINT_CHANGED.failure();
-      }
       final UUID exchange = result.request().id();
       final ImplementationRevision revision = new ImplementationRevision(exchange, refs.source());
       final TicketMergeDbo staged = saved.toBuilder().knowledgeExchange(knowledge)
           .implementation(Optional.of(revision))
-          .reportExchange(result.reply() instanceof PromptReply.Implementation
-              ? Optional.of(exchange) : Optional.empty()).build();
+          .reportExchange(result.reply() instanceof PromptReply.Implementation work
+              ? work.report().map(report -> exchange) : Optional.empty()).build();
       execution.owned(() -> {
         if (!saved.equals(plan.checked(refs, head))) {
           throw GitFailure.CHECKPOINT_CHANGED.failure();

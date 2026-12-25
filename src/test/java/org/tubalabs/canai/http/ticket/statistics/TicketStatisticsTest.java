@@ -187,7 +187,7 @@ class TicketStatisticsTest {
     final Optional<TokenUsage> usage = Optional.of(new TokenUsage(30, OptionalLong.of(10), 5));
     final List<TicketPromptExchange> history = List.of(completed(0, PromptType.DESIGN, usage),
         completed(10, usage), completed(25, PromptType.IMPLEMENTATION_RESUME, usage),
-        completed(50, PromptType.MICRO_IMPLEMENTATION, usage));
+        completed(50, PromptType.IMPLEMENTATION, usage));
     final StatisticsTable table = new TicketStatistics.History(ticket(2), events, changes,
         new WorkflowHistory(2, changes), List.of(), Optional.empty(), START.plusSeconds(100))
         .summarize(history.stream().map(run -> new TicketRunEstimate(run, Optional.empty()))

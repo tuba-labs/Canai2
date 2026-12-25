@@ -29,7 +29,7 @@ class CategoryInstructionsPromptTest extends BoardPromptFixture {
       store.categories().add(id, name, "Editor");
     }
     final List<PromptType> guided = List.of(PromptType.DESIGN, PromptType.IMPLEMENTATION,
-        PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION, PromptType.TEST_FEATURE);
+        PromptType.IMPLEMENTATION_RESUME, PromptType.TEST_FEATURE);
     for (final PromptType type : catalog.types()) {
       assertThat(catalog.bundled(type).variables().contains("categoryInstructions"))
           .as(type.name()).isEqualTo(guided.contains(type));

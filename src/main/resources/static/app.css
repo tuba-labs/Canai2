@@ -3142,10 +3142,7 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
 }
 .ticket-registration [data-ticket-ready][hidden],
 .ticket-registration [data-yolo-only][hidden],
-.ticket-registration [data-micro-only][hidden],
 .ticket-registration [data-sequential][hidden],
-.ticket-registration:has(#ticket-type [value="MICRO_IMPLEMENTATION"]:checked)
-  .engine-settings:has([name="designEngine.harness"]),
 .ticket-registration [data-maintenance-only][hidden],
 .ticket-registration [data-implementation-only][hidden],
 .ticket-registration [data-maintenance-file][hidden] { display: none; }

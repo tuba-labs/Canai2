@@ -18,12 +18,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.UUID;
+import org.tubalabs.canai.board.ticket.StoredTicketTypes;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.tools.RepositoryFiles;
 import org.tubalabs.canai.tools.RepositoryYaml;
 
 public final class TicketYaml {
   private static final YAMLMapper YAML = RepositoryYaml.builder()
+      .addHandler(new StoredTicketTypes())
       .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
       .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)

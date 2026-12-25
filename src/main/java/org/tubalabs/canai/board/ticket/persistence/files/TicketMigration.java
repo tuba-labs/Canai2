@@ -113,11 +113,15 @@ public final class TicketMigration {
         throw new IOException("Duplicate ticket " + id);
       }
       if (stage == null) {
-        final TicketFiles reader = new TicketFiles(source);
-        final TicketProjection view = reader.events.load(path);
-        new ImportValidation(reader.snapshot(path, false), view).verify(path);
-        for (final String ref : view.state().binaries().values()) {
-          registration.requireFile(path.resolve(ref));
+        try {
+          final TicketFiles reader = new TicketFiles(source);
+          final TicketProjection view = reader.events.load(path);
+          new ImportValidation(reader.snapshot(path, false), view).verify(path);
+          for (final String ref : view.state().binaries().values()) {
+            registration.requireFile(path.resolve(ref));
+          }
+        } catch (final IOException | RuntimeException failure) {
+          throw new IOException("Cannot verify ticket " + id + " at " + path, failure);
         }
       } else {
         if (registration.occupied(path.resolve(TicketEvent.NAME))) {

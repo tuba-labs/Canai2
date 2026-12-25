@@ -16,7 +16,7 @@ public record TicketWork(@NonNull TicketType type, @NonNull String scope, @NonNu
   }
 
   public static boolean supported(TicketType type) {
-    return type == TicketType.IMPLEMENTATION || type == TicketType.MICRO_IMPLEMENTATION
+    return type == TicketType.IMPLEMENTATION
         || type == TicketType.SEQUENTIAL || type == TicketType.TEST_FEATURE
         || type == TicketType.MAINTENANCE
         || type == TicketType.YOLO;

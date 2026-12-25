@@ -36,14 +36,12 @@ public record TicketOrder(boolean automatic, int maximum, boolean ready, boolean
   public Proposal apply(Proposal draft) {
     final DraftRequirements requirements = new DraftRequirements(template, draft.templateValues());
     final TicketWork work = requirements.work(draft.work());
-    final EngineChoice planner = work.type() == TicketType.MICRO_IMPLEMENTATION
-        ? implementation : design;
     final String title = requirements.title(draft.title());
     final String text = work.type() == TicketType.SEQUENTIAL
         ? requirements.text(title, SubtaskList.parse(draft.text()))
         : requirements.text(title, draft.text());
     return draft.toBuilder().title(title).text(text)
-        .designEngine(PromptEngineChoice.from(planner))
+        .designEngine(PromptEngineChoice.from(design))
         .implementationEngine(PromptEngineChoice.from(implementation))
         .categories(requirements.categories(draft.categories()))
         .proposedTestableGoals(requirements.goals(draft.proposedTestableGoals()))

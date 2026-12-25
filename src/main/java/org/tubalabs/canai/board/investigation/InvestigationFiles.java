@@ -10,13 +10,15 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.tubalabs.canai.board.ticket.StoredTicketTypes;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.RepositoryFiles;
 import org.tubalabs.canai.tools.RepositoryYaml;
 
 final class InvestigationFiles extends RepositoryFiles {
-  private static final YAMLMapper YAML = RepositoryYaml.builder().addModule(new JavaTimeModule())
+  private static final YAMLMapper YAML = RepositoryYaml.builder()
+      .addHandler(new StoredTicketTypes()).addModule(new JavaTimeModule())
       .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
   final Path root;

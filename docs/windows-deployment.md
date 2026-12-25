@@ -253,7 +253,7 @@ a runtime with outstanding work.
 * Older implementation exchanges retain their original testing tools during
   handover. The relay can wait up to ten minutes for the same exchange to
   reattach. Only those exchanges can retry a confirmed testing tool outage.
-* Design, implementation, Micro, merge, revert, YOLO, maintenance planning and
+* Design, implementation, merge, revert, YOLO, maintenance planning and
   verification can detach. The application waits for any Git, recording and workflow
   mutations already in progress. The new owner adopts each reserved exchange with
   a fresh ticket lease token before allocating spare slots. It observes the same

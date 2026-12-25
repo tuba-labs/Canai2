@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.board.configuration.RetiredPrompts;
+import org.tubalabs.canai.tools.CanaiDirectory;
 
 /** Make private checkpoints first. Never reset or force-push a shared data branch. */
 @Component
@@ -78,6 +80,7 @@ final class GitBoardHistory implements BoardHistory {
     tree.validate(incoming);
     run(data, "-c", "core.autocrlf=false", "merge", "--ff-only", "--no-overwrite-ignore", incoming)
         .require("Advance board history");
+    RetiredPrompts.remove(data.resolve(CanaiDirectory.NAME));
     run(data, "update-ref", TRACKING, incoming).require("Remember received board head");
   }
 

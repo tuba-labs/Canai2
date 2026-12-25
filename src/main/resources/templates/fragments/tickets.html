@@ -82,7 +82,6 @@
               <label class="settings-label" for="quick-type">Ticket type</label>
               <select id="quick-type" name="ticketType">
                 <option value="IMPLEMENTATION">Implementation</option>
-                <option value="MICRO_IMPLEMENTATION">Micro implementation</option>
                 <option value="TEST_FEATURE">Test feature</option>
                 <option th:if="${quickYolo}" value="YOLO">YOLO</option>
                 <option value="MAINTENANCE">Maintenance</option>
@@ -225,8 +224,7 @@
     <header class="ticket-card-header">
       <details th:replace="~{fragments/tickets :: ticketMenu(${ticket})}"></details>
       <span class="ticket-card-type" role="img" th:unless="${type == 'IMPLEMENTATION'}"
-            th:with="label=${ {'MICRO_IMPLEMENTATION':'Micro implementation',
-                              'SEQUENTIAL':'Sequential subtasks',
+            th:with="label=${ {'SEQUENTIAL':'Sequential subtasks',
                               'MAINTENANCE':'Maintenance', 'YOLO':'YOLO', 'DREAMING':'Dreaming',
                               'TEST_FEATURE':'Test feature', 'CODE_HEALTH':'Code health',
                               'RELEASE_CANDIDATE':'Release Candidate'}.get(type) }"
@@ -356,7 +354,7 @@
         In release candidate
       </span>
       <div class="manual-selection" th:if="${manual}">
-        <span th:if="${card != null && ticket.type.standardImplementation()}"
+        <span th:if="${card != null && ticket.type.implementation()}"
               title="AI goals passed" th:text="${ticket.aiTests ? 'AI ' + card.aiPassed + '/' + card.goals.total : 'AI off'}"></span>
         <span th:if="${card != null && card.unable}" class="ai-verdict"
               data-verdict="UNABLE_TO_TEST" title="AI could not verify one or more goals">Unable to test</span>
@@ -419,7 +417,6 @@
      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path th:case="'TEST_FEATURE'" d="M20 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM17 16l5 6M8 10l3 3 5-6"/>
   <path th:case="'SEQUENTIAL'" d="M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1"/>
-  <path th:case="'MICRO_IMPLEMENTATION'" d="M14 2 4 14h7l-1 8 10-12h-7z"/>
   <path th:case="'MAINTENANCE'"
         d="M21 6a6 6 0 0 1-8 8L6 21a2.12 2.12 0 0 1-3-3l7-7a6 6 0 0 1 8-8l-4 4 3 3z"/>
   <path th:case="'YOLO'" d="M12 3 1.5 21h21ZM12 9v5m0 3v.2"/>

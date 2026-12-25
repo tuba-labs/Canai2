@@ -48,7 +48,7 @@ public final class TestingOperations {
       final Path board = boards.sourceCheckoutDirectory(execution.board());
       final TestingSession session = new TestingSession(
           new TicketMergePlan(execution, board, boards, git), settings, dependencies, workspace,
-          TicketWorkspace.directory(runtime, execution.board(), execution.id()), request.type(),
+          TicketWorkspace.directory(runtime, execution.board(), execution.id()),
           attempt, settings.loadBranches(execution.board()), contract,
           execution.ticket().type() == TicketType.SEQUENTIAL
               ? execution.store().subtasks().names(execution.id()).lines().toList() : List.of());
@@ -73,7 +73,7 @@ public final class TestingOperations {
   public Optional<String> invoke(BoardBaseDbo board, UUID exchange, Optional<String> source,
       Optional<String> target, List<String> reviewed, List<?> goalResults) {
     return withSession(board, exchange, session -> source.isEmpty() ? session.refresh()
-        : session.publish(source.orElseThrow(), target.orElseThrow(), reviewed, goalResults));
+        : session.publish(source.orElseThrow(), target.orElseThrow(), goalResults));
   }
 
   public Optional<String> subtask(BoardBaseDbo board, UUID exchange, SubtaskCommand command) {

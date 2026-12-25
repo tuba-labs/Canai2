@@ -240,41 +240,6 @@ class PromptContractsTest {
   }
 
   @Test
-  void microRequiresBrowserEvidenceAndPublishedRevisions() throws IOException {
-    final ResponseContract micro = contract(ReplyKind.MICRO_IMPLEMENTATION);
-    final String valid = """
-        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
-         "source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-         "outcome":"cosmetic","summary":"New icon.",
-         "browserVerification":"Chrome showed the star. Keyboard activation worked."}
-        """;
-    assertThat(((PromptReply.MicroImplementation) micro.validate(valid)).images()).isEmpty();
-    final String image = """
-        {"file":"focus.png","alt":"Focused Save button"}""";
-    final String template = valid.replace("}", ",\"images\":[%s]}");
-    final String four = String.join(",", image, image.replace("focus", "hover"),
-        image.replace("focus.png", "click.jpg"), image.replace("focus.png", "blur.jpeg"));
-    final PromptReply.MicroImplementation parsed =
-        (PromptReply.MicroImplementation) micro.validate(template.formatted(four));
-    assertThat(parsed.images()).hasSize(4);
-    rejects(micro, template.formatted(four + "," + image.replace("focus", "extra")),
-        template.formatted(image + "," + image.replace("focus", "Focus")),
-        template.formatted(image.replace("focus", "../focus")),
-        template.formatted(image.replace("Focused Save button", " ")));
-    final ResponseContract previous = SavedImplementation.prompt("micro-implementation-v2")
-        .contract();
-    assertThat(previous.version()).isEqualTo("micro-implementation-v2");
-    assertThat(((PromptReply.MicroImplementation) previous.validate(
-        SavedImplementation.example("micro-implementation-v2"))).images()).isEmpty();
-    rejects(previous, template.formatted(image));
-    rejects(micro, valid.replace("a".repeat(40), "invalid"),
-        valid.replace("Chrome showed the star. Keyboard activation worked.", " "),
-        valid.replace("cosmetic", "implemented"), valid.replace("}", ",\"lessons\":[]}"));
-    rejects(contract(ReplyKind.IMPLEMENTATION), valid);
-  }
-
-  @Test
   void featureReportsRequireObservationsAndRejectPublication() throws IOException {
     final ResponseContract feature = contract(ReplyKind.TEST_FEATURE);
     final String report = ReplySchema.read("test-feature-v1").examples().getFirst();
@@ -299,7 +264,8 @@ class PromptContractsTest {
       assertThatThrownBy(() -> draft(invalid.toString())).hasMessage("Invalid draft input");
     }
     draft(single.replace("IMPLEMENTATION", "YOLO"));
-    draft(single.replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION"));
+    assertThatThrownBy(() -> draft(single.replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION")))
+        .isInstanceOf(IllegalArgumentException.class);
     draft(single.replace("IMPLEMENTATION", "TEST_FEATURE"));
     assertThatThrownBy(() -> draft(single.replace("IMPLEMENTATION", "DREAMING")))
         .isInstanceOf(IllegalArgumentException.class);
