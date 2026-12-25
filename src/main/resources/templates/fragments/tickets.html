@@ -333,7 +333,8 @@
     <th:block th:replace="~{fragments/tickets :: categories(${ticket})}"></th:block>
     <div class="ticket-card-progress" th:if="${stage == 'RUNNING' and waiting == null and summary.paused.isEmpty()}"
          th:with="estimate=${estimates.get(ticket.id.value)},
-                  scope=${subtasks != null && !subtasks.finished && step == 'Implementing'
+                  sequentialRun=${subtasks != null && step == 'Implementing'},
+                  scope=${sequentialRun && !subtasks.finished
                       ? 'Current subtask' : 'Current step'}">
       <span class="resource-wait" role="status" th:if="${estimate?.queuePosition != null}"
             th:text="|Waiting for resources · Position ${estimate.queuePosition}|"></span>
@@ -343,7 +344,7 @@
           <strong th:text="${activity.label}"></strong>
           <span th:attr="data-activity-start-ms=${activity.startedAtMs}"></span>
         </span>
-        <span th:if="${estimate.queuePosition == null}" data-step-elapsed
+        <span th:if="${estimate.queuePosition == null && !sequentialRun}" data-step-elapsed
               title="Total time in this step"></span>
         <span class="activity-status" th:if="${activity?.status != null}"
               th:text="${activity.status}"></span>
@@ -361,8 +362,10 @@
                 aria-label=|${ticket.id.value} ${subtasks != null ? scope : (retry ?: (step ?: 'Running'))} progress|"
                 th:title="${estimate?.percent != null ? 'Estimated ' + estimate.percent + '%' : null}"></progress>
     </div>
-    <th:block th:if="${stage == 'RUNNING' && subtasks != null}">
-      <div th:replace="~{fragments/subtasks :: total(${subtasks}, ${ticket.id.value})}"></div>
+    <th:block th:if="${stage == 'RUNNING' && subtasks != null}"
+              th:with="timing=${waiting == null && summary.paused.isEmpty()
+                  && estimates.get(ticket.id.value)?.queuePosition == null ? summary.implementation.orElse(null) : null}">
+      <div th:replace="~{fragments/subtasks :: total(${subtasks}, ${ticket.id.value}, ${timing})}"></div>
     </th:block>
     <th:block th:unless="${manual or stage == 'TODO'}">
       <th:block th:unless="${frozen}">

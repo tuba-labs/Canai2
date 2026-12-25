@@ -817,9 +817,13 @@ class TicketRegistrationControllerTest {
         .param("subtasks", names).param("description", "Check each label"))
         .andExpect(redirectedUrl("/r/meters/")).andReturn();
     final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
-    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
-        .status(TicketStatus.RUNNING).ready(false).ticketSubState(Optional.of(
+    final TicketDbo running = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
+        .toBuilder().status(TicketStatus.RUNNING).ready(false).ticketSubState(Optional.of(
             TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketTimeDbo start = store.timeLog().history(id).getLast();
+    store.timeLog().record(running, TicketTimeDbo.Phase.NEEDS_INPUT, start.at().plusMinutes(4));
+    store.timeLog().record(running, TicketTimeDbo.Phase.WORKING, start.at().plusMinutes(14));
+    final long resumed = start.at().plusMinutes(14).toInstant().toEpochMilli();
     final SubtaskWorkflow flow = new SubtaskWorkflow(names.lines().toList());
     final SubtaskProgressDbo first = store.subtasks().progress(id);
     final UUID exchange = UUID.randomUUID();
@@ -831,13 +835,18 @@ class TicketRegistrationControllerTest {
     store.subtasks().save(failed, flow.decide(failed, SubtaskWorkflow.Decision.SKIP, 0));
     when(workers.activeTickets("meters")).thenReturn(Set.of(id));
     when(progress.forBoard("meters")).thenReturn(Map.of(id.value(),
-        new TicketProgress.Estimate(PromptType.IMPLEMENTATION_RESUME, 35, null, STEP_START_MS)));
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION_RESUME, 35, null, resumed + 60000)));
     final String board = mvc.perform(get("/r/meters/")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     final String detail = mvc.perform(get("/r/meters/tickets/" + id)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(board).containsSubsequence("1 completed", "1 skipped", "3/4", "North",
         "Current subtask", "~35%", "max=\"100\"", "value=\"35\"", "Current subtask progress");
+    assertThat(board).doesNotContain("data-step-elapsed")
+        .containsSubsequence("data-step-start-ms=\"" + (resumed + 60000) + "\"", "All subtasks",
+            "data-implementation-since-ms=\"" + resumed + "\"", "data-previous-ms=\"240000\"",
+            "data-implementation-elapsed", "data-completion");
+    assertThat(detail).doesNotContain("data-implementation-since-ms");
     for (final String html : List.of(board, detail)) {
       assertThat(html).containsSubsequence("All subtasks", "2 of 4 processed",
           "max=\"4\"", "value=\"2\"", "All subtasks processed");

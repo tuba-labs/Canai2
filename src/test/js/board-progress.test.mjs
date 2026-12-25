@@ -20,6 +20,56 @@ function progress(value, startedAt = start, activityStart) {
   };
 }
 
+function implementation(processed, max, previous = 0) {
+  const total = { textContent: "" };
+  const completion = { textContent: "" };
+  return {
+    value: processed, max, total, completion,
+    dataset: { implementationSinceMs: String(start), previousMs: String(previous) },
+    parentElement: {
+      querySelector: selector => selector === "[data-implementation-elapsed]" ? total : completion
+    }
+  };
+}
+
+test("All subtasks uses active implementation time and processed counts across attempts", () => {
+  const all = implementation(2, 4, 4 * minute);
+  const current = progress(25, start + minute);
+  const board = { querySelectorAll: () => [current, all] };
+  updateProgressTitles(board, start + 2 * minute);
+  assert.match(current.title, /Running for 1m 0s[\s\S]*Expected completion 12:05/);
+  assert.equal(all.total.textContent, "Total 6m 0s");
+  assert.equal(all.completion.textContent, "Expected completion 12:08");
+  assert.equal(all.title, `Total 6m 0s
+Estimated total running time 12m 0s
+Expected completion 12:08`);
+  updateProgressTitles(board, start + 3 * minute);
+  assert.equal(all.completion.textContent, "Expected completion 12:10");
+
+  current.dataset.stepStartMs = String(start + 4 * minute);
+  all.value = 3;
+  updateProgressTitles(board, start + 5 * minute);
+  assert.equal(all.total.textContent, "Total 9m 0s");
+  assert.equal(all.completion.textContent, "Expected completion 12:08");
+});
+
+test("All subtasks only forecasts with elapsed time and partial progress", () => {
+  const all = implementation(1, 200);
+  const board = { querySelectorAll: () => [all] };
+  updateProgressTitles(board, start - minute);
+  assert.equal(all.total.textContent, "");
+  updateProgressTitles(board, start);
+  assert.equal(all.title, "Total 0s");
+  updateProgressTitles(board, start + minute);
+  assert.equal(all.completion.textContent, "Expected completion 15:20");
+  for (const count of [200, 0]) {
+    all.value = count;
+    updateProgressTitles(board, start + minute);
+    assert.equal(all.title, "Total 1m 0s");
+    assert.equal(all.completion.textContent, "");
+  }
+});
+
 test("the step total keeps advancing when the activity changes", () => {
   const bar = progress(25, start, start + 3 * minute);
   const other = progress(1, start + minute);
