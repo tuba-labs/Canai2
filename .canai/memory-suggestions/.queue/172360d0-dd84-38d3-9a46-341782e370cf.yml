@@ -1,0 +1,20 @@
+id: "172360d0-dd84-38d3-9a46-341782e370cf"
+sequence: 113
+proposal: !<review>
+  filename: "172360d0-dd84-38d3-9a46-341782e370cf.md"
+  chatExchange: "1b7500ab-38af-41fe-ad87-8e61677109ee"
+  change: !<create>
+    summary: "Pause automatic board updates after either inactivity threshold and\
+      \ refresh on return"
+    content: "Pause automatic board and ticket updates after ten continuous minutes\
+      \ without an SSE connection or thirty minutes without user write activity, whichever\
+      \ occurs first. An open board that is only being watched can therefore stop\
+      \ updating. Keep updates paused until someone reconnects, then complete a blocking\
+      \ refresh before presenting the current board."
+    categories:
+    - "caching"
+  confirmed: false
+summary: "Pause automatic board updates after either inactivity threshold and refresh\
+  \ on return"
+entryId: "172360d0-dd84-38d3-9a46-341782e370cf"
+lesson: false
