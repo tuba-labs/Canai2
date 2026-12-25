@@ -155,6 +155,84 @@ class PublicationCacheTest {
   }
 
   @Test
+  void recoversPendingRemovalOnlyOnceAndBlocksContradictoryRetry() throws IOException {
+    final LessonDbo lesson = lessons.create("Clock", "Force a scheduled run.",
+        List.of("QA"), Optional.empty());
+    final KnowledgeChange.Remove removal = new KnowledgeChange.Remove(lesson.entryId(),
+        "Timer retired.", "No automatic runs remain.", "Scheduling change");
+    final KnowledgeBatch batch = new KnowledgeBatch(id, exchange, reviews.snapshot().revisions(),
+        List.of(), List.of(removal), List.of());
+    final Path marker = Files.createDirectories(board.resolve(CanaiDirectory.NAME)
+        .resolve("knowledge").resolve(exchange.toString()).resolve("published"));
+    assertThatThrownBy(() -> reviews.beginManualTest(store, ticket, batch))
+        .isInstanceOf(IOException.class);
+    assertThat(reviews.pending(id)).isEmpty();
+    Files.delete(marker);
+    final MemoryService restarted = MemoryService.products(board);
+    final MemorySuggestionService queue = restarted.suggestions(board);
+    queue.recover(store);
+    queue.recover(store);
+    assertThat(queue.pending(id)).singleElement().satisfies(review ->
+        assertThat(review.suggestion().removal()).isTrue());
+    final KnowledgeChange.Update update = new KnowledgeChange.Update(lesson.entryId(), "Changed",
+        "New check", "QA", List.of(), List.of());
+    for (final KnowledgeChange conflict : List.of(removal, update)) {
+      final KnowledgeBatch retry = new KnowledgeBatch(id, UUID.randomUUID(), batch.revisions(),
+          List.of(), List.of(conflict), List.of());
+      assertThatThrownBy(() -> queue.validate(retry)).isInstanceOf(KnowledgeConflict.class);
+    }
+    assertThat(queue.snapshot().lessons()).containsOnlyKeys(lesson.entryId())
+        .containsEntry(lesson.entryId(), lesson);
+  }
+
+  @Test
+  void recoveryRechecksPendingTargetsBeforePublishingOtherLessons() throws IOException {
+    final MemoryDbo product = products.createProduct("Schedule", List.of("UI"), "Friday.");
+    final KnowledgeChange.Remove removal = new KnowledgeChange.Remove(product.entryId(),
+        "Immediate delivery", "No weekly report", "Updated brief");
+    final KnowledgeBatch batch = new KnowledgeBatch(id, exchange, reviews.snapshot().revisions(),
+        List.of(removal), batch().lessons(), List.of());
+    final Path marker = Files.createDirectories(board.resolve(CanaiDirectory.NAME)
+        .resolve("knowledge").resolve(exchange.toString()).resolve("published"));
+    assertThatThrownBy(() -> reviews.beginManualTest(store, ticket, batch))
+        .isInstanceOf(IOException.class);
+    Files.delete(marker);
+    final UUID conflict = reviews.submit(new MemoryProposal.Update(product.memoryId(), List.of(),
+        List.of(), "Monday."), Optional.empty());
+    reviews.recover(store);
+    assertThat(marker).doesNotExist();
+    assertThat(reviews.snapshot().lessons()).isEmpty();
+    assertThat(reviews.snapshot().products()).containsEntry(product.entryId(), product);
+    reviews.reject(conflict);
+    reviews.recover(store);
+    assertThat(marker).isRegularFile();
+    assertThat(reviews.snapshot().lessons()).hasSize(1);
+    assertThat(reviews.pending(id)).hasSize(1);
+  }
+
+  @Test
+  void recoveryDefersAnUpdateThatWouldOverwriteAPendingRemoval() throws IOException {
+    final LessonDbo lesson = lessons.create("Timer", "Advance clock.", List.of("QA"),
+        Optional.empty());
+    final KnowledgeChange.Update update = new KnowledgeChange.Update(lesson.entryId(), "Changed",
+        "New check", "QA", List.of(), List.of());
+    final KnowledgeBatch batch = new KnowledgeBatch(id, exchange, reviews.snapshot().revisions(),
+        List.of(), List.of(update), List.of());
+    final Path marker = Files.createDirectories(board.resolve(CanaiDirectory.NAME)
+        .resolve("knowledge").resolve(exchange.toString()).resolve("published"));
+    assertThatThrownBy(() -> reviews.beginManualTest(store, ticket, batch))
+        .isInstanceOf(IOException.class);
+    Files.delete(marker);
+    final KnowledgeChange.Remove removal = new KnowledgeChange.Remove(lesson.entryId(),
+        "Timer retired.", "No automatic runs remain.", "Scheduling change");
+    reviews.propose(UUID.randomUUID(), batch.revisions(), List.of(), List.of(removal));
+    reviews.recover(store);
+    assertThat(marker).doesNotExist();
+    assertThat(reviews.snapshot().lessons()).containsEntry(lesson.entryId(), lesson);
+    assertThat(reviews.queue().size()).isOne();
+  }
+
+  @Test
   void newerPublicationsSupersedeOnlyEditsAndDeletionsBasedOnOlderRevisions() throws IOException {
     reviews.beginManualTest(store, ticket, batch());
     final UUID lesson = lessons.list().getFirst().entryId();

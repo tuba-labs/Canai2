@@ -197,7 +197,7 @@ public class InvestigationRunner {
     final HarnessResult result;
     if (!interview && (harness.supportsBoardMcp() || fork || chat.discovering())) {
       try (final ProposalSession session = new ProposalSession(board, chat, tickets, settings,
-          memories, choice, store, references, outputs)) {
+          memories, choice, store, references, outputs, knowledge(board, chat, rendered))) {
         final Attempt attempt = Attempt.interactive(board.id(), latest.attempt().id(),
             choice, rendered.type().name(), chat.categories());
         final HarnessRequest proposal = session.permits(board, ProposalSession.Tool.LIST_MEDIA)
@@ -205,7 +205,7 @@ public class InvestigationRunner {
                 Math.min(exports.fileBytes(), exports.runBytes())))).build() : request;
         result = harness.supportsBoardMcp()
             ? runs.propose(board, harness, proposal, updates.discard(), started,
-                rendered.contextRevision(), attempt, session)
+                session.revision().or(rendered::contextRevision), attempt, session)
             : runs.converse(board, harness, request, updates.discard(), started,
                 rendered.contextRevision(), attempt);
         session.close();
@@ -227,6 +227,16 @@ public class InvestigationRunner {
               choice, rendered.type().name(), chat.categories()));
     }
     return record(store, latest, rendered, result, thread, fork, outputs, Optional.empty());
+  }
+
+  private Optional<KnowledgeVersion> knowledge(BoardBaseDbo board, Conversation chat,
+      RenderedPrompt rendered) throws IOException {
+    if (chat.header().privateChat() || chat.discovering()
+        || chat.latest().orElseThrow().message().kind() != Kind.CHAT || memories.disabled(board)) {
+      return Optional.empty();
+    }
+    return Optional.of(rendered.contextRevision().isPresent()
+        ? memories.revision(board, rendered.contextRevision().get()) : memories.current(board));
   }
 
   private UUID record(InvestigationStore store, Conversation.Turn latest, RenderedPrompt rendered,

@@ -212,7 +212,7 @@ class UiDemoApplicationTest {
         .filter(item -> item.title().equals("Ready for RC · Awaiting results")).findFirst()
         .orElseThrow();
     mvc.perform(get(path + sample.id())).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Product knowledge reviewed 2/4")))
+        .andExpect(content().string(containsString("Knowledge reviewed 2/4")))
         .andExpect(content().string(containsString("Saved board filters")))
         .andExpect(content().string(containsString("Keep focus on Clear")))
         .andExpect(content().string(containsString("3m 0s")))

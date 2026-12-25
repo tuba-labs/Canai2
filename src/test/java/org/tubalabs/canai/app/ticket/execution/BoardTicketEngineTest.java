@@ -126,6 +126,7 @@ import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.knowledge.usage.EntryVersionDbo;
 import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
 import org.tubalabs.canai.board.knowledge.usage.VersionStatistics;
+import org.tubalabs.canai.board.memories.EntryDecision;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.memories.MemoryReview;
@@ -953,6 +954,62 @@ class BoardTicketEngineTest {
     verify(merges, never()).publish(any(), any(), any(), any());
     verify(merges, never()).confirm(any(), any(), any(), any());
     verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
+  }
+
+  @Test
+  void mixedKnowledgeReplyPublishesOnlyLessonWritesAndRetainsHistory() throws IOException {
+    doCallRealMethod().when(contracts).forRequest(any(), any(), any());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final MemorySuggestionService reviews = memories.suggestionsForBoard(board);
+    final MemoryDbo product = memories.forBoard(board).createProduct("Legacy region",
+        List.of("Regions"), "Select the local region.");
+    final LessonDbo lesson = memories.lessonsForBoard(board).create("Legacy cache",
+        "Force a local cache miss.", List.of("Regions"), Optional.empty());
+    final LessonDbo updated = memories.lessonsForBoard(board).create("Regions",
+        "Old check", List.of("Regions"), Optional.empty());
+    final ObjectNode reply = (ObjectNode) new ObjectMapper().readTree(SUPPORTED);
+    reply.put("outcome", "no_changes");
+    reply.remove("report");
+    reply.withArray("proposedProductKnowledge").addObject().put("operation", "remove")
+        .put("entryId", product.entryId().toString()).put("change", "Tenant selects region.")
+        .put("reason", "Local selection was retired.").put("evidence", "Updated brief, rule 2");
+    reply.withArray("lessons").addObject().put("operation", "remove")
+        .put("entryId", lesson.entryId().toString()).put("change", "The cache was removed.")
+        .put("reason", "Misses cannot occur.").put("evidence", "No client cache in region API.");
+    reply.withArray("lessons").addObject().put("operation", "update")
+        .put("entryId", updated.entryId().toString()).put("category", "Regions")
+        .put("summary", "Verify lookup").put("content", "Check the tenant response.")
+        .put("evidence", "Tenant API now returns the region.")
+        .put("repositoryRelevance", "The registry is shared.");
+    when(harness.start(any())).thenReturn(completed(reply.toString()));
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    final MemorySuggestionService reopened = new BoardMemoryManager(boards)
+        .suggestionsForBoard(board);
+    assertThat(reopened.snapshot().products()).containsOnlyKeys(product.entryId());
+    assertThat(reopened.snapshot().lessons()).hasSize(3).containsEntry(lesson.entryId(), lesson);
+    assertThat(reopened.snapshot().lessons().get(updated.entryId()).content())
+        .isEqualTo("Check the tenant response.");
+    assertThat(reopened.pending(id)).hasSize(3);
+    final List<MemoryReview> removals = reopened.pending(id).stream()
+        .filter(review -> review.suggestion().removal()).toList();
+    assertThat(removals).hasSize(2);
+    final UUID exchange = removals.getFirst().suggestion().origin().orElseThrow().exchange();
+    final String revision = store.prompts().find(id, exchange).orElseThrow()
+        .contextRevision().orElseThrow();
+    reopened.decide(new EntryDecision(removals.getLast().suggestion().id(),
+        EntryDecision.Action.REMOVE, lesson.revision().toString(), Optional.of(id),
+        Optional.empty()), store);
+    assertThat(reopened.snapshot().lessons()).doesNotContainKey(lesson.entryId());
+    assertThat(reopened.snapshot().products()).containsOnlyKeys(product.entryId());
+    reopened.reject(removals.getFirst().suggestion().id(), Optional.of(id));
+    assertThat(reopened.pending(id)).hasSize(1);
+    assertThat(reopened.history()).hasSize(2);
+    assertThat(memories.revision(board, revision).snapshot().lessons())
+        .containsEntry(lesson.entryId(), lesson);
+    assertThat(store.promptResponses().find(id, exchange).orElseThrow().message())
+        .contains("Misses cannot occur.");
   }
 
   @Test

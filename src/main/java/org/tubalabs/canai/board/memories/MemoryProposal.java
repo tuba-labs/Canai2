@@ -10,9 +10,11 @@ import org.tubalabs.canai.tools.PortableFilename;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "operation")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = MemoryProposal.Create.class, name = "create"),
-    @JsonSubTypes.Type(value = MemoryProposal.Update.class, name = "update")
+    @JsonSubTypes.Type(value = MemoryProposal.Update.class, name = "update"),
+    @JsonSubTypes.Type(value = EntryProposal.class, name = "review")
 })
-public sealed interface MemoryProposal {
+public sealed interface MemoryProposal
+    permits MemoryProposal.Create, MemoryProposal.Update, EntryProposal {
   String filename();
 
   String content();
@@ -20,6 +22,7 @@ public sealed interface MemoryProposal {
   default void validateAssignment(MemoryService approved) {
     validateCategories();
     switch (this) {
+      case EntryProposal ignored -> throw new IllegalArgumentException("Use individual review.");
       case Create create -> MemoryCategoryName.single(create.categories());
       case Update update -> {
         final List<String> current = approved.find(filename()).map(MemoryDbo::category)
@@ -32,6 +35,7 @@ public sealed interface MemoryProposal {
 
   default void validateCategories() {
     switch (this) {
+      case EntryProposal ignored -> throw new IllegalArgumentException("Use individual review.");
       case Create create -> MemoryCategoryName.keys(create.categories());
       case Update update -> MemoryCategoryName.validateChanges(
           update.addCategories(), update.removeCategories());

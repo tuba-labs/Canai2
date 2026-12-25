@@ -12,8 +12,8 @@ import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
 import org.tubalabs.canai.board.knowledge.KnowledgeHistory;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgePlan;
-import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.knowledge.audit.AuditEntry;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
@@ -24,7 +24,15 @@ record KnowledgePublisher(MemorySuggestionFiles files, RepositoryMemoryService a
     approved.requireWritable();
     history.checkLessons(batch);
     batch.legacy().forEach(proposal -> proposal.validateAssignment(approved));
-    return batch.resolve(KnowledgeSnapshot.of(approved, history.lessons()));
+    final KnowledgePlan plan = batch.resolve(approved.cache().snapshot());
+    final List<EntryProposal> removals = plan.removals();
+    for (final MemorySuggestionDbo item : approved.cache().reviews().pending()) {
+      if (item.removal() && plan.targets().contains(item.entryId())
+          || removals.stream().anyMatch(entry -> entry.conflicts(item))) {
+        throw new KnowledgeConflict("Conflicting pending knowledge proposal " + item.entryId());
+      }
+    }
+    return plan;
   }
 
   KnowledgeHistory history() {
@@ -89,6 +97,18 @@ record KnowledgePublisher(MemorySuggestionFiles files, RepositoryMemoryService a
         files.save(suggestion);
         reviews.add(suggestion);
       }
+    }
+    for (final EntryProposal removal : plan.removals()) {
+      final AuditEntry original = removal.original().orElseThrow();
+      final String key = origin.exchange() + ":remove:" + original.id();
+      final UUID id = UUID.nameUUIDFromBytes(key.getBytes(UTF_8));
+      sequence = Math.incrementExact(sequence);
+      final MemorySuggestionDbo suggestion = new MemorySuggestionDbo(id, sequence,
+          Optional.of(origin.ticketId()), removal, Optional.empty(), Optional.empty(),
+          Optional.of(origin), Optional.of(original.summary()), original.id(), !original.product(),
+          Optional.empty());
+      files.save(suggestion);
+      reviews.add(suggestion);
     }
     return reviews;
   }

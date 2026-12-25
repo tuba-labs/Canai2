@@ -4,7 +4,7 @@ import { investigationMode, planReview } from "./investigation-yolo.js";
 import { investigationPost } from "./investigation-post.js";
 import { chatAttempt, draftTarget, finishedDuringDraft } from "./investigation-draft.js";
 import { bindCategory, categoryRequest } from "./investigation-category.js";
-import { knowledgeRequest, syncKnowledgeReview } from "./investigation-knowledge.js";
+import { entryReview, knowledgeRequest, syncKnowledgeReview } from "./investigation-knowledge.js";
 import { restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
 import { investigationExpertise } from "./investigation-expertise.js";
@@ -158,7 +158,7 @@ function reconcile(action, conflict) {
 
 async function post(action, data, report, progressOptions) {
   if (posting || refreshing || (!warning.hidden && action !== "stop") || !chat
-      || (running() && !["stop", "steer", "knowledge", "category"].includes(action))) {
+      || (running() && !["stop", "steer", "knowledge", "knowledge/decision", "category"].includes(action))) {
     return false;
   }
   const before = chat.revision;
@@ -624,8 +624,11 @@ function show(next) {
             (turn.categoryChange.action === "EDIT" || page.dataset.knowledge === "true")) {
           answer.append(categoryRequest(turn, post));
         }
-        if (turn.saveRequest && !chat.archived && page.dataset.knowledge === "true") {
-          answer.append(knowledgeRequest(turn, post));
+        if (!chat.archived && page.dataset.knowledge === "true") {
+          if (turn.saveRequest) answer.append(knowledgeRequest(turn, post));
+          for (const item of turn.knowledgeReviews ?? []) {
+            answer.append(entryReview(turn.exchange, item, post));
+          }
         }
       } else if (turn === latest && chat.planDigest && !chat.archived) {
         answer.append(planReview(page, chat, post, planFeedback));

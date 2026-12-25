@@ -17,8 +17,9 @@ public record KnowledgeHistory(List<MemorySuggestionDbo> reviews, List<LessonDbo
 
   public void checkLessons(KnowledgeBatch batch) {
     for (final KnowledgeChange change : batch.lessons()) {
-      if (reviews.stream().filter(KnowledgeHistory::rejected)
-          .anyMatch(review -> matches(change.content(), review.proposal().content()))) {
+      if (change instanceof KnowledgeChange.Write write
+          && reviews.stream().filter(KnowledgeHistory::rejected)
+          .anyMatch(review -> matches(write.content(), review.proposal().content()))) {
         throw new KnowledgeConflict("A rejected Product knowledge proposal cannot be a Lesson.");
       }
     }
@@ -26,7 +27,8 @@ public record KnowledgeHistory(List<MemorySuggestionDbo> reviews, List<LessonDbo
 
   public boolean submitted(TicketId ticket, KnowledgePlan.Product item) {
     final MemoryProposal proposal = item.proposal();
-    return reviews.stream().filter(review -> review.ticket().filter(ticket::equals).isPresent())
+    return reviews.stream().filter(review -> !review.removal())
+        .filter(review -> review.ticket().filter(ticket::equals).isPresent())
         .anyMatch(review -> review.proposal().equals(proposal)
             || (item.summary().isPresent()
                 && matches(review.proposal().content(), proposal.content())
@@ -34,7 +36,8 @@ public record KnowledgeHistory(List<MemorySuggestionDbo> reviews, List<LessonDbo
   }
 
   private static boolean rejected(MemorySuggestionDbo review) {
-    return !review.lesson() && review.decision().map(MemorySuggestionDbo.Decision::outcome)
+    return !review.lesson() && !review.removal()
+        && review.decision().map(MemorySuggestionDbo.Decision::outcome)
         .filter(Outcome.REJECTED::equals).isPresent();
   }
 

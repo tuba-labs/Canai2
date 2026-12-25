@@ -31,9 +31,9 @@
   <section id="memory-proposals" class="settings-group"
            th:if="${productCounts != null or knowledgeError != null}">
     <h2 th:if="${productCounts != null}"
-        th:text="|Product knowledge reviewed ${productCounts.reviewed}/${productCounts.total}|"></h2>
+        th:text="|Knowledge reviewed ${productCounts.reviewed}/${productCounts.total}|"></h2>
     <p class="settings-note" th:if="${productCounts?.total > 0}">
-      Review is optional. Only accepted suggestions change Product knowledge.
+      Review is optional. Each removal requires your confirmation.
       <a th:href="@{/r/{id}/knowledge/history(id=${board.id})}">Review history</a>
     </p>
     <p class="ticket-notice" role="status" th:if="${knowledgeNotice != null}" th:text="${knowledgeNotice}"></p>

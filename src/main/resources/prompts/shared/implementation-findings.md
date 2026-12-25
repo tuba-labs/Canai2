@@ -12,10 +12,10 @@ Never infer a broader requirement from a specific decision without supporting ev
   make it useful. Skip it if the evidence or practical benefit is unclear.
   Exclude API descriptions, data structures, existing workflows, readily discoverable
   code behaviour, routine troubleshooting and generic advice, even in combination.
-  Canai publishes Lessons automatically. Never recast a rejected product proposal as a Lesson.
+  Canai automatically publishes Lesson creations and updates.
+  Never recast a rejected product proposal as a Lesson.
 
-Check for duplicates in the context and search MCP when available. Prefer updating an
-existing entry of the same kind by `entryId` with complete replacement text. Give each
-entry exactly one `category`, preferably an existing name from list_categories.
+Check for duplicates in the context and search MCP when available. Give each
+creation or update exactly one `category`, preferably an existing name from list_categories.
 Keep its category unless misplaced. Submit suggestions in the reply and leave catalog
 edits to Canai.

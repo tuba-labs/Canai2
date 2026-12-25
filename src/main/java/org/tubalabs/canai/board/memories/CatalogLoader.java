@@ -6,10 +6,14 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
+import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Publication;
 
 /** Assemble the complete replacement before publishing any recovered exchanges. */
+@Slf4j
 record CatalogLoader(MemoryFiles products, MemorySuggestionFiles suggestions) {
   MemoryCache load(List<KnowledgePublicationDbo> recovered) throws IOException {
     final KnowledgeFiles knowledge = suggestions.knowledge();
@@ -21,6 +25,14 @@ record CatalogLoader(MemoryFiles products, MemorySuggestionFiles suggestions) {
     MemoryCache replacement = read(knowledge.lessons(publications), publications, reviews);
     if (products.removals().recover(replacement)) {
       replacement = read(knowledge.lessons(publications), publications, reviews);
+    }
+    if (!recovered.isEmpty()) {
+      final Set<UUID> blocked = RecoveryConflicts.check(replacement, recovered);
+      if (!blocked.isEmpty()) {
+        log.warn("Deferred knowledge publications with conflicting removals: {}", blocked);
+        return load(recovered.stream()
+            .filter(item -> !blocked.contains(item.origin().exchange())).toList());
+      }
     }
     for (final KnowledgePublicationDbo publication : recovered) {
       knowledge.publish(publication);

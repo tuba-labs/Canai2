@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.Builder;
 import lombok.NonNull;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.ticket.TicketId;
 
@@ -46,12 +47,23 @@ public record MemorySuggestionDbo(
     if (origin.isPresent() && ticket.filter(origin.orElseThrow().ticketId()::equals).isEmpty()) {
       throw new IllegalArgumentException("The review must belong to the originating ticket.");
     }
-    if (lesson && (!(proposal instanceof MemoryProposal.Create) || ticket.isPresent())) {
+    if (proposal instanceof EntryProposal entry) {
+      if (entry.original().isPresent() && (!entry.original().get().id().equals(entryId)
+          || entry.original().get().product() == lesson)
+          || entry.chatExchange().isPresent() == ticket.isPresent() || publication.isPresent()) {
+        throw new IllegalArgumentException("Invalid review identity.");
+      }
+    } else if (lesson && (!(proposal instanceof MemoryProposal.Create) || ticket.isPresent())) {
       throw new IllegalArgumentException("Expected a new Lesson from an investigation.");
     }
     if (sequence < 1) {
       throw new IllegalArgumentException("A suggestion needs an arrival sequence.");
     }
+  }
+
+  public boolean removal() {
+    return proposal instanceof EntryProposal entry
+        && entry.change() instanceof KnowledgeChange.Remove;
   }
 
   public String displaySummary() {

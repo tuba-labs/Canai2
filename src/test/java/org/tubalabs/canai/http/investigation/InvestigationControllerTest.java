@@ -121,6 +121,8 @@ import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.memories.MemorySuggestionDbo;
+import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -1199,7 +1201,7 @@ class InvestigationControllerTest {
       throws Exception {
     final Pending first = discussion(mvc, "Export this café discussion and sample bytes.");
     assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
-    assertThat(first.request().prompt()).contains("investigation-chat-v7", "download links")
+    assertThat(first.request().prompt()).contains("investigation-chat-v8", "download links")
         .doesNotContain("base64", "inline files");
     first.complete("""
         {"answer":"Attached both.","files":[{"name":"notes.txt","format":"DISCUSSION"},
@@ -1232,7 +1234,7 @@ class InvestigationControllerTest {
         .andExpect(status().isNotFound());
     final Pending next = discussion(mvc, "Check ${attachment:" + file + "}");
     assertThat(next.request().prompt()).contains("notes.txt", "download links", file.toString(),
-        "investigation-chat-v7").doesNotContain("User: Export this", "base64");
+        "investigation-chat-v8").doesNotContain("User: Export this", "base64");
     next.complete(ANSWER, thread);
     room.archive(finished().revision());
     mvc.perform(get(download)).andExpect(status().isOk()).andExpect(content().bytes(expected));
@@ -1636,7 +1638,7 @@ class InvestigationControllerTest {
         .andExpect(status().isAccepted());
     final Pending follow = pending.poll(5, TimeUnit.SECONDS);
     assertThat(follow.request().prompt()).contains("Check layout.", "categoryChange",
-        "category-discussion-v7", "fileId").doesNotContain("base64");
+        "category-discussion-v8", "fileId").doesNotContain("base64");
     follow.complete("""
         {"answer":"One category can cover spacing and navigation.",
         "files":[{"name":"review.txt","format":"DISCUSSION"}],"categoryChange":{
@@ -1742,6 +1744,80 @@ class InvestigationControllerTest {
     assertThat(catalog.categoryColors().get("LAYOUT").rgb()).isEqualTo("#236afe");
     assertThat(catalog.categoryInstructions(List.of("Layout")).getFirst().markdown())
         .isEqualTo("Review gutters.");
+  }
+
+  @Test
+  void reviewsIndividualRemovalsInChatAndKnowledge(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories) throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    final MemoryDbo product = catalog.createProduct("Weekly digest schedule", List.of("Reports"),
+        "Send a weekly digest every Friday. Include all open requests in the digest.");
+    final LessonService lessons = memories.lessonsForBoard(board);
+    final LessonDbo lesson = lessons.create("Check the digest timer",
+        "Advance the test clock to Friday before checking the queue.", List.of("Testing"),
+        Optional.empty());
+    final LessonDbo edited = lessons.create("Check delivery", "Read the digest.",
+        List.of("Testing"), Optional.empty());
+    final Pending turn = discussion(mvc, "Review the switch to instant notifications.");
+    turn.complete("""
+        {"answer":"Instant notifications replace the weekly digest.",
+         "proposedProductKnowledge":[
+           {"operation":"remove","entryId":"%s","change":"Alerts now arrive immediately.",
+            "reason":"The weekly digest was retired.",
+            "evidence":"The revised brief says to stop sending the Friday digest."},
+           {"operation":"create","summary":"Instant alerts","category":"Reports",
+            "content":"Send each request immediately.","quote":"Send immediately.",
+            "source":"Revised brief","justification":"Batching would delay alerts."}],
+         "lessons":[
+           {"operation":"remove","entryId":"%s","change":"The timer was removed.",
+            "reason":"Delivery no longer depends on a scheduled job.",
+            "evidence":"The notification service now sends on each request."},
+           {"operation":"update","entryId":"%s","summary":"Verify delivery",
+            "content":"Check each notification.","category":"Testing",
+            "evidence":"Batch assertions missed duplicate alerts.",
+            "repositoryRelevance":"Delivery is now per request."}]}
+        """.formatted(product.entryId(), lesson.entryId(), edited.entryId()), thread);
+    final UUID exchange = finished().lastAnswer().orElseThrow().id();
+    final MemorySuggestionService queue = memories.suggestionsForBoard(board);
+    final List<MemorySuggestionDbo> pending = queue.pendingChat(exchange);
+    assertThat(pending).hasSize(4);
+    assertThat(lessons.find(lesson.entryId())).contains(lesson);
+    assertThat(catalog.getMemories()).containsExactly(product);
+    final String proposals = "/r/" + board.id() + "/knowledge/proposals";
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.history[0].knowledgeReviews[0].proposal.original.body")
+            .value(product.memory()))
+        .andExpect(jsonPath("$.history[0].knowledgeReviews[2].proposal.change.operation")
+            .value("remove"))
+        .andExpect(jsonPath("$.history[0].knowledgeReviews[2].proposal.change.evidence")
+            .value("The notification service now sends on each request."));
+    mvc.perform(get(proposals).session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Remove Product knowledge")))
+        .andExpect(content().string(containsString("Confirm removal")))
+        .andExpect(content().string(containsString(product.memory())))
+        .andExpect(content().string(containsString("The weekly digest was retired.")))
+        .andExpect(content().string(containsString("stop sending the Friday digest.")));
+    final String decision = path + "/knowledge/decision";
+    mvc.perform(post(decision).session(session).header("X-Canai-Token", token)
+        .param("exchange", exchange.toString()).param("proposal", pending.get(2).id().toString())
+        .param("action", "REJECT").param("expected", lesson.revision().toString()))
+        .andExpect(status().isNoContent());
+    assertThat(lessons.find(lesson.entryId())).contains(lesson);
+    assertThat(queue.pendingChat(exchange)).hasSize(3);
+    mvc.perform(post(proposals + "/" + pending.getFirst().id() + "/remove")
+        .session(session).param("token", token).param("revision", product.revision()))
+        .andExpect(redirectedUrl(proposals));
+    assertThat(catalog.getMemories()).isEmpty();
+    assertThat(queue.pendingChat(exchange)).hasSize(2);
+    mvc.perform(post(decision).session(session).header("X-Canai-Token", token)
+        .param("exchange", exchange.toString()).param("proposal", pending.getLast().id().toString())
+        .param("action", "REPLACE").param("expected", edited.revision().toString()))
+        .andExpect(status().isNoContent());
+    assertThat(lessons.find(edited.entryId()).orElseThrow().content())
+        .isEqualTo("Check each notification.");
+    mvc.perform(get("/r/" + board.id() + "/knowledge/history").session(session))
+        .andExpect(status().isOk()).andExpect(content().string(containsString(product.memory())))
+        .andExpect(content().string(containsString("Remove Lesson")));
   }
 
   @Test
@@ -2914,7 +2990,7 @@ class InvestigationControllerTest {
     assertThat(body(mvc.perform(get(home)).andReturn())).contains("data-suggestions=\"0\"");
     assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
     assertThat(question(mvc, "Back to the code")).contains("End the interview",
-        "## Final reply (investigation-chat-v7)").doesNotContain("investigation-interview-v1");
+        "## Final reply (investigation-chat-v8)").doesNotContain("investigation-interview-v1");
   }
 
   @Test
@@ -3105,7 +3181,7 @@ class InvestigationControllerTest {
     assertThat(reopened.list().getFirst().ongoingInterview()).isFalse();
     room.change(saved.revision(), saved.header().title(), false);
     assertThat(question(mvc, "Explain the filters")).contains("End the interview",
-        "## Final reply (investigation-chat-v7)").doesNotContain("investigation-interview-v1");
+        "## Final reply (investigation-chat-v8)").doesNotContain("investigation-interview-v1");
     interview(mvc, "SINGLE", "Export visible columns").complete("""
         {"answer":"Visible columns.","questions":["Which format?"]}
         """, thread);
@@ -3581,7 +3657,7 @@ class InvestigationControllerTest {
         .param("answer", "Visible")).andExpect(status().isConflict());
     assertThat(pending).isEmpty();
     assertThat(question(mvc, "Explain the filters")).contains("End the interview",
-        "## Final reply (investigation-chat-v7)").doesNotContain("investigation-interview-v1");
+        "## Final reply (investigation-chat-v8)").doesNotContain("investigation-interview-v1");
   }
 
   private Pending interview(MockMvc mvc, String step, String... values) throws Exception {

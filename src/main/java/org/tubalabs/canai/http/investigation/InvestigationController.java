@@ -73,6 +73,7 @@ import org.tubalabs.canai.board.memories.CategoryApplication;
 import org.tubalabs.canai.board.memories.CategoryDecisionDbo;
 import org.tubalabs.canai.board.memories.CategoryDiscussion;
 import org.tubalabs.canai.board.memories.CategoryPreview;
+import org.tubalabs.canai.board.memories.EntryDecision;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge.Target;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.memories.MemoryService;
@@ -559,6 +560,16 @@ class InvestigationController {
     final KnowledgeRequest request = access.room(board, key).read().request(exchange)
         .saveRequest().orElseThrow();
     return memories.investigation(board).targets(request.kind());
+  }
+
+  @PostMapping("/{key}/knowledge/decision")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void reviewEntry(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam UUID exchange, @RequestParam UUID proposal,
+      @RequestParam EntryDecision.Action action, @RequestParam String expected) throws IOException {
+    final EntryDecision decision = new EntryDecision(proposal, action, expected,
+        Optional.empty(), Optional.of(exchange));
+    access.room(board, key).decide(decision, memories.investigation(board));
   }
 
   @PostMapping("/{key}/knowledge")

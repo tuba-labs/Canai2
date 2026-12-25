@@ -150,12 +150,21 @@ public sealed interface PromptReply {
                 @JsonIgnoreProperties({"quote", "source", "justification", "evidence",
                     "repositoryRelevance"}) KnowledgeRequest saveRequest,
                 CategoryChange categoryChange, List<AnswerFile> files,
-                List<Proposal> tickets, Plan plan) implements PromptReply {
+                List<Proposal> tickets, Plan plan,
+                List<KnowledgeChange> proposedProductKnowledge,
+                List<KnowledgeChange> lessons) implements PromptReply {
     public Answer(String answer) {
-      this(answer, null, null, List.of(), List.of(), null);
+      this(answer, null, null, List.of(), List.of(), null, List.of(), List.of());
     }
 
     public Answer {
+      proposedProductKnowledge = proposedProductKnowledge == null ? List.of()
+          : List.copyOf(proposedProductKnowledge);
+      lessons = lessons == null ? List.of() : List.copyOf(lessons);
+      KnowledgeChange.validateBatch(proposedProductKnowledge, lessons);
+      if (saveRequest != null && (!proposedProductKnowledge.isEmpty() || !lessons.isEmpty())) {
+        throw new IllegalArgumentException("Use the arrays for multiple knowledge requests.");
+      }
       answer = answer == null ? "" : answer;
       tickets = tickets == null ? List.of() : new Proposals(tickets).tickets();
       files = files == null ? List.of() : List.copyOf(files);

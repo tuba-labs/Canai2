@@ -3,6 +3,7 @@ package org.tubalabs.canai.http.knowledge;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +19,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.memories.EntryDecision;
 import org.tubalabs.canai.board.memories.MemoryReview.Edit;
 import org.tubalabs.canai.board.memories.MemoryReview.Mode;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
@@ -35,6 +38,7 @@ class ReviewController {
   private final KnowledgePage page;
   private final ReviewPage reviews;
   private final BoardMemoryManager knowledge;
+  private final BoardTicketManager tickets;
 
   @GetMapping("/proposals")
   ModelAndView proposed(@PathVariable("id") String id, HttpSession session) throws IOException {
@@ -46,7 +50,7 @@ class ReviewController {
     return reviews.history(page.board(id), session);
   }
 
-  @PostMapping("/proposals/{proposal}/{action:accept|reject}")
+  @PostMapping("/proposals/{proposal}/{action:accept|reject|remove|replace|create}")
   ModelAndView review(@PathVariable("id") String id, @PathVariable("proposal") UUID proposal,
       @PathVariable("action") String action, HttpSession session, RedirectAttributes redirect,
       @RequestHeader(name = "X-Canai-Form", defaultValue = "") String guarded,
@@ -68,9 +72,17 @@ class ReviewController {
       if (action.equals("accept")) {
         suggestions.accept(proposal, ticket, revision, edit);
         redirect.addFlashAttribute("knowledgeNotice", "Entry accepted.");
-      } else {
+      } else if (action.equals("reject")) {
         suggestions.reject(proposal, ticket);
         redirect.addFlashAttribute("knowledgeNotice", "Suggestion rejected.");
+      } else {
+        knowledge.requireEnabled(board);
+        final EntryDecision.Action operation = EntryDecision.Action.valueOf(
+            action.toUpperCase(Locale.ROOT));
+        suggestions.decide(new EntryDecision(proposal, operation, revision, ticket,
+            Optional.empty()), tickets.forBoard(board));
+        redirect.addFlashAttribute("knowledgeNotice", action.equals("remove")
+            ? "Entry removed." : "Entry saved.");
       }
       return new ModelAndView(destination);
     } catch (final MemoryReviewConflict e) {

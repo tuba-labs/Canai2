@@ -31,6 +31,7 @@ function submissionMessage(action, body) {
     messages: "Sending message…", steer: "Sending message…",
     draft: "Requesting drafts…", retry: "Requesting retry…", stop: "Stopping investigation…",
     compact: "Requesting compaction…", review: "Submitting review…",
+    "knowledge/decision": "Saving knowledge decision...",
     category: "Saving category decision…", knowledge: "Saving knowledge decision…",
     trash: "Deleting investigation…", update: "Updating investigation…"
   }[action];
@@ -82,7 +83,7 @@ export function investigationPost(page, revision, error, reconcile) {
       console.warn("Investigation submission rejected", response.status, Date.now() - start, "ms");
       if (response.status === 409 && !restart) {
         const reason = await rejection(response);
-        if (action === "category") report(reason);
+        if (action === "category" || action === "knowledge/decision") report(reason);
         reconcile(action, { revision: submitted, reason });
         return false;
       }

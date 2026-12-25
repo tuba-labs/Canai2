@@ -356,7 +356,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final List<PromptType> types = List.of(PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME);
     for (final PromptType type : types) {
-      assertThat(prompts.render(type, input).text()).contains("implementation-v15", "testingCommit",
+      assertThat(prompts.render(type, input).text()).contains("implementation-v17", "testingCommit",
           "acquire_resource_lease", "verification", "report_test_timings", "timed failures",
           "surefire").doesNotContain("goalResults", "## AI tests");
     }
@@ -373,7 +373,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           .doesNotContain("\"whip\"");
       settings = settings.toBuilder().showWhip(true).build();
       assertThat(List.of(app, board)).allSatisfy(text -> assertThat(text)
-          .containsOnlyOnce("## AI tests").contains("implementation-v16", "goalResults",
+          .containsOnlyOnce("## AI tests").contains("implementation-v18", "goalResults",
               "git push origin", "testingCommit",
               goal.toString(), "Open ${ticket}", "UNABLE_TO_TEST", "acquire_resource_lease",
               "report_test_timings").doesNotContain("publish_testing", "refresh_testing"));
@@ -392,7 +392,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         Optional.of("c".repeat(40))).toBuilder().publicationIteration(Optional.of(1)).build());
     final RenderedPrompt recovery = prompts.render(PromptType.IMPLEMENTATION_RESUME,
         new PromptInput.Saved(ticket.id()));
-    assertThat(recovery.text()).contains("implementation-v16", "check remote history",
+    assertThat(recovery.text()).contains("implementation-v18", "check remote history",
         "git push origin", "testingCommit", "goalResults");
   }
 
@@ -711,7 +711,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final String resume = prompts.render(PromptType.IMPLEMENTATION_RESUME,
         new PromptInput.Saved(ticket.id())).text();
     assertThat(List.of(first, resume)).allSatisfy(text -> assertThat(text.replaceAll("\\s+", " "))
-        .contains("implementation-v15", "proposedProductKnowledge", "lessons", "human review",
+        .contains("implementation-v17", "proposedProductKnowledge", "lessons", "human review",
             "report.excitement", "UNEXCITING", "AVERAGE", "EXCITING", "bug fixes",
             "exactly one `category`", "list_categories",
             "each check or command, its result and scope", "remaining verification gaps",
@@ -721,7 +721,10 @@ class BoardPromptServiceTest extends BoardPromptFixture {
             "dark-theme verification screenshots and video for the development blog",
             "Check for duplicates", "Lessons are advisory",
             "explicit human instructions", "rejected product proposal", "search MCP",
-            "entryId", "complete replacement", "empty arrays", "leave catalog edits to Canai")
+            "entryId", "complete replacement", "empty arrays", "leave catalog edits to Canai",
+            "only when the entire entry is obsolete", "intentional requirements change",
+            "Code disagreement alone may be a regression", "individual human confirmation",
+            "why the conditions that made the advice useful no longer apply")
         .doesNotContain("proposedMemories", "proposedTestableGoals", "addCategories",
             "removeCategories"));
     assertThat(next).startsWith(first.substring(0, first.indexOf(ticket.id().value())));
