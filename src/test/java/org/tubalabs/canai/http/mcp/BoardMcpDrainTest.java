@@ -31,6 +31,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -170,13 +171,58 @@ class BoardMcpDrainTest {
   }
 
   @Test
-  void importsFreshCaseTimesOnTheManagedConnectionWithoutGoalEvidence(@Autowired MockMvc mvc,
+  void advertisesAndAcceptsNumberedTimingBatches(@Autowired MockMvc mvc,
       @Autowired BoardMcpAccess access, @TempDir Path workspace) throws Exception {
     final String tool = "report_test_timings";
-    final TicketPromptRequestDbo attempt = new TicketPromptRequestDbo(
+    final TicketPromptRequestDbo attempt = timingAttempt();
+    try (final McpConnection connection = access.connectWorkspace(board, attempt, workspace,
+        Duration.ofMinutes(1)).orElseThrow()) {
+      final String token = connection.token();
+      final JsonNode tools = JSON.readTree(mvc.perform(request("tools/list", "{}")
+          .header("Authorization", "Bearer " + token))
+          .andReturn().getResponse().getContentAsByteArray()).at("/result/tools");
+      final JsonNode definition = tools.valueStream()
+          .filter(entry -> tool.equals(entry.path("name").asText())).findFirst().orElseThrow();
+      assertThat(definition.path("description").asText().replaceAll("\\s+", " "))
+          .contains("action=\"begin\" immediately before", "run=1", "increment per invocation",
+              "same run and batch for delivery retries", "even on failure", "action=\"surefire\"",
+              "fresh Surefire XML from this run only", "Never transcribe", "action=\"cases\"",
+              "qualified suite and method IDs without arguments", "100 cases", "batch=1",
+              "more=true on all but the last", "fast passes", "measured zero", "timed failures",
+              "Omit skipped, reused and untimed tests");
+      assertThat(definition.at("/inputSchema/properties/cases/maxItems").asInt()).isEqualTo(100);
+      final List<Map<String, Object>> cases = IntStream.range(0, 100).mapToObj(index ->
+          Map.<String, Object>of("suite", "demo.Cache", "test", "load" + index,
+              "seconds", 0, "outcome", "passed")).toList();
+      assertThat(call(mvc, token, tool, Map.of("action", "begin", "run", 1))
+          .at("/content/0/text").asText()).isEqualTo("STARTED");
+      final Map<String, Object> first = Map.of("action", "cases", "run", 1, "batch", 1,
+          "more", true, "cases", cases);
+      assertThat(call(mvc, token, tool, first).at("/content/0/text").asText())
+          .isEqualTo("NEXT_BATCH 2");
+      final Map<String, Object> failure = Map.of("suite", "demo.Cache", "test", "miss",
+          "seconds", 0.001, "outcome", "failed");
+      assertThat(call(mvc, token, tool, Map.of("action", "cases", "run", 1, "batch", 2,
+          "cases", List.of(failure))).at("/content/0/text").asText()).isEqualTo("MEASURED 101");
+      final TestRanking ranking = new TestRanking();
+      ranking.read(runtime.resolve("board-usage").resolve(board.id()), attempt.id());
+      assertThat(ranking.partial).isFalse();
+      assertThat(ranking.rows()).hasSize(101).contains(new Row("demo.Cache#miss", 1, 1, 1, 1));
+    }
+  }
+
+  private TicketPromptRequestDbo timingAttempt() {
+    return new TicketPromptRequestDbo(
         new TicketId("CA-261222-ABC234"), UUID.randomUUID(), PromptType.IMPLEMENTATION,
         "## Final reply (implementation-v15)\n{}", new EngineChoice("fixture", null, null),
         OffsetDateTime.now(), Optional.empty());
+  }
+
+  @Test
+  void importsFreshCaseTimesOnTheManagedConnectionWithoutGoalEvidence(@Autowired MockMvc mvc,
+      @Autowired BoardMcpAccess access, @TempDir Path workspace) throws Exception {
+    final String tool = "report_test_timings";
+    final TicketPromptRequestDbo attempt = timingAttempt();
     try (final McpConnection connection = access.connectWorkspace(board, attempt, workspace,
         Duration.ofMinutes(1)).orElseThrow()) {
       final String list = mvc.perform(request("tools/list", "{}")

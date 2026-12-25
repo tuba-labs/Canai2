@@ -327,8 +327,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.IMPLEMENTATION_RESUME);
     for (final PromptType type : types) {
       assertThat(prompts.render(type, input).text()).contains("implementation-v17", "testingCommit",
-          "acquire_resource_lease", "verification", "report_test_timings", "timed failures",
-          "surefire").doesNotContain("goalResults", "## AI tests");
+          "acquire_resource_lease", "verification").doesNotContain("goalResults", "## AI tests");
     }
     store.tickets().saveTicket(ticket.toBuilder().aiTests(true).build());
     for (final PromptType type : types) {
@@ -367,7 +366,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
-  void addsLeaseInstructionsOnlyToManagedWriteStepsAcrossAllTemplateScopes() throws IOException {
+  void addsLeaseAndTimingGuidanceOnlyToManagedWritesAcrossTemplateScopes() throws IOException {
     final List<PromptType> writes = List.of(PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE, PromptType.MERGE_RESUME,
         PromptType.REVERT, PromptType.REVERT_RESUME);
@@ -375,7 +374,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         .sourceRef(Optional.of("a".repeat(40))).targetRef(Optional.of("b".repeat(40))).build());
     for (final PromptType type : PromptType.values()) {
       if (!writes.contains(type)) {
-        assertThat(catalog.instructions(type)).doesNotContain("resource_lease");
+        assertThat(catalog.instructions(type))
+            .doesNotContain("resource_lease", "report_test_timings");
         continue;
       }
       final String bundled = prompts.render(type, input).text();
@@ -385,10 +385,18 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       final String board = prompts.render(type, input).text();
       assertThat(app).contains("App override");
       assertThat(board).contains("Board override").doesNotContain("App override");
-      assertThat(List.of(bundled, app, board)).allSatisfy(text -> assertThat(text)
-          .containsOnlyOnce("acquire_resource_lease(reason)")
-          .containsOnlyOnce("release_resource_lease(leaseId)")
-          .contains("suspend progress", "Do not poll", "granted: true", "including on failure"));
+      assertThat(List.of(bundled, app, board)).allSatisfy(text -> {
+        assertThat(text).containsOnlyOnce("acquire_resource_lease(reason)")
+            .containsOnlyOnce("release_resource_lease(leaseId)")
+            .contains("suspend progress", "Do not poll", "granted: true", "including on failure")
+            .containsOnlyOnce("## Optional test timings").containsOnlyOnce("report_test_timings");
+        final String timings = text.split("## Optional test timings", 2)[1].split("\n\n", 2)[0];
+        assertThat(timings).isEqualToNormalizingWhitespace("""
+            For tests you already need to run, use `report_test_timings` when available to report
+            measured per-test durations, including failures. Never estimate durations or run extra
+            tests for statistics. Timing issues must never affect verification or publication.
+            """);
+      });
     }
   }
 

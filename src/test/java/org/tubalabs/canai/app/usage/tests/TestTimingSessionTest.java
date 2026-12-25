@@ -70,6 +70,7 @@ class TestTimingSessionTest {
     final Map<String, Object> pass = Map.of("suite", "demo.Api", "test", "loads",
         "seconds", 1, "outcome", "passed");
     final Batch batch = new Batch(1, false, List.of(pass, pass, pass, pass,
+        Map.of("suite", "foo/secret", "test", "test", "seconds", 4, "outcome", "passed"),
         Map.of("suite", "demo.Api", "test", "loads", "seconds", 6, "outcome", "failed"),
         Map.of("suite", "demo.Api", "test", "loads", "seconds", -1, "outcome", "passed")));
     assertThat(session.report(board, 1, "cases", batch)).isEqualTo("MEASURED 5 PARTIAL");
@@ -83,10 +84,12 @@ class TestTimingSessionTest {
     final Clock clock = Clock.fixed(Instant.ofEpochMilli(100), ZoneOffset.UTC);
     final TestTimingSession session = new TestTimingSession(attempt, workspace, clock);
     final Batch batch = new Batch(1, false, List.of(
-        Map.of("suite", "foo/secret", "test", "test", "seconds", 4, "outcome", "passed"),
         Map.of("suite", "tests.Api", "test", "quick", "seconds", 0.5, "outcome", "failed")));
     session.report(board, 1, "begin", null);
-    assertThat(session.report(board, 1, "cases", batch)).isEqualTo("MEASURED 1 PARTIAL");
+    assertThat(session.report(board, 1, "cases", batch)).isEqualTo("MEASURED 1");
+    final TestRanking completed = new TestRanking();
+    completed.read(board, attempt);
+    assertThat(completed.partial).isFalse();
     final TestTimingSession replay = new TestTimingSession(attempt, workspace, clock);
     assertThat(replay.report(board, 1, "begin", null)).isEqualTo("ALREADY_REPORTED");
     assertThat(replay.report(board, 1, "cases", batch)).isEqualTo("UNKNOWN_RUN");

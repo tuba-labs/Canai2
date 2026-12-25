@@ -1352,6 +1352,7 @@ class BoardTicketEngineTest {
       final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
       final TestTimingSession times = new TestTimingSession(exchange, request.workspace());
       assertThat(refresh(exchange)).startsWith("READY");
+      assertThat(times.report(home, 1, "surefire", null)).isEqualTo("UNKNOWN_RUN");
       times.report(home, 1, "begin", null);
       final Path reports = Files.createDirectories(
           request.workspace().resolve("target/surefire-reports"));
