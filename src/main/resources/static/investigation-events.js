@@ -88,7 +88,7 @@ export function watchInvestigation(board, chat, receive, options = {}) {
     disconnect();
     try {
       // Older workers only understand a string subscription and can replay stale history.
-      const channel = new SharedWorker(new URL("./investigation-worker.js?v=3", import.meta.url));
+      const channel = new SharedWorker(new URL("./investigation-worker.js?v=4", import.meta.url));
       worker = channel;
       channel.port.onmessage = ({ data }) => {
         if (worker !== channel) return;

@@ -75,8 +75,8 @@ class InvestigationEventsController {
       final int split = key.indexOf('/');
       if (live && split < 0 && key.indexOf(':') > 0 && !key.endsWith(":")) {
         try {
-          feeds.put(key, new DisplayFeed(tickets.changes(), admission,
-              views.subscribe(key, request.getContextPath())));
+          feeds.put(key, stream.display(key, new DisplayFeed(tickets.changes(), admission,
+              views.subscribe(key, request.getContextPath()))));
         } catch (final IOException | IllegalArgumentException | NoSuchElementException e) {
           missing.add(key);
         }

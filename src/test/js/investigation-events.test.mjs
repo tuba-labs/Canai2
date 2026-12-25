@@ -49,6 +49,19 @@ function browser() {
   return { tab, flush };
 }
 
+test("paused events stay on the matching board across a worker retry", () => {
+  const { tab, flush } = browser();
+  const board = tab({ key: "board:team", fresh: true });
+  const navigation = tab({ key: "nav:all", fresh: true });
+  flush().onerror();
+  const next = flush();
+  next.send("paused", "board:team", null, 0);
+  assert.deepEqual(board.messages.map(message => message.type), ["offline", "paused"]);
+  assert.deepEqual(navigation.messages.map(message => message.type), ["offline"]);
+  board.leave();
+  assert.deepEqual(flush().keys, ["nav:all"]);
+});
+
 test("eight tabs share one stream and get only their board's updates", () => {
   const { tab, flush } = browser();
   const keys = Array.from({ length: 8 }, (_, index) => "board-" + index + "/chat");

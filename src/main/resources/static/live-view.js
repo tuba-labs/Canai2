@@ -1,3 +1,5 @@
+import { showPaused } from "./board-updates.js";
+
 // Retire old ports and in-flight HTTP responses before accepting a new snapshot.
 export function watchView(key, receive) {
   let worker;
@@ -22,7 +24,7 @@ export function watchView(key, receive) {
     retire();
     if (paused || hidden || typeof SharedWorker !== "function") return;
     try {
-      const channel = new SharedWorker(new URL("./investigation-worker.js?v=3", import.meta.url));
+      const channel = new SharedWorker(new URL("./investigation-worker.js?v=4", import.meta.url));
       worker = channel;
       const fail = () => {
         if (worker !== channel) return;
@@ -37,6 +39,11 @@ export function watchView(key, receive) {
         clearTimeout(deadline);
         deadline = setTimeout(fail, 25000);
         if (type === "heartbeat") return;
+        if (type === "paused") {
+          retire();
+          showPaused();
+          return;
+        }
         if (type === "unavailable") return retire();
         if (type === "offline") {
           healthy = false;
@@ -64,6 +71,7 @@ export function watchView(key, receive) {
   }
 
   if (typeof window !== "undefined" && typeof SharedWorker === "function") {
+    if (key !== "nav:all") window.addEventListener("canai-board-resumed", connect);
     window.addEventListener("canai-restarting", () => { paused = true; retire(); });
     window.addEventListener("canai-connected", () => { paused = false; connect(); });
     window.addEventListener("pagehide", () => { hidden = true; retire(); });
@@ -78,6 +86,6 @@ export function watchView(key, receive) {
       const token = generation;
       return () => generation === token && !healthy && !paused && !hidden;
     },
-    reconnect: connect
+    retire, reconnect: connect
   };
 }

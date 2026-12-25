@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
@@ -33,6 +34,8 @@ import org.tubalabs.canai.problems.ProblemLevel;
 @ConditionalOnProperty(name = "canai.engine.enabled", matchIfMissing = true)
 @Slf4j
 class BoardSynchronization {
+  private final BoardActivity activity;
+  private final Map<String, Object> locks = new ConcurrentHashMap<>();
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
   private final BoardMemoryManager knowledge;
@@ -76,63 +79,88 @@ class BoardSynchronization {
 
   void synchronize(BoardBaseDbo board) {
     try {
-      final BoardConfiguration configuration = configurations.forBoard(board);
-      final TicketGitRepoStorage store = tickets.forBoard(board);
-      final MemoryService products = knowledge.forBoard(board);
-      final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
-      final Path data = store.checkout();
-      // A prior advance may have moved HEAD even though loading the new catalog failed.
-      if (products.refreshRequired()
-          && !refresh(store, products, reviews, configuration, Optional.empty())) {
-        return;
-      }
-      final AtomicReference<String> local = new AtomicReference<>();
-      synchronized (reviews) {
-        synchronized (products) {
-          // A category removal may have failed while we waited for the catalog.
-          if (products.refreshRequired()) {
-            return;
-          }
-          if (!store.checkpoint(() -> {
-            synchronized (configuration) {
-              configuration.requireCurrent();
-              local.set(KnowledgeStatistics.checkpoint(data,
-                  () -> history.checkpoint(data, board.gitPath())));
-            }
-            return true;
-          })) {
-            return;
-          }
-        }
-      }
-      final Path consent = data.resolveSibling("share-board-history.txt");
-      if (!Files.isRegularFile(consent, LinkOption.NOFOLLOW_LINKS)
-          || !board.gitPath().equals(Files.readString(consent).strip())) {
-        warn(board, "Board history stays local. Repository readers can see tickets, uploads, "
-            + "settings, custom prompts and earlier revisions. To share, review Board settings "
-            + "and save the exact repository URL in " + consent);
-        return;
-      }
-      if (configuration.disclosureRequired()) {
-        warn(board, "Publication paused. Repository readers can see board settings, custom "
-            + "prompts and earlier revisions. Review sharing in Board settings before publishing.");
-        return;
-      }
-      final Optional<String> next = history.synchronize(data, boards.publicationRemote(board),
-          local.get());
-      final Optional<Advance> advance = next.map(head -> new Advance(local.get(), head));
-      if (advance.isPresent() && !refresh(store, products, reviews, configuration, advance)) {
-        return;
-      }
-      configuration.requireCurrent();
-      failures.remove(board.id());
-      checked.add(board.id());
-    } catch (final IOException | RuntimeException e) {
-      warn(board, "Board synchronization paused. " + e.getMessage());
-      log.warn("Could not synchronize board {}", board.id(), e);
+      synchronize(board, false);
+    } catch (final IOException failure) {
+      log.warn("Could not synchronize board {}", board.id(), failure);
     } finally {
       running.remove(board.id());
     }
+  }
+
+  void reconnect(BoardBaseDbo board) throws IOException {
+    synchronize(board, true);
+  }
+
+  private void synchronize(BoardBaseDbo board, boolean reconnect) throws IOException {
+    synchronized (locks.computeIfAbsent(board.id(), ignored -> new Object())) {
+      try {
+        if (!update(board, reconnect) && reconnect) {
+          throw new IOException("The board is busy. Retry the refresh.");
+        }
+      } catch (final IOException | RuntimeException failure) {
+        warn(board, "Board synchronization paused. " + failure.getMessage());
+        throw new IOException("Cannot refresh board history.", failure);
+      }
+    }
+  }
+
+  private boolean update(BoardBaseDbo board, boolean reconnect) throws IOException {
+    final BoardConfiguration configuration = configurations.forBoard(board);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final MemoryService products = knowledge.forBoard(board);
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final Path data = store.checkout();
+    // A prior advance may have moved HEAD even though loading the new catalog failed.
+    if (products.refreshRequired()
+        && !refresh(store, products, reviews, configuration, Optional.empty())) {
+      return false;
+    }
+    final AtomicReference<String> local = new AtomicReference<>();
+    synchronized (reviews) {
+      synchronized (products) {
+        // A category removal may have failed while we waited for the catalog.
+        if (products.refreshRequired()) {
+          return false;
+        }
+        if (!store.checkpoint(() -> {
+          synchronized (configuration) {
+            configuration.requireCurrent();
+            local.set(KnowledgeStatistics.checkpoint(data,
+                () -> history.checkpoint(data, board.gitPath())));
+          }
+          return true;
+        })) {
+          return false;
+        }
+      }
+    }
+    if (!reconnect && activity.paused(board.id())) {
+      return true;
+    }
+    final Path consent = data.resolveSibling("share-board-history.txt");
+    if (!Files.isRegularFile(consent, LinkOption.NOFOLLOW_LINKS)
+        || !board.gitPath().equals(Files.readString(consent).strip())) {
+      warn(board, "Board history stays local. Repository readers can see tickets, uploads, "
+          + "settings, custom prompts and earlier revisions. To share, review Board settings "
+          + "and save the exact repository URL in " + consent);
+      return !reconnect || refresh(store, products, reviews, configuration, Optional.empty());
+    }
+    if (configuration.disclosureRequired()) {
+      warn(board, "Publication paused. Repository readers can see board settings, custom "
+          + "prompts and earlier revisions. Review sharing in Board settings before publishing.");
+      return !reconnect || refresh(store, products, reviews, configuration, Optional.empty());
+    }
+    final Optional<String> next = history.synchronize(data, boards.publicationRemote(board),
+        local.get());
+    final Optional<Advance> advance = next.map(head -> new Advance(local.get(), head));
+    if ((reconnect || advance.isPresent())
+        && !refresh(store, products, reviews, configuration, advance)) {
+      return false;
+    }
+    configuration.requireCurrent();
+    failures.remove(board.id());
+    checked.add(board.id());
+    return true;
   }
 
   private boolean refresh(TicketGitRepoStorage store, MemoryService products,

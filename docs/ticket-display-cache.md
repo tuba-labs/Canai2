@@ -34,6 +34,25 @@ by commits, including deletions. Explicit refresh and incoming fast-forward
 invalidate outstanding scans. Neither reconciliation nor reading a view changes
 remote publication consent.
 
+## Inactive boards
+
+Each board pauses automatic updates at the first of two deadlines.
+
+- Ten continuous minutes without a board-specific event stream. Global
+  navigation and polling do not count as subscribers.
+- Thirty minutes without a successful user change, even with viewers connected.
+  Reads, failed submissions and background work do not extend this window.
+
+While paused, Canai skips routine remote history synchronization, ticket and
+archive scans, display checks and overview refreshes. Navigation can keep the
+last known counts. Ticket workers, recovery, resource leases, local saves,
+Git checkpoints, scheduled Problems checks and explicit operations continue.
+
+Open the board, reload it or select **Refresh board** to resume. Overlapping
+requests share one refresh. Canai checks the existing history sharing consent
+before contacting the board remote and refreshes both ticket indexes and the
+overview before showing the result. The timers restart after success.
+
 ## Measurements and scheduling
 
 Run `.\mvnw.cmd -Pmanual-integration '-Dtest=TicketCacheScaleIT#measure' '-DargLine=-Xmx3g' test`
@@ -91,7 +110,7 @@ The **Problems** interval starts when automatic checking is first scheduled,
 when you select **Empty now**, or when a check finishes. The board registration
 keeps the timestamp and completed results in a private `.problems.jsonl` file
 outside Git. A restart reuses the remaining interval. An overdue scan can
-start when the board is active again.
+start when the service is running again, including during a display pause.
 
 Select **Manual checks only** (`cacheSeconds.manualProblems`) to suspend
 automatic scans while keeping the saved interval (`cacheSeconds.problems`).
@@ -105,7 +124,8 @@ seconds. It controls passive
 Codex MCP inspections and manual test hook coverage. Check status inspects the
 saved branches immediately. Recording a hook success schedules a coverage update.
 
-The browser polls every five seconds. The overview refreshes every five seconds
+Without a working event stream the board polls every five seconds. While active,
+the overview refreshes every five seconds
 and dependency evidence every 15 seconds. A failed ticket scan retries within
 five seconds of completion. A failed or stalled scan raises a warning after
 30 seconds. Successful publication clears it.

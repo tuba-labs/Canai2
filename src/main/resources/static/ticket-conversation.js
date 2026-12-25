@@ -1,4 +1,5 @@
 import { conversationHistory, conversationFiles } from "./conversation.js";
+import { displayRead } from "./board-updates.js";
 import { diagrams } from "./investigation-review.js";
 import { attachmentId } from "./ticket-attachments.js";
 import { frozen, mutate, MutationBlocked } from "./restart.js";
@@ -77,10 +78,13 @@ async function refresh() {
     if (document.hidden) return;
     const params = new URLSearchParams({ history: !panel.hidden });
     if (revision) params.set("known", revision);
-    const response = await fetch(url + "?" + params, {
-      cache: "no-store", signal: AbortSignal.timeout(8000)
-    });
-    if (!response.ok || response.redirected) throw new Error();
+    const response = await displayRead(url + "?" + params, 8000);
+    if (!response) {
+      offline = true;
+      controls();
+      status.textContent = "Refresh the board to check the conversation. Your draft stays here.";
+      return;
+    }
     const view = await response.json();
     if (id !== refreshId) return;
     offline = false;
@@ -169,5 +173,6 @@ if (composer.querySelector("[data-feedback-draft]")) location.hash = panel.id;
 new MutationObserver(refresh).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
 document.addEventListener("visibilitychange", refresh);
 document.addEventListener("canai-connected", refresh);
+window.addEventListener("canai-board-resumed", refresh);
 controls();
 refresh();

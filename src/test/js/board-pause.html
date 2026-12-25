@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<header class="top">
+  <!-- notice -->
+  <div id="restart-notice" data-status="/status" data-session="/session" data-phase="NORMAL"
+       data-instance="fixture" hidden><strong></strong><span></span></div>
+</header>
+<main data-board-id="fixture">
+  <p id="board-poll-warning" hidden>Could not refresh.</p>
+  <dialog id="test-approval"></dialog>
+  <div id="board-overview">Last view</div>
+  <search class="board-filter"><label>Filter <input id="ticket-filter"></label><span id="filter-status"></span></search>
+  <div class="board-running" hidden></div>
+  <div class="lanes">
+    <section class="lane" data-stage="INVESTIGATIONS"><h2>Investigations</h2></section>
+    <section class="lane" data-stage="TODO"><h2>To do</h2></section>
+    <section class="lane" data-stage="NEEDS_INPUT"><h2>Needs input</h2></section>
+    <section class="lane" data-stage="MANUAL_TEST"><h2>Ready for RC</h2></section>
+  </div>
+  <output></output>
+</main>
+<script type="module">
+const result = document.querySelector("output");
+const notice = document.getElementById("board-paused");
+const button = notice.querySelector("button");
+const filter = document.getElementById("ticket-filter");
+const view = document.getElementById("board-overview");
+const current = document.documentElement.outerHTML.replace("Last view", "Current view");
+const streaming = innerWidth > 600;
+let port, tick, attempts = 0, polls = 0;
+const requests = [];
+window.SharedWorker = streaming ? class {
+  port = port = { addEventListener() {}, close() {}, postMessage() {} };
+} : undefined;
+window.setInterval = callback => { tick = callback; };
+const original = window.fetch;
+window.fetch = async (url, options) => {
+  if (url !== location.pathname + location.search) return original(url, options);
+  requests.push(options.method || "GET");
+  if (options.headers["X-Canai-Board"] === "poll") {
+    polls++;
+    return new Response(null, { status: 204, headers: { "X-Canai-Board-Paused": "1" } });
+  }
+  if (options.headers["X-Canai-Board"] !== "reconnect") throw new Error("Unmarked read");
+  if (++attempts === 1) return new Response("", { status: 503 });
+  return new Response(current);
+};
+async function click() {
+  button.click();
+  button.click();
+  while (button.disabled) await new Promise(resolve => setTimeout(resolve, 10));
+}
+function check(condition, detail) {
+  if (!condition) throw new Error(detail);
+}
+try {
+  await import("/board-poll.js");
+  filter.value = "my unsent filter";
+  if (streaming) port.onmessage({ data: { type: "paused" } });
+  else await tick();
+  check(!notice.hidden && polls === Number(!streaming), "No paused state");
+  for (const theme of ["light", "dark"]) {
+    document.documentElement.dataset.theme = theme;
+    const bounds = button.getBoundingClientRect();
+    check(bounds.width > 0 && bounds.left >= 0 && bounds.right <= innerWidth, theme + " clipped");
+  }
+  await click();
+  check(!notice.hidden && notice.textContent.includes("Refresh failed") &&
+    button.textContent === "Retry refresh" && view.isConnected, "Missing failure");
+  check(filter.value === "my unsent filter", "Lost draft");
+  await click();
+  check(notice.hidden && document.getElementById("board-overview").textContent === "Current view",
+    "Missing fresh view");
+  check(filter.isConnected && filter.value === "my unsent filter", "Lost input on retry");
+  check(attempts === 2 && requests.every(method => method === "GET"), "Replayed request");
+  result.textContent = "Passed";
+} catch (error) {
+  result.textContent = String(error);
+}
+</script>
+</html>

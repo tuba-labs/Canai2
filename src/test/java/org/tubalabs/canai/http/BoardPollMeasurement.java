@@ -18,6 +18,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.servlet.ModelAndView;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
+import org.tubalabs.canai.app.board.data.BoardDisplayRefresh;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -65,13 +67,18 @@ final class BoardPollMeasurement {
         .thenReturn(new ManualTestHookCoverage.Display(false, Map.of()));
     final BoardAppearanceService appearance = mock(BoardAppearanceService.class);
     when(appearance.display(board)).thenReturn(BoardAppearanceDbo.DEFAULT);
-    final BoardOverviewCache overviews = new BoardOverviewCache(boards, mock(BoardReadiness.class),
+    final BoardActivity activity = new BoardActivity();
+    final BoardOverviewCache overviews = new BoardOverviewCache(boards, activity,
+        mock(BoardReadiness.class),
         mock(BoardSettingsManager.class), chats, mock(PromptUpdateNotices.class),
         new RestartAdmission(), mock(ModelPricingService.class), appearance);
     controller = new BoardController(boards, manager, memories, startup,
-        mock(TicketActionManager.class), overviews, mock(TicketProgress.class),
+        mock(TicketActionManager.class), overviews,
+        new BoardOpens(activity, mock(BoardDisplayRefresh.class), overviews),
+        mock(TicketProgress.class),
         mock(DependencyGate.class), hooks, mock(TestDeployment.class), Optional.empty(),
         cards, chats, mock(TicketTemplates.class));
+    request.setMethod("GET");
     final ModelAndView page = page();
     poll.prepare(request, new MockHttpServletResponse(), page);
     request.addHeader("X-Canai-Board-Revision", page.getModel().get("boardRevision"));
@@ -80,7 +87,7 @@ final class BoardPollMeasurement {
   private ModelAndView page() throws IOException {
     final ExtendedModelMap model = new ExtendedModelMap();
     return new ModelAndView(controller.board("demo", session, model,
-        Optional.empty(), request.getHeader("X-Canai-Board-Revision")), model);
+        Optional.empty(), request, new MockHttpServletResponse()), model);
   }
 
   void during(String label, Runnable operation) throws Exception {

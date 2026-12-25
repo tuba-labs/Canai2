@@ -1,4 +1,5 @@
 import {statisticsReport} from "./statistics-report.js";
+import { displayRead } from "./board-updates.js";
 
 let section = document.getElementById("ticket-statistics");
 const expanded = new Map();
@@ -93,8 +94,8 @@ async function refresh() {
   if (section.dataset.live !== "true") return;
   try {
     if (document.hidden || section.closest("[hidden]") || !window.getSelection().isCollapsed) return;
-    const response = await fetch(location.pathname, {cache: "no-store", signal: AbortSignal.timeout(8000)});
-    if (!response.ok || response.redirected) return;
+    const response = await displayRead(location.pathname, 8000);
+    if (!response) return;
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
     const updated = page.getElementById(section.id);
     if (!updated || !window.getSelection().isCollapsed) return;

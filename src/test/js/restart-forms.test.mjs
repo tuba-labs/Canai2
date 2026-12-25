@@ -82,6 +82,10 @@ function fixture(posts, file, width) {
       view.indexOf('<template id="ticket-proposal"')));
   }
   const finished = Promise.withResolvers();
+  if (file === "board-pause.html") {
+    const layout = boardTemplate("../layout");
+    html = html.replace("<!-- notice -->", layout.match(/<div id="board-paused"[\s\S]*?<\/div>/)[0]);
+  }
   const server = createServer(async (request, response) => {
     const url = request.url;
     if (url === "/wait-for-dialogs") {
@@ -169,6 +173,15 @@ async function runBrowser(t, file, posts, width) {
 }
 
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
+
+for (const width of [360, 1050]) {
+  test("paused board refresh preserves drafts and retries reads at " + width, options, async t => {
+    const posts = [];
+    const stdout = await runBrowser(t, "board-pause.html", posts, width);
+    assert.match(stdout, /<output>Passed<\/output>/);
+    assert.deepEqual(posts, []);
+  });
+}
 
 test("Dashboard groups locally, inspects selected hours and identifies invalid UTC dates", options, async t => {
   const stdout = await runBrowser(t, "dashboard.html", []);

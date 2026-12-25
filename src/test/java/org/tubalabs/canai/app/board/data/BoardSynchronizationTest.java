@@ -30,6 +30,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
@@ -65,6 +66,42 @@ import org.tubalabs.canai.tools.IdGenerator;
 
 class BoardSynchronizationTest {
   @Test
+  void pausedBoardCheckpointsLocallyAndChecksConsentAgainOnReconnect(@TempDir Path home)
+      throws IOException {
+    final BoardBaseService boards = registrations(new CanaiRuntimeDirectory(home.toString(), ""));
+    final BoardBaseDbo board = register(boards, "idle", "source");
+    final BoardMemoryManager knowledge = new BoardMemoryManager(boards);
+    final BoardTicketManager tickets = new BoardTicketManager(boards, knowledge, new IdGenerator(),
+        mock(BoardSettingsManager.class), new TicketDocuments(), mock(ModelPricingService.class),
+        mock(OperationalAlerts.class), ignored -> {});
+    final BoardHistory history = mock(BoardHistory.class);
+    final BoardActivity activity = new BoardActivity();
+    final BoardSynchronization sync = new BoardSynchronization(activity, boards,
+        tickets, knowledge, history, new RestartAdmission(), configurations(boards));
+    final Path data = tickets.forBoard(board).checkout();
+    final Path consent = data.resolveSibling("share-board-history.txt");
+    when(history.checkpoint(data, board.gitPath())).thenReturn("head");
+    Files.writeString(consent, board.gitPath());
+    activity.pause(board.id());
+    sync.synchronize(board);
+    verify(history).checkpoint(data, board.gitPath());
+    verify(history, never()).synchronize(any(), any(), any());
+    Files.delete(consent);
+    sync.reconnect(board);
+    Files.writeString(consent, "other");
+    sync.reconnect(board);
+    verify(history, never()).synchronize(any(), any(), any());
+    Files.writeString(consent, board.gitPath());
+    when(history.synchronize(eq(data), any(), eq("head")))
+        .thenThrow(new GitCheckoutException("Offline")).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> sync.reconnect(board)).isInstanceOf(IOException.class);
+    assertThat(sync.problem(board)).isPresent();
+    sync.reconnect(board);
+    verify(history, times(2)).synchronize(eq(data), any(), eq("head"));
+    assertThat(sync.problem(board)).isEmpty();
+  }
+
+  @Test
   void checkpointsPrivatelyUntilDisclosureAndRetriesTheSameHead(@TempDir Path home)
       throws IOException {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(home.toString(), "");
@@ -87,8 +124,8 @@ class BoardSynchronizationTest {
     final BoardConfigurations configs = mock(BoardConfigurations.class);
     final BoardConfiguration config = settings.configuration(board);
     when(configs.forBoard(board)).thenReturn(config);
-    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
-        new RestartAdmission(), configs);
+    final BoardSynchronization sync = new BoardSynchronization(new BoardActivity(), boards,
+        tickets, knowledge, history, new RestartAdmission(), configs);
     when(history.checkpoint(data, board.gitPath())).thenReturn("pending");
     sync.synchronize(board);
     verify(history).checkpoint(data, board.gitPath());
@@ -132,8 +169,8 @@ class BoardSynchronizationTest {
     final BoardConfigurations configs = configurations(boards);
     final BoardConfiguration config = configs.forBoard(board);
     final BoardHistory history = mock(BoardHistory.class);
-    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
-        new RestartAdmission(), configs);
+    final BoardSynchronization sync = new BoardSynchronization(new BoardActivity(), boards,
+        tickets, knowledge, history, new RestartAdmission(), configs);
     final Path data = tickets.forBoard(board).checkout();
     final Path prompts = data.resolve(CanaiDirectory.NAME).resolve("prompts");
     final String name = "category-check.md";
@@ -163,8 +200,8 @@ class BoardSynchronizationTest {
         mock(BoardSettingsManager.class), new TicketDocuments(), mock(ModelPricingService.class),
         mock(OperationalAlerts.class), ignored -> {});
     final BoardHistory history = mock(BoardHistory.class);
-    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
-        new RestartAdmission(), configurations(boards));
+    final BoardSynchronization sync = new BoardSynchronization(new BoardActivity(), boards,
+        tickets, knowledge, history, new RestartAdmission(), configurations(boards));
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final Path data = store.checkout();
     Files.writeString(data.resolveSibling("share-board-history.txt"), board.gitPath());
@@ -206,8 +243,8 @@ class BoardSynchronizationTest {
         mock(BoardSettingsManager.class), new TicketDocuments(), mock(ModelPricingService.class),
         mock(OperationalAlerts.class), ignored -> {});
     final BoardHistory history = mock(BoardHistory.class);
-    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
-        new RestartAdmission(), configurations(boards));
+    final BoardSynchronization sync = new BoardSynchronization(new BoardActivity(), boards,
+        tickets, knowledge, history, new RestartAdmission(), configurations(boards));
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final Path data = store.checkout();
     Files.writeString(data.resolveSibling("share-board-history.txt"), board.gitPath());
@@ -272,8 +309,8 @@ class BoardSynchronizationTest {
         mock(OperationalAlerts.class), ignored -> {});
     final OfflineBoardHistory remote = new OfflineBoardHistory();
     final BoardHistory history = mock(BoardHistory.class, delegatesTo(remote.history));
-    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
-        new RestartAdmission(), configurations(boards));
+    final BoardSynchronization sync = new BoardSynchronization(new BoardActivity(), boards,
+        tickets, knowledge, history, new RestartAdmission(), configurations(boards));
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final Path data = store.checkout();
     Files.writeString(data.resolveSibling("share-board-history.txt"), board.gitPath());
@@ -320,8 +357,8 @@ class BoardSynchronizationTest {
         mock(OperationalAlerts.class), ignored -> {});
     final OfflineBoardHistory remote = new OfflineBoardHistory();
     final BoardHistory history = mock(BoardHistory.class, delegatesTo(remote.history));
-    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
-        new RestartAdmission(), configurations(boards));
+    final BoardSynchronization sync = new BoardSynchronization(new BoardActivity(), boards,
+        tickets, knowledge, history, new RestartAdmission(), configurations(boards));
     final Path data = tickets.forBoard(board).checkout();
     Files.writeString(data.resolveSibling("share-board-history.txt"), board.gitPath());
     final MemoryService catalog = knowledge.forBoard(board);
@@ -367,8 +404,8 @@ class BoardSynchronizationTest {
         new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
         ignored -> {});
     final BoardHistory history = mock(BoardHistory.class);
-    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
-        new RestartAdmission(), configurations(boards));
+    final BoardSynchronization sync = new BoardSynchronization(new BoardActivity(), boards,
+        tickets, knowledge, history, new RestartAdmission(), configurations(boards));
     final BoardTicketProblems problems = new BoardTicketProblems(boards, knowledge, tickets,
         Optional.of(sync));
     final Path data = boards.boardCheckoutDirectory(one);

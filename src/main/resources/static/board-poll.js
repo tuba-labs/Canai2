@@ -10,6 +10,7 @@ import { investigationColumn } from "./investigation-visibility.js";
 import { boardNotifications } from "./notification-events.js";
 import { setupSounds } from "./notification-sounds.js";
 import { watchView } from "./live-view.js";
+import { displayCurrent, displayPaused, onBoardRefresh, refreshBoard } from "./board-updates.js";
 
 const board = document.querySelector("main[data-board-id]");
 updateProgressTitles(board);
@@ -75,6 +76,7 @@ function updateWarning() {
 }
 
 function successfulRead() {
+  displayCurrent();
   diagnostics.recovered();
   lastRead = Date.now();
   // Elapsed time changes even when the server returns an unchanged board.
@@ -116,7 +118,7 @@ function replacementFocus(page) {
     item.getAttribute("aria-label") === active.getAttribute("aria-label"));
 }
 
-async function updateBoard(html, current, sourceInstance) {
+async function updateBoard(html, current, sourceInstance, explicit = false) {
   const page = new DOMParser().parseFromString(html, "text/html");
   const instance = sourceInstance ?? page.getElementById("restart-notice")?.dataset.instance;
   const currentInstance = () => current() &&
@@ -141,7 +143,7 @@ async function updateBoard(html, current, sourceInstance) {
   // A local keystroke can supersede a filter worker. Finish this delta with the new filter
   // before applying the next one, which may reference cards introduced here.
   while (currentInstance() && !await applyTicketFilter(next, currentInstance)) {
-    if (!sourceInstance) return;
+    if (!sourceInstance && !explicit) return;
   }
   if (!currentInstance()) return;
   applyRunningVisibility(next);
@@ -185,13 +187,15 @@ async function refresh() {
     const revision = board.dataset.boardRevision;
     response = await fetch(window.location.pathname + window.location.search, {
       cache: "no-store",
-      headers: revision ? { "X-Canai-Board-Revision": revision } : {},
+      headers: { "X-Canai-Board": "poll",
+        ...revision && { "X-Canai-Board-Revision": revision } },
       redirect: "error",
       signal: request.signal
     });
     if (!current()) return;
     observeRestart(response);
     if (!current()) return;
+    if (displayPaused(response)) return;
     if (!response.ok) throw new Error("Board refresh failed");
     if (response.status === 204) {
       successfulRead();
@@ -229,6 +233,23 @@ const live = watchView("board:" + board.dataset.boardId + (creation ? ":" + crea
     });
     return rendering;
   });
+onBoardRefresh(async () => {
+  if (restarting() || deploying) throw new Error("Board unavailable");
+  cancelRead();
+  live.retire();
+  const request = pending = new AbortController();
+  const current = () => pending === request && !restarting() && !deploying;
+  try {
+    const response = await refreshBoard(window.location.pathname + window.location.search, request.signal);
+    observeRestart(response);
+    if (!current() || !response.ok || response.status === 204) throw new Error();
+    await updateBoard(await response.text(), current, null, true);
+    if (!current()) throw new Error();
+  } finally {
+    if (pending === request) pending = null;
+  }
+});
+
 window.addEventListener("canai-restarting", cancelRead);
 window.addEventListener("canai-connected", () => {
   cancelRead();

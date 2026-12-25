@@ -209,6 +209,18 @@ body:has(.modal-progress[open]) :is(#chat-progress, .creation-progress progress)
   to { transform: translateX(186%); }
 }
 
+#board-paused:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .35rem .8rem;
+  padding: .35rem var(--gutter);
+  background: var(--selected);
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+}
+
 #restart-notice {
   overflow-wrap: anywhere;
   border-top: 1px solid var(--line);

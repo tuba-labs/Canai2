@@ -19,6 +19,11 @@ record DisplayFeed(DisplayChanges changes, RestartAdmission admission, LiveView 
   @Override
   public void follow(SseEmitter emitter, String key, BooleanSupplier connected)
       throws IOException, InterruptedException {
+    display(emitter, key, connected, () -> false);
+  }
+
+  void display(SseEmitter emitter, String key, BooleanSupplier connected, BooleanSupplier paused)
+      throws IOException, InterruptedException {
     long revision = 0;
     int idle = 0;
     while (connected.getAsBoolean()) {
@@ -26,6 +31,10 @@ record DisplayFeed(DisplayChanges changes, RestartAdmission admission, LiveView 
       final long seen = changes.revision();
       final Optional<Object> update;
       try (final Permit ignored = admission.read().orElseThrow()) {
+        if (paused.getAsBoolean()) {
+          emitter.send(SseEmitter.event().name("paused").data(new Update(key, revision, null)));
+          return;
+        }
         update = view.read();
       } catch (final IOException | RuntimeException failure) {
         log.warn("Live view unavailable for {}", key, failure);

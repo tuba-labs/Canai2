@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -31,6 +32,7 @@ import org.tubalabs.canai.http.FormToken;
 @Slf4j
 class BulkReviewController {
   private final KnowledgePage page;
+  private final BoardActivity activity;
   private final BoardMemoryManager knowledge;
   private final BoardTicketManager tickets;
 
@@ -44,6 +46,7 @@ class BulkReviewController {
       knowledge.requireEnabled(board);
       knowledge.suggestionsForBoard(board).decide(new EntryDecision(proposal, action, revision,
           Optional.empty(), Optional.empty()), tickets.forBoard(board));
+      activity.written(id);
       return new Result(proposal, true, "");
     } catch (final MemoryReviewConflict | IllegalArgumentException e) {
       return new Result(proposal, false, e.getMessage());
@@ -64,7 +67,12 @@ class BulkReviewController {
       return decisions.stream().map(decision -> new Result(decision == null ? null : decision.id(),
           false, "Review individual proposals separately from batch decisions.")).toList();
     }
-    return decisions.stream().map(decision -> apply(reviews, decision)).toList();
+    final List<Result> results = decisions.stream().map(decision -> apply(reviews, decision))
+        .toList();
+    if (results.stream().anyMatch(Result::applied)) {
+      activity.written(id);
+    }
+    return results;
   }
 
   private Result apply(MemorySuggestionService reviews, Decision decision) {

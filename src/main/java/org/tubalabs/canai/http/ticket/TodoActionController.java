@@ -63,7 +63,7 @@ class TodoActionController {
     }
     final List<TodoSelection> checks = TodoSelection.parse(selected);
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    return batches.send(headers, response, redirect,
+    return batches.send(id, headers, response, redirect,
         updates -> run(board, store, checks, action, updates));
   }
 

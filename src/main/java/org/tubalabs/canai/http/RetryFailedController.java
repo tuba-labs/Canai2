@@ -40,7 +40,7 @@ class RetryFailedController {
     if (checks.isEmpty()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a failure to retry.");
     }
-    batches.stream(response, updates -> batch.run(checks, updates));
+    batches.stream(id, response, updates -> batch.run(checks, updates));
   }
 
   @PostMapping(value = "/r/{id}/tickets/retry-card",
@@ -51,7 +51,8 @@ class RetryFailedController {
       HttpSession session, HttpServletResponse response) throws IOException {
     final RetryFailedBatch batch = batch(id, token, session);
     final RetrySelection check = RetrySelection.parse(List.of(failure)).getFirst();
-    batches.stream(response, updates -> batch.single(check, recoveryConfirmation, updates));
+    batches.stream(id, response,
+        updates -> batch.single(check, recoveryConfirmation, updates));
   }
 
   private RetryFailedBatch batch(String id, String token, HttpSession session) throws IOException {

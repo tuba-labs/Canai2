@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${board.name})}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page">
+  <h1 th:text="${board.name}"></h1>
+  <p role="alert">Could not refresh this board. Check Problems or try again.</p>
+  <div class="board-actions">
+    <a class="primary-action" data-refresh href="">Retry refresh</a>
+    <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
+  </div>
+</main>
+</body>
+</html>
