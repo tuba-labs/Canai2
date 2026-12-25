@@ -1926,12 +1926,14 @@ details.dependency-review { margin-block: .6rem; }
   background: var(--surface);
 }
 
-:is(.app-settings, .board-settings-page) > .settings-shell {
+:is(.app-settings, .board-settings-page) > .settings-shell, .ticket-views {
   --settings-tabs-background: var(--lane);
   background: var(--lane);
 }
 
-:is(.app-settings, .board-settings-page) .settings-tabs { border-radius: 9px 9px 0 0; }
+:is(.app-settings, .board-settings-page, .ticket-registration) .settings-shell > .settings-tabs {
+  border-radius: 9px 9px 0 0;
+}
 
 .document-review > .settings-shell {
   --settings-inset: 0px;
@@ -3260,7 +3262,6 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   font-size: 1rem;
 }
 .ticket-investigation { margin-inline-start: auto; }
-.ticket-tabs { margin-block-end: .75rem; }
 .ticket-tabs a { text-decoration: none; }
 #ai-history, #publications {
   padding-block: .35rem;
@@ -3355,7 +3356,6 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   .exchange-facts dt { margin-block-start: .35rem; }
   .history-exchange table { font-size: .85rem; }
 }
-.ticket-editor-readonly { background: light-dark(#eef0ef, #1a2422); }
 .ticket-editor-readonly .settings-row > dd { padding-block: .37rem; }
 .ticket-editor-readonly :is(input, textarea):is(:disabled, [readonly]) {
   background: light-dark(#e2e6e3, #263330);
@@ -3432,7 +3432,7 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
 }
 .ticket-timeline li { padding-block: .2rem; font-size: .92rem; }
 .ticket-timeline time { display: block; color: var(--muted); font-size: .82rem; }
-.ticket-feedback { margin-block-start: .75rem; }
+.ticket-feedback { border-top: 1px solid var(--line); }
 .ticket-work-report { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ticket-report-images {
   display: grid;

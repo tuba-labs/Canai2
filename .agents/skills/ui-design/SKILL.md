@@ -75,6 +75,16 @@ scrolls horizontally.
   (`board/dashboard.html`, `dashboard-filters.js`) and ticket statistics
   (`fragments/ticket-statistics.html`) for dynamic and static groups.
 
+## Tabbed pages
+
+Use App settings (`templates/settings.html`) as the reference for Board
+settings, tickets and release candidates. One `.settings-shell` draws the
+outer border around both the tab strip and its content. Put `.settings-tabs`
+first inside the shell, followed by the `.settings-pane` panels. Keep the
+heading and page actions outside. Give the panels and their forms no second
+frame or gap below the tabs. Use dividers between sections within a panel.
+For a new ticket without tabs, keep the single frame around the form.
+
 ## Settings
 
 Use a compact JetBrains layout for settings. Group and order settings by task
@@ -133,6 +143,10 @@ and what a user can recover after reopening the page.
 
 ## Check the affected flow
 
+- Switch through every tab, including empty panels. At desktop and phone
+  widths, check that the top border runs above the tabs and the side borders
+  continue down the active panel. Compare the corners and spacing with App
+  settings in both themes.
 - Walk through the task in a browser in light and dark themes. Try a narrow
   screen and long text. Compare segment widths and heights within each radio
   group, including across rows. Verify they stay equal after selection,

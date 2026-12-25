@@ -1286,6 +1286,7 @@ class TicketRegistrationControllerTest {
     assertThat(form.tagName()).endsWith("-" + id.shortId());
     mvc.perform(get("/r/delivery/tickets/" + id))
         .andExpect(status().isOk())
+        .andExpect(content().string(containsString("settings-shell ticket-views")))
         .andExpect(content().string(containsString("AI history (0)")))
         .andExpect(content().string(containsString("value=\"" + head + "\"")));
   }
@@ -3545,10 +3546,13 @@ class TicketRegistrationControllerTest {
     final String root = "/r/exchanges/tickets/";
     final String path = root + id;
     final String history = path + "/ai-history";
-    mvc.perform(get(root + "new")).andExpect(content().string(not(containsString("AI history"))));
+    mvc.perform(get(root + "new"))
+        .andExpect(content().string(not(containsString("AI history"))))
+        .andExpect(content().string(not(containsString("ticket-views"))));
     final String page = mvc.perform(get(path)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(page).containsSubsequence("ticket-editor-id", "role=\"tablist\"",
+    assertThat(page).containsSubsequence("ticket-editor-id", "class=\"settings-shell ticket-views\"",
+        "role=\"tablist\"",
         "aria-selected=\"true\">Ticket", "AI history (0)", "id=\"ai-history\"", "hidden",
         "ticket-history.js", "id=\"ticket-panel\"", "id=\"ticket-editor\"");
     mvc.perform(get(history)).andExpect(status().isOk())

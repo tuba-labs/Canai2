@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-<div th:fragment="feedback" class="settings-shell settings-pane ticket-feedback">
+<div th:fragment="feedback" class="ticket-feedback">
   <script type="module" th:if="${feedbackDraft != null}" th:src="@{/feedback-draft.js}"></script>
   <p class="ticket-notice" role="status" th:if="${ticketFeedbackSaved != null}"
      th:text="${ticketFeedbackSaved}"></p>

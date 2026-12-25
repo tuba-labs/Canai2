@@ -35,9 +35,10 @@
   </th:block>
   <section th:replace="~{fragments/recovery :: draft}"></section>
   <div th:replace="~{fragments/recovery :: history}"></div>
-  <th:block th:replace="~{fragments/ticket-history :: tabs}"></th:block>
-  <div id="ticket-panel" role="tabpanel" aria-labelledby="ticket-tab"
-       th:remove="${editorTicket == null ? 'tag' : 'none'}">
+  <div class="settings-shell ticket-views" th:remove="${editorTicket == null ? 'tag' : 'none'}">
+    <th:block th:replace="~{fragments/ticket-history :: tabs}"></th:block>
+    <div id="ticket-panel" role="tabpanel" aria-labelledby="ticket-tab" class="settings-pane"
+         th:remove="${editorTicket == null ? 'tag' : 'none'}">
   <p class="ticket-notice" th:if="${editorTicket != null && editorTicket.type.name() == 'DREAMING'}">
     Dreaming reviews board knowledge with the investigation engine.
     <a th:href="@{/r/{id}/dreams(id=${board.id})}">Review dreams</a>
@@ -91,7 +92,7 @@
   </th:block>
   <form id="ticket-editor"
         th:data-submit-progress="${editorTicket == null ? 'Registering ticket…' : 'Saving ticket…'}"
-        class="settings-shell settings-pane settings-editor"
+        th:class="${editorTicket == null ? 'settings-shell settings-pane settings-editor' : 'settings-editor'}"
         method="post" enctype="multipart/form-data"
         th:classappend="${writeProtected == true ? 'ticket-editor-readonly' : null}"
         th:attr="data-attachment-form=${writeProtected == true ? null : 'ticket'}"
@@ -527,6 +528,7 @@
       <button type="button" class="primary-action" data-rewrite-apply hidden>Apply selected</button>
     </div>
   </dialog>
+    </div>
   </div>
 </main>
 <script type="module" th:src="@{/board-settings.js}"></script>
