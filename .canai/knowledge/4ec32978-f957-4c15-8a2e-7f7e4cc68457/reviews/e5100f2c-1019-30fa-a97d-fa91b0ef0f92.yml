@@ -1,0 +1,16 @@
+id: "e5100f2c-1019-30fa-a97d-fa91b0ef0f92"
+sequence: 111
+ticket: "CA-261224-PTS9NL"
+proposal: !<update>
+  filename: "5edaaecf-99cd-3ff1-aed3-388be56a485d.md"
+  addCategories: []
+  removeCategories: []
+  content: "Small cosmetic changes use ordinary Implementation tickets with configurable\
+    \ design and AI testing settings and the normal verification rules."
+origin:
+  ticketId: "CA-261224-PTS9NL"
+  exchange: "4ec32978-f957-4c15-8a2e-7f7e4cc68457"
+  source: "86263be26de9d56e698fa30a1f9295b378651d24"
+summary: "Use regular Implementation tickets for cosmetic changes."
+entryId: "14c65f5d-b794-3c3e-a049-9e93e2c6a9db"
+lesson: false
