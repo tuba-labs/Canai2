@@ -362,8 +362,7 @@ public final class InvestigationRoom {
     if (chat.header().archived()) {
       throw new InvestigationConflict("Reopen this investigation to continue.");
     }
-    if ((message.order().isPresent() || message.kind() == Kind.SINGLE
-        || message.kind() == Kind.BREAKDOWN)
+    if ((message.order().isPresent() || message.kind().drafting())
         && chat.lastAnswer().isPresent()) {
       runner.requireCreationEngine(board, chat);
     }
@@ -429,8 +428,9 @@ public final class InvestigationRoom {
           : e instanceof GitCheckoutException
           ? "Could not update testing. Check remote access, branch and local changes."
           : e instanceof InvestigationConflict ? e.getMessage()
-          : e instanceof InvalidPromptReplyException && (latest.message().kind() == Kind.SINGLE
-              || latest.message().kind() == Kind.BREAKDOWN)
+          : e instanceof InvalidPromptReplyException && latest.message().kind() == Kind.SEQUENTIAL
+          ? "Expected one sequential ticket. Retry or clarify the shared task and item order."
+          : e instanceof InvalidPromptReplyException && latest.message().kind().drafting()
           ? "Invalid ticket reply. Check distinct full prerequisite IDs and earlier proposal"
               + " numbers, then retry or clarify the request."
           : e instanceof InvalidPromptReplyException

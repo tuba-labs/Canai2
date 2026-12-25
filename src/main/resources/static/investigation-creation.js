@@ -1,7 +1,7 @@
 import { engineChoices } from "./engine-choices.js";
 import { openDialog } from "./dialogs.js";
 import { choiceInput, choiceValue, renderAdaptiveChoice } from "./single-choice.js";
-import { clearFieldError } from "./field-errors.js";
+import { clearFieldError, showFieldError } from "./field-errors.js";
 import { element, button } from "./investigation-review.js";
 
 export function setupOrder(dialog, suggest, submit) {
@@ -14,7 +14,8 @@ export function setupOrder(dialog, suggest, submit) {
   engines.addEventListener("invalid", () => { engines.open = true; }, true);
   function update() {
     const auto = automatic.checked;
-    const single = interview.value === "SINGLE";
+    const single = interview.value !== "BREAKDOWN";
+    dialog.querySelector("#sequential-help").hidden = interview.value !== "SEQUENTIAL";
     maximum.disabled = !auto || single;
     if (maximum.disabled) clearFieldError(maximum);
     document.getElementById("ticket-maximum").hidden = maximum.disabled;
@@ -93,7 +94,10 @@ export function setupOrder(dialog, suggest, submit) {
     else ready.checked = !automatic.checked && ready.defaultChecked;
     update();
   };
-  for (const radio of interview) radio.onchange = update;
+  for (const radio of interview) radio.onchange = () => {
+    if (selector) clearFieldError(choiceInput(selector));
+    update();
+  };
   const error = dialog.querySelector("#order-error");
   function report(message) {
     error.hidden = !message;
@@ -107,6 +111,13 @@ export function setupOrder(dialog, suggest, submit) {
     event.preventDefault();
     if (form.inert || suggest.disabled) return;
     const data = new FormData(form);
+    const type = selectedTemplate().type;
+    if (interview.value === "SEQUENTIAL" && type && type !== "SEQUENTIAL") {
+      const field = choiceInput(selector);
+      showFieldError(field, "Choose a template that allows sequential tickets or select No template.");
+      field.focus();
+      return;
+    }
     if (skip.checked) {
       data.set("kind", data.get("interview"));
       data.delete("interview");

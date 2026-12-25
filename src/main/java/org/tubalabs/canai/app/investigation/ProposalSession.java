@@ -171,7 +171,7 @@ public final class ProposalSession implements AutoCloseable {
     final Turn turn = chat.latest().orElseThrow();
     final List<UUID> files = chat.files().map(InvestigationFileDbo::id).toList();
     if (value.tickets().isEmpty()
-        || turn.message().kind() == Kind.SINGLE && value.tickets().size() != 1) {
+        || turn.message().kind().singleTicket() && value.tickets().size() != 1) {
       throw new IllegalArgumentException("Check the number of drafts.");
     }
     for (final Proposal input : validated.tickets()) {

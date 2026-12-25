@@ -441,7 +441,7 @@ class InvestigationController {
         TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, expertise,
         interview, order.selection(harnesses,
             template.isPresent() ? templates.available(board, template.get()) : null,
-            kind == Kind.SINGLE || interview.filter(InterviewStep.SINGLE::equals).isPresent()),
+            interview.map(InterviewStep::output).orElse(kind)),
         source, dream, category == null ? Optional.empty() : Optional.of(category(board, category,
             fields.getFirst("categoryInstructions"), fields.getFirst("categoryColor"),
             Optional.ofNullable(fields.getFirst("sourceCategoryId")).map(UUID::fromString))),

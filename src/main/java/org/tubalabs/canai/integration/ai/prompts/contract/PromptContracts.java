@@ -161,6 +161,42 @@ public final class PromptContracts {
         exports ? "category-discussion-v4" : "category-discussion-basic-v1", schema);
   }
 
+  public ResponseContract sequentialPlan() {
+    final ObjectNode schema = fixed.get(ReplyKind.BACKLOG_PLAN).definition();
+    final ObjectNode plan = schema.withObject("/properties/plan/properties");
+    plan.putObject("estimate").put("const", 1);
+    final ObjectNode scope = plan.withObject("/scope/properties");
+    scope.putObject("maximum").put("const", 1);
+    scope.putObject("create").putArray("const").add("SEQUENTIAL");
+    return new ResponseContract(ReplyKind.BACKLOG_PLAN, "backlog-plan-sequential-v1", schema);
+  }
+
+  public ResponseContract sequentialBatch() {
+    final ObjectNode schema = fixed.get(ReplyKind.CREATION_BATCH).definition();
+    final ObjectNode batch = schema.withObject("/properties/batch/properties");
+    batch.putObject("complete").put("const", true);
+    requireSequentialTicket(batch.withObject("/tickets"));
+    return new ResponseContract(ReplyKind.CREATION_BATCH, "creation-batch-sequential-v1", schema);
+  }
+
+  public ResponseContract sequentialDraft(List<PromptEngineChoice> engines) {
+    final ObjectNode schema = TicketDraftSchema.input(engines);
+    final ObjectNode tickets = schema.withObject("/properties/tickets");
+    tickets.withObject("/items").withArray("required").add("work");
+    requireSequentialTicket(tickets);
+    return new ResponseContract(ReplyKind.TICKET_DRAFTS, "ticket-drafts-sequential-v1", schema);
+  }
+
+  private static void requireSequentialTicket(ObjectNode tickets) {
+    tickets.put("maxItems", 1);
+    final ObjectNode fields = tickets.withObject("/items/properties");
+    fields.withObject("/dependsOn").put("maxItems", 0);
+    final ObjectNode work = fields.withObject("/work/properties");
+    work.putObject("type").put("const", "SEQUENTIAL");
+    work.putObject("scope").put("const", "");
+    work.putObject("resource").put("const", "");
+  }
+
   public ResponseContract execution(boolean creating, boolean editing, int maximum) {
     if (!editing) {
       return forRequest(ReplyKind.CREATION_BATCH, List.of(), List.of());

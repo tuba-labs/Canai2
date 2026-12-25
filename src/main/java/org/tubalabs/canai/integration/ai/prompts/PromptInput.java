@@ -38,7 +38,13 @@ public sealed interface PromptInput {
   }
 
   record Investigation(String branch, String commit, Optional<String> previous,
-                       List<File> files, String message, boolean yoloEnabled) implements PromptInput {
+                       List<File> files, String message, boolean yoloEnabled,
+                       boolean sequential) implements PromptInput {
+    public Investigation(String branch, String commit, Optional<String> previous,
+        List<File> files, String message, boolean yoloEnabled) {
+      this(branch, commit, previous, files, message, yoloEnabled, false);
+    }
+
     public Investigation(String branch, String commit, Optional<String> previous,
         List<File> files, String message) {
       this(branch, commit, previous, files, message, false);

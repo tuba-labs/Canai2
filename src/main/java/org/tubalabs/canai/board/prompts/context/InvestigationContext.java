@@ -75,9 +75,13 @@ public final class InvestigationContext {
   public static String ticketInstructions(Conversation chat, boolean yolo,
       PromptFragments fragments) throws IOException {
     final Turn current = chat.turns().getLast();
+    final Optional<RequirementsInterview> interview = chat.interview();
     final Optional<TicketOrder> order = current.message().order()
-        .or(() -> chat.interview().flatMap(RequirementsInterview::order));
-    final String rules = fragments.lines(PromptType.TICKET_TYPES)
+        .or(() -> interview.flatMap(RequirementsInterview::order));
+    final Kind output = interview.map(RequirementsInterview::mode).orElse(current.message().kind());
+    final String rules = output == Kind.SEQUENTIAL
+        ? "Output: one SEQUENTIAL ticket with shared instructions and ordered subtasks.\n"
+        : fragments.lines(PromptType.TICKET_TYPES)
         + fragments.lines(yolo ? PromptType.YOLO_AVAILABLE : PromptType.YOLO_UNAVAILABLE);
     final Optional<TicketTemplate> template = order.map(TicketOrder::template);
     if (template.isEmpty()) {
@@ -145,7 +149,7 @@ public final class InvestigationContext {
           .orElse(current.text());
       case COMPACT, PLAN, EXECUTE, REJECT ->
           throw new IllegalArgumentException("Expected a read-only investigation message.");
-      case SINGLE, BREAKDOWN -> fragments.lines(current.message().kind() == Kind.SINGLE
+      case SINGLE, SEQUENTIAL, BREAKDOWN -> fragments.lines(current.message().kind().singleTicket()
           ? PromptType.SINGLE_DRAFT : PromptType.BREAKDOWN_DRAFT)
           + fragments.lines(PromptType.EXISTING_DEPENDENCIES) + draft(chat, fragments);
     };
@@ -156,8 +160,7 @@ public final class InvestigationContext {
     for (final Turn turn : chat.turns()) {
       final Kind kind = turn.message().kind();
       // Conversion repeats the original instructions after the interview, not a new correction.
-      final String role = kind == Kind.SINGLE || kind == Kind.BREAKDOWN
-          ? "originalDraftInstructions" : "user";
+      final String role = kind.drafting() ? "originalDraftInstructions" : "user";
       final ObjectNode entry = history.addObject().put("kind", kind.name()).put(role, turn.text());
       turn.message().interview().ifPresent(step -> entry.put("interview", step.name()));
       addDiscussion(turn, entry.putArray("discussion"), true);
@@ -192,7 +195,13 @@ public final class InvestigationContext {
   }
 
   private static String assess(RequirementsInterview interview, Conversation chat) {
-    final String mode = interview.mode() == Kind.SINGLE ? "One ticket" : "A breakdown";
+    final String mode = switch (interview.mode()) {
+      case SINGLE -> "One ticket";
+      case SEQUENTIAL -> "One sequential ticket. Resolve material gaps in the shared task, "
+          + "which items to include and their execution order.";
+      case BREAKDOWN -> "A breakdown";
+      default -> throw new IllegalArgumentException("Expected an interview output.");
+    };
     final String request = mode + "\nAdditional instructions\n" + interview.instructions();
     final Turn current = chat.turns().getLast();
     if (current.message().interview().orElseThrow() != InterviewStep.REPLY) {

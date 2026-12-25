@@ -150,6 +150,29 @@
     && reset.getAll("template").length === 1 && reset.get("template") === ""
     && reset.get("designEngine.harness") === "test" && q("#order-yolo-warning").hidden
     && q("#order-error").hidden, "Reset restores inherited engines and No template");
+  const sequential = order.querySelector("[value=SEQUENTIAL]");
+  sequential.click();
+  const buttons = [...sequential.closest(".segments").querySelectorAll("label")];
+  check(buttons.length === 3 && buttons.every(label => label.offsetWidth === buttons[0].offsetWidth
+    && label.offsetHeight === buttons[0].offsetHeight && label.scrollWidth <= label.clientWidth),
+    "Equal output choices without clipping");
+  check(q("[value=suggest]").textContent === "Prepare draft" && !q("#sequential-help").hidden,
+    "One sequential draft");
+  q("[value=preset]").click();
+  q("[value=suggest]").click();
+  check(document.activeElement === q("[value=preset]") && document.activeElement.ariaInvalid
+    && sent.length === 1, "Reject conflicting template");
+  order.querySelector('[name=template][value=""]').click();
+  q("[value=suggest]").click();
+  await until(() => !fields.text.form.inert);
+  check(sent[1].getAll("interview").join() === "SEQUENTIAL" && !sent[1].has("kind"),
+    "Interview for sequential output");
+  fields.automatic.click();
+  q("#skip-interview").click();
+  q("[value=suggest]").click();
+  await until(() => !fields.text.form.inert);
+  check(sent[2].get("kind") === "SEQUENTIAL" && !sent[2].has("interview")
+    && !sent[2].has("maximum") && fields.maximum.disabled, "One sequential ticket without interview");
   await close(order);
 
   let attempt = 0;

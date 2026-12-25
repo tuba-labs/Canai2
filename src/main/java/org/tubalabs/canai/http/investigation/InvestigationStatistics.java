@@ -56,6 +56,7 @@ final class InvestigationStatistics {
     return switch (turn.kind()) {
       case CHAT -> turn.interview().isPresent() ? "Interview" : "Chat";
       case SINGLE -> "Single ticket";
+      case SEQUENTIAL -> "Sequential ticket";
       case BREAKDOWN -> "Ticket breakdown";
       case COMPACT -> "Context compaction";
       case PLAN -> "YOLO plan";

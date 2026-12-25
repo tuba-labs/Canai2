@@ -294,9 +294,15 @@
       </label>
       <div class="settings-row">
         <span id="ticket-mode" class="settings-label">Output</span>
-        <div class="segments" role="radiogroup" aria-labelledby="ticket-mode">
-          <label><input type="radio" name="interview" value="SINGLE" checked> One ticket</label>
-          <label><input type="radio" name="interview" value="BREAKDOWN"> Suggest a breakdown</label>
+        <div class="settings-control">
+          <div class="segments" role="radiogroup" aria-labelledby="ticket-mode">
+            <label><input type="radio" name="interview" value="SINGLE" checked> One ticket</label>
+            <label><input type="radio" name="interview" value="SEQUENTIAL"
+                          aria-describedby="sequential-help"> Sequential ticket</label>
+            <label><input type="radio" name="interview" value="BREAKDOWN"> Suggest a breakdown</label>
+          </div>
+          <p class="settings-note" id="sequential-help" hidden>
+            One ticket with shared instructions and subtasks that run in order.</p>
         </div>
       </div>
       <label class="settings-row">

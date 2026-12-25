@@ -9,6 +9,7 @@ import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.TicketWork;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 
 /** Proposal numbers are absolute and consecutive across all batches in an order. */
 public record CreationBatch(List<Draft> tickets, String remaining, boolean complete) {
@@ -55,7 +56,9 @@ public record CreationBatch(List<Draft> tickets, String remaining, boolean compl
       }
       final TicketWork resolved = requirements.work(work == null ? TicketWork.IMPLEMENTATION : work);
       final String heading = requirements.title(title);
-      return new Selection(number, heading, requirements.text(heading, text), merged,
+      final String description = resolved.type() == TicketType.SEQUENTIAL
+          ? requirements.text(heading, SubtaskList.parse(text)) : requirements.text(heading, text);
+      return new Selection(number, heading, description, merged,
           requirements.categories(categories), Set.copyOf(attachmentIds), dependsOn,
           order.ready() && resolved.type() != TicketType.YOLO, order.skipDesign(), order.aiTests(),
           work == null && order.template() == null ? null : resolved, dependsOnTicketIds,

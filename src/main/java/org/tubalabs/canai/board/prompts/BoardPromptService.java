@@ -116,17 +116,19 @@ public final class BoardPromptService implements PromptGeneratorService {
     return assemble(settings.get().knowledgeDisabled()
             ? templates.withoutKnowledge(template) : template,
         InvestigationContext.fields(input, List.of()),
-        contracts.forRequest(ReplyKind.BACKLOG_PLAN, List.of(), List.of()));
+        input.sequential() ? contracts.sequentialPlan()
+            : contracts.forRequest(ReplyKind.BACKLOG_PLAN, List.of(), List.of()));
   }
 
   public RenderedPrompt creationBatch(PromptInput.Investigation input, CreationContext context)
       throws IOException {
     final Map<String, String> fields = InvestigationContext.fields(input,
         List.copyOf(memories.get().listCategories()));
-    final ResponseContract contract = contracts.execution(context.creating(), context.editing(),
-        context.maximum());
-    final String text = context.instructions(fragments()) + replyFormat(contract) + "\n\n"
-        + context.data() + fields.get("repository") + fields.get("attachments")
+    final ResponseContract contract = input.sequential() ? contracts.sequentialBatch()
+        : contracts.execution(context.creating(), context.editing(), context.maximum());
+    final String guidance = input.sequential() ? fragments().lines(PromptType.TICKET_DRAFTS) : "";
+    final String text = context.instructions(fragments()) + guidance + replyFormat(contract)
+        + "\n\n" + context.data() + fields.get("repository") + fields.get("attachments")
         + fields.get("allCategories")
         + "\n" + input.message();
     return new RenderedPrompt(PromptType.INVESTIGATION_TO_TICKETS, text, contract);
@@ -258,9 +260,12 @@ public final class BoardPromptService implements PromptGeneratorService {
       }
       final String guidance = proposals ? fragments().lines(PromptType.TICKET_DRAFTS)
           + fragments().lines(PromptType.DRAFT_REPLY) : "";
+      final List<PromptEngineChoice> engines = proposals
+          ? RewriteEngines.choices(harnesses, List.of()) : List.of();
+      final ResponseContract contract = proposals && conversation.sequential()
+          ? contracts.sequentialDraft(engines) : contracts.forRequest(kind, engines, categories);
       return assemble(discussion, InvestigationContext.fields(conversation, categories),
-          contracts.forRequest(kind, proposals ? RewriteEngines.choices(harnesses, List.of())
-              : List.of(), categories), false, "", guidance);
+          contract, false, "", guidance);
     }
     if (input instanceof PromptInput.Investigation) {
       throw new IllegalArgumentException("Expected investigation prompt.");
