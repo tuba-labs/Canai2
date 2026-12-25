@@ -1,5 +1,5 @@
 id: "6917735c-d741-3e71-bd3a-0846929c61d0"
-revision: "3144422f-44f5-4096-b42d-e104c6faf386"
+revision: "1da67a95-eaaf-4eaf-8773-94ab1ba2f9ff"
 base: "a1a63596-c295-4a11-b90f-308a27be30cb"
 deleted: false
 summary: "Recover uncertain publication acknowledgements before retrying delivery"

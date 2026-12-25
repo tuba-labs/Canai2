@@ -1,0 +1,1 @@
+Resumed token totals include history. Subtract the baseline for turn usage. Context occupancy is separate. After compaction require completion and fresh occupancy data before reporting it.

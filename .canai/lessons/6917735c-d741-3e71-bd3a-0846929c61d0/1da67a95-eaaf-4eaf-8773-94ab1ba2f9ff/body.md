@@ -1,0 +1,1 @@
+Persist revision and disclosure choices before pushing. Resolve a lost acknowledgement against the original repository before retrying or switching sites. Announce only confirmed publication.

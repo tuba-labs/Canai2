@@ -1,0 +1,1 @@
+Encryption can succeed with missing device shares. Compare every captured target with live signed device keys before release. Recheck membership before sharing and posting. Reject partial sets.

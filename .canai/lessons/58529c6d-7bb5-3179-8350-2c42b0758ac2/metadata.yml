@@ -1,5 +1,5 @@
 id: "58529c6d-7bb5-3179-8350-2c42b0758ac2"
-revision: "49746c5f-c566-489d-b234-97150e519ac1"
+revision: "fff5877d-6751-4bb4-bd36-74e9c1c10049"
 base: "a02302aa-bf82-48f4-acb4-2049fe68ba70"
 deleted: false
 summary: "Preserve Matrix transaction scope across uncertain sends and parent changes."

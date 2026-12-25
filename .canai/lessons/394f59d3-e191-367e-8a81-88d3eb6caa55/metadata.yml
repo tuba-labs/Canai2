@@ -1,5 +1,5 @@
 id: "394f59d3-e191-367e-8a81-88d3eb6caa55"
-revision: "e22e8202-8a7c-4028-be14-446999f2f6e5"
+revision: "50be43ef-a0eb-40cf-a516-93f881f11b6a"
 base: "7a907877-903f-479c-a687-11920a67a63c"
 deleted: false
 summary: "Preserve YAML metadata by replacing only the edited scalar spans."

@@ -1,5 +1,5 @@
 id: "094bb3d8-900d-34a5-9081-289851e592a3"
-revision: "9eddc15c-3286-4633-922b-bbe7bef74866"
+revision: "8cac8672-d272-417b-b777-186d0df496a9"
 base: "bcdb15c4-104d-4e11-b4ae-96c585b5d8b1"
 deleted: false
 summary: "Prevent replay of completed discovery batches during recovery."

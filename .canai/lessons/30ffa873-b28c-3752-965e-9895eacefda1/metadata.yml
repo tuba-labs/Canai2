@@ -1,5 +1,5 @@
 id: "30ffa873-b28c-3752-965e-9895eacefda1"
-revision: "9422cf91-7931-4bf3-89d2-218c23c0c038"
+revision: "c8469dc3-6aa4-42e4-b2f2-52c806953089"
 base: "e4e61fd0-ac00-4d11-ad18-245d2291185b"
 deleted: false
 summary: "Measure MCP calls around SDK dispatch to include schema-validation failures."

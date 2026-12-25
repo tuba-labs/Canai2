@@ -1,0 +1,1 @@
+Use atomic renames into uniquely reserved staging locations. When installing a prepared checkout at its final same-volume destination, use a move without replacement and test an existing regular file as well as an existing directory.

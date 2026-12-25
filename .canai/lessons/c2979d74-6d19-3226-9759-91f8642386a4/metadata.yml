@@ -1,5 +1,5 @@
 id: "c2979d74-6d19-3226-9759-91f8642386a4"
-revision: "20bc185f-b2b5-43c7-9aa9-2b93974bc13d"
+revision: "828031d0-3159-4933-b685-0c34712936b4"
 base: "630b9cea-9c12-43b4-a875-c095719c69c7"
 deleted: false
 summary: "Validate complete Trixnity room-key sharing before releasing any encrypted\

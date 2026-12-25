@@ -1,5 +1,5 @@
 id: "c079aec1-99fd-3594-83f4-0846442532f6"
-revision: "4003c5bf-1637-45c0-948f-f34122921847"
+revision: "40ce095f-d3a5-42ed-b3df-a3317a16626e"
 base: "c64f9d95-91ee-4211-8783-6bcb786234db"
 deleted: false
 summary: "Recover resumable video uploads before attempting another transfer."

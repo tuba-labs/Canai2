@@ -1,5 +1,5 @@
 id: "76c3aa31-5b7a-3a40-9ced-369af51a9e83"
-revision: "96af1bf0-1369-4392-86b7-ac313433eb86"
+revision: "ddb1a521-9a53-4e8c-9df8-b73f5cd0ed5b"
 base: "29540ff6-dc18-436b-b746-7a642ed932a5"
 deleted: false
 summary: "Retire stale investigation subscriptions before applying recovery snapshots."

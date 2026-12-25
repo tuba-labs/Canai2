@@ -1,0 +1,1 @@
+Track Git publication, build acknowledgement and deployment separately. Retry a failed build without reposting. HTTP success can be stale. Announce only on a current or newer public revision.

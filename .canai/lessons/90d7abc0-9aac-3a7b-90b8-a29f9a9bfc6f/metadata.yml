@@ -1,5 +1,5 @@
 id: "90d7abc0-9aac-3a7b-90b8-a29f9a9bfc6f"
-revision: "43149ecc-64ec-4d1b-95e8-9145e49ca53c"
+revision: "952b950f-513b-4316-9f42-c9a3f07032de"
 base: "7903f27b-bd38-49d3-89df-fa11cf484eb1"
 deleted: false
 summary: "Verify local conversation ownership independently of imported ticket history."

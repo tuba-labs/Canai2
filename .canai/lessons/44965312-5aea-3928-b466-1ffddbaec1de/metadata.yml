@@ -1,5 +1,5 @@
 id: "44965312-5aea-3928-b466-1ffddbaec1de"
-revision: "240004a1-bfaa-4883-8d72-3381b3605020"
+revision: "4b878add-59fb-450d-9016-b42c363a4d11"
 base: "46cbc5ea-11a6-4bee-a519-d4d8775f9819"
 deleted: false
 summary: "Validate raw Matrix device-key responses before allowing Trixnity identity\
