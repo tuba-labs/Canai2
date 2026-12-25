@@ -105,6 +105,7 @@ class BoardController {
             () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board")));
     final BoardBaseDbo board = overview.board();
     describe(overview, model, creation);
+    model.addAttribute("boards", overview.navigation());
     try {
       final BoardPlacement placement = placement(board);
       final Optional<BoardSettingsDbo> preferences = overview.settings();
@@ -145,7 +146,6 @@ class BoardController {
       log.warn("Could not list ticket templates for {}", id, error);
       model.addAttribute("ticketTemplates", List.of());
     }
-    model.addAttribute("boards", overview.navigation());
     model.addAttribute("boardAppearance", overview.appearance());
     model.addAllAttributes(overview.notices());
     model.addAttribute("branchProblems", overview.problems());

@@ -71,6 +71,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.data.DisplayChanges.Subscription;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -2662,6 +2663,87 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(path)).andExpect(content().string(containsString("--card-color: #2a3b4c")));
     store.categories().remove(id, "Design");
     mvc.perform(get(path)).andExpect(content().string(not(containsString("data-card-color="))));
+  }
+
+  @Test
+  void publishesOnlyToViewsThatIncludeTheChangedBoard(@Autowired LiveViews views,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("watched", "Watched", true);
+    final LiveView navigation = views.subscribe("nav:all", "");
+    registerBoard("unwatched", "Unwatched", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("watched").orElseThrow());
+    final LiveView first = views.subscribe("board:watched", "");
+    final LiveView second = views.subscribe("board:watched", "");
+    final LiveView other = views.subscribe("review:unwatched", "");
+    assertThat(navigation.boards()).contains("watched").doesNotContain("unwatched");
+    assertThat(first.boards()).containsExactly("watched");
+    assertThat(other.boards()).containsExactly("unwatched");
+    final Subscription retired = all.changes().subscribe(first.boards());
+    try (retired;
+        final Subscription board = all.changes().subscribe(first.boards());
+        final Subscription unrelated = all.changes().subscribe(other.boards());
+        final Subscription tabs = all.changes().subscribe(navigation.boards())) {
+      final TicketDbo ticket = manualTicket(store, "Original");
+      assertThat(first.read().orElseThrow().toString()).contains("Original");
+      board.beginRead();
+      retired.close();
+      retired.beginRead();
+      final TicketDbo next = store.tickets().saveTicket(ticket.toBuilder().title("Middle").build());
+      store.tickets().saveTicket(next.toBuilder().title("Latest").build());
+      manualTicket(store, "Extra");
+      assertThat(board.await(0)).isTrue();
+      assertThat(board.await(0)).isFalse();
+      assertThat(tabs.await(0)).isTrue();
+      assertThat(tabs.await(0)).isFalse();
+      assertThat(unrelated.await(0)).isFalse();
+      assertThat(retired.await(0)).isFalse();
+      manualTicket(all.forBoard(boards.find("unwatched").orElseThrow()), "Other board");
+      assertThat(unrelated.await(0)).isTrue();
+      assertThat(tabs.await(0)).isFalse();
+      assertThat(navigation.read().orElseThrow().toString())
+          .contains("watched=BoardCounts").doesNotContain("unwatched=BoardCounts");
+      assertThat(first.read().orElseThrow().toString()).contains("Latest", "Extra")
+          .doesNotContain("Middle");
+      manualTicket(store, "Added");
+      assertThat(first.read().orElseThrow().toString()).contains("Added", "data-reuse-card")
+          .doesNotContain("Latest");
+      assertThat(second.read().orElseThrow().toString()).contains("Latest", "Extra", "Added")
+          .doesNotContain("data-reuse-card");
+    }
+  }
+
+  @Test
+  void bindsMultiplexedProgressToThePageSessionAndResamplesWithoutTicketWrites(
+      @Autowired MockMvc mvc) throws Exception {
+    registerBoard("sample", "Sample", true);
+    final MockHttpSession session = new MockHttpSession();
+    final String scope = mvc.perform(get("/restart/session").session(session)).andReturn()
+        .getResponse().getHeader("X-Canai-Display");
+    assertThat(scope).isNotBlank().isNotEqualTo(session.getId())
+        .isNotEqualTo(FormToken.forSession(session));
+    mvc.perform(get("/r/sample/").session(session))
+        .andExpect(content().string(containsString("data-display-scope=\"" + scope + "\"")));
+    final String endpoint = "/investigation-events";
+    final String first = "1!progress:sample";
+    final String second = "2!progress:sample";
+    final MvcResult mismatch = mvc.perform(get(endpoint).session(new MockHttpSession())
+        .param("scope", scope).param("live", "1").param("watch", first, "nav:all")).andReturn();
+    assertThat(mismatch.getResponse().getContentAsString()).contains("event:unavailable",
+        first, "nav:all").doesNotContain("event:init");
+    final MvcResult stream = mvc.perform(get(endpoint).session(session).param("scope", scope)
+        .param("live", "1").param("watch", first, second)).andReturn();
+    try {
+      await().untilAsserted(() -> assertThat(stream.getResponse().getContentAsString())
+          .contains("\"key\":\"" + first + "\",\"revision\":1",
+              "\"key\":\"" + second + "\",\"revision\":1"));
+      when(progress.observe("sample")).thenReturn(Map.of("active",
+          new TicketProgress.Estimate(PromptType.REPAIR, 64, null, 0)));
+      await().untilAsserted(() -> assertThat(stream.getResponse().getContentAsString())
+          .contains("\"key\":\"" + first + "\",\"revision\":2",
+              "\"key\":\"" + second + "\",\"revision\":2", "\"percent\":64"));
+    } finally {
+      stream.getRequest().getAsyncContext().complete();
+    }
   }
 
   @Test

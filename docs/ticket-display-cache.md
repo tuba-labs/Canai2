@@ -23,6 +23,14 @@ leaves the ticket version unchanged. Workers obtain fresh Git evidence before
 acting. The board reads the pending review count and per-ticket totals from
 the same snapshot, independently of ticket scans.
 
+Each live display registers for the board it reads. Navigation registers for
+the same boards it counts. A publication marks one pending change per
+interested subscription. The writer clears that mark just before pinning
+its next view. Changes during rendering or transmission therefore cause
+one more read of the latest data. Each writer keeps its own previous view
+and releases its registration on exit. A one-second wait limit keeps
+worker progress and other inputs current between ticket publications.
+
 The [event log](ticket-events.md) is authoritative. A cold read replays it
 in order. A commit applies just the new transaction to the in-memory projection.
 Record revisions let the display cache reuse decoded children whose metadata
@@ -105,7 +113,7 @@ seconds. It controls passive
 Codex MCP inspections and manual test hook coverage. Check status inspects the
 saved branches immediately. Recording a hook success schedules a coverage update.
 
-The browser polls every five seconds. The overview refreshes every five seconds
+The browser's fallback poll runs every five seconds. The overview refreshes every five seconds
 and dependency evidence every 15 seconds. A failed ticket scan retries within
 five seconds of completion. A failed or stalled scan raises a warning after
 30 seconds. Successful publication clears it.

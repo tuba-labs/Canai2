@@ -9,7 +9,7 @@ import org.thymeleaf.context.IExpressionContext;
 import org.thymeleaf.linkbuilder.StandardLinkBuilder;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 
-/** Render shared fragments without a servlet session, URL rewriting or form credentials. */
+/** Render each subscription's fragment without URL rewriting or form credentials. */
 @Component
 final class LiveMarkup {
   private final SpringTemplateEngine engine = new SpringTemplateEngine();

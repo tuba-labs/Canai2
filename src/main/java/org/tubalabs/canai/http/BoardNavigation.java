@@ -15,7 +15,6 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.codebase.CodebaseMemory;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceDbo;
@@ -26,11 +25,11 @@ import org.tubalabs.canai.integration.ai.HarnessRegistry;
 @RequiredArgsConstructor
 @Slf4j
 class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
-  private final BoardBaseService boards;
   private final PromptUpdateNotices promptUpdates;
   private final HarnessRegistry harnesses;
   private final RestartAdmission admission;
   private final BoardPoll poll;
+  private final DisplaySession display;
   private final BoardAppearanceService appearance;
   private final CodebaseMemory codebase;
 
@@ -54,6 +53,7 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
     if (view.equals("setup")) {
       return;
     }
+    page.addObject("displayScope", display.partition());
     if (view.equals("settings") || view.equals("board/settings")) {
       promptUpdates.addTo(page);
     }
@@ -72,7 +72,7 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
     }
     if (!page.getModel().containsKey("boards")) {
       try {
-        page.addObject("boards", boards.list());
+        page.addObject("boards", display.navigation());
       } catch (final IOException e) {
         log.warn("Could not load boards for navigation", e);
       }

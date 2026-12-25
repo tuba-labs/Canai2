@@ -6,6 +6,7 @@ import java.util.function.BooleanSupplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.tubalabs.canai.app.board.data.DisplayChanges;
+import org.tubalabs.canai.app.board.data.DisplayChanges.Subscription;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.http.LiveView;
@@ -19,17 +20,26 @@ record DisplayFeed(DisplayChanges changes, RestartAdmission admission, LiveView 
   @Override
   public void follow(SseEmitter emitter, String key, BooleanSupplier connected)
       throws IOException, InterruptedException {
+    try (final Subscription subscription = changes.subscribe(view.boards())) {
+      stream(emitter, key, connected, subscription);
+    }
+  }
+
+  private void stream(SseEmitter emitter, String key, BooleanSupplier connected,
+      Subscription subscription) throws IOException, InterruptedException {
     long revision = 0;
     int idle = 0;
     while (connected.getAsBoolean()) {
-      // Register before pinning the cache. A publication during read or send skips the wait.
-      final long seen = changes.revision();
+      subscription.beginRead();
       final Optional<Object> update;
       try (final Permit ignored = admission.read().orElseThrow()) {
         update = view.read();
       } catch (final IOException | RuntimeException failure) {
         log.warn("Live view unavailable for {}", key, failure);
         InvestigationFeed.unavailable(emitter, key);
+        return;
+      }
+      if (!connected.getAsBoolean()) {
         return;
       }
       if (update.isPresent()) {
@@ -41,7 +51,11 @@ record DisplayFeed(DisplayChanges changes, RestartAdmission admission, LiveView 
         emitter.send(SseEmitter.event().name("heartbeat").data(key));
         idle = 0;
       }
-      changes.await(seen);
+      if (!connected.getAsBoolean()) {
+        return;
+      }
+      // Worker activity and overview inputs also change independently of ticket writes.
+      subscription.await(1000);
       Thread.sleep(75);
     }
   }

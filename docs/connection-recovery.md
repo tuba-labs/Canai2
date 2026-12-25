@@ -19,10 +19,10 @@ that still apply to the same suggestions. These drafts live in the open tab.
   result tries locally after five seconds. Without coordination, tabs check
   independently. Each write still requires its own successful session check.
   Failed token renewal must recover through the session endpoint.
-- Board GETs continue every five seconds even while offline. Only one read is
-  active at a time. After 30 seconds without a successful read, a failed poll
-  shows the age of the last success. Both a fresh view and HTTP 204 clear it.
-  Availability recovery prompts an immediate read.
+- While the live board stream is unavailable, the browser polls every five
+  seconds, even while offline. Only one board GET is active at a time. After
+  30 seconds without a successful read, a failed poll shows the age of the last
+  success. Both a fresh view and HTTP 204 clear it.
 - Confirmed restart restrictions apply immediately. During RESTARTING the
   browser suspends board and investigation reads and blocks changes. Status
   checks continue every second. A changed instance requires a renewed session
@@ -30,6 +30,19 @@ that still apply to the same suggestions. These drafts live in the open tab.
   available while tickets finish. Once ticket work ends, Canai pauses new AI
   requests while accepted requests and earlier writes finish. Other edits
   remain available until the final handover.
+
+## Live displays
+
+Tabs in one session share a connection. Each board, navigation, progress,
+repair and release review subscription starts with a complete view and has
+its own sequence of changes. Reloading a tab, reconnecting or closing a tab
+can rebuild the shared connection. The remaining views start again from
+complete snapshots. A gap in the sequence also triggers a fresh connection.
+
+The server gives the browser a separate, public name for the session's
+SharedWorker. It checks that name when the worker opens a stream. On session
+renewal the page uses the new name and ignores late replies from retired
+ports. The name grants no access. Board selection happens on the server.
 
 ## Connecting a board
 
