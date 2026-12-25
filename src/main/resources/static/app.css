@@ -2315,6 +2315,7 @@ fieldset.segments { inline-size: 100%; }
   gap: 1rem;
   overflow-wrap: anywhere;
 }
+#knowledge-reader { grid-template-columns: minmax(18rem, 25%) minmax(0, 1fr); }
 #knowledge-reader [hidden], #proposal-queue [hidden] { display: none; }
 #knowledge-reader button, #proposal-queue button:not(.primary-action, .secondary-action) {
   background: none;
@@ -2355,6 +2356,31 @@ fieldset.segments { inline-size: 100%; }
   background: var(--selected);
   border-color: currentColor;
   font-weight: 700;
+}
+#knowledge-reader .proposal-categories {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  column-gap: .6rem;
+}
+#knowledge-reader .proposal-categories :is(.reader-headings, button) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+#knowledge-reader .reader-headings {
+  position: sticky;
+  top: 0;
+  padding: .35rem .5rem .35rem .75rem;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 600;
+}
+#knowledge-reader .proposal-categories span + span {
+  white-space: nowrap;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 .proposal-review > header, .proposal-actions, #proposal-queue footer, .rewrite-input {
   display: flex;

@@ -24,6 +24,17 @@ class ReadingCategoryTest {
         new ReadingCategory("API", "Read first", List.of(), true),
         new ReadingCategory("UI", "", List.of(first, second), true),
         new ReadingCategory("Uncategorized", "Sort later", List.of(legacy, explicit), true));
+    assertThat(CategoryCounts.forReader(sections, 4)).containsExactly(
+        new CategoryCounts("", "All categories", 3, 1),
+        new CategoryCounts("0", "API", 0, 0),
+        new CategoryCounts("1", "UI", 1, 1),
+        new CategoryCounts("2", "Uncategorized", 2, 0));
+  }
+
+  @Test
+  void emptyReaderStillHasAnAllCategoriesRow() {
+    assertThat(CategoryCounts.forReader(List.of(), 199))
+        .containsExactly(new CategoryCounts("", "All categories", 0, 0));
   }
 
   @Test

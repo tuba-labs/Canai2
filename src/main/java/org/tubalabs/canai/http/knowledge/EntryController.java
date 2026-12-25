@@ -43,8 +43,9 @@ class EntryController {
     final ModelAndView view = page.view(board, session, "browse");
     try {
       final List<ReadingCategory> sections = ReadingCategory.read(knowledge.forBoard(board));
+      final List<CategoryCounts> counts = CategoryCounts.forReader(sections, page.factLimit(board));
       return view.addObject("sections", sections)
-          .addObject("total", sections.stream().mapToInt(item -> item.entries().size()).sum());
+          .addObject("counts", counts).addObject("total", counts.getFirst().total());
     } catch (final IOException | UncheckedIOException e) {
       return KnowledgePage.unavailable(view, e);
     }

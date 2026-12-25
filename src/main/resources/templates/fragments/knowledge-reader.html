@@ -10,12 +10,15 @@
   </div>
   <div id="knowledge-reader">
     <nav class="proposal-categories" aria-label="Browse categories">
-      <button type="button" aria-current="true" value="">
-        All categories <span th:text="${total}"></span>
-      </button>
-      <button type="button" th:each="section : ${sections}" th:value="${sectionStat.index}">
-        <span th:text="${section.name()}"></span>
-        <span th:text="${section.entries().size()}"></span>
+      <div class="reader-headings" aria-hidden="true">
+        <span>Category</span><span>Facts</span><span>References</span>
+      </div>
+      <button type="button" th:each="row : ${counts}" th:value="${row.value()}"
+              th:attr="aria-current=${row.value().isEmpty() ? 'true' : null}"
+              th:aria-label="|${row.name()}, Facts ${row.facts()}, References ${row.references()}|">
+        <span th:text="${row.name()}"></span>
+        <span th:text="${row.facts()}"></span>
+        <span th:text="${row.references()}"></span>
       </button>
     </nav>
     <div>
