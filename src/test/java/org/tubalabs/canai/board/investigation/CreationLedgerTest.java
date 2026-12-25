@@ -47,7 +47,9 @@ import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan.Assignment;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptFragments;
 
 @Tag("automated-integration")
 class CreationLedgerTest extends CreationOrderFixture {
@@ -199,7 +201,8 @@ class CreationLedgerTest extends CreationOrderFixture {
     final TicketTemplate template = new TicketTemplate(fields, List.of("Open ${url}"), List.of());
     final TicketCreation creation = order(new TicketOrder(true, 2, false, true, true, ENGINE,
         CODER, fields.revision(), template));
-    assertThat(InvestigationContext.ticketInstructions(creation.context(), false))
+    assertThat(InvestigationContext.ticketInstructions(creation.context(), false,
+        new PromptFragments(new PromptCatalog(List.of())::bundled)))
         .contains("Never ask the user for placeholder values", "Open ${url}", "templateValues");
     final CreationStateDbo state = creation.read();
     creation.ledger(store).stage(state, batch(view(1, "/settings"), view(2, "/help")));

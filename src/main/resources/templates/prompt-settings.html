@@ -19,23 +19,38 @@
     <div class="settings-pane" data-settings-panel="prompts">
       <form class="settings-group" method="get" th:action="@{|${settingsPath}/prompts|}">
         <div class="settings-row">
-          <label class="settings-label" for="prompt-type">Prompt</label>
+          <label class="settings-label" for="prompt-type">Prompt or fragment</label>
           <div class="prompt-picker">
             <select id="prompt-type" name="type">
-              <option th:each="prompt : ${prompts}" th:value="${prompt.type}"
-                      th:selected="${prompt.type == review.type}"
-                      th:text="${prompt.filename() + (updates.contains(prompt.type) ? ' · update available' : '')}">
-              </option>
+              <optgroup th:each="group : ${groups}" th:label="${group.key == 'Standalone prompts'
+                        ? group.key : 'Shared fragments · ' + group.key}">
+                <option th:each="item : ${group.value}" th:value="${item}"
+                        th:selected="${item == activity}"
+                        th:text="${item.title() + (updates.contains(item) ? ' · update available' : '')}">
+                </option>
+              </optgroup>
             </select>
             <button class="secondary-action" type="submit">Open</button>
           </div>
         </div>
-        <div class="settings-row" th:if="${permissions == null}">
+        <div th:if="${activity.fragment()}" class="settings-row">
           <span class="settings-label">Shared fragment</span>
-          <p data-search-description class="settings-note">Canai inserts this text at
-            <code>${commonInstructions}</code> in design, feature test and implementation templates,
-            including resume.
-            It uses the containing prompt’s permissions and reply format.</p>
+          <div class="fragment-info">
+            <strong th:text="${activity.title()}"></strong>
+            <code class="settings-note" th:text="${activity.filename()}"></code>
+            <p class="settings-note" data-search-description>Uses the permissions and reply format of each consuming prompt.</p>
+            <details class="fragment-consumers" th:open="${consumers.size() <= 5}">
+              <summary th:text="|Used by ${consumers.size()} ${consumers.size() == 1 ? 'prompt' : 'prompts'}|"></summary>
+              <div>
+                <a th:each="consumer : ${consumers}" th:href="@{|${settingsPath}/prompts|(type=${consumer})}"
+                   th:text="${consumer.filename()}"></a>
+              </div>
+            </details>
+            <p class="settings-note" th:if="${localEdit}">This fragment can affect YOLO tickets.
+              Change the app version directly on the server.</p>
+            <p class="settings-note" th:if="${activity.name() == 'INVESTIGATION_PROGRESS'}">
+              Private YOLO investigations always use the bundled progress instructions.</p>
+          </div>
         </div>
         <div class="settings-row permission-preview" th:if="${permissions != null}">
           <span class="settings-label">Agent permissions</span>
@@ -70,7 +85,11 @@
           </div>
           <div class="settings-row" th:if="${hasOverride or review.hasCustomAppDefault()}">
             <span class="settings-label">Latest bundled prompt</span>
-            <pre th:text="${review.bundled}"></pre>
+            <details th:if="${activity.fragment()}" th:open="${review.hasUpdate()}">
+              <summary>Show bundled fragment</summary>
+              <pre th:text="${review.bundled}"></pre>
+            </details>
+            <pre th:unless="${activity.fragment()}" th:text="${review.bundled}"></pre>
           </div>
           <div class="settings-row" th:if="${hasOverride and review.hasCustomAppDefault()}">
             <span class="settings-label">App prompt</span>
@@ -82,19 +101,33 @@
             <span class="settings-label">Currently saved override</span>
             <pre th:text="${review.editorText()}"></pre>
           </div>
+          <div class="settings-row" th:if="${previewError != null}">
+            <span class="settings-label">Shared instructions</span>
+            <p class="field-error" th:text="${previewError}"></p>
+          </div>
           <div class="settings-row" th:if="${sharedInstructions != null}">
             <span class="settings-label">Shared instructions</span>
-            <details>
-              <summary>Show instructions sent before this template</summary>
-              <pre th:text="${sharedInstructions}"></pre>
+            <details class="prompt-preview">
+              <summary>Show effective shared instructions</summary>
+              <p class="settings-note">Saved text for this scope. Canai fills in request data at runtime.</p>
+              <div th:each="part : ${sharedInstructions}" class="prompt-part">
+                <a th:href="@{|${settingsPath}/prompts|(type=${part.type})}" th:text="${part.type.title()}"></a>
+                <span class="settings-note" th:text="${part.source}"></span>
+                <p class="settings-note" th:if="${!part.condition.isEmpty()}" th:text="${part.condition}"></p>
+                <pre tabindex="0" th:text="${part.text}"></pre>
+              </div>
             </details>
           </div>
           <div class="settings-row">
             <label class="settings-label" for="override">Your override</label>
             <div>
+              <p class="fragment-warning" th:if="${activity.fragment()}">
+                <strong>Shared fragment.</strong> Changes may affect multiple workflows and prevent Canai from working correctly.
+              </p>
               <p class="settings-note field-error" role="alert" id="prompt-error" data-error-for="text"
                  th:if="${promptField == 'text'}" th:text="${promptError}"></p>
               <textarea id="override" name="text" rows="12" spellcheck="false" data-placeholder-editor
+                        th:autofocus="${promptField == 'text'}"
                         th:attr="aria-invalid=${promptField == 'text' ? 'true' : null},
                                  aria-describedby=${promptField == 'text' ? 'override-source prompt-error' : 'override-source'}"
                         th:text="${editorText}"></textarea>
@@ -107,10 +140,16 @@
                   <a th:href="@{|${settingsPath}/prompts|(type='COMMON_INSTRUCTIONS')}">Edit common instructions</a>
                   to change the text inserted at <code>${commonInstructions}</code>.</span>
                 <span th:if="${answerPreview != null}">Canai inserts the reply schema before the first line with a data placeholder, after expanding fragments.</span>
+                <span th:if="${activity.name() == 'COMMON_INSTRUCTIONS'}">
+                  <a th:href="@{|${settingsPath}/prompts|(type='BOARD_KNOWLEDGE')}">Edit Board knowledge</a>
+                  to change the guidance at <code>${boardKnowledge}</code>.</span>
+                <span th:if="${placeholders.isEmpty()}">Plain Markdown. Use <code>$$</code> for a literal dollar sign.</span>
                 <span id="placeholder-hint" hidden>Right-click or press Shift+F10 to insert a placeholder.</span>
               </p>
               <p data-search-description class="settings-note" th:if="${review.hasCustomAppDefault()}">
-                Choosing the latest bundled prompt saves a copy for this board.
+                <span th:if="${activity.fragment()}">Restore default saves the bundled text for this board.
+                  Use app fragment resumes inheritance.</span>
+                <span th:unless="${activity.fragment()}">Choosing the latest bundled prompt saves a copy for this board.</span>
               </p>
             </div>
           </div>
@@ -119,9 +158,11 @@
           <button class="secondary-action" type="submit" name="choice" value="KEEP"
                   th:if="${review.hasUpdate()}">Keep my override</button>
           <button class="secondary-action" type="submit" name="choice" value="INHERIT"
-                  th:if="${review.hasCustomAppDefault() and hasOverride}">Use app prompt</button>
+                  th:if="${board != null and (activity.fragment() or (review.hasCustomAppDefault() and hasOverride))}"
+                  formnovalidate th:text="${activity.fragment() ? 'Use app fragment' : 'Use app prompt'}"></button>
           <button class="secondary-action" type="submit" name="choice" value="USE_BUNDLED"
-                  th:if="${hasOverride or review.hasCustomAppDefault()}">Use latest bundled prompt</button>
+                  th:if="${activity.fragment() or hasOverride or review.hasCustomAppDefault()}"
+                  formnovalidate th:text="${activity.fragment() ? 'Restore default' : 'Use latest bundled prompt'}"></button>
           <button class="primary-action" type="submit" name="choice" value="SAVE"
                   th:text="${review.hasUpdate() ? 'Save revised override' : 'Save override'}"></button>
         </div>

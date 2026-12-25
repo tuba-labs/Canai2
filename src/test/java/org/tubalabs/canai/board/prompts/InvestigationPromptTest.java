@@ -153,6 +153,16 @@ class InvestigationPromptTest extends BoardPromptFixture {
   }
 
   @Test
+  void changedSharedGuidanceInvalidatesReuseOnTheSameThread() throws IOException {
+    startCategoryChat();
+    assertThat(ask(Status.COMPLETED, "UI")).contains("First guidance.");
+    assertThat(ask(Status.COMPLETED, "UI")).doesNotContain("First guidance.");
+    appTemplates.save(PromptType.INVESTIGATION_EXPERTISE, "New expertise rules");
+    assertThat(ask(Status.COMPLETED, "UI")).contains("New expertise rules", "First guidance.");
+    assertThat(ask(Status.COMPLETED, "UI")).doesNotContain("New expertise rules");
+  }
+
+  @Test
   void uncertainChangesCannotBeReusedOrLeftActive() throws IOException {
     startCategoryChat();
     assertThat(ask(Status.COMPLETED)).doesNotContain("category guidance",

@@ -39,20 +39,38 @@ replace the configuration receipt or discard the pending editor's changes.
 
 ## Shared prompt instructions
 
-In **Prompt templates**, open `common-instructions.md` to edit the guidance shared by
-design, feature tests, implementation and resume. A board can override the app
-version independently of its other prompts. Use **Edit common instructions** from any
-of these templates to open the fragment in the same settings scope.
+Open **Prompt templates** in app or board settings. The picker lists standalone
+prompts first, then shared fragments grouped by purpose. Open a fragment to see
+its consumers. Open a standalone prompt and expand **Show effective shared
+instructions** for the saved guidance in that scope and when each part applies.
 
-Canai inserts the fragment at `${commonInstructions}`. Existing overrides opt in by
-adding that placeholder where the shared guidance belongs. Remove any local copy of
-the same guidance. Changes apply to the next rendered prompt.
+**Save override** changes one fragment. Boards inherit app edits until they save
+their own version. **Restore default** discards unsaved edits and restores the
+latest text bundled with Canai, even after validation fails. If the app has a
+different override, restoring on a board saves a board copy. **Use app fragment**
+removes that copy and resumes inheritance. Each override has its own update
+notice and version review. Edits apply on subsequent renders, including applicable
+resume steps. Saved exchanges keep their original text.
 
-The fragment can use ticket placeholders. Canai places the reply format before the
-first data placeholder in the combined text. Ticket contents stay literal. To show the
-placeholder itself, write `$${commonInstructions}`. The fragment has no separate agent,
-permissions or reply. On boards with knowledge disabled, Canai omits the fragment’s
-`## Board knowledge` section up to the next level-two heading.
+Changes can affect several workflows and prevent Canai from working correctly.
+A fragment has no independent agent, tools, permissions or response format.
+App changes to fragments used by YOLO tickets require direct access on the server.
+Private YOLO investigations keep their bundled instructions.
+
+Design, feature tests and implementation (including resume) use **Common
+instructions** at `${commonInstructions}`. Existing prompt overrides can opt in
+by adding that placeholder. Remove any local copy of the same instructions.
+Common instructions can use ticket placeholders. Canai inserts the reply format
+before the first data placeholder in the combined text. Ticket contents stay
+literal. Use `$$` to escape a dollar sign.
+
+In the **Knowledge** group, **Board knowledge** covers using existing knowledge.
+**Knowledge suggestions** applies to implementation prompts using Common
+instructions, except while working through sequential items. Common instructions
+insert Board knowledge at `${boardKnowledge}`. Older overrides with the original
+inline section continue to use that position. To switch a customized inline
+section to the shared version, replace that section with the placeholder.
+Disabling board knowledge omits this guidance and suggestions.
 
 Keep `## Ticket context` separate from Knowledge. The bundled fragment includes the
 testing branch, ticket, operation and category instructions. When upgrading an older

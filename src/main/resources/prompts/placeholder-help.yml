@@ -1,5 +1,12 @@
 descriptions:
   warmedRepositoryContext: Opt in to separate repository context for fresh implementations and initial investigations. Off or unavailable supplies nothing. No inline text.
+  boardKnowledge: Board knowledge guidance when enabled. Edit it separately in Prompt templates.
+  productProposalCriteria: Product knowledge criteria and proposal evidence.
+  knowledgeRemovals: Knowledge removal guidance.
+  source: Kind of referenced evidence.
+  firstNumber: First ticket number in this batch.
+  batchSize: Maximum remaining batch size.
+  categoryScope: Specifies category instructions when grouped with knowledge. Empty for instructions alone.
   commonInstructions: Shared guidance from common-instructions.md for design, feature tests and implementation. Edit it separately in Prompt templates.
   auditEntries: Pinned testing revision and the exact catalog entries assigned to this audit batch.
   dreamEvidence: Pinned testing and board revisions, changed tickets and entries due for review.
@@ -70,6 +77,13 @@ descriptions:
 
 example:
   warmedRepositoryContext: Separate testing map, when eligible and available.
+  boardKnowledge: Apply approved Product knowledge.
+  productProposalCriteria: Propose only supported decisions.
+  knowledgeRemovals: Remove only obsolete entries.
+  source: ticket
+  firstNumber: 1
+  batchSize: 10
+  categoryScope: " over category instructions"
   commonInstructions: Resolve attachments relative to operation.boardCheckout.
   auditEntries: Review entry 712d756d-5f94-4180-86c8-fc6c6bae31da in catalog.json.
   dreamEvidence: Review the new testing commit and the listed completed tickets.

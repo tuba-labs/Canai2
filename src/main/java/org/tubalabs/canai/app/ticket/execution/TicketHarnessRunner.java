@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.context.RepositoryContexts;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.report.video.VideoCapture;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
 import org.tubalabs.canai.app.usage.Attempt;
@@ -57,6 +58,7 @@ public class TicketHarnessRunner {
   private final TicketKnowledgeUsage knowledge;
   private final RepositoryContexts contexts;
   private final TicketSteering steering;
+  private final BoardPromptManager prompts;
 
   boolean testingUnavailable(BoardBaseDbo board, TicketPromptRequestDbo request) {
     return harnesses.find(request.requestedEngine().harness())
@@ -200,7 +202,7 @@ public class TicketHarnessRunner {
     final TicketWorkCandidate.Key key = new TicketWorkCandidate.Key(board.id(), request.ticketId());
     final Optional<TicketConversation> conversation = worker
         .filter(value -> request.type().supportsSteering() && request.type().access() == access)
-        .map(value -> new TicketConversation(value, request, files));
+        .map(value -> new TicketConversation(value, request, files, prompts));
     AgentObservation remote = null;
     try {
       final HarnessRun run;

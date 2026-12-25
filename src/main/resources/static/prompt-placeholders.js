@@ -99,7 +99,7 @@ menu.addEventListener("keydown", event => {
   }
 });
 
-if (typeof menu.showPopover === "function") {
+if (items.length && typeof menu.showPopover === "function") {
   menu.hidden = false;
   for (const field of editors) {
     field.setAttribute("aria-haspopup", "menu");

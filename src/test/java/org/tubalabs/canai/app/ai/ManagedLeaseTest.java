@@ -123,7 +123,7 @@ class ManagedLeaseTest {
   void onlyEligibleWriteAttemptsReceiveACapabilityAndCapturedTimeout() throws Exception {
     for (final PromptType type : PromptType.values()) {
       for (final Access mode : new Access[]{Access.READ_ONLY, Access.WORKSPACE_WRITE}) {
-        if (type == PromptType.TICKET_CLASSIFICATION) {
+        if (type.fragment() || type == PromptType.TICKET_CLASSIFICATION) {
           assertThatThrownBy(() -> start(type, mode)).isInstanceOf(AgentException.class);
           continue;
         }

@@ -32,6 +32,10 @@ public final class PromptTemplate {
     if (text.isBlank()) {
       throw new IllegalArgumentException(origin + " prompt " + type + " is empty.");
     }
+    if (type.fragment() && text.replace("${warmedRepositoryContext}", "")
+        .contains("## Final reply (")) {
+      throw new IllegalArgumentException("Remove the final reply header. Canai supplies it.");
+    }
     final Matcher matcher = TOKEN.matcher(text);
     while (matcher.find()) {
       final String name = matcher.group(1);
@@ -45,6 +49,10 @@ public final class PromptTemplate {
         throw new IllegalArgumentException(origin + " prompt " + type
             + " has an invalid placeholder at character " + (matcher.start() + 1) + ": " + name);
       }
+      if (("boardKnowledge".equals(name) || "productProposalCriteria".equals(name)
+          || "knowledgeRemovals".equals(name)) && variables().contains(name)) {
+        throw new IllegalArgumentException("Include " + name + " only once.");
+      }
       tokens.add(new Token(matcher.start(), matcher.end(), name));
     }
   }
@@ -53,8 +61,23 @@ public final class PromptTemplate {
     return tokens.stream().map(Token::name).filter(Objects::nonNull).distinct().toList();
   }
 
+  /** Only Common instructions can include board knowledge. Keep escaped dollars intact. */
+  public String includeBoardKnowledge(String knowledge) {
+    for (final Token token : tokens) {
+      if ("boardKnowledge".equals(token.name())) {
+        final String suffix = text.substring(token.end());
+        return text.substring(0, token.start()) + knowledge
+            + (knowledge.isEmpty() ? suffix.replaceFirst("^\\R\\R", "") : suffix);
+      }
+    }
+    return text;
+  }
+
   /** Compose trusted templates before selecting context fields and placing the reply schema. */
   public PromptTemplate includeCommonInstructions(String instructions) {
+    if (instructions.isBlank()) {
+      return insertCommon("");
+    }
     // Older consumers still own the context fields. Keep their positions and resume feedback.
     final PromptTemplate common = new PromptTemplate(PromptType.COMMON_INSTRUCTIONS, origin,
         instructions);
@@ -70,18 +93,26 @@ public final class PromptTemplate {
       }
     }
     shared.append(instructions, offset, instructions.length());
+    return insertCommon(shared.toString().stripTrailing());
+  }
+
+  private PromptTemplate insertCommon(String shared) {
     final StringBuilder expanded = new StringBuilder();
     int at = 0;
     for (final Token token : tokens) {
       if (PromptVariables.COMMON_INSTRUCTIONS.equals(token.name())) {
         expanded.append(text, at, token.start());
         if (at == 0) {
-          expanded.append(shared.toString().stripTrailing());
+          expanded.append(shared);
         }
         at = token.end();
       }
     }
-    return new PromptTemplate(type, origin, expanded.append(text, at, text.length()).toString());
+    final String combined = expanded.append(text, at, text.length()).toString();
+    if (combined.contains("## Final reply (") && !text.contains("## Final reply (")) {
+      throw new IllegalArgumentException("Canai supplies the final reply header.");
+    }
+    return new PromptTemplate(type, origin, combined);
   }
 
   public String render(Map<String, String> values) {

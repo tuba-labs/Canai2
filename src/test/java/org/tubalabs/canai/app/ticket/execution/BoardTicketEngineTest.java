@@ -437,7 +437,7 @@ class BoardTicketEngineTest {
     testing = new TestingOperations(boards, settings, runtime, dependencies, git, merges, media);
     runner = new TicketHarnessRunner(harnesses, files, boards, progress, runs,
         new TicketSessionStore(runtime, RepositoryYaml.builder().build()), testing,
-        new TicketKnowledgeUsage(memories), mock(RepositoryContexts.class), steering);
+        new TicketKnowledgeUsage(memories), mock(RepositoryContexts.class), steering, prompts);
     final TicketStepAttempts attempts = new TicketStepAttempts(prompts,
         new TicketClassification(memories, settings, prompts, runner), runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);

@@ -3,7 +3,9 @@ package org.tubalabs.canai.http;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -20,10 +22,12 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.AppPromptService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.prompts.context.PromptPlaceholderHelp;
 import org.tubalabs.canai.http.permissions.AgentPermissions;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.PromptUsage;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptReview;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptReview.Choice;
@@ -79,8 +83,9 @@ class PromptSettingsController {
     FormToken.require(session, settingsToken, "Reopen prompt settings.");
     final Scope scope = scope(id);
     requireRegistered(type);
-    if (type.yolo() && scope.board() == null && !LocalRequest.direct(request)) {
-      throw new ActionForbidden("Change application-wide YOLO prompts directly on the server.");
+    if (scope.board() == null && PromptUsage.requiresLocalEdit(type)
+        && !LocalRequest.direct(request)) {
+      throw new ActionForbidden("Change app prompts used by YOLO directly on the server.");
     }
     try {
       templates(scope).apply(type, revision, choice, text);
@@ -111,6 +116,8 @@ class PromptSettingsController {
     requireRegistered(type);
     final PromptReview review = templates.review(type);
     final ModelAndView page = page("prompt-settings", scope, type, catalog.types())
+        .addObject("groups", catalog.types().stream().collect(Collectors.groupingBy(
+            PromptType::group, LinkedHashMap::new, Collectors.toList())))
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("placeholders", placeholderHelp.forType(type))
         .addObject("updates", updates)
@@ -118,10 +125,20 @@ class PromptSettingsController {
         .addObject("hasOverride", review.overrideText().isPresent())
         .addObject("reviewedDefault", review.reviewedDefault().orElse(null))
         .addObject("editorText", review.editorText());
-    if (catalog.definition(type).replyKind().isPresent()) {
-      page.addObject("sharedInstructions", catalog.instructions(type,
-          scope.board() == null || settings.boardOverrides(scope.board()).showWhip()))
-          .addObject("answerPreview", contracts.preview(catalog.definition(type).reply()));
+    if (type.fragment()) {
+      page.addObject("consumers", catalog.operations().stream()
+          .filter(operation -> PromptUsage.parts(operation).containsKey(type)).toList())
+          .addObject("localEdit", scope.board() == null && PromptUsage.requiresLocalEdit(type));
+    } else {
+      final BoardSettingsDbo defaults = scope.board() == null
+          ? settings.loadAppDefaults() : settings.boardOverrides(scope.board());
+      page.addObject("answerPreview", contracts.preview(catalog.definition(type).reply()));
+      try {
+        page.addObject("sharedInstructions", new PromptPreview(templates, defaults).parts(type));
+      } catch (final IllegalArgumentException invalid) {
+        // An externally edited template can still be opened for repair.
+        page.addObject("previewError", invalid.getMessage());
+      }
     }
     return page;
   }

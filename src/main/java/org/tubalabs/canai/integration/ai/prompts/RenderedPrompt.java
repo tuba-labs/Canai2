@@ -18,6 +18,9 @@ public record RenderedPrompt(PromptType type, String text, ResponseContract cont
   }
 
   public RenderedPrompt {
+    if (type.fragment()) {
+      throw new IllegalArgumentException("A shared fragment cannot run independently.");
+    }
     knowledgeRevisions = Map.copyOf(knowledgeRevisions);
     suppliedKnowledge = suppliedKnowledge.map(Set::copyOf);
   }

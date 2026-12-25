@@ -223,6 +223,9 @@ public class HarnessRunManager {
 
   private HarnessRun ticket(Harness harness, HarnessRequest request, BoardBaseDbo board,
       TicketPromptRequestDbo exchange, Duration timeout, Optional<Supplier<HarnessRun>> service) {
+    if (exchange.type().fragment()) {
+      throw new AgentException("Cannot run a shared prompt fragment.");
+    }
     if (request.access() == Access.YOLO && exchange.type() != PromptType.YOLO_EXECUTE) {
       throw new AgentException("Unrestricted access requires a YOLO execution exchange.");
     }

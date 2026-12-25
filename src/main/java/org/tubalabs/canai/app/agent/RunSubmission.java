@@ -23,6 +23,9 @@ public record RunSubmission(BoardBaseDbo board, TicketPromptRequestDbo request, 
   }
 
   public RunSubmission {
+    if (request.type().fragment()) {
+      throw new IllegalArgumentException("Cannot submit a shared prompt fragment.");
+    }
     repositoryFork = repositoryFork == null ? Optional.empty() : repositoryFork;
     if (repositoryFork.isPresent() && (operation != HarnessRequest.Operation.IMPLEMENTATION
         || request.type().operation() != operation

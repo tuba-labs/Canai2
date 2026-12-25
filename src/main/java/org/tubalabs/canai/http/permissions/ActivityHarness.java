@@ -26,8 +26,7 @@ record ActivityHarness(PromptType type, BoardSettingsDbo settings) {
           TEST_FEATURE, IMPLEMENTATION, IMPLEMENTATION_RESUME ->
           settings.suggestedImplementationEngine();
       case CANCEL -> settings.suggestedWithdrawTicketEngine();
-      case CATEGORY_CHECK, RELEASE_CANDIDATE, MEMORY_CHOICE, COMMON_INSTRUCTIONS ->
-          Optional.empty();
+      default -> Optional.empty();
     };
   }
 

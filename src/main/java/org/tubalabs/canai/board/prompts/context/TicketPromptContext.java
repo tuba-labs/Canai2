@@ -18,6 +18,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate;
 
 /** A single render resolves only selected fields, sharing reads between overlapping blocks. */
 public final class TicketPromptContext {
@@ -52,18 +53,18 @@ public final class TicketPromptContext {
   }
 
   public Map<String, String> values(List<String> names) {
-    return values(names, false, false);
+    return values(names, false, false, Optional.empty());
   }
 
   public Map<String, String> values(List<String> names, boolean goalsInContract,
-      boolean groupKnowledge) {
+      boolean groupKnowledge, Optional<PromptTemplate> rules) {
     if (goalsInContract) {
       context.goalsInContract();
     }
     final Map<String, String> rendered = new HashMap<>();
     if (groupKnowledge && names.contains("fullTicket")) {
       final boolean guided = names.contains("categoryInstructions");
-      final String guidance = sections.guidance(guided);
+      final String guidance = sections.guidance(guided, rules);
       final String ticket = context.ticketWithoutKnowledge();
       if (guided) {
         rendered.put("fullTicket", ticket);
@@ -72,7 +73,7 @@ public final class TicketPromptContext {
         rendered.put("fullTicket", guidance.isEmpty() ? ticket : ticket + "\n" + guidance + "\n");
       }
     }
-    names.forEach(name -> rendered.computeIfAbsent(name, context::render));
+    names.forEach(name -> rendered.computeIfAbsent(name, key -> context.render(key, rules)));
     return rendered;
   }
 

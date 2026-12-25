@@ -33,6 +33,7 @@ import org.tubalabs.canai.board.investigation.TicketCreation;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.prompts.BoardPromptService;
 import org.tubalabs.canai.board.prompts.InvestigationPrompt;
 import org.tubalabs.canai.board.prompts.context.CreationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
@@ -156,13 +157,14 @@ public class InvestigationRunner {
         .orElseThrow(() -> new AgentException("Choose a testing branch."));
     final String commit = git.refresh(checkout, boards.remote(board), branch, updates.timer());
     final boolean yolo = (fork || interview) && settings.yolo(board).enabled();
+    final BoardPromptService service = prompts.forBoard(board);
     final String guidance = fork || interview
-        ? InvestigationContext.ticketInstructions(chat, yolo) : "";
+        ? InvestigationContext.ticketInstructions(chat, yolo, service.fragments()) : "";
     final RenderedPrompt rendered;
     try (final Span ignored = updates.timer().measure(Phase.PROMPT)) {
       final Investigation input = new Investigation(branch, commit,
           previous.flatMap(ExchangeDbo::commit), store.references(chat, fork || interview),
-          guidance + InvestigationContext.message(chat, previous), yolo);
+          guidance + InvestigationContext.message(chat, previous, service.fragments()), yolo);
       final Optional<String> revision = turn.sequence() == 1 && !memories.disabled(board)
           ? store.firstKnowledgeRevision(chat.header().id()) : Optional.empty();
       final List<String> included = turn.sequence() == 1
@@ -170,16 +172,16 @@ public class InvestigationRunner {
       final Optional<KnowledgeVersion> pinned = revision.isPresent()
           && !included.containsAll(chat.categories())
           ? Optional.of(memories.revision(board, revision.get())) : Optional.empty();
-      final InvestigationPrompt prompt = InvestigationPrompt.render(prompts.forBoard(board),
+      final InvestigationPrompt prompt = InvestigationPrompt.render(service,
           input, chat, previous, harness.supportsBoardMcp(),
           included, pinned);
       final RenderedPrompt linked = thread.isPresent() ? prompt.rendered()
-          : prompt.withSource(chat.header().sourceDream().isPresent()
+          : prompt.withSource(service.fragments(), chat.header().sourceDream().isPresent()
               ? "Dreaming finding" : "ticket", store.sourceContext(chat.header()));
       rendered = turn.sequence() == 1
           ? new InvestigationPrompt(linked, prompt.guidance()).withSelection(
-              store.firstContext(chat.header().id()), !references.isEmpty(), revision,
-              harness.supportsBoardMcp()) : linked;
+              service.fragments(), store.firstContext(chat.header().id()), !references.isEmpty(),
+              revision, harness.supportsBoardMcp()) : linked;
       store.exchanges().prepare(turn, branch, commit, choice, rendered.text(), prompt.guidance());
     }
     updates.progress().accept(new HarnessProgress(OptionalInt.empty(),
@@ -279,11 +281,13 @@ public class InvestigationRunner {
     }
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
+    final BoardPromptService service = prompts.forBoard(board);
     final Investigation input = new Investigation(plan.branch().orElseThrow(),
         plan.commit().orElseThrow(), Optional.empty(), store.references(context, true),
-        InvestigationContext.ticketInstructions(context, settings.yolo(board).enabled())
+        InvestigationContext.ticketInstructions(context, settings.yolo(board).enabled(),
+            service.fragments())
             + InvestigationContext.transcript(context));
-    final RenderedPrompt prompt = prompts.forBoard(board).creationBatch(input,
+    final RenderedPrompt prompt = service.creationBatch(input,
         new CreationContext(state, creation.maximum(), creation.plan(), session.registered(),
             session.edits()));
     final UUID batch = UUID.randomUUID();

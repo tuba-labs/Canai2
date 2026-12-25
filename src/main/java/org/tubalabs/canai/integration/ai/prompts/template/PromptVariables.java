@@ -22,6 +22,16 @@ public final class PromptVariables {
   }
 
   public static List<String> forType(PromptType type) {
+    if (type.fragment() && type != PromptType.COMMON_INSTRUCTIONS) {
+      return switch (type) {
+        case CATEGORY_RULES -> List.of("categoryScope");
+        case REFERENCE_GUIDANCE -> List.of("source");
+        case BATCH_CREATION -> List.of("firstNumber", "batchSize");
+        case KNOWLEDGE_SUGGESTIONS -> List.of("maxFactCharacters");
+        case DISCUSSION_SUGGESTIONS -> List.of("productProposalCriteria", "knowledgeRemovals");
+        default -> List.of();
+      };
+    }
     if (type.tracksKnowledge()) {
       return GUIDED_VARIABLES;
     }
@@ -36,8 +46,8 @@ public final class PromptVariables {
       case CODE_HEALTH, DREAMING, DREAM_UPDATE -> List.of("dreamEvidence", "maxFactCharacters");
       case FACT_REWRITE -> List.of("entryText", "maxFactCharacters");
       case KNOWLEDGE_AUDIT -> List.of("auditEntries", "maxFactCharacters");
-      case COMMON_INSTRUCTIONS -> Stream.concat(Stream.of(WARMED), TICKET_VARIABLES.stream())
-          .toList();
+      case COMMON_INSTRUCTIONS -> Stream.concat(Stream.of(WARMED, "boardKnowledge"),
+          TICKET_VARIABLES.stream()).toList();
       case INVESTIGATION -> List.of("repository", "attachments", "message", WARMED);
       case INVESTIGATION_INTERVIEW ->
           List.of("repository", "attachments", "message");

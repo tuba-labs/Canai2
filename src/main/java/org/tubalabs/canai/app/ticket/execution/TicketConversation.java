@@ -13,6 +13,7 @@ import org.tubalabs.canai.app.agent.AgentObservation;
 import org.tubalabs.canai.app.agent.SteeringChannel;
 import org.tubalabs.canai.app.agent.SteeringChannel.Message;
 import org.tubalabs.canai.app.agent.SteeringChannel.Post;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
@@ -34,14 +35,15 @@ final class TicketConversation {
   private volatile AgentObservation remote;
   private volatile boolean closed;
 
-  TicketConversation(TicketExecution execution, TicketPromptRequestDbo request, TicketRunFiles run) {
+  TicketConversation(TicketExecution execution, TicketPromptRequestDbo request, TicketRunFiles run,
+      BoardPromptManager prompts) {
     this.execution = execution;
     ticket = execution.store().metadata(execution.id());
     target = new Steering(request.id(), request.type(), ticket.type() == TicketType.SEQUENTIAL
         && request.type().integratesTesting()
         ? Optional.of(execution.store().subtasks().progress(ticket.id()).item()) : Optional.empty());
     files = new SteeringFiles(run.runtime().path(),
-        run.directory(execution.board(), request).resolve("steering"));
+        run.directory(execution.board(), request).resolve("steering"), prompts);
   }
 
   SteeringChannel channel() {
