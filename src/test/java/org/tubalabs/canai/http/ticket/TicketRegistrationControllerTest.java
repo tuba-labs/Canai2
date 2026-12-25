@@ -464,9 +464,11 @@ class TicketRegistrationControllerTest {
         "data-tab=\"ticket-templates\"", "href=\"" + catalog + "\"", ">Ticket templates</a>",
         "data-tab=\"prompts\"");
     final MvcResult empty = mvc.perform(get(catalog)).andExpect(status().isOk()).andReturn();
+    final String save = "<button type=\"submit\" class=\"primary-action\">Save template</button>";
     assertThat(empty.getResponse().getContentAsString()).containsSubsequence(
         "data-active-tab=\"ticket-templates\"", "data-settings-panel=\"ticket-templates\"",
-        "New template", "Save template");
+        "New template", "id=\"template-editor\"", save, "name=\"templateName\"",
+        "name=\"resource\"", save, "</form>").doesNotContain("data-delete-template");
     mvc.perform(category(empty, "presets").param("name", "Build")).andExpect(status().isOk());
     final MvcResult result = mvc.perform(withToken(post(catalog), empty)
         .param("templateName", "Builders").param("included", "categoryIds")
@@ -474,6 +476,11 @@ class TicketRegistrationControllerTest {
         .andExpect(status().is3xxRedirection()).andReturn();
     final String location = result.getResponse().getRedirectedUrl();
     final MvcResult saved = mvc.perform(get(location)).andExpect(status().isOk()).andReturn();
+    final String editor = saved.getResponse().getContentAsString();
+    assertThat(editor).containsSubsequence("id=\"template-editor\"", save, "name=\"templateName\"",
+        "name=\"resource\"", save, "data-delete-template", catalog + "/delete", "</form>")
+        .containsOnlyOnce("data-delete-template");
+    assertThat(editor.split(save, -1)).hasSize(3);
     final String id = saved.getModelAndView().getModel().get("templateId").toString();
     mvc.perform(get(home)).andExpect(content().string(containsString("ticket-template-menu")))
         .andExpect(content().string(containsString("tickets/new?template=" + id)));
