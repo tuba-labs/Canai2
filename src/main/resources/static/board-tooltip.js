@@ -25,12 +25,17 @@ function show(card, y) {
 
 // Keep the tip adjacent for scrolling. On very tall cards reserve space near the pointer.
 function position(tip, bounds, anchor) {
+  const tall = bounds.height > innerHeight / 2;
+  const above = tall ? Math.max(bounds.top, anchor - innerHeight / 4) : bounds.top;
+  const below = tall ? Math.min(bounds.bottom, anchor + innerHeight / 4) : bounds.bottom;
+  const up = innerHeight - below < tip.offsetHeight + 8 && above > innerHeight - below;
+  const available = (up ? above : innerHeight - below) - 8;
+  if (tip.offsetHeight > available) {
+    tip.style.minWidth = `min(${bounds.width}px, 40rem, 100% - 16px)`;
+    tip.style.maxHeight = available + "px";
+  }
   const width = document.documentElement.clientWidth;
   tip.style.left = Math.max(8, Math.min(bounds.left, width - tip.offsetWidth - 8)) + "px";
-  const above = Math.max(bounds.top, anchor - 0.25 * innerHeight);
-  const below = Math.min(bounds.bottom, anchor + 0.25 * innerHeight);
-  const up = innerHeight - below < tip.offsetHeight + 8 && above > innerHeight - below;
-  tip.style.maxHeight = (up ? above : innerHeight - below) - 8 + "px";
   tip.style.top = (up ? above - tip.offsetHeight : below) + "px";
 }
 
