@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.ticket.persistence;
 
 import java.time.YearMonth;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -56,9 +57,13 @@ record PublishedTickets(Map<TicketId, CachedTicket> active, Map<TicketId, Cached
   }
 
   List<TicketId> knownIds() {
-    return Stream.concat(Stream.concat(active.keySet().stream(), archive.keySet().stream()),
-        unavailable.stream().filter(id -> get(id) == null))
+    return Stream.of(active.keySet(), archive.keySet(), uncached()).flatMap(Collection::stream)
         .sorted(ORDER).toList();
+  }
+
+  // Retained display entries already participate in their own index's scan and retry cycle.
+  List<TicketId> uncached() {
+    return unavailable.stream().filter(id -> get(id) == null).toList();
   }
 
   List<YearMonth> months() {

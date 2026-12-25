@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -64,7 +65,7 @@ final class TicketScan {
     if (archive) {
       removed(base.archive().keySet());
     }
-    removed(base.unavailable());
+    removed(base.uncached());
     if (paths.size() < 100 || force && archive) {
       // Explicit refresh already owns the exclusive index lock on this thread.
       paths.forEach(this::inspect);
@@ -110,7 +111,7 @@ final class TicketScan {
     }
   }
 
-  private void removed(Set<TicketId> previous) throws IOException {
+  private void removed(Collection<TicketId> previous) throws IOException {
     for (final TicketId id : previous) {
       if (!paths.containsKey(id)) {
         // Resolve moves in the same publication, even when only one index is due.
