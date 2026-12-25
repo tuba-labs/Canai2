@@ -19,8 +19,15 @@ public record TicketPromptExchange(Request request, Optional<Response> response)
 
   public record Request(@NonNull TicketId ticketId, @NonNull UUID id, @NonNull PromptType type,
                         @NonNull EngineChoice requestedEngine, @NonNull OffsetDateTime timestamp,
-                        @NonNull Optional<String> contextRevision) implements TicketChild {
+                        @NonNull Optional<String> contextRevision,
+                        Optional<UUID> correctionOf) implements TicketChild {
+    public Request(TicketId ticketId, UUID id, PromptType type, EngineChoice requestedEngine,
+        OffsetDateTime timestamp, Optional<String> contextRevision) {
+      this(ticketId, id, type, requestedEngine, timestamp, contextRevision, Optional.empty());
+    }
+
     public Request {
+      correctionOf = correctionOf == null ? Optional.empty() : correctionOf;
       TicketFields.engine(requestedEngine);
       contextRevision.ifPresent(TicketPromptRequestDbo::requireRevision);
     }

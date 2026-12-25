@@ -45,7 +45,7 @@ public record TicketExchangeOrigins(TicketPromptService prompts) {
       return false;
     }
     final boolean invoked = exchange.response().orElseThrow().successfullyCalled();
-    if (!invoked) {
+    if (!invoked && exchange.request().correctionOf().isEmpty()) {
       return kind == Kind.EXECUTION_ERROR;
     }
     if (type == PromptType.CANCEL) {

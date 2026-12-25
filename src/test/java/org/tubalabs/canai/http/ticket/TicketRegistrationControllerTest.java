@@ -1873,6 +1873,40 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void queuesGuidanceOnlyForTheDisplayedInvalidReply(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("correction", "Game", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("correction").orElseThrow());
+    final EngineChoice engine = new EngineChoice("offline", null, null);
+    final TicketDbo ticket = store.tickets().saveTicket(store.tickets().createTicket(
+        new TicketDraft("Region", "", TicketPriority.MEDIUM, false, engine, engine))
+        .toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    final TicketId id = ticket.id();
+    final String path = "/r/correction/tickets/" + id;
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.DESIGN,
+        engine, "Design", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true,
+        "{}", request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    store.prompts().recordInvalidReply(new TicketInvalidReplyDbo(id, request.id(),
+        ticket.version(), "Missing designDocument"));
+    final String action = path + "/invalid-reply/" + request.id() + "/correct";
+    final String version = Long.toString(ticket.version());
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).contains(action,
+        "Retry with instructions", ">Retry</button>", "Missing designDocument");
+    mvc.perform(withToken(post(action), page).param("version", version).param("guidance", " "))
+        .andExpect(flash().attributeExists("ticketActionError"));
+    assertThat(store.currentRetry(id)).isEmpty();
+    mvc.perform(withToken(post(action), page).param("version", version)
+        .param("guidance", "Use the selected region.")).andExpect(status().is3xxRedirection());
+    assertThat(store.currentRetry(id).orElseThrow().guidance())
+        .contains("Use the selected region.");
+    mvc.perform(get(path + "/ai-history")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Use the selected region.")));
+  }
+
+  @Test
   void explainsInvalidRepliesAndFailedCleanupUsingOnlyTheCurrentExchange(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired PromptContracts contracts) throws Exception {

@@ -254,7 +254,8 @@ public class TicketDocuments {
 
   @Bean
   public TicketDocument<TicketRetryDbo> retryRequests() {
-    return new TicketDocument<>(TicketRetryDbo.class, "prompts", "retry.yml", Map.of());
+    return new TicketDocument<>(TicketRetryDbo.class, "prompts", "retry.yml",
+        Map.of("guidance", "guidance.txt"), Set.of("guidance"));
   }
 
   @Bean

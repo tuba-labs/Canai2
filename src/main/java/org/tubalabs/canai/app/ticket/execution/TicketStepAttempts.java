@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.AgentRun;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -93,7 +94,10 @@ class TicketStepAttempts {
       final SavedReply saved = previous.orElseThrow();
       return validated(execution, saved.request(),
           AttemptDiagnostics.forRequest(saved.request(), stage, invocation.work()),
-          () -> prompts.validateSaved(saved.request(), saved.message()));
+          () -> saved.request().correctionOf().map(original -> prompts.restore(saved.request())
+              .contract().validateCorrection(execution.store().promptResponses()
+                  .find(execution.id(), original).orElseThrow().message(), saved.message()))
+              .orElseGet(() -> prompts.validateSaved(saved.request(), saved.message())));
     }
     if (invocation.type() == PromptType.DESIGN || invocation.type() == PromptType.IMPLEMENTATION
         || invocation.type() == PromptType.IMPLEMENTATION_RESUME) {
@@ -186,8 +190,14 @@ class TicketStepAttempts {
       return Optional.of(new Result(request, reply, attempt, unavailable));
     } catch (final InvalidPromptReplyException e) {
       final TicketDiagnosticDbo diagnostic = attempt.invalid(e.violation());
-      invalid(execution, diagnostic, diagnostic.contract().orElseThrow() + " reply. "
-          + diagnostic.observed() + " Expected " + diagnostic.expected());
+      final String reason = diagnostic.contract().orElseThrow() + " reply. "
+          + diagnostic.observed() + " Expected " + diagnostic.expected();
+      if (request.correctable() && request.correctionOf().isEmpty()
+          && runner.supportsCorrection(request)) {
+        return correct(execution, new TicketInvalidReplyDbo(execution.id(), request.id(),
+            execution.ticket().version(), reason), diagnostic, Optional.empty());
+      }
+      invalid(execution, diagnostic, reason);
     } catch (final AgentException e) {
       if (Thread.currentThread().isInterrupted()) {
         throw e;
@@ -199,6 +209,34 @@ class TicketStepAttempts {
       }
     }
     return Optional.empty();
+  }
+
+  Optional<Result> guided(TicketExecution execution, TicketRetryDbo retry) throws IOException {
+    final TicketInvalidReplyDbo failure = execution.store().prompts()
+        .currentInvalidReply(execution.id()).orElseThrow();
+    final TicketDiagnosticDbo diagnostic = execution.store().prompts()
+        .diagnostic(execution.id(), retry.id()).orElseGet(() ->
+            HarnessFailure.RUN.diagnostic(new AttemptDiagnostics(execution.id(), retry.id(),
+                execution.ticket().ticketSubState().orElseThrow(), Optional.empty(),
+                Optional.empty())));
+    return correct(execution, failure, diagnostic, retry.guidance());
+  }
+
+  private Optional<Result> correct(TicketExecution execution, TicketInvalidReplyDbo failure,
+      TicketDiagnosticDbo diagnostic, Optional<String> guidance) throws IOException {
+    final ReplyCorrection correction = new ReplyCorrection(execution, failure);
+    final TicketPromptRequestDbo original = correction.original();
+    final RenderedPrompt saved = prompts.restore(original);
+    final String message = correction.prompt(original.id(), saved.contract(), guidance);
+    final TicketPromptRequestDbo request = execution.owned(() ->
+        execution.store().startCorrection(failure,
+            guidance.isEmpty() ? Optional.of(diagnostic) : Optional.empty(), message));
+    final AttemptDiagnostics attempt = new AttemptDiagnostics(execution.id(), request.id(),
+        diagnostic.stage(), diagnostic.sourceRevision(), diagnostic.targetRevision());
+    return validated(execution, request, attempt, () ->
+        saved.contract().validateCorrection(execution.store().promptResponses()
+            .find(execution.id(), original.id()).orElseThrow().message(),
+            runner.correct(execution, request, attempt)));
   }
 
   static void invalid(TicketExecution execution, TicketDiagnosticDbo diagnostic, String message) {

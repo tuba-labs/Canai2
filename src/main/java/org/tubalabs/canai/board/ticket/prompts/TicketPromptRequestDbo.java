@@ -19,9 +19,22 @@ public record TicketPromptRequestDbo(
     @NonNull String message,
     @NonNull EngineChoice requestedEngine,
     @NonNull OffsetDateTime timestamp,
-    @NonNull Optional<String> contextRevision) implements TicketChild {
+    @NonNull Optional<String> contextRevision,
+    Optional<UUID> correctionOf) implements TicketChild {
+
+  public TicketPromptRequestDbo(TicketId ticketId, UUID id, PromptType type, String message,
+      EngineChoice requestedEngine, OffsetDateTime timestamp, Optional<String> contextRevision) {
+    this(ticketId, id, type, message, requestedEngine, timestamp, contextRevision,
+        Optional.empty());
+  }
+
+  public boolean correctable() {
+    return !type.yolo() && !type.maintenance() && type != PromptType.CODE_HEALTH
+        && type != PromptType.CANCEL && type != PromptType.REPAIR;
+  }
 
   public TicketPromptRequestDbo {
+    correctionOf = correctionOf == null ? Optional.empty() : correctionOf;
     TicketFields.engine(requestedEngine);
     contextRevision.ifPresent(TicketPromptRequestDbo::requireRevision);
   }

@@ -42,7 +42,8 @@ final class CachedPrompt {
     if (data instanceof TicketPromptRequestDbo request
         && type == TicketPromptExchange.Request.class) {
       return new TicketPromptExchange.Request(request.ticketId(), request.id(), request.type(),
-          request.requestedEngine(), request.timestamp(), request.contextRevision());
+          request.requestedEngine(), request.timestamp(), request.contextRevision(),
+          request.correctionOf());
     }
     if (data instanceof TicketPromptResponseDbo response
         && type == TicketPromptExchange.Response.class) {

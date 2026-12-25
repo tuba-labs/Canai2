@@ -16,8 +16,10 @@ public record TicketRetryDbo(
     @NonNull PromptType operation,
     @NonNull OffsetDateTime queuedAt,
     Optional<Integer> automaticMergeRetry,
-    Optional<Integer> automaticTestingRetry) implements TicketChild {
+    Optional<Integer> automaticTestingRetry,
+    Optional<String> guidance) implements TicketChild {
   public TicketRetryDbo {
+    guidance = guidance == null ? Optional.empty() : guidance;
     automaticMergeRetry = automaticMergeRetry == null ? Optional.empty() : automaticMergeRetry;
     automaticTestingRetry = automaticTestingRetry == null
         ? Optional.empty() : automaticTestingRetry;
@@ -27,7 +29,7 @@ public record TicketRetryDbo(
       OffsetDateTime queuedAt, Optional<Integer> automaticRetry) {
     this(ticketId, id, ticketVersion, operation, queuedAt,
         operation.integratesTesting() ? Optional.empty() : automaticRetry,
-        operation.integratesTesting() ? automaticRetry : Optional.empty());
+        operation.integratesTesting() ? automaticRetry : Optional.empty(), Optional.empty());
   }
 
   public boolean automatic() {

@@ -22,6 +22,9 @@ record ExchangeView(TicketPromptExchange exchange, ExchangeOutcome outcome, Exch
   }
 
   public String step() {
+    if (exchange.request().correctionOf().isPresent()) {
+      return retryOf == null ? "Automatic reply correction" : "Guided reply correction";
+    }
     final String name = exchange.request().type().name().replace('_', ' ').toLowerCase(Locale.ROOT);
     return Character.toUpperCase(name.charAt(0)) + name.substring(1);
   }

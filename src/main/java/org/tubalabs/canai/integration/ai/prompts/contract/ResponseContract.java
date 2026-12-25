@@ -78,6 +78,10 @@ public final class ResponseContract {
         && supplied.findValuesAsText("verdict").stream().noneMatch("FAILED"::equals);
   }
 
+  public PromptReply validateCorrection(String original, String replacement) {
+    return CorrectionEvidence.validate(this, original, replacement);
+  }
+
   public PromptReply validate(String supplied) {
     if (supplied == null || supplied.isBlank()) {
       throw new InvalidPromptReplyException("Missing reply for " + version,

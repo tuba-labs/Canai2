@@ -70,6 +70,12 @@ public final class FilePromptRequests implements TicketPromptService {
     }
   }
 
+  public void stageInvalid(TicketWrite write, TicketInvalidReplyDbo failure,
+      TicketDiagnosticDbo diagnostic) throws IOException {
+    invalidReplies.stage(write, failure, Optional.empty());
+    diagnostics.stage(write, failure.ticketId(), failure.id(), diagnostic);
+  }
+
   public OffsetDateTime nextTime(TicketId ticket) {
     final OffsetDateTime now = board.now();
     final List<TicketPromptExchange> history = history(ticket);
@@ -132,6 +138,8 @@ public final class FilePromptRequests implements TicketPromptService {
   @Override
   public Optional<TicketPromptExchange> currentExecutionFailure(TicketId ticket) {
     return board.readAt(ticket, dir -> latestForStep(board.metadata(dir), dir)
+        .filter(exchange -> exchange.request().correctionOf().isEmpty()
+            || invalidReply(ticket, exchange.request().id()).isEmpty())
         .filter(exchange -> exchange.response().filter(reply -> !reply.successfullyCalled())
             .isPresent() || workFailure(ticket, exchange.request().id()).isPresent()));
   }

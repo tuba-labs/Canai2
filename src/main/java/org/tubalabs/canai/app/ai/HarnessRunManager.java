@@ -240,9 +240,10 @@ public class HarnessRunManager {
         }
       }
     }
-    if (exchange.type() == PromptType.TICKET_CLASSIFICATION) {
+    if (exchange.correctionOf().isPresent()
+        || exchange.type() == PromptType.TICKET_CLASSIFICATION) {
       if (request.operation() != HarnessRequest.Operation.TEXT_ONLY || !harness.supportsTextOnly()) {
-        throw new AgentException("Ticket classification requires a text-only harness.");
+        throw new AgentException("This request requires a text-only harness.");
       }
       // Already admitted as a ticket worker. Never provision board access for classification.
       return startRun(harness, request);

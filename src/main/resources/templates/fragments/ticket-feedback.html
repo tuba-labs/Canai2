@@ -135,6 +135,22 @@
     <div th:replace="~{fragments/ticket-history :: messages(${invalid.failure.id})}"></div>
   </details>
   <div th:replace="~{fragments/recovery :: action}"></div>
+  <form class="reply-correction" method="post"
+        th:if="${invalid.correctable && !feedback.diagnostic.actions.retryQueued && (recoveryStatus == null || recoveryStatus.confirmation.isPresent())}"
+        th:with="restoring=${feedbackDraft != null && feedbackDraft.matches('correct-' + invalid.failure.id, editorVersion)}"
+        th:action="@{/r/{id}/tickets/{key}/invalid-reply/{exchange}/correct(id=${board.id},
+          key=${editorTicket.id.value},exchange=${invalid.failure.id})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${editorVersion}">
+    <p th:replace="~{fragments/ticket-feedback :: draftNotice}"></p>
+    <label for="guidance">Instructions for correcting this reply</label>
+    <p class="settings-note" id="correction-help">The AI can only revise the saved reply.
+      Use Retry below to run the full step again.</p>
+    <textarea id="guidance" name="guidance" rows="3" required aria-describedby="correction-help">
+[[${restoring ? feedbackDraft.fields.guidance : ''}]]</textarea>
+    <label th:replace="~{fragments/recovery :: confirm}"></label>
+    <button type="submit" class="primary-action">Retry with instructions</button>
+  </form>
   <div class="ticket-feedback-actions" th:unless="${invalid.archived}"
        th:with="actions=${feedback.diagnostic.actions}">
     <form method="post"
@@ -143,7 +159,7 @@
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="version" th:value="${editorVersion}">
       <label th:replace="~{fragments/recovery :: confirm}"></label>
-      <button type="submit" class="primary-action" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}" th:disabled="${actions.retryQueued}"
+      <button type="submit" th:class="${invalid.correctable ? 'secondary-action' : 'primary-action'}" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}" th:disabled="${actions.retryQueued}"
               th:text="${actions.retryQueued ? 'Retry queued' : 'Retry'}"></button>
     </form>
     <form method="post" th:if="${actions.archive}"
