@@ -158,6 +158,10 @@
           <h2 id="audit-heading" tabindex="-1"></h2>
           <strong data-title></strong>
           <pre data-source></pre>
+          <button type="submit" hidden disabled></button>
+          <div class="audit-actions" data-rewrite-actions hidden>
+            <button type="submit" class="primary-action" disabled></button>
+          </div>
           <fieldset data-merge-fields>
             <div class="settings-row">
               <label class="settings-label" for="audit-target" id="audit-target-label">Merge into</label>
@@ -183,9 +187,8 @@
           <label data-confirm><input type="checkbox" name="confirmed" value="true" required>
             <span></span></label>
           <div class="audit-actions">
-            <button type="submit" hidden disabled></button>
             <button type="button" class="secondary-action" data-cancel>Cancel</button>
-            <button type="submit" class="primary-action"></button>
+            <button type="submit" class="primary-action" data-decision></button>
           </div>
         </form>
       </dialog>

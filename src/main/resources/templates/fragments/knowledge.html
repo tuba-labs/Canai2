@@ -221,6 +221,9 @@
           <p th:text="${expectedColor.isEmpty() ? 'No color' : expectedColor}"></p>
           <pre th:text="${selected.markdown()}"></pre>
         </details>
+        <div class="settings-actions settings-actions-top">
+          <button class="primary-action" type="submit">Save category</button>
+        </div>
         <div class="settings-row">
           <label class="settings-label" for="category-color">Ticket color</label>
           <div class="settings-control">

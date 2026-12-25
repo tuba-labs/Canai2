@@ -1203,7 +1203,9 @@ class MemoryControllerTest {
     final String html = mvc.perform(get(path).param("category", "UI")).andReturn()
         .getResponse().getContentAsString();
     assertThat(html).contains("name=\"expectedColor\" value=\"#123abc\"", "type=\"color\"",
-        "Test menus.", "No color", "Write with AI").containsOnlyOnce(">Save category</button>")
+        "Test menus.", "No color").containsOnlyOnce("Write with AI")
+        .containsSubsequence("id=\"category-editor\"", ">Save category</button>", "name=\"color\"",
+            "name=\"instructions\"", ">Save category</button>", "Write with AI", "</form>")
         .doesNotContain("Save instructions", "Save color", "Clear field", "Ask AI");
     final String saved = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
     mvc.perform(post(path).session(session).param("categoryId", categoryId)

@@ -80,6 +80,8 @@
   <output></output>
   <section class="knowledge-audit">
     <div class="audit-row" data-entry="source" data-action="MERGE">
+      <button data-choice="REWRITE">Rewrite</button>
+      <button data-choice="KEEP">Keep</button>
       <button data-choice="MERGE">Merge</button>
       <button data-choice="DELETE">Delete</button>
     </div>
@@ -221,7 +223,24 @@
   await import("/knowledge-audit.js");
   const decision = q("#audit-decision");
   const auditForm = decision.querySelector("form");
+  const actions = () => [...auditForm.querySelectorAll('button[type="submit"]:enabled')];
+  q('[data-choice="REWRITE"]').click();
+  const [top, bottom] = actions();
+  check(auditForm.querySelector('button[type="submit"]').matches("[hidden]:disabled")
+    && actions().length === 2 && actions().every(button => button.offsetWidth
+      && button.textContent === "Save rewrite" && button.matches(".primary-action"))
+    && top.compareDocumentPosition(auditForm.elements.summary) === Node.DOCUMENT_POSITION_FOLLOWING
+    && auditForm.elements.body.compareDocumentPosition(bottom) === Node.DOCUMENT_POSITION_FOLLOWING,
+    "Rewrite keeps the implicit submit guard and offers Save at both ends");
+  auditForm.elements.body.value = "Edited text";
+  const rewrite = button => new URLSearchParams(new FormData(auditForm, button)).toString();
+  check(rewrite(top) === rewrite(bottom) && rewrite(top).includes("action=REWRITE")
+    && !new FormData(auditForm).has("confirmed"), "Both buttons submit the same rewrite");
+  decision.close();
   q('[data-choice="MERGE"]').click();
+  check(!top.offsetWidth && top.disabled && actions().length === 1
+    && bottom.textContent === "Merge entries" && !auditForm.checkValidity(),
+    "Merge replaces both Saves with a single guarded decision");
   check(document.activeElement.matches("[data-cancel]") && q("#audit-target").elements.length === 2
     && !new FormData(auditForm).has("target"), "Start with no merge choice and focus Cancel");
   q('#audit-target input[value="ui"]').click();
@@ -231,7 +250,11 @@
   decision.close();
   q('[data-choice="DELETE"]').click();
   check(document.activeElement.matches("[data-cancel]") && !new FormData(auditForm).has("target")
+    && actions().length === 1 && bottom.textContent === "Delete entry" && !auditForm.checkValidity()
     && q("#audit-decision [data-title]").textContent === "Old entry", "Safe deletion after merge");
+  decision.close();
+  q('[data-choice="KEEP"]').click();
+  check(actions().length === 1 && bottom.textContent === "Keep entry", "One Keep decision");
   decision.close();
   q("output").textContent = "Passed";
   await original("/dialogs-finished");
