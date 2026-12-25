@@ -3843,6 +3843,7 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   resize: vertical;
 }
 .ticket-feedback-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.ticket-feedback-actions + .interview-comment { margin-block-start: .45rem; }
 .ticket-invalid-reply .ticket-feedback-actions { margin-block-start: .6rem; }
 .ticket-feedback-actions button[aria-pressed="true"] {
   border-color: var(--green);

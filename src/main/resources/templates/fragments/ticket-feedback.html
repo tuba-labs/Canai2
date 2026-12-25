@@ -219,6 +219,9 @@
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="version" th:value="${round.header.ticketVersion}">
       <p th:replace="~{fragments/ticket-feedback :: draftNotice}"></p>
+      <div class="ticket-feedback-actions">
+        <button th:replace="~{fragments/ticket-feedback :: saveAnswer}"></button>
+      </div>
       <details class="interview-comment" th:open="${!#strings.isEmpty(note)}">
         <summary>Comment (optional)</summary>
         <textarea name="comment" rows="2" aria-label="Comment"
@@ -247,7 +250,7 @@
       </div>
       <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.answerFiles(question.id)})}"></ul>
       <div class="ticket-feedback-actions">
-        <button type="submit" class="primary-action"
+        <button th:fragment="saveAnswer" type="submit" class="primary-action"
                 th:text="${question.answer.isPresent() ? 'Update answer' : 'Save answer'}"></button>
         <button type="submit" class="secondary-action" name="skip" value="true" formnovalidate
                 th:if="${question.answer.isEmpty()}">Skip question</button>

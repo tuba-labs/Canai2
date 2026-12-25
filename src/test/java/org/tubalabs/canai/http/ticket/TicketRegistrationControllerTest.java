@@ -5034,8 +5034,9 @@ class TicketRegistrationControllerTest {
       offset = html.indexOf("</form>", start);
       assertThat(html.substring(start, offset)).containsSubsequence(
           markdown.render(question.question()), advice + question.id(), "Ask AI", "</details>",
-          "action=\"" + questionPath + question.id() + "\"", "Comment (optional)",
-          "name=\"comment\"", "name=\"answer\"")
+          "action=\"" + questionPath + question.id() + "\"", "Save answer", "Comment (optional)",
+          "name=\"comment\"", "name=\"answer\"", "Save answer", "Skip question")
+          .containsOnlyOnce("Skip question")
           .containsPattern("<textarea[^>]*id=\"answer-" + question.id()
               + "\"[^>]*>\\s*</textarea>");
     }
@@ -5049,8 +5050,14 @@ class TicketRegistrationControllerTest {
     assertThat(store.inputQuestions().list(running.id(), round.id()).getFirst().answer())
         .contains(evidenceAnswer);
     assertThat(store.inputQuestions().list(running.id(), round.id()).getLast().answer()).isEmpty();
-    mvc.perform(get(ticket)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("2 questions are blocking this ticket.")));
+    final String partial = mvc.perform(get(ticket)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("2 questions are blocking this ticket.")))
+        .andReturn().getResponse().getContentAsString();
+    final int saved = partial.indexOf("action=\"" + first + "\"");
+    assertThat(partial.substring(saved, partial.indexOf("</form>", saved)))
+        .containsSubsequence("Update answer", "name=\"comment\"", "name=\"answer\"",
+            "example.csv", "Update answer", "Answer saved")
+        .doesNotContain("Skip question", "Save answer");
     mvc.perform(get("/r/interview/"))
         .andExpect(content().string(containsString("Interview - Questions (1/3)")))
         .andExpect(content().string(containsString(blocker)))
