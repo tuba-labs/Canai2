@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Simplify AI prompts, make repository warmup explicit and detect oversized requests</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T02:10:52.109885800Z">25 Dec 2026 · 02:10 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Simplify AI prompts, make repository warmup explicit and detect oversized requests</h1>
+    <div class="meta">
+      <span>CA-261225-D34FYH</span>
+      <a href="CA-261225-D34FYH-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Canai now sends shorter AI requests while keeping the full validation rules. A representative implementation request with 15 goals used half as many UTF-8 bytes. Each goal appears once with its identifier and description.</p>
+      <p>Open Board settings and select Codebase Memory to choose Off, Only folders, Filenames or Maximum. You can adjust the repository allowance, review available coverage and decide which prompts receive prepared repository context.</p>
+      <p>Large AI submissions now appear in Problems without interrupting work. Review the largest contributors, open a read-only investigation, manage the affected categories or adjust the board settings. Ignore applies only to the affected ticket or conversation.</p>
+      
+      <figure>
+        <a href="CA-261225-D34FYH-1-0.png">
+          <img src="CA-261225-D34FYH-1-0.png" alt="Dark-theme board settings showing four repository detail choices, the repository byte limit and the separate prompt warning threshold.">
+        </a>
+        <figcaption>Dark-theme board settings showing four repository detail choices, the repository byte limit and the separate prompt warning threshold.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261225-D34FYH-1-1.png">
+          <img src="CA-261225-D34FYH-1-1.png" alt="Dark-theme Problems page showing a large investigation submission, its category contributions and five available actions.">
+        </a>
+        <figcaption>Dark-theme Problems page showing a large investigation submission, its category contributions and five available actions.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T02:10:50.209996700Z">25 Dec 2026 · 02:10 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Design, implementation, feature testing and implementation resume render the shared Ticket context block exactly once, including when Knowledge is disabled.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Implementation resume preserves `${testResults}` and all human test feedback.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>App and board overrides, inheritance, placeholders and upgrade review continue to work without duplicate expansion.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The bundled initial investigation template and shared ticket instructions include the documented `${warmedRepositoryContext}` placeholder. Eligible workflows receive available context without duplicate injection or conversation restarts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Removing `${warmedRepositoryContext}` from the effective template or selecting Off prevents repository preparation, reuse and injection, including reuse of previously prepared context.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Warmup preserves workflow eligibility, permissions and conversation isolation, and unavailable warmup does not interrupt ordinary execution.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Only folders supplies unique repository-relative directory paths without filenames or relationships, including in revision updates.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Grouped filenames send each directory once and preserve every eligible path within budget, including root files, nested paths and identical filenames in different directories.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Grouping filenames substantially reduces repeated directory text compared with listing full paths for the same eligible files.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Maximum combines grouped filenames with available CBM relationships and falls back to grouped filenames when suitable index data is unavailable.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Repository context uses the authoritative checkout and preserves sensitive-path exclusions in every mode.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The repository-context default is 192,000 UTF-8 bytes. Existing board overrides survive and users can edit or reset the budget.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The effective repository allowance respects model capacity and reserves space for required prompts and work. Settings distinguish bytes from tokens and explain reductions from the configured allowance.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Repository settings offer all four detail choices, link to the bundled CBM version&#39;s language support list and explain when Filenames may be preferable.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Repository settings show measurable index availability, file coverage, relationship counts, truncation and fallback without judging quality solely by output length or silently changing the selected mode.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Every applicable workflow, including investigations, interviews, ticket creation and prompts built directly in Java, uses a compact generated response description consistent with its internal versioned validator.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Shortened instructions omit redundant explanations, unnecessary examples and inapplicable guidance while retaining mandatory decisions, deliverables, evidence requirements and workflow safeguards, including Git safeguards, resource leases and required verification.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An implementation prompt with 15 active goals supplies each UUID and full description as one pair without repeating them across outcomes or merging goals with identical descriptions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Valid structured replies remain accepted for every supported workflow outcome.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Replies missing mandatory fields or containing invalid values remain rejected, including when requirements depend on the outcome.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Missing, duplicate or unknown goal results fail verification, and failed goal verification prevents publication.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Historical exchanges and in-flight executions retain their original contract version, response interpretation and permissions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Retries and resumptions recover the original goal identifiers and tested text, including from historical prompts with embedded schemas.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Product knowledge and Lesson selection, injection and availability remain unchanged for identical inputs and settings.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>User requirements, feedback, attachments and task evidence remain available in full.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Submission measurements count all actually supplied input once, including separate maps and revision updates, exclude prepared but unsent context and identify unavailable measurements.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Submissions exceeding the separately editable whole-prompt threshold raise a non-blocking Problem without silent truncation. Submissions at or below the threshold do not.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Problem summaries identify the affected ticket or conversation, workflow, measured total, threshold and largest contributors, including applicable knowledge categories, without exposing credentials or private prompt contents.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ignore suppresses warnings only for the affected ticket or non-ticket conversation. A subsequent oversized ticket or separate conversation can raise a new warning.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ask AI to prune or split categories opens a read-only investigation with relevant evidence and recommendations for human review.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Manually prune or split categories opens category management with the affected categories identified. No Problem action automatically changes category contents or assignments.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Disable Knowledge and Lessons explains the consequences and uses the existing board setting without removing stored entries or category instructions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Disable warmup context switches repository detail to Off without disabling CBM indexing.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Before-and-after measurements using identical representative inputs across workflows report contract, instruction and total UTF-8 byte counts and reductions separately from token usage and demonstrate substantial contract and instruction savings.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Settings and Problem actions are verified in a browser.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The full Maven verification suite passes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
