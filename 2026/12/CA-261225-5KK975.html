@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Pause automatic updates on inactive boards and refresh on deliberate reconnect</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T03:40:23.809537200Z">25 Dec 2026 · 03:40 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Pause automatic updates on inactive boards and refresh on deliberate reconnect</h1>
+    <div class="meta">
+      <span>CA-261225-5KK975</span>
+      <a href="CA-261225-5KK975-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Inactive boards now pause automatic updates after ten minutes without a board-specific live connection, or thirty minutes without a successful user change. Ticket work, local saves and scheduled Problems checks continue.</p>
+      <p>A paused board keeps your last view visible. Select Refresh board, reopen the board or reload the page to bring it up to date. If refreshing fails, you can retry without losing unsaved input or resubmitting a change.</p>
+      
+      <figure>
+        <a href="CA-261225-5KK975-1-0.png">
+          <img src="CA-261225-5KK975-1-0.png" alt="Dark-themed Canai board showing the inactivity notice and Refresh board button above the ticket columns.">
+        </a>
+        <figcaption>Dark-themed Canai board showing the inactivity notice and Refresh board button above the ticket columns.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T03:40:21.572776700Z">25 Dec 2026 · 03:40 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A board pauses after ten continuous minutes without board-specific SSE subscribers, even with a recent write or an active global navigation subscription.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A connected board pauses after thirty minutes without a successful user-initiated mutation. Failed writes, automated traffic and read-only MCP requests do not reset the write timer.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Polling, automatic stream retries and activity on other boards do not wake a paused board.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Paused boards stop routine remote synchronization, ticket and archive display maintenance, overview refreshes and unnecessary display reads.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Autonomous ticket work, durable local saves and Git checkpoints, resource leases, recovery, scheduled Problems checks and explicit operations continue while paused.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Remote board-history sharing respects existing consent settings, including during reconnect refreshes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Deliberate opens, F5 reloads and explicit reconnects restart the board&#39;s activity timers. Concurrent callers await one blocking refresh before receiving the current view.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>SSE and polling-only browsers show the paused state and offer a refresh action.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A failed refresh is reported and can be retried without losing unsaved input or automatically replaying a mutation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
