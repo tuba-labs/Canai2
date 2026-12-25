@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -32,6 +33,7 @@ import org.tubalabs.canai.app.report.ReportPublished;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.HookFailed;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -77,7 +79,7 @@ class DiscordDeliveryTest {
     queue = new NotificationQueue(settings, deliveries, ignored -> {});
     blog = new BlogAnnouncements(queue);
     final NotificationDelivery delivery = new NotificationDelivery(settings, deliveries,
-        (url, revision) -> true, new DeliveryAttempt(deliveries));
+        (url, revision) -> true, new DeliveryAttempt(deliveries, mock(BoardHookSettings.class)));
     schedule = new ManualDispatch(deliveries, delivery, problems);
   }
 

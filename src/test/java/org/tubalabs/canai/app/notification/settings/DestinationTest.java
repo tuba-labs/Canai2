@@ -35,6 +35,8 @@ class DestinationTest {
           address: ""
           credential: ""
         """, DestinationDbo.class);
+    assertThat(legacy.destination().events().includeTestUrl()).isEmpty();
+    assertThat(legacy.destination().events().starts()).isEmpty();
     assertThat(legacy.destination().canaiUrl()).isEmpty();
     assertThat(legacy.destination().events().levels())
         .containsExactlyInAnyOrder(Excitement.values());

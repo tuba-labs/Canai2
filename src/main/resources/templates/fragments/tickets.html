@@ -138,6 +138,13 @@
                  M12 21V11m-4 4 4-4 4 4"/>
       </svg>
     </button>
+    <a class="lane-icon" th:if="${openTestUrl != null}" th:href="${openTestUrl}"
+       target="_blank" rel="noopener noreferrer" aria-label="Open test" title="Open test">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 3h7v7m0-7L10 14m0-9H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+      </svg>
+    </a>
     <div class="lane-selection">
       <button th:replace="~{fragments/tickets :: selectAll}"></button>
       <details id="manual-test-menu" class="selection-menu" hidden>

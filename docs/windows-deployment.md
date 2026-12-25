@@ -1,5 +1,13 @@
 # Test deployments
 
+## Open the test environment
+
+In **Board settings → Stage hooks**, enter an HTTP or HTTPS **Test URL**
+without credentials. Select **Show Open test button** and save. In **Ready
+for RC**, **Open test** opens that address in a new tab without deploying.
+It works with **Deploy now** hidden and even without a deployment command.
+Clear the URL to remove the shortcut and stop sharing the link in notifications.
+
 ## Schedule a board’s application
 
 1. Check **Board settings → General → Testing branch**. Open **Stage hooks →

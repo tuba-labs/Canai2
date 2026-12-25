@@ -442,7 +442,7 @@ class BoardTicketEngineTest {
         new TicketClassification(memories, settings, prompts, runner), runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);
     hooks = spy(new TicketStageHooks(createHookSettings(boards), settings,
-        runtime, hookProblems(runtime)));
+        runtime, hookProblems(runtime), mock(OperationalAlerts.class)));
     final TicketCleanupPolicy cleanup = new TicketCleanupPolicy(settings, boards, merges);
     final BoardTicketCancellation cancellation =
         new BoardTicketCancellation(cleanup, prompts, hooks, runtime, cleanupWorkspaces);

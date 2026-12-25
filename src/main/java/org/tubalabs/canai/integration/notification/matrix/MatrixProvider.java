@@ -46,7 +46,8 @@ final class MatrixProvider implements NotificationProvider {
 
   @Override
   public Result send(Access access, UUID key, Notification message, Optional<String> parent) {
-    final String body = body(message);
+    final String body = body(message)
+        + message.testUrl().map(url -> "\nOpen test: " + url.toASCIIString()).orElse("");
     final Optional<Preview> preview = message.post()
         .filter(post -> !message.bodyReply() && post.imageCount() > 0)
         .map(post -> preview(post, message.article().orElseThrow(), body));

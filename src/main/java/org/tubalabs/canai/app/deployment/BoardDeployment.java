@@ -69,7 +69,7 @@ final class BoardDeployment {
       try (final TemporaryGitDirectory build =
                new TemporaryGitDirectory(file.getParent(), "build-")) {
         checkout.checkout(source, tip, build.path());
-        command.run(plan, revision, build.path(), file);
+        command.run(board, plan, revision, build.path(), file);
         successes.deployed(board, new DeploymentSuccessDbo(revision, clock.instant().toString()));
       }
       return Optional.of("Deployed " + branch + " at " + tip.substring(0, 10) + ".");

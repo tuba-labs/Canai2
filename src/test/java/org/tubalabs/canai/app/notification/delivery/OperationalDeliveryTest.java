@@ -2,13 +2,18 @@ package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
@@ -27,7 +32,9 @@ import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
+import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo;
@@ -62,6 +69,7 @@ import org.tubalabs.canai.tools.RepositoryYaml;
 class OperationalDeliveryTest extends TicketRepositoryFixture {
   private static final BoardBaseDbo BOARD = new BoardBaseDbo("team", "Team board", "local", null);
   private static final String BASE = "https://host.example/canai/";
+  private final BoardHookSettings hooks = mock(BoardHookSettings.class);
   private final RecordingProvider provider = new RecordingProvider();
   @TempDir
   Path root;
@@ -97,7 +105,7 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
         new NotificationQueue(settings, records, ignored -> {}),
         problems);
     final NotificationDelivery delivery = new NotificationDelivery(settings, records,
-        (url, revision) -> false, new DeliveryAttempt(records));
+        (url, revision) -> false, new DeliveryAttempt(records, hooks));
     schedule = new ManualDispatch(records, delivery, problems);
     store.onWorkflowChange(change -> alerts.ticket(BOARD, store, change));
   }
@@ -122,6 +130,42 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
       assertThat(call.message().toString()).doesNotContain("private", "Ticket title");
     });
     return provider.sent.stream().map(Call::message).toList();
+  }
+
+  @Test
+  void commandLaunchesRespectIndividualSubscriptionsAndCurrentSharing() throws IOException {
+    final TicketId ticket = create().id();
+    final URI url = URI.create("https://example.org/test");
+    when(hooks.testUrl(BOARD.id())).thenReturn(Optional.of(url));
+    final Set<Event> starts = EnumSet.range(Event.BEGIN_DESIGN, Event.DEPLOYMENT_STARTED);
+    subscribe("Team", Subscriptions.builder().starts(starts)
+        .includeTestUrl(Set.of(Event.BEGIN_DESIGN, Event.DEPLOYMENT_STARTED)).build());
+    subscribe("Deploy", Subscriptions.builder().starts(Set.of(Event.DEPLOYMENT_STARTED)).build());
+    for (final TicketHook hook : TicketHook.values()) {
+      alerts.hookStarted(BOARD, ticket, hook);
+      assertThat(sent().getLast()).satisfies(message -> {
+        assertThat(message.event().name()).isEqualTo(hook.name());
+        assertThat(message.status()).contains(hook.getLabel());
+        assertThat(message.canaiLink()).contains(BASE + "r/team/tickets/" + ticket);
+        assertThat(message.testUrl()).isEqualTo(hook == TicketHook.BEGIN_DESIGN
+            ? Optional.of(url) : Optional.empty());
+      });
+    }
+    assertThat(sent()).hasSize(9);
+    for (int launch = 0; launch < 3; launch++) {
+      alerts.deploymentStarted(BOARD);
+      final List<Notification> messages = sent();
+      assertThat(messages.subList(messages.size() - 2, messages.size()))
+          .allSatisfy(message -> assertThat(message.status())
+              .isEqualTo("Deployment command started"))
+          .extracting(Notification::testUrl).containsExactlyInAnyOrder(Optional.of(url),
+              Optional.empty());
+    }
+    assertThat(sent()).hasSize(15);
+    alerts.deploymentStarted(BOARD);
+    when(hooks.testUrl(BOARD.id())).thenReturn(Optional.empty());
+    assertThat(sent().subList(15, 17))
+        .allSatisfy(message -> assertThat(message.testUrl()).isEmpty());
   }
 
   @Test

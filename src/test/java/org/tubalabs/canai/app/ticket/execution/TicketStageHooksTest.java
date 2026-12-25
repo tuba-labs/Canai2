@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedConstruction;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -44,6 +45,7 @@ class TicketStageHooksTest {
   Path directory;
   private final BoardBaseDbo board = new BoardBaseDbo("demo", "Demo", "local", null);
   private final BoardHookSettings commands = mock(BoardHookSettings.class);
+  private final OperationalAlerts alerts = mock(OperationalAlerts.class);
   private final HookProblems problems = mock(HookProblems.class);
   private final TicketExecution execution = mock(TicketExecution.class);
   private final Process process = mock(Process.class);
@@ -63,7 +65,7 @@ class TicketStageHooksTest {
     when(execution.owned(any())).thenReturn(Map.of());
     when(process.getOutputStream()).thenReturn(OutputStream.nullOutputStream());
     hooks = new TicketStageHooks(commands, settings,
-        new CanaiRuntimeDirectory("", directory.toString()), problems);
+        new CanaiRuntimeDirectory("", directory.toString()), problems, alerts);
     when(commands.load(board)).thenReturn(new BoardHookSettingsDbo(
         Map.of(BEGIN_MANUAL_TEST, new Hook(true, "fixture"))));
   }
@@ -79,6 +81,7 @@ class TicketStageHooksTest {
     assertThat(run()).isEqualTo(Outcome.SKIPPED);
     assertThat(run()).isEqualTo(Outcome.SUCCEEDED);
     assertThat(run()).isEqualTo(Outcome.SKIPPED);
+    verify(alerts).hookStarted(board, execution.id(), BEGIN_MANUAL_TEST);
     verify(process).waitFor(5, TimeUnit.SECONDS);
     verifyNoInteractions(problems);
   }
@@ -107,7 +110,19 @@ class TicketStageHooksTest {
   void skipsMigratedDeploymentBeforeStartingAnyCommand() {
     when(commands.replaced(board, "fixture")).thenReturn(true);
     assertThat(run()).isEqualTo(Outcome.SKIPPED);
-    verifyNoInteractions(problems, process);
+    verifyNoInteractions(problems, process, alerts);
+  }
+
+  @Test
+  void failedLaunchDoesNotNotify() {
+    try (final MockedConstruction<ProcessBuilder> builders = mockConstruction(ProcessBuilder.class,
+        withSettings().defaultAnswer(RETURNS_SELF),
+        (builder, context) -> when(builder.start()).thenThrow(new IOException("missing")))) {
+      assertThat(hooks.run(execution, BEGIN_MANUAL_TEST, 3, directory, PromptWork.empty()))
+          .isEqualTo(Outcome.FAILED);
+      assertThat(builders.constructed()).hasSize(1);
+      verifyNoInteractions(alerts);
+    }
   }
 
   @Test
@@ -116,6 +131,7 @@ class TicketStageHooksTest {
     when(process.exitValue()).thenReturn(17);
     assertThat(run()).isEqualTo(Outcome.FAILED);
     assertThat(run()).isEqualTo(Outcome.SKIPPED);
+    verify(alerts).hookStarted(board, execution.id(), BEGIN_MANUAL_TEST);
     verify(problems).record(eq(board), any());
   }
 

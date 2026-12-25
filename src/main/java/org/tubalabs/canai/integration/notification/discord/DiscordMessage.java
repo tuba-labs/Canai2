@@ -23,6 +23,9 @@ final class DiscordMessage {
         .put("message_id", id).put("fail_if_not_exists", true));
 
     final ObjectNode embed = body.putArray("embeds").addObject();
+    message.testUrl().ifPresent(url -> embed.putArray("fields").addObject()
+        .put("name", "Test URL").put("value", "[Open test](" + url.toASCIIString()
+            .replace("(", "%28").replace(")", "%29") + ")"));
     if (message.post().isPresent()) {
       blog(message, body, embed, message.post().orElseThrow());
       return body;
@@ -78,6 +81,7 @@ final class DiscordMessage {
       case INVESTIGATION_ANSWER -> "Investigation answer available";
       case BOARD_PROBLEM -> "New board problem";
       case TEST -> "Connection test";
+      default -> "Command started";
     };
   }
 

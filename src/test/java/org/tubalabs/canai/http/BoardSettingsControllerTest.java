@@ -91,6 +91,7 @@ import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.RunningPlacement;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo.Mode;
@@ -131,6 +132,7 @@ import org.tubalabs.canai.integration.github.HomepageReview;
 import org.tubalabs.canai.integration.github.WebsiteRepository;
 import org.tubalabs.canai.integration.notification.BotVerification;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
+import org.tubalabs.canai.integration.notification.Notification.Event;
 import org.tubalabs.canai.integration.notification.matrix.MatrixDiscovery;
 import org.tubalabs.canai.integration.notification.matrix.MatrixLogin;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
@@ -1233,6 +1235,75 @@ class BoardSettingsControllerTest {
     assertThat(html).containsPattern("<input(?=[^>]*name=\"" + name + "\")"
         + "(?=[^>]*type=\"range\")(?=[^>]*step=\"1\")(?=[^>]*min=\"" + minimum + "\")"
         + "[^>]*max=\"" + maximum + "\"");
+  }
+
+  @Test
+  void testShortcutAndLinkSharingAreIndependent(@Autowired MockMvc mvc,
+      @Autowired NotificationSettings settings, @Autowired BoardHookSettings hooks)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = registerBoard();
+    final BoardHookSettingsDbo original = hooks.load(board);
+    try {
+      checkShortcut(mvc, settings);
+    } finally {
+      hooks.save(board, original);
+    }
+  }
+
+  private static void checkShortcut(MockMvc mvc, NotificationSettings settings) throws Exception {
+    final String path = BOARD_SETTINGS + "/hooks";
+    final String notifications = BOARD_SETTINGS + "/notifications";
+    final String url = "https://test.example.org/app";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    mvc.perform(submit(page, path).param("testUrl", "").param("showOpenTest", "true"))
+        .andExpect(redirectedUrl(path));
+    mvc.perform(get("/r/team/")).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("Open test"))));
+    mvc.perform(submit(page, path).param("testUrl", "javascript:alert(1)"))
+        .andExpect(status().isBadRequest()).andExpect(model().attribute("hookField", "testUrl"));
+    final String initial = mvc.perform(get(notifications)).andReturn().getResponse()
+        .getContentAsString();
+    assertThat(initial).doesNotContain("Include Test URL");
+    for (final TicketHook hook : TicketHook.values()) {
+      assertThat(initial).contains("name=\"start-" + hook.name() + "\"");
+    }
+    mvc.perform(submit(page, path).param("testUrl", url).param("showDeployNow", "true")
+            .param("showOpenTest", "true").param("deploymentCommand", "publish"))
+        .andExpect(redirectedUrl(path));
+    mvc.perform(get(path)).andExpect(model().attribute("testUrl", url))
+        .andExpect(model().attribute("showOpenTest", true));
+    final String toolbar = mvc.perform(get("/r/team/")).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(toolbar).containsSubsequence("Deploy now", "href=\"" + url + "\"", "Open test");
+    mvc.perform(submit(page, path).param("testUrl", url).param("showOpenTest", "true")
+            .param("deploymentCommand", "")).andExpect(redirectedUrl(path));
+    final String external = mvc.perform(get("/r/team/")).andReturn().getResponse()
+        .getContentAsString();
+    assertThat(external).contains("Open test").doesNotContain("Deploy now");
+    final MvcResult editor = mvc.perform(get(notifications)).andExpect(status().isOk()).andReturn();
+    final String form = editor.getResponse().getContentAsString();
+    for (final Event event : Event.values()) {
+      assertThat(form).contains("name=\"includeTestUrl-" + event.name() + "\"");
+    }
+    final UUID id = UUID.randomUUID();
+    mvc.perform(submit(editor, notifications).param("destination", id.toString())
+            .param("name", "Examples").param("provider", "Simulation").param("choice", "SAVE")
+            .param("start-BEGIN_DESIGN", "on").param("includeTestUrl-PUBLICATION", "on"))
+        .andExpect(redirectedUrl(notifications + "?edit=" + id));
+    final NotificationSettings.Target target = settings.target("team", id).orElseThrow();
+    try {
+      assertThat(target.destination().events().starts()).containsExactly(Event.BEGIN_DESIGN);
+      assertThat(target.destination().events().includeTestUrl()).containsExactly(Event.PUBLICATION);
+      assertThat(target.destination().events().publication()).isFalse();
+      mvc.perform(submit(page, path).param("testUrl", "").param("showOpenTest", "true"))
+          .andExpect(redirectedUrl(path));
+      mvc.perform(get(path)).andExpect(model().attribute("testUrl", ""));
+      mvc.perform(get("/r/team/")).andExpect(status().isOk())
+          .andExpect(content().string(not(containsString("Open test"))));
+    } finally {
+      settings.remove("team", id, target.revision());
+    }
   }
 
   @Test

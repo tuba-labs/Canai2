@@ -109,7 +109,7 @@ class BoardDeploymentTest {
     runner.run(board, manual, clock, DeploymentTrigger.MANUAL);
     tip = later;
     runner.run(board, manual, clock, DeploymentTrigger.MANUAL);
-    verify(command, times(3)).run(eq(manual), any(), any(), any());
+    verify(command, times(3)).run(eq(board), eq(manual), any(), any(), any());
     assertThat(saved().revision().commit()).isEqualTo(later);
   }
 
@@ -127,12 +127,12 @@ class BoardDeploymentTest {
     assertThat(runner.run(board, combined, clock, DeploymentTrigger.MANUAL))
         .contains("No new tickets merged since the last deployment.");
     runner.run(board, combined, clock, DeploymentTrigger.CRON);
-    verify(command, times(2)).run(any(), any(), any(), any());
+    verify(command, times(2)).run(eq(board), any(), any(), any(), any());
     tip = later;
     runner.run(board, combined, clock, DeploymentTrigger.MANUAL);
     runner.run(board, combined, clock, DeploymentTrigger.merged("test", later));
     assertThat(saved().revision().commit()).isEqualTo(later);
-    verify(command, times(3)).run(any(), any(), any(), any());
+    verify(command, times(3)).run(eq(board), any(), any(), any(), any());
   }
 
   @Test
@@ -143,7 +143,7 @@ class BoardDeploymentTest {
       tip = later;
       now = now.plusSeconds(600);
       return null;
-    }).when(command).run(eq(plan), eq(pinned), any(), any());
+    }).when(command).run(eq(board), eq(plan), eq(pinned), any(), any());
     check();
     assertThat(receipts().deployment(board, "test"))
         .contains(new DeploymentSuccessDbo(pinned, "2026-12-01T10:10:00Z"));
@@ -153,7 +153,7 @@ class BoardDeploymentTest {
     assertThat(saved().revision().commit()).isEqualTo(later);
     verify(checkout).checkout(eq(source), eq(first), any());
     verify(checkout).checkout(eq(source), eq(later), any());
-    verify(command, times(2)).run(eq(plan), any(), any(), any());
+    verify(command, times(2)).run(eq(board), eq(plan), any(), any(), any());
     assertThat(receipts().latest(board, "test")).contains(pinned);
     assertThat(logs.latestFailure(board)).isEmpty();
   }
@@ -167,9 +167,9 @@ class BoardDeploymentTest {
     tip = later;
     when(checkout.hasMerge(source, first, later)).thenReturn(false, true);
     check();
-    verify(command).run(any(), any(), any(), any());
+    verify(command).run(eq(board), any(), any(), any(), any());
     doThrow(new DeploymentFailure("Deployment exited with status 17.")).doNothing()
-        .when(command).run(any(), any(), any(), any());
+        .when(command).run(eq(board), any(), any(), any(), any());
     check();
     assertThat(saved()).isEqualTo(baseline);
     final DeploymentProblemDbo problem = logs.latestFailure(board).orElseThrow();
@@ -178,7 +178,7 @@ class BoardDeploymentTest {
         .hasContent(now + " test " + later + System.lineSeparator());
     check();
     assertThat(saved().revision().commit()).isEqualTo(later);
-    verify(command, times(3)).run(any(), any(), any(), any());
+    verify(command, times(3)).run(eq(board), any(), any(), any(), any());
   }
 
   private DeploymentSuccessDbo saved() throws IOException {

@@ -44,6 +44,8 @@ final class SlackBlog {
     blocks.add(Map.of("type", "section", "text", label(excerpt)));
     blocks.add(Map.of("type", title.length() <= 150 ? "header" : "section", "text", label(title)));
     post.video().ifPresent(url -> blocks.add(link(url, "Watch on YouTube")));
+    message.testUrl().ifPresent(url ->
+        SlackMessage.addLink(body, blocks, url.toASCIIString(), "Open test"));
     for (final String image : post.images()) {
       blocks.add(Map.of("type", "image", "image_url", article.resolve(image).toASCIIString(),
           "alt_text", "Screenshot from " + title));

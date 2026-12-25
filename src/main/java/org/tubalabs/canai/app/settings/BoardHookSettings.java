@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.settings;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
@@ -39,12 +40,28 @@ public class BoardHookSettings {
         .orElseGet(() -> new BoardHookSettingsDbo(Map.of()));
   }
 
+  public Optional<URI> testUrl(String board) {
+    try {
+      final Optional<BoardBaseDbo> registered = boards.find(board);
+      if (registered.isPresent()) {
+        return load(registered.get()).validTestUrl();
+      }
+    } catch (final IOException | RuntimeException unavailable) {
+      // Keep the optional link out of messages when settings cannot be read.
+      return Optional.empty();
+    }
+    return Optional.empty();
+  }
+
   public Optional<Hook> buildVerifier(BoardBaseDbo board) throws IOException {
     return Optional.ofNullable(load(board).commands().get(TicketHook.VERIFY_REPAIR))
         .filter(hook -> hook.enabled() && !hook.command().isBlank());
   }
 
   public void save(BoardBaseDbo board, BoardHookSettingsDbo settings) throws IOException {
+    if (!settings.testUrl().isEmpty() && settings.validTestUrl().isEmpty()) {
+      throw new InvalidSetting("testUrl", "Enter an HTTP or HTTPS URL without credentials.");
+    }
     settings.commands().forEach((hook, value) -> {
       if (value.enabled() || !value.command().isBlank()) {
         try {

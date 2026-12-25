@@ -79,7 +79,8 @@ class DiscordProviderTest {
       String status) throws IOException {
     final String link = "https://host.example/canai_app/r/team_one/problems";
     final Notification alert = new Notification(event, "Team board · Reference", status, link,
-        Optional.empty(), Optional.empty());
+        Optional.empty(), Optional.empty()).toBuilder()
+        .testUrl(Optional.of(URI.create("https://test.example.org"))).build();
     discord.reply(200, "{\"id\":\"1\"}");
     assertThat(provider.send(ACCESS, KEY, alert, Optional.empty()))
         .isEqualTo(Result.delivered("1"));
@@ -89,6 +90,8 @@ class DiscordProviderTest {
     assertThat(embed.at("/author/name").asText()).isEqualTo("Canai · " + label);
     assertThat(embed.path("title").asText()).isEqualTo(alert.title());
     assertThat(embed.at("/footer/text").asText()).isEqualTo(status);
+    assertThat(embed.at("/fields/0/value").asText())
+        .isEqualTo("[Open test](https://test.example.org)");
     assertThat(embed.path("description").asText()).isEqualTo("[Open in Canai](" + link + ")");
   }
 

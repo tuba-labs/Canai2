@@ -37,6 +37,8 @@ class BoardHookSettingsTest {
             command: deploy
         """);
     final BoardHookSettingsDbo previous = hooks.load(first);
+    assertThat(previous.testUrl()).isEmpty();
+    assertThat(previous.showOpenTest()).isFalse();
     assertThat(previous.deployment().enabled()).isFalse();
     assertThat(previous.commands()).containsEntry(TicketHook.BEGIN_MANUAL_TEST,
         new Hook(true, "deploy"));

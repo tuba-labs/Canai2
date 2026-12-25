@@ -32,11 +32,14 @@ class MatrixProviderTest {
       assertThat(request.transaction()).isEqualTo(transaction);
       assertThat(request.parent()).contains("$original");
       assertThat(request.body()).contains("New page", "Approved", "Public excerpt",
-          "https://example/post", "https://example/image.png");
+          "https://example/post", "https://example/image.png",
+          "Open test: https://test.example.org");
       assertThat(request.toString() + request.destination() + ACCESS).doesNotContain("example");
       return new Response("ENCRYPTED", "$reply", 0);
     }, mock(MatrixSessions.class));
-    final Result sent = provider.send(ACCESS, transaction, POST, Optional.of("$original"));
+    final Result sent = provider.send(ACCESS, transaction, POST.toBuilder()
+        .testUrl(Optional.of(URI.create("https://test.example.org"))).build(),
+        Optional.of("$original"));
     assertThat(sent.messageId()).contains("$reply");
     assertThat(sent.feedback()).contains(DeliveryFeedback.ENCRYPTED);
     assertThat(provider.replies() && provider.idempotent()).isTrue();

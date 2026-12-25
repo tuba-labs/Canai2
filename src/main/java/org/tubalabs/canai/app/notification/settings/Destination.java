@@ -49,15 +49,19 @@ public record Destination(UUID id, String name, String provider, boolean enabled
                               boolean resubmission, boolean withdrawal, boolean hookFailure,
                               boolean needsInput, boolean manualTest, boolean executionFailure,
                               boolean ticketClosed, boolean investigationAnswer,
-                              boolean boardProblem, boolean dreamFinding, Set<Excitement> levels) {
+                              boolean boardProblem, boolean dreamFinding, Set<Excitement> levels,
+                              Set<Event> starts, Set<Event> includeTestUrl) {
     public Subscriptions {
+      starts = starts == null ? Set.of() : Set.copyOf(starts);
+      includeTestUrl = includeTestUrl == null ? Set.of() : Set.copyOf(includeTestUrl);
       levels = levels == null ? Set.of(Excitement.values()) : Set.copyOf(levels);
     }
 
     public Subscriptions(boolean publication, boolean approval, boolean rejection,
         boolean resubmission, boolean withdrawal, boolean hookFailure) {
       this(publication, approval, rejection, resubmission, withdrawal, hookFailure,
-          false, false, false, false, false, false, false, Set.of(Excitement.values()));
+          false, false, false, false, false, false, false, Set.of(Excitement.values()),
+          Set.of(), Set.of());
     }
 
     public boolean blogAnnouncements() {
@@ -87,6 +91,7 @@ public record Destination(UUID id, String name, String provider, boolean enabled
         case INVESTIGATION_ANSWER -> investigationAnswer;
         case BOARD_PROBLEM -> boardProblem;
         case TEST -> true;
+        default -> starts.contains(event);
       };
     }
   }

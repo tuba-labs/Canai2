@@ -75,6 +75,22 @@
             </div>
           </div>
           <div class="settings-row">
+            <label class="settings-label" for="testUrl">Test URL</label>
+            <div class="settings-control">
+              <input type="url" id="testUrl" name="testUrl" maxlength="512" spellcheck="false"
+                     th:value="${testUrl}" aria-describedby="test-url-help" placeholder="https://test.example.org">
+              <p class="settings-note" data-search-description id="test-url-help">
+                Optional. Use HTTP or HTTPS without credentials. Choose which notifications share this link
+                in <a th:href="@{/r/{id}/settings/notifications(id=${board.id})}">Publishing &amp; notifications</a>.
+              </p>
+              <label class="settings-toggle">
+                <input type="checkbox" id="showOpenTest" name="showOpenTest" value="true"
+                       th:checked="${showOpenTest}">
+                <span>Show Open test button</span>
+              </label>
+            </div>
+          </div>
+          <div class="settings-row">
             <label class="settings-label" for="deploymentTimeout">Timeout (minutes)</label>
             <div class="settings-control">
               <input type="number" min="1" step="1" max="2147483647" id="deploymentTimeout" name="deploymentTimeout"

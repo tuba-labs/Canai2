@@ -32,6 +32,10 @@ public class TestDeployment {
     applications.merged(board, DeploymentTrigger.merged(branch, commit));
   }
 
+  public Optional<String> openTestUrl(BoardBaseDbo board) {
+    return applications.openTestUrl(board);
+  }
+
   public boolean showDeployNow(BoardBaseDbo board) {
     return applications.showDeployNow(board);
   }

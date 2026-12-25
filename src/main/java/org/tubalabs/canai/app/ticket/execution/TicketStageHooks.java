@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -37,6 +38,7 @@ class TicketStageHooks {
   private final BoardSettingsManager settings;
   private final CanaiRuntimeDirectory runtime;
   private final HookProblems problems;
+  private final OperationalAlerts alerts;
 
   enum Outcome {
     SKIPPED, FAILED, SUCCEEDED
@@ -94,7 +96,7 @@ class TicketStageHooks {
         builder.environment().put("CANAI_RC_ID", execution.id().value());
       });
     }
-    final Optional<String> failure = execute(execution, builder, settings.hookTimeout(),
+    final Optional<String> failure = execute(execution, hook, builder, settings.hookTimeout(),
         hook == TicketHook.BEGIN_MANUAL_TEST ? Optional.of(timing) : Optional.empty());
     if (failure.isEmpty()) {
       timing.record(ManualHookDbo.Outcome.SUCCEEDED);
@@ -122,11 +124,12 @@ class TicketStageHooks {
     final Path log = claim(execution, TicketHook.VERIFY_REPAIR, version);
     final ProcessBuilder builder = command.process(values(execution, work, command.variables()))
         .directory(workspace.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
-    execute(execution, builder, settings.hookTimeout(), Optional.empty()).ifPresent(reason -> {
-      report(execution, TicketHook.VERIFY_REPAIR, version, reason);
-      throw new RepairStopped("Build verification failed. " + reason
-          + " Changes retained. Review the build log and choose Rework.");
-    });
+    execute(execution, TicketHook.VERIFY_REPAIR, builder, settings.hookTimeout(), Optional.empty())
+        .ifPresent(reason -> {
+          report(execution, TicketHook.VERIFY_REPAIR, version, reason);
+          throw new RepairStopped("Build verification failed. " + reason
+              + " Changes retained. Review the build log and choose Rework.");
+        });
   }
 
   private void report(TicketExecution execution, TicketHook hook, long version, String reason) {
@@ -153,12 +156,13 @@ class TicketStageHooks {
     return execution.owned(() -> context.values(variables));
   }
 
-  private static Optional<String> execute(TicketExecution execution, ProcessBuilder builder,
-      Duration timeout, Optional<ManualHookTiming> timing)
+  private Optional<String> execute(TicketExecution execution, TicketHook hook,
+      ProcessBuilder builder, Duration timeout, Optional<ManualHookTiming> timing)
       throws IOException, InterruptedException {
     final Process process = builder.start();
     try {
       timing.ifPresent(ManualHookTiming::started);
+      alerts.hookStarted(execution.board(), execution.id(), hook);
       execution.track(process.toHandle(), timeout);
       process.getOutputStream().close();
       if (timing.isPresent() && process.isAlive()) {
