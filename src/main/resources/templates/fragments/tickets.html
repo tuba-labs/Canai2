@@ -181,11 +181,18 @@
       <path d="M3 5h18M3 12h18M3 19h18"/>
     </svg>
   </summary>
-  <form th:replace="~{fragments/tickets :: investigate(${ticket}, true)}"></form>
+  <div class="ticket-options">
+    <button type="button" data-copy-ticket="id" th:id="|copy-id-${ticket.id.value}|"
+            th:value="${ticket.id.value}">Copy ticket ID</button>
+    <button type="button" data-copy-ticket="ticket" th:id="|copy-ticket-${ticket.id.value}|"
+            th:value="${ticket.id.value}"
+            title="Copy the ticket ID, title and description">Copy ticket</button>
+    <form th:replace="~{fragments/tickets :: investigate(${ticket}, true)}"></form>
+  </div>
 </details>
 <form th:fragment="investigate(ticket, menu)" method="post"
       th:if="${menu || ticket.status.name() == 'RUNNING'}"
-      th:class="${menu ? 'ticket-options' : 'ticket-investigation'}"
+      th:class="${menu ? null : 'ticket-investigation'}"
       th:action="@{/r/{id}/investigations(id=${board.id})}">
   <input type="hidden" name="ticketToken" th:value="${ticketToken}">
   <button type="submit" th:class="${menu ? null : 'secondary-action'}"

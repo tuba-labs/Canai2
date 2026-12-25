@@ -3,6 +3,42 @@ import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 const openMenu = ".ticket-menu[open], .ticket-priority-menu[open], .selection-menu[open]";
 
+function ticketText(button) {
+  const card = button.closest("[data-board-card], .active-release");
+  const title = card.dataset.filterTitle ?? card.querySelector("h3 a, h2 a").textContent;
+  const heading = button.value + " · " + title;
+  const description = card.dataset.filterDescription;
+  return description ? heading + "\n\n" + description : heading;
+}
+
+let copyTimer;
+document.addEventListener("click", async event => {
+  const button = event.target.closest("[data-copy-ticket]");
+  if (!button) return;
+  const menu = button.closest(".ticket-menu");
+  const opener = menu.querySelector("summary");
+  const idOnly = button.dataset.copyTicket === "id";
+  const text = idOnly ? button.value : ticketText(button);
+  menu.open = false;
+  opener.focus({ preventScroll: true });
+
+  const status = document.getElementById("ticket-copy-status");
+  clearTimeout(copyTimer);
+  status.textContent = "";
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const dialog = document.getElementById("ticket-copy");
+    const field = dialog.querySelector("textarea");
+    field.value = text;
+    openDialog(dialog, { focus: field, opener, fallback: () => document.getElementById(opener.id) });
+    field.select();
+    return;
+  }
+  status.textContent = idOnly ? "Ticket ID copied." : "Ticket copied.";
+  copyTimer = setTimeout(() => { status.textContent = ""; }, 2500);
+});
+
 document.addEventListener("click", event => {
   if (!event.target.closest("#quick-register")) return;
   // Keep the open form outside the lanes so a board refresh preserves the draft.

@@ -662,7 +662,7 @@ h1 {
 
 .settings-filter input, .settings-control > input, .settings-control > select,
 .notification-settings textarea, .youtube-settings textarea,
-.template-page textarea, #ticket-options select[name=template] {
+#ticket-copy-text, .template-page textarea, #ticket-options select[name=template] {
   width: 100%;
   min-height: 2.45rem;
   padding: .4rem .55rem;
@@ -928,7 +928,7 @@ h1 {
 /* Mermaid exports transparent diagrams with dark labels and connectors. */
 #history img[src^="data:image/svg+xml"] { background: #f6f8f4; border-radius: 6px; }
 #history .file-link { display: block; margin-block: .5rem; }
-#composer, .investigation dialog, #test-approval, #delete-ticket, #quick-ticket, .removal-confirmation,
+#composer, .investigation dialog, #test-approval, #delete-ticket, #ticket-copy, #quick-ticket, .removal-confirmation,
 #category-merge, #category-create, #category-rename {
   background: var(--surface);
   border-radius: 10px;
@@ -1162,16 +1162,16 @@ textarea#interview-answer, .interview-comment textarea {
 #composer textarea:focus-visible { outline: none; }
 #composer > .chat-actions > .chat-info { flex: 1 1 16rem; }
 .composer-actions { margin-inline-start: auto; justify-content: flex-end; }
-.investigation dialog, #test-approval, #delete-ticket, #quick-ticket, .removal-confirmation,
+.investigation dialog, #test-approval, #delete-ticket, #ticket-copy, #quick-ticket, .removal-confirmation,
 #category-create, #category-rename {
   width: min(30rem, 94vw);
   padding: 1.3rem;
 }
 .investigation dialog::backdrop, .removal-confirmation::backdrop,
-:is(#test-approval, #delete-ticket, #quick-ticket, #category-merge, #category-create, #category-rename)::backdrop {
+:is(#test-approval, #delete-ticket, #ticket-copy, #quick-ticket, #category-merge, #category-create, #category-rename)::backdrop {
   background: var(--backdrop);
 }
-:is(#test-approval, #delete-ticket, #quick-ticket, .removal-confirmation)[open], #quick-ticket form {
+:is(#test-approval, #delete-ticket, #ticket-copy, #quick-ticket, .removal-confirmation)[open], #quick-ticket form {
   display: grid;
   gap: .85rem;
 }
@@ -1179,7 +1179,7 @@ textarea#interview-answer, .interview-comment textarea {
 #quick-ticket .settings-label { display: block; padding-top: 0; }
 #quick-ticket .ticket-feedback-actions { margin-top: .35rem; }
 #test-approval [hidden] { display: none; }
-:is(#test-approval, #delete-ticket, #quick-ticket, .removal-confirmation) h2 { font-size: 1.2rem; }
+:is(#test-approval, #delete-ticket, #ticket-copy, #quick-ticket, .removal-confirmation) h2 { font-size: 1.2rem; }
 #test-approval ul, .removal-confirmation ul {
   margin: 0;
   padding-left: 1.7rem;
@@ -1187,7 +1187,7 @@ textarea#interview-answer, .interview-comment textarea {
   overflow: auto;
   overflow-wrap: anywhere;
 }
-:is(#test-approval, #delete-ticket, #quick-ticket) .ticket-feedback-actions { justify-content: end; }
+:is(#test-approval, #delete-ticket, #ticket-copy, #quick-ticket) .ticket-feedback-actions { justify-content: end; }
 #delete-ticket, .removal-confirmation { overflow-wrap: anywhere; }
 :is(#delete-ticket, .removal-confirmation) .ticket-feedback-actions {
   justify-content: space-between;
@@ -1859,7 +1859,14 @@ details.dependency-review { margin-block: .6rem; }
   font-size: .82rem;
 }
 
-.ticket-notice {
+#ticket-copy-status {
+  position: fixed;
+  inset: auto var(--gutter) 0 auto;
+  z-index: 9;
+  pointer-events: none;
+}
+
+#ticket-copy-status:not(:empty), .ticket-notice {
   margin-bottom: .75rem;
   padding: .5rem .65rem;
   border: 1px solid var(--line);
