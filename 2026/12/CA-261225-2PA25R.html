@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Index release candidate membership by ticket ID for efficient history lookups</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T03:34:34.749709400Z">25 Dec 2026 · 03:34 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Index release candidate membership by ticket ID for efficient history lookups</h1>
+    <div class="meta">
+      <span>CA-261225-2PA25R</span>
+      <a href="CA-261225-2PA25R-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Ticket history now finds release candidates directly, reducing the work needed to look up a ticket on large boards.</p>
+      <p>You can still follow every release attempt, including abandoned and rejected candidates, with the iteration and commit tested each time. Delivery remains unknown whenever the available evidence cannot confirm it.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T03:34:32.425090800Z">25 Dec 2026 · 03:34 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A ticket history lookup uses the index to find release candidate memberships without a full-board scan.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A ticket retains its complete history across active, abandoned, rejected and accepted candidates, including the tested iteration and commit for each membership.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Incomplete or ambiguous membership evidence and mismatched tested commits continue to produce unknown delivery status.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Restart, refresh, external checkout changes, archive and reopen preserve or correctly rebuild release membership lookups.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Large-board measurements demonstrate that individual history lookup work follows the number of relevant memberships rather than the number of unrelated tickets.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
