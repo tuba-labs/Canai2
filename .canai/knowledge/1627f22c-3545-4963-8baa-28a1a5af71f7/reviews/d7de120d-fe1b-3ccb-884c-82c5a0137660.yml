@@ -4,7 +4,7 @@ ticket: "CA-261223-2GN4QP"
 proposal: !<create>
   filename: "9622107d-302f-3a0f-959c-df30671f2110.md"
   categories:
-  - "workflow"
+  - "Investigations and interviews"
   content: "Automatic batches requiring AI review stay pending through failure and\
     \ recovery. Reuse completed reviews after restart and register each reviewed batch\
     \ only once."

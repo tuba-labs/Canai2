@@ -12,7 +12,7 @@ proposal: !<review>
       \ updating. Keep updates paused until someone reconnects, then complete a blocking\
       \ refresh before presenting the current board."
     categories:
-    - "caching"
+    - "Caching"
   confirmed: false
 summary: "Pause automatic board updates after either inactivity threshold and refresh\
   \ on return"
