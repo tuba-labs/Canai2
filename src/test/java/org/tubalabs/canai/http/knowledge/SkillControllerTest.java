@@ -102,7 +102,11 @@ class SkillControllerTest {
         .andExpect(content().string(containsString("refresh=true&amp;directory=ui-design")))
         .andExpect(content().string(containsString(".agents/skills/ui-design/SKILL.md")))
         .andExpect(content().string(containsString("Ask AI")))
-        .andExpect(content().string(containsString("id=\"skill-editor\"")));
+        .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+            .containsOnlyOnce(">Review changes</button>")
+            .containsOnlyOnce(">Confirm save</button>")
+            .containsSubsequence("id=\"skill-editor\"", "name=\"instructions\"", "Review changes",
+                "id=\"skill-review\"", "data-before", "data-after", "Cancel", "Confirm save"));
     mvc.perform(get(URL).param("directory", "../private")).andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("existing repository skill")));
     when(git.read(any())).thenReturn(new Snapshot(BASE, Set.of(), Map.of(), List.of()));
