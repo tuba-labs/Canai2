@@ -4151,8 +4151,12 @@ class BoardTicketEngineTest {
     catalog.createCategory("Shipping");
     catalog.createCategory("Enemy-SandMaster");
     catalog.saveCategoryInstructions("Enemy-SandMaster", "Alias: Brukawearer", "");
-    final List<TicketMemoryCategoryDbo> before = categorized
-        ? List.of(store.categories().add(id, "Shipping", "Tester")) : List.of();
+    if (categorized) {
+      store.categories().add(id, "Shipping", "Tester");
+    }
+    final List<TicketMemoryCategoryDbo> before = store.categories().list(id);
+    assertThat(before).extracting(TicketMemoryCategoryDbo::categoryId)
+        .containsExactlyElementsOf(categorized ? List.of("Shipping") : List.of());
     assertThat(reopened().categories().list(id)).isEqualTo(before);
     when(harness.supportsTextOnly()).thenReturn(true);
     when(harness.start(any())).thenAnswer(call -> {
