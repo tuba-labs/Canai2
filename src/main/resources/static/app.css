@@ -225,15 +225,15 @@ body:has(.modal-progress[open]) :is(#chat-progress, .creation-progress progress)
   font-size: 1rem;
 }
 button[data-restart-blocked] { opacity: .55; cursor: not-allowed; }
-body:has(> .investigation, > main[data-board-id], .board-settings-nav) {
+body:has(> .investigation, > main[data-board-id], .board-settings-nav, .ticket-views) {
   display: grid;
   height: 100dvh;
   grid-template-rows: auto minmax(0, 1fr);
 }
 main[data-board-id] { overflow: auto; }
 
-/* Leave room for the board even when tabs wrap across many rows. */
-body:has(> main[data-board-id], .board-settings-nav) .board-tabs {
+/* Leave room for the page even when board tabs wrap across many rows. */
+body:has(> main[data-board-id], .board-settings-nav, .ticket-views) .board-tabs {
   max-block-size: 40dvh;
   overflow: auto;
 }
@@ -473,7 +473,7 @@ main {
   padding: .85rem var(--gutter);
 }
 
-.ticket-registration, .investigation, .knowledge-page, .add-board, .ticket-delete {
+.investigation, .knowledge-page, .add-board, .ticket-delete {
   margin-inline: auto;
 }
 
@@ -1872,17 +1872,18 @@ details.dependency-review { margin-block: .6rem; }
   --settings-inset: clamp(.8rem, 2vw, 1.4rem);
   --settings-label-width: clamp(8rem, 19vw, 15rem);
   --settings-gap: clamp(.6rem, 1.5vw, 1.2rem);
-  padding-block: clamp(1rem, 2vw, 1.65rem);
+  --settings-padding: clamp(1rem, 2vw, 1.65rem);
+  padding-block: var(--settings-padding);
 }
 
-.app-settings, .board-settings-page {
+.app-settings, .board-settings-page, .ticket-registration {
   --settings-width: 1200px;
   max-inline-size: var(--settings-width);
   margin-inline: auto;
 }
 
-/* Scroll across the full viewport while keeping the settings column centered. */
-.board-settings-page:has(.board-settings-nav) {
+/* Scroll below the app menu while keeping the content column centered. */
+.board-settings-page:has(.board-settings-nav), .ticket-registration:has(> .ticket-views) {
   max-inline-size: none;
   margin-inline: 0;
   padding-inline: calc(var(--gutter) + max(0px, (100% - var(--settings-width)) / 2));
@@ -3236,11 +3237,13 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
 .markdown-content hr { margin-block: .75rem; border: 0; border-top: 1px solid var(--line); }
 .markdown-preview .markdown-content:empty::before { content: "Preview appears here."; color: var(--muted); }
 
-.ticket-registration {
-  --settings-label-width: 8rem;
-  max-inline-size: 1200px;
+.ticket-registration { --settings-label-width: 8rem; }
+/* Keep the space above the back link out of the sticky tab offset. */
+.ticket-registration:has(> .ticket-views) { padding-block-start: 0; }
+.ticket-registration:has(> .ticket-views) > .board-back-link {
+  margin-block-start: var(--settings-padding);
 }
-.release-candidate { max-inline-size: 44rem; }
+.release-candidate { --settings-width: 44rem; }
 .template-input { max-inline-size: 44rem; margin-inline: auto; overflow-wrap: anywhere; }
 .template-input .settings-note { margin-bottom: .7rem; }
 .release-source { margin-block: .37rem 0; overflow-wrap: anywhere; }
