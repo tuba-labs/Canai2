@@ -342,28 +342,11 @@
             <div class="settings-row" role="group" aria-labelledby="public-blog" aria-describedby="blog-help">
               <span class="settings-label" id="public-blog">Public blog announcements</span>
               <div class="settings-control">
-                <div class="event-choices" id="announcement-choices">
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="publication" th:checked="${item.events.publication}"> First publication
-                  </label>
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="approval" th:checked="${item.events.approval}"> Approval
-                  </label>
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="rejection" th:checked="${item.events.rejection}"> Rejection
-                  </label>
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="resubmission" th:checked="${item.events.resubmission}"> Resubmission
-                  </label>
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="withdrawal" th:checked="${item.events.withdrawal}"> Confirmed withdrawal
-                  </label>
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="dreamFinding" th:checked="${item.events.dreamFinding}">
-                    Accepted dream findings
-                  </label>
+                <div id="announcement-choices">
+                  <div th:replace="~{fragments/notification-choices :: choices(${blogChoices})}"></div>
                 </div>
                 <p data-search-description class="settings-note" id="blog-help">
+                  <strong th:if="${hasTestUrl}">Only include the Test URL if it can be shared publicly.</strong>
                   Announcements wait for the article on GitHub Pages. Updates reply to the original announcement.
                 </p>
                 <p class="publishing-warning" id="announcement-warning" role="status"
@@ -399,33 +382,28 @@
                 <p data-search-description class="settings-note" id="private-help">
                   Use a private destination. Alerts include the board name and workflow identifiers.
                 </p>
-                <div class="event-choices">
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="needsInput" th:checked="${item.events.needsInput}"> Needs human input
-                  </label>
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="manualTest" th:checked="${item.events.manualTest}"> Ready for RC
-                  </label>
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="executionFailure" th:checked="${item.events.executionFailure}"> Execution failure or invalid reply
-                  </label>
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="ticketClosed" th:checked="${item.events.ticketClosed}"> Ticket closed
-                  </label>
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="investigationAnswer" th:checked="${item.events.investigationAnswer}"> Investigation answer
-                  </label>
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="boardProblem" th:checked="${item.events.boardProblem}"> New board problem
-                  </label>
-                  <label class="settings-toggle">
-                    <input type="checkbox" name="hookFailure" th:checked="${item.events.hookFailure}"> Stage hook failure
-                  </label>
-                </div>
+                <div th:replace="~{fragments/notification-choices :: choices(${privateChoices})}"></div>
                 <p data-search-description class="settings-note">
                   Closure includes completion, cancellation and withdrawal. Delivery problems stay in Canai.
                 </p>
               </div>
+            </div>
+            <div class="settings-row" role="group" aria-labelledby="command-starts">
+              <span class="settings-label" id="command-starts">Command starts</span>
+              <div class="settings-control">
+                <p class="settings-note" data-search-description>
+                  Send a private alert when a command starts. The application may still be starting up.
+                </p>
+                <div th:replace="~{fragments/notification-choices :: choices(${startChoices})}"></div>
+              </div>
+            </div>
+            <div class="settings-row" th:if="${hasTestUrl}">
+              <span class="settings-label">Connection test</span>
+              <label class="settings-toggle">
+                <input type="checkbox" name="includeTestUrl-TEST" aria-label="Include Test URL for connection test"
+                       th:checked="${item.events.includeTestUrl.contains(connectionTest)}">
+                Include Test URL
+              </label>
             </div>
             <div class="settings-row">
               <label class="settings-label" for="canaiUrl">Canai URL</label>

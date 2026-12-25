@@ -3029,6 +3029,18 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   column-gap: .5rem;
 }
+.event-choices.with-test-url { grid-template-columns: minmax(0, 1fr); }
+.with-test-url .event-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 1rem;
+}
+.with-test-url .event-choice + .event-choice { border-top: 1px solid var(--divider); }
+@media (max-width: 42rem) {
+  .with-test-url .event-choice { flex-direction: column; padding-block: .25rem; }
+  .with-test-url .settings-toggle + .settings-toggle { padding-left: 1.5rem; }
+}
 .notification-settings [role="group"] + [role="group"] {
   border-top: 1px solid var(--divider);
   margin-top: .45rem;

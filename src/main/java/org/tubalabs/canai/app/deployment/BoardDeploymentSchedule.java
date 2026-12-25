@@ -47,6 +47,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
   private final Map<String, Instant> busyUntil = new HashMap<>();
   private final Map<BoardBaseDbo, DeploymentSettingsDbo> commands = new HashMap<>();
   private final Map<BoardBaseDbo, String> messages = new HashMap<>();
+  private final Map<BoardBaseDbo, String> shortcuts = new HashMap<>();
   private final Set<BoardBaseDbo> hiddenActions = new HashSet<>();
   private final Map<BoardBaseDbo, DeploymentTrigger> pendingMerges = new HashMap<>();
   private boolean open;
@@ -82,6 +83,10 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     final Check current = checks.get(board.id());
     try {
       final BoardHookSettingsDbo configured = hooks.load(board);
+      shortcuts.remove(board);
+      if (configured.showOpenTest()) {
+        configured.validTestUrl().ifPresent(url -> shortcuts.put(board, url.toASCIIString()));
+      }
       if (configured.hideDeployNow()) {
         hiddenActions.add(board);
       } else {
@@ -143,6 +148,10 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     } else {
       submit(board, plan, trigger);
     }
+  }
+
+  synchronized Optional<String> openTestUrl(BoardBaseDbo board) {
+    return Optional.ofNullable(shortcuts.get(board));
   }
 
   synchronized boolean showDeployNow(BoardBaseDbo board) {
@@ -231,6 +240,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     pendingMerges.clear();
     messages.clear();
     hiddenActions.clear();
+    shortcuts.clear();
   }
 
   @PreDestroy

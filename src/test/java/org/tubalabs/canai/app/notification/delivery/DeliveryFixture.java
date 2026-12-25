@@ -15,6 +15,7 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.report.ReportOutbox;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
@@ -42,7 +43,7 @@ public final class DeliveryFixture {
     final NotificationEvents listener = new NotificationEvents(new BlogAnnouncements(queue),
         new ReportOutbox(boards, boardSettings), problems);
     final NotificationDelivery delivery = new NotificationDelivery(settings, deliveries,
-        (url, revision) -> true, new DeliveryAttempt(deliveries));
+        (url, revision) -> true, new DeliveryAttempt(deliveries, mock(BoardHookSettings.class)));
     schedule = new NotificationSchedule(admission, boards, listener, deliveries, delivery,
         problems, clock, jobs::add);
     events.registerBean(NotificationSchedule.class, () -> schedule);

@@ -2,6 +2,8 @@ package org.tubalabs.canai.app.deployment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createHookSettings;
 
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -64,9 +67,10 @@ class BoardDeploymentIT {
     final ManualTestHookSuccesses successes = new ManualTestHookSuccesses(boards, yaml, e -> {});
     try (final AnnotationConfigApplicationContext context =
              new AnnotationConfigApplicationContext(GitDeployment.class.getPackageName())) {
+      final OperationalAlerts alerts = mock(OperationalAlerts.class);
       final BoardDeployment deploy = new BoardDeployment(boards, hooks, settings,
           context.getBean(GitMerges.class), context.getBean(GitDeployment.class), successes,
-          new DeploymentCommand(), logs);
+          new DeploymentCommand(alerts), logs);
       deploy.run(board, plan, Clock.systemUTC(), DeploymentTrigger.CRON);
       deploy.run(board, plan, Clock.systemUTC(), DeploymentTrigger.CRON);
       assertThat(successes.deployment(board, "test").orElseThrow().revision().commit())
@@ -98,6 +102,16 @@ class BoardDeploymentIT {
       try (final Stream<Path> outputs = Files.list(runtime.runs().resolve("demo/deployments"))) {
         assertThat(outputs.toList()).hasSize(3);
       }
+      verify(alerts, times(3)).deploymentStarted(board);
+      final DeploymentSettingsDbo merged = manual.toBuilder().onMerge(true).build();
+      hooks.save(board, new BoardHookSettingsDbo(Map.of(), merged));
+      final String side = git(publisher, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Next");
+      git(publisher, "merge", "--no-ff", "-m", "Next merge", side);
+      final String tip = git(publisher, "rev-parse", "HEAD");
+      deploy.run(board, merged, Clock.systemUTC(), DeploymentTrigger.merged("test", tip));
+      verify(alerts, times(4)).deploymentStarted(board);
+      assertThat(successes.deployment(board, "test").orElseThrow().revision().commit())
+          .isEqualTo(tip);
     }
   }
 

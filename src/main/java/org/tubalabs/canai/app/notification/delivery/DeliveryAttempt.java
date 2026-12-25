@@ -6,6 +6,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.Target;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
+import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Status;
@@ -14,6 +16,7 @@ import org.tubalabs.canai.integration.notification.NotificationProvider.Status;
 @RequiredArgsConstructor
 final class DeliveryAttempt {
   private final DeliveryRepository deliveries;
+  private final BoardHookSettings hooks;
 
   void run(DeliveryDbo row, Target target, long now) throws IOException {
     final NotificationProvider provider = target.provider().orElseThrow();
@@ -34,7 +37,7 @@ final class DeliveryAttempt {
     }
   }
 
-  private static Result submit(DeliveryDbo row, Target target, boolean uncertain) {
+  private Result submit(DeliveryDbo row, Target target, boolean uncertain) {
     final NotificationProvider provider = target.provider().orElseThrow();
     try {
       if (uncertain) {
@@ -44,7 +47,12 @@ final class DeliveryAttempt {
           return found.status() == Status.UNAVAILABLE ? Result.failure(Status.UNKNOWN) : found;
         }
       }
-      return provider.send(target.access(), row.submissionKey(), row.message(), row.parent());
+      final Notification message = row.message();
+      final boolean share = !message.bodyReply()
+          && target.destination().events().includeTestUrl().contains(message.event());
+      final Notification outgoing = share
+          ? message.toBuilder().testUrl(hooks.testUrl(row.board())).build() : message;
+      return provider.send(target.access(), row.submissionKey(), outgoing, row.parent());
     } catch (final RuntimeException failure) {
       // Transport exceptions may contain credentials. Submission may already have succeeded.
       return Result.failure(Status.UNKNOWN);

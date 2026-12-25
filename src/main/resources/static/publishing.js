@@ -22,7 +22,7 @@ function updateWarnings() {
   if (warning) {
     const findings = choices.querySelector('input[name="dreamFinding"]:checked');
     warning.hidden = published || (!findings &&
-      (!choices.querySelector("input:checked") || !levels.querySelector("input:checked")));
+      (!choices.querySelector("[data-subscription]:checked") || !levels.querySelector("input:checked")));
   }
 }
 

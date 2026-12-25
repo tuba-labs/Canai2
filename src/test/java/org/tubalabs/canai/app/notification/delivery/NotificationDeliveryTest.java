@@ -1,6 +1,8 @@
 package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.net.URI;
@@ -33,6 +35,7 @@ import org.tubalabs.canai.app.report.ReportPublished;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.HookFailed;
 import org.tubalabs.canai.app.settings.HookProblemDbo;
 import org.tubalabs.canai.app.settings.HookProblems;
@@ -60,6 +63,7 @@ class NotificationDeliveryTest {
   private static final URI IMAGE = URL.resolve(TICKET + "-1-0.png");
   private static final Access ACCESS = new Access("private-address", "private-key");
   private static final Subscriptions ALL = new Subscriptions(true, true, true, true, true, false);
+  private final BoardHookSettings hooks = mock(BoardHookSettings.class);
   private final RecordingProvider provider = new RecordingProvider();
   private NotificationSettings settings;
   private ManualDispatch schedule;
@@ -79,7 +83,7 @@ class NotificationDeliveryTest {
     problems = new NotificationProblems(deliveries, settings);
     listener = new BlogAnnouncements(new NotificationQueue(settings, deliveries, ignored -> {}));
     final NotificationDelivery delivery = new NotificationDelivery(settings, deliveries,
-        (url, revision) -> live, new DeliveryAttempt(deliveries));
+        (url, revision) -> live, new DeliveryAttempt(deliveries, hooks));
     schedule = new ManualDispatch(deliveries, delivery, problems);
   }
 
@@ -95,11 +99,36 @@ class NotificationDeliveryTest {
   }
 
   @Test
+  void sharesTheTestLinkOnlyInExplicitlySelectedAnnouncements() throws IOException {
+    final URI url = URI.create("https://test.example.org");
+    when(hooks.testUrl("team")).thenReturn(Optional.of(url));
+    add("Default", ACCESS);
+    final Subscriptions sharing = ALL.toBuilder().includeTestUrl(Set.of(Event.PUBLICATION)).build();
+    settings.save("team", new Destination(UUID.randomUUID(), "Selected", provider.id(), true,
+        sharing), Optional.empty(), ACCESS, false);
+    final BlogPost post = new BlogPost("team", "Article", Optional.empty(),
+        TICKET + "-1-", 0, "digest");
+    listener.accept(new ReportPublished(Type.PUBLISHED, "team", TICKET, URL, 1, 1,
+        Status.TESTING, OffsetDateTime.now(), "Title", "Article", Optional.empty(),
+        Optional.empty(), 0, Optional.of(post)));
+    schedule.dispatch(0);
+    assertThat(provider.sent).allSatisfy(call -> assertThat(call.message().article()).contains(URL))
+        .extracting(call -> call.message().testUrl())
+        .containsExactlyInAnyOrder(Optional.empty(), Optional.of(url));
+    schedule.dispatch(0);
+    assertThat(provider.sent).hasSize(4);
+    assertThat(provider.sent.subList(2, 4)).allSatisfy(call -> {
+      assertThat(call.message().bodyReply()).isTrue();
+      assertThat(call.message().testUrl()).isEmpty();
+    });
+  }
+
+  @Test
   void dispatchesOneUnconfirmedSendAndReconcilesOnlyWhenDue() throws IOException {
     final ManualExecutor tasks = new ManualExecutor();
     final ManualClock clock = new ManualClock(Instant.EPOCH);
     final NotificationDelivery delivery = new NotificationDelivery(settings, deliveries,
-        (url, revision) -> true, new DeliveryAttempt(deliveries));
+        (url, revision) -> true, new DeliveryAttempt(deliveries, hooks));
     schedule = new ManualDispatch(deliveries, delivery, problems, tasks);
     provider.scripted = true;
     provider.results.add(Result.failure(NotificationProvider.Status.UNKNOWN));

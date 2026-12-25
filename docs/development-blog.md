@@ -399,6 +399,15 @@ Canai waits until Pages serves the announced revision or a newer one. Updates
 can reply to the original announcement. A confirmed missing original makes
 the next message the new conversation parent.
 
+### Share a test environment
+
+Set a **Test URL** in **Board settings → Stage hooks**. In **Publishing &
+notifications**, edit a destination and select **Include Test URL** beside
+each message that should carry the link. Save a board override for an inherited
+destination. These choices start off and are independent of subscriptions.
+For a public announcement, check that everyone in the audience may see the URL.
+Clearing the board URL stops sharing it, including in messages waiting to send.
+
 ### Private alerts
 
 Use a private destination for operational updates. Under **Private alerts**,
@@ -407,6 +416,12 @@ failures, ticket closures, investigation answers, new board problems and
 stage hook failures. Leave the public blog options unchecked for a private
 alerts channel. Canai sends standalone messages while the browser is closed.
 Browser notification and sound preferences stay separate.
+
+Under **Command starts**, subscribe to individual stage hooks or the
+deployment command, with or without a Test URL. A launch triggers an alert
+even if the command later fails. Skipped commands and failed launches stay
+silent. **Ready for RC** can arrive first. **Deployment command started**
+means the script launched. External work may still be queued.
 
 Enter an optional **Canai URL** that recipients can reach, such as
 `https://canai.example.org`. Use a base address without credentials, query

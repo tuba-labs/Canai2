@@ -91,9 +91,12 @@ class SlackProviderTest {
   void keepsLongCanaiLinksIntactInStandaloneAlerts() {
     final String link = "https://host.example/" + "a".repeat(235) + "/r/team_one/problems";
     final Notification alert = new Notification(Event.BOARD_PROBLEM, "Team · Board history",
-        "Synchronization needs attention", link, Optional.empty(), Optional.empty());
+        "Synchronization needs attention", link, Optional.empty(), Optional.empty()).toBuilder()
+        .testUrl(Optional.of(URI.create("https://test.example.org"))).build();
     slack.post().andExpect(jsonPath("$.thread_ts").doesNotExist())
-        .andExpect(jsonPath("$.text").value(alert.title() + " · " + alert.status() + "\n" + link))
+        .andExpect(jsonPath("$.text").value(alert.headline() + "\n" + link
+            + "\nhttps://test.example.org"))
+        .andExpect(jsonPath("$.blocks[3].text.text").value("<https://test.example.org|Open test>"))
         .andExpect(jsonPath("$.blocks[2].text.verbatim").value(true))
         .andExpect(jsonPath("$.blocks[2].text.text").value("<" + link + "|Open in Canai>"))
         .andExpect(jsonPath("$.unfurl_links").value(false))

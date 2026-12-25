@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.notification;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
@@ -13,13 +14,14 @@ import org.tubalabs.canai.app.notification.delivery.NotificationQueue;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.settings.HookFailed;
+import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.notification.Notification.Event;
 
-/** Observe only new commits. Opening a store or enabling a destination never walks its history. */
+/** Observe new workflow changes and command launches without replaying history. */
 @Component
 @RequiredArgsConstructor
 public final class OperationalAlerts {
@@ -37,6 +39,18 @@ public final class OperationalAlerts {
         Event.INVESTIGATION_ANSWER, "answer/" + turn.investigationId() + "/" + turn.id(),
         "Investigation " + turn.investigationId(), "Answer available · turn " + turn.sequence(),
         "investigations/" + turn.investigationId())));
+  }
+
+  public void hookStarted(BoardBaseDbo board, TicketId ticket, TicketHook hook) {
+    publish(board.id(), board.name(), Optional.of(ticket), () -> Optional.of(new OperationalAlert(
+        Event.valueOf(hook.name()), "start/" + UUID.randomUUID(), ticket.value(),
+        "Stage hook started · " + hook.getLabel(), "tickets/" + ticket)));
+  }
+
+  public void deploymentStarted(BoardBaseDbo board) {
+    publish(board.id(), board.name(), Optional.empty(), () -> Optional.of(new OperationalAlert(
+        Event.DEPLOYMENT_STARTED, "start/" + UUID.randomUUID(), "Application",
+        "Deployment command started", "")));
   }
 
   @EventListener

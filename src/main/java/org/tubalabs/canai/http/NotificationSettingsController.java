@@ -30,12 +30,14 @@ import org.tubalabs.canai.app.notification.settings.MatrixDeviceSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.report.BlogPublishing;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HomepageLink;
 import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
+import org.tubalabs.canai.integration.notification.Notification.Event;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixReview;
@@ -48,6 +50,7 @@ class NotificationSettingsController {
   private static final String BOARD = "/r/{id}" + APP;
 
   private final BoardBaseService boards;
+  private final BoardHookSettings hooks;
   private final BoardSettingsManager boardSettings;
   private final BlogPublishing publishing;
   private final NotificationSettings settings;
@@ -66,6 +69,11 @@ class NotificationSettingsController {
         .addObject("title", id == null ? "Notifications" : "Publishing & notifications")
         .addObject("board", scope.board()).addObject("settingsPath", scope.path())
         .addObject("settingsToken", FormToken.forSession(session))
+        .addObject("blogChoices", NotificationChoice.BLOG)
+        .addObject("privateChoices", NotificationChoice.PRIVATE)
+        .addObject("startChoices", NotificationChoice.starts())
+        .addObject("hasTestUrl", id != null && hooks.testUrl(id).isPresent())
+        .addObject("connectionTest", Event.TEST)
         .addObject("levels", Excitement.values())
         .addObject("providers", settings.providers());
     if (scope.board() != null) {
@@ -236,6 +244,14 @@ class NotificationSettingsController {
     if (fields.containsKey("filterExcitement")) {
       levels.removeIf(level -> !fields.containsKey("level-" + level.name()));
     }
+    final EnumSet<Event> starts = EnumSet.noneOf(Event.class);
+    for (final NotificationChoice choice : NotificationChoice.starts()) {
+      if (fields.containsKey(choice.name())) {
+        starts.add(choice.event());
+      }
+    }
+    final EnumSet<Event> links = EnumSet.allOf(Event.class);
+    links.removeIf(event -> !fields.containsKey("includeTestUrl-" + event.name()));
     return new Destination(id, fields.getOrDefault("name", "").strip(),
         fields.getOrDefault("provider", ""), fields.containsKey("enabled"),
         Subscriptions.builder()
@@ -252,7 +268,7 @@ class NotificationSettingsController {
             .ticketClosed(fields.containsKey("ticketClosed"))
             .investigationAnswer(fields.containsKey("investigationAnswer"))
             .boardProblem(fields.containsKey("boardProblem"))
-            .levels(levels).build(),
+            .starts(starts).includeTestUrl(links).levels(levels).build(),
         fields.getOrDefault("canaiUrl", ""));
   }
 

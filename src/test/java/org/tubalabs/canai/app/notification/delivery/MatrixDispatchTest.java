@@ -33,6 +33,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
@@ -92,7 +93,7 @@ class MatrixDispatchTest {
     settings = NotificationFixture.settings(runtime, yaml, provider, sessions);
     deliveries = new DeliveryRepository(runtime, yaml);
     delivery = new NotificationDelivery(settings, deliveries, (url, revision) -> true,
-        new DeliveryAttempt(deliveries));
+        new DeliveryAttempt(deliveries, mock(BoardHookSettings.class)));
     queue = new NotificationQueue(settings, deliveries, ignored -> {});
   }
 

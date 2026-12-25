@@ -38,6 +38,7 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.HookFailed;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -81,7 +82,7 @@ class SlackDeliveryTest {
     problems = new NotificationProblems(deliveries, settings);
     queue = new NotificationQueue(settings, deliveries, ignored -> {});
     delivery = new NotificationDelivery(settings, deliveries, (url, revision) -> true,
-        new DeliveryAttempt(deliveries));
+        new DeliveryAttempt(deliveries, mock(BoardHookSettings.class)));
   }
 
   @AfterEach

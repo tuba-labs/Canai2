@@ -4,11 +4,16 @@ import java.net.URI;
 import java.util.Optional;
 import lombok.Builder;
 
-/** Provider-neutral content. Public messages contain only fields from the published article. */
+/** Provider-neutral content. The optional Test URL is resolved only for provider submission. */
 @Builder(toBuilder = true)
 public record Notification(Event event, String title, String status, String excerpt,
                            Optional<URI> article, Optional<URI> screenshot,
-                           Optional<BlogPost> post, boolean bodyReply) {
+                           Optional<BlogPost> post, boolean bodyReply, Optional<URI> testUrl) {
+  public Notification(Event event, String title, String status, String excerpt,
+      Optional<URI> article, Optional<URI> screenshot, Optional<BlogPost> post, boolean bodyReply) {
+    this(event, title, status, excerpt, article, screenshot, post, bodyReply, Optional.empty());
+  }
+
   public Notification(Event event, String title, String status, String excerpt,
       Optional<URI> article, Optional<URI> screenshot) {
     this(event, title, status, excerpt, article, screenshot, Optional.empty(), false);
@@ -26,6 +31,8 @@ public record Notification(Event event, String title, String status, String exce
 
   public enum Event {
     DREAM_FINDING, PUBLICATION, APPROVAL, REJECTION, RESUBMISSION, WITHDRAWAL, HOOK_FAILURE, TEST,
-    NEEDS_INPUT, MANUAL_TEST, EXECUTION_FAILURE, TICKET_CLOSED, INVESTIGATION_ANSWER, BOARD_PROBLEM
+    NEEDS_INPUT, MANUAL_TEST, EXECUTION_FAILURE, TICKET_CLOSED, INVESTIGATION_ANSWER, BOARD_PROBLEM,
+    BEGIN_DESIGN, END_DESIGN, BEGIN_IMPLEMENTATION, END_IMPLEMENTATION, BEGIN_CANCELLATION,
+    END_CANCELLATION, BEGIN_MANUAL_TEST, VERIFY_REPAIR, BEGIN_RELEASE_CANDIDATE, DEPLOYMENT_STARTED
   }
 }

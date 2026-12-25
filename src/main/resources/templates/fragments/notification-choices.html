@@ -1,0 +1,16 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="choices(options)"
+     class="event-choices" th:classappend="${hasTestUrl ? 'with-test-url' : ''}">
+  <div class="event-choice" th:each="option : ${options}">
+    <label class="settings-toggle">
+      <input type="checkbox" th:name="${option.name}" data-subscription
+             th:checked="${item.events.includes(option.event)}">
+      <span th:text="${option.label}"></span>
+    </label>
+    <label class="settings-toggle" th:if="${hasTestUrl}">
+      <input type="checkbox" th:name="|includeTestUrl-${option.event.name()}|"
+             th:aria-label="|Include Test URL for ${option.label}|"
+             th:checked="${item.events.includeTestUrl.contains(option.event)}">
+      Include Test URL
+    </label>
+  </div>
+</div>

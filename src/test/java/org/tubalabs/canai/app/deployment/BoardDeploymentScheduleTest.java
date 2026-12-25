@@ -70,6 +70,25 @@ class BoardDeploymentScheduleTest {
   }
 
   @Test
+  void shortcutNeedsAValidUrlAndOptInButNoDeployment() throws IOException {
+    final String url = "http://localhost:8080/app?a=1&b=2#home";
+    final BoardHookSettingsDbo saved = new BoardHookSettingsDbo(Map.of()).toBuilder()
+        .hideDeployNow(true).testUrl(url).showOpenTest(true).build();
+    when(hooks.load(board)).thenReturn(saved.toBuilder().showOpenTest(false).build(), saved,
+        saved.toBuilder().testUrl("").build(), saved.toBuilder().testUrl("javascript:x").build());
+    schedule.open();
+    assertThat(schedule.openTestUrl(board)).isEmpty();
+    schedule.changed(new BoardDeploymentChanged(board));
+    assertThat(schedule.showDeployNow(board)).isFalse();
+    assertThat(schedule.openTestUrl(board)).contains(url);
+    schedule.changed(new BoardDeploymentChanged(board));
+    assertThat(schedule.openTestUrl(board)).isEmpty();
+    schedule.changed(new BoardDeploymentChanged(board));
+    assertThat(schedule.openTestUrl(board)).isEmpty();
+    verifyNoInteractions(deployment);
+  }
+
+  @Test
   void manualRequestsUseTheBoardCommandWithoutATicketOrLauncher() throws IOException {
     final DeploymentSettingsDbo manual = interval.toBuilder().mode(Mode.OFF).build();
     when(hooks.load(board)).thenReturn(new BoardHookSettingsDbo(Map.of(), manual));
