@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardProjectTrust;
 import org.tubalabs.canai.app.ticket.cleanup.WorkspacePools;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
@@ -42,6 +43,7 @@ class TicketWorkspace {
   private final TicketStageHooks hooks;
   private final WorkspacePools pools;
   private final SubtaskMedia media;
+  private final BoardProjectTrust trust;
 
   static Path directory(CanaiRuntimeDirectory runtime, BoardBaseDbo board, TicketId id) {
     return runtime.path().resolve("runs").resolve(board.id()).resolve(id.value())
@@ -97,6 +99,7 @@ class TicketWorkspace {
         checkout = git.open(board, directory, branch, source.commit(), starting,
             starting ? Optional.of(pools.forBoard(execution.board(), board)) : Optional.empty());
       }
+      trust.inherit(board, directory);
       if (!design) {
         git.configureOrigin(directory, execution.board().gitPath(),
             Optional.ofNullable(execution.board().sshKey()).map(Path::of),

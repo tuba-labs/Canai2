@@ -76,6 +76,25 @@
           </p>
         </div>
       </div>
+      <div class="settings-row" id="codex-trust">
+        <label class="settings-label" for="trust-action">Codex project trust</label>
+        <div class="settings-control" th:with="revoke=${trustState == 'ENABLED' or trustState == 'INCOMPLETE'}">
+          <p class="settings-note" role="status" th:switch="${trustState}">
+            <strong th:case="'ENABLED'">Trusted by Canai on this machine</strong>
+            <strong th:case="'INDEPENDENT'">Source trusted independently. Automatic workspace trust is off.</strong>
+            <strong th:case="'DISABLED'">Board trust is off</strong>
+            <strong th:case="'INCOMPLETE'">Source trust changed. Revoke remaining entries before granting again.</strong>
+            <strong th:case="*">Trust status unavailable</strong>
+          </p>
+          <p class="settings-note field-error" role="alert" th:if="${trustFailed == true or trustState == 'UNAVAILABLE'}"
+             th:text="${(trustFailed == true ? 'Could not change Codex trust. ' : '') + trustHelp}"></p>
+          <p th:replace="~{fragments/board-settings :: trustHelp}"></p>
+          <button id="trust-action" class="secondary-action" type="submit" form="trust-form"
+                  name="grant" th:value="${!revoke}" th:disabled="${trustState == 'UNAVAILABLE'}"
+                  aria-describedby="codex-trust-help"
+                  th:text="${revoke ? 'Revoke board trust' : 'Trust this repository in Codex'}"></button>
+        </div>
+      </div>
       <div th:replace="~{fragments/mcp-catalog :: catalog(${mcpCatalog})}"></div>
     </section>
     <section class="settings-group" aria-labelledby="ticket-defaults-title"
@@ -362,6 +381,10 @@
       <button th:fragment="save" class="primary-action" type="submit">Save settings</button>
     </div>
   </form>
+  <form id="trust-form" th:if="${part == 'general' and settingsReadFailed != true}" method="post"
+        th:action="@{/r/{id}/settings/codex-trust(id=${board.id})}" data-submit-progress="Updating Codex trust">
+    <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+  </form>
   <form id="mcp-form" th:if="${part == 'general' and settingsReadFailed != true}" method="post"
         th:action="@{/r/{id}/settings/mcp/install(id=${board.id})}"
         th:data-inspect="@{/r/{id}/settings/mcp(id=${board.id})}">
@@ -370,6 +393,13 @@
     <input type="hidden" name="revision">
   </form>
 </div>
+
+<p th:fragment="trustHelp" class="settings-note" id="codex-trust-help" data-search-description>
+  On this machine, Codex can load repository-defined MCP servers, hooks, rules and other configuration
+  in the source checkout and current and future ticket workspaces.
+  <strong>Hooks can execute commands.</strong> Trust only repositories you consider safe.
+  Canai-managed MCP access works without project trust.
+</p>
 
 <div class="settings-row" th:fragment="slider(field, label, defaultValue, minimum, maximum, help)"
      th:with="invalid=${#fields.hasErrors(field)}">

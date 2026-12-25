@@ -28,10 +28,13 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardProjectTrust;
 import org.tubalabs.canai.app.ticket.cleanup.TicketWorkspaceCleanup;
 import org.tubalabs.canai.app.ticket.cleanup.WorkspacePools;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkerFinished;
@@ -45,6 +48,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.Te
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
+import org.tubalabs.canai.integration.ai.codex.trust.CodexTrust;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
@@ -70,7 +74,7 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
   void prepare() throws IOException {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(checkout.toString(), "");
     final BoardBaseService boards = mock(BoardBaseService.class);
-    source = Files.createDirectory(checkout.resolve("source"));
+    source = Files.createDirectories(runtime.path().resolve("boards/team/checkout"));
     when(boards.sourceCheckoutDirectory(board)).thenReturn(source);
     final WorkspacePools pools = mock(WorkspacePools.class);
     pool = new WorkspacePool(runtime.runs().resolve(board.id()), source, board.gitPath(), 1);
@@ -167,6 +171,42 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     final String result = merges.verifyRevert(source, revert, undo, commits, List.of());
     merges.publishRevert(source, remote, undo, result, commits);
     assertThat(source.resolve("feature")).doesNotExist();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void appliesLocalTrustAtTheFinalPathOfPooledAndFreshCheckouts(boolean revokeBeforeClaim)
+      throws IOException {
+    final BoardBaseService boards = mock(BoardBaseService.class);
+    when(boards.sourceCheckoutDirectory(board)).thenReturn(source);
+    final Path home = checkout.resolve("codex");
+    final BoardProjectTrust trust = new BoardProjectTrust(
+        new CanaiRuntimeDirectory(checkout.toString(), ""), boards,
+        new CodexTrust(home.toString(), ""));
+    final String result = handoff();
+    final Path parked = idle().getFirst();
+    final String before = git(source, "rev-parse", "HEAD");
+    assertThat(trust.change(board, true)).isTrue();
+    if (revokeBeforeClaim) {
+      assertThat(trust.change(board, false)).isTrue();
+    }
+    final Path reused = next("CA-261225-ABC234", result, pool).directory();
+    assertThat(parked).doesNotExist();
+    final Path fresh = next("CA-261225-DEF234", result, pool).directory();
+    trust.inherit(source, reused);
+    trust.inherit(source, fresh);
+    final Path config = home.resolve("config.toml");
+    if (!revokeBeforeClaim) {
+      assertThat(Files.readString(config)).contains("ABC234", "DEF234").doesNotContain(".pool-");
+      assertThat(trust.change(board, false)).isTrue();
+    }
+    trust.inherit(source, reused);
+    trust.inherit(source, next("CA-261225-GHJ234", result, pool).directory());
+    assertThat(Files.readString(config)).doesNotContain("trust_level");
+    assertThat(git(source, "rev-parse", "HEAD")).isEqualTo(before);
+    for (final Path path : List.of(source, reused, fresh)) {
+      assertThat(git(path, "status", "--porcelain")).isEmpty();
+    }
   }
 
   @Test

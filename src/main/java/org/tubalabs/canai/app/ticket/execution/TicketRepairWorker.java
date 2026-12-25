@@ -10,6 +10,7 @@ import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardProjectTrust;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepairs;
@@ -47,6 +48,7 @@ class TicketRepairWorker {
   private final GitMerges merges;
   private final DependencyGate dependencies;
   private final BuildRepair builds;
+  private final BoardProjectTrust trust;
 
   boolean process(TicketExecution execution) {
     final TicketRepairs repairs = execution.store().repairs();
@@ -151,6 +153,7 @@ class TicketRepairWorker {
       throw new RepairStopped("Existing merge work preserved. Inspect it before choosing Retry.");
     }
     merges.repairCheckout(workspace.board(), path, refs);
+    trust.inherit(workspace.board(), path);
     return "Merge checkout recreated. Verified source " + refs.source() + " and testing "
         + refs.target() + ". Merge requeued.";
   }
@@ -179,7 +182,7 @@ class TicketRepairWorker {
   }
 
   private static String explain(Exception error) {
-    if (error instanceof RepairStopped) {
+    if (error instanceof RepairStopped || error instanceof BoardProjectTrust.WorkspaceFailure) {
       return error.getMessage();
     }
     if (error instanceof InvalidPromptReplyException || error instanceof AgentException) {

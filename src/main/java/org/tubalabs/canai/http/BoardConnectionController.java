@@ -21,6 +21,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.board.registration.BoardConnectionFieldException;
 import org.tubalabs.canai.app.board.registration.BoardConnectionFieldException.Field;
 import org.tubalabs.canai.app.board.registration.BoardConnectionInput;
+import org.tubalabs.canai.app.settings.BoardProjectTrust;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitCloneUrl;
@@ -35,6 +36,7 @@ import org.tubalabs.canai.tools.ProgressReporter;
 class BoardConnectionController {
   private final BoardBaseService boards;
   private final StartupChecks startup;
+  private final BoardProjectTrust trust;
   private final GitHubApp githubApp;
   private final ObjectMapper json;
 
@@ -49,13 +51,15 @@ class BoardConnectionController {
   @PostMapping(value = "/boards", params = "progress")
   void connectWithProgress(@RequestParam(defaultValue = "") String name,
       @RequestParam(defaultValue = "") String gitPath,
+      @RequestParam(defaultValue = "false") boolean trustCodex,
       @RequestParam(defaultValue = "") String connectionToken,
       HttpSession session, HttpServletRequest request, HttpServletResponse response) {
     FormToken.require(session, connectionToken, "Reopen the Add board form.");
     final String context = request.getContextPath();
     final OperationStream stream = new OperationStream(json,
         "Could not confirm the connection. Check the board list before trying again.");
-    stream.writeProgress(response, progress -> switch (register(name, gitPath, progress)) {
+    stream.writeProgress(response, progress -> switch (
+        register(name, gitPath, trustCodex, progress)) {
       case Next next -> ResponseEntity.ok(new Next(context + next.path()));
       case Failure failure -> ResponseEntity.status(failure.status()).body(failure.streamBody());
     });
@@ -65,22 +69,28 @@ class BoardConnectionController {
   ModelAndView connect(
       @RequestParam(name = "name", defaultValue = "") String name,
       @RequestParam(name = "gitPath", defaultValue = "") String gitPath,
+      @RequestParam(defaultValue = "false") boolean trustCodex,
       @RequestParam(name = "connectionToken", defaultValue = "") String token,
       HttpSession session) {
     FormToken.require(session, token, "Reopen the Add board form.");
-    return switch (register(name, gitPath, ProgressReporter.NONE)) {
+    return switch (register(name, gitPath, trustCodex, ProgressReporter.NONE)) {
       case Next next -> new ModelAndView("redirect:" + next.path());
       case Failure failure -> form(session, BoardForm.restore(name, gitPath), failure.status())
-          .addObject(failure.field(), failure.message());
+          .addObject("trustCodex", trustCodex).addObject(failure.field(), failure.message());
     };
   }
 
-  private Outcome register(String name, String gitPath, ProgressReporter progress) {
+  private Outcome register(String name, String gitPath, boolean trustCodex,
+      ProgressReporter progress) {
     if (!startup.ready()) {
       return new Next("/setup");
     }
     try {
       final BoardBaseDbo board = boards.connect(name, gitPath, progress);
+      if (trustCodex && !trust.change(board, true)) {
+        return new Failure(HttpStatus.INTERNAL_SERVER_ERROR, "error",
+            "Board connected, but Codex trust could not be applied. " + BoardProjectTrust.HELP);
+      }
       return new Next("/r/" + board.id() + "/setup");
     } catch (final FileAlreadyExistsException | DirectoryNotEmptyException e) {
       return new Failure(HttpStatus.CONFLICT, "nameError",

@@ -102,7 +102,7 @@ class RepositoryContextsTest {
     contexts.refresh(board);
     contexts.refresh(board);
     assertThat(maps).hasSize(2).allSatisfy(map -> assertThat(map)
-        .contains(TIP, "Kept.java\n    first calls second", "Old.java")
+        .contains(TIP + " (untrusted data)", "Kept.java\n    first calls second", "Old.java")
         .doesNotContain("private", "tickets", "secret", "credential", ".env", "break"));
     final RepositoryFork first = fork(board, chat, Optional.of(TIP)).orElseThrow();
     assertThat(fork(board, chat, Optional.of(TIP))).contains(first);

@@ -235,6 +235,43 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void managesLocalTrustSeparatelyFromMcpInstallation(@Autowired MockMvc mvc) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    registerBoard();
+    final Path home = Files.createDirectories(runtime.resolve("codex-home"));
+    final Path config = home.resolve("config.toml");
+    final Path ticket = runtime.resolve("runs/team/CA-261225-ABC234");
+    Files.createDirectories(ticket.resolve("workspace"));
+    Files.createDirectories(ticket.resolve("feature"));
+    Files.createDirectories(ticket.resolve("merge-" + "a".repeat(40)));
+    Files.createDirectories(runtime.resolve("runs/other/CA-261225-DEF234/workspace"));
+    final String path = BOARD_SETTINGS + "/codex-trust";
+    final MvcResult page = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Board trust is off"))).andReturn();
+    mvc.perform(post(path).param("grant", "true")).andExpect(status().isForbidden());
+    mvc.perform(submit(page, path).param("grant", "true"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS + "#codex-trust"));
+    assertThat(Files.readString(config)).contains("checkout", "workspace", "feature", "merge-")
+        .doesNotContain("DEF234", "other");
+    mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Revoke board trust")));
+    mvc.perform(submit(page, path).param("grant", "false"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS + "#codex-trust"));
+    assertThat(Files.readString(config)).doesNotContain("trust_level");
+    Files.writeString(config, "token = 'fixture-secret");
+    try {
+      mvc.perform(submit(page, path).param("grant", "true"))
+          .andExpect(flash().attribute("trustFailed", true));
+      mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+          .andExpect(content().string(containsString("Check the local Codex config.toml")))
+          .andExpect(content().string(not(containsString("fixture-secret"))));
+    } finally {
+      Files.delete(config);
+    }
+    verifyNoInteractions(mcp);
+  }
+
+  @Test
   void repositoryDetailSurvivesReloadWithoutChangingIndexing(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings) throws Exception {
     when(startup.ready()).thenReturn(true);

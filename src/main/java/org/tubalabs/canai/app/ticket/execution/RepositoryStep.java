@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.ticket.execution;
 
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.app.settings.BoardProjectTrust;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.Origin;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.TicketDiagnosticDboBuilder;
@@ -39,7 +40,9 @@ enum RepositoryStep {
     final TicketDiagnosticDboBuilder evidence = attempt.failure(origin, name(), operation)
         .completed(completed).uncertainty(uncertainty).resultRevision(result)
         .expected(expected).observed("Repository operation failed.");
-    if (error instanceof GitOperationException git) {
+    if (error instanceof BoardProjectTrust.WorkspaceFailure) {
+      evidence.observed(error.getMessage());
+    } else if (error instanceof GitOperationException git) {
       evidence.code(git.failure().name()).expected(git.failure().expected())
           .observed(git.failure().observed()).expectedRevision(git.expectedRevision())
           .observedRevision(git.observedRevision());

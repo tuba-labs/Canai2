@@ -33,6 +33,7 @@ import org.tubalabs.canai.app.context.RepositoryContexts;
 import org.tubalabs.canai.app.dream.DreamAssignment;
 import org.tubalabs.canai.app.dream.DreamReports;
 import org.tubalabs.canai.app.health.HealthReviews;
+import org.tubalabs.canai.app.settings.BoardProjectTrust;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
 import org.tubalabs.canai.app.settings.ContextSettingsDbo;
@@ -55,6 +56,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 class BoardSettingsController {
   private final BoardBaseService boards;
   private final BoardSettingsManager settings;
+  private final BoardProjectTrust trust;
   private final BoardCaches caches;
   private final BoardAppearanceService appearance;
   private final HarnessRegistry harnesses;
@@ -65,6 +67,17 @@ class BoardSettingsController {
   private final BoardMemoryManager memories;
   private final DreamReports dreams;
   private final RepositoryContexts contexts;
+
+  @PostMapping("/codex-trust")
+  String projectTrust(@PathVariable String id, @RequestParam boolean grant,
+      @RequestParam(defaultValue = "") String settingsToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    if (!trust.change(findBoard(id), grant)) {
+      redirect.addFlashAttribute("trustFailed", true);
+    }
+    return "redirect:/r/{id}/settings#codex-trust";
+  }
 
   @PostMapping("/context")
   ModelAndView context(@PathVariable String id,
@@ -443,6 +456,8 @@ class BoardSettingsController {
         .addObject("healthGroups", HealthCheck.groups())
         .addObject("healthTicket", health.displayed(board).orElse(null))
         .addObject("zone", ZoneId.systemDefault().getId())
+        .addObject("trustState", trust.state(board).name())
+        .addObject("trustHelp", BoardProjectTrust.HELP)
         .addObject("mcpCatalog", tools.catalog(board))
         .addObject("checkoutPath", boards.checkoutDirectory(board).toString())
         .addObject("settingsToken", FormToken.forSession(session))

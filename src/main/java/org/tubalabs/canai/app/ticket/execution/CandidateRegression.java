@@ -17,6 +17,7 @@ import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardProjectTrust;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -47,6 +48,7 @@ public class CandidateRegression {
   private final HarnessRunManager runs;
   private final CanaiRuntimeDirectory runtime;
   private final ObjectMapper json;
+  private final BoardProjectTrust trust;
 
   public void test(BoardBaseDbo board, CandidateTests tests, TicketId id, long version,
       int sequence, Optional<TicketId> member, Mode mode, Scope scope) throws IOException {
@@ -77,6 +79,7 @@ public class CandidateRegression {
       final Path checkout = directory.resolve("workspace");
       git.open(repository, checkout, refs);
       git.verify(repository, checkout, refs, List.of(rc.commitId()));
+      trust.inherit(repository, checkout);
       final HarnessRequest request = new HarnessRequest(engine, prompt, checkout,
           directory.resolve("agent"), Access.WORKSPACE_WRITE);
       final HarnessRun run = runs.isolated(harness, request, board, "RC_REGRESSION");

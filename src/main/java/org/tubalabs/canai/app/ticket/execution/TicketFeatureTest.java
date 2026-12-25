@@ -6,6 +6,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardProjectTrust;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -27,6 +28,7 @@ class TicketFeatureTest {
   private final TicketStepHistory history;
   private final CanaiRuntimeDirectory runtime;
   private final TestingSnapshot snapshots;
+  private final BoardProjectTrust trust;
 
   void run(TicketExecution execution, Path board, TicketDbo ticket, String commit)
       throws IOException {
@@ -62,6 +64,7 @@ class TicketFeatureTest {
     try (final Span ignored = execution.timer().measure(Phase.WORKSPACE)) {
       new RepositoryFiles(runtime.path()).createDirectories(directory.getParent());
       snapshots.export(board, commit, directory);
+      trust.inherit(board, directory);
     } catch (final IOException e) {
       throw new GitCheckoutException("Could not prepare the read-only testing snapshot.", e);
     }

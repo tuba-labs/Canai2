@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardProjectTrust;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.ticket.execution.TicketMergePlan.Prepared;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
@@ -50,6 +51,7 @@ class TicketIntegration {
   private final CanaiRuntimeDirectory runtime;
   private final DependencyGate dependencies;
   private final TicketProgress progress;
+  private final BoardProjectTrust trust;
 
   void run(TicketExecution execution, Path board) throws IOException {
     TicketExecution.checkInterrupted();
@@ -135,6 +137,7 @@ class TicketIntegration {
           git.open(board, workspace, refs);
         }
       }
+      trust.inherit(board, workspace);
     } catch (final GitCheckoutException | GitHubAppException e) {
       TicketExecution.checkInterrupted();
       reject(execution, ticket, config, revert, root, e);

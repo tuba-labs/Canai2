@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardProjectTrust;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -38,6 +39,7 @@ class ReleasePreparation {
   private final GitMerges git;
   private final TicketStageHooks hooks;
   private final CanaiRuntimeDirectory runtime;
+  private final BoardProjectTrust trust;
 
   void run(TicketExecution execution, Path board, TicketDbo ticket) throws IOException {
     final TicketSubState step = ticket.ticketSubState().orElseThrow();
@@ -81,7 +83,10 @@ class ReleasePreparation {
         throw e;
       }
       log.warn("Could not complete release step for {}", ticket.id());
-      if (step == STEPS.PREPARING_RELEASE) {
+      if (e instanceof BoardProjectTrust.WorkspaceFailure) {
+        transition(execution, ticket, step == STEPS.PREPARING_RELEASE
+            ? STEPS.PREPARATION_FAILED : STEPS.AWAITING_ACCEPTANCE, e.getMessage());
+      } else if (step == STEPS.PREPARING_RELEASE) {
         final String reason = e instanceof GitHubRepositoryAccessException denied
             && denied.reason() == GitHubRepositoryAccessException.Reason.WORKFLOWS
             ? "Grant and approve GitHub App Contents and Workflows write permissions, then retry."
@@ -102,6 +107,7 @@ class ReleasePreparation {
   private void prepare(TicketExecution execution, Path board, TicketDbo ticket, MergeRefs refs) {
     final Path directory = directory(execution, ticket);
     git.open(board, directory, refs);
+    trust.inherit(board, directory);
     git.verify(board, directory, refs, List.of(refs.source()));
     TicketExecution.checkInterrupted();
     execution.owned(() -> null);
@@ -112,6 +118,7 @@ class ReleasePreparation {
   private void deploy(TicketExecution execution, Path board, TicketDbo ticket, MergeRefs refs) {
     final Path directory = directory(execution, ticket);
     git.open(board, directory, refs);
+    trust.inherit(board, directory);
     git.verify(board, directory, refs, List.of(refs.source()));
     final PromptWork work = PromptWork.builder().sourceRef(Optional.of(refs.source()))
         .targetRef(Optional.of(refs.target())).build();
