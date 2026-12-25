@@ -1,0 +1,26 @@
+id: "26e2e783-c65b-37d1-8347-d7d131a0fef9"
+sequence: 119
+ticket: "CA-261225-EPPQVH"
+proposal: !<update>
+  filename: "fbdf5f63-2f42-3b3f-98c9-7c86ec4f2e72.md"
+  addCategories: []
+  removeCategories: []
+  content: "Equivalent categories can fragment agent context. Discovery, Dreaming\
+    \ and investigations may suggest consolidation. Dreaming may automatically merge\
+    \ equivalent categories when automatic deletion is enabled. Otherwise reviewers\
+    \ choose the survivor and resolve conflicting instructions. Manual Merge and delete\
+    \ keeps destination settings. Keep the survivor's primary UUID and alternate IDs,\
+    \ adding every retired UUID directly to the survivor. Existing references may\
+    \ remain in place. Deduplicate associations by primary ID. Retire the source settings\
+    \ and name aliases, and never forward stale edits or deletions to the survivor.\
+    \ A reused name gets a fresh identity. Keep running work associated with its original\
+    \ category and preserve historical exchanges and knowledge revisions. Suppress\
+    \ rejected pairs in either direction until relevant evidence changes."
+origin:
+  ticketId: "CA-261225-EPPQVH"
+  exchange: "1cea7500-2394-4246-8ea2-f0e1b33bfdea"
+  source: "97d6f9ba500f3a1c4d14dc730c87fdb9fc0c8a6f"
+summary: "Allow opted-in Dreaming category consolidation while preserving category\
+  \ identities and references."
+entryId: "3e160ec3-b08f-321d-bed2-a8c36aa456f7"
+lesson: false
