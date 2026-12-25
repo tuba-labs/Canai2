@@ -609,11 +609,13 @@ class PromptContractsTest {
     final ResponseContract identical = contracts.forGoals(ReplyKind.IMPLEMENTATION,
         Map.of(first, "Open settings", second, "Open settings"));
     assertThat(identical.validate(reply)).isInstanceOf(PromptReply.Implementation.class);
-    rejects(identical, reply.replace(second.toString(), first.toString()),
-        reply.substring(0, reply.lastIndexOf("},\n")) + "}]}");
+    final ObjectNode incomplete = ResponseContract.JSON.readValue(reply, ObjectNode.class);
+    incomplete.withArray("goalResults").remove(1);
+    rejects(identical, reply.replace(second.toString(), first.toString()), incomplete.toString());
     rejects(saved, reply.replace(second.toString(), first.toString()),
         reply.replace(first.toString(), UUID.randomUUID().toString()),
-        reply.replace("Filter shown", " "), reply.replace("Verify filter on phone", ""),
+        reply.replace("Opened settings", " "), reply.replace("Filter shown", " "),
+        reply.replace("Verify filter on phone", ""),
         reply.substring(0, reply.indexOf("\"goalResults\"")) + "\"goalResults\":[]}",
         reply.substring(0, reply.indexOf(",\"goalResults\"")) + "}");
     assertThat(saved.validate(QUESTIONS)).isInstanceOf(PromptReply.Questions.class);
