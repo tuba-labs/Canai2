@@ -7,6 +7,21 @@ proposal: !<create>
   - "Board layout"
   content: "Board theme palettes must avoid red, pinkish and orange colors so users\
     \ can recognize error and warning signals distinctly from ordinary interface colors."
+publication:
+  revision: ""
+  result:
+    memoryId: "b75de249-8f07-3472-967c-03676d0650a9.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Keep error and warning hues out of board themes"
+    memory: "Board theme palettes must avoid red, pinkish and orange colors so users\
+      \ can recognize error and warning signals distinctly from ordinary interface\
+      \ colors."
+    entryId: "c59f9a2f-cae7-3434-9e8e-b6471513100e"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T14:28:44.282974700Z"
 origin:
   ticketId: "CA-261224-MQ5R92"
   exchange: "dfd8dc0d-864a-4a41-8901-93178b0562ec"

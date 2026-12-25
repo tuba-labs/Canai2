@@ -8,6 +8,21 @@ proposal: !<create>
   content: "Sequential subtasks with identical titles remain distinct ordered items.\
     \ Preserve each row’s own execution history, including retries, verification evidence\
     \ and commits."
+publication:
+  revision: ""
+  result:
+    memoryId: "57220fdc-fa88-35cc-a6ab-c305139ebfd5.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Keep duplicate Sequential subtask histories separate."
+    memory: "Sequential subtasks with identical titles remain distinct ordered items.\
+      \ Preserve each row’s own execution history, including retries, verification\
+      \ evidence and commits."
+    entryId: "1000195b-0ffa-340e-81a5-c52d851b77f4"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T14:28:44.359595600Z"
 origin:
   ticketId: "CA-261224-GPDETG"
   exchange: "1798234f-28d7-46ba-b78a-eb26afef5ee1"

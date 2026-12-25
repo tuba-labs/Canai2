@@ -8,6 +8,21 @@ proposal: !<create>
   content: "Ready for RC may precede deployment. Notify when the deployment command\
     \ launches, without claiming the application is ready or waiting for external\
     \ work."
+publication:
+  revision: ""
+  result:
+    memoryId: "a8f120ae-368c-3a44-99ed-1cd0482ac5bb.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Command starts and application readiness are separate events."
+    memory: "Ready for RC may precede deployment. Notify when the deployment command\
+      \ launches, without claiming the application is ready or waiting for external\
+      \ work."
+    entryId: "84284010-42e5-34f8-92b5-f785f0a16a45"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T14:28:44.403135500Z"
 origin:
   ticketId: "CA-261225-DQ6YP4"
   exchange: "96becf81-b7ad-41cb-ad7b-f079d3259f29"

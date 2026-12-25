@@ -7,6 +7,20 @@ proposal: !<create>
   - "workflow"
   content: "Workspace pool size limits idle checkouts per board. Unset sizes default\
     \ to 1, and zero disables retention. Pool capacity never limits concurrent tickets."
+publication:
+  revision: ""
+  result:
+    memoryId: "4b2894a5-eb58-3ff5-b78c-b3ef626862d5.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Workspace retention is independent of ticket concurrency."
+    memory: "Workspace pool size limits idle checkouts per board. Unset sizes default\
+      \ to 1, and zero disables retention. Pool capacity never limits concurrent tickets."
+    entryId: "10dbfe7a-94ba-34aa-9709-4573784f0a7e"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T14:28:44.374095500Z"
 origin:
   ticketId: "CA-261224-YV3DS3"
   exchange: "a86d7303-9d13-4b7e-a909-a44725238966"

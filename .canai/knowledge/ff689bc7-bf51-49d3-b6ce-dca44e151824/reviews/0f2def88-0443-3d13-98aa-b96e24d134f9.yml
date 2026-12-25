@@ -8,6 +8,21 @@ proposal: !<create>
   content: "Before first publishing local overrides, disclose that repository readers\
     \ can see settings, custom prompts and earlier revisions, even on boards already\
     \ sharing history."
+publication:
+  revision: ""
+  result:
+    memoryId: "6a1f61ae-c61b-3dcc-9631-d84314bda60a.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Disclose repository access before sharing existing board overrides"
+    memory: "Before first publishing local overrides, disclose that repository readers\
+      \ can see settings, custom prompts and earlier revisions, even on boards already\
+      \ sharing history."
+    entryId: "6d6814c8-8719-3fbe-bdfd-f3911f638361"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T14:28:44.388106800Z"
 origin:
   ticketId: "CA-261224-VKDAFR"
   exchange: "ff689bc7-bf51-49d3-b6ce-dca44e151824"

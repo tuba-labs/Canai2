@@ -7,6 +7,20 @@ proposal: !<create>
   - "Board layout"
   content: "Knowledge scrolls below the Canai top menu. Its inner tabs scroll away\
     \ with the page content."
+publication:
+  revision: ""
+  result:
+    memoryId: "1201f45e-f4fa-3a76-a41d-b1837a3357fa.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Knowledge scrolling keeps the Canai menu visible"
+    memory: "Knowledge scrolls below the Canai top menu. Its inner tabs scroll away\
+      \ with the page content."
+    entryId: "1438809a-6fd5-3d52-be30-dc0e5eb39813"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T14:28:44.295490700Z"
 origin:
   ticketId: "CA-261225-JJPHFS"
   exchange: "03c16f74-69eb-4f56-9a47-96a2a2c8b14c"

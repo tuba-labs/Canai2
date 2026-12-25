@@ -7,6 +7,20 @@ proposal: !<create>
   - "workflow"
   content: "A sequential subtask may report that no change is required and count as\
     \ completed without creating a commit."
+publication:
+  revision: ""
+  result:
+    memoryId: "8e5d6010-77b3-3812-88ea-b3516bbcaaac.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Allow sequential subtasks to complete without changes."
+    memory: "A sequential subtask may report that no change is required and count\
+      \ as completed without creating a commit."
+    entryId: "e3b610ca-63f3-3651-83b6-0831e406224a"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T14:28:44.345077900Z"
 origin:
   ticketId: "CA-261224-9MNPTA"
   exchange: "9c4b2a92-399c-44a9-a9f6-4ce4325e7c55"

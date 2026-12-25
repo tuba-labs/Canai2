@@ -7,6 +7,20 @@ proposal: !<create>
   - "Board layout"
   content: "Opening Knowledge from the board always shows Browse grouped by category.\
     \ Pending proposals have a separate Proposed tab with their count."
+publication:
+  revision: ""
+  result:
+    memoryId: "85039d16-a799-33a1-810f-6e3cd6f398db.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Knowledge opens for browsing even when proposals are pending"
+    memory: "Opening Knowledge from the board always shows Browse grouped by category.\
+      \ Pending proposals have a separate Proposed tab with their count."
+    entryId: "881e7901-fcc7-3184-bba6-9f615ec7bd4e"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T14:28:44.309511300Z"
 origin:
   ticketId: "CA-261225-APJY7Q"
   exchange: "50b44f71-9a11-4446-9859-e0d8af6d235b"

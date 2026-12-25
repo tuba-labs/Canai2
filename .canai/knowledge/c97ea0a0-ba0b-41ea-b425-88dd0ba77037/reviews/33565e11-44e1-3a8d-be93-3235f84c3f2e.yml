@@ -8,6 +8,21 @@ proposal: !<create>
   content: "Slowest tests ignores the dashboard period. Apply board and non-date filters\
     \ before averaging each test’s five newest valid measurements, including timed\
     \ failures. Other metrics retain their period."
+publication:
+  revision: ""
+  result:
+    memoryId: "6fa10b40-487d-3c48-b1c6-d32ae9960a1d.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Keep Slowest tests independent of the dashboard period."
+    memory: "Slowest tests ignores the dashboard period. Apply board and non-date\
+      \ filters before averaging each test’s five newest valid measurements, including\
+      \ timed failures. Other metrics retain their period."
+    entryId: "62226d59-d332-3012-9f7c-4b87b91ec59a"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T14:28:44.269456200Z"
 origin:
   ticketId: "CA-261224-D8DW3N"
   exchange: "c97ea0a0-ba0b-41ea-b425-88dd0ba77037"
