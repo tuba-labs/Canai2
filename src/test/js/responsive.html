@@ -40,6 +40,19 @@
     <!-- rewrite -->
   </main>
 </template>
+<template id="ticket">
+  <main class="settings-page ticket-registration">
+    <a class="board-back-link" href="/">Demo board</a>
+    <div class="settings-shell ticket-views">
+      <nav class="settings-tabs ticket-tabs">
+        <a href="#ticket-panel">Ticket</a>
+        <a href="#ai-history">AI history (0)</a>
+        <a href="#publications">Publication log</a>
+      </nav>
+      <div id="ticket-panel" class="settings-pane" style="height: 150vh">Ticket details</div>
+    </div>
+  </main>
+</template>
 <output></output>
 <script type="module">
   import { renderAdaptiveChoice } from "/single-choice.js";
@@ -65,14 +78,14 @@
   const probe = doc.createElement("span");
   probe.style.color = "var(--green)";
   doc.body.append(probe);
+  function check(ok, message) {
+    result.textContent = root.dataset.theme + " " + frame.width + " " + message;
+    if (!ok) throw Error(result.textContent);
+  }
   for (const theme of ["dark", "light"]) {
     root.dataset.theme = theme;
     for (const width of [320, 481, 676, 826, 1440]) {
       frame.width = width;
-      function check(ok, message) {
-        result.textContent = theme + " " + width + " " + message;
-        if (!ok) throw Error(result.textContent);
-      }
       check(style(root).colorScheme === theme && frame.contentWindow.innerWidth === width,
         "Viewport and theme");
       check(root.scrollWidth === root.clientWidth && q(".top").offsetWidth === root.clientWidth,
@@ -111,6 +124,27 @@
         && root.scrollHeight === root.clientHeight, "Only Board settings scroll");
       q("main").scrollTop = 0;
       frame.height = 800;
+    }
+  }
+  q("main").replaceWith(document.querySelector("#ticket").content.cloneNode(true));
+  const ticket = q("main");
+  for (const theme of ["dark", "light"]) {
+    root.dataset.theme = theme;
+    for (const width of [320, 1440]) {
+      frame.width = width;
+      for (const candidate of [false, true]) {
+        ticket.classList.toggle("release-candidate", candidate);
+        ticket.scrollTop = 120;
+        const menu = q(".top").getBoundingClientRect();
+        const page = candidate ? "Release candidate" : "Ticket";
+        check(ticket.scrollTop === 120 && root.scrollHeight === root.clientHeight
+          && menu.top === 0 && menu.bottom === ticket.getBoundingClientRect().top,
+          page + " scrolls below the app menu");
+        check(ticket.offsetWidth === root.clientWidth && ticket.scrollWidth === ticket.clientWidth,
+          page + " scroll area spans the viewport without horizontal overflow");
+        check(q(".ticket-tabs").getBoundingClientRect().top === menu.bottom,
+          page + " tabs stick below the app menu");
+      }
     }
   }
   result.textContent = "Passed";
