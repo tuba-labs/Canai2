@@ -8,6 +8,21 @@ proposal: !<create>
   content: "Automatic batches requiring AI review stay pending through failure and\
     \ recovery. Reuse completed reviews after restart and register each reviewed batch\
     \ only once."
+publication:
+  revision: ""
+  result:
+    memoryId: "9622107d-302f-3a0f-959c-df30671f2110.md"
+    isFact: true
+    category:
+    - "Investigations and interviews"
+    memorySummary: "Require completed independent review before automatic registration."
+    memory: "Automatic batches requiring AI review stay pending through failure and\
+      \ recovery. Reuse completed reviews after restart and register each reviewed\
+      \ batch only once."
+    entryId: "bc2bd365-e914-3a9e-a0a1-c7378a9ccf80"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T18:24:21.423155700Z"
 origin:
   ticketId: "CA-261223-2GN4QP"
   exchange: "1627f22c-3545-4963-8baa-28a1a5af71f7"

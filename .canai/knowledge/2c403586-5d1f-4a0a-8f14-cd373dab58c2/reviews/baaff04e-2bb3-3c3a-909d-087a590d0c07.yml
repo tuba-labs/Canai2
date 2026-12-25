@@ -8,6 +8,21 @@ proposal: !<create>
   content: "Ticket searches leave sleeping boards asleep. Show cached active and archived\
     \ matches immediately and distinguish incomplete or unavailable results from a\
     \ complete search with no matches."
+publication:
+  revision: ""
+  result:
+    memoryId: "ba9af661-5015-360b-9dc6-72b0a113b9ec.md"
+    isFact: true
+    category:
+    - "Caching"
+    memorySummary: "Show cached ticket matches while older history loads."
+    memory: "Ticket searches leave sleeping boards asleep. Show cached active and\
+      \ archived matches immediately and distinguish incomplete or unavailable results\
+      \ from a complete search with no matches."
+    entryId: "8bc52bd3-608d-39ba-bffb-a6536b0fdc32"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T18:24:21.399618Z"
 origin:
   ticketId: "CA-261225-7A2FC3"
   exchange: "2c403586-5d1f-4a0a-8f14-cd373dab58c2"
