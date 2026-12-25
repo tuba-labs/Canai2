@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Put Save buttons at both ends of long forms and document the rule in the UI design skill</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T21:55:32.186621600Z">25 Dec 2026 · 21:55 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Put Save buttons at both ends of long forms and document the rule in the UI design skill</h1>
+    <div class="meta">
+      <span>CA-261225-T6JE7T</span>
+      <a href="CA-261225-T6JE7T-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Long forms now have matching Save buttons at the top and bottom. You can save a board theme change immediately without scrolling through the layout settings.</p>
+      <p>The same convenience is available across settings, ticket editors, interview answers and knowledge editors. Short forms keep a single Save button, and actions such as starting a release or deleting an entry stay beside their confirmations.</p>
+      
+      <figure>
+        <a href="CA-261225-T6JE7T-1-0.png">
+          <img src="CA-261225-T6JE7T-1-0.png" alt="Dark-theme Board Appearance settings with matching Save appearance buttons above the theme choices and below the board layout controls.">
+        </a>
+        <figcaption>Dark-theme Board Appearance settings with matching Save appearance buttons above the theme choices and below the board layout controls.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T21:55:28.558619100Z">25 Dec 2026 · 21:55 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The UI design skill documents how to identify long blocks, the top-and-bottom Save rule, its exceptions and how to verify it.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Every long block with an ordinary Save action has a Save button at both ends, including blocks that require scrolling only when expanded or on narrow screens.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Short save blocks retain a single bottom Save button.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>No sticky Save bars are introduced.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Users can save a Board theme change without scrolling through Board layout settings.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Both Save buttons display identical labels and visual styling.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Both Save buttons reflect the same enabled and disabled states.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Either Save button submits the same values for its own block only.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Both Save buttons produce equivalent validation and error feedback.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Saving through either button preserves existing progress indicators.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>While a save is pending, neither button can submit the block again.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing keyboard submission behaviour is preserved.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Consequential actions remain beside their confirmations without additional top buttons.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Unrelated secondary actions remain in their existing locations.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Save buttons remain accessible without horizontal scrolling at desktop and phone widths in both themes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
