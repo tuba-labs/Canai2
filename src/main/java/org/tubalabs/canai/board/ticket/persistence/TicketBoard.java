@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.ticket.persistence;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -110,9 +111,9 @@ final class TicketBoard implements TicketRecordStore {
     }
   }
 
-  boolean awaitCheckpoint(IoSupplier<Boolean> operation) throws IOException {
+  boolean awaitCheckpoint(Duration timeout, IoSupplier<Boolean> operation) throws IOException {
     try {
-      if (!indexLock.writeLock().tryLock(2, TimeUnit.SECONDS)) {
+      if (!indexLock.writeLock().tryLock(timeout.toNanos(), TimeUnit.NANOSECONDS)) {
         return false;
       }
     } catch (final InterruptedException e) {

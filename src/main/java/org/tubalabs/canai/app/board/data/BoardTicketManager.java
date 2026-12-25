@@ -104,9 +104,11 @@ public class BoardTicketManager {
   /** Call after Git has changed the board data checkout. */
   public void refresh(BoardBaseDbo board) throws IOException {
     final TicketGitRepoStorage store = forBoard(board);
-    store.refresh();
-    memories.suggestionsForBoard(board).refresh(store);
-    migrateUsage(store);
+    final BoardCheckpoints checkpoints = new BoardCheckpoints(store, memories.forBoard(board),
+        memories.suggestionsForBoard(board), true);
+    if (!checkpoints.refresh()) {
+      throw new IOException("The board is busy. Retry the refresh.");
+    }
   }
 
   static void migrateUsage(TicketGitRepoStorage store) {
