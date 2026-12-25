@@ -9,7 +9,7 @@
   <p th:if="${knowledgeDisabled}" role="status">Knowledge is disabled. Products, Lessons and review
     history are read-only. Category instructions and skills remain available.
     <a th:href="@{/r/{id}/settings#jobs(id=${board.id})}">Board jobs</a></p>
-  <div class="settings-shell" th:with="advice=${tab == 'lessons'},products=${tab == 'entries' or tab == 'proposals' or tab == 'history'}">
+  <div class="settings-shell" th:with="advice=${tab == 'lessons'},products=${tab == 'browse' or tab == 'entries' or tab == 'proposals' or tab == 'history'}">
     <nav class="settings-tabs knowledge-tabs" aria-label="Knowledge">
       <a th:href="@{/r/{id}/knowledge(id=${board.id})}"
          th:attr="aria-current=${products ? 'page' : null}">Product knowledge</a>
@@ -36,13 +36,19 @@
           Review proposed removals from investigations and implementation individually here.
         </p>
         <nav class="knowledge-sections" aria-label="Product knowledge">
+          <a th:href="@{/r/{id}/knowledge(id=${board.id})}"
+             th:attr="aria-current=${tab == 'browse' ? 'page' : null}">Browse</a>
           <a th:href="@{/r/{id}/knowledge/entries(id=${board.id})}"
              th:attr="aria-current=${tab == 'entries' ? 'page' : null}">Entries</a>
           <a th:href="@{/r/{id}/knowledge/proposals(id=${board.id})}"
              th:attr="aria-current=${tab == 'proposals' ? 'page' : null}"
-             th:text="${pendingCount > 0 ? 'Proposed (' + pendingCount + ')' : 'Proposed'}">Proposed</a>
+             th:text="${pendingCount != null ? 'Proposed (' + pendingCount + ')' : 'Proposed'}">Proposed</a>
           <a th:href="@{/r/{id}/knowledge/history(id=${board.id})}"
              th:attr="aria-current=${tab == 'history' ? 'page' : null}">History</a>
+          <a id="export-handbook" class="secondary-action" th:if="${tab == 'browse'}"
+             th:href="@{/r/{id}/knowledge/handbook.html(id=${board.id})}">Export all as HTML</a>
+          <a class="primary-action" th:if="${tab == 'browse' and knowledgeDisabled != true}"
+             th:href="@{/r/{id}/knowledge/new(id=${board.id})}">New entry</a>
           <input th:if="${tab == 'proposals' and pendingCount > 0}" id="proposal-search"
                  type="search" aria-label="Search proposals" placeholder="Search proposals">
           <a class="secondary-action" th:if="${tab == 'entries' and creating != true and knowledgeDisabled != true}"
@@ -68,8 +74,11 @@
         <form th:replace="~{fragments/knowledge :: filter}"></form>
       </th:block>
       <fieldset class="read-only-knowledge" th:unless="${unavailable == true}"
-                th:disabled="${knowledgeDisabled == true and tab != 'proposals' and (products or advice or tab == 'merges' or tab == 'removal')}"
+                th:disabled="${knowledgeDisabled == true and tab != 'proposals' and tab != 'browse' and (products or advice or tab == 'merges' or tab == 'removal')}"
                 th:switch="${tab}">
+        <th:block th:case="'browse'">
+          <section th:replace="~{fragments/knowledge-reader :: browse}"></section>
+        </th:block>
         <th:block th:case="'entries'">
           <p class="settings-note" role="status"
              th:if="${!creating and entries.isEmpty() and knowledgeError == null}"
@@ -122,6 +131,7 @@
     </div>
   </div>
 </main>
+<script type="module" th:if="${tab == 'browse' and unavailable != true}" th:src="@{/knowledge-reader.js}"></script>
 <script type="module" th:src="@{/knowledge-editor.js}"></script>
 <script type="module" th:if="${tab == 'proposals'}" th:src="@{/proposal-queue.js}"></script>
 <script type="module" th:if="${tab == 'skills'}"

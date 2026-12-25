@@ -2231,7 +2231,7 @@ fieldset.segments { inline-size: 100%; }
   --settings-width: calc(78rem + 2 * var(--gutter));
 }
 .knowledge-page:has(#proposal-queue) { --settings-width: calc(108rem + 2 * var(--gutter)); }
-#proposal-search, #rewrite-instruction, .draft-table textarea {
+#proposal-search, #reader-search, #rewrite-instruction, .draft-table textarea {
   min-width: 0;
   font: inherit;
   color: var(--ink);
@@ -2241,14 +2241,30 @@ fieldset.segments { inline-size: 100%; }
   padding: .4rem .65rem;
 }
 #proposal-search { margin-inline-start: auto; width: min(24rem, 100%); }
-#proposal-queue {
+.reader-tools, #knowledge-reader header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .35rem 1rem;
+}
+.reader-tools { margin-bottom: .8rem; color: var(--muted); }
+#reader-search { width: min(32rem, 100%); }
+#knowledge-reader header { justify-content: space-between; }
+#knowledge-reader header a { color: var(--green); }
+#knowledge-reader h2 { font-size: 1.3rem; color: var(--green); }
+#knowledge-reader h3 { font-size: 1.05rem; margin: 0; }
+#knowledge-reader p { white-space: pre-wrap; margin: .35rem 0 0; }
+#knowledge-reader details { padding-bottom: .65rem; }
+#knowledge-reader article { padding-block: .75rem; border-top: 1px solid var(--line); }
+#knowledge-reader section { padding-bottom: 1rem; }
+#knowledge-reader, #proposal-queue {
   display: grid;
   grid-template-columns: minmax(12rem, 20%) minmax(0, 1fr);
   gap: 1rem;
   overflow-wrap: anywhere;
 }
-#proposal-queue [hidden] { display: none; }
-#proposal-queue button:not(.primary-action, .secondary-action) {
+#knowledge-reader [hidden], #proposal-queue [hidden] { display: none; }
+#knowledge-reader button, #proposal-queue button:not(.primary-action, .secondary-action) {
   background: none;
   border: 0;
   padding: .35rem .5rem;
@@ -2257,7 +2273,7 @@ fieldset.segments { inline-size: 100%; }
   font-weight: 600;
   cursor: pointer;
 }
-#proposal-queue button:not(.primary-action, .secondary-action):enabled:hover {
+#knowledge-reader button:hover, #proposal-queue button:not(.primary-action, .secondary-action):enabled:hover {
   text-decoration: underline;
 }
 #proposal-queue button:disabled { opacity: .55; cursor: default; }
@@ -2272,7 +2288,7 @@ fieldset.segments { inline-size: 100%; }
   padding: .25rem .65rem .25rem .25rem;
   border-right: 1px solid var(--line);
 }
-#proposal-queue .proposal-categories button {
+:is(#knowledge-reader, #proposal-queue) .proposal-categories button {
   display: flex;
   justify-content: space-between;
   gap: .6rem;
@@ -2282,7 +2298,7 @@ fieldset.segments { inline-size: 100%; }
   border-left: .25rem solid transparent;
   border-radius: .25rem;
 }
-#proposal-queue .proposal-categories button[aria-current] {
+:is(#knowledge-reader, #proposal-queue) .proposal-categories button[aria-current] {
   color: var(--green);
   background: var(--selected);
   border-color: currentColor;
@@ -2364,7 +2380,7 @@ fieldset.segments { inline-size: 100%; }
   color: var(--error);
 }
 @media (max-width: 50rem) {
-  #proposal-queue { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+  #knowledge-reader, #proposal-queue { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
   .proposal-categories { position: static; max-height: 10rem; border-right: 0; }
   #proposal-search { width: 100%; margin-top: .6rem; }
   .proposal-actions { gap: .25rem; }

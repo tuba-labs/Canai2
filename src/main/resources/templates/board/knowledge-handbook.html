@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>Knowledge handbook</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 100%/1.55 system-ui, sans-serif;
+      --accent: light-dark(#225442, #89dfba);
+      --line: light-dark(#d7dfd8, #394a45);
+      --muted: light-dark(#586d64, #acbfb7);
+      background: light-dark(white, #101716);
+      color: light-dark(#1c302c, #e5eeea);
+    }
+    body { max-width: 54rem; margin: 2rem auto; padding-inline: 1rem; overflow-wrap: anywhere; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 1.8rem; }
+    h2 { color: var(--accent); font-size: 1.45rem; margin-top: 1.5rem; }
+    h3 { font-size: 1.1rem; margin-top: .25rem; }
+    header p, small, label { color: var(--muted); }
+    nav { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
+    label { flex: 1 1 11rem; min-width: 0; font-size: .9rem; }
+    label:first-child { flex-grow: 2; }
+    select, input {
+      box-sizing: border-box; width: 100%; height: 2.5rem; padding: .4rem;
+      border: 1px solid var(--muted); border-radius: .35rem; font: inherit;
+    }
+    article { border-top: 1px solid var(--line); padding-block: 1rem; }
+    article p { white-space: pre-wrap; margin-top: .4rem; }
+    .instructions { border-left: .25rem solid var(--accent); padding-left: 1rem; }
+    .instructions strong { color: var(--accent); }
+    @media print {
+      :root { color-scheme: light; font-size: 11pt; }
+      body { margin: 0; padding: 0; }
+      nav { display: none; }
+      h2, h3, small { break-after: avoid; }
+      p { orphans: 3; widows: 3; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Knowledge handbook</h1>
+  <p>Generated <time th:text="${generated}"></time> UTC</p>
+</header>
+<nav aria-label="Handbook">
+  <label>Search
+    <input type="search" placeholder="Search the handbook">
+  </label>
+  <label>Category
+    <select id="category">
+      <option value="">All categories</option>
+      <option th:each="chapter : ${chapters}" th:value="${chapterStat.index}"
+              th:text="${chapter.name()}"></option>
+    </select>
+  </label>
+  <label>Group by
+    <select id="group">
+      <option value="category">Category</option>
+      <option value="type">Content type</option>
+      <option value="alphabetical">Alphabetical</option>
+    </select>
+  </label>
+</nav>
+<p id="empty" role="status" th:hidden="${!chapters.isEmpty()}">No handbook content.</p>
+<main>
+  <section th:each="chapter : ${chapters}">
+    <h2 th:text="${chapter.name()}"></h2>
+    <article class="instructions" th:unless="${chapter.instructions().isBlank()}">
+      <small><strong>Category instructions</strong> · <span th:text="${chapter.name()}"></span></small>
+      <p th:text="${chapter.instructions()}"></p>
+    </article>
+    <article th:each="entry : ${chapter.entries()}">
+      <small><strong>Product knowledge</strong> · <span th:text="${chapter.name()}"></span></small>
+      <h3 th:text="${entry.summary()}"></h3>
+      <p th:unless="${entry.body() == entry.summary()}" th:text="${entry.body()}"></p>
+    </article>
+  </section>
+</main>
+<script>
+  const main = document.querySelector("main");
+  const search = document.querySelector("input");
+  const category = document.querySelector("#category");
+  const group = document.querySelector("#group");
+  const empty = document.querySelector("#empty");
+  const items = Array.from(main.children).flatMap((section, index) =>
+    Array.from(section.querySelectorAll("article"), article => {
+      const name = article.querySelector("span").textContent;
+      const title = article.querySelector("h3")?.textContent || name;
+      return {
+        article, name, title, index: String(index),
+        type: article.querySelector("strong").textContent,
+        text: article.textContent.toLowerCase()
+      };
+    })
+  );
+
+  function render() {
+    const query = search.value.trim().toLowerCase();
+    const matches = items.filter(item =>
+      (!category.value || item.index === category.value) && item.text.includes(query));
+    const groups = new Map();
+    if (group.value === "alphabetical") {
+      matches.sort((a, b) => a.title.localeCompare(b.title, "en", { sensitivity: "base" }));
+    }
+    for (const item of matches) {
+      const label = group.value === "alphabetical"
+        ? Array.from(item.title.trim())[0]?.toUpperCase() || "#"
+        : item[group.value === "type" ? "type" : "name"];
+      if (!groups.has(label)) {
+        const section = document.createElement("section");
+        const heading = document.createElement("h2");
+        heading.textContent = label;
+        section.append(heading);
+        groups.set(label, section);
+      }
+      groups.get(label).append(item.article);
+    }
+    main.replaceChildren(...groups.values());
+    empty.hidden = matches.length > 0;
+    empty.textContent = items.length ? "No matches. Try another search or category." : "No handbook content.";
+  }
+
+  search.addEventListener("input", render);
+  category.addEventListener("change", render);
+  group.addEventListener("change", render);
+  render();
+</script>
+</body>
+</html>

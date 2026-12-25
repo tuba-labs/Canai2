@@ -1,8 +1,11 @@
 package org.tubalabs.canai.http.knowledge;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,9 +38,28 @@ class EntryController {
   private final BoardMemoryManager knowledge;
 
   @GetMapping(params = {"!entry", "!category", "!text"})
-  ModelAndView open(@PathVariable("id") String id, HttpSession session,
-      @ModelAttribute KnowledgeFilter filter) throws IOException {
-    return entries.open(page.board(id), session, filter);
+  ModelAndView open(@PathVariable("id") String id, HttpSession session) throws IOException {
+    final BoardBaseDbo board = page.board(id);
+    final ModelAndView view = page.view(board, session, "browse");
+    try {
+      final List<ReadingCategory> sections = ReadingCategory.read(knowledge.forBoard(board));
+      return view.addObject("sections", sections)
+          .addObject("total", sections.stream().mapToInt(item -> item.entries().size()).sum());
+    } catch (final IOException | UncheckedIOException e) {
+      return KnowledgePage.unavailable(view, e);
+    }
+  }
+
+  @GetMapping("/handbook.html")
+  ModelAndView handbook(@PathVariable("id") String id, HttpServletResponse response)
+      throws IOException {
+    final MemoryService catalog = knowledge.forBoard(page.board(id));
+    final List<HandbookChapter> chapters = ReadingCategory.read(catalog).stream()
+        .filter(item -> !item.entries().isEmpty() || !item.instructions().isBlank())
+        .map(HandbookChapter::from).toList();
+    response.setHeader("Content-Disposition", "attachment; filename=knowledge-handbook.html");
+    return new ModelAndView("board/knowledge-handbook").addObject("chapters", chapters)
+        .addObject("generated", LocalDate.now(ZoneOffset.UTC).toString());
   }
 
   @GetMapping({"", "/entries"})

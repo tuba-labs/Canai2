@@ -22,22 +22,9 @@ class EntryPage {
   private final KnowledgePage page;
   private final BoardMemoryManager knowledge;
 
-  ModelAndView open(BoardBaseDbo board, HttpSession session, KnowledgeFilter filter) {
-    final ModelAndView view = page.view(board, session, "entries", true);
-    if ("proposals".equals(view.getModel().get("tab"))) {
-      return view;
-    }
-    return editor(board, view, "", false, filter);
-  }
-
   ModelAndView editor(BoardBaseDbo board, HttpSession session, String entry,
       boolean creating, KnowledgeFilter filter) {
-    return editor(board, page.view(board, session, "entries"), entry, creating, filter);
-  }
-
-  private ModelAndView editor(BoardBaseDbo board, ModelAndView view, String entry,
-      boolean creating, KnowledgeFilter filter) {
-    view.addObject("creating", creating);
+    final ModelAndView view = page.view(board, session, "entries").addObject("creating", creating);
     try {
       final MemoryService catalog = knowledge.forBoard(board);
       final List<String> categories = catalog.listCategories();
