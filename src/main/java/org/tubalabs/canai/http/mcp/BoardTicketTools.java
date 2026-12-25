@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -36,12 +37,13 @@ final class BoardTicketTools implements BoardToolSet {
       return error("INVALID_INPUT");
     }
     try {
-      final TicketGitRepoStorage store = boards.display(board);
       final TicketPages pages = new TicketPages(board.id(), tool, args);
       if (tool == TicketTool.SEARCH_TICKETS) {
-        return pages.search(new TicketSearch(store));
+        final Optional<TicketGitRepoStorage> display = boards.cachedDisplay(board);
+        return display.isEmpty() ? error("UNAVAILABLE")
+            : pages.search(new TicketSearch(display.orElseThrow()));
       }
-      final TicketQueries queries = new TicketQueries(store);
+      final TicketQueries queries = new TicketQueries(boards.forBoard(board));
       final TicketId id = args.id().orElseThrow();
       return pages.detail(switch (tool) {
         case GET_TICKET -> queries.ticket(id);

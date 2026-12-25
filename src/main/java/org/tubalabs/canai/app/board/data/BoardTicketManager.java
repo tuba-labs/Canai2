@@ -63,6 +63,11 @@ public class BoardTicketManager {
     return Optional.ofNullable(opened.get(board)).map(TicketGitRepoStorage::displayRevision);
   }
 
+  /** Pin only an existing publication, without waiting for a board to open. */
+  public Optional<TicketGitRepoStorage> cachedDisplay(BoardBaseDbo board) {
+    return Optional.ofNullable(opened.get(board)).map(TicketGitRepoStorage::display);
+  }
+
   public TicketGitRepoStorage display(BoardBaseDbo board) throws IOException {
     final TicketGitRepoStorage ready = opened.get(board);
     return (ready == null ? forBoard(board) : ready).display();

@@ -30,6 +30,9 @@ record TicketPages(TicketCursor cursor, TicketArguments args) {
     final Optional<TicketId> after = args.cursor().map(cursor::searchPosition);
     final TicketSearch.Page page = search.search(args.filter(), after, args.limit());
     final ObjectNode result = JSON.createObjectNode().put("unavailable", page.unavailable());
+    if (page.partial()) {
+      result.put("partial", true);
+    }
     final ArrayNode tickets = result.putArray("tickets");
     Optional<TicketId> next = page.nextAfter();
     int remaining = PAGE_SIZE;

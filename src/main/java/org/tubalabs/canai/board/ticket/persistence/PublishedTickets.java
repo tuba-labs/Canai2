@@ -60,6 +60,12 @@ record PublishedTickets(Map<TicketId, CachedTicket> active, Map<TicketId, Cached
         .distinct().sorted(Comparator.reverseOrder()).toList();
   }
 
+  List<TicketMetadata> headers() {
+    return Stream.concat(list(null).stream(), archive.values().stream().map(CachedTicket::header)
+        .sorted(Comparator.comparing(PublishedTickets::month).reversed()
+            .thenComparing(TicketMetadata::id, ORDER))).toList();
+  }
+
   List<TicketMetadata> list(YearMonth month) {
     if (month != null) {
       requireHistory();

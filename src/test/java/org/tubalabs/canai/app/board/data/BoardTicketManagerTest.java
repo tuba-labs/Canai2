@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.board.data;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture.register;
 import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture.registrations;
 
@@ -28,6 +29,20 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 class BoardTicketManagerTest {
   @TempDir
   Path home;
+
+  @Test
+  void cacheMissDoesNotResolveACheckoutOrOpenBoardServices() {
+    final BoardBaseService boards = mock(BoardBaseService.class);
+    final BoardMemoryManager memories = mock(BoardMemoryManager.class);
+    final BoardSettingsManager settings = mock(BoardSettingsManager.class);
+    final BoardTicketManager manager = new BoardTicketManager(boards, memories,
+        instant -> new TicketId("CA-261128-ABC234"), settings, new TicketDocuments(),
+        mock(ModelPricingService.class), mock(OperationalAlerts.class), ignored -> {});
+    final BoardBaseDbo board = new BoardBaseDbo("cold", "Cold", "source", "key");
+    assertThat(manager.cachedDisplay(board)).isEmpty();
+    assertThat(manager.opened()).isEmpty();
+    verifyNoInteractions(boards, memories, settings);
+  }
 
   @Test
   void scopesRepositoriesLocksAndProblemsToTheirRegisteredSourceCheckout() throws IOException {

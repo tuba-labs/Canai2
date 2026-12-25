@@ -73,8 +73,10 @@
   const source = q("#context-source");
   check(document.activeElement.name === "query" && source.querySelectorAll("input:disabled").length === 5,
     "Loading");
-  index.resolve(Response.json({ rows }));
+  index.resolve(Response.json({ rows, partial: true, ticketsUnavailable: true }));
   await until(() => q("#context-results input"));
+  check(picker.querySelector("[role=status]").textContent.includes("Ticket search is unavailable"),
+    "Explain missing tickets while other sources remain available");
   check(source.elements.length === 6 && source.querySelectorAll("input:enabled").length === 2
     && q("#context-status").elements.length === 5 && q("#context-archive").elements.length === 3
     && q("#context-category").elements.length === 3 && q("select[name=field]").options.length === 7,

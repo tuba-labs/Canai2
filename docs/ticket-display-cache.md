@@ -13,6 +13,18 @@ History queries requiring the complete archive report temporary unavailability
 until the first background archive pass finishes. Commands, workers and ID
 allocation always use the live store and its existing locks.
 
+Ticket searches pin an existing display without opening a board or requesting
+a refresh. MCP `search_tickets`, investigation context and the prerequisite
+picker can find both active tickets and locally archived tickets while older
+history loads. The pickers indicate when results may be incomplete.
+
+MCP returns `UNAVAILABLE` if the board has no display cache. A successful
+page can include `partial: true`, even with no matches. The existing
+`unavailable` count covers unreadable records encountered on that page.
+Continue with `nextCursor` as usual. To include newly loaded tickets that
+sort before the cursor, repeat the search from the beginning. Detail tools
+read the requested ticket from the live repository.
+
 Board polls reuse a separate overview for settings, investigations, prompt
 notices and navigation. Each request still computes the current session's
 revision, progress and worker state. A dedicated Spring timer dispatches reads

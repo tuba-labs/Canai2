@@ -8,9 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketType;
-import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
-import org.tubalabs.canai.board.ticket.evidence.TicketSummary.Closure;
-import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 
@@ -18,65 +15,60 @@ import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 public final class TicketSearch {
   private final TicketGitRepoStorage store;
 
-  public record Page(List<TicketSummary> tickets, Optional<TicketId> nextAfter, int unavailable) {
+  public record Page(List<TicketSummary> tickets, Optional<TicketId> nextAfter, int unavailable,
+                     boolean partial) {
   }
 
   public Page search(TicketFilter filter, Optional<TicketId> after, int limit) {
     if (limit < 1 || limit > 100) {
       throw new IllegalArgumentException("Invalid page size.");
     }
+    final TicketGitRepoStorage display = store.display();
     final List<TicketSummary> found = new ArrayList<>();
+    Optional<TicketId> next = Optional.empty();
     int unavailable = 0;
-    for (final TicketId id : store.history().allIds()) {
+    for (final TicketId id : display.cachedIds()) {
       if (after.isPresent() && id.value().compareTo(after.get().value()) <= 0) {
         continue;
       }
       try {
-        final Optional<TicketSummary> result = store.readConsistently(id, () -> match(id, filter));
-        if (result.isPresent()) {
-          if (found.size() == limit) {
-            return new Page(List.copyOf(found), Optional.of(found.getLast().id()), unavailable);
-          }
-          found.add(result.get());
+        final Optional<TicketSummary> result = match(display, id, filter);
+        if (result.isEmpty()) {
+          continue;
         }
+        if (found.size() == limit) {
+          next = Optional.of(found.getLast().id());
+          break;
+        }
+        found.add(result.orElseThrow());
       } catch (final TicketStorageException | NoSuchElementException e) {
         unavailable++;
       }
     }
-    return new Page(List.copyOf(found), Optional.empty(), unavailable);
+    return new Page(List.copyOf(found), next, unavailable,
+        display.displayIncomplete() || unavailable > 0);
   }
 
-  private Optional<TicketSummary> match(TicketId id, TicketFilter filter) {
-    final TicketMetadata ticket = store.metadata(id);
+  private Optional<TicketSummary> match(TicketGitRepoStorage display, TicketId id,
+      TicketFilter filter) {
+    final TicketMetadata ticket = display.metadata(id);
     if (ticket.type() == TicketType.YOLO) {
       return Optional.empty();
     }
     if (filter.status().isPresent() && filter.status().get() != ticket.status()) {
       return Optional.empty();
     }
-    final List<String> categories = categories(id);
+    final List<String> categories = TicketSummary.categories(display, id);
     final Optional<String> selected = filter.category()
-        .map(store.categories().aliases()::canonical);
+        .map(display.categories().aliases()::canonical);
     if (selected.isPresent() && categories.stream().noneMatch(name ->
         TicketFilter.matchesCategory(name, selected.orElseThrow()))) {
       return Optional.empty();
     }
     if (!filter.matchesText(id.value()) && !filter.matchesText(EvidenceText.safe(ticket.title()))
-        && !filter.matchesText(EvidenceText.safe(store.description(id)))) {
+        && !filter.matchesText(EvidenceText.safe(display.description(id)))) {
       return Optional.empty();
     }
-    return Optional.of(summary(ticket, categories));
-  }
-
-  List<String> categories(TicketId id) {
-    return store.categories().list(id).stream().map(TicketMemoryCategoryDbo::categoryId)
-        .map(EvidenceText::safe).sorted().toList();
-  }
-
-  TicketSummary summary(TicketMetadata ticket, List<String> categories) {
-    final Closure closure = ticket.status() == TicketStatus.DONE
-        ? TicketLifecycle.read(store, ticket).closure() : Closure.ACTIVE;
-    return new TicketSummary(ticket.id(), EvidenceText.safe(ticket.title()), ticket.type(),
-        ticket.status(), ticket.ticketSubState(), categories, ticket.completed(), closure);
+    return Optional.of(TicketSummary.read(display, ticket, categories));
   }
 }

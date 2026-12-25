@@ -51,7 +51,8 @@ export function contextPicker(page, text) {
   prepare().then(snapshot => {
     if (!dialog.isConnected) return;
     rows = snapshot.rows;
-    notice = snapshot.partial ? "Some records are not cached." : "";
+    notice = snapshot.ticketsUnavailable ? "Ticket search is unavailable until the board loads."
+      : snapshot.partial ? "Results may be incomplete. Only cached records are shown." : "";
     for (const row of rows.filter(item => item.kind === "category")) {
       category.add(new Option(row.title, row.keys[0]));
     }

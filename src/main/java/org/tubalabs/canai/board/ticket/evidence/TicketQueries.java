@@ -23,23 +23,22 @@ public final class TicketQueries {
   private final TicketGitRepoStorage store;
 
   private <T> T read(TicketId id, Function<TicketMetadata, T> view) {
-    return store.readConsistently(id, () -> {
-      final TicketMetadata ticket = store.metadata(id);
-      if (ticket.type() == TicketType.YOLO) {
-        throw new NoSuchElementException("Unknown ticket");
-      }
-      return view.apply(ticket);
-    });
+    return store.readSnapshot(id, () -> view.apply(visible(store.metadata(id))));
+  }
+
+  static TicketMetadata visible(TicketMetadata ticket) {
+    if (ticket.type() == TicketType.YOLO) {
+      throw new NoSuchElementException("Unknown ticket");
+    }
+    return ticket;
   }
 
   public Details ticket(TicketId id) {
-    return read(id, ticket -> {
-      final TicketSearch search = new TicketSearch(store);
-      return new Details(search.summary(ticket, search.categories(id)),
-          EvidenceText.safe(store.description(id)), store.goals().list(id, false).stream()
-              .map(goal -> new Goal(goal.id(), EvidenceText.safe(goal.text()))).toList(),
-          ticket.created(), ticket.responseVersion());
-    });
+    return read(id, ticket -> new Details(
+        TicketSummary.read(store, ticket, TicketSummary.categories(store, id)),
+        EvidenceText.safe(store.description(id)), store.goals().list(id, false).stream()
+            .map(goal -> new Goal(goal.id(), EvidenceText.safe(goal.text()))).toList(),
+        ticket.created(), ticket.responseVersion()));
   }
 
   public Design design(TicketId id) {
@@ -61,7 +60,7 @@ public final class TicketQueries {
   }
 
   public TicketHistory history(TicketId id) {
-    return read(id, ticket -> new HistoryReader(store).read(id));
+    return new HistoryReader(store).read(id);
   }
 
   public record Details(TicketSummary summary, String description, List<Goal> goals,

@@ -39,7 +39,7 @@ final class HistoryReader {
     for (final TicketId other : store.history().allIds()) {
       if (!other.equals(id)) {
         try {
-          store.readConsistently(other, () -> store.releases().historicalMember(other, id)
+          store.readSnapshot(other, () -> store.releases().historicalMember(other, id)
               .map(member -> release(origin, member))).ifPresent(releases::add);
         } catch (final TicketStorageException | NoSuchElementException e) {
           incomplete = true;
@@ -63,8 +63,9 @@ final class HistoryReader {
   }
 
   private Snapshot snapshot(TicketId id) {
-    return store.readConsistently(id, () -> {
-      final TicketLifecycle lifecycle = TicketLifecycle.read(store, store.metadata(id));
+    return store.readSnapshot(id, () -> {
+      final TicketLifecycle lifecycle = TicketLifecycle.read(store,
+          TicketQueries.visible(store.metadata(id)));
       final List<Tested> testing = TicketTests.iterations(lifecycle.ticket()).mapToObj(
           iteration -> new Tested(iteration, store.tested(id, iteration).map(Checkpoint::from)))
           .toList();

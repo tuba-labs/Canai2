@@ -29,6 +29,9 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.evidence.TicketFilter;
+import org.tubalabs.canai.board.ticket.evidence.TicketSearch;
+import org.tubalabs.canai.board.ticket.evidence.TicketSummary;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -124,6 +127,12 @@ class TicketCacheTest extends TicketRepositoryFixture {
         assertThat(store.display().historyLoading(active.id())).isFalse();
         assertThat(store.display().cachedIds()).containsExactly(active.id());
         assertThat(store.display().comments().list(active.id())).hasSize(1);
+        final TicketSearch.Page page = new TicketSearch(store).search(
+            new TicketFilter(Optional.empty(), Optional.empty(), Optional.of(TicketStatus.DONE)),
+            Optional.empty(), 10);
+        assertThat(page.partial()).isTrue();
+        assertThat(page.tickets()).extracting(TicketSummary::id).containsExactly(active.id());
+        assertThat(archive.isDone()).isFalse();
       } finally {
         release.countDown();
       }
