@@ -20,19 +20,28 @@ record DisplayFeed(DisplayChanges changes, RestartAdmission admission, LiveView 
   @Override
   public void follow(SseEmitter emitter, String key, BooleanSupplier connected)
       throws IOException, InterruptedException {
+    display(emitter, key, connected, () -> false);
+  }
+
+  void display(SseEmitter emitter, String key, BooleanSupplier connected, BooleanSupplier paused)
+      throws IOException, InterruptedException {
     try (final Subscription subscription = changes.subscribe(view.boards())) {
-      stream(emitter, key, connected, subscription);
+      stream(emitter, key, connected, subscription, paused);
     }
   }
 
   private void stream(SseEmitter emitter, String key, BooleanSupplier connected,
-      Subscription subscription) throws IOException, InterruptedException {
+      Subscription subscription, BooleanSupplier paused) throws IOException, InterruptedException {
     long revision = 0;
     int idle = 0;
     while (connected.getAsBoolean()) {
       subscription.beginRead();
       final Optional<Object> update;
       try (final Permit ignored = admission.read().orElseThrow()) {
+        if (paused.getAsBoolean()) {
+          emitter.send(SseEmitter.event().name("paused").data(new Update(key, revision, null)));
+          return;
+        }
         update = view.read();
       } catch (final IOException | RuntimeException failure) {
         log.warn("Live view unavailable for {}", key, failure);

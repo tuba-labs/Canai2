@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
@@ -42,6 +43,7 @@ class TicketConversationController {
   private final BoardTicketManager tickets;
   private final StartupChecks startup;
   private final TicketSteering steering;
+  private final BoardActivity activity;
   private final MarkdownRenderer markdown;
 
   record File(UUID id, String name) {}
@@ -110,9 +112,13 @@ class TicketConversationController {
       }
       if (exchange == null) {
         store.addHumanComment(key, version, author, comment, files);
+        activity.written(id);
         return new Receipt("SAVED", "");
       }
       final Delivery result = steering.send(id, key, exchange, submission, author, comment, files);
+      if (result == Delivery.ACCEPTED) {
+        activity.written(id);
+      }
       return new Receipt(result.name(), "");
     } catch (final TicketOptimisticLockingException stale) {
       return new Receipt("REJECTED", "The ticket changed. Review the conversation before posting.");

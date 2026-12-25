@@ -2,5 +2,5 @@
 export function displayWorker() {
   const name = document.getElementById("restart-notice")?.dataset.displayScope;
   if (!name) throw new Error("Missing display scope");
-  return new SharedWorker(new URL("./investigation-worker.js?v=4", import.meta.url), { name });
+  return new SharedWorker(new URL("./investigation-worker.js?v=5", import.meta.url), { name });
 }

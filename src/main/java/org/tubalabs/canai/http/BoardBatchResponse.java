@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.tools.ProgressReporter;
 
 /** Stream board actions when requested, keeping the normal form redirect for other clients. */
@@ -19,14 +20,19 @@ import org.tubalabs.canai.tools.ProgressReporter;
 @RequiredArgsConstructor
 public final class BoardBatchResponse {
   private final ObjectMapper json;
+  private final BoardActivity activity;
 
-  public String send(HttpHeaders headers, HttpServletResponse response, RedirectAttributes redirect,
+  public String send(String board, HttpHeaders headers, HttpServletResponse response,
+      RedirectAttributes redirect,
       Function<ProgressReporter, Result> batch) {
     if (headers.getAccept().stream().anyMatch(MediaType.APPLICATION_NDJSON::includes)) {
-      stream(response, batch);
+      stream(board, response, batch);
       return null;
     }
     final Result result = batch.apply(ProgressReporter.NONE);
+    if (result.succeeded() > 0) {
+      activity.written(board);
+    }
     if (!result.trashed().isEmpty()) {
       redirect.addFlashAttribute("trashedInvestigations", result.trashed());
     }
@@ -36,9 +42,16 @@ public final class BoardBatchResponse {
     return "redirect:/r/{id}/";
   }
 
-  void stream(HttpServletResponse response, Function<ProgressReporter, ?> batch) {
+  void stream(String board, HttpServletResponse response, Function<ProgressReporter, ?> batch) {
     new OperationStream(json, "Could not finish the board action.").writeProgress(response,
-        updates -> ResponseEntity.ok(batch.apply(updates)));
+        updates -> {
+          final Object result = batch.apply(updates);
+          if (result instanceof Result items && items.succeeded() > 0
+              || result instanceof RetryFailedBatch.Result retries && !retries.queued().isEmpty()) {
+            activity.written(board);
+          }
+          return ResponseEntity.ok(result);
+        });
   }
 
   public static void checking(ProgressReporter updates, int done, int total, String item) {

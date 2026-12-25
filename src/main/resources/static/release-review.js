@@ -1,4 +1,5 @@
 import { watchView } from "./live-view.js";
+import { displayRead } from "./board-updates.js";
 
 // Refresh only the review so the draft and unsaved fields stay intact.
 const review = document.getElementById("release-review");
@@ -28,8 +29,8 @@ async function refresh() {
   const current = live.fallback();
   refreshing = true;
   try {
-    const response = await fetch(review.dataset.url, { cache: "no-store", signal: AbortSignal.timeout(10000) });
-    if (!response.ok) return;
+    const response = await displayRead(review.dataset.url, 10000);
+    if (!response) return;
     const html = await response.text();
     if (current()) display(html);
   } catch {
@@ -40,4 +41,5 @@ async function refresh() {
 }
 
 document.addEventListener("visibilitychange", refresh);
+window.addEventListener("canai-board-resumed", refresh);
 setInterval(refresh, 5000);

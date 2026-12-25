@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -37,6 +38,7 @@ import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
 @Slf4j
 class BoardOverviewCache {
   private final BoardBaseService boards;
+  private final BoardActivity activity;
   private final BoardReadiness readiness;
   private final BoardSettingsManager settings;
   private final InvestigationManager investigations;
@@ -83,7 +85,8 @@ class BoardOverviewCache {
   }
 
   private void refreshIfDue(String id, Overview previous) {
-    if (!Instant.now().isBefore(previous.loaded().plusSeconds(5)) && running.add(id)) {
+    if (!activity.paused(id) && !Instant.now().isBefore(previous.loaded().plusSeconds(5))
+        && running.add(id)) {
       admission.background().ifPresentOrElse(permit -> start(id, previous, permit),
           () -> running.remove(id));
     }
@@ -93,6 +96,9 @@ class BoardOverviewCache {
     try {
       Thread.startVirtualThread(() -> {
         try (permit) {
+          if (activity.paused(id)) {
+            return;
+          }
           final Optional<BoardBaseDbo> board = boards.find(id);
           if (board.isPresent()) {
             published.replace(id, previous, load(board.get()));

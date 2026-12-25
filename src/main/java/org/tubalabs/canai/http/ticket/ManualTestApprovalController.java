@@ -50,6 +50,6 @@ class ManualTestApprovalController {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final ManualTestApprovalBatch batch = new ManualTestApprovalBatch(id,
         store.testResponses(), tester, selected, approveAllGoals);
-    return batches.send(headers, response, redirect, batch::run);
+    return batches.send(id, headers, response, redirect, batch::run);
   }
 }

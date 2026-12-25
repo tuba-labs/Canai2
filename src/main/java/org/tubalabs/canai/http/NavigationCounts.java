@@ -13,6 +13,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 
 @RestController
@@ -20,6 +21,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 @Slf4j
 class NavigationCounts {
   private final DisplaySession display;
+  private final BoardActivity activity;
   private final BoardController controller;
   private final BoardCardCache cards;
   private final BoardOverviewCache overviews;
@@ -61,6 +63,11 @@ class NavigationCounts {
       Map<String, Cached> cache) {
     final Map<String, BoardCounts> result = new HashMap<>();
     for (final BoardBaseDbo board : registered) {
+      if (activity.paused(board.id())) {
+        Optional.ofNullable(cache.get(board.id()))
+            .ifPresent(c -> result.put(board.id(), c.counts()));
+        continue;
+      }
       try {
         final Optional<UUID> investigations = overviews.cached(board.id())
             .flatMap(BoardOverviewCache.Overview::investigationRevision);

@@ -16,6 +16,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.restart.RestartAdmission;
@@ -27,7 +28,7 @@ import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
-/** Dispatch only. Slow archive scans and Git calls never occupy the scheduling thread. */
+/** Slow archive scans and Git calls never occupy the scheduling thread. */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -39,6 +40,7 @@ final class BoardTicketMaintenance {
   private final BoardMemoryManager memories;
   private final BoardSettingsManager settings;
   private final TicketWorkspaceCleanup workspaces;
+  private final BoardActivity activity;
   private final Clock clock;
   private final Executor executor;
   private final Map<Task, Instant> finished = new ConcurrentHashMap<>();
@@ -47,9 +49,9 @@ final class BoardTicketMaintenance {
   @Autowired
   BoardTicketMaintenance(BoardTicketManager tickets, DependencyGate dependencies,
       ManualTestHookCoverage hooks, RestartAdmission admission, BoardMemoryManager memories,
-      BoardSettingsManager settings, TicketWorkspaceCleanup workspaces) {
-    this(tickets, dependencies, hooks, admission, memories, settings, workspaces, Clock.systemUTC(),
-        Thread::startVirtualThread);
+      BoardSettingsManager settings, TicketWorkspaceCleanup workspaces, BoardActivity activity) {
+    this(tickets, dependencies, hooks, admission, memories, settings, workspaces, activity,
+        Clock.systemUTC(), Thread::startVirtualThread);
   }
 
   @EventListener(OwnershipAcquired.class)
@@ -71,6 +73,21 @@ final class BoardTicketMaintenance {
   void clearCoverage(BoardBaseDbo board) {
     hooks.invalidate(board);
     requested.add(new Task(board.id(), Job.HOOKS));
+  }
+
+  void refreshed(BoardBaseDbo board, TicketGitRepoStorage store) {
+    completed(board, Job.ACTIVE);
+    completed(board, Job.ARCHIVE);
+    dependencies.verifyForDisplay(board, store);
+    completed(board, Job.DEPENDENCIES);
+    if (hooks.verifyForDisplay(board, store)) {
+      completed(board, Job.HOOKS);
+    }
+  }
+
+  private void completed(BoardBaseDbo board, Job job) {
+    finished.compute(new Task(board.id(), job),
+        (task, previous) -> previous == Instant.MAX ? previous : clock.instant());
   }
 
   // Keep display maintenance independent of the worker queue's remote Git checks.
@@ -124,6 +141,9 @@ final class BoardTicketMaintenance {
   }
 
   private void schedule(Task task, int seconds, Refresh action) {
+    if (suspended(task)) {
+      return;
+    }
     final Instant last = finished.computeIfAbsent(task, ignored -> switch (task.job()) {
       case PRODUCTS, LESSONS, REVIEWS -> clock.instant();
       default -> Instant.MIN;
@@ -139,12 +159,23 @@ final class BoardTicketMaintenance {
     permit.ifPresent(granted -> start(task, action, granted));
   }
 
+  private boolean suspended(Task task) {
+    return switch (task.job()) {
+      case ACTIVE, ARCHIVE, DEPENDENCIES, HOOKS ->
+          !requested.contains(task) && activity.paused(task.board());
+      default -> false;
+    };
+  }
+
   private void start(Task task, Refresh action, Permit permit) {
     finished.put(task, Instant.MAX);
     try {
       executor.execute(() -> {
         try (permit) {
           try {
+            if (suspended(task)) {
+              return;
+            }
             // A request arriving during the scan must trigger another pass.
             requested.remove(task);
             action.run();

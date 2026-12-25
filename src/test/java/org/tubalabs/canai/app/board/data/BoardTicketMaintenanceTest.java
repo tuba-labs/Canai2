@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
@@ -53,13 +54,14 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
   private final ManualTestHookCoverage hooks = mock(ManualTestHookCoverage.class);
   private final RestartAdmission admission = new RestartAdmission();
   private final ManualClock clock = new ManualClock(CLOCK.instant());
+  private final BoardActivity activity = new BoardActivity(clock);
   private final ManualExecutor jobs = new ManualExecutor();
   private final BoardMemoryManager memories = mock(BoardMemoryManager.class);
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
   private final TicketWorkspaceCleanup workspaces = mock(TicketWorkspaceCleanup.class);
   private final BoardTicketMaintenance maintenance =
       new BoardTicketMaintenance(tickets, dependencies, hooks, admission, memories, settings,
-          workspaces, clock, jobs);
+          workspaces, activity, clock, jobs);
 
   @Override
   @BeforeEach
@@ -167,6 +169,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
       }
       assertThat(store.display().description(done.id())).isEqualTo(done.text());
       assertThat(preparing.isDone()).isFalse();
+      activity.opened(board.id());
       at(3600);
       maintenance.dispatch();
     }
@@ -233,6 +236,31 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     Files.write(metadata, original);
     tick(35, 1);
     assertThat(store.display().displayStale()).isFalse();
+  }
+
+  @Test
+  void pauseSkipsDisplayJobsButKeepsCleanupWritesAndExplicitScans() throws Exception {
+    final TicketDbo ticket = create();
+    tick(0, 5);
+    at(600);
+    assertThat(activity.paused(board.id())).isTrue();
+    store.tickets().saveTicket(ticket.toBuilder().title("Saved while paused").build());
+    EventFixture.at(active(ticket.id()).resolve("description.md")).write("External edit");
+    tick(3600, 1);
+    verify(workspaces, times(2)).scan(board, store);
+    verify(dependencies).verifyForDisplay(board, store);
+    verify(hooks).verifyForDisplay(board, store);
+    assertThat(store.display().description(ticket.id())).isEqualTo(ticket.text());
+    maintenance.reloadTickets(board);
+    tick(3601, 2);
+    assertThat(store.display().description(ticket.id())).isEqualTo("External edit");
+    assertThat(store.display().metadata(ticket.id()).title()).isEqualTo("Saved while paused");
+    assertThat(activity.paused(board.id())).isTrue();
+    maintenance.refreshed(board, store);
+    activity.opened(board.id());
+    tick(3602, 0);
+    verify(dependencies, times(2)).verifyForDisplay(board, store);
+    verify(hooks, times(2)).verifyForDisplay(board, store);
   }
 
   @Test

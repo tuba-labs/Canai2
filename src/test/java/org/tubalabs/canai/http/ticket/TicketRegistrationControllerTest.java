@@ -69,6 +69,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.validation.BeanPropertyBindingResult;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.DisplayChanges.Subscription;
@@ -2744,6 +2745,57 @@ class TicketRegistrationControllerTest {
     } finally {
       stream.getRequest().getAsyncContext().complete();
     }
+  }
+
+  @Test
+  void passiveViewsStayPausedUntilADeliberateRead(@Autowired MockMvc mvc,
+      @Autowired BoardActivity activity, @Autowired BoardBaseService boards,
+      @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("idle", "Idle", true);
+    registerBoard("awake", "Awake", true);
+    final String path = "/r/idle/";
+    final String paused = "X-Canai-Board-Paused";
+    final TicketGitRepoStorage store = all.forBoard(boards.find("idle").orElseThrow());
+    activity.pause("idle");
+    mvc.perform(get(path).header("X-Canai-Board", "poll"))
+        .andExpect(status().isNoContent()).andExpect(header().string(paused, "1"));
+    mvc.perform(get(path).header("X-Canai-Board-Revision", "previous"))
+        .andExpect(status().isNoContent()).andExpect(header().string(paused, "1"));
+    mvc.perform(get(path).header("Sec-Fetch-Dest", "empty"))
+        .andExpect(status().isNoContent()).andExpect(header().string(paused, "1"));
+    mvc.perform(get("/r/idle/progress")).andExpect(status().isNoContent());
+    mvc.perform(get("/r/awake/")).andExpect(status().isOk());
+    mvc.perform(get("/board-counts")).andExpect(jsonPath("$.idle").doesNotExist());
+    final MvcResult stream = mvc.perform(get("/investigation-events")
+        .param("live", "1").param("watch", "1!board:idle", "2!nav:all")).andReturn();
+    try {
+      await().untilAsserted(() -> assertThat(stream.getResponse().getContentAsString())
+          .contains("event:paused", "1!board:idle", "2!nav:all").doesNotContain("liveBoard"));
+    } finally {
+      stream.getRequest().getAsyncContext().complete();
+    }
+    assertThat(activity.paused("idle")).isTrue();
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Written during pause", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final Path log = store.checkout().resolve(CanaiDirectory.NAME).resolve("tickets")
+        .resolve(ticket.id().value()).resolve("ticket.jsonl");
+    final byte[] saved = Files.readAllBytes(log);
+    Files.writeString(log, "broken");
+    mvc.perform(get(path)).andExpect(status().isServiceUnavailable())
+        .andExpect(content().string(containsString("Retry refresh")))
+        .andExpect(content().string(not(containsString("Written during pause"))));
+    assertThat(activity.paused("idle")).isTrue();
+    Files.write(log, saved);
+    mvc.perform(get(path).header("X-Canai-Board", "reconnect").header("Sec-Fetch-Dest", "empty"))
+        .andExpect(status().isOk()).andExpect(content().string(containsString("Refresh board")))
+        .andExpect(content().string(containsString("Written during pause")));
+    assertThat(activity.paused("idle")).isFalse();
+    activity.pause("idle");
+    mvc.perform(get(path).header("Sec-Fetch-Mode", "navigate")
+        .header("Cache-Control", "max-age=0")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Written during pause")));
+    assertThat(activity.paused("idle")).isFalse();
   }
 
   @Test

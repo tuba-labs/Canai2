@@ -19,10 +19,14 @@ that still apply to the same suggestions. These drafts live in the open tab.
   result tries locally after five seconds. Without coordination, tabs check
   independently. Each write still requires its own successful session check.
   Failed token renewal must recover through the session endpoint.
-- While the live board stream is unavailable, the browser polls every five
-  seconds, even while offline. Only one board GET is active at a time. After
-  30 seconds without a successful read, a failed poll shows the age of the last
-  success. Both a fresh view and HTTP 204 clear it.
+- Fallback board GETs continue every five seconds even while offline. Only one read is
+  active at a time. After 30 seconds without a successful read, a failed poll
+  shows the age of the last success. A fresh view or unchanged response clears
+  it. A paused response carries `X-Canai-Board-Paused` and keeps the last view
+  marked as paused. Automatic retries cannot wake an [inactive board](ticket-display-cache.md#inactive-boards).
+  Select **Refresh board** to read current data without leaving the page.
+  If it fails, keep the tab open and select **Retry refresh**. Neither action
+  resubmits a form.
 - Confirmed restart restrictions apply immediately. During RESTARTING the
   browser suspends board and investigation reads and blocks changes. Status
   checks continue every second. A changed instance requires a renewed session

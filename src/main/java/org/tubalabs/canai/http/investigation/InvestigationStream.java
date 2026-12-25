@@ -11,18 +11,27 @@ import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.tubalabs.canai.app.board.activity.BoardActivity;
+import org.tubalabs.canai.app.board.activity.BoardActivity.Subscription;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
 
 /** One emitter per browser stream, with independently progressing subscriptions. */
 @Component
 @RequiredArgsConstructor
 final class InvestigationStream {
   private final InvestigationView view;
+  private final BoardActivity activity;
   private final Set<SseEmitter> clients = ConcurrentHashMap.newKeySet();
   private boolean closing;
 
   @EventListener(ContextClosedEvent.class)
   synchronized void shutdown() {
     closing = true;
+    disconnect();
+  }
+
+  @EventListener(OwnershipAcquired.class)
+  synchronized void disconnect() {
     clients.forEach(SseEmitter::complete);
     clients.clear();
   }
@@ -45,7 +54,28 @@ final class InvestigationStream {
   }
 
   StreamFeed conversation(InvestigationFeed feed, boolean live) {
-    return (emitter, key, connected) -> feed.follow(view, emitter, key, connected, live);
+    return track(feed.board().id(), (emitter, key, connected) ->
+        feed.follow(view, emitter, key, connected, live));
+  }
+
+  StreamFeed display(String key, DisplayFeed feed) {
+    if (key.equals("nav:all")) {
+      return feed;
+    }
+    final String id = key.split(":", 3)[1];
+    return track(id, (emitter, topic, connected) ->
+        feed.display(emitter, topic, connected, () -> activity.paused(id)));
+  }
+
+  private StreamFeed track(String board, StreamFeed feed) {
+    return (emitter, key, connected) -> {
+      try (final Subscription subscription = activity.subscribe(board)) {
+        emitter.onCompletion(subscription::close);
+        emitter.onTimeout(subscription::close);
+        emitter.onError(failure -> subscription.close());
+        feed.follow(emitter, key, connected);
+      }
+    };
   }
 
   synchronized SseEmitter open(Map<String, StreamFeed> feeds, List<String> missing)

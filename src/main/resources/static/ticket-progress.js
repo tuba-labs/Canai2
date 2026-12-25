@@ -1,4 +1,5 @@
 import { watchView } from "./live-view.js";
+import { displayRead } from "./board-updates.js";
 
 const currentSubtask = document.getElementById("current-subtask");
 if (currentSubtask && !location.hash) {
@@ -55,11 +56,8 @@ async function refresh() {
   const current = live.fallback();
   pending = true;
   try {
-    const response = await fetch(tickets[0].element.dataset.progressUrl, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000)
-    });
-    if (response.ok) {
+    const response = await displayRead(tickets[0].element.dataset.progressUrl, 8000);
+    if (response) {
       const estimates = await response.json();
       if (current()) display(estimates);
     }
@@ -79,6 +77,7 @@ if (tickets.length) {
   });
   if (typeof SharedWorker !== "function") refresh();
   document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("canai-board-resumed", refresh);
   setInterval(refresh, 15000);
 }
 
@@ -104,10 +103,8 @@ if (repair) {
     if (repairs.polling() && !document.hidden && !repair.closest("[hidden]")) {
       const current = repairs.fallback();
       try {
-        const result = await fetch(location.pathname, {
-          cache: "no-store", signal: AbortSignal.timeout(8000)
-        });
-        if (result.ok && !result.redirected) {
+        const result = await displayRead(location.pathname, 8000);
+        if (result) {
           const html = await result.text();
           if (current()) showRepair(html);
         }

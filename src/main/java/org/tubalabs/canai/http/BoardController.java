@@ -1,5 +1,7 @@
 package org.tubalabs.canai.http;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -23,7 +25,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
@@ -69,6 +70,7 @@ class BoardController {
   private final StartupChecks startup;
   private final TicketActionManager actions;
   private final BoardOverviewCache overviews;
+  private final BoardOpens opens;
   private final TicketProgress progress;
   private final DependencyGate dependencies;
   private final ManualTestHookCoverage hooks;
@@ -93,17 +95,29 @@ class BoardController {
 
   @GetMapping("/r/{id}/")
   String board(@PathVariable("id") String id, HttpSession session, Model model,
-      @RequestParam Optional<UUID> creation,
-      @RequestHeader(name = "X-Canai-Board-Revision", required = false) String revision)
-      throws IOException {
-    final Optional<Overview> cached = revision == null ? Optional.empty() : overviews.cached(id);
+      @RequestParam Optional<UUID> creation, HttpServletRequest request,
+      HttpServletResponse response) throws IOException {
+    final boolean poll = BoardRequests.polling(request);
+    final Optional<Overview> cached = poll ? overviews.cached(id) : Optional.empty();
     if (cached.isEmpty() && !startup.ready()) {
       return "redirect:/setup";
     }
-    final Overview overview = cached.isPresent() ? cached.get() : overviews.open(
-        boards.find(id).orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board")));
-    final BoardBaseDbo board = overview.board();
+    final BoardBaseDbo board = cached.isPresent() ? cached.get().board() : boards.find(id)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
+    final Overview overview;
+    try {
+      if (poll) {
+        overview = cached.isPresent() ? cached.get() : overviews.open(board);
+      } else {
+        overview = opens.open(board, BoardRequests.reconnect(request));
+      }
+    } catch (final IOException failure) {
+      log.warn("Could not refresh board {}", id, failure);
+      response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+      response.setHeader("Cache-Control", "no-store");
+      model.addAttribute("board", board);
+      return "board/refresh-failed";
+    }
     describe(overview, model, creation);
     model.addAttribute("boards", overview.navigation());
     try {

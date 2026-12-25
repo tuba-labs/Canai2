@@ -197,7 +197,7 @@ class InvestigationController {
       @RequestParam(defaultValue = "") List<String> selected, @RequestHeader HttpHeaders headers,
       HttpServletResponse response, RedirectAttributes redirect) {
     final InvestigationBatch batch = new InvestigationBatch(board, access, selected, Action.ARCHIVE);
-    return batches.send(headers, response, redirect, batch::run);
+    return batches.send(board.id(), headers, response, redirect, batch::run);
   }
 
   @PostMapping("/trash")
@@ -205,7 +205,7 @@ class InvestigationController {
       @RequestParam(defaultValue = "") List<String> selected, @RequestHeader HttpHeaders headers,
       HttpServletResponse response, RedirectAttributes redirect) {
     final InvestigationBatch batch = new InvestigationBatch(board, access, selected, Action.TRASH);
-    return batches.send(headers, response, redirect, batch::run);
+    return batches.send(board.id(), headers, response, redirect, batch::run);
   }
 
   @PostMapping(value = "/{key}", params = "draft=true")

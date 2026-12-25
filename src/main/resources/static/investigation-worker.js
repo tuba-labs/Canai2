@@ -33,7 +33,7 @@ function connect() {
     url.searchParams.append("watch", key);
   }
   const stream = source = new EventSource(url);
-  for (const type of ["init", "update", "conversation", "transcript", "progress", "preview", "unavailable"]) {
+  for (const type of ["init", "update", "conversation", "transcript", "progress", "preview", "paused", "unavailable"]) {
     stream.addEventListener(type, event => {
       if (source !== stream) return;
       const { key, data, revision } = JSON.parse(event.data);

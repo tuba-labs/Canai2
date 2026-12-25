@@ -82,8 +82,8 @@ class InvestigationEventsController {
         try {
           // The optional port number routes replies only. Resolve access from the request.
           final String topic = key.replaceFirst("^[0-9]+!", "");
-          feeds.put(key, new DisplayFeed(tickets.changes(), admission,
-              views.subscribe(topic, request.getContextPath())));
+          feeds.put(key, stream.display(topic, new DisplayFeed(tickets.changes(), admission,
+              views.subscribe(topic, request.getContextPath()))));
         } catch (final IOException | IllegalArgumentException | NoSuchElementException e) {
           missing.add(key);
         }
