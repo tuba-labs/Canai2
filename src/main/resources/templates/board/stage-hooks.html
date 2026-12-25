@@ -67,10 +67,12 @@
           <div class="settings-row">
             <label class="settings-label" for="deploymentCommand">Deployment command</label>
             <div class="settings-control">
-              <input type="text" id="deploymentCommand" name="deploymentCommand" spellcheck="false"
-                     aria-describedby="command-help" th:value="${schedule.command}" autocomplete="off">
+              <textarea id="deploymentCommand" name="deploymentCommand" rows="2" spellcheck="false"
+                        aria-describedby="command-help" autocomplete="off"
+                        th:text="${schedule.command}"></textarea>
               <p class="settings-note" data-search-description id="command-help">
-                Run a trusted script in a clean checkout of the latest testing commit.
+                Enter a single-line command to run a trusted script in a clean checkout
+                of the latest testing commit.
                 Automatic deployments pause the Begin manual test hook.
                 Use <code>CANAI_TESTING_BRANCH</code> and <code>CANAI_TESTING_COMMIT</code>
                 from the environment. Ticket placeholders are unavailable.

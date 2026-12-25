@@ -2130,7 +2130,7 @@ details.dependency-review { margin-block: .6rem; }
 #deploymentMode [role="group"] { padding-inline-start: 1.35rem; }
 #deploymentMode [hidden] { display: none; }
 #deploymentCron { font-family: monospace; }
-.settings-control > [data-placeholder-editor] { width: 100%; resize: vertical; }
+[data-settings-panel="hooks"] .settings-control > textarea { width: 100%; resize: vertical; }
 .settings-control > input, .settings-control > select {
   display: block;
   min-height: 2.25rem;

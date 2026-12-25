@@ -12,7 +12,7 @@
     <input type="checkbox" id="showDeployNow" name="manual" aria-controls="manual-options" checked>
     <div id="manual-options"><input type="checkbox" name="manualOnlyNew" id="manualOnlyNew"></div>
   </div>
-  <input id="deploymentCommand" name="command" aria-describedby="hint">
+  <textarea id="deploymentCommand" name="command" rows="2" aria-describedby="hint"></textarea>
   <p id="hint">Command</p>
   <p id="manual-hook-schedule">Paused</p>
 </form>
@@ -82,7 +82,7 @@
   check(byId("deploymentCron").value === "5 * * * *", "Cron draft");
   const response = () => new Response(`
     <form id="hooks" action="/settings" method="post">
-      <p class="board-form-error" data-error-for="command">Check command</p><input name="command">
+      <p class="board-form-error" data-error-for="command">Check command</p><textarea name="command"></textarea>
     </form>
     <form id="health" action="/settings" method="post">
       <p class="board-form-error" data-error-for="checks">Select a check</p>
@@ -108,7 +108,7 @@
   choices.elements[1].click();
   check(byId("reference-example").textContent === "Beta", "Wrong example");
   byId("reference-insert").click();
-  check(document.querySelector("textarea").value === "two", "Wrong placeholder");
+  check(document.querySelector("[data-placeholder-editor]").value === "two", "Wrong placeholder");
   const prompt = byId("prompt");
   const editor = byId("override");
   editor.style.height = "150vh";
