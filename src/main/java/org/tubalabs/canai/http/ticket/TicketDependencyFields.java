@@ -1,12 +1,10 @@
 package org.tubalabs.canai.http.ticket;
 
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.ModelAndView;
@@ -37,8 +35,12 @@ final class TicketDependencyFields {
     final Map<String, String> titles = new HashMap<>();
     view.addObject("dependencyReasons", reasons).addObject("dependencyTitles", titles);
     try {
-      final TicketGitRepoStorage store = pinned == null
-          ? tickets.display(board) : pinned;
+      final Optional<TicketGitRepoStorage> display = pinned == null
+          ? tickets.cachedDisplay(board) : Optional.of(pinned.display());
+      if (display.isEmpty()) {
+        return view.addObject("dependenciesUnavailable", true);
+      }
+      final TicketGitRepoStorage store = display.orElseThrow();
       final DependencyGate.Snapshot snapshot = dependencies.display(board, store);
       for (final String link : links) {
         try {
@@ -68,13 +70,12 @@ final class TicketDependencyFields {
           return view.addObject("writeProtected", true);
         }
       }
-      return view.addObject("dependencyTargets", Stream.concat(store.tickets().listActive().stream(),
-              store.history().archiveMonths().stream().flatMap(month ->
-                  store.history().listArchived(month).stream()))
-          .filter(ticket -> ticket.type() != TicketType.RELEASE_CANDIDATE
-              && ticket.health().filter(state -> state.investigating() || state.noChanges())
-                  .isEmpty() && ticket.type() != TicketType.DREAMING).toList());
-    } catch (final IOException | TicketStorageException unavailable) {
+      return view.addObject("dependenciesPartial", store.displayIncomplete())
+          .addObject("dependencyTargets", store.cachedHeaders().stream()
+              .filter(ticket -> ticket.type() != TicketType.RELEASE_CANDIDATE
+                  && ticket.health().filter(state -> state.investigating() || state.noChanges())
+                      .isEmpty() && ticket.type() != TicketType.DREAMING).toList());
+    } catch (final TicketStorageException unavailable) {
       return view.addObject("dependenciesUnavailable", true);
     }
   }

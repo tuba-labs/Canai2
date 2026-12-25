@@ -274,6 +274,7 @@ class CategoryConsolidationTest extends TicketRepositoryFixture {
         .containsExactlyInAnyOrder("prompts", "workflow");
     assertThat(store.categories().find(archived.id(), "prompts")).isPresent();
     assertThat(store.unresolvedMemories(catalog)).isEmpty();
+    store.reconcileArchive();
     assertThat(new TicketSearch(store).search(new TicketFilter(Optional.empty(),
         Optional.of("prompts"), Optional.empty()), Optional.empty(), 20).tickets()).hasSize(2);
     assertThat(KnowledgeVersion.read(checkout, before.revision())).isEqualTo(before);

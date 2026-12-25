@@ -392,10 +392,14 @@
               </label>
               <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${link.value})}" th:text="${link.value}"></a>
             </div>
-            <p class="board-form-error" th:if="${dependenciesUnavailable}">
-              Could not load prerequisites. Check board storage.
+            <p class="settings-note" th:if="${dependenciesUnavailable}">
+              Prerequisite search is unavailable. Try again when the board has loaded.
+            </p>
+            <p class="settings-note" th:if="${dependenciesPartial}">
+              Results may be incomplete. Only cached tickets are shown.
             </p>
             <input type="search" id="dependency-search" autocomplete="off"
+                   th:disabled="${dependenciesUnavailable == true}"
                    aria-label="Find a prerequisite" placeholder="Find by ticket ID or title">
             <p class="settings-note field-error" role="alert" data-error-for="dependency-search"
                th:if="${dependencyError != null}" th:text="${dependencyError}"></p>

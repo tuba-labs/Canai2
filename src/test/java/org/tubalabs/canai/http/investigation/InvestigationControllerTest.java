@@ -36,6 +36,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -349,6 +350,54 @@ class InvestigationControllerTest {
     assertThat(finished().latest().orElseThrow().proposals()).singleElement()
         .satisfies(draft -> assertThat(SubtaskList.parse(draft.text()).ordered())
             .containsExactly("West", "East"));
+  }
+
+  @Test
+  void ticketPickersSearchOnlyTheExistingDisplay(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager tickets, @Autowired BoardMemoryManager memories)
+      throws Exception {
+    final String editor = "/r/" + board.id() + "/tickets/new";
+    final String index = path + "/context-index";
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    final TicketDraft draft = new TicketDraft("Archive before startup", "Remote history",
+        TicketPriority.MEDIUM, false, engine, engine);
+    final TicketGitRepoStorage previous = new TicketGitRepoStorage(registration.resolve("board"),
+        date -> new TicketId("CA-261201-ABC234"), Clock.systemUTC(),
+        () -> BoardSettingsDbo.builder().build());
+    final TicketDbo old = previous.tickets().createTicket(draft);
+    previous.tickets().saveTicket(old.toBuilder().status(TicketStatus.DONE).build());
+    memories.forBoard(board).createCategory("Navigation");
+    assertThat(body(mvc.perform(get(index)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.partial").value(true))
+        .andExpect(jsonPath("$.ticketsUnavailable").value(true)).andReturn()))
+        .contains("Navigation").doesNotContain(old.id().value());
+    assertThat(body(mvc.perform(get(editor)).andExpect(status().isOk()).andReturn()))
+        .contains("Prerequisite search is unavailable").doesNotContain(old.id().value());
+    assertThat(tickets.displayRevision(board)).isEmpty();
+    assertThat(registration.resolve(".tickets-migrated")).doesNotExist();
+
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo archived = store.tickets().createTicket(draft.toBuilder()
+        .title("Update the navigation menu").build());
+    store.tickets().saveTicket(archived.toBuilder().status(TicketStatus.DONE).build());
+    final TicketDbo active = store.tickets().createTicket(draft.toBuilder()
+        .title("Add keyboard navigation").build());
+    final UUID revision = store.displayRevision();
+    assertThat(body(mvc.perform(get(index)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.partial").value(true))
+        .andExpect(jsonPath("$.ticketsUnavailable").value(false)).andReturn()))
+        .contains(archived.id().value(), active.id().value()).doesNotContain(old.id().value());
+    assertThat(body(mvc.perform(get(editor)).andExpect(status().isOk()).andReturn()))
+        .containsSubsequence("Only cached tickets", active.id().value(), archived.id().value())
+        .doesNotContain(old.id().value());
+    assertThat(store.displayRevision()).isEqualTo(revision);
+    assertThat(store.historyLoaded()).isFalse();
+
+    store.reconcileArchive();
+    assertThat(body(mvc.perform(get(index)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.partial").value(false)).andReturn())).contains(old.id().value());
+    assertThat(body(mvc.perform(get(editor)).andExpect(status().isOk()).andReturn()))
+        .contains(old.id().value()).doesNotContain("Only cached tickets", "search is unavailable");
   }
 
   @Test

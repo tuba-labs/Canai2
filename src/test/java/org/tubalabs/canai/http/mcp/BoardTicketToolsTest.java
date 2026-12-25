@@ -2,6 +2,8 @@ package org.tubalabs.canai.http.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -26,12 +28,17 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.mcp.McpUsage;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.ticket.execution.TestingOperations;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
@@ -39,6 +46,7 @@ import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo.AuthorType;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.tools.IdGenerator;
 
@@ -52,7 +60,8 @@ class BoardTicketToolsTest extends TicketRepositoryFixture {
 
   @BeforeEach
   void connect() throws IOException {
-    when(boards.display(BOARD)).thenAnswer(ignored -> store.display());
+    when(boards.cachedDisplay(BOARD)).thenAnswer(ignored -> Optional.of(store.display()));
+    when(boards.forBoard(BOARD)).thenAnswer(ignored -> store);
     final InMemoryMcp transport = new InMemoryMcp();
     server = transport.start(tools, BOARD);
     client = transport.client();
@@ -66,6 +75,80 @@ class BoardTicketToolsTest extends TicketRepositoryFixture {
     if (server != null) {
       server.close();
     }
+  }
+
+  @Test
+  void distinguishesAnUnopenedCacheFromACompleteMiss() throws IOException {
+    when(boards.cachedDisplay(BOARD)).thenReturn(Optional.empty())
+        .thenReturn(Optional.of(store.display()));
+    error("search_tickets", Map.of(), "UNAVAILABLE");
+    final JsonNode empty = call("search_tickets", Map.of());
+    assertThat(empty.get("tickets")).isEmpty();
+    assertThat(empty.get("unavailable").asInt()).isZero();
+    assertThat(empty.path("partial").asBoolean()).isFalse();
+    verify(boards, never()).display(BOARD);
+    verify(boards, never()).forBoard(BOARD);
+  }
+
+  @Test
+  void managedSearchKeepsTheExistingCallAndResultShape() throws IOException {
+    done(create());
+    open();
+    final TicketId id = create().id();
+    final McpUsage usage = mock(McpUsage.class);
+    final AgentBoard agent = new AgentBoard(new RestartAdmission(), key -> Optional.of(BOARD),
+        new BoardTools(List.of(tools), usage), usage, mock(TestingOperations.class));
+    final String request = AgentJson.encode(new AgentBoardMBean.Request(BOARD, Optional.empty(),
+        "search_tickets", Map.of("text", "Ticket TITLE", "limit", 1), Map.of()));
+    final JsonNode result = JSON.readTree(agent.read(request));
+    assertThat(result.at("/structuredContent/tickets/0/id").asText()).isEqualTo(id.value());
+    assertThat(result.at("/structuredContent/unavailable").asInt(-1)).isZero();
+    assertThat(result.at("/structuredContent/partial").asBoolean()).isTrue();
+    assertThat(JSON.readTree(result.at("/content/0/text").asText()))
+        .isEqualTo(result.get("structuredContent"));
+    verify(boards, never()).forBoard(BOARD);
+  }
+
+  @Test
+  void pagesCachedMatchesDuringStartupAndReadsUncachedDetailsDirectly() throws IOException {
+    final TicketId old = done(matching("CA-261101-AAAAAA")).id();
+    final TicketId active = matching("CA-261102-BBBBBB").id();
+    open();
+    final TicketId recent = done(matching("CA-261103-CCCCCC")).id();
+    final UUID revision = store.displayRevision();
+    final JsonNode first = call("search_tickets", Map.of("limit", 1));
+    assertThat(first.at("/tickets/0/id").asText()).isEqualTo(active.value());
+    assertThat(first.path("partial").asBoolean()).isTrue();
+    final JsonNode last = call("search_tickets", Map.of("limit", 1,
+        "cursor", first.get("nextCursor").asText()));
+    assertThat(last.at("/tickets/0/id").asText()).isEqualTo(recent.value());
+    assertThat(last.at("/tickets/0/status").asText()).isEqualTo("DONE");
+    assertThat(last.path("partial").asBoolean()).isTrue();
+    assertThat(last.has("nextCursor")).isFalse();
+    final JsonNode absent = call("search_tickets", Map.of("text", old.value()));
+    assertThat(absent.get("tickets")).isEmpty();
+    assertThat(absent.path("partial").asBoolean()).isTrue();
+    assertThat(store.displayRevision()).isEqualTo(revision);
+    assertThat(store.historyLoaded()).isFalse();
+    verify(boards, never()).forBoard(BOARD);
+    assertThat(detail("get_ticket", old).get("description").asText())
+        .isEqualTo("Description [literal]");
+    assertThat(store.historyLoaded()).isFalse();
+    store.reconcileArchive();
+    final JsonNode full = call("search_tickets", Map.of("text", old.value()));
+    assertThat(full.path("partial").asBoolean()).isFalse();
+    assertThat(full.at("/tickets/0/id").asText()).isEqualTo(old.value());
+  }
+
+  @Test
+  void excludesPrivateMatchesAndRejectsDirectEvidenceReads() {
+    store.allowYoloWhen(() -> true);
+    final TicketId id = store.tickets().createTicket(draft("Hidden", "Secret").toBuilder()
+        .type(TicketType.YOLO).implementationEngine(new EngineChoice("codex", null, null))
+        .build()).id();
+    assertThat(call("search_tickets", Map.of("text", "Hidden")).get("tickets")).isEmpty();
+    error("get_ticket", Map.of("id", id.value()), "MISSING");
+    error("get_ticket_history", Map.of("id", id.value()), "MISSING");
   }
 
   @Test
@@ -152,7 +235,7 @@ class BoardTicketToolsTest extends TicketRepositoryFixture {
         Files.createDirectory(checkout.resolve("other")), new IdGenerator(), CLOCK, () -> DEFAULTS);
     second.tickets().createTicket(draft("Other board", "Other description").toBuilder()
         .candidateId(Optional.of(id)).build());
-    when(boards.display(other)).thenAnswer(ignored -> second.display());
+    when(boards.forBoard(other)).thenReturn(second);
     final InMemoryMcp transport = new InMemoryMcp();
     final McpStatelessSyncServer otherServer = transport.start(tools, other);
     try (final McpSyncClient otherClient = transport.client()) {
@@ -179,7 +262,9 @@ class BoardTicketToolsTest extends TicketRepositoryFixture {
     // A cold process has no consistent fallback for an interrupted journal.
     open();
     error("get_ticket", Map.of("id", id.value()), "UNAVAILABLE");
-    assertThat(call("search_tickets", Map.of()).get("unavailable").asInt()).isOne();
+    final JsonNode page = call("search_tickets", Map.of());
+    assertThat(page.get("unavailable").asInt()).isOne();
+    assertThat(page.path("partial").asBoolean()).isTrue();
   }
 
   @Test

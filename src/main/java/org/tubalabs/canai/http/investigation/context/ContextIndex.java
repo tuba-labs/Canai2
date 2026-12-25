@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -32,22 +33,13 @@ public class ContextIndex {
   private final BoardSettingsManager settings;
   private final ContextCapture capture;
 
-  public record Snapshot(List<ContextRow> rows, boolean partial) {
+  public record Snapshot(List<ContextRow> rows, boolean partial, boolean ticketsUnavailable) {
   }
 
   public Snapshot prepare(BoardBaseDbo board) throws IOException {
     final List<ContextRow> rows = new ArrayList<>();
-    final TicketGitRepoStorage display = tickets.display(board);
-    boolean partial = !display.historyLoaded();
-    for (final TicketId id : display.cachedIds()) {
-      if (!display.isYolo(id)) {
-        try {
-          rows.add(ContextRow.ticket(display, id));
-        } catch (final TicketDataException | NoSuchElementException missing) {
-          partial = true;
-        }
-      }
-    }
+    final Optional<TicketGitRepoStorage> display = tickets.cachedDisplay(board);
+    boolean partial = display.map(view -> addTickets(view, rows)).orElse(true);
     final MemoryService catalog = memories.forBoard(board);
     catalog.categoryInstructions(catalog.listCategories()).forEach(item ->
         rows.add(ContextRow.category(item)));
@@ -73,6 +65,20 @@ public class ContextIndex {
         partial = true;
       }
     }
-    return new Snapshot(List.copyOf(rows), partial);
+    return new Snapshot(List.copyOf(rows), partial, display.isEmpty());
+  }
+
+  private boolean addTickets(TicketGitRepoStorage display, List<ContextRow> rows) {
+    boolean partial = display.displayIncomplete();
+    for (final TicketId id : display.cachedIds()) {
+      if (!display.isYolo(id)) {
+        try {
+          rows.add(ContextRow.ticket(display, id));
+        } catch (final TicketDataException | NoSuchElementException missing) {
+          partial = true;
+        }
+      }
+    }
+    return partial;
   }
 }

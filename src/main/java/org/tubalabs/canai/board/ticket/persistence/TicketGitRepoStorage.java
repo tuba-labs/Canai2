@@ -305,6 +305,17 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return (board.view == null ? board.cache.view() : board.view).loaded();
   }
 
+  /** A search may still show cached matches while some records are missing or stale. */
+  public boolean displayIncomplete() {
+    final PublishedTickets view = board.view == null ? board.cache.view() : board.view;
+    return !view.loaded() || !view.unavailable().isEmpty() || displayStale();
+  }
+
+  /** Active tickets followed by archived tickets in descending month order. */
+  public List<TicketMetadata> cachedHeaders() {
+    return (board.view == null ? board.cache.view() : board.view).headers();
+  }
+
   /** Partial display results may include locally archived tickets before history is complete. */
   public List<TicketId> cachedIds() {
     return (board.view == null ? board.cache.view() : board.view).knownIds();

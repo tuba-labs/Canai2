@@ -6,9 +6,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** These tools always read live tickets, independently of any pinned knowledge revision. */
+/** Ticket reads are independent of any pinned knowledge revision. */
 enum TicketTool {
-  SEARCH_TICKETS("Find active and archived tickets by literal text, category and status."),
+  SEARCH_TICKETS("Find cached active and archived tickets by literal text, category and status."
+      + " Partial results (partial=true) can omit matches. UNAVAILABLE means no usable cache."),
   GET_TICKET("Read description, current goals and workflow summary."),
   GET_TICKET_DESIGN("Read saved design and interview questions and answers."),
   GET_TICKET_COMMENTS("Read human and unattributed feedback in chronological order."),
