@@ -37,9 +37,11 @@ import org.tubalabs.canai.app.metrics.MachineUsage;
 import org.tubalabs.canai.app.metrics.MetricSample;
 import org.tubalabs.canai.app.metrics.history.ResourceHistory;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Round;
@@ -58,6 +60,26 @@ class UiDemoApplicationTest {
   @DynamicPropertySource
   static void useDemoRuntime(DynamicPropertyRegistry properties) {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+  }
+
+  @Test
+  void boardOffersManualDeploymentWithTheScheduleOff(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardHookSettings hooks) throws Exception {
+    final BoardBaseDbo board = boards.find("ui-demo").orElseThrow();
+    final BoardHookSettingsDbo saved = hooks.load(board);
+    final String path = "/r/ui-demo/";
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("settings/hooks#deploymentCommand")));
+    try {
+      hooks.save(board, saved.toBuilder().deployment(saved.deployment().toBuilder()
+          .command("sh deploy.sh").build()).build());
+      mvc.perform(get(path)).andExpect(status().isOk())
+          .andExpect(content().string(containsString("id=\"deploy-now\"")))
+          .andExpect(content().string(containsString("data-url=\"/r/ui-demo/deploy\"")));
+      mvc.perform(post(path + "deploy")).andExpect(status().isForbidden());
+    } finally {
+      hooks.save(board, saved);
+    }
   }
 
   @Test

@@ -65,7 +65,7 @@ public class BoardHookSettings {
   }
 
   public boolean launchesCanai(DeploymentSettingsDbo plan) {
-    return plan.enabled()
+    return !plan.command().isBlank()
         && launcher.launchesCanai(new HookCommand(plan.command()).process(Map.of()).command());
   }
 

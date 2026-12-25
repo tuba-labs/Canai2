@@ -1235,6 +1235,16 @@ class BoardSettingsControllerTest {
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Application test deployments")))
         .andExpect(content().string(containsString("min=\"1\" max=\"1440\""))).andReturn();
+    mvc.perform(submit(page, path).param("deploymentMode", "OFF")
+            .param("deploymentCommand", "sh deploy.sh").param("deploymentTimeout", "23"))
+        .andExpect(redirectedUrl(path));
+    assertThat(hooks.load(board).deployment()).isEqualTo(
+        new DeploymentSettingsDbo(Mode.OFF, 10, "02:00", 23, "sh deploy.sh"));
+    mvc.perform(submit(page, path).param("deploymentMode", "OFF")
+            .param("deploymentCommand", "run ${ticket.id}")).andExpect(status().isBadRequest());
+    mvc.perform(submit(page, path).param("deploymentMode", "OFF")
+            .param("deploymentTimeout", "60").param("deploymentCommand", ""))
+        .andExpect(redirectedUrl(path));
     for (final String minutes : List.of("1", "1440")) {
       mvc.perform(submit(page, path).param("deploymentMode", "INTERVAL")
               .param("deploymentInterval", minutes).param("deploymentCommand", "build"))

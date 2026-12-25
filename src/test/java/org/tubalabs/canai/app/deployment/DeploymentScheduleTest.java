@@ -33,7 +33,8 @@ class DeploymentScheduleTest {
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
   private final ScheduledExecutorService timer = mock(ScheduledExecutorService.class);
   private final RestartAdmission admission = new RestartAdmission();
-  private final TestDeployment deployment = new TestDeployment(launcher, boards, settings, admission);
+  private final TestDeployment deployment = new TestDeployment(
+      mock(BoardDeploymentSchedule.class), launcher, boards, settings, admission);
   private final DeploymentSchedule schedule =
       new DeploymentSchedule(launcher, settings, deployment, timer);
   private final Optional<String> branch = Optional.of("test");

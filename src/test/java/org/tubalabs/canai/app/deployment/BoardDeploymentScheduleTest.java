@@ -18,6 +18,7 @@ import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -29,6 +30,8 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardDeploymentChanged;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo.Mode;
@@ -67,6 +70,52 @@ class BoardDeploymentScheduleTest {
   }
 
   @Test
+  void manualRequestsUseTheBoardCommandWithoutATicketOrLauncher() throws IOException {
+    final DeploymentSettingsDbo manual = interval.toBuilder().mode(Mode.OFF).build();
+    when(hooks.load(board)).thenReturn(new BoardHookSettingsDbo(Map.of(), manual));
+    when(boards.find(board.id())).thenReturn(Optional.of(board));
+    final BoardSettingsManager settings = mock(BoardSettingsManager.class);
+    final Optional<String> branch = Optional.of("qa");
+    when(settings.loadBranches(board)).thenReturn(new BoardBranches(branch));
+    final DeploymentLauncher launcher = mock(DeploymentLauncher.class);
+    final TestDeployment action = new TestDeployment(schedule, launcher, boards, settings, admission);
+    when(deployment.run(board, manual, clock, true)).thenReturn(Optional.of("Deployed qa."));
+    schedule.open();
+    assertThat(callbacks).isEmpty();
+    assertThat(action.display(board, Optional.empty()).orElseThrow().available()).isFalse();
+    assertThat(action.display(board, branch).orElseThrow().available()).isTrue();
+    assertThat(action.request(board.id()).message()).contains("in progress");
+    assertThat(action.request(board.id()).available()).isFalse();
+    assertThat(work).hasSize(1);
+    work.remove().run();
+    assertThat(action.display(board, branch).orElseThrow().message()).isEqualTo("Deployed qa.");
+    verifyNoInteractions(launcher);
+    when(hooks.load(board)).thenReturn(new BoardHookSettingsDbo(Map.of()));
+    schedule.changed(new BoardDeploymentChanged(board));
+    assertThat(schedule.display(board, branch)).isEmpty();
+    assertThat(schedule.deploy(board).available()).isFalse();
+    assertThat(work).isEmpty();
+  }
+
+  @Test
+  void manualAndTimedRunsExcludeEachOtherAndRespectRestart() {
+    schedule.open();
+    schedule.deploy(board);
+    minute();
+    assertThat(work).hasSize(1);
+    work.remove().run();
+    verify(deployment).run(board, interval, clock, true);
+    minute();
+    assertThat(schedule.deploy(board).available()).isFalse();
+    assertThat(work).hasSize(1);
+    work.remove().run();
+    verify(deployment).run(board, interval, clock, false);
+    admission.beginPreparation();
+    assertThat(schedule.deploy(board).message()).contains("restart");
+    assertThat(work).isEmpty();
+  }
+
+  @Test
   void skipsTenBusyMinutesWithoutBlockingAnotherBoardOrQueuingCatchUp() throws Exception {
     when(boards.list()).thenReturn(List.of(board, other));
     schedule.open();
@@ -75,7 +124,7 @@ class BoardDeploymentScheduleTest {
     assertThat(work).hasSize(2);
     final Runnable slow = work.remove();
     work.remove().run();
-    verify(deployment).run(other, daily, clock);
+    verify(deployment).run(other, daily, clock, false);
     final Runnable tomorrow = callbacks.removeLast();
     for (int i = 0; i < 10; i++) {
       minute();
@@ -83,10 +132,10 @@ class BoardDeploymentScheduleTest {
     }
     slow.run();
     assertThat(work).isEmpty();
-    verify(deployment).run(board, interval, clock);
+    verify(deployment).run(board, interval, clock, false);
     minute();
     work.remove().run();
-    verify(deployment, times(2)).run(board, interval, clock);
+    verify(deployment, times(2)).run(board, interval, clock, false);
     schedule.save();
     tomorrow.run();
     assertThat(work).isEmpty();
@@ -108,7 +157,7 @@ class BoardDeploymentScheduleTest {
     assertThat(work).isEmpty();
     callbacks.remove().run();
     work.remove().run();
-    verify(deployment).run(other, daily, clock);
+    verify(deployment).run(other, daily, clock, false);
   }
 
   @Test

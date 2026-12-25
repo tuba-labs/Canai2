@@ -21,13 +21,18 @@ public class TestDeployment {
   private static final Status BUSY = new Status(false, "Deployment already underway.");
   private static final Status FAILED = new Status(true,
       "Deployment failed. Check the launcher logs before retrying.");
+  private final BoardDeploymentSchedule applications;
   private final DeploymentLauncher launcher;
   private final BoardBaseService boards;
   private final BoardSettingsManager settings;
   private final RestartAdmission admission;
   private Optional<Status> last = Optional.empty();
 
-  public synchronized Optional<Status> display(BoardBaseDbo board, Optional<String> branch) {
+  public Optional<Status> display(BoardBaseDbo board, Optional<String> branch) {
+    return applications.display(board, branch).or(() -> managed(board, branch));
+  }
+
+  private synchronized Optional<Status> managed(BoardBaseDbo board, Optional<String> branch) {
     if (!launcher.manages(board)) {
       return Optional.empty();
     }
@@ -52,7 +57,27 @@ public class TestDeployment {
     return busy() ? Optional.empty() : admission.reserveUpgrade();
   }
 
-  public synchronized Status request(String id) {
+  public Status request(String id) {
+    try {
+      final Optional<BoardBaseDbo> registered = boards.find(id);
+      if (registered.isEmpty()) {
+        return UNAVAILABLE;
+      }
+      final BoardBaseDbo board = registered.orElseThrow();
+      final Optional<Status> application =
+          applications.display(board, settings.loadBranches(board).testingBranch());
+      if (application.isPresent()) {
+        final Status current = application.orElseThrow();
+        return current.available() ? applications.deploy(board) : current;
+      }
+      return requestManaged(id);
+    } catch (final IOException e) {
+      log.warn("Cannot read deployment settings for {}", id, e);
+      return new Status(true, "Could not read board settings.");
+    }
+  }
+
+  synchronized Status requestManaged(String id) {
     if (launcher.board().filter(id::equals).isEmpty()) {
       return UNAVAILABLE;
     }
@@ -67,7 +92,7 @@ public class TestDeployment {
         return UNAVAILABLE;
       }
       final BoardBaseDbo board = registered.orElseThrow();
-      if (!display(board, settings.loadBranches(board).testingBranch())
+      if (!managed(board, settings.loadBranches(board).testingBranch())
           .orElse(UNAVAILABLE).available()) {
         return UNAVAILABLE;
       }

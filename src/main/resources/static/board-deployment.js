@@ -21,8 +21,7 @@ if (mode) {
     const selected = mode.querySelector("input:checked")?.value ?? "OFF";
     const enabled = selected !== "OFF";
     for (const row of document.querySelectorAll("[data-deployment-mode]")) {
-      row.hidden = row.dataset.deploymentMode === "enabled" ? !enabled
-          : row.dataset.deploymentMode !== selected;
+      row.hidden = row.dataset.deploymentMode !== selected;
       for (const field of row.querySelectorAll("input")) {
         field.disabled = row.hidden;
         if (field.disabled) clearFieldError(field);

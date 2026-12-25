@@ -29,7 +29,7 @@
                               th:checked="${schedule.mode == 'DAILY'}">Daily</label>
               </fieldset>
               <p class="settings-note" data-search-description id="schedule-help">
-                Deploy this board’s testing branch without restarting Canai.
+                With scheduling off, use Deploy now in Ready for RC to run the command on demand.
                 Scheduling pauses the Begin manual test hook and keeps its settings.
               </p>
             </div>
@@ -58,25 +58,27 @@
               </p>
             </div>
           </div>
-          <div class="settings-row" data-deployment-mode="enabled">
+          <div class="settings-row">
             <label class="settings-label" for="deploymentCommand">Deployment command</label>
             <div class="settings-control">
               <input type="text" id="deploymentCommand" name="deploymentCommand" spellcheck="false"
                      aria-describedby="command-help" th:value="${schedule.command}" autocomplete="off">
               <p class="settings-note" data-search-description id="command-help">
-                Run a trusted script in a clean checkout. The first check deploys the current revision.
-                Later checks batch new merges. Omit ticket placeholders. Exit with zero only after deployment.
+                Run a trusted script in a clean checkout of the latest testing commit.
+                Deploy now runs even if the commit is unchanged. Scheduled checks batch new merges.
+                Use <code>CANAI_TESTING_BRANCH</code> and <code>CANAI_TESTING_COMMIT</code>
+                from the environment. Ticket placeholders are unavailable.
               </p>
             </div>
           </div>
-          <div class="settings-row" data-deployment-mode="enabled">
+          <div class="settings-row">
             <label class="settings-label" for="deploymentTimeout">Timeout (minutes)</label>
             <div class="settings-control">
               <input type="number" min="1" step="1" max="2147483647" id="deploymentTimeout" name="deploymentTimeout"
                      th:value="${schedule.timeout}" required aria-describedby="timeout-help">
               <p class="settings-note" data-search-description id="timeout-help">
                 Failed deployments appear in <a th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
-                and retry at the next check.
+                and retry at the next scheduled check.
               </p>
             </div>
           </div>

@@ -132,6 +132,8 @@
     <button type="button" th:if="${deployment != null}" id="deploy-now"
             th:data-url="@{/r/{id}/deploy(id=${board.id})}" th:disabled="${!deployment.available}"
             aria-describedby="deployment-status">Deploy now</button>
+    <a th:if="${deployment == null}" class="secondary-action"
+       th:href="@{/r/{id}/settings/hooks#deploymentCommand(id=${board.id})}">Set up deployment</a>
     <div class="lane-selection">
       <button th:replace="~{fragments/tickets :: selectAll}"></button>
       <details id="manual-test-menu" class="selection-menu" hidden>

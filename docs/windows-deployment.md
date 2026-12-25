@@ -5,10 +5,14 @@
 1. Check **Board settings → General → Testing branch**. Open **Stage hooks →
    Application test deployments** on the same board. This works with standalone
    Canai on any supported system. No Canai deployment launcher is required.
-2. Choose **At an interval** (1 minute to 24 hours) or **Daily** (for example,
-   02:02 in the server time zone shown). Enter a trusted command and its timeout
-   in minutes. The default is 60 minutes, independent of the stage hook timeout.
-3. Save deployments and hooks. Scheduling starts off. While enabled, it suspends
+2. Enter a trusted **Deployment command** and timeout in minutes. The default
+   is 60 minutes, independent of the stage hook timeout. For manual deployment
+   leave **Schedule** off. For automatic checks choose **At an interval**
+   (1 minute to 24 hours) or **Daily** (for example, 02:02 in the server time zone).
+3. Save deployments and hooks. **Deploy now** in **Ready for RC** runs the saved
+   command on the latest testing commit, even with no tickets or an unchanged
+   revision. A manual run and a scheduled check share one slot per board.
+   Scheduling starts off. While enabled, it suspends
    **Begin manual test** and preserves its command and enabled state. Other stages
    keep their own hooks. Let previous deployment requests finish before switching.
    Switching off restores the immediate hook and lets an admitted build finish.
@@ -80,8 +84,10 @@ Standalone starts take the same runtime lock and need no proxy.
    The first check runs one interval after enabling, changing the interval or opening
    the replacement. Disabling prevents future checks. An admitted deployment can finish.
 
-**Deploy now** checks immediately, even with no tickets checked or the timer off.
-Both paths skip unchanged revisions. They share the launcher lock and replace the app
+On the managed Canai board without a project deployment command, **Deploy now**
+checks Canai itself immediately, even with the timer off. If a project command
+is configured, the button runs that command instead. The automatic Canai check
+and manual launcher check skip unchanged revisions. They share the launcher lock and replace the app
 once for all boards. Only an explicit operator `-Action deploy` can force a rebuild
 at the same revision. Release Candidate and agent upgrades remain separate.
 

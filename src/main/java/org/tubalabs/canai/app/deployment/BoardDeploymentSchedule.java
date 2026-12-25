@@ -20,6 +20,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.TestDeployment.Status;
 import org.tubalabs.canai.app.restart.AdmissionOpened;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
@@ -41,6 +42,8 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
   private final Executor workers;
   private final Map<String, Check> checks = new HashMap<>();
   private final Map<String, Instant> busyUntil = new HashMap<>();
+  private final Map<BoardBaseDbo, DeploymentSettingsDbo> commands = new HashMap<>();
+  private final Map<BoardBaseDbo, String> messages = new HashMap<>();
   private boolean open;
 
   @Autowired
@@ -74,6 +77,12 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     final Check current = checks.get(board.id());
     try {
       final DeploymentSettingsDbo settings = hooks.load(board).deployment();
+      if (settings.command().isEmpty()) {
+        commands.remove(board);
+        messages.remove(board);
+      } else if (!settings.equals(commands.put(board, settings))) {
+        messages.remove(board);
+      }
       if (current != null && current.cadence().settings().equals(settings)) {
         return;
       }
@@ -106,31 +115,71 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     if (clock.instant().isBefore(due) || !due.isAfter(busyUntil.getOrDefault(id, Instant.MIN))) {
       return;
     }
+    submit(board, cadence.settings(), false);
+  }
+
+  synchronized Optional<Status> display(BoardBaseDbo board, Optional<String> branch) {
+    if (!commands.containsKey(board)) {
+      return Optional.empty();
+    }
+    if (branch.isEmpty()) {
+      return Optional.of(new Status(false, "Set a testing branch in General."));
+    }
+    if (busy(board)) {
+      return Optional.of(new Status(false, "Deployment in progress."));
+    }
+    return Optional.of(new Status(true, messages.getOrDefault(board, "")));
+  }
+
+  synchronized Status deploy(BoardBaseDbo board) {
+    final DeploymentSettingsDbo plan = commands.get(board);
+    if (!open || plan == null) {
+      return new Status(false, "Set a deployment command in Stage hooks.");
+    }
+    if (busy(board)) {
+      return new Status(false, "Deployment already underway.");
+    }
+    return submit(board, plan, true);
+  }
+
+  private boolean busy(BoardBaseDbo board) {
+    return Instant.MAX.equals(busyUntil.get(board.id()));
+  }
+
+  private Status submit(BoardBaseDbo board, DeploymentSettingsDbo plan, boolean manual) {
+    final String id = board.id();
     final Optional<Permit> reservation = admission.background();
     if (reservation.isEmpty()) {
-      return;
+      return new Status(true, "Deployment unavailable during restart.");
     }
     final Permit permit = reservation.orElseThrow();
     busyUntil.put(id, Instant.MAX);
     try {
       workers.execute(() -> {
         try (permit) {
+          Optional<String> message = Optional.empty();
           try {
-            deployment.run(board, cadence.settings(), clock);
+            message = deployment.run(board, plan, clock, manual);
           } finally {
-            finished(id);
+            finished(board, plan, message);
           }
         }
       });
+      return new Status(false, "Deployment in progress.");
     } catch (final RuntimeException e) {
-      finished(id);
+      finished(board, plan, Optional.empty());
       permit.close();
       log.warn("Cannot submit deployment for {}", id, e);
+      return new Status(true, "Could not start deployment.");
     }
   }
 
-  private synchronized void finished(String board) {
-    busyUntil.put(board, clock.instant());
+  private synchronized void finished(BoardBaseDbo board, DeploymentSettingsDbo plan,
+      Optional<String> message) {
+    busyUntil.put(board.id(), clock.instant());
+    if (plan.equals(commands.get(board))) {
+      message.ifPresent(text -> messages.put(board, text));
+    }
   }
 
   @Override
@@ -139,6 +188,8 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     checks.values().forEach(check -> check.task().cancel(false));
     checks.clear();
     busyUntil.clear();
+    commands.clear();
+    messages.clear();
   }
 
   @PreDestroy

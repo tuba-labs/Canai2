@@ -90,9 +90,26 @@ class BoardDeploymentTest {
     assertThatThrownBy(() -> managed.save(board, earlier))
         .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("App settings");
     new BoardDeployment(boards, managed, settings, git, checkout, receipts(), command, logs)
-        .run(board, launcher, clock);
+        .run(board, launcher, clock, false);
     verifyNoInteractions(git, checkout, command);
     assertThat(logs.latestFailure(board).orElseThrow().reason()).contains("Canai launcher");
+  }
+
+  @Test
+  void manualRunUsesTheLatestTipEvenWithoutNewMergesAndChecksSavedSettings() throws Exception {
+    final DeploymentSettingsDbo manual = plan.toBuilder().mode(Mode.OFF).build();
+    final BoardDeployment runner = new BoardDeployment(boards, hooks, settings, git, checkout,
+        receipts(), command, logs);
+    hooks.save(board, new BoardHookSettingsDbo(Map.of(), manual));
+    assertThat(runner.run(board, manual, clock, false)).isEmpty();
+    assertThat(runner.run(board, plan, clock, true)).isEmpty();
+    verifyNoInteractions(git, command);
+    assertThat(runner.run(board, manual, clock, true)).contains("Deployed test at aaaaaaaaaa.");
+    runner.run(board, manual, clock, true);
+    tip = later;
+    runner.run(board, manual, clock, true);
+    verify(command, times(3)).run(eq(manual), any(), any(), any());
+    assertThat(saved().revision().commit()).isEqualTo(later);
   }
 
   @Test
@@ -151,6 +168,6 @@ class BoardDeploymentTest {
 
   private void check() {
     new BoardDeployment(boards, createHookSettings(boards), settings, git, checkout, receipts(),
-        command, logs).run(board, plan, clock);
+        command, logs).run(board, plan, clock, false);
   }
 }

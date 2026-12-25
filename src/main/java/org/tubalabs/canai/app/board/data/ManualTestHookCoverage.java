@@ -100,16 +100,16 @@ public class ManualTestHookCoverage {
     try {
       final Optional<String> branch = settings.loadBranches(board).testingBranch();
       final boolean managed = launcher.manages(board);
-      final boolean scheduled = !managed && hooks.load(board).deployment().enabled();
+      final boolean application = !managed && !hooks.load(board).deployment().command().isBlank();
       final Optional<ManualTestHookSuccessDbo> latest = branch.isEmpty() ? Optional.empty()
-          : evidence(board, branch.orElseThrow(), managed, scheduled);
+          : evidence(board, branch.orElseThrow(), managed, application);
       if (latest.isEmpty()) {
         slot.set(null);
         runs.finish(Instant.now(), "Warning", "No deployment evidence.");
         return;
       }
       final Snapshot result = check(board, store.display(), latest.orElseThrow(),
-          managed || scheduled, fresh ? null : slot.get());
+          managed || application, fresh ? null : slot.get());
       slot.set(result);
       final Map<TicketMergeDbo, Boolean> results = result.display().results();
       final long covered = results.values().stream().filter(Boolean::booleanValue).count();
@@ -123,13 +123,13 @@ public class ManualTestHookCoverage {
   }
 
   private Optional<ManualTestHookSuccessDbo> evidence(BoardBaseDbo board, String branch,
-      boolean managed, boolean scheduled) throws IOException {
+      boolean managed, boolean application) throws IOException {
     // Other hooks can still succeed before deployment. Never substitute their exit status.
     if (managed) {
       return launcher.confirmed(board, branch)
           .map(commit -> new ManualTestHookSuccessDbo(branch, commit));
     }
-    if (scheduled) {
+    if (application) {
       return successes.deployment(board, branch).map(DeploymentSuccessDbo::revision);
     }
     return successes.latest(board, branch);

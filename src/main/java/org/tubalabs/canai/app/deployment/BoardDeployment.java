@@ -33,11 +33,13 @@ final class BoardDeployment {
   private final DeploymentCommand command;
   private final DeploymentLogs logs;
 
-  void run(BoardBaseDbo board, DeploymentSettingsDbo plan, Clock clock) {
+  Optional<String> run(BoardBaseDbo board, DeploymentSettingsDbo plan, Clock clock,
+      boolean manual) {
     Optional<Path> output = Optional.empty();
     try {
-      if (!plan.enabled() || !hooks.load(board).deployment().equals(plan)) {
-        return;
+      if (plan.command().isBlank() || !manual && !plan.enabled()
+          || !hooks.load(board).deployment().equals(plan)) {
+        return Optional.empty();
       }
       if (hooks.launchesCanai(plan)) {
         throw new DeploymentFailure("Choose an application script instead of the Canai launcher.");
@@ -46,9 +48,11 @@ final class BoardDeployment {
       final String branch = settings.loadBranches(board).testingBranch()
           .orElseThrow(() -> new DeploymentFailure("Set a testing branch in General."));
       final String tip = git.fetch(source, boards.remote(board), branch);
-      final Optional<DeploymentSuccessDbo> previous = successes.deployment(board, branch);
-      if (previous.isPresent() && !changed(source, previous.orElseThrow().revision(), tip)) {
-        return;
+      if (!manual) {
+        final Optional<DeploymentSuccessDbo> previous = successes.deployment(board, branch);
+        if (previous.isPresent() && !changed(source, previous.orElseThrow().revision(), tip)) {
+          return Optional.empty();
+        }
       }
       final ManualTestHookSuccessDbo revision = new ManualTestHookSuccessDbo(branch, tip);
       final Path file = logs.start(board, clock.instant(), revision);
@@ -59,6 +63,7 @@ final class BoardDeployment {
         command.run(plan, revision, build.path(), file);
         successes.deployed(board, new DeploymentSuccessDbo(revision, clock.instant().toString()));
       }
+      return Optional.of("Deployed " + branch + " at " + tip.substring(0, 10) + ".");
     } catch (final InterruptedException e) {
       logs.failed(board, clock.instant(), "Deployment interrupted.", output);
       Thread.currentThread().interrupt();
@@ -66,8 +71,9 @@ final class BoardDeployment {
       final String reason = e instanceof DeploymentFailure ? e.getMessage()
           : "Check the testing branch, command and Canai log.";
       logs.failed(board, clock.instant(), reason, output);
-      log.warn("Scheduled deployment failed for {}. {}", board.id(), reason, e);
+      log.warn("Deployment failed for {}. {}", board.id(), reason, e);
     }
+    return Optional.of("Deployment failed. See Problems for details.");
   }
 
   private boolean changed(Path source, ManualTestHookSuccessDbo previous, String tip) {
