@@ -1400,11 +1400,15 @@ class BoardSettingsControllerTest {
             .param("deploymentTimeout", "23")).andExpect(redirectedUrl(path));
     assertThat(hooks.load(board).deployment()).isEqualTo(
         new DeploymentSettingsDbo(Mode.OFF, 10, "02:00", 23, "sh deploy.sh"));
-    mvc.perform(get(path)).andExpect(model().attribute("showDeployNow", false));
+    final MvcResult saved = mvc.perform(get(path))
+        .andExpect(model().attribute("showDeployNow", false)).andReturn();
+    assertThat(saved.getResponse().getContentAsString()).containsPattern(
+        "<textarea[^>]*name=\"deploymentCommand\"[^>]*>sh deploy\\.sh</textarea>");
     mvc.perform(submit(page, path).param("showDeployNow", "true")
             .param("deploymentCommand", "run ${ticket.id}")).andExpect(status().isBadRequest())
         .andExpect(model().attribute("showDeployNow", true))
-        .andExpect(content().string(containsString("cannot use ticket placeholders")));
+        .andExpect(content().string(containsString("cannot use ticket placeholders")))
+        .andExpect(content().string(containsString(">run ${ticket.id}</textarea>")));
     assertThat(hooks.load(board).hideDeployNow()).isTrue();
     mvc.perform(submit(page, path).param("showDeployNow", "true")
             .param("manualOnlyNew", "true").param("deploymentCommand", ""))
