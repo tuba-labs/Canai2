@@ -10,6 +10,24 @@ proposal: !<update>
     \ permission and automatic approval for the affected type. Suspected regressions\
     \ always require a person. Apply changes only to reviewed revisions. Investigation\
     \ alone leaves a finding open."
+publication:
+  revision: "df5475b34c353ee57f57ec6077906c581ec4591b64ed9cb9764ac03f29e30f53"
+  result:
+    memoryId: "1b6a2e17-2ce2-3a53-80e7-fe73e562a308.md"
+    isFact: false
+    category:
+    - "Dreaming and code health"
+    memorySummary: "Configure Dreaming approvals independently while protecting regression\
+      \ decisions."
+    memory: "Dreaming and automatic approvals default off. Product knowledge and Lessons\
+      \ have independent approval choices. Automatic deletion requires both deletion\
+      \ permission and automatic approval for the affected type. Suspected regressions\
+      \ always require a person. Apply changes only to reviewed revisions. Investigation\
+      \ alone leaves a finding open."
+    entryId: "aee0b916-c395-3f41-8c7b-10c9f8939842"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T19:42:13.402436300Z"
 origin:
   ticketId: "CA-261225-EPPQVH"
   exchange: "1cea7500-2394-4246-8ea2-f0e1b33bfdea"

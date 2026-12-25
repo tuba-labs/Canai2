@@ -16,6 +16,31 @@ proposal: !<update>
     \ A reused name gets a fresh identity. Keep running work associated with its original\
     \ category and preserve historical exchanges and knowledge revisions. Suppress\
     \ rejected pairs in either direction until relevant evidence changes."
+publication:
+  revision: "626e72b2b52d55eea0af6b5f0a61ff763e3fead44dfe83041d93049ed4dbadcf"
+  result:
+    memoryId: "fbdf5f63-2f42-3b3f-98c9-7c86ec4f2e72.md"
+    isFact: false
+    category:
+    - "Knowledge and skills"
+    memorySummary: "Allow opted-in Dreaming category consolidation while preserving\
+      \ category identities and references."
+    memory: "Equivalent categories can fragment agent context. Discovery, Dreaming\
+      \ and investigations may suggest consolidation. Dreaming may automatically merge\
+      \ equivalent categories when automatic deletion is enabled. Otherwise reviewers\
+      \ choose the survivor and resolve conflicting instructions. Manual Merge and\
+      \ delete keeps destination settings. Keep the survivor's primary UUID and alternate\
+      \ IDs, adding every retired UUID directly to the survivor. Existing references\
+      \ may remain in place. Deduplicate associations by primary ID. Retire the source\
+      \ settings and name aliases, and never forward stale edits or deletions to the\
+      \ survivor. A reused name gets a fresh identity. Keep running work associated\
+      \ with its original category and preserve historical exchanges and knowledge\
+      \ revisions. Suppress rejected pairs in either direction until relevant evidence\
+      \ changes."
+    entryId: "3e160ec3-b08f-321d-bed2-a8c36aa456f7"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T19:42:13.415948900Z"
 origin:
   ticketId: "CA-261225-EPPQVH"
   exchange: "1cea7500-2394-4246-8ea2-f0e1b33bfdea"
