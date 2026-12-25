@@ -40,10 +40,6 @@ class KnowledgePage {
   }
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, String tab) {
-    return view(board, session, tab, false);
-  }
-
-  ModelAndView view(BoardBaseDbo board, HttpSession session, String tab, boolean preferProposals) {
     final ModelAndView page = new ModelAndView("board/knowledge")
         .addObject("board", board).addObject("token", FormToken.forSession(session))
         .addObject("tab", tab);
@@ -59,19 +55,16 @@ class KnowledgePage {
         return unavailable(page, e);
       }
     }
-    if (Set.of("entries", "proposals", "history").contains(tab)) {
+    if (Set.of("browse", "entries", "proposals", "history").contains(tab)) {
       try {
         final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
-        if (tab.equals("proposals") || preferProposals) {
+        if (tab.equals("proposals")) {
           final List<MemoryReview> pending = reviews.pending();
           page.addObject("pendingCount", pending.size());
-          if (tab.equals("proposals") || !pending.isEmpty()) {
-            page.addObject("tab", "proposals")
-                .addObject("groups", pending.stream().collect(Collectors.groupingBy(
-                    KnowledgePage::category, TreeMap::new, Collectors.toList())))
-                .addObject("linkedTickets", links(board,
-                    pending.stream().flatMap(item -> item.suggestion().ticket().stream())));
-          }
+          page.addObject("groups", pending.stream().collect(Collectors.groupingBy(
+              KnowledgePage::category, TreeMap::new, Collectors.toList())))
+              .addObject("linkedTickets", links(board,
+                  pending.stream().flatMap(item -> item.suggestion().ticket().stream())));
         } else {
           page.addObject("pendingCount", reviews.reviewCounts().pending());
         }

@@ -924,7 +924,7 @@ class MemoryControllerTest {
     lessons.update(lesson.entryId(), "Verify filter changes", lesson.content(), lesson.categories());
     final String path = "/r/filters/knowledge";
     for (final UUID id : both) {
-      final String editor = path + (id.equals(product.entryId()) ? "" : "/lessons");
+      final String editor = path + (id.equals(product.entryId()) ? "/entries" : "/lessons");
       final String url = path + "/usage/" + id;
       mvc.perform(get(editor)).andExpect(status().isOk())
           .andExpect(content().string(containsString(url)));
@@ -1221,8 +1221,9 @@ class MemoryControllerTest {
   }
 
   @Test
-  void opensPendingProposalsUnlessEntriesWereRequested(@Autowired MockMvc mvc,
-      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+  void opensBrowseRegardlessOfPendingProposals(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings)
       throws Exception {
     final BoardBaseDbo board = register(boards, "landing");
     final MemoryDbo entry = knowledge.forBoard(board)
@@ -1232,8 +1233,13 @@ class MemoryControllerTest {
         "Close on Escape."), Optional.empty());
     final String path = "/r/landing/knowledge";
     mvc.perform(get(path)).andExpect(status().isOk())
-        .andExpect(model().attribute("tab", "proposals"))
+        .andExpect(model().attribute("tab", "browse"))
+        .andExpect(model().attributeDoesNotExist("selected"))
+        .andExpect(content().string(containsString("Restore focus.")))
         .andExpect(content().string(containsString("Proposed (1)")))
+        .andExpect(content().string(containsString("href=\"" + path + "/proposals\"")));
+    mvc.perform(get(path + "/proposals")).andExpect(status().isOk())
+        .andExpect(model().attribute("tab", "proposals"))
         .andExpect(content().string(containsString(path + "/proposals/" + proposal + "/accept")))
         .andExpect(content().string(containsString("href=\"" + path + "/entries\"")));
     mvc.perform(get(path + "/entries")).andExpect(status().isOk())
@@ -1247,8 +1253,54 @@ class MemoryControllerTest {
         .andExpect(model().attribute("selected", entry));
     reviews.reject(proposal);
     mvc.perform(get(path)).andExpect(status().isOk())
-        .andExpect(model().attribute("tab", "entries"))
-        .andExpect(model().attribute("selected", entry));
+        .andExpect(model().attribute("tab", "browse"))
+        .andExpect(content().string(containsString("Proposed (0)")));
+    settings.knowledgeEnabled(board, false);
+    final String disabled = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(disabled).contains("Restore focus.", "Export all as HTML", ">View</a>")
+        .doesNotContain("New entry", "class=\"read-only-knowledge\" disabled");
+  }
+
+  @Test
+  void exportsOnlyApprovedTextAndInstructionsAcrossCategories(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "handbook");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo product = catalog.createProduct("Menus", List.of("UI"),
+        "Restore focus. </script><script>alert(1)</script>");
+    catalog.createProduct("Prepare", List.of("Shipping"), "Wrap fragile items.");
+    catalog.createCategory("Guidance");
+    catalog.saveCategoryInstructions("Guidance",
+        "Use <strong>labels</strong>. /r/team/tickets/CA-261220-ABC234", "");
+    knowledge.lessonsForBoard(board).create("Private lesson", "Technical advice",
+        List.of("Engineering"), Optional.empty());
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    reviews.reject(reviews.submit(new MemoryProposal.Create("one.md", List.of("UI"),
+        "Declined idea"), Optional.empty()));
+    reviews.submit(new MemoryProposal.Create("two.md", List.of("UI"),
+        "Pending idea"), Optional.empty());
+    final Path directory = boards.boardCheckoutDirectory(board).resolve(CanaiDirectory.NAME)
+        .resolve("memories");
+    Files.writeString(directory.resolve("old.md"), "\nLegacy text.");
+    Files.writeString(directory.resolve("ambiguous.md"), "UI, Shipping\nAmbiguous text.");
+    catalog.refresh();
+
+    final String path = "/r/handbook/knowledge";
+    mvc.perform(get(path)).andExpect(status().isOk()).andExpect(model().attribute("total", 4))
+        .andExpect(content().string(containsString(path + "/handbook.html")));
+    final MvcResult result = mvc.perform(get(path + "/handbook.html")
+        .param("category", "UI").param("text", "Menus")).andExpect(status().isOk()).andReturn();
+    assertThat(result.getResponse().getHeader("Content-Disposition"))
+        .isEqualTo("attachment; filename=knowledge-handbook.html");
+    assertThat(result.getResponse().getContentAsString())
+        .contains("Menus", "Restore focus.", "Wrap fragile items.", "Guidance</option>",
+            "&lt;strong&gt;labels", "&lt;script&gt;", "Uncategorized", "Legacy text.",
+            "Ambiguous text.", "@media print")
+        .doesNotContain("<script>alert", "Private lesson", "Engineering", "Technical advice",
+            "Declined idea", "Pending idea", "/r/team", "CA-261220-ABC234", product.memoryId(),
+            product.entryId().toString(), product.revision(), "src=", "href=");
   }
 
   @Test

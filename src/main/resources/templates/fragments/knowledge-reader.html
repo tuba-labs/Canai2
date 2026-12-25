@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="browse" aria-label="Browse Product knowledge">
+  <p id="handbook-error" class="board-form-error" role="alert" hidden></p>
+  <div class="reader-tools">
+    <input type="search" id="reader-search" aria-label="Search Product knowledge"
+           placeholder="Search summaries, content and categories">
+    <span role="status" id="reader-count"></span>
+  </div>
+  <div id="knowledge-reader">
+    <nav class="proposal-categories" aria-label="Browse categories">
+      <button type="button" aria-current="true" value="">
+        All categories <span th:text="${total}"></span>
+      </button>
+      <button type="button" th:each="section : ${sections}" th:value="${sectionStat.index}">
+        <span th:text="${section.name()}"></span>
+        <span th:text="${section.entries().size()}"></span>
+      </button>
+    </nav>
+    <div>
+      <p id="reader-empty" class="settings-note" th:hidden="${total > 0}">No entries yet.</p>
+      <section th:each="section : ${sections}" th:data-section="${sectionStat.index}"
+               th:hidden="${section.entries().isEmpty() and section.instructions().isBlank()}">
+        <header>
+          <h2 th:text="${section.name()}"></h2>
+          <a th:if="${section.managed()}"
+             th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${section.name()})}">Category instructions</a>
+        </header>
+        <details th:unless="${section.instructions().isBlank()}">
+          <summary>Read instructions</summary>
+          <p th:text="${section.instructions()}"></p>
+        </details>
+        <article th:each="entry : ${section.entries()}">
+          <header>
+            <h3 th:text="${entry.memorySummary()}"></h3>
+            <a th:href="@{/r/{id}/knowledge(id=${board.id},entry=${entry.entryId()})}"
+               th:text="${knowledgeDisabled ? 'View' : 'Edit'}"></a>
+          </header>
+          <p th:unless="${entry.memory() == entry.memorySummary()}" th:text="${entry.memory()}"></p>
+        </article>
+      </section>
+    </div>
+  </div>
+</section>
+</body>
+</html>
