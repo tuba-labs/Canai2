@@ -30,7 +30,8 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
                  Optional<TicketMergeDbo> tested,
                  Dependencies dependencies, TicketRepairView repair, Optional<String> mergeRetry,
                  Optional<RetrySelection> retry, boolean batchEligible,
-                 Optional<SubtaskSummary> subtasks, Optional<UUID> paused) {
+                 Optional<SubtaskSummary> subtasks, Optional<SequentialTiming> implementation,
+                 Optional<UUID> paused) {
   static BoardCard read(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketCostEstimator estimator) {
     final Optional<TicketAttentionView> attention = attention(store, ticket);
@@ -46,6 +47,7 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
         ticket.type() == TicketType.SEQUENTIAL
             ? Optional.of(new SubtaskSummary(store.subtasks().progress(ticket.id())))
             : Optional.empty(),
+        SequentialTiming.read(store, ticket),
         attention.isEmpty() && ticket.status() == TicketStatus.RUNNING
             ? store.pausedExchange(ticket.id()) : Optional.empty());
   }

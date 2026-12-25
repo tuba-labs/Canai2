@@ -48,13 +48,18 @@
   </div>
 </div>
 
-<div th:fragment="total(summary, key)" class="subtask-total">
+<div th:fragment="total(summary, key, timing)" class="subtask-total">
   <div class="subtask-meter-label">
     <span>All subtasks</span>
     <span data-processed th:text="|${summary.processed} of ${summary.total} processed|"></span>
   </div>
   <progress th:attr="max=${summary.total},value=${summary.processed},
+                     data-implementation-since-ms=${timing?.sinceMs},data-previous-ms=${timing?.previousMs},
                      aria-label=|${key} All subtasks processed|"></progress>
+  <div class="live-activity" th:if="${timing != null}">
+    <span data-implementation-elapsed title="Total active time in implementation"></span>
+    <span data-completion th:unless="${summary.finished}"></span>
+  </div>
 </div>
 
 <section th:fragment="report(list)" id="subtasks-report"
@@ -70,7 +75,7 @@
       </div>
       <progress max="100" aria-label="Current step progress"></progress>
     </div>
-    <div th:replace="~{fragments/subtasks :: total(${list.summary()}, ${editorTicket.id.value})}"></div>
+    <div th:replace="~{fragments/subtasks :: total(${list.summary()}, ${editorTicket.id.value}, ${null})}"></div>
     <a data-refresh-subtasks hidden href="?item=0#subtasks-report">Refresh subtask history</a>
   </div>
   <p class="settings-note" th:if="${list.state.limit.isPresent()}"
