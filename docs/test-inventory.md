@@ -31,7 +31,9 @@ Other upstream additions stay in their own suites. ControlledHarnessTest,
 OfflineTestingSessionTest, MemoryTicketsTest, OfflineGitTest and browser-transport
 exercise the shared doubles. RestartNoticeTest and AgentMcpRelayTest exercise
 restart and live tools. WorkspaceTransferIT retains real transfer and stall
-behavior. New cases in existing classes stay with their original owners,
+behavior. GitTransferTest advances a monotonic clock through five minutes
+of progress. The [Windows launcher checks](windows-deployment.md#windows-measurement)
+reserve the slow client and full recovery sequence for an explicit extreme run. New cases in existing classes stay with their original owners,
 including delivery reconciliation, promotion recovery, sequential registration,
 board settings, checkout cleanup and Git ancestry. The only additional Java
 test method in this change against the target is the validation split in item 8.
@@ -773,7 +775,7 @@ The process boundary, exit code, real build, deployment pin or surviving connect
 
 - BoardDeploymentIT (1)
 - HomepageBuildIT (1)
-- PowerShellDeploymentIT (1)
+- PowerShellDeploymentIT (1 focused drain, 1 opt-in extreme lifecycle)
 - TicketStageHooksIT (3)
 - HookCommandIT (1)
 - AgentMcpHandoverIT (1)

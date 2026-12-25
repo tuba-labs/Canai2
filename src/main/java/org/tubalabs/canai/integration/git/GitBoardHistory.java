@@ -42,10 +42,12 @@ final class GitBoardHistory implements BoardHistory {
       }
       final String tip = parts[0];
       if (!tip.equals(head)) {
-        remote.run(data, List.of("fetch", "--no-recurse-submodules", "--no-tags",
-            "--no-write-fetch-head", "--", remote.url(), BRANCH), "Fetch board history");
-        if (last.isPresent() && !ancestor(data, last.orElseThrow(), tip)) {
-          throw conflict();
+        if (last.filter(tip::equals).isEmpty()) {
+          remote.run(data, List.of("fetch", "--no-recurse-submodules", "--no-tags",
+              "--no-write-fetch-head", "--", remote.url(), BRANCH), "Fetch board history");
+          if (last.isPresent() && !ancestor(data, last.orElseThrow(), tip)) {
+            throw conflict();
+          }
         }
         if (ancestor(data, head, tip)) {
           new BoardTree(data).validate(tip);

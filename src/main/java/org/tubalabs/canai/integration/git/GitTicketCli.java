@@ -323,15 +323,19 @@ final class GitTicketCli implements GitTicketWorkspace {
   }
 
   static String verifyBranch(Path directory, String branch) {
-    final Result actual = LocalGitCommand.run(directory, "symbolic-ref", "--quiet", "HEAD");
-    if (actual.exit() == 1) {
+    final List<String> head = LocalGitCommand.run(directory, "rev-parse", "--revs-only",
+        "HEAD", "--symbolic-full-name", "HEAD").require("Read checkout revision and branch")
+        .lines().toList();
+    if (head.size() != 2 || !MergeRefs.validCommit(head.getFirst())) {
+      throw new GitCheckoutException("Cannot identify the ticket checkout branch and revision.");
+    }
+    if (head.getLast().equals("HEAD")) {
       throw GitFailure.DETACHED_HEAD.failure();
     }
-    if (!actual.require("Read the ticket checkout branch").equals("refs/heads/" + branch)) {
+    if (!head.getLast().equals("refs/heads/" + branch)) {
       throw GitFailure.WRONG_BRANCH.failure();
     }
-    return LocalGitCommand.run(directory, "rev-parse", "--verify", "HEAD")
-        .require("Read the ticket checkout revision");
+    return head.getFirst();
   }
 
   static Optional<String> ref(Path directory, String ref) {

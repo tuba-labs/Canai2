@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -31,8 +32,9 @@ final class PromotionAttempts {
     try {
       for (final Item item : attempt.items()) {
         final Path dir = stage.resolve(item.receipt().id().toString());
-        files.save(dir.resolve("metadata.yml"), item.receipt());
-        files.writeText(dir.resolve("selection.json"), JSON.writeValueAsString(item.selection()));
+        files.stageReceipt(dir, item.receipt());
+        Files.writeString(dir.resolve("selection.json"), JSON.writeValueAsString(item.selection()),
+            StandardOpenOption.CREATE_NEW);
         if (item.editor().isPresent()) {
           new PromotionEditor(files, dir).save(item.receipt().id(), item.editor().get());
         }

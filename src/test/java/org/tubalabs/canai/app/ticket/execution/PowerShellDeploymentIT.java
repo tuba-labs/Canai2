@@ -24,6 +24,7 @@ import javax.management.remote.JMXConnectorFactory;
 import javax.management.remote.JMXServiceURL;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
@@ -33,6 +34,7 @@ import org.springframework.context.ApplicationListener;
 import org.springframework.context.PayloadApplicationEvent;
 import org.tubalabs.canai.CanaiApplication;
 import org.tubalabs.canai.app.agent.AgentServiceMBean;
+import org.tubalabs.canai.app.deployment.DeploymentTick;
 import org.tubalabs.canai.app.restart.DeploymentLifecycle;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -51,12 +53,26 @@ class PowerShellDeploymentIT {
   @Test
   void waitsForWorkAndDeploysTheRevisionPublishedDuringDrain(@TempDir Path directory)
       throws Exception {
+    exerciseLauncher(directory, false);
+  }
+
+  @Test
+  @Tag("extreme")
+  @EnabledIfSystemProperty(named = "canai.deployment.extreme", matches = "true")
+  void slowClientSurvivesUpgradesAndRollback(@TempDir Path directory) throws Exception {
+    exerciseLauncher(directory, true);
+  }
+
+  private static void exerciseLauncher(Path directory, boolean fullLifecycle) throws Exception {
     final Path jar = directory.resolve("fixture.jar");
     writeAppJar(jar);
     final Path log = directory.resolve("deployment.log");
     final ProcessBuilder launch = new ProcessBuilder("powershell.exe", "-NoProfile",
         "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
         "src/test/powershell/deployment-drain.ps1", directory.toString());
+    if (fullLifecycle) {
+      launch.command().add("-FullLifecycle");
+    }
     final Path runtime = directory.resolve("runtime");
     final Path checkout = Files.createDirectories(runtime.resolve("boards/fixture/checkout"));
     final TicketGitRepoStorage store = new TicketGitRepoStorage(checkout,
@@ -72,6 +88,9 @@ class PowerShellDeploymentIT {
     launch.environment().put("CANAI_RUNTIME_DIR", runtime.toString());
     launch.environment().put("CANAI_ENGINE_ENABLED", "false");
     launch.environment().put("JAVA_HOME", System.getProperty("java.home"));
+    // This scenario launches many short-lived app and JMX control JVMs.
+    launch.environment().merge("JAVA_TOOL_OPTIONS", "-XX:TieredStopAtLevel=1",
+        (options, flag) -> options + " " + flag);
     final Process process = launch.redirectErrorStream(true).redirectOutput(log.toFile()).start();
     try {
       final boolean exited = process.waitFor(14, TimeUnit.MINUTES);
@@ -136,6 +155,7 @@ class PowerShellDeploymentIT {
       }
       final Path root = Path.of(System.getenv("CANAI_RUNTIME_DIR")).getParent();
       final SpringApplication app = new SpringApplication(CanaiApplication.class);
+      app.addInitializers(new DeploymentTick(root.resolve("deployment-tick")));
       app.addListeners((ApplicationListener<ApplicationStartedEvent>) event -> {
         try {
           while (Files.exists(root.resolve("warming"))) {

@@ -48,19 +48,43 @@ public class RepositoryFiles {
     if (!path.startsWith(root) || !path.equals(path.normalize())) {
       throw new IOException("Path outside repository storage: " + path);
     }
-    if (!path.equals(root) && !directory(path.getParent())) {
-      return Optional.empty();
-    }
-    try {
-      final BasicFileAttributes attrs =
-          Files.readAttributes(path, BasicFileAttributes.class, NOFOLLOW_LINKS);
-      if (attrs.isSymbolicLink() || attrs.isOther() || !path.equals(path.toRealPath())) {
-        throw new IOException("Links and redirected paths are not repository storage: " + path);
+    // Reject links at each component. Resolve the root before descending and the deepest
+    // existing path once, instead of re-resolving every prefix for each ancestor.
+    Path current = root;
+    while (true) {
+      final BasicFileAttributes attrs;
+      try {
+        attrs = Files.readAttributes(current, BasicFileAttributes.class, NOFOLLOW_LINKS);
+      } catch (final NoSuchFileException e) {
+        if (!current.equals(root) && !current.getParent().equals(root)) {
+          requireRealPath(current.getParent());
+        }
+        return Optional.empty();
       }
-      return Optional.of(attrs);
-    } catch (final NoSuchFileException e) {
-      return Optional.empty();
+      if (attrs.isSymbolicLink() || attrs.isOther()) {
+        throw redirected(current);
+      }
+      if (current.equals(root) || current.equals(path)) {
+        requireRealPath(current);
+      }
+      if (current.equals(path)) {
+        return Optional.of(attrs);
+      }
+      if (!attrs.isDirectory()) {
+        throw new IOException("Expected a directory at " + current);
+      }
+      current = current.resolve(path.getName(current.getNameCount()));
     }
+  }
+
+  private static void requireRealPath(Path path) throws IOException {
+    if (!path.equals(path.toRealPath())) {
+      throw redirected(path);
+    }
+  }
+
+  private static IOException redirected(Path path) {
+    return new IOException("Links and redirected paths are not repository storage: " + path);
   }
 
   public boolean directory(Path path) throws IOException {

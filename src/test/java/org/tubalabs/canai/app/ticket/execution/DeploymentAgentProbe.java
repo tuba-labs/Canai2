@@ -102,11 +102,17 @@ record DeploymentAgentProbe(Path root) implements ApplicationListener<Applicatio
           Operation.PROMPT, Duration.ofMinutes(9)));
     }
     final HarnessResult result = run.collect();
+    // The recorded run must span the handover, even when the new owner starts quickly.
+    final long blocked = Files.getLastModifiedTime(root.resolve("finish")).toMillis()
+        - Files.getLastModifiedTime(root.resolve("blocked")).toMillis();
+    final long elapsed = run.measurement().orElseThrow().timing().elapsedMs();
+    if (blocked <= 0 || elapsed < blocked) {
+      throw new IllegalStateException("Recorded " + elapsed + " ms for a " + blocked + " ms wait");
+    }
     // Codex exec reports tokens on completion. Incremental samples are optional.
     final TokenUsage expected = new TokenUsage(9, OptionalLong.of(4), 2);
     if (!client.testingTools() || !result.usage().orElseThrow().equals(expected)
         || run.finished() == null || run.startup().isEmpty()
-        || run.measurement().orElseThrow().timing().elapsedMs() < 60_000
         || run.usage().internal().getOrDefault("acquire_resource_lease", 0L) != 1
         || run.usage().internal().getOrDefault("release_resource_lease", 0L) != 1) {
       throw new IllegalStateException("Missing testing tools, timing or usage.");

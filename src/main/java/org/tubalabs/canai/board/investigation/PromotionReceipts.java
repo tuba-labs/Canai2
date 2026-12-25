@@ -33,7 +33,7 @@ final class PromotionReceipts {
     }
     files.createDirectories(parent);
     final Path stage = Files.createTempDirectory(parent, ".publishing-");
-    files.save(stage.resolve("metadata.yml"), receipt);
+    files.stageReceipt(stage, receipt);
     Files.move(stage, dir);
   }
 }

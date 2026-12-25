@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -17,10 +19,11 @@ import org.tubalabs.canai.tools.ProgressReporter;
 @Timeout(60)
 class WorkspaceTransferIT {
   @Test
-  void progressExtendsTheTransferPastThirtySeconds() {
-    final long start = System.nanoTime();
-    GitTransfer.WORKSPACE.run(command("progress"), ProgressReporter.NONE, Duration.ofSeconds(5));
-    assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThan(Duration.ofSeconds(30));
+  void readsProgressThroughTheFinalUpdateOfARealChild() {
+    final List<Integer> updates = new ArrayList<>();
+    GitTransfer.WORKSPACE.run(command("progress"),
+        (percent, message) -> updates.add(percent.orElseThrow()));
+    assertThat(updates).containsExactly(0, 50, 100);
   }
 
   @Test
@@ -40,12 +43,12 @@ class WorkspaceTransferIT {
 
   public static void main(String[] args) throws Exception {
     if (args[0].equals("progress")) {
-      for (int tick = 0; tick < 31; tick++) {
+      for (int tick = 0; tick <= 100; tick += 50) {
         System.err.println("Receiving objects: " + tick + "% (" + tick + "/100)");
-        Thread.sleep(1000);
       }
     } else if (args[0].equals("helper")) {
-      Thread.sleep(30000);
+      // Watchdog only. The three-second stall check must kill this process and its parent.
+      Thread.sleep(10_000);
     } else {
       final Process helper = command("helper").inheritIO().start();
       Files.writeString(Path.of(args[0]), ProcessHandle.current().pid() + "\n" + helper.pid());

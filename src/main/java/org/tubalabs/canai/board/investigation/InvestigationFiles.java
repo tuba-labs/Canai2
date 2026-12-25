@@ -7,6 +7,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -63,6 +64,13 @@ final class InvestigationFiles extends RepositoryFiles {
   void save(Path file, Object value) throws IOException {
     createDirectories(file.getParent());
     writeText(file, YAML.writeValueAsString(value));
+  }
+
+  /** An unpublished directory is moved into place as a unit. Its files need no second staging. */
+  void stageReceipt(Path directory, PromotionDbo receipt) throws IOException {
+    createDirectories(directory);
+    Files.writeString(directory.resolve("metadata.yml"), YAML.writeValueAsString(receipt),
+        StandardOpenOption.CREATE_NEW);
   }
 
   void discard(Path path) throws IOException {

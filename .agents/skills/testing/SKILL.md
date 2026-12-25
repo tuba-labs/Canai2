@@ -245,6 +245,24 @@ a write that throws after overwriting the title to exercise the state assertion.
 Keep distinct boundaries or uncertain cases. Remove only proven overlap,
 rerun the affected suite and record the mapping and results.
 
+## Avoid waiting for the clock
+
+- Exercise elapsed-time rules with a manual clock, monotonic time supplier or
+  controlled scheduler. In `GitTransferTest`, a fake process advances time by
+  the requested wait. The real output parser resets the idle timer. Keep a
+  separate short process check for piping stderr and stopping descendants.
+- For a real process or browser, release a held operation when the relevant
+  state is observable. Use a deadline only to diagnose a stuck operation.
+  If the external timeout itself is the contract, shorten it in the fixture
+  when possible. Gate unavoidable long waits behind an explicit extreme run
+  and document the changes that warrant it. See
+  [Windows launcher checks](../../../docs/windows-deployment.md#windows-measurement).
+- For temporary browser checks, start one disposable application per compatible
+  set of checks. Reuse it across viewports and assertions. Reset test data or
+  use separate browser contexts for isolation. Restart when verifying recovery
+  or persistence. Report startup and interaction timings separately when the
+  runner measures them separately.
+
 ## Review time without gating
 
 Follow [shared/test-timings.md](../../../src/main/resources/prompts/shared/test-timings.md)

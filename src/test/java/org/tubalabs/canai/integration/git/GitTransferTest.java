@@ -9,11 +9,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.tubalabs.canai.tools.ProgressReporter;
@@ -48,6 +50,30 @@ class GitTransferTest {
     GitTransfer.CLONE.await(process, output);
     verify(process).waitFor(Duration.ofMinutes(3).toNanos(), TimeUnit.NANOSECONDS);
     verify(process).waitFor(Duration.ofSeconds(170).toNanos(), TimeUnit.NANOSECONDS);
+  }
+
+  @Test
+  @Timeout(5)
+  void workspaceProgressExtendsTheTransferBeyondTheIdleLimit() throws Exception {
+    final AtomicLong elapsed = new AtomicLong();
+    final GitTransferOutput output = new GitTransferOutput("local checkout",
+        ProgressReporter.NONE, elapsed::get);
+    final Process process = mock(Process.class);
+    when(process.getErrorStream()).thenReturn(InputStream.nullInputStream());
+    final long minute = Duration.ofMinutes(1).toNanos();
+    when(process.isAlive()).thenAnswer(call -> elapsed.get() < 5 * minute);
+    when(process.waitFor(anyLong(), eq(TimeUnit.NANOSECONDS))).thenAnswer(call -> {
+      final long now = elapsed.addAndGet(call.getArgument(0, Long.class));
+      if (now % minute == 0) {
+        output.read(bytes("Receiving objects: 20% (1/5)\n"));
+      }
+      return now >= 5 * minute;
+    });
+
+    GitTransfer.WORKSPACE.await(process, output);
+
+    assertThat(elapsed.get()).isEqualTo(5 * minute);
+    assertThat(output.silentNanos()).isZero();
   }
 
   @Test

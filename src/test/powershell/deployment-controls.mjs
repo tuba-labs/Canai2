@@ -57,14 +57,15 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   await open("/r/fixture/settings", "#testingBranch");
   assert.equal(await evaluate(`!!document.querySelector("#restartBehaviour") ||
     /Restart behaviour|Drain all work/.test(document.body.textContent)`), false);
-  await open("/r/fixture/settings/hooks", "#deploymentMode");
+  await open("/r/project/settings/hooks", "#deploymentMode");
   const select = async value => evaluate(`(() => {
     const mode = document.querySelector("#deploymentMode");
     mode.querySelector('input[value="${value}"]').click();
     return [...new FormData(mode.form).keys()].filter(key => key.startsWith("deployment"));
   })()`);
   assert.equal(await evaluate('document.querySelector("#deploymentMode input:checked").value'), "OFF");
-  assert.deepEqual(await select("OFF"), ["deploymentMode"]);
+  assert.deepEqual(await select("OFF"), ["deploymentMode", "deploymentCommand", "deploymentTimeout"]);
+  assert.equal(await evaluate('document.querySelector("#deploymentCommand").required'), false);
   assert.deepEqual(await select("INTERVAL"), ["deploymentMode", "deploymentInterval",
     "deploymentCommand", "deploymentTimeout"]);
   assert.ok(await evaluate(`document.querySelector("#deploymentInterval").offsetWidth > 0 &&
@@ -131,7 +132,7 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   assert.ok(await evaluate(`Array.from(document.querySelectorAll("#approve-tests button"))
     .every(button => !button.disabled) && !document.querySelector("#test-approval").open`));
   await capture("manual-test", "[data-stage=MANUAL_TEST]");
-  await open("/r/fixture/settings/hooks", "#deploymentMode");
+  await open("/r/project/settings/hooks", "#deploymentMode");
   assert.ok(await evaluate(`document.querySelector("#deploymentMode input:checked").value === "DAILY" &&
     document.querySelector("#deploymentTime").value === "02:02" &&
     document.querySelector("#deploymentCommand").value === "powershell.exe -File deploy.ps1"`));

@@ -301,23 +301,32 @@ Keep the local execution logs private.
 
 ## Windows measurement
 
-Run with Node.js 22 or newer and Chrome or Edge installed. An archive cached in
-`target` avoids a network download. The fixture uses a disposable local Git remote,
-legacy and managed handovers, a private runtime and a fresh browser profile per round.
-The browser first upgrades an older service with no testing tools operation at
-the same hook revision. After migration it checks both settings pages, retries a failed manual
-deployment, verifies the retained selection and enables a one-minute schedule.
-The launcher checks two unchanged requests and batches two later commits.
-An offline Codex executable holds a resource lease through all replacements and
-rollback probes. The test checks the original process, pinned MCP scope, lease
-release and response collection with timing and usage. A managed upgrade then
-waits for active work and includes a commit published during that wait.
-It also checks JAR retention across interrupted publication, agent upgrades,
-activation failures and a Windows file lock.
+Use Node.js 22 or newer and Chrome or Edge. A cached Caddy archive in
+`target` avoids a network download. The focused drain check runs the Windows
+launcher, browser, offline Codex adapter and local Git remote in a disposable
+installation. It holds a write until the old owner stops admitting work,
+publishes another commit, then finishes the write. It checks that the new
+owner serves that commit and collects the original harness response, lease
+usage and timing across the handover.
 
 ```powershell
 .\mvnw.cmd -Pmanual-integration '-Dtest=PowerShellDeploymentIT#waitsForWorkAndDeploysTheRevisionPublishedDuringDrain' test
 ```
+
+Use the **extreme** scenario when changing server or proxy timeouts, agent
+upgrades, recovery, deployment controls or release retention. It deliberately
+keeps a slow HTTP request open for over 30 seconds and launches multiple
+real JVMs. It can take several minutes. Select it explicitly.
+
+```powershell
+.\mvnw.cmd -Pmanual-integration '-Dcanai.deployment.extreme=true' '-Dtest=PowerShellDeploymentIT#slowClientSurvivesUpgradesAndRollback' test
+```
+
+This run also verifies the legacy upgrade, the managed deployment button,
+schedule persistence, rollback, JAR retention and a real Windows file lock.
+After both scheduled commits are available, the fixture signals the next
+one-minute tick. The production scheduler still chooses the interval and
+dispatches the deployment. The agent remains active across replacements.
 
 The controller reports route reload through public identity verification, and elapsed
 time from requesting relinquishment through commit. Independent status probes report the

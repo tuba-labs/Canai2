@@ -148,13 +148,34 @@ record BoardTree(Path checkout, Set<String> folders) {
   private void stage() throws IOException {
     final String root = CanaiDirectory.NAME;
     final RepositoryFiles files = new RepositoryFiles(checkout);
+    final List<String> paths = new ArrayList<>();
+    final List<String> missing = new ArrayList<>();
     for (final String name : folders) {
       final String path = root + "/" + name;
-      if (files.occupied(checkout.resolve(path)) || !run(checkout, "ls-files", "--", path)
-          .require("Inspect tracked data").isEmpty()) {
-        run(checkout, "add", "-A", "--", path, ":(exclude,glob)**/.tmp/**")
-            .require("Stage completed board records");
+      if (files.occupied(checkout.resolve(path))) {
+        paths.add(path);
+      } else {
+        missing.add(path);
       }
+    }
+    // A deleted folder must still be staged. Ask Git about all absent paths in one call.
+    if (!missing.isEmpty()) {
+      final ProcessBuilder tracked = LocalGitCommand.git("ls-files", "-z", "--");
+      tracked.command().addAll(missing);
+      final String index = run(checkout, tracked).require("Inspect tracked data");
+      for (final String file : index.split("\0")) {
+        final int slash = file.indexOf('/', root.length() + 1);
+        final String path = slash < 0 ? file : file.substring(0, slash);
+        if (missing.remove(path)) {
+          paths.add(path);
+        }
+      }
+    }
+    if (!paths.isEmpty()) {
+      final ProcessBuilder add = LocalGitCommand.git("add", "-A", "--");
+      add.command().addAll(paths);
+      add.command().add(":(exclude,glob)**/.tmp/**");
+      run(checkout, add).require("Stage completed board records");
     }
   }
 }
