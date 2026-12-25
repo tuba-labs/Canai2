@@ -1,0 +1,17 @@
+id: "9bbb1ec0-52bd-30b2-9872-6a68ccdfa32a"
+sequence: 117
+ticket: "CA-261225-DQ6YP4"
+proposal: !<create>
+  filename: "a8f120ae-368c-3a44-99ed-1cd0482ac5bb.md"
+  categories:
+  - "workflow"
+  content: "Ready for RC may precede deployment. Notify when the deployment command\
+    \ launches, without claiming the application is ready or waiting for external\
+    \ work."
+origin:
+  ticketId: "CA-261225-DQ6YP4"
+  exchange: "96becf81-b7ad-41cb-ad7b-f079d3259f29"
+  source: "89c0da3a77decca76fe79af456756e71bbff511c"
+summary: "Command starts and application readiness are separate events."
+entryId: "84284010-42e5-34f8-92b5-f785f0a16a45"
+lesson: false
