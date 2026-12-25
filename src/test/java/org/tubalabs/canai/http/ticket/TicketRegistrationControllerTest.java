@@ -4315,11 +4315,13 @@ class TicketRegistrationControllerTest {
     final MvcResult protectedPage = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Read-only")))
         .andExpect(content().string(containsString("ticket-editor-readonly")))
-        .andExpect(content().string(not(containsString("data-markdown-toolbar"))))
         .andExpect(content().string(containsString("value=\"" + updated.branchName() + "\"")))
         .andExpect(content().string(containsString("ticket-editor-fields\" disabled")))
         .andExpect(content().string(not(containsString("Save changes")))).andReturn();
     assertThat(protectedPage.getResponse().getContentAsString())
+        .containsOnlyOnce("data-markdown-toolbar")
+        .containsSubsequence("id=\"ticket-comments\"", "data-markdown-toolbar",
+            "id=\"ticket-comment\"", "id=\"ticket-panel\"")
         .containsSubsequence("Ticket type</dt>", ">Implementation</span>", "Priority</dt>",
             ">High</dd>", "Card color</dt>", ">Automatic</span>", "Design</dt>",
             "Model</dt>", ">Tool default</dd>", "Effort</dt>", ">Tool default</dd>",

@@ -27,7 +27,6 @@
   };
   window.SharedWorker = window.BroadcastChannel = undefined;
   Object.defineProperty(navigator, "locks", { value: undefined });
-  document.documentElement.dataset.width = innerWidth;
   const panel = q("#ticket-comments");
   panel.dataset.url = "/conversation";
   q("#composer").action = "/ticket/comments";

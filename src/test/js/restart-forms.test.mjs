@@ -22,7 +22,7 @@ function boardTemplate(name) {
   return readFileSync(template, "utf8");
 }
 
-function fixture(posts, file) {
+function fixture(posts, file, width) {
   let html = readFileSync(new URL(file, import.meta.url), "utf8");
   if (file === "responsive.html") {
     const setup = boardTemplate("settings").match(/<dl class="settings-row">[\s\S]*?<\/dl>/);
@@ -119,6 +119,22 @@ function fixture(posts, file) {
       } else {
         response.writeHead(200, { "X-Canai-Location": page }).end();
       }
+    } else if (url === "/viewport" && width) {
+      // Chrome can clamp the outer window size. Set the content viewport explicitly.
+      response.writeHead(200, { "Content-Type": "text/html" }).end(`
+        <iframe src="${page}" width="${width}" height="840"></iframe><output></output>
+        <script>
+          const frame = document.querySelector("iframe");
+          frame.onload = () => {
+            const result = frame.contentDocument.querySelector("output");
+            const update = () => {
+              document.documentElement.dataset.width = frame.contentWindow.innerWidth;
+              document.querySelector("output").textContent = result.textContent;
+            };
+            new MutationObserver(update).observe(result, { childList: true });
+            update();
+          };
+        </script>`);
     } else if (url === page) {
       response.writeHead(200, { "Content-Type": "text/html" }).end(html);
     } else if (url === "/status" || url === "/session") {
@@ -136,8 +152,8 @@ function fixture(posts, file) {
   return { server, waitForDialogs: html.includes('src="/wait-for-dialogs"') };
 }
 
-async function runBrowser(t, file, posts, width = 800) {
-  const { server, waitForDialogs } = fixture(posts, file);
+async function runBrowser(t, file, posts, width) {
+  const { server, waitForDialogs } = fixture(posts, file, width);
   server.listen(0, "127.0.0.1");
   t.after(() => server.close());
   await once(server, "listening");
@@ -145,9 +161,9 @@ async function runBrowser(t, file, posts, width = 800) {
   t.after(() => rmSync(profile, { recursive: true, force: true, maxRetries: 3 }));
   const { stdout } = await promisify(execFile)(browser, [
     "--headless=new", "--no-first-run", "--disable-background-networking", "--disable-extensions",
-    "--user-data-dir=" + profile, "--dump-dom", "--window-size=" + width + ",840",
+    "--user-data-dir=" + profile, "--dump-dom", "--window-size=800,840",
     ...(waitForDialogs ? [] : ["--virtual-time-budget=5000"]),
-    "http://127.0.0.1:" + server.address().port + page
+    "http://127.0.0.1:" + server.address().port + (width ? "/viewport" : page)
   ], { windowsHide: true, timeout: 30000 });
   return stdout;
 }
