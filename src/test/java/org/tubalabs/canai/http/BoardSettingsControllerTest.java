@@ -718,6 +718,7 @@ class BoardSettingsControllerTest {
         "value=\"3600\"", "Product knowledge", "Lessons", "Skills", "Knowledge reviews",
         "Investigations", "Problems", "value=\"300\"", "Background status checks");
     assertThat(html).doesNotContain("data-empty-cache", "name=\"manualProblems\"");
+    assertSaveButtons(html, "action=\"" + app + "\"", "Save cache intervals");
     for (final String key : fields) {
       assertThat(html).contains("name=\"" + key + "\"", "id=\"" + key + "-help\"");
       assertThat(page.getResponse().getContentAsString()).contains("href=\"/settings#caching\"")
@@ -1248,11 +1249,15 @@ class BoardSettingsControllerTest {
   }
 
   private static void assertSaveButtons(String html, String part) {
-    final int start = html.indexOf("id=\"settings-" + part + "\"");
-    assertThat(start).as("settings editor %s", part).isNotNegative();
+    assertSaveButtons(html, "id=\"settings-" + part + "\"", "Save settings");
+  }
+
+  private static void assertSaveButtons(String html, String marker, String label) {
+    final int start = html.indexOf(marker);
+    assertThat(start).as("settings editor %s", marker).isNotNegative();
     final String form = html.substring(start, html.indexOf("</form>", start));
-    final String save = "<button class=\"primary-action\" type=\"submit\">Save settings</button>";
-    assertThat(form.split("Save settings", -1)).hasSize(3);
+    final String save = "<button class=\"primary-action\" type=\"submit\">" + label + "</button>";
+    assertThat(form.split(label, -1)).hasSize(3);
     assertThat(form.indexOf(save)).isBetween(0, form.indexOf("<section"));
     assertThat(form.lastIndexOf(save)).isGreaterThan(form.lastIndexOf("</section>"));
   }
@@ -1579,6 +1584,12 @@ class BoardSettingsControllerTest {
     assertThat(html).containsSubsequence("for=\"settings-search\"", "id=\"settings-search\"",
         "id=\"clear-filter\"", "data-active-tab=\"board-defaults\"", "id=\"settings-results\"",
         "src=\"/settings-nav.js\"", "id=\"work-settings\"");
+    final String harnesses = html.substring(html.indexOf("id=\"harnesses\""),
+        html.indexOf("id=\"runtime\""));
+    assertThat(harnesses).containsOnlyOnce("Save settings")
+        .containsOnlyOnce("Save warning threshold").containsOnlyOnce("Save pricing")
+        .containsSubsequence("codexRunTimeoutSeconds", "Save settings", "appBytes",
+            "Save warning threshold", "suggest-rates", "Save pricing");
     final List<String> tabs = List.of("board-defaults", "caching", "harnesses", "runtime",
         "development-tools");
     for (final String tab : tabs) {
