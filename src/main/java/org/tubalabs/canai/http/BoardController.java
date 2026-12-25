@@ -98,25 +98,40 @@ class BoardController {
       @RequestParam Optional<UUID> creation, HttpServletRequest request,
       HttpServletResponse response) throws IOException {
     final boolean poll = BoardRequests.polling(request);
-    final Optional<Overview> cached = poll ? overviews.cached(id) : Optional.empty();
-    if (cached.isEmpty() && !startup.ready()) {
+    final boolean resume = !poll && BoardRequests.reconnect(request);
+    final Optional<Overview> cached = overviews.cached(id);
+    if ((!poll || cached.isEmpty()) && !startup.ready()) {
       return "redirect:/setup";
     }
-    final BoardBaseDbo board = cached.isPresent() ? cached.get().board() : boards.find(id)
+    final BoardBaseDbo board = poll && cached.isPresent() ? cached.get().board() : boards.find(id)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
+    final boolean opening = !poll && !resume;
+    final boolean paused = opening && opens.paused(id);
+    final boolean document = "document".equals(request.getHeader("Sec-Fetch-Dest"));
+    // Send browser navigation a usable page before its background GET starts slow work.
+    if (opening && (paused || document) && (cached.filter(item -> item.board().equals(board))
+        .isEmpty() || tickets.displayRevision(board).isEmpty())) {
+      return loading(board, model, creation, session);
+    }
     final Overview overview;
     try {
-      if (poll) {
-        overview = cached.isPresent() ? cached.get() : overviews.open(board);
+      if (resume) {
+        overview = opens.resume(board);
+      } else if (paused) {
+        model.addAttribute("resumeBoard", true);
+        overview = cached.orElseThrow();
+      } else if (poll || document) {
+        overview = overviews.live(board);
       } else {
-        overview = opens.open(board, BoardRequests.reconnect(request));
+        overview = overviews.open(board);
       }
     } catch (final IOException failure) {
       log.warn("Could not refresh board {}", id, failure);
-      response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
-      response.setHeader("Cache-Control", "no-store");
-      model.addAttribute("board", board);
-      return "board/refresh-failed";
+      if (poll || resume) {
+        response.setHeader("Cache-Control", "no-store");
+        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+      }
+      return loading(board, model, creation, session);
     }
     describe(overview, model, creation);
     model.addAttribute("boards", overview.navigation());
@@ -130,8 +145,18 @@ class BoardController {
       model.addAttribute("ticketToken", FormToken.forSession(session));
     } catch (final IOException | TicketStorageException e) {
       log.error("Could not list tickets for board {}", id, e);
-      model.addAttribute("ticketLoadError", true);
+      return loading(board, model, creation, session);
     }
+    return "board/index";
+  }
+
+  private String loading(BoardBaseDbo board, Model model, Optional<UUID> creation,
+      HttpSession session) {
+    model.addAttribute("board", board);
+    model.addAttribute("ticketToken", FormToken.forSession(session));
+    creation.ifPresent(value -> model.addAttribute("creation", value));
+    model.addAttribute("resumeBoard", true);
+    model.addAttribute("ticketLoadError", true);
     return "board/index";
   }
 

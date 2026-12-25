@@ -124,10 +124,9 @@
       </span>
     </nav>
   </div>
-  <div id="board-paused" th:if="${board != null}" hidden
+  <div id="board-warning" th:if="${board != null}" hidden role="status"
        th:data-url="@{/r/{id}/(id=${board.id})}">
-    <span role="status">Board updates paused after inactivity.</span>
-    <button type="button" class="secondary-action">Refresh board</button>
+    This board may be out of date.
   </div>
   <div id="restart-notice" role="status" aria-live="polite" aria-atomic="true"
        th:hidden="${restart.heading.isEmpty()}"

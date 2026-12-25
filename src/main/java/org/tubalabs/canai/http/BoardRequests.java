@@ -47,15 +47,21 @@ final class BoardRequests implements HandlerInterceptor, WebMvcConfigurer {
       return true;
     }
     final String pattern = pattern(request);
+    // A gesture can precede the next poll or stream notification by several seconds.
+    final boolean probe = pattern.equals("/")
+        && "activity".equals(request.getHeader("X-Canai-Board"));
     final boolean passive = switch (pattern) {
       case "/", "/tickets/{ticketId}" -> polling(request);
       case "/progress", "/tickets/release-candidate/review",
           "/tickets/{ticketId}/conversation" -> true;
       default -> false;
     };
-    if (passive && activity.paused(board(request))) {
+    final boolean paused = (probe || passive) && activity.paused(board(request));
+    if (probe || paused) {
       response.setHeader("Cache-Control", "no-store");
-      response.setHeader("X-Canai-Board-Paused", "1");
+      if (paused) {
+        response.setHeader("X-Canai-Board-Paused", "1");
+      }
       response.setStatus(HttpServletResponse.SC_NO_CONTENT);
       return false;
     }

@@ -11,7 +11,9 @@ import { investigationColumn } from "./investigation-visibility.js";
 import { boardNotifications } from "./notification-events.js";
 import { setupSounds } from "./notification-sounds.js";
 import { watchView } from "./live-view.js";
-import { displayCurrent, displayPaused, onBoardRefresh, refreshBoard } from "./board-updates.js";
+import {
+  displayCurrent, displayPaused, onBoardRefresh, recoveryPending, refreshBoard, resumeBoard
+} from "./board-updates.js";
 
 const board = document.querySelector("main[data-board-id]");
 updateProgressTitles(board);
@@ -174,7 +176,7 @@ async function updateBoard(html, current, sourceInstance, explicit = false) {
 
 async function refresh() {
   if (!live.polling()) return updateProgressTitles(board, Date.now());
-  if (pending || restarting() || deploying) {
+  if (pending || restarting() || deploying || recoveryPending()) {
     updateWarning();
     return;
   }
@@ -252,6 +254,8 @@ onBoardRefresh(async () => {
     if (pending === request) pending = null;
   }
 });
+
+if (board.dataset.resume) resumeBoard();
 
 window.addEventListener("canai-restarting", cancelRead);
 window.addEventListener("canai-connected", () => {

@@ -22,11 +22,20 @@ that still apply to the same suggestions. These drafts live in the open tab.
 - Fallback board GETs continue every five seconds even while offline. Only one read is
   active at a time. After 30 seconds without a successful read, a failed poll
   shows the age of the last success. A fresh view or unchanged response clears
-  it. A paused response carries `X-Canai-Board-Paused` and keeps the last view
-  marked as paused. Automatic retries cannot wake an [inactive board](ticket-display-cache.md#inactive-boards).
-  Select **Refresh board** to read current data without leaving the page.
-  If it fails, keep the tab open and select **Retry refresh**. Neither action
-  resubmits a form.
+  it. A paused response carries `X-Canai-Board-Paused`. Like a paused stream,
+  it leaves the current page in place without a notice. Polling, transport
+  retries and work on other boards cannot wake an [inactive board](ticket-display-cache.md#inactive-boards).
+- Return to the tab, interact with the board, open it or reload it. Canai
+  reads the board in the background. With no cached view, the page shows
+  **Loading board…**. Failed recovery reads retry after one, two, four,
+  eight, then sixteen seconds and every thirty seconds thereafter. After
+  three failures the page warns that the board may be out of date or,
+  without a view, temporarily unavailable. Keep the tab open. The warning
+  clears when the read succeeds.
+- Recovery updates the board in place, preserving filters, still-valid
+  selections, keyboard focus, open dialogs and drafts. It never resubmits
+  a change. After an uncertain submission, check the current record before
+  deciding whether to submit again.
 - Confirmed restart restrictions apply immediately. During RESTARTING the
   browser suspends board and investigation reads and blocks changes. Status
   checks continue every second. A changed instance requires a renewed session

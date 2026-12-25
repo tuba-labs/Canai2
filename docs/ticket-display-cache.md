@@ -80,10 +80,18 @@ archive scans, display checks and overview refreshes. Navigation can keep the
 last known counts. Ticket workers, recovery, resource leases, local saves,
 Git checkpoints, scheduled Problems checks and explicit operations continue.
 
-Open the board, reload it or select **Refresh board** to resume. Overlapping
-requests share one refresh. Canai checks the existing history sharing consent
-before contacting the board remote and refreshes both ticket indexes and the
-overview before showing the result. The timers restart after success.
+Open or reload the board, return to its tab or interact with it to resume
+silently. The last usable view stays on screen while the browser requests
+fresh data. A cache lifetime sets when to check again. Expiry alone never
+clears a usable display. Without a cached view, the board shows loading feedback.
+
+Overlapping requests for the same board share one refresh. Canai checks
+history sharing consent before contacting the board remote, refreshes both
+ticket indexes and the overview, then restarts the timers and routine
+maintenance. Returning to an already active tab does not extend its write
+deadline. Commands still check the current records, even while the browser
+shows an older view. See [connection recovery](connection-recovery.md)
+for automatic retries, warnings and restart restrictions.
 
 ## Publication measurements
 

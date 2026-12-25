@@ -7,7 +7,8 @@
   <p th:replace="~{layout :: promptUpdates}"></p>
   <a class="primary-action" th:href="@{/boards/new}">Setup first board</a>
 </main>
-<main th:fragment="liveBoard" th:if="${board != null}" th:attr="data-board-id=${board.id},data-board-revision=${boardRevision}">
+<main th:fragment="liveBoard" th:if="${board != null}"
+      th:attr="data-board-id=${board.id},data-board-revision=${boardRevision},data-resume=${resumeBoard}">
   <th:block th:unless="${liveBoard}">
   <button type="button" class="secondary-action" id="cancel-statistics" hidden>Cancel loading statistics</button>
   <span id="board-activity" role="status" aria-atomic="true"></span>
@@ -53,17 +54,18 @@
     </form>
   </dialog>
   <p id="board-poll-warning" class="board-form-error" role="status" hidden>
-    Could not refresh the board. Retrying every 5 seconds.
+    This board may be out of date.
   </p>
   <p th:replace="~{fragments/tickets :: actionError}"></p>
-  <p id="ticket-load-error" class="board-form-error" role="alert" th:if="${ticketLoadError}">
-    Could not load tickets for this board.
+  <p id="ticket-load-error" class="ticket-notice" role="status" th:if="${ticketLoadError}">
+    Loading board…
   </p>
   <p class="ticket-notice" role="status" th:if="${releaseNotice != null}" th:text="${releaseNotice}"></p>
   </th:block>
   <div id="board-overview">
+    <th:block th:unless="${ticketLoadError}">
     <p class="board-form-error" role="status" th:if="${ticketDataStale}">
-      Ticket refresh delayed. Showing the last available data. Retrying automatically.
+      This board may be out of date.
     </p>
     <p th:if="${investigationError}" id="investigation-load-error" class="board-form-error" role="alert">
       Could not load investigations.
@@ -131,6 +133,7 @@
         </form>
       </div>
     </section>
+    </th:block>
     <div class="board-actions board-toolbar">
       <th:block th:if="${ticketLoadError}">
         <th:block th:replace="~{fragments/tickets :: createTicket(false)}"></th:block>
@@ -158,7 +161,8 @@
             <path d="M16 16l5.5 5.5M8.5 7.5 6 10l2.5 2.5M11.5 7.5 14 10l-2.5 2.5"/>
           </svg>
         </a>
-        <a class="secondary-action project-icon" aria-label="Open in IntelliJ" th:href="${intellijUrl}"
+        <a class="secondary-action project-icon" aria-label="Open in IntelliJ" th:if="${intellijUrl}"
+           th:href="${intellijUrl}"
            th:title="|Open in IntelliJ. Select the ${testingBranch} branch in IntelliJ after opening the project.|">
           <img th:src="@{/intellij-idea.svg}" width="18" height="18" alt="">
         </a>

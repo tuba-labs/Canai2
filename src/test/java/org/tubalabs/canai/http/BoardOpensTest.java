@@ -12,8 +12,6 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import org.junit.jupiter.api.Test;
@@ -45,8 +43,8 @@ class BoardOpensTest {
     }).when(sync).reconnect(board);
     final Overview current = ready();
     activity.pause("team");
-    final FutureTask<Overview> open = new FutureTask<>(() -> opens.open(board, false));
-    final FutureTask<Overview> retry = new FutureTask<>(() -> opens.open(board, true));
+    final FutureTask<Overview> open = new FutureTask<>(() -> opens.resume(board));
+    final FutureTask<Overview> retry = new FutureTask<>(() -> opens.resume(board));
     Thread.startVirtualThread(open);
     started.await();
     try {
@@ -63,6 +61,9 @@ class BoardOpensTest {
     verify(sync).reconnect(board);
     verify(overviews).open(board);
     clock.advance(Duration.ofSeconds(599));
+    when(overviews.live(board)).thenReturn(current);
+    assertThat(opens.resume(board)).isSameAs(current);
+    verify(sync).reconnect(board);
     assertThat(activity.paused("team")).isFalse();
     clock.advance(Duration.ofSeconds(1));
     assertThat(activity.paused("team")).isTrue();
@@ -72,15 +73,15 @@ class BoardOpensTest {
   void failuresStayPausedUntilASuccessfulRetry() throws Exception {
     final Overview current = ready();
     doThrow(new IOException("Offline")).doNothing().when(sync).reconnect(board);
-    assertThatThrownBy(() -> opens.open(board, true)).isInstanceOf(IOException.class);
+    activity.pause(board.id());
+    assertThatThrownBy(() -> opens.resume(board)).isInstanceOf(IOException.class);
     assertThat(activity.paused("team")).isTrue();
-    assertThat(opens.open(board, false)).isSameAs(current);
+    assertThat(opens.resume(board)).isSameAs(current);
     assertThat(activity.paused("team")).isFalse();
   }
 
   private Overview ready() throws IOException {
     final Overview overview = mock(Overview.class);
-    when(overview.chats()).thenReturn(Optional.of(List.of()));
     when(overviews.open(board)).thenReturn(overview);
     return overview;
   }
